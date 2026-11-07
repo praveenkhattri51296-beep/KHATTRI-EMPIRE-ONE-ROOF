@@ -1,0 +1,20 @@
+name: Trill Run
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - run: |
+          curl -L "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
+          unzip -q s.zip
+          mv trill-studio work
+          cd work
+          python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests
+          python3 cloud/run_cloud.py --channel ch2 --eps 8 --test 8 --fps 30 --no-upload --skip-deps
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trill-output
+          path: work/**/*.mp4

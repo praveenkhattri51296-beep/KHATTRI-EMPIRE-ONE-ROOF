@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - name: Doctor
+      - name: Pipeline
         run: |
           set -x
           curl -L "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
@@ -15,9 +15,25 @@ jobs:
           cd work
           (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) || echo "apt skip"
           python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests --break-system-packages || python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests
-          python3 -c "import sys,PIL,cv2,numpy,imageio_ffmpeg;print('PY',sys.version);print('PIL',PIL.__version__);print('cv2',cv2.__version__);print('np',numpy.__version__);print('ff',imageio_ffmpeg.get_ffmpeg_exe())"
-          echo "=== ENGINE DIRECT RUN ==="
-          python3 lib/gs_engine_v2.py --ep 8 --test 6 2>&1 | tail -45 || true
-          echo "=== BATCH STATE ==="
-          cat state/batch-*.json 2>/dev/null | tail -30 || echo "no batch state"
-          ls -la babloo-auto/output || true
+          python3 -c "import imageio_ffmpeg, cv2, edge_tts; print('DEPS OK')"
+          python3 cloud/run_cloud.py --channel ch2 --eps 8 --test 8 --fps 30 --no-upload --skip-deps
+          echo "=== OUTPUT ==="
+          ls -la babloo-auto/output
+
+      - name: Report
+        if: always()
+        run: |
+          echo "=== CLOUD SUMMARY ==="
+          cat work/state/cloud-run-*.json 2>/dev/null | tail -30 || echo none
+          echo "=== BATCH LOG ==="
+          cat work/state/batch-*.json 2>/dev/null | tail -25 || echo none
+          echo "=== MP4 ==="
+          find work -name "*.mp4" -size +100k 2>/dev/null | head
+
+      - name: Video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trill-output
+          path: work/**/*.mp4
+          if-no-files-found: warn

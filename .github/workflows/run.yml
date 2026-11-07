@@ -1,6 +1,22 @@
 name: Trill Run
 on:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "ch1 / ch2 / both"
+        default: "ch2"
+      eps:
+        description: "all ya 8 ya 1,2,8"
+        default: "8"
+      fps:
+        description: "24 / 30"
+        default: "30"
+      test:
+        description: "test seconds (khaali = poora video)"
+        default: ""
+      upload:
+        description: "true = Dropbox+YouTube (secrets chahiye)"
+        default: "false"
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -16,7 +32,11 @@ jobs:
           (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) || echo "apt skip"
           python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests --break-system-packages || python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests
           python3 -c "import imageio_ffmpeg, cv2, edge_tts; print('DEPS OK')"
-          python3 cloud/run_cloud.py --channel ch2 --eps 8 --test 8 --fps 30 --no-upload --skip-deps
+          ARGS="--channel ${{ inputs.channel }} --eps ${{ inputs.eps }} --fps ${{ inputs.fps }} --skip-deps"
+          if [ -n "${{ inputs.test }}" ]; then ARGS="$ARGS --test ${{ inputs.test }}"; fi
+          if [ "${{ inputs.upload }}" != "true" ]; then ARGS="$ARGS --no-upload"; fi
+          echo "RUN: python3 cloud/run_cloud.py $ARGS"
+          python3 cloud/run_cloud.py $ARGS
           echo "=== OUTPUT ==="
           ls -la babloo-auto/output
 
@@ -26,7 +46,7 @@ jobs:
           echo "=== CLOUD SUMMARY ==="
           cat work/state/cloud-run-*.json 2>/dev/null | tail -30 || echo none
           echo "=== BATCH LOG ==="
-          cat work/state/batch-*.json 2>/dev/null | tail -25 || echo none
+          cat work/state/batch-*.json 2>/dev/null | tail -20 || echo none
           echo "=== MP4 ==="
           find work -name "*.mp4" -size +100k 2>/dev/null | head
 

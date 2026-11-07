@@ -17,6 +17,8 @@ on:
       upload:
         description: "true = Dropbox+YouTube (secrets chahiye)"
         default: "false"
+  schedule:
+    - cron: "0 2 * * *"      # roz 7:30 AM IST
 jobs:
   run:
     runs-on: ubuntu-latest

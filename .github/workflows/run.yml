@@ -4,58 +4,65 @@ on:
     inputs:
       channel:
         description: "ch1 / ch2 / both"
-        default: "ch2"
+        default: "both"
       eps:
         description: "all ya 8 ya 1,2,8"
-        default: "8"
+        default: "all"
       fps:
         description: "24 / 30"
         default: "30"
       test:
-        description: "test seconds (khaali = poora video)"
+        description: "test seconds (khaali = poora)"
         default: ""
       upload:
-        description: "true = Dropbox+YouTube (secrets chahiye)"
+        description: "true = Dropbox + YouTube (secrets chahiye)"
         default: "false"
   schedule:
-    - cron: "0 2 * * *"      # roz 7:30 AM IST
+    - cron: "0 2 * * *"
+permissions:
+  contents: read
 jobs:
-  run:
+  godmode:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     steps:
-      - name: Pipeline
+      - name: 1) System laao
         run: |
-          set -x
-          curl -L "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
+          curl -L --retry 3 "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
           unzip -q s.zip
           mv trill-studio work
-          cd work
-          (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) || echo "apt skip"
-          python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests --break-system-packages || python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy opencv-python-headless requests
-          python3 -c "import imageio_ffmpeg, cv2, edge_tts; print('DEPS OK')"
-          ARGS="--channel ${{ inputs.channel }} --eps ${{ inputs.eps }} --fps ${{ inputs.fps }} --skip-deps"
-          if [ -n "${{ inputs.test }}" ]; then ARGS="$ARGS --test ${{ inputs.test }}"; fi
-          if [ "${{ inputs.upload }}" != "true" ]; then ARGS="$ARGS --no-upload"; fi
-          echo "RUN: python3 cloud/run_cloud.py $ARGS"
-          python3 cloud/run_cloud.py $ARGS
-          echo "=== OUTPUT ==="
-          ls -la babloo-auto/output
+          echo "system: $(ls work | wc -l) items"
 
-      - name: Report
-        if: always()
+      - name: 2) Tokens (agar secrets hain)
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_BABLOO: ${{ secrets.YT_TOKENS_BABLOO }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
         run: |
-          echo "=== CLOUD SUMMARY ==="
-          cat work/state/cloud-run-*.json 2>/dev/null | tail -30 || echo none
-          echo "=== BATCH LOG ==="
-          cat work/state/batch-*.json 2>/dev/null | tail -20 || echo none
-          echo "=== MP4 ==="
-          find work -name "*.mp4" -size +100k 2>/dev/null | head
+          mkdir -p work/config
+          [ -n "$YT_CREDENTIALS" ] && printf '%s' "$YT_CREDENTIALS" > work/config/credentials.json && echo "credentials OK" || echo "credentials MISS"
+          [ -n "$YT_TOKENS_BABLOO" ] && printf '%s' "$YT_TOKENS_BABLOO" > work/config/tokens-babloo.json && echo "babloo OK" || echo "babloo MISS"
+          [ -n "$YT_TOKENS_MAIN" ] && printf '%s' "$YT_TOKENS_MAIN" > work/config/tokens-main.json && echo "main OK" || echo "main MISS"
+          [ -n "$DROPBOX_TOKEN" ] && echo "dropbox OK" || echo "dropbox MISS"
 
-      - name: Video
+      - name: 3) GODMODE (khud repair + render)
+        env:
+          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+        run: |
+          cd work
+          python3 scripts/godmode.py \
+            --channel "${{ inputs.channel || 'both' }}" \
+            --eps "${{ inputs.eps || 'all' }}" \
+            --fps "${{ inputs.fps || '30' }}" \
+            ${{ inputs.test && format('--test {0}', inputs.test) || '' }} \
+            ${{ inputs.upload == 'true' && '--upload' || '' }}
+
+      - name: 4) Video (artifact)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: trill-output
           path: work/**/*.mp4
           if-no-files-found: warn
+          retention-days: 7

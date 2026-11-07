@@ -1,0 +1,26 @@
+name: Bootstrap
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download + install Trill Studio
+        run: |
+          curl -L "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
+          unzip -q s.zip
+          cp -R trill-studio/. .
+          rm -rf trill-studio s.zip
+          ls
+
+      - name: Save into repo
+        run: |
+          git config user.name trill-bot
+          git config user.email bot@users.noreply.github.com
+          git add -A
+          git commit -m "install system" || true
+          git push || true

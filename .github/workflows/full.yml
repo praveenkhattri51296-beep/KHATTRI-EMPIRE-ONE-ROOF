@@ -56,7 +56,15 @@ jobs:
           if [ "${{ inputs.publish }}" != "false" ]; then PUB="--publish"; fi
           RENDER="${{ inputs.render }}"
           if [ -z "$RENDER" ]; then RENDER=2; fi
-          python3 scripts/cloud_autopilot.py --channel ch1 --render $RENDER --budget 280 $PUB
+          set +e
+          for i in 1 2; do
+            echo "=== AUTOPILOT ATTEMPT $i ==="
+            python3 scripts/cloud_autopilot.py --channel ch1 --render $RENDER --budget 280 $PUB && { echo "AUTOPILOT OK (attempt $i)"; break; }
+            echo "attempt $i fail — 30s baad phir"
+            sleep 30
+          done
+          echo "=== LOCK CHECK ==="
+          python3 scripts/ecosystem_lock.py | tail -12
           echo "=== SUMMARY FILES ==="
           ls -la state/autopilot-*.json 2>/dev/null | tail -3
           cat state/publish-queue.json 2>/dev/null | head -30 || true

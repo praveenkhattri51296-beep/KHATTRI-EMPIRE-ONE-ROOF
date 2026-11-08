@@ -1,0 +1,395 @@
+{
+ "channel": "unfortunatelyhuman",
+ "language": "English only (100%)",
+ "style": "7-signs long-form 1:30-1:50, deep male narrator, cinematic",
+ "version": 2,
+ "updated": "2026-11-07",
+ "rules": {
+  "language": "100% English",
+  "format": "longform 90-150s",
+  "subtitle": true
+ },
+ "jobs": [
+  {
+   "slug": "lf3-7-signs-copying-you",
+   "day": 1,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs Someone Is Secretly Copying You",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "SOMEONE IS SECRETLY COPYING YOU",
+   "hook_say": "Copying is not flattery. It is research. Here are the seven signs someone is quietly becoming you.",
+   "points": [
+    {
+     "head": "They Copy Your Words First",
+     "say": "They repeat your phrases before they repeat your clothes. Language is the cheapest thing to steal.",
+     "art": 0
+    },
+    {
+     "head": "Your Idea Appears In Their Voice",
+     "say": "Your idea comes back three days later in their voice, with no name on it. That is not memory. That is strategy.",
+     "art": 1
+    },
+    {
+     "head": "They Mirror Your Timing",
+     "say": "They start posting when you post, calling when you call. Timing gets copied before content does.",
+     "art": 2
+    },
+    {
+     "head": "They Get Close To Your People",
+     "say": "They befriend your people, not to know them, but to know you from the outside.",
+     "art": 3
+    },
+    {
+     "head": "They Shrink Your Wins",
+     "say": "They copy you, then call your work small. Copies need the original to look cheap.",
+     "art": 1
+    },
+    {
+     "head": "They Ask What You Are Working On",
+     "say": "The question sounds like interest. It is an inventory.",
+     "art": 0
+    },
+    {
+     "head": "They Get Angry When You Change",
+     "say": "The moment you move, they get irritated. A copy hates a moving target.",
+     "art": 2
+    }
+   ],
+   "outro_head": "Imitation is measurement.",
+   "outro_sub": "FOLLOW FOR THE NEXT ONE",
+   "outro_say": "Imitation is measurement. They copy what they cannot beat. Follow for more."
+  },
+  {
+   "slug": "lf4-7-signs-narcissist-chose-you",
+   "day": 2,
+   "priority": 1,
+   "est_sec": 105,
+   "title": "7 Silent Signs A Narcissist Has Already Chosen You",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "A NARCISSIST HAS ALREADY CHOSEN YOU",
+   "hook_say": "They do not pick randomly. They pick in the first ten minutes. Here are the seven signs you were already selected.",
+   "points": [
+    {
+     "head": "They Ask Too Much Too Soon",
+     "say": "Deep questions in the first hour are not intimacy. They are data collection.",
+     "art": 3
+    },
+    {
+     "head": "They Mirror Your Childhood",
+     "say": "They suddenly share your exact wound. Two people who match this perfectly have not met. One has studied.",
+     "art": 0
+    },
+    {
+     "head": "They Test One Boundary Early",
+     "say": "One small no, very early, to see if your no has weight.",
+     "art": 1
+    },
+    {
+     "head": "They Move Faster Than You",
+     "say": "Love bombing is speed. Speed removes your thinking time.",
+     "art": 2
+    },
+    {
+     "head": "They Isolate You Kindly",
+     "say": "They dislike your friends with concern, not anger. Concern is harder to argue with.",
+     "art": 3
+    },
+    {
+     "head": "They Keep Score Quietly",
+     "say": "They never forget a favour, and never mention a debt until they need it.",
+     "art": 0
+    },
+    {
+     "head": "They Punish Calm",
+     "say": "When you are calm, they get louder. Calm is the one thing they cannot control.",
+     "art": 1
+    }
+   ],
+   "outro_head": "They chose you for a role.",
+   "outro_sub": "YOU CAN LEAVE THE ROLE",
+   "outro_say": "They chose you for a role, not for a person. You can leave the role. Follow for more."
+  },
+  {
+   "slug": "lf5-7-signs-you-are-backup",
+   "day": 3,
+   "priority": 2,
+   "est_sec": 100,
+   "title": "7 Silent Signs You Are The Backup Plan",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "YOU ARE SOMEONE'S BACKUP PLAN",
+   "hook_say": "Being the backup plan feels like being wanted, until you count the days. These are the seven signs.",
+   "points": [
+    {
+     "head": "They Call Only When Alone",
+     "say": "Their calls arrive when nobody else is free. You are not the choice. You are the schedule.",
+     "art": 2
+    },
+    {
+     "head": "Plans Always Move",
+     "say": "Every plan moves once, then again. A backup plan is a plan they never intended to keep.",
+     "art": 1
+    },
+    {
+     "head": "You Never Meet Their People",
+     "say": "You exist in one room of their life, and the door is always closed.",
+     "art": 3
+    },
+    {
+     "head": "They Reply In Batches",
+     "say": "Replies come in batches, never in moments. Batches are for emails, not people.",
+     "art": 0
+    },
+    {
+     "head": "Their Ex Is Still A Topic",
+     "say": "The ex stays in conversation for a reason. You are being compared quietly.",
+     "art": 3
+    },
+    {
+     "head": "They Praise You Only When Leaving",
+     "say": "Compliments arrive at the door. Warmth at the exit is a bill, not a gift.",
+     "art": 1
+    },
+    {
+     "head": "They Never Say The Word",
+     "say": "No label, no date, no promise. Vague is the most honest answer they will ever give you.",
+     "art": 0
+    }
+   ],
+   "outro_head": "Backup plans get no promises.",
+   "outro_sub": "FOLLOW FOR THE NEXT ONE",
+   "outro_say": "Backup plans get no promises. Count the signs, not the messages. Follow for more."
+  },
+  {
+   "slug": "lf6-7-signs-respect-only-when-angry",
+   "day": 4,
+   "priority": 2,
+   "est_sec": 100,
+   "title": "7 Silent Signs They Respect You Only When You Are Angry",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY RESPECT YOU ONLY WHEN YOU ARE ANGRY",
+   "hook_say": "If your calm is ignored and your anger is respected, you are not respected. You are managed. Seven signs.",
+   "points": [
+    {
+     "head": "Nothing Moves Until You Raise Your Voice",
+     "say": "Requests wait for volume. That is not a relationship, it is a remote control.",
+     "art": 1
+    },
+    {
+     "head": "They Call You Dramatic",
+     "say": "The word dramatic arrives exactly when your boundary does.",
+     "art": 0
+    },
+    {
+     "head": "Peace Is Always Your Job",
+     "say": "You are asked to be the bigger person every single time. Bigger person is code for quieter person.",
+     "art": 2
+    },
+    {
+     "head": "Your No Gets Negotiated",
+     "say": "Your yes is accepted instantly. Your no starts a debate.",
+     "art": 3
+    },
+    {
+     "head": "Apologies Come With Terms",
+     "say": "Sorry arrives with a but. A but is a receipt for the apology.",
+     "art": 0
+    },
+    {
+     "head": "They Test In Private",
+     "say": "They test you where there are no witnesses, then deny it in public.",
+     "art": 1
+    },
+    {
+     "head": "They Fear Your Silence",
+     "say": "Your quiet is the only thing they cannot argue with. Notice that.",
+     "art": 2
+    }
+   ],
+   "outro_head": "Respect that needs anger is not respect.",
+   "outro_sub": "FOLLOW FOR MORE",
+   "outro_say": "Respect that needs anger is not respect. It is a reaction they trained. Follow for more."
+  },
+  {
+   "slug": "lf7-7-signs-testing-boundaries",
+   "day": 5,
+   "priority": 3,
+   "est_sec": 100,
+   "title": "7 Silent Signs Someone Is Testing Your Boundaries",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "SOMEONE IS TESTING YOUR BOUNDARIES",
+   "hook_say": "Boundaries are not tested loudly. They are tested in small, polite, deniable ways. Seven of them.",
+   "points": [
+    {
+     "head": "Small Late, Small Late",
+     "say": "They arrive ten minutes late, then fifteen. The size grows while the apology shrinks.",
+     "art": 2
+    },
+    {
+     "head": "Borrow Without Asking",
+     "say": "Your things, your time, your energy, taken as if permission was implied.",
+     "art": 1
+    },
+    {
+     "head": "Jokes At Your Weak Point",
+     "say": "The first joke is a question. Will you allow this here.",
+     "art": 0
+    },
+    {
+     "head": "Advice That Is An Order",
+     "say": "It sounds like help. It is an instruction with a soft voice.",
+     "art": 3
+    },
+    {
+     "head": "They Ask Twice",
+     "say": "The second ask exists because the first no was not loud enough for them.",
+     "art": 2
+    },
+    {
+     "head": "They Move Your Stuff",
+     "say": "Things get shifted a centimetre at a time. Territory is taken in millimetres.",
+     "art": 0
+    },
+    {
+     "head": "They Watch Your Face",
+     "say": "Every test has one purpose. They are reading your reaction, not your answer.",
+     "art": 1
+    }
+   ],
+   "outro_head": "Whatever you allow, you teach.",
+   "outro_sub": "FOLLOW FOR THE NEXT ONE",
+   "outro_say": "Whatever you allow, you teach. Follow, so the next test gets a different answer."
+  },
+  {
+   "slug": "sh1-why-silence-wins-arguments",
+   "day": 2,
+   "priority": 1,
+   "est_sec": 42,
+   "kind": "short",
+   "title": "Why Staying Silent Wins Arguments | Dark Psychology #Shorts",
+   "hook_head": "SAY NOTHING",
+   "hook_sub": "AND WIN THE ARGUMENT",
+   "hook_say": "Every argument has a loser. It is almost never the quiet one.",
+   "points": [
+    {
+     "head": "Silence Forces Them To Fill It",
+     "say": "A pause makes the other person explain more than they planned. Free information.",
+     "art": 4
+    },
+    {
+     "head": "Calm Reads As Power",
+     "say": "A raised voice looks like fear. A flat voice looks like a decision.",
+     "art": 5
+    },
+    {
+     "head": "The Last Word Is A Trap",
+     "say": "Whoever speaks last is usually the one who feels they are losing.",
+     "art": 0
+    }
+   ],
+   "outro_head": "CONTROL THE PAUSE",
+   "outro_sub": "CONTROL THE ROOM",
+   "outro_say": "You do not win by talking more. You win by being the person the silence belongs to.",
+   "desc": "Dark psychology in 40 seconds. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #silence #confidence #psychologyfacts #shorts"
+  },
+  {
+   "slug": "sh2-three-signs-of-envy",
+   "day": 3,
+   "priority": 1,
+   "est_sec": 44,
+   "kind": "short",
+   "title": "3 Signs Someone Is Secretly Envious Of You | Dark Psychology #Shorts",
+   "hook_head": "3 SIGNS",
+   "hook_sub": "SOMEONE ENVIES YOU",
+   "hook_say": "Envy never announces itself. It dresses up as advice, jokes and concern.",
+   "points": [
+    {
+     "head": "Your Good News Gets Shrunk",
+     "say": "They answer your win with a smaller story about themselves. That is subtraction.",
+     "art": 1
+    },
+    {
+     "head": "They Copy What They Mock",
+     "say": "They laugh at your method, then quietly use it without your name.",
+     "art": 3
+    },
+    {
+     "head": "Compliments With A Needle",
+     "say": "Praise that ends with a warning is not praise. It is control.",
+     "art": 4
+    }
+   ],
+   "outro_head": "WATCH THE PATTERN",
+   "outro_sub": "NOT THE WORDS",
+   "outro_say": "Read the pattern, not the words. Envy is loud in small details.",
+   "desc": "3 signs of envy, decoded. Follow @unfortunatelyhuman_ for daily dark psychology.\n\n#darkpsychology #envy #humanbehavior #psychologyfacts #shorts"
+  },
+  {
+   "slug": "lf8-7-signs-they-measure-your-worth",
+   "day": 4,
+   "priority": 1,
+   "est_sec": 95,
+   "title": "7 Silent Signs Someone Is Quietly Measuring Your Worth",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY ARE MEASURING YOUR WORTH",
+   "hook_say": "People price you before they know you. Here are the seven ways they quietly measure your value.",
+   "points": [
+    {
+     "head": "They Watch How You Handle Small Delays",
+     "say": "How you wait is how you are priced. Patience with a slow waiter tells them you will wait for anything.",
+     "art": 0
+    },
+    {
+     "head": "They Test A Small No First",
+     "say": "The first no is never about the thing. It is a measurement of what you will refuse.",
+     "art": 2
+    },
+    {
+     "head": "They Ask What You Earn",
+     "say": "Money is asked casually to place you in a category, not out of kindness.",
+     "art": 1
+    },
+    {
+     "head": "They Watch Who Waits For You",
+     "say": "Your value is read in the people who rearrange their day for you.",
+     "art": 3
+    },
+    {
+     "head": "They Compliment Cheap Things",
+     "say": "Praise aimed at what costs you nothing is a way of saying the rest is not worth mentioning.",
+     "art": 4
+    },
+    {
+     "head": "They Announce Their Price Tag",
+     "say": "People who advertise their worth early are measuring whether you flinch.",
+     "art": 5
+    },
+    {
+     "head": "They Get Quiet When You Win",
+     "say": "Silence after your good news is the final invoice. It tells you the number they had in mind.",
+     "art": 0
+    }
+   ],
+   "outro_head": "SET THE NUMBER",
+   "outro_sub": "OR SOMEONE ELSE WILL",
+   "outro_say": "You are not priced by what you own. You are priced by what you refuse to accept.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #selfworth #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "LF-WEEK45-B",
+   "day": 5,
+   "priority": 0,
+   "est_sec": 528,
+   "kind": "long",
+   "title": "7 Silent Signs: The Full Week Compilation | Dark Psychology",
+   "desc": "All six dark psychology reads in one video. Chapters below.\n\n00:00 Copying You\n01:30 The Narcissist's Choice\n03:00 The Backup Plan\n04:35 Respect Only When Angry\n06:05 Testing Your Boundaries\n07:40 Measuring Your Worth\n\nFollow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts",
+   "points": [],
+   "hook_head": "FULL WEEK",
+   "hook_sub": "COMPILATION",
+   "hook_say": "",
+   "outro_head": "",
+   "outro_sub": "",
+   "outro_say": ""
+  }
+ ]
+}

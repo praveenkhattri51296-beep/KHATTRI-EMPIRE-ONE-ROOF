@@ -83,6 +83,35 @@ def rendered(channel):
             and not f.endswith("-web.mp4")}
 
 
+def step_stock_sync(channel):
+    """Pehle bani videos Dropbox public links se wapas laao (publish ke liye)."""
+    if channel != "ch1":
+        return 0
+    lp = os.path.join(STATE, "stock-links.json")
+    if not os.path.exists(lp):
+        return 0
+    links = json.load(open(lp))
+    d = outdir(channel)
+    os.makedirs(d, exist_ok=True)
+    have = rendered(channel)
+    got = 0
+    for slug, url in links.items():
+        if slug in have:
+            continue
+        dst = os.path.join(d, slug + ".mp4")
+        try:
+            rc, tail = run(["curl", "-sL", "--retry", "2", "--max-time", "900", url, "-o", dst], timeout=1000)
+            if os.path.exists(dst) and os.path.getsize(dst) > 500_000:
+                got += 1
+                log("  stock: %s (%.1f MB)" % (slug, os.path.getsize(dst) / 1048576))
+            elif os.path.exists(dst):
+                os.remove(dst)
+        except Exception as e:
+            log("  stock FAIL %s: %s" % (slug, e))
+    log("  stock synced: %d nayi file" % got)
+    return got
+
+
 def step_vault():
     log("STEP 1 — vault (assets khud restore)")
     try:
@@ -200,6 +229,11 @@ def main():
     report = dict(at=datetime.now().isoformat(timespec="seconds"), channels={})
     if not a.dry:
         step_vault()
+        for ch in chans:
+            try:
+                step_stock_sync(ch)
+            except Exception as e:
+                log("stock sync FAIL: %s" % e)
     for ch in chans:
         r = dict(rendered=[], published=False)
         if not a.dry:
@@ -222,9 +256,12 @@ def main():
 
     # bank guard — stock kab khatam hoga
     try:
-        pending = len([s for s in bank("ch1") if s not in rendered("ch1")])
-        days = round(pending / 3.0, 1)
-        log("BANK GUARD: ch1 pending %d (~%.1f din ka stock)" % (pending, days))
+        b1 = bank("ch1")
+        r1 = rendered("ch1")
+        pend_long = len([k for k, j in b1.items() if j.get("kind") != "short" and k not in r1])
+        pending = len([s for s in b1 if s not in r1])
+        days = round(pend_long / 1.0, 1)      # roz 1 long
+        log("BANK GUARD: ch1 pending %d total | long-bacha %d (~%.0f din)" % (pending, pend_long, days))
         report["bank_pending_ch1"] = pending
         if days < 5:
             log("  ⚠️ stock kam hai — naye long topics add karne honge")

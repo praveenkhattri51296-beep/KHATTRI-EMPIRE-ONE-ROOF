@@ -43,6 +43,22 @@ def log(msg):
     print(line, flush=True)
 
 
+def run_retry(cmd, tries=3, wait=15, **kw):
+    """NEVER GIVE UP — har command 3 tries, fail par wait karke agla."""
+    last = (1, "no attempt")
+    for i in range(1, tries + 1):
+        try:
+            rc, tail = run(cmd, **kw)
+            if rc == 0:
+                return 0, "try %d ok | %s" % (i, tail)
+            last = (rc, "try %d rc=%s | %s" % (i, rc, tail))
+        except Exception as e:
+            last = (1, "try %d err=%s" % (i, str(e)[:80]))
+        log("    retry %d/%d: %s" % (i, tries, last[1][:120]))
+        time.sleep(wait)
+    return last
+
+
 def run(cmd, timeout=7200, cwd=None, env=None):
     e = dict(os.environ)
     if env:
@@ -100,7 +116,7 @@ def step_stock_sync(channel):
             continue
         dst = os.path.join(d, slug + ".mp4")
         try:
-            rc, tail = run(["curl", "-sL", "--retry", "2", "--max-time", "900", url, "-o", dst], timeout=1000)
+            rc, tail = run_retry(["curl", "-sL", "--retry", "2", "--max-time", "900", url, "-o", dst], tries=3, timeout=1000)
             if os.path.exists(dst) and os.path.getsize(dst) > 500_000:
                 got += 1
                 log("  stock: %s (%.1f MB)" % (slug, os.path.getsize(dst) / 1048576))
@@ -115,7 +131,7 @@ def step_stock_sync(channel):
 def step_vault():
     log("STEP 1 — vault (assets khud restore)")
     try:
-        rc, tail = run([sys.executable, "scripts/panel_vault.py"], timeout=600)
+        rc, tail = run_retry([sys.executable, "scripts/panel_vault.py"], timeout=600)
         log("  vault rc=%s %s" % (rc, tail[:160]))
         return rc == 0
     except Exception as e:
@@ -151,7 +167,7 @@ def step_render(channel, limit, budget_end):
               [sys.executable, script, "--ep", slug.split("EP")[1][:2].lstrip("0") or "1"]
         t0 = time.time()
         try:
-            rc, tail = run(cmd, timeout=5400)
+            rc, tail = run_retry(cmd, tries=2, wait=30, timeout=5400)
             f = os.path.join(outdir(channel), slug + ".mp4")
             ok = rc == 0 and os.path.exists(f)
             log("  %s %s (%.0fs) %s" % ("OK  " if ok else "FAIL", slug, time.time() - t0, tail[:120]))
@@ -173,9 +189,9 @@ def step_compress(channel, made):
     for slug in made:
         src = os.path.join(outdir(channel), slug + ".mp4")
         dst = os.path.join(ddir, slug + ".mp4")
-        rc, tail = run([ff, "-y", "-i", src, "-c:v", "libx264", "-preset", "veryfast",
+        rc, tail = run_retry([ff, "-y", "-i", src, "-c:v", "libx264", "-preset", "veryfast",
                         "-b:v", "4M", "-maxrate", "6M", "-bufsize", "12M",
-                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", dst], timeout=3600)
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", dst], tries=2, timeout=3600)
         if os.path.exists(dst):
             sizes[slug] = os.path.getsize(dst)
             log("  %s -> %.1f MB" % (slug, sizes[slug] / 1048576))
@@ -204,7 +220,7 @@ def step_publish(channel, do_it):
     if not do_it:
         cmd.append("--plan")
     try:
-        rc, tail = run(cmd, timeout=5400)
+        rc, tail = run_retry(cmd, tries=3, timeout=5400)
         log("  publish rc=%s %s" % (rc, tail[:260]))
         return rc == 0
     except Exception as e:
@@ -215,7 +231,7 @@ def step_publish(channel, do_it):
 def step_doctor():
     log("STEP 5 — doctor (platform health)")
     try:
-        rc, tail = run([sys.executable, "scripts/doctor.py"], timeout=900)
+        rc, tail = run_retry([sys.executable, "scripts/doctor.py"], tries=2, timeout=900)
         log("  doctor rc=%s | %s" % (rc, tail[:200]))
     except Exception as e:
         log("  doctor FAIL: %s" % e)

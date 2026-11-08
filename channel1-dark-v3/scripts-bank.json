@@ -390,6 +390,452 @@
    "outro_head": "",
    "outro_sub": "",
    "outro_say": ""
+  },
+  {
+   "slug": "lf9-7-signs-they-are-jealous-of-your-peace",
+   "day": 1,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs Someone Is Jealous Of Your Peace",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY ARE JEALOUS OF YOUR PEACE",
+   "hook_say": "Peace is the one thing people cannot buy and cannot fake. That is why it makes them restless.",
+   "points": [
+    {
+     "head": "They Call You Lazy",
+     "say": "Being calm is not the same as being idle. They need you moving so they can feel useful.",
+     "art": 0
+    },
+    {
+     "head": "They Create Urgency",
+     "say": "Sudden deadlines and panic are tools to pull you back into their noise.",
+     "art": 1
+    },
+    {
+     "head": "They Poke At Your Routine",
+     "say": "A joke about your morning walk is an attempt to make discipline look silly.",
+     "art": 2
+    },
+    {
+     "head": "They Need Your Reaction",
+     "say": "A calm reply is the loudest thing you can give them, and the last thing they want.",
+     "art": 3
+    },
+    {
+     "head": "They Compare Their Chaos To You",
+     "say": "Your silence gets explained as arrogance, because the other option is respect.",
+     "art": 4
+    },
+    {
+     "head": "They Interrupt Stillness",
+     "say": "They text exactly when you finally stop working, because quiet makes them uncomfortable.",
+     "art": 5
+    },
+    {
+     "head": "They Want Your Old Self Back",
+     "say": "The version of you that panicked was easier to control. They are trying to bring him back.",
+     "art": 0
+    }
+   ],
+   "outro_head": "KEEP THE CALM",
+   "outro_sub": "IT IS THE ANSWER",
+   "outro_say": "You do not owe anyone your anxiety. Your calm is not a provocation. It is a boundary.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "lf10-7-signs-they-only-like-your-potential",
+   "day": 2,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs People Like Your Potential, Not You",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY LIKE YOUR POTENTIAL, NOT YOU",
+   "hook_say": "Potential is a promise. Some people only invest in promises, never in people.",
+   "points": [
+    {
+     "head": "They Praise The Future You",
+     "say": "Compliments about what you will become are cheaper than respect for what you are now.",
+     "art": 0
+    },
+    {
+     "head": "They Never Fund The Present",
+     "say": "They speak about your future while ignoring the version of you that is struggling today.",
+     "art": 1
+    },
+    {
+     "head": "They Ask What You Will Be",
+     "say": "A question about your next five years is often a question about their own returns.",
+     "art": 2
+    },
+    {
+     "head": "They Tolerate You, Not Enjoy You",
+     "say": "They will attend your plans but never call you on a normal Tuesday.",
+     "art": 3
+    },
+    {
+     "head": "They Mention Their Own Dreams In Your Story",
+     "say": "Your plan becomes their side project without asking your permission.",
+     "art": 4
+    },
+    {
+     "head": "They Delay Commitment",
+     "say": "They wait for proof, which means the relationship is a bet, not a bond.",
+     "art": 5
+    },
+    {
+     "head": "They Disappear In Slow Seasons",
+     "say": "The one who stays through a failed month is the only one who was ever actually there.",
+     "art": 0
+    }
+   ],
+   "outro_head": "LOVE THE PRESENT",
+   "outro_sub": "NOT THE PROMISE",
+   "outro_say": "Anyone can love a future you. Only a few can handle a Tuesday you.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "lf11-7-signs-they-are-trying-to-humble-you",
+   "day": 3,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs Someone Is Trying To Humble You",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY ARE TRYING TO HUMBLE YOU",
+   "hook_say": "Some people are not humble. They just prefer you humble.",
+   "points": [
+    {
+     "head": "They Applaud Quietly And Criticise Loudly",
+     "say": "Your success gets a nod. Your mistake gets an announcement.",
+     "art": 0
+    },
+    {
+     "head": "They Add A Warning To Every Compliment",
+     "say": "Praise with a caution is praise with a leash attached.",
+     "art": 1
+    },
+    {
+     "head": "They Call Confidence Arrogance",
+     "say": "A word is chosen carefully to make you shrink without ever asking you to.",
+     "art": 2
+    },
+    {
+     "head": "They Bring Up The Old You",
+     "say": "The version of you that failed is kept handy as a reminder of where you came from.",
+     "art": 3
+    },
+    {
+     "head": "They Downsize Your Words",
+     "say": "Your ideas come back to you half-sized, with your name removed.",
+     "art": 4
+    },
+    {
+     "head": "They Use Humour As A Scalpel",
+     "say": "A joke is the cheapest way to test how much insult you will accept in public.",
+     "art": 5
+    },
+    {
+     "head": "They Need You Small To Feel Safe",
+     "say": "Their comfort depends on you staying exactly where they last saw you.",
+     "art": 0
+    }
+   ],
+   "outro_head": "STAY THE SIZE",
+   "outro_sub": "YOU GREW INTO",
+   "outro_say": "You are not responsible for making people comfortable by shrinking yourself.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "lf12-7-signs-they-keep-you-confused-on-purpose",
+   "day": 4,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs Someone Keeps You Confused On Purpose",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY KEEP YOU CONFUSED ON PURPOSE",
+   "hook_say": "Confusion is not a byproduct of chaos. Sometimes it is the method.",
+   "points": [
+    {
+     "head": "Their Story Changes In Small Ways",
+     "say": "Details shift just enough that telling them apart becomes your job.",
+     "art": 0
+    },
+    {
+     "head": "You Apologise More Than They Do",
+     "say": "When you are always the one saying sorry, confusion is doing its work.",
+     "art": 1
+    },
+    {
+     "head": "Rules Appear After You Break Them",
+     "say": "A boundary that arrives late was probably never a boundary.",
+     "art": 2
+    },
+    {
+     "head": "They Mix Warmth With Distance",
+     "say": "One kind message after a cold week is enough to restart your hope.",
+     "art": 3
+    },
+    {
+     "head": "You Ask For Clarity And Get A Lecture",
+     "say": "A straight question deserves a straight answer, not a lesson.",
+     "art": 4
+    },
+    {
+     "head": "You Feel Tired After Simple Conversations",
+     "say": "Justifying your own memory is exhausting work.",
+     "art": 5
+    },
+    {
+     "head": "You Keep Evidence Of Old Words",
+     "say": "Screenshots are a sign that the other person is not reliable, not that you are dramatic.",
+     "art": 0
+    }
+   ],
+   "outro_head": "ASK ONCE",
+   "outro_sub": "ACCEPT THE ANSWER",
+   "outro_say": "If clarity always creates a fight, the goal was never clarity.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "lf13-7-signs-they-return-when-you-heal",
+   "day": 5,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs They Return Exactly When You Heal",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "THEY RETURN WHEN YOU HEAL",
+   "hook_say": "Some people are on time only when your silence starts getting noticed.",
+   "points": [
+    {
+     "head": "They Notice Your Silence, Not Your Pain",
+     "say": "One week of no contact gets a faster reply than a year of asking for help.",
+     "art": 0
+    },
+    {
+     "head": "They Arrive With Old Stories",
+     "say": "Nostalgia is cheap. It costs nothing to say remember when.",
+     "art": 1
+    },
+    {
+     "head": "They Never Ask What Broke",
+     "say": "The apology that skips the reason is a request, not a repair.",
+     "art": 2
+    },
+    {
+     "head": "They Check Your Progress Quietly",
+     "say": "Watching your stories for months and never speaking is surveillance, not support.",
+     "art": 3
+    },
+    {
+     "head": "They Return When You Post Something Good",
+     "say": "A message exactly after your win is an audit of your new value.",
+     "art": 4
+    },
+    {
+     "head": "They Want The Old Rule Back",
+     "say": "The old version of you did not ask for much. That version is the goal of the return.",
+     "art": 5
+    },
+    {
+     "head": "You Feel Worse After They Type",
+     "say": "If one message can undo a month of peace, the person was the weather, not the shelter.",
+     "art": 0
+    }
+   ],
+   "outro_head": "HEALING IS",
+   "outro_sub": "NOT A DOORBELL",
+   "outro_say": "You do not owe a return on someone else's timing.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "lf14-7-signs-you-are-their-supply",
+   "day": 6,
+   "priority": 1,
+   "est_sec": 100,
+   "title": "7 Silent Signs You Are Their Emotional Supply",
+   "hook_head": "7 SIGNS",
+   "hook_sub": "YOU ARE THEIR EMOTIONAL SUPPLY",
+   "hook_say": "Some relationships run on one person's energy. This is how you find out if it is yours.",
+   "points": [
+    {
+     "head": "They Call Only When Empty",
+     "say": "You are remembered at the exact moment their tank runs low.",
+     "art": 0
+    },
+    {
+     "head": "Your Problems Get Redirected",
+     "say": "Your worst day turns into their story within minutes.",
+     "art": 1
+    },
+    {
+     "head": "They Need You To Need Them",
+     "say": "The help is welcome. The calm is not. Their role keeps them close.",
+     "art": 2
+    },
+    {
+     "head": "You Feel Guilty For Saying No",
+     "say": "A simple no should not require a written defence.",
+     "art": 3
+    },
+    {
+     "head": "They Refill Elsewhere, Compare With You",
+     "say": "You get the exhaustion. Someone else gets the credit.",
+     "art": 4
+    },
+    {
+     "head": "Your Good Mood Is A Threat",
+     "say": "You being stable means you might leave.",
+     "art": 5
+    },
+    {
+     "head": "You Are Tired After Speaking",
+     "say": "Energy is a receipt. Check who keeps paying.",
+     "art": 0
+    }
+   ],
+   "outro_head": "STOP SUPPLYING",
+   "outro_sub": "START LIVING",
+   "outro_say": "You are a person to be loved, not a resource to be rationed.",
+   "desc": "Dark psychology, decoded. Follow @unfortunatelyhuman_ for one psychology read every day.\n\n#darkpsychology #humanbehavior #psychologyfacts"
+  },
+  {
+   "slug": "sh3-why-they-fear-your-silence",
+   "day": 7,
+   "priority": 1,
+   "est_sec": 44,
+   "title": "Why Their Biggest Fear Is Your Silence | Dark Psychology #Shorts",
+   "hook_head": "YOUR SILENCE",
+   "hook_sub": "IS THEIR FEAR",
+   "hook_say": "They can argue with your words. They cannot argue with your silence.",
+   "points": [
+    {
+     "head": "Your Words Are Their Material",
+     "say": "A reply means a conversation they already know how to win.",
+     "art": 0
+    },
+    {
+     "head": "Silence Removes Their Script",
+     "say": "The moment you stop explaining, they run out of lines.",
+     "art": 1
+    },
+    {
+     "head": "Calm Is Read As Confidence",
+     "say": "A still face is the only message that cannot be misquoted.",
+     "art": 2
+    },
+    {
+     "head": "They Will Test It",
+     "say": "Two texts, one call, one sudden good news. Each is a check, not a need.",
+     "art": 3
+    }
+   ],
+   "outro_head": "STAY QUIET",
+   "outro_sub": "STAY IN POWER",
+   "outro_say": "You do not owe them a response. You owe yourself a boundary.",
+   "desc": "Dark psychology in 40 seconds. Follow @unfortunatelyhuman_ for one read every day.\n\n#darkpsychology #silence #boundaries #psychologyfacts #shorts",
+   "kind": "short"
+  },
+  {
+   "slug": "sh4-why-they-watch-you-after-you-leave",
+   "day": 8,
+   "priority": 1,
+   "est_sec": 45,
+   "title": "Why They Still Watch You After You Leave | Dark Psychology #Shorts",
+   "hook_head": "THEY STILL",
+   "hook_sub": "WATCH YOU",
+   "hook_say": "Leaving is not the end of the pattern. It is the part they observe.",
+   "points": [
+    {
+     "head": "They Watch Your Growth",
+     "say": "Every step forward is proof their estimate of you was wrong.",
+     "art": 0
+    },
+    {
+     "head": "They Stay Quiet On Purpose",
+     "say": "Watching without speaking is a way of keeping one foot inside.",
+     "art": 1
+    },
+    {
+     "head": "They Return After Good News",
+     "say": "Silence for weeks, then one message after your win. That is timing, not missing you.",
+     "art": 2
+    },
+    {
+     "head": "You Are The Reference Point",
+     "say": "They did not lose you. They lost the position you gave them.",
+     "art": 3
+    }
+   ],
+   "outro_head": "LET THEM WATCH",
+   "outro_sub": "KEEP WALKING",
+   "outro_say": "Do not perform for someone who watched you struggle quietly.",
+   "desc": "Dark psychology in 45 seconds. Follow @unfortunatelyhuman_ for one read every day.\n\n#darkpsychology #movingon #psychologyfacts #humanbehavior #shorts",
+   "kind": "short"
+  },
+  {
+   "slug": "sh-lf9-1",
+   "day": 2,
+   "priority": 1,
+   "est_sec": 45,
+   "kind": "short",
+   "title": "They Call You Lazy | 7 SIGNS #Shorts",
+   "hook_head": "WATCH THIS",
+   "hook_sub": "THEY CALL YOU LAZY",
+   "hook_say": "Being calm is not the same as being idle. They need you moving so they can feel useful.",
+   "points": [
+    {
+     "head": "They Call You Lazy",
+     "say": "Being calm is not the same as being idle. They need you moving so they can feel useful.",
+     "art": 0
+    },
+    {
+     "head": "They Create Urgency",
+     "say": "Sudden deadlines and panic are tools to pull you back into their noise.",
+     "art": 1
+    },
+    {
+     "head": "They Poke At Your Routine",
+     "say": "A joke about your morning walk is an attempt to make discipline look silly.",
+     "art": 2
+    }
+   ],
+   "outro_head": "STAY CALM",
+   "outro_sub": "STAY AHEAD",
+   "outro_say": "Save this one. You do not owe anyone your anxiety. Your calm is not a provocation. It is a boundary.",
+   "desc": "Dark psychology in 45 seconds. Follow @unfortunatelyhuman_ for one read every day.\n\n#darkpsychology #shorts #humanbehavior #psychologyfacts",
+   "derived_from": "lf9-7-signs-they-are-jealous-of-your-peace"
+  },
+  {
+   "slug": "sh-lf9-2",
+   "day": 2,
+   "priority": 1,
+   "est_sec": 45,
+   "kind": "short",
+   "title": "They Need Your Reaction | 7 SIGNS #Shorts",
+   "hook_head": "THE TRUTH",
+   "hook_sub": "THEY NEED YOUR REACTION",
+   "hook_say": "A calm reply is the loudest thing you can give them, and the last thing they want.",
+   "points": [
+    {
+     "head": "They Need Your Reaction",
+     "say": "A calm reply is the loudest thing you can give them, and the last thing they want.",
+     "art": 3
+    },
+    {
+     "head": "They Compare Their Chaos To You",
+     "say": "Your silence gets explained as arrogance, because the other option is respect.",
+     "art": 4
+    },
+    {
+     "head": "They Interrupt Stillness",
+     "say": "They text exactly when you finally stop working, because quiet makes them uncomfortable.",
+     "art": 5
+    }
+   ],
+   "outro_head": "NOTICE ONCE",
+   "outro_sub": "THEN DECIDE",
+   "outro_say": "Save this one. You do not owe anyone your anxiety. Your calm is not a provocation. It is a boundary.",
+   "desc": "Dark psychology in 45 seconds. Follow @unfortunatelyhuman_ for one read every day.\n\n#darkpsychology #shorts #humanbehavior #psychologyfacts",
+   "derived_from": "lf9-7-signs-they-are-jealous-of-your-peace"
   }
  ]
 }

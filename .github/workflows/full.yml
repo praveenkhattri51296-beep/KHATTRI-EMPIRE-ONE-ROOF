@@ -1,0 +1,73 @@
+name: Trill Full Auto (render + publish)
+on:
+  workflow_dispatch:
+    inputs:
+      render:
+        description: "is run me max render"
+        default: "2"
+      publish:
+        description: "true = YouTube upload bhi"
+        default: "true"
+  schedule:
+    - cron: "30 18 * * *"   # 00:00 IST — render raat me (bundles banti rahen)
+    - cron: "0 3 * * *"     # 08:30 IST — publish morning short
+    - cron: "0 12 * * *"    # 17:30 IST — publish evening short
+    - cron: "0 14 * * *"    # 19:30 IST — publish long-form
+permissions:
+  contents: read
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: 1) System laao
+        run: |
+          curl -L --retry 3 "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
+          unzip -q s.zip && mv trill-studio work
+          echo "system: $(ls work | wc -l) items"
+
+      - name: 2) Deps
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-deva || echo "apt skip"
+          python3 -m pip install -q --break-system-packages edge-tts imageio-ffmpeg pillow numpy \
+            opencv-python-headless requests auto-editor yt-dlp google-auth google-auth-oauthlib \
+            google-api-python-client || python3 -m pip install -q edge-tts imageio-ffmpeg pillow numpy \
+            opencv-python-headless requests auto-editor yt-dlp google-auth google-auth-oauthlib \
+            google-api-python-client
+          python3 -c "import edge_tts, imageio_ffmpeg, PIL; print('DEPS OK')"
+
+      - name: 3) Tokens
+        env:
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+        run: |
+          mkdir -p work/config
+          if [ -n "$YT_CREDENTIALS" ]; then printf '%s' "$YT_CREDENTIALS" > work/config/credentials.json; echo "credentials SET"; else echo "credentials MISSING"; fi
+          if [ -n "$YT_TOKENS_MAIN" ]; then printf '%s' "$YT_TOKENS_MAIN" > work/config/tokens-main.json; echo "tokens-main SET"; else echo "tokens-main MISSING"; fi
+          if [ -n "$DROPBOX_TOKEN" ]; then echo "dropbox SET"; else echo "dropbox MISSING (optional)"; fi
+
+      - name: 4) Full autopilot (vault -> render -> pack -> publish -> doctor)
+        working-directory: work
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PUB=""
+          if [ "${{ inputs.publish }}" != "false" ]; then PUB="--publish"; fi
+          RENDER="${{ inputs.render }}"
+          if [ -z "$RENDER" ]; then RENDER=2; fi
+          python3 scripts/cloud_autopilot.py --channel ch1 --render $RENDER --budget 280 $PUB
+          echo "=== SUMMARY FILES ==="
+          ls -la state/autopilot-*.json 2>/dev/null | tail -3
+          cat state/publish-queue.json 2>/dev/null | head -30 || true
+
+      - name: 5) Videos (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trill-final-videos
+          path: |
+            work/channel1-dark-v3/output/*.mp4
+            work/deliver/*.mp4
+          if-no-files-found: warn
+          retention-days: 7

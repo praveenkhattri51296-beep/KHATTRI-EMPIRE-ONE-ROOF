@@ -184,6 +184,19 @@ def step_compress(channel, made):
     return sizes
 
 
+def step_weekly_compile(channel):
+    """Ravivaar ko hafte ke episodes ka 8+ min compilation (mid-roll ke liye)."""
+    if channel != "ch1" or datetime.now().weekday() != 6:   # 6 = Sunday
+        return
+    log("STEP 3b — weekly compilation (Sunday)")
+    try:
+        rc, tail = run([sys.executable, "scripts/compile_long.py", "--build", "--auto", "5",
+                        "--name", "LF-WEEK-%s" % datetime.now().strftime("%W")], timeout=3600)
+        log("  compile rc=%s %s" % (rc, tail[:200]))
+    except Exception as e:
+        log("  compile FAIL: %s" % e)
+
+
 def step_publish(channel, do_it):
     log("STEP 4 — publish (%s)" % ("live" if do_it else "hold"))
     cmd = [sys.executable, "scripts/auto_publish.py", "--channel",
@@ -247,6 +260,7 @@ def main():
                 made = step_render(ch, a.render, budget_end)
                 r["rendered"] = made
                 r["sizes"] = step_compress(ch, made)
+                step_weekly_compile(ch)
                 r["published"] = step_publish(ch, a.publish)
         except Exception:
             log("%s FAIL: %s" % (ch, traceback.format_exc().splitlines()[-1]))

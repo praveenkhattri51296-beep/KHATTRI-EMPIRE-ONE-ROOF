@@ -74,13 +74,15 @@ def kind_of(job):
 
 
 def candidates():
+    """Bank ke SAARE jobs (rendered ho ya na ho) — schedule pehle se dikhe."""
     jobs = bank_jobs()
     out = []
     for slug, j in jobs.items():
         f = os.path.join(OUT, slug + ".mp4")
-        if os.path.exists(f) and os.path.getsize(f) > 500_000:
-            out.append(dict(slug=slug, file=f, kind=kind_of(j), title=j.get("title", slug)))
-    return sorted(out, key=lambda x: (x["kind"] != "long", x["slug"]))
+        ready = os.path.exists(f) and os.path.getsize(f) > 500_000
+        out.append(dict(slug=slug, file=f if ready else "", kind=kind_of(j),
+                        title=j.get("title", slug), ready=ready))
+    return sorted(out, key=lambda x: (x["kind"] != "long", not x["ready"], x["slug"]))
 
 
 def next_slot(dt):
@@ -114,7 +116,7 @@ def build_plan():
                 continue
             taken.add(key)
             q["items"].append(dict(slug=c["slug"], kind=c["kind"], title=c["title"],
-                                   file=os.path.relpath(c["file"], ROOT),
+                                   file=(os.path.relpath(c["file"], ROOT) if c.get("file") else ""),
                                    slot=key, state="queued", created=now_ist().isoformat(timespec="seconds")))
             break
     save(QUEUE, q)
@@ -166,9 +168,12 @@ def main():
 
     q = build_plan()
     now = now_ist()
-    due = []
+    due, waiting = [], 0
     for it in q["items"]:
         if it.get("state") != "queued":
+            continue
+        if not it.get("file") or not os.path.exists(os.path.join(ROOT, it["file"])):
+            waiting += 1                      # render hona baaki — slot safe hai
             continue
         slot = datetime.fromisoformat(it["slot"]).replace(tzinfo=IST)
         if a.force_due or slot <= now:

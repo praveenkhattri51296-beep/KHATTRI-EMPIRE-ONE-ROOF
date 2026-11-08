@@ -55,7 +55,7 @@ def scene_key(p):
 
 def report():
     rows, missing = [], []
-    for base in (PANELS, ART):
+    for base in (PANELS, ART, os.path.join(ROOT, "channel1-dark-v3", "art")):
         if not os.path.isdir(base):
             rows.append((base, 0))
             continue
@@ -120,7 +120,9 @@ def restore_from_github():
         return json.loads(urllib.request.urlopen(r, timeout=45).read().decode())
 
     n = 0
-    for remote_dir, local_dir in (("babloo-auto/panels", PANELS), ("babloo-auto/art", ART)):
+    CH1_ART = os.path.join(ROOT, "channel1-dark-v3", "art")
+    for remote_dir, local_dir in (("babloo-auto/panels", PANELS), ("babloo-auto/art", ART),
+                                  ("channel1-dark-v3/art", CH1_ART)):
         try:
             listing = get("%s/repos/%s/%s/contents/%s?ref=%s" % (api, owner, repo, remote_dir, branch))
         except Exception:
@@ -128,6 +130,21 @@ def restore_from_github():
         if not isinstance(listing, list):
             continue
         for item in listing:
+            if item["type"] == "file":
+                if not item["name"].lower().endswith((".jpg", ".jpeg", ".png")):
+                    continue
+                dst = os.path.join(local_dir, item["name"])
+                if os.path.exists(dst):
+                    continue
+                try:
+                    blob = get("%s/repos/%s/%s/contents/%s?ref=%s" % (api, owner, repo, item["path"], branch))
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    open(dst, "wb").write(base64.b64decode(blob["content"]))
+                    print("  github-restore:", os.path.relpath(dst, ROOT))
+                    n += 1
+                except Exception as e:
+                    print("  github-restore FAIL:", item["path"], e)
+                continue
             if item["type"] != "dir":
                 continue
             ep = item["name"]

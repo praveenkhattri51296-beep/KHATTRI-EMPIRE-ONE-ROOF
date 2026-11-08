@@ -7,7 +7,7 @@
    "file": "channel1-dark-v3/output/LF-WEEK45-B.mp4",
    "slot": "2026-11-08T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf3-7-signs-copying-you",
@@ -16,7 +16,7 @@
    "file": "channel1-dark-v3/output/lf3-7-signs-copying-you.mp4",
    "slot": "2026-11-09T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf4-7-signs-narcissist-chose-you",
@@ -25,7 +25,7 @@
    "file": "channel1-dark-v3/output/lf4-7-signs-narcissist-chose-you.mp4",
    "slot": "2026-11-10T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf5-7-signs-you-are-backup",
@@ -34,7 +34,7 @@
    "file": "channel1-dark-v3/output/lf5-7-signs-you-are-backup.mp4",
    "slot": "2026-11-11T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf6-7-signs-respect-only-when-angry",
@@ -43,7 +43,7 @@
    "file": "channel1-dark-v3/output/lf6-7-signs-respect-only-when-angry.mp4",
    "slot": "2026-11-12T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf7-7-signs-testing-boundaries",
@@ -52,7 +52,7 @@
    "file": "channel1-dark-v3/output/lf7-7-signs-testing-boundaries.mp4",
    "slot": "2026-11-13T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "lf8-7-signs-they-measure-your-worth",
@@ -61,25 +61,88 @@
    "file": "channel1-dark-v3/output/lf8-7-signs-they-measure-your-worth.mp4",
    "slot": "2026-11-14T19:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "lf10-7-signs-they-only-like-your-potential",
+   "kind": "long",
+   "title": "7 Silent Signs People Like Your Potential, Not You",
+   "file": "",
+   "slot": "2026-11-15T19:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh-lf9-1",
+   "kind": "short",
+   "title": "They Call You Lazy | 7 SIGNS #Shorts",
+   "file": "channel1-dark-v3/output/sh-lf9-1.mp4",
+   "slot": "2026-11-08T08:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "sh1-why-silence-wins-arguments",
    "kind": "short",
    "title": "Why Staying Silent Wins Arguments | Dark Psychology #Shorts",
    "file": "channel1-dark-v3/output/sh1-why-silence-wins-arguments.mp4",
-   "slot": "2026-11-08T08:30+05:30",
+   "slot": "2026-11-08T17:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
   },
   {
    "slug": "sh2-three-signs-of-envy",
    "kind": "short",
    "title": "3 Signs Someone Is Secretly Envious Of You | Dark Psychology #Shorts",
    "file": "channel1-dark-v3/output/sh2-three-signs-of-envy.mp4",
-   "slot": "2026-11-08T17:30+05:30",
+   "slot": "2026-11-09T08:30+05:30",
    "state": "queued",
-   "created": "2026-11-08T06:10:46+05:30"
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh-lf3-1",
+   "kind": "short",
+   "title": "They Copy Your Words First | 7 SIGNS #Shorts",
+   "file": "",
+   "slot": "2026-11-09T17:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh-lf3-2",
+   "kind": "short",
+   "title": "They Get Close To Your People | 7 SIGNS #Shorts",
+   "file": "",
+   "slot": "2026-11-10T08:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh-lf9-2",
+   "kind": "short",
+   "title": "They Need Your Reaction | 7 SIGNS #Shorts",
+   "file": "",
+   "slot": "2026-11-10T17:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh3-why-they-fear-your-silence",
+   "kind": "short",
+   "title": "Why Their Biggest Fear Is Your Silence | Dark Psychology #Shorts",
+   "file": "",
+   "slot": "2026-11-11T08:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
+  },
+  {
+   "slug": "sh4-why-they-watch-you-after-you-leave",
+   "kind": "short",
+   "title": "Why They Still Watch You After You Leave | Dark Psychology #Shorts",
+   "file": "",
+   "slot": "2026-11-11T17:30+05:30",
+   "state": "queued",
+   "created": "2026-11-08T06:46:51+05:30"
   }
  ]
 }

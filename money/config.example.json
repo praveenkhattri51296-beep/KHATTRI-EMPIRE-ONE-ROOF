@@ -1,0 +1,30 @@
+{
+  "symbol": "BTC/USDT",
+  "interval": "1h",
+  "exchange_id": "binance",
+  "days_backtest": 365,
+
+  "ema_fast": 9,
+  "ema_slow": 21,
+  "rsi_period": 14,
+  "rsi_min": 55,
+  "atr_period": 14,
+  "atr_stop_mult": 2.5,
+  "max_hold_hours": 72,
+
+  "risk_per_trade_pct": 1.0,
+  "daily_loss_limit_pct": 5.0,
+  "max_positions": 1,
+
+  "taker_fee_pct": 0.1,
+  "slippage_pct": 0.05,
+
+  "paper_equity": 1000.0,
+  "poll_minutes": 60,
+  "state_file": "money/state.json",
+
+  "telegram_token": "",
+  "telegram_chat_id": "",
+
+  "allow_live": false
+}

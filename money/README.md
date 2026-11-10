@@ -33,7 +33,8 @@ python -m money.main backtest --symbol BTC/USDT --days 365
 python -m money.main paper --symbol BTC/USDT --interval 1h
 
 # 3) only when paper is profitable for weeks: real money
-#    (see LIVE TRADING section below — deliberately hard to enable)
+#    check the gate: MONEY_ALLOW_LIVE=1 python -m money.live
+#    live execution is deliberately NOT wired in v0.1 — prove the edge first.
 ```
 
 ## Remote 24/7 (the "sleep and earn" part — but legit)

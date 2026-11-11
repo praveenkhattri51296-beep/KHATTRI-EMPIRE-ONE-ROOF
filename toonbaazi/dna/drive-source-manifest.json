@@ -2,12 +2,99 @@
   "version": 1,
   "checked_at": "2026-11-11T16:30:00Z",
   "policy": "Drive originals are immutable references. Working derivatives use new versioned files.",
-  "priority": ["latest_owner_instruction", "hybrid_dna_v1", "long_form_master", "latest_handoff", "god_tier_json"],
-  "sources": [
-    {"role":"hybrid_dna_v1","drive_id":"1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA","name":"TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md","bytes":11802,"md5":"f58f6116173d90d58427fc62f8e6e3e9","sha256":"a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e","locked":true},
-    {"role":"long_form_master","drive_id":"1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7","name":"TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py","bytes":4970,"md5":"7fc5015ec6ea593c741a281a863d1dab","sha256":"6b549cf66351b686747dc76723c73ecc6833b14ba4dfe9fce1c117078429e3cc","locked":true},
-    {"role":"god_tier_json","drive_id":"1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep","name":"TOONBAZI_GOD_TIER_FINAL_LOCKED.json","bytes":4880,"md5":"8410cac86f126c48bb11779f0a882740","sha256":"3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c","locked":true},
-    {"role":"latest_handoff","drive_id":"1RXDs_1-mTisuvvUa3M_HzYDx41Wm7lPl","name":"TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08f.md","bytes":15671,"md5":"e8f3cfb70184168179f53d05673eb76e","sha256":"a1a93dd7a917ebf8c10a5bdb17dddf22b687a944206f008839cc3c50ccae8300","locked":true}
+  "priority": [
+    "latest_owner_instruction",
+    "hybrid_dna_v1",
+    "long_form_master",
+    "latest_handoff",
+    "god_tier_json"
   ],
-  "archived_not_canonical": ["60-second master blueprint", "archived Shorts agent guidance"]
+  "sources": [
+    {
+      "role": "hybrid_dna_v1",
+      "drive_id": "1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA",
+      "name": "TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md",
+      "bytes": 11802,
+      "md5": "f58f6116173d90d58427fc62f8e6e3e9",
+      "sha256": "a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e",
+      "locked": true
+    },
+    {
+      "role": "long_form_master",
+      "drive_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7",
+      "name": "TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py",
+      "bytes": 4970,
+      "md5": "7fc5015ec6ea593c741a281a863d1dab",
+      "sha256": "6b549cf66351b686747dc76723c73ecc6833b14ba4dfe9fce1c117078429e3cc",
+      "locked": true
+    },
+    {
+      "role": "god_tier_json",
+      "drive_id": "1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep",
+      "name": "TOONBAZI_GOD_TIER_FINAL_LOCKED.json",
+      "bytes": 4880,
+      "md5": "8410cac86f126c48bb11779f0a882740",
+      "sha256": "3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c",
+      "locked": true
+    },
+    {
+      "role": "latest_handoff",
+      "drive_id": "1RXDs_1-mTisuvvUa3M_HzYDx41Wm7lPl",
+      "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08f.md",
+      "bytes": 15671,
+      "md5": "e8f3cfb70184168179f53d05673eb76e",
+      "sha256": "a1a93dd7a917ebf8c10a5bdb17dddf22b687a944206f008839cc3c50ccae8300",
+      "locked": true
+    },
+    {
+      "role": "ep01_original_script_visual_draft",
+      "drive_id": "1HVyVYMHK9FGPwV3ocfgmNoahVJZweOx8",
+      "name": "EP01_LONGFORM_SCRIPT_VISUAL_DRAFT.md",
+      "bytes": 14798,
+      "md5": "7021eb8351ae7aa6d036de57854ffe9c",
+      "sha256": "11837173f004d797fbbc1af699e6c18aead5aa2905ee80aaf8c2608360ace716",
+      "locked": true
+    },
+    {
+      "role": "ep01_scene_board_v2",
+      "drive_id": "1Qw1Ik0REhykfy7_kGECFnuDaQktTi3kj",
+      "name": "EP01_LONGFORM_SCENE_BOARD_V2.csv",
+      "bytes": 17622,
+      "md5": "27b6bc6d20119076a7a430b39e0fb142",
+      "sha256": "1141b921eccb879f5dce9fcc00cd7b55cd269c845a40b0a6376850eefc9dfe61",
+      "locked": true
+    },
+    {
+      "role": "ep01_dialogue_cues",
+      "drive_id": "1ky95TP3eJaeA-7bZUSsH6o8VRLlQpVek",
+      "name": "EP01_LONGFORM_DIALOGUE_CUES.csv",
+      "bytes": 6666,
+      "md5": "841b5c777fee2266f01ea7a61b91079b",
+      "sha256": "0dd0d6eddf3e77d6423049a049a4c4500bb56dbce7bfb05917e5c9d26da34b50",
+      "locked": true
+    },
+    {
+      "role": "ep01_quality_measured_v2",
+      "drive_id": "1CsECwnJOaU8muB8lNEuGNfjpb9YVOfHG",
+      "name": "EP01_QUALITY_MEASURED_V2.md",
+      "bytes": 2865,
+      "md5": "502314837c0fac8386020d274ca8ee61",
+      "sha256": "aabd1923ddc9aef266f866fdfe4ef98055c49df76411354b8369cabef36f5ec9",
+      "locked": true
+    },
+    {
+      "role": "ep01_ep03_status_v1",
+      "drive_id": "1Kgyp5jSyMN-v6i8dUNG72palVIjKTB94",
+      "name": "EP01_02_03_STATUS_V1.md",
+      "bytes": 6568,
+      "md5": "232b53a1d801bb37d16491f82a31b212",
+      "sha256": "9d6ee4cf5f9e337cca097feda7a8efd3150adff410c5dd7d17a30d6c8cb82f68",
+      "locked": true
+    }
+  ],
+  "archived_not_canonical": [
+    "60-second master blueprint",
+    "archived Shorts agent guidance"
+  ],
+  "ep01_source_policy": "The original EP01 script, scene board, cues and measured reports are immutable evidence. New Ultimate God-Tier versions are separate derivatives and must compare against them explicitly."
 }

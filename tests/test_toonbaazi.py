@@ -104,6 +104,18 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertNotIn("Khattri's signature mastermind reveal", script)
         self.assertGreaterEqual(len(script.split()), 900)
 
+    def test_ultimate_battle_uses_owner_script_and_keeps_final_winner_open(self):
+        base = ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle"
+        source = json.loads((base / "source-audit.json").read_text())
+        treatments = json.loads((base / "treatments.json").read_text())
+        comparison = json.loads((base / "comparison.json").read_text())
+        self.assertEqual(source["owner_original"]["script_drive_id"], "1HVyVYMHK9FGPwV3ocfgmNoahVJZweOx8")
+        self.assertGreaterEqual(len(treatments["treatments"]), 20)
+        self.assertEqual(comparison["room_result"]["winner_on_paper"], "version_b")
+        self.assertIsNone(comparison["room_result"]["winner_final"])
+        self.assertGreater(len((base / "version-a-foundation-perfected.md").read_text().split()), 900)
+        self.assertGreater(len((base / "version-b-event-level.md").read_text().split()), 900)
+
     def test_source_import_is_all_or_nothing_and_checksum_locked(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp); source = base / "source"; dest = base / "dest"

@@ -140,6 +140,23 @@ def tokens_present(channel):
     return os.path.exists(cred) and os.path.exists(tok)
 
 
+def thumb_for(slug, kind):
+    """Long video ka 1280x720 thumbnail dhundo; na mile to bana lo."""
+    if kind != "long":
+        return None
+    p = os.path.join(ROOT, "channel1-dark-v3", "thumbs", "%s.jpg" % slug)
+    if os.path.isfile(p) and os.path.getsize(p) > 20000:
+        return p
+    try:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "make_thumbs.py"),
+                            "--slug", slug], capture_output=True, text=True, timeout=180)
+        if r.returncode == 0 and os.path.isfile(p):
+            return p
+    except Exception as e:
+        print("   ⚠️ thumb banane me dikkat:", e, flush=True)
+    return None
+
+
 def try_upload(item, channel, dry):
     job = bank_jobs().get(item["slug"], {})
     meta = meta_for(item["slug"], job)
@@ -147,7 +164,11 @@ def try_upload(item, channel, dry):
     save(mp, dict(meta))
     cmd = [sys.executable, os.path.join(ROOT, "scripts", "yt_upload.py"),
            "--file", os.path.join(ROOT, item["file"]), "--meta", mp,
-           "--channel", channel, "--privacy", "public"]
+           "--channel", channel, "--privacy", "private", "--publish-at", item["slot"]]
+    th = thumb_for(item["slug"], item.get("kind", ""))
+    if th:
+        cmd += ["--thumbnail", th]
+        print("   🖼  thumb:", os.path.relpath(th, ROOT), flush=True)
     if dry:
         cmd.append("--dry-run")
     print("  ▶", " ".join(cmd[-8:]), flush=True)
@@ -166,6 +187,9 @@ def main():
                     help="slot ka intezaar nahi, jo queued hai abhi upload karo")
     a = ap.parse_args()
 
+    if not a.dry_run and not a.plan:
+        print("BLOCKED: live upload disabled until durable state + correct channel verified")
+        return 2
     q = build_plan()
     now = now_ist()
     due, waiting = [], 0
@@ -176,7 +200,7 @@ def main():
             waiting += 1                      # render hona baaki — slot safe hai
             continue
         slot = datetime.fromisoformat(it["slot"]).replace(tzinfo=IST)
-        if a.force_due or slot <= now:
+        if slot > now and not a.force_due:
             due.append(it)
 
     print("PLAN (%s IST)" % now.strftime("%d %b %H:%M"))
@@ -207,6 +231,9 @@ def main():
     for it in due[:3]:                        # ek run me max 3 (API quota safe)
         print("UPLOAD:", it["slug"], "slot", it["slot"], flush=True)
         ok, note = try_upload(it, a.channel, a.dry_run)
+        if a.dry_run:
+            print("  DRY-RUN: queue status unchanged")
+            continue
         it["state"] = "published" if ok else "failed"
         it["uploaded_at"] = now.isoformat(timespec="seconds")
         it["note"] = note

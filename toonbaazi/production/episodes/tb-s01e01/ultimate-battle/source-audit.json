@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "finding": "A complete owner EP01 script and production package existed in Drive. The earlier repository V1 used only the master roadmap and therefore must not be treated as the sole source version.",
+  "owner_original": {
+    "script_drive_id":"1HVyVYMHK9FGPwV3ocfgmNoahVJZweOx8",
+    "runtime_seconds":570,
+    "scenes":19,
+    "dialogue_cues":112,
+    "board_v2_drive_id":"1Qw1Ik0REhykfy7_kGECFnuDaQktTi3kj",
+    "cue_drive_id":"1ky95TP3eJaeA-7bZUSsH6o8VRLlQpVek",
+    "measured_status":"23/26 (88.5) in latest status; render blocked by six STAFF audio files at wrong sample rate/bitrate and incomplete cue coverage",
+    "production_assets":"101 readable voice clips reported; acting, visual fidelity, lip-sync and SFX rights remained unmeasured"
+  },
+  "strengths": [
+    "recognizable trio banter from the first scene",
+    "clear cafe geography and production-ready 19-scene timing",
+    "many concrete physical gags and existing voice/shot work",
+    "safe non-operational handling of the suspicious pop-up",
+    "authoritative snack/quiz foundation and EP02 tease"
+  ],
+  "upgrade_risks": [
+    "challenge-of-the-minute repetition can feel episodic rather than escalating",
+    "stakes largely collapse after the trap is closed at minute five",
+    "Golu receives embarrassment but limited agency in the final payoff",
+    "compulsory Khattri snack-mastermind reveal can become predictable",
+    "SFX on every scene and fixed 30-second blocks may flatten rhythm",
+    "lesson dialogue risks sounding instructional rather than dramatic"
+  ],
+  "rule":"Preserve the owner original and existing assets. Any rewrite must list what is retained, transformed and rejected, and must never silently overwrite it."
+}

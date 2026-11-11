@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "notice": "Platform rules change. This matrix is a production checklist, not a permanent guarantee; current policy must be reviewed at release.",
+  "dark_comedy_checks": [
+    {"risk":"targeted humiliation or harassment","response":"change target to situation, status or self-revealing choice; human policy review required"},
+    {"risk":"protected-trait stereotype","response":"reject; identity/accent is not the punchline"},
+    {"risk":"dangerous act presented as repeatable fun","response":"redesign consequence and remove actionable instruction; age/context review"},
+    {"risk":"graphic or sexual shock","response":"reject or reduce to non-graphic implication when story-essential and policy-safe"},
+    {"risk":"real-person allegation or impersonation","response":"reject without lawful evidence/consent; fictionalize independently"},
+    {"risk":"deceptive title or thumbnail","response":"block when depicted promise is absent from episode"},
+    {"risk":"copyright or publicity-right similarity","response":"stop release; redesign and document independent authorship"}
+  ],
+  "release_receipt": ["review_date","policy_version_or_links","reviewer","timestamped_episode_cut","risk_findings","rights_evidence","decision"],
+  "rule": "No agent can label an episode strike-proof. It can only document review and block known risks."
+}

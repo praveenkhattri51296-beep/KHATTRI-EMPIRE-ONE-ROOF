@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "source_language":"natural Hinglish with character-specific register",
+  "requirements": ["accurate timed subtitles","speaker clarity where needed","sound cues meaningful to story","on-screen text translated without covering acting","flash/flicker risk review","dialogue intelligibility on phone speaker"],
+  "global_strategy": "Preserve Indian objects, relationships and social logic; translate intent rather than erasing specificity. Explain only when the story cannot communicate context visually.",
+  "dubbing": {"status":"future_after_original_performance_lock","rules":["licensed performers","character intention preserved","lip-sync adaptation reviewed","no accent caricature","owner-approved terminology glossary"]},
+  "subtitle_receipt": ["episode_digest","language","translator_or_reviewer","timing_review","joke_intent_review","proper_name_glossary","approval"],
+  "truth":"Machine translation alone cannot mark localization complete."
+}

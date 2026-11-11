@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "status": "impact_references_only_not_source_material",
+  "notice": "Names below record owner intent. They do not authorize copying and are not evidence that any specific technique belongs to a named work.",
+  "references": [
+    {
+      "label": "successful Indian animated comedy channels including owner-mentioned Hows Hardy and Not Your Type",
+      "take_only": ["immediate relatability", "clear recurring-character chemistry", "Indian conversational rhythm", "accessible visual premise"],
+      "never_take": ["character designs", "plots", "dialogue", "jokes", "voices", "thumbnails", "scene compositions", "branding"]
+    },
+    {
+      "label": "owner-mentioned premium ensemble mystery and global streaming series",
+      "take_only": ["ensemble stakes", "planted mystery", "episode anticipation", "cinematic escalation", "season callbacks"],
+      "never_take": ["world rules", "creatures", "specific mysteries", "characters", "music", "iconography", "colour scripts", "story events"]
+    },
+    {
+      "label": "owner-mentioned unpredictable Indian live-comedy energy",
+      "take_only": ["honest reaction", "timing confidence", "status reversal", "audience surprise"],
+      "never_take": ["persona", "delivery imitation", "phrasing", "bits", "controversy engineering", "voice"]
+    }
+  ],
+  "transformation_test": [
+    "Can the idea be explained without naming the reference?",
+    "Would a reasonable viewer identify Toonbaazi characters and world before the reference?",
+    "Are premise, causality, dialogue, visuals, voice and payoff independently authored?",
+    "Does removing the reference leave a complete and compelling episode?"
+  ],
+  "fail_rule": "Any no answer blocks development until redesign and documented review."
+}

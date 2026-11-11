@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "principle": "A unique voice is an original performance system, not an extreme pitch or an imitation.",
+  "rights": ["recording consent required","performer and synthetic-use scope documented","no celebrity/creator impersonation","revocation and retention terms recorded before model training"],
+  "quality": ["clean dialogue capture","consistent room tone","44.1 kHz delivery minimum","intelligibility before loudness","human acting review","lip-sync timing receipt"],
+  "khattri": {
+    "continuity_center_hz":112.1,
+    "note":"Measured center is a continuity observation, not a command to force every line to one pitch.",
+    "modes": {
+      "still_water":{"pace":"measured","energy":"contained","gesture":"minimal","turn":"late dry precision"},
+      "friend_chaos":{"pace":"responsive","energy":"warm","gesture":"looser","turn":"playful retaliation"},
+      "earned_anger":{"pace":"slows before acceleration","energy":"compressed then released","rule":"lower volume can be more dangerous than shouting"},
+      "mischievous_menace":{"pace":"deliberate","energy":"playfully controlled","rule":"never imitate a protected villain voice"},
+      "unguarded":{"pace":"broken certainty","energy":"soft","rule":"allow silence; do not erase feeling with a joke"}
+    }
+  },
+  "accent_policy": "A regional accent needs an authentic performer or reviewer. Humour targets the situation and choices, never pronunciation or protected identity.",
+  "table_read_receipt": ["performers","consent_scope","date","mode_notes","unclear_lines","forced_lines","relationship_truth","revision_decision"]
+}

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "rule": "Predictions are preregistered hypotheses, not promises. Only owner exports or official APIs count as observations.",
+  "stages": [
+    {"stage":"before_script_lock","record":["audience_question","relative_retention_risk","expected_character_response","failure_conditions"]},
+    {"stage":"before_publish","record":["title_thumbnail_hypothesis","single_test_variable","sample_plan","stop_rule"]},
+    {"stage":"after_sufficient_sample","record":["impressions","ctr","average_view_duration","retention_curve","returning_viewers","comments_coded_with_privacy"]},
+    {"stage":"calibration","record":["prediction_error","confounders","lesson","canon_or_process_change"]}
+  ],
+  "minimum_honesty": ["show sample size","preserve losing variants","do not compare unequal traffic as certainty","separate correlation from causation","mark missing data","never invent platform analytics"],
+  "backtest": "Replay the current scoring rules against timestamped past hypotheses only. Do not train on outcomes that were available when the hypothesis was supposedly made.",
+  "current_state": {"owner_analytics_available":false,"calibrated_model":false,"view_prediction_enabled":false}
+}

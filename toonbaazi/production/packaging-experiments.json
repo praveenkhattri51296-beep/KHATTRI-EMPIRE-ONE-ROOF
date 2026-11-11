@@ -1,1 +1,22 @@
-{"version":1,"experiments":[],"schema":{"episode":"integer","variable":"title_or_thumbnail","hypothesis":"string","variant_a":"string","variant_b":"string","sample":"owner_analytics_export","result":"pending_or_measured"},"rule":"Change one variable, use honest packaging, and never fabricate CTR."}
+{
+  "version": 2,
+  "experiments": [],
+  "schema": {
+    "episode":"integer",
+    "registered_at":"ISO-8601 before publish",
+    "variable":"title_or_thumbnail_only",
+    "hypothesis":"specific audience question and expected relative direction",
+    "variant_a":"honest package description",
+    "variant_b":"honest package description",
+    "constant_elements":"everything intentionally held unchanged",
+    "mobile_read_receipt":"dimensions, focal count, text size and five-second comprehension notes",
+    "promise_match":"timestamp/scene proving depicted event occurs",
+    "sample":"owner analytics export or official API",
+    "stop_rule":"predeclared duration or impression threshold",
+    "result":"pending_or_measured",
+    "confounders":"recorded, never silently ignored"
+  },
+  "title_rules":["specific conflict","spoken recall","curiosity without deception","no reference name dependence","no duplicate thumbnail sentence"],
+  "thumbnail_rules":["one readable conflict","one to three focal elements","recognizable silhouette","mobile legibility","no fake event","no copied composition","emotion caused by episode event"],
+  "rule":"Change one variable, preserve losing variants, show sample size, use honest packaging, and never fabricate CTR or significance."
+}

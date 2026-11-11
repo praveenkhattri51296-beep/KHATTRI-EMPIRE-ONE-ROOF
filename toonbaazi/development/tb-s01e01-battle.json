@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "premise": "A cafe Wi-Fi misunderstanding becomes a public romantic disaster.",
+  "generated": 200,
+  "score_semantics": {
+    "name": "structural_preflight",
+    "maximum_before_human_evidence": 84,
+    "perfect_score_allowed": false
+  },
+  "disclaimer": "Structural exploration only. No views, virality, humour, performance or artistic quality are predicted.",
+  "shortlist": [
+    {
+      "candidate_id": "a1b2cbbb8aa2c6e3",
+      "recipe": {
+        "desire": "prove_competence",
+        "mistake": "private_message_becomes_system_rule",
+        "comedy_engine": "literal_rule_absurd_result",
+        "midpoint": "success_is_the_actual_problem",
+        "cost": "friendship_trust_cracks",
+        "indian_texture": "hostel_jugaad_with_real_cost",
+        "ending": "relationship_choice_defeats_scheme"
+      },
+      "structural_preflight": 73,
+      "breakdown": {
+        "causality": 12,
+        "character_agency": 12,
+        "tone_coherence": 13,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 8,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Weak adjacency between desire, mistake, reversal and cost; causality needs a room rewrite.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "574c544e9e056b39",
+      "recipe": {
+        "desire": "protect_friend",
+        "mistake": "right_clue_wrong_person",
+        "comedy_engine": "literal_rule_absurd_result",
+        "midpoint": "success_is_the_actual_problem",
+        "cost": "innocent_person_pays_first",
+        "indian_texture": "hostel_jugaad_with_real_cost",
+        "ending": "quiet_character_owns_missing_fact"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 13,
+        "character_agency": 12,
+        "tone_coherence": 11,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 8,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "6475260ab0181339",
+      "recipe": {
+        "desire": "prove_competence",
+        "mistake": "confident_false_assumption",
+        "comedy_engine": "literal_rule_absurd_result",
+        "midpoint": "private_conflict_becomes_institutional",
+        "cost": "winning_requires_confession",
+        "indian_texture": "college_notice_and_proxy_bureaucracy",
+        "ending": "comic_win_emotional_loss"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 12,
+        "character_agency": 12,
+        "tone_coherence": 12,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 8,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Weak adjacency between desire, mistake, reversal and cost; causality needs a room rewrite.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "8531512882a01013",
+      "recipe": {
+        "desire": "avoid_humiliation",
+        "mistake": "confident_false_assumption",
+        "comedy_engine": "literal_rule_absurd_result",
+        "midpoint": "proof_is_real_but_conclusion_is_false",
+        "cost": "innocent_person_pays_first",
+        "indian_texture": "hostel_jugaad_with_real_cost",
+        "ending": "comic_win_emotional_loss"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 12,
+        "character_agency": 12,
+        "tone_coherence": 12,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 8,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Weak adjacency between desire, mistake, reversal and cost; causality needs a room rewrite.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "b60282509b0871a8",
+      "recipe": {
+        "desire": "belong_without_admitting_it",
+        "mistake": "right_clue_wrong_person",
+        "comedy_engine": "escalating_social_debt",
+        "midpoint": "proof_is_real_but_conclusion_is_false",
+        "cost": "winning_requires_confession",
+        "indian_texture": "festival_sound_light_interruption",
+        "ending": "public_story_reverses_again"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 13,
+        "character_agency": 12,
+        "tone_coherence": 12,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 7,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Spectacle texture can become a repeated entry gimmick; prove story causality in the animatic.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "cf3ce93df4d3f18d",
+      "recipe": {
+        "desire": "protect_friend",
+        "mistake": "right_clue_wrong_person",
+        "comedy_engine": "escalating_social_debt",
+        "midpoint": "enemy_was_protecting_someone",
+        "cost": "winning_requires_confession",
+        "indian_texture": "festival_sound_light_interruption",
+        "ending": "paid_clue_opens_larger_thread"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 13,
+        "character_agency": 12,
+        "tone_coherence": 12,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 7,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Spectacle texture can become a repeated entry gimmick; prove story causality in the animatic.",
+        "Season thread must not weaken the episode's own payoff.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "fdb52d20bd8bf82b",
+      "recipe": {
+        "desire": "prove_competence",
+        "mistake": "help_that_removes_consent",
+        "comedy_engine": "escalating_social_debt",
+        "midpoint": "enemy_was_protecting_someone",
+        "cost": "friendship_trust_cracks",
+        "indian_texture": "festival_sound_light_interruption",
+        "ending": "public_story_reverses_again"
+      },
+      "structural_preflight": 72,
+      "breakdown": {
+        "causality": 13,
+        "character_agency": 12,
+        "tone_coherence": 12,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 7,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Spectacle texture can become a repeated entry gimmick; prove story causality in the animatic.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "59ec40e4ae3b554b",
+      "recipe": {
+        "desire": "prove_competence",
+        "mistake": "private_message_becomes_system_rule",
+        "comedy_engine": "status_reversal",
+        "midpoint": "private_conflict_becomes_institutional",
+        "cost": "public_identity_changes",
+        "indian_texture": "festival_sound_light_interruption",
+        "ending": "confession_solves_wrong_problem"
+      },
+      "structural_preflight": 71,
+      "breakdown": {
+        "causality": 14,
+        "character_agency": 12,
+        "tone_coherence": 10,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 7,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Genre ingredients may feel stacked rather than unified by one emotional spine.",
+        "Spectacle texture can become a repeated entry gimmick; prove story causality in the animatic.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "c83d8dbdeb014f16",
+      "recipe": {
+        "desire": "avoid_humiliation",
+        "mistake": "small_lie_gets_public_proof",
+        "comedy_engine": "status_reversal",
+        "midpoint": "helper_has_a_conflicting_desire",
+        "cost": "lead_loses_control_of_the_narrative",
+        "indian_texture": "college_notice_and_proxy_bureaucracy",
+        "ending": "quiet_character_owns_missing_fact"
+      },
+      "structural_preflight": 71,
+      "breakdown": {
+        "causality": 12,
+        "character_agency": 12,
+        "tone_coherence": 11,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 8,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Weak adjacency between desire, mistake, reversal and cost; causality needs a room rewrite.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    },
+    {
+      "candidate_id": "276c53e059d79e2e",
+      "recipe": {
+        "desire": "avoid_humiliation",
+        "mistake": "small_lie_gets_public_proof",
+        "comedy_engine": "public_private_collision",
+        "midpoint": "helper_has_a_conflicting_desire",
+        "cost": "friendship_trust_cracks",
+        "indian_texture": "college_notice_and_proxy_bureaucracy",
+        "ending": "relationship_choice_defeats_scheme"
+      },
+      "structural_preflight": 70,
+      "breakdown": {
+        "causality": 12,
+        "character_agency": 12,
+        "tone_coherence": 11,
+        "retention_architecture": 12,
+        "originality_preflight": 12,
+        "production_feasibility": 7,
+        "packaging_alignment": 4
+      },
+      "hard_gates": {
+        "independent_authorship_declared": "requires_evidence",
+        "reference_specific_material_absent": "requires_evidence",
+        "policy_preflight_passed": "requires_evidence",
+        "character_desire_present": "requires_evidence",
+        "mistake_causes_escalation": "requires_evidence",
+        "midpoint_changes_interpretation": "requires_evidence",
+        "relationship_cost_present": "requires_evidence",
+        "payoff_uses_planted_information": "requires_evidence",
+        "packaging_promise_is_true": "requires_evidence"
+      },
+      "red_team": [
+        "Weak adjacency between desire, mistake, reversal and cost; causality needs a room rewrite.",
+        "Humour, acting, visual appeal and audience response remain unmeasured until table read/animatic/analytics."
+      ],
+      "predicted_views": null,
+      "artistic_quality_score": null
+    }
+  ],
+  "candidate_digest": "c3ce3ef806cc41f47335a0bdc1d73d1631d32b2074938477dab8a1fb222fb7de",
+  "next_required_evidence": [
+    "table_read",
+    "animatic_timing",
+    "originality_review",
+    "accent_authenticity_if_used",
+    "thumbnail_mobile_test",
+    "owner_story_approval"
+  ]
+}

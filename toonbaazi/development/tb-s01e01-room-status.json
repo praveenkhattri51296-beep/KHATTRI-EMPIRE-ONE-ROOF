@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "battle_digest": "c3ce3ef806cc41f47335a0bdc1d73d1631d32b2074938477dab8a1fb222fb7de",
+  "explored": 200,
+  "shortlisted": 10,
+  "selection": null,
+  "status": "room_review_required",
+  "completed": ["structural option generation","diversity shortlist","automated red-team warnings","no-view-prediction check"],
+  "blocked_until": ["source script checksum verification","showrunner comparison","independent originality review","spoken comedy table read","animatic retention test","owner story approval"],
+  "note": "The highest structural score is not automatically the best episode. No candidate is canon merely because automation ranked it."
+}

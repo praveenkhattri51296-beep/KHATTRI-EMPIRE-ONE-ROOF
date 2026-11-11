@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "status": "working_character_bible",
   "rule": "These are original working constraints. Source-locked facts win; story evolution requires a logged continuity update.",
   "characters": {
@@ -13,7 +13,33 @@
         "Rocky": "competitive trust",
         "Golu": "protective friction"
       },
-      "season_arc": "learns that being correct is not the same as being present"
+      "season_arc": "learns that being correct is not the same as being present",
+      "status": "flagship_main_ensemble_character_owner_inspired_fiction",
+      "privacy": "Never reveal owner biography, location, relationships or recordings without explicit approval.",
+      "competence": "pattern recognition, composure and reading social contradictions",
+      "vulnerability": "mistakes emotional distance for protection and can become frighteningly controlled when hurt",
+      "performance_modes": {
+        "still_water": "quiet observation, minimal gesture, delayed dry turn",
+        "friend_chaos": "looser posture, fast playful retaliation, warmth visible",
+        "earned_anger": "lower volume before intensity; precise words; anger changes a relationship",
+        "mischievous_menace": "controlled playful darkness, never cruelty for applause",
+        "unguarded": "hesitation and incomplete sentences; no joke used to erase emotion"
+      },
+      "mode_triggers": "betrayal, protection, public misunderstanding, moral contradiction or private vulnerability—not random sound effects",
+      "entry_language": "Environment may punctuate a reveal (storm, power cut, DJ stop, bell, generator, sudden silence), but spectacle never replaces setup and no device repeats mechanically.",
+      "costume_identity": {
+        "anchor": "clean angular layering plus one controlled warm accent",
+        "range": [
+          "campus casual",
+          "festival",
+          "formal",
+          "sport",
+          "winter",
+          "disguise"
+        ],
+        "rule": "Change outfit with story while preserving at least two recognition anchors."
+      },
+      "anti_favoritism": "Khattri earns competence and consequences. Other characters never become stupid to make him impressive."
     },
     "Rocky": {
       "silhouette": "broad open stance, sporty asymmetry",
@@ -25,7 +51,18 @@
         "Khattri": "rivalry with respect",
         "Golu": "co-conspirator who exposes the bluff"
       },
-      "season_arc": "separates genuine confidence from performance"
+      "season_arc": "separates genuine confidence from performance",
+      "competence": "physical confidence, improvisation and practical execution",
+      "vulnerability": "fears being dismissed when performance drops",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "broad open stance, sporty asymmetry",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     },
     "Golu": {
       "silhouette": "rounded layers, expressive hands, forward lean",
@@ -37,7 +74,18 @@
         "Khattri": "tests his emotional distance",
         "Rocky": "amplifies and punctures his schemes"
       },
-      "season_arc": "turns sensitivity into agency rather than permanent reaction"
+      "season_arc": "turns sensitivity into agency rather than permanent reaction",
+      "competence": "emotional perception, social memory and rapid association",
+      "vulnerability": "fears exclusion and acts before certainty",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "rounded layers, expressive hands, forward lean",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     },
     "Rahul": {
       "silhouette": "precise posture disrupted by deliberate athletic styling",
@@ -48,7 +96,18 @@
       "relationships": {
         "core_trio": "needs their messiness but judges their methods"
       },
-      "season_arc": "integrates intellect and physical confidence without imitation"
+      "season_arc": "integrates intellect and physical confidence without imitation",
+      "competence": "research, systems thinking and preparation",
+      "vulnerability": "fears identity cannot be redesigned",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "precise posture disrupted by deliberate athletic styling",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     },
     "Staff": {
       "silhouette": "role-specific shape language, never a recycled core silhouette",
@@ -57,7 +116,18 @@
       "dialogue_rhythm": "distinct per role",
       "comedic_engine": "authority colliding with student logic",
       "relationships": {},
-      "season_arc": "walk-on category, not silently promoted to core cast"
+      "season_arc": "walk-on category, not silently promoted to core cast",
+      "competence": "role-specific institutional knowledge",
+      "vulnerability": "must be specified per appearance",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "role-specific shape language, never a recycled core silhouette",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     },
     "Simran": {
       "silhouette": "tall layered fashion shape with phone-led gestures",
@@ -68,7 +138,18 @@
       "relationships": {
         "core_trio": "source material, rivals, and reluctant collaborators"
       },
-      "season_arc": "learns to participate in reality instead of only packaging it"
+      "season_arc": "learns to participate in reality instead of only packaging it",
+      "competence": "public narrative, visual presentation and social sensing",
+      "vulnerability": "fears being unseen without a public frame",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "tall layered fashion shape with phone-led gestures",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     },
     "Bunty": {
       "silhouette": "low-energy slouch with one precise visual accent",
@@ -79,7 +160,47 @@
       "relationships": {
         "core_trio": "observer whose selective loyalty changes outcomes"
       },
-      "season_arc": "moves from detached witness to accountable friend"
+      "season_arc": "moves from detached witness to accountable friend",
+      "competence": "observation, patience and decisive information timing",
+      "vulnerability": "confuses detachment with innocence",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "costume_identity": {
+        "anchor": "low-energy slouch with one precise visual accent",
+        "rule": "Story-motivated variation must preserve recognition."
+      }
     }
+  },
+  "privacy": "Khattri is owner-inspired fiction. Never infer or publish private owner facts; explicit approval is required for biographical detail or any voice recording.",
+  "performance_rules": {
+    "voice_originality": "No celebrity, creator or protected-character imitation. Pitch centers are continuity guides, not a substitute for acting.",
+    "accent_authenticity": "Regional speech requires authentic review; identity itself is never the punchline.",
+    "catchphrase": "No compulsory catchphrase. Repetition must arise from story and audience response.",
+    "table_read": "Every locked script needs a spoken table read and human acting notes.",
+    "mode_transition": "A mode shift needs an observable trigger, breath/pause change and consequence; random intensity is rejected."
+  },
+  "costume_system": {
+    "rule": "Wardrobe may change every episode and scene when motivated; recognition anchors cannot all change at once.",
+    "recognition_anchors": [
+      "face geometry",
+      "body proportions",
+      "movement grammar",
+      "character-specific accent colour or shape cue"
+    ],
+    "required_receipt": [
+      "story purpose",
+      "silhouette thumbnail test",
+      "palette contrast test",
+      "prior-outfit repetition check"
+    ],
+    "forbidden": [
+      "copyrighted costume replica",
+      "regional caricature",
+      "unmotivated luxury flex",
+      "outfit that erases character readability"
+    ]
   }
 }

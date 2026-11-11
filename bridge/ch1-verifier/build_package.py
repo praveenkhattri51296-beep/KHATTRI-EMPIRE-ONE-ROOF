@@ -9,7 +9,7 @@ FILES = (
     "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1", "README.md",
     "START-HERE.cmd", "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd",
 )
-PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier-v4.zip"
+PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier-v5.zip"
 MANIFEST = ROOT / "SHA256SUMS.txt"
 
 
@@ -21,7 +21,7 @@ def main() -> None:
     MANIFEST.write_text("".join(f"{digest(ROOT / name)}  {name}\n" for name in FILES), encoding="utf-8")
     with zipfile.ZipFile(PACKAGE, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name in (*FILES, MANIFEST.name):
-            info = zipfile.ZipInfo(f"UnfortunatelyHuman-ReadOnly-Verifier/{name}", (2026, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(f"UnfortunatelyHuman-ReadOnly-Verifier-v5/{name}", (2026, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100600 << 16
             archive.writestr(info, (ROOT / name).read_bytes(), compresslevel=9)

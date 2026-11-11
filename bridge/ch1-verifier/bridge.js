@@ -17,7 +17,19 @@ const http = require('http');
 const crypto = require('crypto');
 const cp = require('child_process');
 
-const HOME = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifier');
+// V5 accepts an installer-selected, fresh per-attempt state root. This avoids
+// ever overwriting a stale Windows ACL from an earlier failed installation.
+const CLI_ARGS = process.argv.slice(2);
+let runtimeArgs = [...CLI_ARGS];
+let homeOverride = null;
+if (runtimeArgs[0] === '--home') {
+  homeOverride = runtimeArgs[1];
+  runtimeArgs = runtimeArgs.slice(2);
+  if (!homeOverride || !path.isAbsolute(homeOverride) || homeOverride.includes('\0')) {
+    throw Error('V5 local state path is invalid');
+  }
+}
+const HOME = homeOverride || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifierV5');
 const CLIENT = path.join(HOME, 'client.dpapi');
 const DRIVE_TOKEN = path.join(HOME, 'drive.dpapi');
 const YT_TOKEN = path.join(HOME, 'youtube.dpapi');
@@ -231,11 +243,11 @@ function status() {
 if (require.main === module) {
   (async () => {
     try {
-      const mode = process.argv[2];
-      if (mode === 'setup') await setup(process.argv[3] || '');
+      const mode = runtimeArgs[0];
+      if (mode === 'setup') await setup(runtimeArgs[1] || '');
       else if (mode === 'poll') await poll();
       else if (mode === 'status') status();
-      else throw Error('Usage: setup <Desktop OAuth JSON> | poll | status');
+      else throw Error('Usage: [--home <absolute path>] setup <Desktop OAuth JSON> | poll | status');
     } catch (error) {
       const safeError = 'ERROR: ' + String(error?.message || 'Unknown verifier failure').replace(/[\r\n]/g, ' ').slice(0, 180);
       try { note(safeError); }

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "channel": {
+    "name": "Unfortunately Human",
+    "handle": "@unfortunatelyhuman_",
+    "language": "en-US",
+    "positioning": "Cinematic, evidence-aware stories about behavior, boundaries and self-awareness without diagnosis or fearbait."
+  },
+  "assets": {
+    "profile_upload": "unfortunately-human-profile-800.png",
+    "profile_source": "unfortunately-human-profile.png",
+    "banner_upload": "unfortunately-human-banner-youtube-2560x1440.png",
+    "banner_source": "unfortunately-human-banner.png",
+    "banner_safe_area": "1235x338 centered within 2560x1440"
+  },
+  "description": "Why do ordinary human moments become confusing, tense, or unexpectedly revealing? Unfortunately Human explores behavior, boundaries, communication, and self-awareness through cinematic, practical stories. We focus on observable patterns—not armchair diagnosis, mind-reading, or fearbait. New episodes turn complicated situations into clearer choices you can use in real life. Educational content only; not medical or mental-health advice.",
+  "short_description": "Behavior, boundaries, and self-awareness—without labels, mind-reading, or fearbait.",
+  "playlists": [
+    {"order": 1, "name": "Start Here: Human Behavior Without the Hype", "purpose": "Best original, accurate entry videos"},
+    {"order": 2, "name": "Boundaries You Can Actually Use", "purpose": "Practical communication and consent"},
+    {"order": 3, "name": "Relationships: Patterns, Not Diagnoses", "purpose": "Context-aware relationship behavior"},
+    {"order": 4, "name": "Social Signals & Misunderstandings", "purpose": "Competing explanations for observable behavior"},
+    {"order": 5, "name": "Unfortunately Human Shorts", "purpose": "Short original insights, not recycled duplicates"}
+  ],
+  "homepage_order": [
+    "Channel trailer for new viewers",
+    "Start Here: Human Behavior Without the Hype",
+    "Latest original upload",
+    "Boundaries You Can Actually Use",
+    "Relationships: Patterns, Not Diagnoses",
+    "Unfortunately Human Shorts"
+  ],
+  "packaging_rules": [
+    "Titles promise one specific observable situation and match the video.",
+    "Thumbnails use one human tension, two to four words, and no diagnostic labels.",
+    "No fabricated research, authority, certainty, or universal motives.",
+    "No celebrity or creator imitation.",
+    "Every script, visual, voice, music, and SFX asset requires rights evidence."
+  ],
+  "activation_status": "assets_approved_locally_not_applied_to_youtube",
+  "activation_requirements": [
+    "exact UC channel ID verified through official read-only OAuth",
+    "owner-authorized channel customization scope",
+    "current branding backed up before replacement",
+    "post-change read-back confirms the expected channel"
+  ]
+}

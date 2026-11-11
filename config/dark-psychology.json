@@ -45,5 +45,6 @@
   ],
   "expected_youtube_handle": "@unfortunatelyhuman_",
   "cloud_evidence": "state/dark-cloud-evidence.json",
-  "vault": ".secure/ch1-vault.json.enc"
+  "vault": ".secure/ch1-vault.json.enc",
+  "branding": "channel1-dark-v3/branding/channel-branding.json"
 }

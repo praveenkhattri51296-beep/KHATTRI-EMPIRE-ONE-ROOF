@@ -2,15 +2,15 @@
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $node=(Get-Command node.exe -ErrorAction Stop).Source
-$home=Join-Path $env:LOCALAPPDATA 'UnfortunatelyHumanVerifier'
-$app=Join-Path $home 'app'
+$verifierRoot=Join-Path $env:LOCALAPPDATA 'UnfortunatelyHumanVerifier'
+$app=Join-Path $verifierRoot 'app'
 New-Item -ItemType Directory -Path $app -Force | Out-Null
 foreach ($name in @('bridge.js','dpapi.ps1')) {
   Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $app $name) -Force
 }
 # Restrict the verifier directory to this Windows account before creating encrypted grants.
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent().Name
-& icacls.exe $home '/inheritance:r' '/grant:r' "${identity}:(OI)(CI)F" '/T' '/Q' | Out-Null
+& icacls.exe $verifierRoot '/inheritance:r' '/grant:r' "${identity}:(OI)(CI)F" '/T' '/Q' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not restrict verifier directory permissions. Setup stopped.' }
 $dialog=New-Object System.Windows.Forms.OpenFileDialog
 $dialog.Title='Select a Desktop OAuth client JSON from Google Cloud (not a token)'

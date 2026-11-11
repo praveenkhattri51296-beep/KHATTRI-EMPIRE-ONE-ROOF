@@ -75,6 +75,14 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertIn("Disable-ScheduledTask -TaskName $task", source)
         self.assertIn("-RunLevel Limited", source)
 
+    def test_powershell_scripts_do_not_assign_reserved_home_variable(self):
+        for name in ("install.ps1", "remove.ps1"):
+            source = (APP / name).read_text(encoding="utf-8")
+            self.assertIsNone(
+                re.search(r"(?im)^\s*\$home\s*=", source),
+                f"{name} assigns PowerShell's read-only HOME variable",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

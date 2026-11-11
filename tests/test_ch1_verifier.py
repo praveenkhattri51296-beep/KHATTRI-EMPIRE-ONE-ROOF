@@ -65,14 +65,14 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
         secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
         self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
-        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v5.zip").is_file())
+        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v6.zip").is_file())
         text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
         self.assertNotIn('client_secret\":', text)
         self.assertNotIn('refresh_token\":', text)
 
     def test_installer_registers_only_after_setup_and_disables_on_failed_poll(self):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
-        self.assertLess(source.index("'setup' $oauthPath"), source.index("Register-ScheduledTask"))
+        self.assertLess(source.index("'setup',$privateOAuthPath"), source.index("Register-ScheduledTask"))
         self.assertIn("Disable-ScheduledTask -TaskName $task", source)
         self.assertIn("-RunLevel Limited", source)
 
@@ -88,41 +88,61 @@ class Ch1VerifierTests(unittest.TestCase):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("ConvertFrom-Json -ErrorAction Stop", source)
         self.assertIn("$oauthDocument.installed.client_id", source)
-        self.assertIn("UnfortunatelyHumanVerifier-V5-SAFE-ERROR.txt", source)
+        self.assertIn("UnfortunatelyHumanVerifier-V6-SAFE-ERROR.txt", source)
         self.assertIn("Start-Process -FilePath 'notepad.exe'", source)
         self.assertIn("OAuth tokens included in this report: NO", source)
-        self.assertIn("$nodeOutput=@(& $node", source)
+        self.assertIn("Invoke-NativeCapture $node", source)
+        self.assertNotIn("@(& $node", source)
         self.assertIn("Get-ChildItem -LiteralPath $root -File -Filter 'client_secret*.json'", source)
         self.assertIn("$validCandidates.Count -eq 1", source)
 
-    def test_v5_launcher_opens_visible_setup_without_leaving_a_command_prompt(self):
+    def test_v6_launcher_keeps_failures_visible_without_a_second_window(self):
         source = (APP / "START-HERE.cmd").read_text(encoding="utf-8")
-        self.assertIn("V5 LAUNCHER STARTED", source)
-        self.assertIn("start \"Unfortunately Human Safe Setup V5\" powershell.exe", source)
-        self.assertNotIn("-NoExit", source)
+        self.assertIn("V6 LAUNCHER STARTED", source)
+        self.assertIn("powershell.exe -STA -NoProfile", source)
+        self.assertNotIn("start \"", source)
+        self.assertIn("window is intentionally staying open", source)
+        self.assertIn("pause >nul", source)
         self.assertIn("Do not type commands", source)
         self.assertIn("-ExecutionPolicy Bypass", source)
         self.assertIn("if not exist \"%~dp0install.ps1\"", source)
 
-    def test_v5_uses_fresh_state_root_sid_acl_and_automatic_location_fallback(self):
+    def test_v6_uses_fresh_state_root_sid_acl_and_automatic_location_fallback(self):
         installer = (APP / "install.ps1").read_text(encoding="utf-8")
         bridge = BRIDGE.read_text(encoding="utf-8")
-        self.assertIn("UnfortunatelyHumanVerifierV5-", installer)
+        self.assertIn("UnfortunatelyHumanVerifierV6-", installer)
         self.assertIn("[Guid]::NewGuid()", installer)
         self.assertIn("@($env:LOCALAPPDATA,$env:USERPROFILE)", installer)
         self.assertIn("$windowsIdentity.User.Value", installer)
         self.assertIn("$aclGrant='*'+$sid+':(OI)(CI)F'", installer)
         self.assertIn(".acl-write-test", installer)
-        self.assertIn("'--home' $verifierRoot 'setup'", installer)
+        self.assertIn("@($bridgePath,'--home',$verifierRoot,'probe')", installer)
+        self.assertIn("@($bridgePath,'--home',$verifierRoot,'setup',$privateOAuthPath)", installer)
         self.assertIn("--home \"{1}\" poll", installer)
-        self.assertIn("SAFE READY V5", installer)
+        self.assertIn("SAFE READY V6", installer)
         self.assertIn("runtimeArgs[0] === '--home'", bridge)
-        self.assertIn("UnfortunatelyHumanVerifierV5", bridge)
+        self.assertIn("UnfortunatelyHumanVerifierV6", bridge)
         self.assertNotIn("'UnfortunatelyHumanVerifier');", bridge)
 
-    def test_v5_home_argument_is_used_for_secret_free_status(self):
+    def test_v6_native_capture_preflight_and_private_oauth_staging_regression(self):
+        installer = (APP / "install.ps1").read_text(encoding="utf-8")
+        bridge = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("System.Diagnostics.ProcessStartInfo", installer)
+        self.assertIn("RedirectStandardOutput=$true", installer)
+        self.assertIn("RedirectStandardError=$true", installer)
+        self.assertIn("ReadToEndAsync()", installer)
+        self.assertIn("Get-SafeNativeFailure", installer)
+        self.assertIn("Node.js was denied local file access", installer)
+        self.assertIn("$privateOAuthPath=Join-Path $verifierRoot", installer)
+        self.assertIn("Remove-Item -LiteralPath $privateOAuthPath", installer)
+        self.assertIn("else if (mode === 'probe') probe();", bridge)
+        self.assertIn("NODE AND DPAPI PREFLIGHT OK", bridge)
+        self.assertIn("dpapi('protect', marker)", bridge)
+        self.assertIn("dpapi('unprotect', protectedMarker)", bridge)
+
+    def test_v6_home_argument_is_used_for_secret_free_status(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "fresh v5 state"
+            root = Path(temp) / "fresh v6 state"
             root.mkdir()
             (root / "config.json").write_text(json.dumps({
                 "version": 1,
@@ -141,7 +161,7 @@ class Ch1VerifierTests(unittest.TestCase):
             self.assertTrue(report["readOnly"])
             self.assertFalse(report["tokenValuesExposed"])
 
-    def test_v5_failure_is_token_free_and_does_not_enable_any_task(self):
+    def test_v6_failure_is_token_free_and_does_not_enable_any_task(self):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
         stop = source.index("function Stop-Safely")
         register = source.index("Register-ScheduledTask")

@@ -1,0 +1,93 @@
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from autopilot.secret_vault import VaultError, get, initialize, list_entries, put, read_private_file
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SecretVaultTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.vault = self.base / ".secure" / "vault.enc"
+        self.passphrase = b"correct horse battery staple 2026"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_round_trip_permissions_and_no_plaintext(self):
+        initialize(self.vault, self.passphrase)
+        secret = b'{"refresh_token":"highly-sensitive-test-value"}'
+        put(self.vault, self.passphrase, "youtube.ch1.oauth", secret)
+        self.assertEqual(get(self.vault, self.passphrase, "youtube.ch1.oauth"), secret)
+        self.assertEqual(list_entries(self.vault, self.passphrase), ["youtube.ch1.oauth"])
+        self.assertEqual(stat.S_IMODE(self.vault.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.vault.parent.stat().st_mode), 0o700)
+        self.assertNotIn(b"highly-sensitive-test-value", self.vault.read_bytes())
+
+    def test_wrong_passphrase_and_tamper_fail_closed(self):
+        initialize(self.vault, self.passphrase)
+        with self.assertRaises(VaultError):
+            list_entries(self.vault, b"wrong passphrase long enough")
+        doc = json.loads(self.vault.read_text())
+        doc["ciphertext"] = doc["ciphertext"][:-4] + "AAAA"
+        self.vault.write_text(json.dumps(doc))
+        os.chmod(self.vault, 0o600)
+        with self.assertRaises(VaultError):
+            list_entries(self.vault, self.passphrase)
+
+    def test_rejects_public_or_symlinked_input(self):
+        source = self.base / "pass.txt"
+        source.write_text("long enough private passphrase")
+        os.chmod(source, 0o644)
+        with self.assertRaises(VaultError):
+            read_private_file(source)
+        os.chmod(source, 0o600)
+        link = self.base / "link.txt"
+        link.symlink_to(source)
+        with self.assertRaises(VaultError):
+            read_private_file(link)
+
+    def test_github_workflows_do_not_schedule_or_persist_production_secrets(self):
+        production = (ROOT / ".github/workflows/production.yml").read_text()
+        envcheck = (ROOT / ".github/workflows/envcheck.yml").read_text()
+        self.assertNotIn("schedule:", production)
+        self.assertNotIn("YT_TOKENS_MAIN:", production)
+        self.assertNotIn("Publish due approved items", production)
+        self.assertNotIn("git push", envcheck)
+        self.assertNotIn("contents: write", envcheck)
+        self.assertIn("persist-credentials: false", production)
+        self.assertIn("persist-credentials: false", envcheck)
+
+    def test_cli_never_prints_secret_and_can_consume_inputs(self):
+        pass_file = self.base / "pass.txt"
+        pass_file.write_bytes(self.passphrase)
+        os.chmod(pass_file, 0o600)
+        run = subprocess.run(
+            [sys.executable, "scripts/vault_control.py", "init", "--vault", str(self.vault),
+             "--passphrase-file", str(pass_file)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        secret_file = self.base / "oauth.json"
+        literal = "do-not-print-this-token"
+        secret_file.write_text(json.dumps({"refresh_token": literal}))
+        os.chmod(secret_file, 0o600)
+        run = subprocess.run(
+            [sys.executable, "scripts/vault_control.py", "put", "--vault", str(self.vault),
+             "--passphrase-file", str(pass_file), "--secret-file", str(secret_file),
+             "--name", "youtube.ch1.oauth", "--consume-inputs"],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn(literal, run.stdout + run.stderr)
+        self.assertFalse(secret_file.exists())
+        self.assertFalse(pass_file.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

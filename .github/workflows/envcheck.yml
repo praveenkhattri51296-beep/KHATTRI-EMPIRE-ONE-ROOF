@@ -1,28 +1,24 @@
-name: EnvCheck
+name: Secret presence check — values never persisted
 on:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - name: Env presence
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Report presence only
         env:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
-          YT_TOKENS_BABLOO: ${{ secrets.YT_TOKENS_BABLOO }}
-          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
+          EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
         run: |
-          mkdir -p state
           s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
-          printf '{"YT_CREDENTIALS":"%s","YT_TOKENS_MAIN":"%s","YT_TOKENS_BABLOO":"%s","DROPBOX_TOKEN":"%s"}\n' \
-            "$(s "$YT_CREDENTIALS")" "$(s "$YT_TOKENS_MAIN")" "$(s "$YT_TOKENS_BABLOO")" "$(s "$DROPBOX_TOKEN")" \
-            > state/env-status.json
-          cat state/env-status.json
-          git config user.name trill-bot
-          git config user.email bot@trill.local
-          git add state/env-status.json
-          git commit -m "env: status"
-          git push
+          printf 'YT_CREDENTIALS=%s\n' "$(s "$YT_CREDENTIALS")"
+          printf 'YT_TOKENS_MAIN=%s\n' "$(s "$YT_TOKENS_MAIN")"
+          printf 'EXPECTED_CHANNEL_ID=%s\n' "$(s "$EXPECTED_CHANNEL_ID")"
+          echo 'No value was written, committed, uploaded, or echoed.'

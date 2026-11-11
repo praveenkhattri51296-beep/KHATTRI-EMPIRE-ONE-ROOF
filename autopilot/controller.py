@@ -22,6 +22,11 @@ class Controller:
             "system.goal": "policy-safe sustainable channel growth",
             "system.source_of_truth": "repository + SQLite audit memory",
             "system.rule": "safe internal work is automatic; credentials, publishing and destructive actions stay gated",
+            "toonbaazi.north_star": "Original Indian cinematic animated comedy-mystery with 100M-class ambition, never a view guarantee",
+            "toonbaazi.khattri": "owner-inspired flagship fiction; protect private facts; consequential but never compulsory winner",
+            "toonbaazi.ensemble": "every recurring character needs agency, competence, flaw, comedy engine and arc; never weaken others to flatter Khattri",
+            "toonbaazi.originality": "learn abstract craft only; never copy characters, plots, dialogue, jokes, voices, music, branding or signature compositions",
+            "toonbaazi.selection": "explore 100-200 possibilities, combine narrowly, red-team, table-read and animatic-test before owner approval",
         }
         for key, value in defaults.items():
             if self.memory.recall(key) is None:
@@ -56,7 +61,8 @@ class Controller:
                  "## TESTED", f"- {len(results)} agents completed; audit chain valid: {self.memory.verify_audit()}",
                  "", "## FIXED", "- Overdue queue slots safely moved forward when found.",
                  "- Rights, QC, backup and analytics manifests refreshed atomically.",
-                 "", "## NEW", "- Original content drafts replenished without auto-approving them.",
+                 "", "## NEW", "- Toonbaazi creative room explored 200 structural options without auto-selecting or inventing views.",
+                 "- Owner vision, Khattri privacy, ensemble balance, originality, voice, visual and backtest rules remain locked in versioned canon.",
                  "", "## BLOCKED"]
         lines += [f"- {x['stage']}: {x['status']}" for x in blocked] or ["- Nothing"]
         lines += ["", "## NEXT", "- System will repeat the safe cycle; production remains fail-closed until every release gate passes.", ""]

@@ -30,8 +30,14 @@ class Dashboard:
                                           ("analytics", "analytics-summary.json"), ("plan", "pipeline-plan.json")):
                         try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
                         except (OSError, ValueError): data[key] = None
-                    try: data["toonbaazi"] = toonbaazi_audit(app.root)
-                    except (OSError, ValueError, KeyError) as exc: data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
+                    try:
+                        data["toonbaazi"] = toonbaazi_audit(app.root)
+                        data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
+                        data["completeness"] = json.loads((app.root / "toonbaazi/production/completeness-matrix.json").read_text(encoding="utf-8"))
+                    except (OSError, ValueError, KeyError) as exc:
+                        data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
+                        data["creative_battle"] = None
+                        data["completeness"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
                 if path in ("/", "/index.html"):

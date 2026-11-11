@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from .creative_engine import validate_battle
 
 REQUIRED_BEATS = {
     "cold_open_contradiction", "character_desire", "inciting_mistake",
@@ -97,7 +98,7 @@ def validate_season(jobs: list[dict[str, Any]], window: int = 3) -> list[str]:
 
 def validate_characters(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
-    required = {"silhouette", "motive", "flaw", "dialogue_rhythm", "comedic_engine", "relationships", "season_arc"}
+    required = {"silhouette", "motive", "flaw", "dialogue_rhythm", "comedic_engine", "relationships", "season_arc", "competence", "vulnerability", "performance_modes", "costume_identity"}
     chars = data.get("characters", {})
     for name in ("Khattri", "Rocky", "Golu", "Rahul", "Simran", "Bunty", "Staff"):
         missing = required - set(chars.get(name, {}))
@@ -134,6 +135,76 @@ def validate_pipeline(data: dict[str, Any]) -> list[str]:
         errors.append("lip sync must be required")
     return errors
 
+def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any], references: dict[str, Any],
+                             lab: dict[str, Any], visual: dict[str, Any], voice: dict[str, Any],
+                             learning: dict[str, Any], policy: dict[str, Any], brand: dict[str, Any],
+                             room: dict[str, Any], battle: dict[str, Any], audio: dict[str, Any],
+                             localization: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    ambition = constitution.get("ambition", {})
+    if "never a view guarantee" not in ambition.get("scale_language", ""):
+        errors.append("100M ambition must explicitly reject a view guarantee")
+    rejects = " ".join(constitution.get("hard_rejects", [])).lower()
+    for phrase in ("copied", "voice imitation", "random twist", "regional accent", "self-awarded"):
+        if phrase not in rejects: errors.append(f"creative hard reject missing: {phrase}")
+    khattri = constitution.get("khattri_lock", {})
+    if "owner's fictionalized" not in khattri.get("identity", ""):
+        errors.append("Khattri owner-inspired fiction lock missing")
+    if "not compulsory" not in khattri.get("position", ""):
+        errors.append("Khattri anti-favoritism lock missing")
+    agent_ids = {item.get("id") for item in agents.get("agents", [])}
+    required_agents = {"showrunner", "character_director", "comedy_room", "retention_engineer",
+                       "originality_guard", "policy_rights", "red_team", "final_editor"}
+    if missing := required_agents - agent_ids:
+        errors.append(f"creative agents missing: {','.join(sorted(missing))}")
+    if len(agents.get("agents", [])) < 15: errors.append("creative room must contain at least 15 specialized roles")
+    if not references.get("transformation_test") or references.get("fail_rule") is None:
+        errors.append("reference transformation gate missing")
+    limits = lab.get("count", {})
+    if limits.get("minimum") != 100 or limits.get("maximum") != 200:
+        errors.append("battle exploration must be locked to 100..200")
+    if lab.get("score", {}).get("perfect_score_allowed") is not False:
+        errors.append("battle lab must reject self-awarded perfect scores")
+    if "static slideshow presented as final animation" not in visual.get("reject", []):
+        errors.append("visual bible must reject static slideshow delivery")
+    if "no celebrity/creator impersonation" not in voice.get("rights", []):
+        errors.append("voice impersonation guard missing")
+    state = learning.get("current_state", {})
+    if not state.get("owner_analytics_available") and state.get("view_prediction_enabled"):
+        errors.append("view prediction enabled without owner analytics")
+    if "strike-proof" not in policy.get("rule", ""):
+        errors.append("policy matrix must reject strike-proof claims")
+    if brand.get("master_brand") != "Toonbaazi" or "trademark" not in " ".join(brand.get("clearance_before_final_lock", [])).lower():
+        errors.append("Toonbaazi working brand or clearance gate missing")
+    if room.get("battle_digest") != battle.get("candidate_digest"):
+        errors.append("EP01 room status points to a different battle digest")
+    if room.get("selection") is not None and room.get("status") == "room_review_required":
+        errors.append("EP01 candidate selected before room review")
+    if "unlicensed commercial music" not in audio.get("reject", []):
+        errors.append("audio rights rejection missing")
+    if "accurate timed subtitles" not in localization.get("requirements", []):
+        errors.append("timed subtitle requirement missing")
+    if "Machine translation alone" not in localization.get("truth", ""):
+        errors.append("human localization review lock missing")
+    return errors
+
+def validate_completeness(data: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    rows = data.get("capabilities", [])
+    ids = [row.get("id") for row in rows]
+    if len(ids) != len(set(ids)): errors.append("duplicate completeness capability")
+    required = {"owner_inspired_khattri_privacy", "ensemble_agency_and_balance",
+                "dark_comedy_policy_safety", "copyright_and_reference_transformation",
+                "animation_and_lip_sync", "title_thumbnail_tournament",
+                "leakage_resistant_backtest", "anti_mess_change_control",
+                "release_rights_owner_approval"}
+    if missing := required - set(ids): errors.append(f"completeness capabilities missing: {','.join(sorted(missing))}")
+    allowed = set(data.get("states", []))
+    for row in rows:
+        if row.get("state") not in allowed: errors.append(f"{row.get('id')}: invalid completeness state")
+        if not row.get("evidence"): errors.append(f"{row.get('id')}: evidence note missing")
+    return errors
+
 def audit(root: Path) -> dict[str, Any]:
     dna = load(root / "toonbaazi/hybrid-v2.json")
     bank = load(root / "toonbaazi/episodes.json")
@@ -141,6 +212,20 @@ def audit(root: Path) -> dict[str, Any]:
     characters = load(root / "toonbaazi/characters.json")
     continuity = load(root / "toonbaazi/production/continuity-ledger.json")
     pipeline = load(root / "toonbaazi/production/pipeline.json")
+    constitution = load(root / "toonbaazi/creative-constitution.json")
+    agents = load(root / "toonbaazi/creative-agents.json")
+    references = load(root / "toonbaazi/reference-lessons.json")
+    lab = load(root / "toonbaazi/production/battle-lab.json")
+    visual = load(root / "toonbaazi/production/visual-bible.json")
+    voice = load(root / "toonbaazi/production/voice-bible.json")
+    learning = load(root / "toonbaazi/production/learning-loop.json")
+    policy = load(root / "toonbaazi/production/policy-matrix.json")
+    ep01_battle = load(root / "toonbaazi/development/tb-s01e01-battle.json")
+    brand = load(root / "toonbaazi/brand.json")
+    room = load(root / "toonbaazi/development/tb-s01e01-room-status.json")
+    completeness = load(root / "toonbaazi/production/completeness-matrix.json")
+    audio = load(root / "toonbaazi/production/audio-bible.json")
+    localization = load(root / "toonbaazi/production/localization-accessibility.json")
     jobs = bank.get("jobs", [])
     groups = {
         "drive_sources": validate_drive_manifest(manifest),
@@ -149,6 +234,9 @@ def audit(root: Path) -> dict[str, Any]:
         "season": validate_season(jobs),
         "continuity": validate_continuity(continuity, {j.get("episode") for j in jobs}),
         "pipeline": validate_pipeline(pipeline),
+        "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization),
+        "ep01_battle": validate_battle(ep01_battle),
+        "completeness": validate_completeness(completeness),
     }
     errors = [error for values in groups.values() for error in values]
     return {
@@ -156,6 +244,11 @@ def audit(root: Path) -> dict[str, Any]:
         "episodes": len(bank.get("jobs", [])),
         "drive_sources": len(manifest.get("sources", [])),
         "canon_digest": hashlib.sha256(
-            json.dumps({"dna": dna, "bank": bank, "manifest": manifest, "characters": characters, "continuity": continuity, "pipeline": pipeline}, sort_keys=True).encode()
+            json.dumps({"dna": dna, "bank": bank, "manifest": manifest, "characters": characters,
+                        "continuity": continuity, "pipeline": pipeline, "constitution": constitution,
+                        "agents": agents, "references": references, "lab": lab, "visual": visual,
+                        "voice": voice, "learning": learning, "policy": policy, "brand": brand, "room": room,
+                        "ep01_battle": ep01_battle, "completeness": completeness, "audio": audio,
+                        "localization": localization}, sort_keys=True).encode()
         ).hexdigest(),
     }

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "purpose": "Generate 100-200 structurally distinct episode treatments, reject incompatibilities and rank only structural preflight. This does not predict views or judge performed humour.",
+  "count": {"minimum":100,"default":144,"maximum":200},
+  "score": {"name":"structural_preflight","maximum_before_human_evidence":84,"perfect_score_allowed":false},
+  "dimensions": {
+    "desire": [
+      {"id":"protect_friend","tags":["relationship","secret"]},
+      {"id":"prove_competence","tags":["status","public"]},
+      {"id":"avoid_humiliation","tags":["status","secret"]},
+      {"id":"belong_without_admitting_it","tags":["relationship","emotion"]},
+      {"id":"control_the_story","tags":["public","secret"]},
+      {"id":"repair_a_private_mistake","tags":["emotion","consequence"]}
+    ],
+    "mistake": [
+      {"id":"confident_false_assumption","tags":["status","irony"]},
+      {"id":"help_that_removes_consent","tags":["relationship","consequence"]},
+      {"id":"small_lie_gets_public_proof","tags":["public","secret"]},
+      {"id":"right_clue_wrong_person","tags":["mystery","relationship"]},
+      {"id":"private_message_becomes_system_rule","tags":["institution","public"]},
+      {"id":"shortcut_creates_duplicate_obligation","tags":["chaos","consequence"]}
+    ],
+    "comedy_engine": [
+      {"id":"status_reversal","tags":["status","public"],"complexity":1},
+      {"id":"dramatic_irony","tags":["secret","irony"],"complexity":1},
+      {"id":"competence_wrong_battlefield","tags":["status","chaos"],"complexity":1},
+      {"id":"literal_rule_absurd_result","tags":["institution","irony"],"complexity":1},
+      {"id":"escalating_social_debt","tags":["relationship","consequence"],"complexity":2},
+      {"id":"public_private_collision","tags":["public","secret"],"complexity":2}
+    ],
+    "midpoint": [
+      {"id":"victim_authored_the_trap","tags":["mystery","agency"]},
+      {"id":"success_is_the_actual_problem","tags":["irony","consequence"]},
+      {"id":"enemy_was_protecting_someone","tags":["relationship","emotion"]},
+      {"id":"proof_is_real_but_conclusion_is_false","tags":["mystery","secret"]},
+      {"id":"private_conflict_becomes_institutional","tags":["institution","public"]},
+      {"id":"helper_has_a_conflicting_desire","tags":["relationship","agency"]}
+    ],
+    "cost": [
+      {"id":"friendship_trust_cracks","tags":["relationship","emotion"],"complexity":1},
+      {"id":"public_identity_changes","tags":["public","status"],"complexity":2},
+      {"id":"innocent_person_pays_first","tags":["consequence","emotion"],"complexity":1},
+      {"id":"winning_requires_confession","tags":["secret","emotion"],"complexity":1},
+      {"id":"institution_remembers_the_chaos","tags":["institution","consequence"],"complexity":2},
+      {"id":"lead_loses_control_of_the_narrative","tags":["public","agency"],"complexity":1}
+    ],
+    "indian_texture": [
+      {"id":"power_cut_and_generator_timing","tags":["environment"],"rule":"punctuation, not supernatural shortcut"},
+      {"id":"canteen_credit_and_social_ledger","tags":["social"],"rule":"specific behaviour, not poverty caricature"},
+      {"id":"family_group_voice_note_pressure","tags":["social"],"rule":"privacy and generational conflict, not accent mockery"},
+      {"id":"college_notice_and_proxy_bureaucracy","tags":["institution"],"rule":"institutional logic drives escalation"},
+      {"id":"festival_sound_light_interruption","tags":["environment","public"],"rule":"story-motivated spectacle"},
+      {"id":"hostel_jugaad_with_real_cost","tags":["chaos","consequence"],"rule":"inventiveness has consequence"}
+    ],
+    "ending": [
+      {"id":"comic_win_emotional_loss","tags":["emotion","irony"]},
+      {"id":"confession_solves_wrong_problem","tags":["secret","irony"]},
+      {"id":"quiet_character_owns_missing_fact","tags":["agency","mystery"]},
+      {"id":"public_story_reverses_again","tags":["public","status"]},
+      {"id":"paid_clue_opens_larger_thread","tags":["mystery","consequence"]},
+      {"id":"relationship_choice_defeats_scheme","tags":["relationship","emotion"]}
+    ]
+  },
+  "hard_gates": ["independent_authorship_declared","reference_specific_material_absent","policy_preflight_passed","character_desire_present","mistake_causes_escalation","midpoint_changes_interpretation","relationship_cost_present","payoff_uses_planted_information","packaging_promise_is_true"],
+  "human_evidence_required": ["table_read","animatic_timing","originality_review","accent_authenticity_if_used","thumbnail_mobile_test","owner_story_approval"]
+}

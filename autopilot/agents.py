@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 from .toonbaazi import audit as toonbaazi_audit
+from .creative_engine import generate_battle, validate_battle
+from .backtest import backtest
 
 @dataclass
 class AgentResult:
@@ -61,6 +63,23 @@ def toonbaazi_agent(root: Path, _: dict[str, Any]) -> AgentResult:
     except (OSError, ValueError, KeyError) as exc:
         return AgentResult("toonbaazi_canon", "error", {"error": str(exc)[:300]})
     return AgentResult("toonbaazi_canon", "ok" if detail["ok"] else "error", detail)
+
+
+def creative_room_agent(root: Path, _: dict[str, Any]) -> AgentResult:
+    try:
+        battle = generate_battle(root, "tb-s01e01", 200)
+        errors = validate_battle(battle)
+    except (OSError, ValueError, KeyError) as exc:
+        return AgentResult("creative_room", "error", {"error": str(exc)[:300]})
+    return AgentResult("creative_room", "ok" if not errors else "error", {
+        "episode": battle["episode"], "explored": battle["generated"],
+        "shortlist": len(battle["shortlist"]), "digest": battle["candidate_digest"],
+        "errors": errors, "truth": "structural preflight only; no views or artistic quality predicted"})
+
+
+def audience_calibration_agent(root: Path, _: dict[str, Any]) -> AgentResult:
+    detail = backtest(root)
+    return AgentResult("audience_calibration", "ok" if detail["status"] == "calibrated" else "waiting-data", detail)
 
 
 def queue_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -140,6 +159,6 @@ def policy_agent(root: Path, config: dict[str, Any]) -> AgentResult:
                         "destructive_actions": autonomy["destructive_actions"]})
 
 AGENTS: tuple[Callable[[Path, dict[str, Any]], AgentResult], ...] = (
-    integrity_agent, toonbaazi_agent, content_agent, queue_agent, credentials_agent, media_agent,
+    integrity_agent, toonbaazi_agent, creative_room_agent, audience_calibration_agent, content_agent, queue_agent, credentials_agent, media_agent,
     integrations_agent, rights_agent, monetization_agent, policy_agent,
 )

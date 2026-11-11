@@ -1,7 +1,16 @@
 {
-  "version": 1,
-  "stages": ["locked_script","storyboard","animatic","voice_performance","character_animation","lip_sync","lighting_composite","audio_mix","technical_qc","human_story_qc","owner_approval"],
+  "version": 2,
+  "stages": ["source_verified","creative_battle","room_selection","originality_preflight","rights_preflight","locked_script","table_read","storyboard","animatic","retention_review","packaging_preregistration","voice_performance","character_animation","lip_sync","lighting_composite","audio_mix","subtitle_accessibility","technical_qc","human_story_qc","current_policy_review","owner_approval","release_gate"],
   "required_delivery": {"container":"mp4","video_codec":"h264","width":1920,"height":1080,"fps":30,"audio_hz":44100,"runtime_seconds":{"minimum":300,"maximum":600}},
   "lip_sync": {"required":true,"method":"phoneme_or_viseme_timing","human_review":"required","rule":"A static-image sequence cannot pass character-animation readiness."},
-  "fail_closed": ["missing rights evidence","runtime outside lock","unapproved script","missing human acting review","static-only render","failed continuity check"]
+  "receipts": {
+    "creative":"battle digest, room decision, rejected directions and owner story approval",
+    "performance":"consent scope, table-read notes, voice mode map and lip-sync review",
+    "visual":"storyboard/animatic version, costume receipt, shot-intention review and artifact check",
+    "rights_policy":"asset provenance, music/SFX licenses, originality review and dated platform-policy review",
+    "packaging":"honest promise match, mobile read test and one-variable experiment preregistration",
+    "technical":"immutable render hash, ffprobe facts, QC findings, subtitle review and release decision"
+  },
+  "fail_closed": ["unverified canonical source when source facts are claimed","missing rights evidence","runtime outside lock","unapproved script","missing human acting review","static-only render","failed continuity check","reference similarity unresolved","current platform policy not reviewed","thumbnail promise absent from episode","owner approval absent"],
+  "truth":"A completed stage cannot be inferred from file presence; its receipt must exist and match the immutable episode/render digest."
 }

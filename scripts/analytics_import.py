@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse,csv,json,os
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-ALIASES={"video id":"video_id","video_id":"video_id","title":"title","impressions click-through rate (%)":"ctr","ctr":"ctr","average percentage viewed (%)":"avg_view_percentage","avg_view_percentage":"avg_view_percentage","returning viewers":"returning_viewers","returning_viewers":"returning_viewers"}
+ALIASES={"video id":"video_id","video_id":"video_id","title":"title","impressions click-through rate (%)":"ctr","ctr":"ctr","average percentage viewed (%)":"avg_view_percentage","avg_view_percentage":"avg_view_percentage","returning viewers":"returning_viewers","returning_viewers":"returning_viewers","slug":"slug","published at":"published_at","published_at":"published_at","impressions":"impressions"}
 
 def number(value,percent=False):
     if value is None or not str(value).strip():return None
@@ -23,7 +23,10 @@ def main(argv=None):
             normalized={ALIASES.get(k.strip().lower(),k.strip().lower()):v for k,v in raw.items() if k}
             vid=(normalized.get('video_id') or '').strip()
             if not vid:continue
-            rows.append({'video_id':vid,'title':(normalized.get('title') or '')[:100],
+            rows.append({'video_id':vid,'slug':(normalized.get('slug') or '').strip() or None,
+                         'title':(normalized.get('title') or '')[:100],
+                         'published_at':(normalized.get('published_at') or '').strip() or None,
+                         'impressions':int(number(normalized.get('impressions')) or 0),
                          'ctr':number(normalized.get('ctr'),True),
                          'avg_view_percentage':number(normalized.get('avg_view_percentage'),True),
                          'returning_viewers':int(number(normalized.get('returning_viewers')) or 0)})

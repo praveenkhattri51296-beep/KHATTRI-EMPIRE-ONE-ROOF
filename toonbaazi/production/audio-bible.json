@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "goal": "Dialogue-first cinematic sound with original motifs and Indian environmental specificity.",
+  "layers": ["clean dialogue","story-motivated ambience","foley tied to action","selective comic SFX","original_or_licensed_music","silence as an authored beat"],
+  "comedy_rule": "A sound can sharpen timing but cannot manufacture a joke absent from writing and performance.",
+  "darkness_rule": "Low-frequency tension, silence and perspective may support unease; copyrighted themes and recognizable sound signatures are rejected.",
+  "character_motifs": "Motifs must be newly composed, sparse, transform with character state and never announce every entrance mechanically.",
+  "rights_receipt": ["asset_id","creator_or_library","license","territory","platform","commercial_scope","proof_path","editor","episode_use"],
+  "mix_receipt": ["dialogue_intelligibility_review","loudness_measurement","true_peak_measurement","headphone_check","phone_speaker_check","music_ducking_review","human_approval"],
+  "reject": ["unlicensed commercial music","reference soundtrack imitation","meme SFX used as default language","constant loudness","synthetic voice or music without documented rights"]
+}

@@ -26,11 +26,48 @@ Run `python scripts/toonbaazi_validate.py`. It verifies source declarations, Hyb
 
 Recovery order: restore repository; verify manifest; restore owner-exported source pack by checksum; run validator and tests; run `python main.py autopilot`; inspect separate technical-health and production-readiness dashboard panels. External publishing remains fail-closed.
 
+## Creative intelligence
+
+The 100M language is an ambition standard, never a view guarantee. `creative-constitution.json` converts the owner direction into enforceable selection rules: explore widely, combine narrowly, reject copying, preserve Khattri privacy, and never weaken the ensemble to flatter the flagship character.
+
+Run a deterministic structural battle:
+
+```bash
+python scripts/toonbaazi_battle.py tb-s01e01 --count 200
+```
+
+The battle explores 100–200 combinations and keeps at most ten diverse options. Its score is explicitly `structural_preflight`, capped at 84 before human evidence. It never predicts views, performed humour, acting quality, or artistic greatness. EP01 currently has 200 explored options and no silently selected winner; source verification, showrunner review, originality review, table read, animatic and owner approval remain required.
+
+Backtesting uses only hypotheses timestamped before publication and owner exports or official API observations:
+
+```bash
+python scripts/toonbaazi_backtest.py
+```
+
+It reports `waiting-data` rather than inventing confidence when no eligible sample exists.
+
+## Brand and performance
+
+`Toonbaazi` remains the working master brand. That is not trademark clearance: search confusion, handles, domains, trademark review, spoken recall and international pronunciation must pass before final lock. Khattri is owner-inspired fiction, not a documentary; private biography and recordings require explicit approval. Wardrobe can change by story while recognition anchors remain stable. Regional accents require authentic review and identity itself is never the joke.
+
 ## Files
 
+- `toonbaazi/creative-constitution.json`: owner vision, quality ladder, privacy and hard rejects.
+- `toonbaazi/creative-agents.json`: independent showrunner, craft, safety and red-team responsibilities.
+- `toonbaazi/reference-lessons.json`: impact-only reference boundaries and transformation test.
+- `toonbaazi/brand.json`: working Toonbaazi brand architecture and clearance gates.
 - `toonbaazi/hybrid-v2.json`: measured working DNA.
-- `toonbaazi/characters.json`: silhouette, motive, flaw, rhythm, comedy, relationships, and arc.
+- `toonbaazi/characters.json`: silhouette, motive, flaw, performance modes, costumes, relationships, and arc.
 - `toonbaazi/episodes.json`: season registry. Proposals are explicitly unapproved.
+- `toonbaazi/development/tb-s01e01-battle.json`: reproducible 200-option EP01 structural battle.
+- `toonbaazi/production/battle-lab.json`: exploration dimensions and evidence cap.
+- `toonbaazi/production/visual-bible.json`: cinematography, Indian texture and animation minimum.
+- `toonbaazi/production/voice-bible.json`: original performance, consent, accent and table-read rules.
+- `toonbaazi/production/audio-bible.json`: dialogue, ambience, original music/SFX rights and mix receipts.
+- `toonbaazi/production/localization-accessibility.json`: subtitles, future dubbing and accessibility review.
+- `toonbaazi/production/learning-loop.json`: leakage-resistant analytics learning contract.
+- `toonbaazi/production/policy-matrix.json`: dark-comedy and release review risks.
+- `toonbaazi/production/completeness-matrix.json`: owner-vision coverage and honest evidence state.
 - `toonbaazi/production/continuity-ledger.json`: open/payoff threads.
 - `toonbaazi/production/pipeline.json`: animation, lip-sync, QC, and delivery contract.
 - `toonbaazi/production/packaging-experiments.json`: honest one-variable experiment log.

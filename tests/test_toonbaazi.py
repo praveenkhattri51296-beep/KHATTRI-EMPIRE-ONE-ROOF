@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from autopilot.backtest import backtest
+from autopilot.creative_engine import generate_battle, validate_battle
 from autopilot.toonbaazi import audit, validate_episode, validate_season
 from scripts import toonbaazi_sources
 
@@ -42,6 +44,45 @@ class ToonbaaziCanonTests(unittest.TestCase):
         proposals = [j for j in self.bank["jobs"] if j["canon"] == "proposal"]
         self.assertTrue(proposals)
         self.assertTrue(all(j["approval"] == "not_approved" for j in proposals))
+
+    def test_200_option_battle_is_deterministic_and_evidence_honest(self):
+        first = generate_battle(ROOT, "tb-s01e01", 200)
+        second = generate_battle(ROOT, "tb-s01e01", 200)
+        self.assertEqual(first["candidate_digest"], second["candidate_digest"])
+        self.assertEqual(first["generated"], 200)
+        self.assertEqual(validate_battle(first), [])
+        self.assertTrue(all(x["structural_preflight"] <= 84 for x in first["shortlist"]))
+        self.assertTrue(all(x["predicted_views"] is None for x in first["shortlist"]))
+        self.assertTrue(all(x["artistic_quality_score"] is None for x in first["shortlist"]))
+
+    def test_battle_rejects_fake_prediction_and_out_of_range_count(self):
+        with self.assertRaises(ValueError):
+            generate_battle(ROOT, "tb-s01e01", 99)
+        result = generate_battle(ROOT, "tb-s01e01", 100)
+        result["shortlist"][0]["predicted_views"] = 100_000_000
+        self.assertIn("views must not be predicted without an observed model", validate_battle(result))
+
+    def test_backtest_rejects_lookahead_and_waits_for_real_sample(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / "state").mkdir()
+            (root / "state/creative-hypotheses.json").write_text(json.dumps({"hypotheses": [{
+                "slug": "one", "registered_at": "2026-01-03T00:00:00Z", "prediction": {"ctr": 6.0}
+            }]}))
+            (root / "state/analytics.json").write_text(json.dumps({"videos": [{
+                "slug": "one", "published_at": "2026-01-02T00:00:00Z", "ctr": 7.0, "impressions": 1000
+            }]}))
+            result = backtest(root)
+            self.assertEqual(result["status"], "waiting-data")
+            self.assertEqual(result["matched"], 0)
+            self.assertIn("look-ahead", result["rejected"][0]["reason"])
+
+    def test_khattri_is_owner_inspired_but_privacy_and_ensemble_locked(self):
+        constitution = json.loads((ROOT / "toonbaazi/creative-constitution.json").read_text())
+        lock = constitution["khattri_lock"]
+        self.assertIn("fictionalized", lock["identity"])
+        self.assertIn("Never expose", lock["privacy"])
+        self.assertIn("not compulsory", lock["position"])
+        self.assertIn("no character is weakened", lock["ensemble_rule"])
 
     def test_source_import_is_all_or_nothing_and_checksum_locked(self):
         with tempfile.TemporaryDirectory() as temp:

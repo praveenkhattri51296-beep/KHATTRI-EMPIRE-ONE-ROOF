@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "goal": "Cinematic clarity and Indian lived texture with original designs; spectacle supports character and causality.",
+  "recognition_layers": ["silhouette","movement grammar","face readability","costume anchors","relationship blocking"],
+  "cinematography": {
+    "wide":"establish social geography and hidden information",
+    "medium":"primary comedy and relationship frame",
+    "close":"decision, lie, recognition or emotional cost—not default coverage",
+    "camera_motion":"motivated by discovery, pursuit, status change or emotional destabilization",
+    "lighting":"story state and time/place logic before beauty",
+    "hero_frame":"earned by a choice or reversal; never a compulsory Khattri glamour shot"
+  },
+  "indian_texture": ["specific campus notices","canteen and credit rituals","hostel improvisation","family-message pressure","festival sound/light interruption","weather and power infrastructure"],
+  "texture_rule": "Use observed behaviour with context; do not reduce region, class, language or accent to a prop.",
+  "entry_devices": {
+    "examples_not_templates": ["storm punctuation","power cut","generator return","DJ stop","college bell","sudden room silence"],
+    "rule": "An entry device must be caused or thematically earned, change audience attention, and not repeat within a rolling three-episode window without a deliberate inversion."
+  },
+  "animation_minimum": ["intentional character acting","readable eye-line","pose-to-pose emotional change","phoneme_or_viseme_lip_sync","secondary motion where story-relevant","background continuity"],
+  "reject": ["static slideshow presented as final animation","copied composition","unmotivated camera shake","constant visual noise","lighting that hides acting","AI artifact accepted as style"]
+}

@@ -10,7 +10,7 @@ Run:
 python scripts/dark_channel_control.py plan
 ```
 
-The repository has 27 bank jobs and 16 queued records, but zero local rendered MP4 files. A read-only Dropbox audit located five separate 1080×1920 CH1 render candidates and pinned their Dropbox content hashes in `state/dark-cloud-evidence.json`; all five remain on editorial/path/duration/rights holds and are not copied into a hot folder. Every local queue record still points to a missing file. A historical analytics report is recorded in `state/dark-analytics.json`, but it is stale and not a verified owner export. No dark-channel rights item is approved and the exact YouTube channel ID is not configured. Therefore the channel is not honestly production-ready.
+The repository has 27 bank jobs and 16 queued records, but zero local rendered MP4 files. A read-only Dropbox audit located five separate 1080×1920 CH1 render candidates and pinned their Dropbox content hashes in `state/dark-cloud-evidence.json`. The five source queue-manifest hashes, declared paths and declared durations are now pinned too; every candidate has a measured duration mismatch and a path mismatch, so all remain on editorial/path/duration/rights holds and are not copied into a hot folder. Five safer replacement scripts are prepared in `channel1-dark-v3/recovery-batch-v1.json`, but remain unapproved drafts requiring fresh renders. Every local queue record still points to a missing file. A historical analytics report is recorded in `state/dark-analytics.json`, but it is stale and not a verified owner export. No dark-channel rights item is approved and the exact YouTube channel ID is not configured. Therefore the channel is not honestly production-ready.
 
 ## Owner-linked video evidence
 

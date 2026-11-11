@@ -32,6 +32,28 @@ class DarkChannelRecoveryTests(unittest.TestCase):
             self.assertEqual(len(item["dropbox_content_hash"]),64)
             self.assertTrue(item["holds"])
 
+    def test_recovery_rewrites_cover_cloud_batch_without_diagnosis(self):
+        result=audit(ROOT)
+        rewrites=result["recovery_rewrites"]
+        self.assertEqual(rewrites["drafts"],5)
+        self.assertTrue(rewrites["covers_cloud_candidates"])
+        self.assertEqual(rewrites["unsafe_or_thin"],[])
+        self.assertFalse(rewrites["approved"])
+        batch=json.loads((ROOT/"channel1-dark-v3/recovery-batch-v1.json").read_text())
+        for item in batch["candidates"]:
+            draft=" ".join(item[key] for key in ("draft_title","hook","script")).lower()
+            self.assertNotIn("narcissist",draft)
+            self.assertGreaterEqual(len(item["script"].split()),100)
+
+    def test_cloud_manifest_binding_stays_fail_closed(self):
+        evidence=json.loads((ROOT/"state/dark-cloud-evidence.json").read_text())
+        self.assertEqual(len(evidence["render_candidates"]),5)
+        for item in evidence["render_candidates"]:
+            manifest=item["source_queue_manifest"]
+            self.assertEqual(len(manifest["queue_manifest_sha256"]),64)
+            self.assertNotEqual(manifest["declared_duration_seconds"],item["measured_duration_seconds"])
+            self.assertEqual(item["binding_status"],"hold_path_and_duration_mismatch")
+
     def test_promoted_publisher_is_hardened_copy(self):
         self.assertEqual((ROOT/"scripts/auto_publish.py").read_bytes(),
                          (ROOT/"JARVIS-PATCH/scripts/auto_publish.py").read_bytes())

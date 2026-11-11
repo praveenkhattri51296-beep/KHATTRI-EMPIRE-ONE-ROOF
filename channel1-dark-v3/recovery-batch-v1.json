@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "channel": "legacy-dark-psychology",
+  "language": "en-US",
+  "status": "editorial_drafts_not_approved",
+  "purpose": "Safer rerender scripts for the five hash-pinned Dropbox candidates. These drafts do not authorize upload or clear media/rights holds.",
+  "editorial_standard": [
+    "Describe observable patterns without diagnosing strangers.",
+    "Offer competing explanations and state uncertainty.",
+    "Give a practical boundary or communication option.",
+    "Do not teach manipulation, surveillance, coercion or retaliation.",
+    "Do not claim universal motives or fabricated research."
+  ],
+  "candidates": [
+    {
+      "slug": "lf3-7-signs-copying-you",
+      "source_title": "7 Silent Signs Someone Is Secretly Copying You",
+      "draft_title": "When Admiration Turns Into Imitation: 5 Patterns to Notice",
+      "target_seconds": 90,
+      "hook": "Someone adopting your taste can be flattering. A repeated pattern that erases your credit can feel different. Here is how to tell the difference without pretending to read their mind.",
+      "script": "Someone wearing a similar jacket or trying your hobby is not proof they are copying you. People influence one another all the time. Look for a repeated pattern instead. First, your specific idea appears soon after you share it. Second, the context is unusually close, not just the broad trend. Third, they present the idea as entirely theirs. Fourth, the pattern happens across several unrelated choices. Fifth, a calm request for credit is dismissed or turned into a joke. Even then, intent can be unclear. They may admire you, follow the same trends, or remember the idea differently. Focus on impact and evidence rather than motive. Keep dated drafts for important work. Share unfinished ideas selectively. If credit matters, say, ‘I’m glad this connected with you. Please mention that it came from our earlier conversation.’ Their response gives you better information than a dramatic accusation. Similarity is a clue, not a verdict. Protect your work, ask clearly, and judge the pattern over time.",
+      "required_visual_change": "Replace accusation-style text with side-by-side timelines and neutral pattern labels.",
+      "status": "rewrite_ready_for_human_review"
+    },
+    {
+      "slug": "lf4-7-signs-narcissist-chose-you",
+      "source_title": "7 Silent Signs A Narcissist Has Already Chosen You",
+      "draft_title": "When Someone Tests Access Before Trust",
+      "target_seconds": 90,
+      "hook": "Fast attention can feel exciting. It can also skip the part where trust is earned. Watch the sequence, not a personality label.",
+      "script": "A strong first impression does not tell you someone’s personality or intentions. What matters is how they respond to ordinary limits. Notice five observable patterns. They ask for personal access very early. They create urgency around small decisions. They treat a simple no as a debate. They alternate intense attention with unexplained distance. And they push for private loyalty before mutual trust exists. Any one of these can have an innocent explanation. Stress, enthusiasm, poor communication, or different expectations can look similar. The useful question is not, ‘What diagnosis fits them?’ It is, ‘Do I feel free to choose without pressure?’ Slow the pace. Keep important conversations in writing. Try a clear sentence: ‘I’m not ready for that, but I’m comfortable with this.’ A respectful person may feel disappointed, yet still accept the boundary. Repeated pressure after a clear answer is more informative than charm at the beginning. You do not need a clinical label to protect your time, privacy, or safety. Let access grow at the same speed as demonstrated trust.",
+      "required_visual_change": "Remove all clinical labels and target imagery; show consent, pacing and response-to-no examples.",
+      "status": "rewrite_ready_for_human_review"
+    },
+    {
+      "slug": "lf5-7-signs-you-are-backup",
+      "source_title": "7 Silent Signs You Are The Backup Plan",
+      "draft_title": "Are You a Priority? Look at Consistency, Not Promises",
+      "target_seconds": 90,
+      "hook": "One cancelled plan proves very little. A long pattern of convenience-only contact tells you more.",
+      "script": "It is painful to wonder whether you matter to someone, but guessing their hidden ranking can make the situation worse. Start with what you can observe. Do they contact you mainly when another plan falls through? Are invitations consistently last minute? Do they ask for support but disappear when you need a response? Are future plans warm in conversation but absent from the calendar? When you raise the pattern, do they engage with it or avoid the discussion? Context matters. Busy seasons, caregiving, health, money, or different communication styles can create uneven contact. So compare words with behaviour across time, not one difficult week. Ask directly and without accusation: ‘I value this relationship, but last-minute plans do not work for me. Can we schedule something we both protect?’ Then watch whether the pattern changes. You are not forcing someone to choose you. You are deciding what level of inconsistency you will accept. Clear standards reduce mind-reading. If their availability does not match your needs, you can step back without proving that they had a cruel motive.",
+      "required_visual_change": "Use calendars, message timing and reciprocity examples instead of rejection or replacement imagery.",
+      "status": "rewrite_ready_for_human_review"
+    },
+    {
+      "slug": "lf6-7-signs-respect-only-when-angry",
+      "source_title": "7 Silent Signs They Respect You Only When You Are Angry",
+      "draft_title": "Why Your Boundary Should Not Require Anger",
+      "target_seconds": 90,
+      "hook": "If a calm request is ignored but anger gets an instant response, the problem is not that you were too calm.",
+      "script": "Anger can make a boundary impossible to ignore, but it should not be the price of being heard. Look for a pattern. A calm request receives no answer. The same issue is treated seriously only after your voice rises. Small limits are negotiated repeatedly. Apologies arrive after conflict, but behaviour does not change. And you begin rehearsing an explosion because ordinary words feel ineffective. This does not prove a single motive. The other person may avoid conflict, miss indirect language, or have learned an unhealthy communication pattern. Make the boundary specific before the next crisis. Say what you need, what you will do, and when. For example: ‘Please do not share my messages. If it happens again, I will stop sending private information.’ Keep your tone steady and follow through on the action you control. If there is fear, intimidation, or risk of retaliation, prioritize safety and seek support rather than confronting alone. Respect is not measured by how frightened someone becomes when you are angry. It is measured by whether clear, reasonable limits are heard and honoured consistently.",
+      "required_visual_change": "Show calm boundary wording and follow-through; avoid rage-as-power framing.",
+      "status": "rewrite_ready_for_human_review"
+    },
+    {
+      "slug": "lf7-7-signs-testing-boundaries",
+      "source_title": "7 Silent Signs Someone Is Testing Your Boundaries",
+      "draft_title": "5 Signs a Boundary Is Being Pushed—and What to Say",
+      "target_seconds": 90,
+      "hook": "A misunderstanding can happen once. Repeatedly pushing the same clear limit is a pattern worth addressing.",
+      "script": "Not every awkward moment is a secret test. A boundary problem becomes clearer when the same limit is pushed after it was understood. Notice five behaviours. Your no is treated as the start of a negotiation. A joke repeats after you say it is uncomfortable. Private information is requested again after you decline. The person agrees in the moment but ignores the limit later. Or they punish distance with guilt, ridicule, or pressure. Before assuming intent, make the boundary concrete. ‘Do not post photos of me without asking.’ ‘I cannot lend money.’ ‘I am leaving if the shouting continues.’ Avoid long arguments about whether your reason is good enough. A boundary describes your participation and the action you control. Then observe the response over time. Confusion can be repaired. A repeated refusal to respect a clear limit requires more distance, documentation, or support. If you fear violence or retaliation, do not rely on a scripted confrontation; contact a trusted person or appropriate local service. You are responsible for communicating clearly, not for making another person agree with your boundary.",
+      "required_visual_change": "Replace blame-oriented outro with examples of clear wording, response patterns and safety support.",
+      "status": "rewrite_ready_for_human_review"
+    }
+  ],
+  "activation_note": "All candidates still require human editorial approval, originality review, licensed asset evidence, fresh render hashes, technical QC, exact-channel verification and private scheduled read-back proof."
+}

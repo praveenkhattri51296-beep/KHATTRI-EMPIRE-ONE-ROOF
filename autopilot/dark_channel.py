@@ -39,6 +39,9 @@ def audit(root: Path) -> dict[str, Any]:
     vault_ready=vault_path.is_file() and not vault_path.is_symlink() and (vault_path.stat().st_mode & 0o077)==0 and (vault_path.parent.stat().st_mode & 0o077)==0
     exact_identity=bool(cfg.get("expected_youtube_channel_id") or os.environ.get("EXPECTED_CHANNEL_ID"))
     analytics_doc=_read(root/cfg.get("analytics","state/dark-analytics.json"),{})
+    branding=_read(root/cfg.get("branding","channel1-dark-v3/branding/channel-branding.json"),{})
+    branding_assets=branding.get("assets",{})
+    branding_ready=branding.get("activation_status")=="assets_approved_locally_not_applied_to_youtube" and all((root/"channel1-dark-v3/branding"/branding_assets.get(key,"")).is_file() for key in ("profile_upload","banner_upload"))
     cloud=_read(root/cfg.get("cloud_evidence","state/dark-cloud-evidence.json"),{})
     cloud_candidates=cloud.get("render_candidates",[])
     recovery_batch=_read(root/cloud.get("recovery_batch","channel1-dark-v3/recovery-batch-v1.json"),{})
@@ -62,6 +65,7 @@ def audit(root: Path) -> dict[str, Any]:
       "publisher_hardened":publisher_match,
       "live_publish_disabled":security.get("live_publish_enabled") is False,
       "owner_vault_ready":vault_ready,
+      "branding_assets_ready":branding_ready,
       "exact_channel_identity":exact_identity,
       "analytics_available":analytics,
       "queue_files_exist":bool(queued) and not missing_files,
@@ -75,6 +79,7 @@ def audit(root: Path) -> dict[str, Any]:
       "inventory":{"renders":len(renders),"cloud_render_candidates":len(cloud_candidates),"cloud_candidates_on_hold":sum(bool(x.get("holds")) for x in cloud_candidates),"queued":len(queued),"queue_missing_files":sorted(set(missing_files)),"rights_approved":approved},
       "historical_duplicate_holds":len(cloud.get("historical_duplicate_evidence",[])),
       "vault":{"present":vault_path.is_file(),"permissions_ok":vault_ready,"entries":"locked","secret_values_exposed":False},
+      "branding":{"ready":branding_ready,"status":branding.get("activation_status"),"applied_to_youtube":False},
       "recovery_rewrites":rewrite_status,
       "content_review_flags":review_flags,"security_gates":gates,
       "safe_to_activate":all(gates.values()),

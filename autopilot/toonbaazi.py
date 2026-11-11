@@ -19,6 +19,16 @@ def load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def tree_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    for item in sorted(p for p in path.rglob("*") if p.is_file()):
+        digest.update(str(item.relative_to(path)).encode())
+        digest.update(b"\0")
+        digest.update(item.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def validate_drive_manifest(manifest: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     roles = {s.get("role") for s in manifest.get("sources", [])}
@@ -205,6 +215,47 @@ def validate_completeness(data: dict[str, Any]) -> list[str]:
         if not row.get("evidence"): errors.append(f"{row.get('id')}: evidence note missing")
     return errors
 
+def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[str, Any],
+                             battle: dict[str, Any], room: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    base = root / "toonbaazi/production/episodes/tb-s01e01"
+    required = ("source-provenance.json", "showrunner-decision.json", "scene-board.json",
+                "script-v1.md", "performance-plan.json", "visual-plan.json",
+                "packaging-v1.json", "review-status.json")
+    for name in required:
+        if not (base / name).is_file(): errors.append(f"EP01 package missing: {name}")
+    if errors: return errors
+    provenance = load(base / "source-provenance.json")
+    decision = load(base / "showrunner-decision.json")
+    board = load(base / "scene-board.json")
+    review = load(base / "review-status.json")
+    episode = next((j for j in bank.get("jobs", []) if j.get("slug") == "tb-s01e01"), {})
+    source = next((x for x in manifest.get("sources", []) if x.get("role") == "long_form_master"), {})
+    foundation = provenance.get("foundation", {})
+    if foundation.get("drive_id") != source.get("drive_id") or foundation.get("sha256") != source.get("sha256"):
+        errors.append("EP01 provenance does not match locked long-form source")
+    if decision.get("selected_candidate") != room.get("selection"):
+        errors.append("EP01 room and showrunner selection differ")
+    candidate_ids = {x.get("candidate_id") for x in battle.get("shortlist", [])}
+    if decision.get("selected_candidate") not in candidate_ids:
+        errors.append("EP01 showrunner selection is not in battle shortlist")
+    scenes = board.get("scenes", [])
+    if not scenes or scenes[0].get("start") != 0 or scenes[-1].get("end") != board.get("runtime_seconds"):
+        errors.append("EP01 scene board does not span full runtime")
+    for left, right in zip(scenes, scenes[1:]):
+        if left.get("end") != right.get("start"): errors.append("EP01 scene board has a gap or overlap")
+    if board.get("runtime_seconds") != episode.get("runtime_target_sec"):
+        errors.append("EP01 board and registry runtime differ")
+    if {x.get("beat") for x in scenes} != REQUIRED_BEATS:
+        errors.append("EP01 scene board does not cover each required beat exactly")
+    script = (base / "script-v1.md").read_text(encoding="utf-8")
+    if len(script.split()) < 900: errors.append("EP01 script is too thin for long-form table read")
+    for marker in ("S01", "S10", "PYAAR, WI-FI AUR DHOKHA"):
+        if marker not in script.upper(): errors.append(f"EP01 script marker missing: {marker}")
+    if review.get("release_ready") is not False or review.get("checks", {}).get("owner_story_approval") != "not-approved":
+        errors.append("EP01 draft must remain fail-closed before owner approval")
+    return errors
+
 def audit(root: Path) -> dict[str, Any]:
     dna = load(root / "toonbaazi/hybrid-v2.json")
     bank = load(root / "toonbaazi/episodes.json")
@@ -227,6 +278,7 @@ def audit(root: Path) -> dict[str, Any]:
     audio = load(root / "toonbaazi/production/audio-bible.json")
     localization = load(root / "toonbaazi/production/localization-accessibility.json")
     jobs = bank.get("jobs", [])
+    ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
         "drive_sources": validate_drive_manifest(manifest),
         "hybrid_v2": validate_hybrid(dna),
@@ -237,18 +289,20 @@ def audit(root: Path) -> dict[str, Any]:
         "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization),
         "ep01_battle": validate_battle(ep01_battle),
         "completeness": validate_completeness(completeness),
+        "ep01_package": validate_episode_package(root, bank, manifest, ep01_battle, room),
     }
     errors = [error for values in groups.values() for error in values]
     return {
         "ok": not errors, "errors": errors, "groups": groups,
         "episodes": len(bank.get("jobs", [])),
         "drive_sources": len(manifest.get("sources", [])),
+        "ep01_package_digest": ep01_package_digest,
         "canon_digest": hashlib.sha256(
             json.dumps({"dna": dna, "bank": bank, "manifest": manifest, "characters": characters,
                         "continuity": continuity, "pipeline": pipeline, "constitution": constitution,
                         "agents": agents, "references": references, "lab": lab, "visual": visual,
                         "voice": voice, "learning": learning, "policy": policy, "brand": brand, "room": room,
                         "ep01_battle": ep01_battle, "completeness": completeness, "audio": audio,
-                        "localization": localization}, sort_keys=True).encode()
+                        "localization": localization, "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
         ).hexdigest(),
     }

@@ -4,9 +4,24 @@
   "battle_digest": "c3ce3ef806cc41f47335a0bdc1d73d1631d32b2074938477dab8a1fb222fb7de",
   "explored": 200,
   "shortlisted": 10,
-  "selection": null,
-  "status": "room_review_required",
-  "completed": ["structural option generation","diversity shortlist","automated red-team warnings","no-view-prediction check"],
-  "blocked_until": ["source script checksum verification","showrunner comparison","independent originality review","spoken comedy table read","animatic retention test","owner story approval"],
-  "note": "The highest structural score is not automatically the best episode. No candidate is canon merely because automation ranked it."
+  "selection": "276c53e059d79e2e",
+  "status": "script_v1_showrunner_recommendation",
+  "completed": [
+    "structural option generation",
+    "diversity shortlist",
+    "automated red-team warnings",
+    "no-view-prediction check",
+    "authoritative roadmap verification",
+    "showrunner comparison",
+    "V1 script and scene board",
+    "packaging and performance hypotheses"
+  ],
+  "blocked_until": [
+    "independent originality review",
+    "spoken comedy table read",
+    "animatic retention test",
+    "asset rights evidence",
+    "owner story approval"
+  ],
+  "note": "Candidate selected as a showrunner recommendation only. It is not owner-approved canon or release-ready."
 }

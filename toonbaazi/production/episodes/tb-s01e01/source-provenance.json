@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "verified_at": "2026-11-11T17:30:00Z",
+  "foundation": {
+    "role": "long_form_master",
+    "drive_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7",
+    "name": "TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py",
+    "sha256": "6b549cf66351b686747dc76723c73ecc6833b14ba4dfe9fce1c117078429e3cc",
+    "facts_used": [
+      "5-10 minute long-form at 30 FPS",
+      "EP01 title Pyaar, Wi-Fi aur Dhokha",
+      "Golu mistakes a cafe Wi-Fi connection for a romantic signal and triggers a cyber trap",
+      "Khattri, Rocky and Golu visual foundations"
+    ]
+  },
+  "supporting_sources": [
+    {"role":"hybrid_dna_v1","drive_id":"1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA","sha256":"a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e"},
+    {"role":"god_tier_json","drive_id":"1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep","sha256":"3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c"}
+  ],
+  "conflict_resolution": [
+    "The long-form master overrides the older 60-second batch section in the god-tier JSON.",
+    "Measured Hybrid V1 voice centers override the older guessed pitch values.",
+    "Hybrid V2 removes compulsory Khattri victory/smirk and repetitive SFX while preserving recognizable foundations."
+  ],
+  "immutability": "No Drive source was edited. This package is a versioned original derivative."
+}

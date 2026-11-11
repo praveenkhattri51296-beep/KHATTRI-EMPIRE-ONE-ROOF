@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "status": "storyboard_plan_not_animatic",
+  "costumes": {
+    "Khattri":{"outfit":"neat muted-lilac pastel hoodie over cream tee, dark tapered trousers, large original-frame glasses","anchors":["large glasses","clean angular layers","warm cream accent","upright compact posture"],"story":"controlled order against increasingly noisy cafe screens"},
+    "Rocky":{"outfit":"weathered indigo jacket, rust tee, ear stud, sunglasses on head","anchors":["broad open stance","sporty asymmetry","head sunglasses"],"story":"public swagger visibly collapses as secrets appear"},
+    "Golu":{"outfit":"oversized teal graphic tee with an original buffering-cat doodle, loose overshirt, worn trainers","anchors":["rounded layers","expressive hands","forward lean"],"story":"romantic self-styling remains slightly unfinished and human"}
+  },
+  "colour_script": [
+    {"scenes":"1-3","state":"warm cafe gold inside near-black frames; romance expectation"},
+    {"scenes":"4-6","state":"screen cyan contaminates gold as public/private boundaries collapse"},
+    {"scenes":"7","state":"phone-torch hard shadows and generator flicker; relationship truth"},
+    {"scenes":"8-9","state":"red countdown yields to neutral faces; people over interface"},
+    {"scenes":"10","state":"warm table foreground, cold anonymous receipt background"}
+  ],
+  "hero_moments": [
+    {"scene":1,"owner":"ensemble","image":"three incompatible reactions under the public countdown"},
+    {"scene":7,"owner":"Khattri","image":"quiet anger in phone-torch profile; no glamour push-in"},
+    {"scene":9,"owner":"Golu","image":"steps onto Table 7, then camera lowers to crowd eye level when he becomes honest"}
+  ],
+  "entry_device":"The cold open uses screen countdown and failed power cut. The final thunder is a delayed callback, not a repeated Khattri entrance effect.",
+  "animation_requirements":["eye-lines track who owns private information","hands and phone handling reflect trust","screen text remains legible on mobile","no static shot longer than story intention permits","acting changes inside shots rather than cutting only for activity","lip-sync review on emotional confession"],
+  "originality":"No reference composition, costume replica, logo, character design or signature colour script may be used. Buffering-cat graphic must be independently drawn."
+}

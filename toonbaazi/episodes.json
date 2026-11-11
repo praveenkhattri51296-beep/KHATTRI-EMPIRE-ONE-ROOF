@@ -11,7 +11,7 @@
       "title": "Pyaar, Wi-Fi aur Dhokha",
       "language": "Hinglish",
       "premise": "A cafe Wi-Fi misunderstanding becomes a public romantic disaster.",
-      "runtime_target_sec": 570,
+      "runtime_target_sec": 480,
       "fps": 30,
       "audio_hz": 44100,
       "cast": [
@@ -51,21 +51,22 @@
           "end_ratio": 1.0
         }
       ],
-      "status": "foundation_reference_unverified",
+      "status": "script_v1_showrunner_recommendation",
       "drive_script_id": null,
       "canon": "candidate",
       "rights_status": "unverified",
       "render_status": "not_rendered",
       "approval": "not_approved",
-      "source_note": "Registry seed only; exact script must be imported and checksum-verified before canon lock.",
+      "source_note": "Authoritative long-form roadmap fact verified from locked Drive source; V1 script is a versioned original derivative and remains unapproved.",
       "packaging": {
-        "title_hypothesis": "A specific campus conflict makes “Pyaar, Wi-Fi aur Dhokha” understandable without revealing the reversal.",
-        "curiosity_gap": "A cafe Wi-Fi misunderstanding becomes a public romantic disaster.",
-        "thumbnail_lead": "Khattri",
-        "thumbnail_conflict": "Khattri faces the visible consequence, not a fake event.",
-        "focal_elements": 2,
-        "experiment_status": "unstarted"
-      }
+        "title_hypothesis": "Romance, Wi-Fi and betrayal create a clear honest three-part conflict without exposing the privacy reversal.",
+        "curiosity_gap": "Why does a fake romantic Wi-Fi signal know the trio’s private truths, and why does Golu keep responding?",
+        "thumbnail_lead": "Golu",
+        "thumbnail_conflict": "Golu’s apparent secret-admirer message becomes a public confession countdown.",
+        "focal_elements": 3,
+        "experiment_status": "hypotheses_not_experimented"
+      },
+      "foundation_source_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7"
     },
     {
       "slug": "tb-s01e02",

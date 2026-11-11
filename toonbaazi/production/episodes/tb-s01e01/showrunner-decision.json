@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "battle_digest": "c3ce3ef806cc41f47335a0bdc1d73d1631d32b2074938477dab8a1fb222fb7de",
+  "selected_candidate": "276c53e059d79e2e",
+  "selection_status": "showrunner_recommendation_not_owner_approved",
+  "recipe": {
+    "desire":"avoid_humiliation",
+    "mistake":"small_lie_gets_public_proof",
+    "comedy_engine":"public_private_collision",
+    "midpoint":"helper_has_a_conflicting_desire",
+    "cost":"friendship_trust_cracks",
+    "indian_texture":"college_notice_and_proxy_bureaucracy",
+    "ending":"relationship_choice_defeats_scheme"
+  },
+  "why": [
+    "It preserves the authoritative Wi-Fi romance misunderstanding while adding character consequence rather than random spectacle.",
+    "Golu owns the emotional choice and payoff; Khattri remains intelligent and consequential without automatic victory.",
+    "The privacy trap creates dark situational irony without teaching intrusion or relying on graphic shock.",
+    "The public/private collision naturally supports a truthful title and thumbnail conflict.",
+    "The episode resolves its own problem while a small anonymous test receipt can seed a season thread."
+  ],
+  "rejected_directions": [
+    {"direction":"Khattri secretly planned the entire trap","reason":"repeats compulsory mastermind victory and weakens Golu's agency"},
+    {"direction":"real technical hacking tutorial","reason":"unsafe, unnecessary and tonally colder than character comedy"},
+    {"direction":"romantic interest publicly humiliates Golu","reason":"cruelty substitutes for comedy and creates a disposable target"},
+    {"direction":"constant thunder/anime/meme effects","reason":"noise would flatten timing and repeat protected internet shorthand instead of authored sound"},
+    {"direction":"unresolved conspiracy ending only","reason":"season tease cannot steal the episode payoff"}
+  ]
+}

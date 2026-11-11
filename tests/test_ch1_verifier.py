@@ -1,0 +1,80 @@
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "bridge" / "ch1-verifier"
+BRIDGE = APP / "bridge.js"
+
+
+class Ch1VerifierTests(unittest.TestCase):
+    def run_node(self, script: str):
+        with tempfile.TemporaryDirectory() as temp:
+            env = os.environ.copy()
+            env["LOCALAPPDATA"] = temp
+            result = subprocess.run(
+                ["node", "-e", script], cwd=ROOT, env=env, text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_exact_handle_is_normalized_and_wrong_identity_fails_closed(self):
+        module = json.dumps(str(BRIDGE))
+        output = self.run_node(f"""
+            const v=require({module});
+            const exact='UC'+'a'.repeat(22), other='UC'+'b'.repeat(22);
+            const good=v.verifyChannel({{id:exact,snippet:{{customUrl:'@UnfortunatelyHuman_',title:'UH'}}}});
+            let wrongHandle=false, drift=false, malformed=false;
+            try {{ v.verifyChannel({{id:exact,snippet:{{customUrl:'@someone_else'}}}}); }} catch(e) {{ wrongHandle=true; }}
+            try {{ v.verifyChannel({{id:other,snippet:{{customUrl:'@unfortunatelyhuman_'}}}}, exact); }} catch(e) {{ drift=true; }}
+            try {{ v.verifyChannel({{id:'UC_short',snippet:{{customUrl:'@unfortunatelyhuman_'}}}}); }} catch(e) {{ malformed=true; }}
+            console.log(JSON.stringify({{good,wrongHandle,drift,malformed,normalized:v.normalizedHandle('UnfortunatelyHuman_')}}));
+        """)
+        self.assertEqual(output["good"]["channelId"], "UC" + "a" * 22)
+        self.assertEqual(output["good"]["handle"], "@unfortunatelyhuman_")
+        self.assertTrue(output["wrongHandle"] and output["drift"] and output["malformed"])
+        self.assertEqual(output["normalized"], "@unfortunatelyhuman_")
+
+    def test_oauth_is_least_privilege_and_tokens_are_dpapi_protected(self):
+        source = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("https://www.googleapis.com/auth/youtube.readonly", source)
+        self.assertIn("https://www.googleapis.com/auth/drive.file", source)
+        self.assertNotIn("https://www.googleapis.com/auth/youtube.upload", source)
+        self.assertNotIn("https://www.googleapis.com/auth/youtube.force-ssl", source)
+        self.assertIn("ProtectedData]::Protect", (APP / "dpapi.ps1").read_text(encoding="utf-8"))
+        self.assertNotIn("access_token", (APP / "README.md").read_text(encoding="utf-8"))
+
+    def test_no_youtube_mutating_call_is_reachable(self):
+        source = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("if (method !== 'GET' && base === YT)", source)
+        calls = re.findall(r"api\(YT_TOKEN,\s*YT,\s*([^\n;]+)", source)
+        self.assertTrue(calls)
+        self.assertTrue(all("'POST'" not in call and '\"POST\"' not in call for call in calls))
+        self.assertNotIn("youtube/v3", (APP / "install.ps1").read_text(encoding="utf-8"))
+
+    def test_package_contains_kill_switch_and_no_secret_material(self):
+        expected = {
+            "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1",
+            "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd", "README.md",
+        }
+        self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
+        secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
+        self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
+        text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
+        self.assertNotIn('client_secret\":', text)
+        self.assertNotIn('refresh_token\":', text)
+
+    def test_installer_registers_only_after_setup_and_disables_on_failed_poll(self):
+        source = (APP / "install.ps1").read_text(encoding="utf-8")
+        self.assertLess(source.index("bridge.js') setup"), source.index("Register-ScheduledTask"))
+        self.assertIn("Disable-ScheduledTask -TaskName $task", source)
+        self.assertIn("-RunLevel Limited", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

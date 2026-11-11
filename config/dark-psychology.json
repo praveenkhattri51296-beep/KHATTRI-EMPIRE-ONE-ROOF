@@ -44,5 +44,6 @@
     "explicit owner production approval"
   ],
   "expected_youtube_handle": "@unfortunatelyhuman_",
-  "cloud_evidence": "state/dark-cloud-evidence.json"
+  "cloud_evidence": "state/dark-cloud-evidence.json",
+  "vault": ".secure/ch1-vault.json.enc"
 }

@@ -1,23 +1,15 @@
-name: Policy-gated production
+name: Production activation review — no upload
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 18 * * *"
-    - cron: "0 3,12,14 * * *"
 permissions:
   contents: read
 concurrency:
-  group: policy-gated-production
+  group: production-activation-review
   cancel-in-progress: false
 jobs:
-  plan-and-publish:
+  review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
-      YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
-      EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
-      ENABLE_PRODUCTION_PUBLISH: ${{ vars.ENABLE_PRODUCTION_PUBLISH }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -25,37 +17,27 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
-      - name: Test and build production plan
+      - name: Offline tests and fail-closed plan
         run: |
           python -m unittest discover -s tests -v
           python main.py run
-      - name: Materialize credentials without logging values
-        if: env.ENABLE_PRODUCTION_PUBLISH == 'I_UNDERSTAND_AND_ENABLE'
+          python scripts/dark_channel_control.py plan > reports/dark-activation-review.json
+      - name: Confirm live publisher remains blocked
         run: |
-          install -d -m 700 config
-          test -n "$YT_CREDENTIALS" && printf '%s' "$YT_CREDENTIALS" > config/credentials.json
-          test -n "$YT_TOKENS_MAIN" && printf '%s' "$YT_TOKENS_MAIN" > config/tokens-main.json
-          chmod 600 config/credentials.json config/tokens-main.json
-      - name: Release gate
-        id: gate
-        run: |
-          if python scripts/release_gate.py; then
-            echo "allowed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "allowed=false" >> "$GITHUB_OUTPUT"
-            echo "Production remains safely blocked; proof artifact will still be retained."
-          fi
-      - name: Publish due approved items
-        if: steps.gate.outputs.allowed == 'true'
-        run: python scripts/auto_publish.py --channel main
-      - name: Retain complete proof
+          set +e
+          python scripts/auto_publish.py > /tmp/live-block.txt 2>&1
+          rc=$?
+          set -e
+          test "$rc" -eq 2
+          grep -q 'BLOCKED' /tmp/live-block.txt
+      - name: Retain secret-free review proof
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: production-proof-${{ github.run_id }}
+          name: activation-review-${{ github.run_id }}
           path: |
             reports/*.json
-            state/rights-manifest.json
-            state/content-drafts.json
+            state/dark-cloud-evidence.json
+            state/dark-analytics.json
           if-no-files-found: warn
           retention-days: 30

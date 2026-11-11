@@ -15,3 +15,7 @@ reports/*
 toonbaazi/dna/sources/
 toonbaazi/output/*
 !toonbaazi/output/.gitkeep
+
+# Local encrypted owner vault and transient secret intake; never commit or artifact.
+.secure/
+*_secret_input.*

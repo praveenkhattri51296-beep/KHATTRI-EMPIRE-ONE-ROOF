@@ -35,6 +35,8 @@ def audit(root: Path) -> dict[str, Any]:
     hardened=root/"JARVIS-PATCH/scripts/auto_publish.py"; promoted=root/"scripts/auto_publish.py"
     publisher_match=bool(_sha(hardened) and _sha(hardened)==_sha(promoted))
     security=cfg.get("security",{})
+    vault_path=root/cfg.get("vault",".secure/ch1-vault.json.enc")
+    vault_ready=vault_path.is_file() and not vault_path.is_symlink() and (vault_path.stat().st_mode & 0o077)==0 and (vault_path.parent.stat().st_mode & 0o077)==0
     exact_identity=bool(cfg.get("expected_youtube_channel_id") or os.environ.get("EXPECTED_CHANNEL_ID"))
     analytics_doc=_read(root/cfg.get("analytics","state/dark-analytics.json"),{})
     cloud=_read(root/cfg.get("cloud_evidence","state/dark-cloud-evidence.json"),{})
@@ -59,6 +61,7 @@ def audit(root: Path) -> dict[str, Any]:
     gates={
       "publisher_hardened":publisher_match,
       "live_publish_disabled":security.get("live_publish_enabled") is False,
+      "owner_vault_ready":vault_ready,
       "exact_channel_identity":exact_identity,
       "analytics_available":analytics,
       "queue_files_exist":bool(queued) and not missing_files,
@@ -71,6 +74,7 @@ def audit(root: Path) -> dict[str, Any]:
       "unique_slugs":len(slugs)==len(set(slugs)) and None not in slugs,
       "inventory":{"renders":len(renders),"cloud_render_candidates":len(cloud_candidates),"cloud_candidates_on_hold":sum(bool(x.get("holds")) for x in cloud_candidates),"queued":len(queued),"queue_missing_files":sorted(set(missing_files)),"rights_approved":approved},
       "historical_duplicate_holds":len(cloud.get("historical_duplicate_evidence",[])),
+      "vault":{"present":vault_path.is_file(),"permissions_ok":vault_ready,"entries":"locked","secret_values_exposed":False},
       "recovery_rewrites":rewrite_status,
       "content_review_flags":review_flags,"security_gates":gates,
       "safe_to_activate":all(gates.values()),

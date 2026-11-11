@@ -11,3 +11,7 @@ reports/latest.json
 
 reports/*
 !reports/.gitkeep
+# Owner-exported immutable Drive sources are verified locally, never committed.
+toonbaazi/dna/sources/
+toonbaazi/output/*
+!toonbaazi/output/.gitkeep

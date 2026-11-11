@@ -1,0 +1,1 @@
+{"version":1,"experiments":[],"schema":{"episode":"integer","variable":"title_or_thumbnail","hypothesis":"string","variant_a":"string","variant_b":"string","sample":"owner_analytics_export","result":"pending_or_measured"},"rule":"Change one variable, use honest packaging, and never fabricate CTR."}

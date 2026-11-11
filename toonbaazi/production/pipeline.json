@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "stages": ["locked_script","storyboard","animatic","voice_performance","character_animation","lip_sync","lighting_composite","audio_mix","technical_qc","human_story_qc","owner_approval"],
+  "required_delivery": {"container":"mp4","video_codec":"h264","width":1920,"height":1080,"fps":30,"audio_hz":44100,"runtime_seconds":{"minimum":300,"maximum":600}},
+  "lip_sync": {"required":true,"method":"phoneme_or_viseme_timing","human_review":"required","rule":"A static-image sequence cannot pass character-animation readiness."},
+  "fail_closed": ["missing rights evidence","runtime outside lock","unapproved script","missing human acting review","static-only render","failed continuity check"]
+}

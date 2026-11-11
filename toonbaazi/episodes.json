@@ -1,0 +1,767 @@
+{
+  "channel": "Toonbaazi",
+  "format": "5-10 minute long-form animated comedy",
+  "version": 2,
+  "jobs": [
+    {
+      "slug": "tb-s01e01",
+      "episode": 1,
+      "season": 1,
+      "kind": "long",
+      "title": "Pyaar, Wi-Fi aur Dhokha",
+      "language": "Hinglish",
+      "premise": "A cafe Wi-Fi misunderstanding becomes a public romantic disaster.",
+      "runtime_target_sec": 570,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Khattri",
+      "payoff_owner": "Golu",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "foundation_reference_unverified",
+      "drive_script_id": null,
+      "canon": "candidate",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "source_note": "Registry seed only; exact script must be imported and checksum-verified before canon lock.",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Pyaar, Wi-Fi aur Dhokha” understandable without revealing the reversal.",
+        "curiosity_gap": "A cafe Wi-Fi misunderstanding becomes a public romantic disaster.",
+        "thumbnail_lead": "Khattri",
+        "thumbnail_conflict": "Khattri faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e02",
+      "episode": 2,
+      "season": 1,
+      "kind": "long",
+      "title": "Exam, Copy aur Maha-Galti",
+      "language": "Hinglish",
+      "premise": "Rocky’s shortcut traps the trio in an escalating exam-hall cover-up.",
+      "runtime_target_sec": 570,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Rocky",
+      "payoff_owner": "Rocky",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "foundation_reference_unverified",
+      "drive_script_id": null,
+      "canon": "candidate",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "source_note": "Registry seed only; exact script must be imported and checksum-verified before canon lock.",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Exam, Copy aur Maha-Galti” understandable without revealing the reversal.",
+        "curiosity_gap": "Rocky’s shortcut traps the trio in an escalating exam-hall cover-up.",
+        "thumbnail_lead": "Rocky",
+        "thumbnail_conflict": "Rocky faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e03",
+      "episode": 3,
+      "season": 1,
+      "kind": "long",
+      "title": "Wi-Fi, Bill aur Bhagoda",
+      "language": "Hinglish",
+      "premise": "The cafe thread returns when an unpaid bill and a false identity collide.",
+      "runtime_target_sec": 570,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Golu",
+      "payoff_owner": "Khattri",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "foundation_reference_unverified",
+      "drive_script_id": null,
+      "canon": "candidate",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "source_note": "Registry seed only; exact script must be imported and checksum-verified before canon lock.",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Wi-Fi, Bill aur Bhagoda” understandable without revealing the reversal.",
+        "curiosity_gap": "The cafe thread returns when an unpaid bill and a false identity collide.",
+        "thumbnail_lead": "Golu",
+        "thumbnail_conflict": "Golu faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e04",
+      "episode": 4,
+      "season": 1,
+      "kind": "long",
+      "title": "Proxy Ka Perfect Crime",
+      "language": "Hinglish",
+      "premise": "A harmless proxy-attendance plan creates two versions of the same student on campus.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Khattri",
+      "payoff_owner": "Golu",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Proxy Ka Perfect Crime” understandable without revealing the reversal.",
+        "curiosity_gap": "A harmless proxy-attendance plan creates two versions of the same student on campus.",
+        "thumbnail_lead": "Khattri",
+        "thumbnail_conflict": "Khattri faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e05",
+      "episode": 5,
+      "season": 1,
+      "kind": "long",
+      "title": "Canteen Ka Udhaar King",
+      "language": "Hinglish",
+      "premise": "Rocky claims unlimited canteen credit until the real account owner arrives.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Rocky",
+      "payoff_owner": "Rocky",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Canteen Ka Udhaar King” understandable without revealing the reversal.",
+        "curiosity_gap": "Rocky claims unlimited canteen credit until the real account owner arrives.",
+        "thumbnail_lead": "Rocky",
+        "thumbnail_conflict": "Rocky faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e06",
+      "episode": 6,
+      "season": 1,
+      "kind": "long",
+      "title": "Voice Note Galat Group Mein",
+      "language": "Hinglish",
+      "premise": "A private complaint reaches the college announcement group and everyone hunts the sender.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Golu",
+      "payoff_owner": "Khattri",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Voice Note Galat Group Mein” understandable without revealing the reversal.",
+        "curiosity_gap": "A private complaint reaches the college announcement group and everyone hunts the sender.",
+        "thumbnail_lead": "Golu",
+        "thumbnail_conflict": "Golu faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e07",
+      "episode": 7,
+      "season": 1,
+      "kind": "long",
+      "title": "Hostel Room 404",
+      "language": "Hinglish",
+      "premise": "The trio monetises a supposedly missing hostel room before discovering who uses it at night.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Khattri",
+      "payoff_owner": "Golu",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Hostel Room 404” understandable without revealing the reversal.",
+        "curiosity_gap": "The trio monetises a supposedly missing hostel room before discovering who uses it at night.",
+        "thumbnail_lead": "Khattri",
+        "thumbnail_conflict": "Khattri faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e08",
+      "episode": 8,
+      "season": 1,
+      "kind": "long",
+      "title": "Fest Ka Fake VIP",
+      "language": "Hinglish",
+      "premise": "A counterfeit VIP pass gets Rocky backstage, then makes him responsible for the whole show.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Rocky",
+      "payoff_owner": "Rocky",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Fest Ka Fake VIP” understandable without revealing the reversal.",
+        "curiosity_gap": "A counterfeit VIP pass gets Rocky backstage, then makes him responsible for the whole show.",
+        "thumbnail_lead": "Rocky",
+        "thumbnail_conflict": "Rocky faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e09",
+      "episode": 9,
+      "season": 1,
+      "kind": "long",
+      "title": "Confession Page Admin",
+      "language": "Hinglish",
+      "premise": "A viral confession describes all three friends, making each suspect the others.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Golu",
+      "payoff_owner": "Golu",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Confession Page Admin” understandable without revealing the reversal.",
+        "curiosity_gap": "A viral confession describes all three friends, making each suspect the others.",
+        "thumbnail_lead": "Golu",
+        "thumbnail_conflict": "Golu faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e10",
+      "episode": 10,
+      "season": 1,
+      "kind": "long",
+      "title": "Placement Ka Shortcut",
+      "language": "Hinglish",
+      "premise": "Khattri’s interview rehearsal is mistaken for a real recruitment round.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Khattri",
+      "payoff_owner": "Khattri",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Placement Ka Shortcut” understandable without revealing the reversal.",
+        "curiosity_gap": "Khattri’s interview rehearsal is mistaken for a real recruitment round.",
+        "thumbnail_lead": "Khattri",
+        "thumbnail_conflict": "Khattri faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e11",
+      "episode": 11,
+      "season": 1,
+      "kind": "long",
+      "title": "Midnight Maggi Startup",
+      "language": "Hinglish",
+      "premise": "Golu’s hostel snack business succeeds too fast and attracts an impossible order.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu"
+      ],
+      "lead": "Rocky",
+      "payoff_owner": "Golu",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "concept",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Midnight Maggi Startup” understandable without revealing the reversal.",
+        "curiosity_gap": "Golu’s hostel snack business succeeds too fast and attracts an impossible order.",
+        "thumbnail_lead": "Rocky",
+        "thumbnail_conflict": "Rocky faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    },
+    {
+      "slug": "tb-s01e12",
+      "episode": 12,
+      "season": 1,
+      "kind": "long",
+      "title": "Rahul Ka Jock Swagger",
+      "language": "Hinglish",
+      "premise": "Topper Rahul joins the group to reinvent himself as an athlete and hides why it matters.",
+      "runtime_target_sec": 450,
+      "fps": 30,
+      "audio_hz": 44100,
+      "cast": [
+        "Khattri",
+        "Rocky",
+        "Golu",
+        "Rahul"
+      ],
+      "lead": "Golu",
+      "payoff_owner": "Rahul",
+      "story_beats": [
+        "cold_open_contradiction",
+        "character_desire",
+        "inciting_mistake",
+        "escalation_1",
+        "escalation_2",
+        "midpoint_reversal",
+        "relationship_cost",
+        "false_resolution",
+        "earned_payoff",
+        "callback_or_season_thread"
+      ],
+      "acts": [
+        {
+          "name": "hook_setup",
+          "end_ratio": 0.18
+        },
+        {
+          "name": "escalation",
+          "end_ratio": 0.55
+        },
+        {
+          "name": "reversal_consequence",
+          "end_ratio": 0.88
+        },
+        {
+          "name": "payoff_thread",
+          "end_ratio": 1.0
+        }
+      ],
+      "status": "locked_roadmap_entry",
+      "drive_script_id": null,
+      "canon": "proposal",
+      "rights_status": "unverified",
+      "render_status": "not_rendered",
+      "approval": "not_approved",
+      "packaging": {
+        "title_hypothesis": "A specific campus conflict makes “Rahul Ka Jock Swagger” understandable without revealing the reversal.",
+        "curiosity_gap": "Topper Rahul joins the group to reinvent himself as an athlete and hides why it matters.",
+        "thumbnail_lead": "Golu",
+        "thumbnail_conflict": "Golu faces the visible consequence, not a fake event.",
+        "focal_elements": 2,
+        "experiment_status": "unstarted"
+      }
+    }
+  ]
+}

@@ -28,6 +28,13 @@ def digest(path: Path) -> str:
         for block in iter(lambda:f.read(1024*1024), b""): h.update(block)
     return h.hexdigest()
 
+def primary_bank(root: Path) -> Path:
+    config = read_json(root / "config/control-plane.json", {})
+    channels = config.get("channels", [])
+    primary = next((c for c in channels if c.get("primary") and not c.get("paused")), None)
+    candidate = root / primary["bank"] if primary and primary.get("bank") else root / "channel1-dark-v3/scripts-bank.json"
+    return candidate
+
 TOPICS = [
  "The fake attendance screenshot", "The canteen credit conspiracy", "The accidental college livestream",
  "The group project ghost", "The borrowed bike bluff", "The impossible gym challenge",
@@ -39,32 +46,41 @@ TOPICS = [
 ]
 
 def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
+    bank_path = primary_bank(root)
+    bank = read_json(bank_path, {})
+    if bank_path.as_posix().endswith("toonbaazi/episodes.json"):
+        proposals = [{"id": j["slug"], "episode": j.get("episode"), "title": j.get("title"),
+                      "premise": j.get("premise"), "status": j.get("status"),
+                      "approval": j.get("approval"), "note": "Development proposal; not owner-approved canon or publish-ready."}
+                     for j in bank.get("jobs", []) if j.get("canon") == "proposal"]
+        data = {"version": 1, "scope": "toonbaazi", "drafts": proposals}
+        atomic_json(root / "state/toonbaazi-development.json", data)
+        return {"created": 0, "total": len(proposals), "existing_bank_jobs": len(bank.get("jobs", [])),
+                "scope": "toonbaazi_proposals"}
     dna = read_json(root/"config/channel-dna.json", {})
     out = read_json(root/"state/content-drafts.json", {"drafts": []})
     used = {d["topic"] for d in out["drafts"]}
-    bank = read_json(root/"channel1-dark-v3/scripts-bank.json", {})
     start = len(out["drafts"]) + 1
     for topic in TOPICS:
         if len(out["drafts"]) >= start-1+count or topic in used: continue
         n=len(out["drafts"])+1
-        out["drafts"].append({
-          "id": f"tb-draft-{n:03d}", "topic": topic, "status": "draft",
+        out["drafts"].append({"id": f"tb-draft-{n:03d}", "topic": topic, "status": "draft",
           "format": dna.get("episode_shape", []), "characters": list(dna.get("characters",{}))[:4],
           "hook": f"Sabko laga {topic.lower()} normal tha—phir Khattri ne ek detail notice ki.",
           "rights": "original-script-required", "created_at": now(),
-          "note": "Concept only; dialogue, art, audio and final editorial review remain required."
-        })
+          "note": "Concept only; dialogue, art, audio and final editorial review remain required."})
     atomic_json(root/"state/content-drafts.json", out)
     return {"created": len(out["drafts"])-(start-1), "total": len(out["drafts"]), "existing_bank_jobs": len(bank.get("jobs",[]))}
 
 def build_rights_manifest(root: Path) -> dict[str, Any]:
-    bank=read_json(root/"channel1-dark-v3/scripts-bank.json", {})
+    bank=read_json(primary_bank(root), {})
     old=read_json(root/"state/rights-manifest.json", {"items":{}})
-    items=old.get("items",{})
+    previous_items=old.get("items",{})
+    items={}
     for job in bank.get("jobs",[]):
         slug=job.get("slug")
         if not slug: continue
-        previous=items.get(slug,{})
+        previous=previous_items.get(slug,{})
         items[slug]={
           "script": previous.get("script","original-unverified"),
           "visuals": previous.get("visuals","unverified"),
@@ -78,24 +94,30 @@ def build_rights_manifest(root: Path) -> dict[str, Any]:
     return {"total":len(items),"approved":sum(bool(x["approved"]) for x in items.values())}
 
 def quality_report(root: Path) -> dict[str, Any]:
-    bank=read_json(root/"channel1-dark-v3/scripts-bank.json", {})
+    bank=read_json(primary_bank(root), {})
     rights=read_json(root/"state/rights-manifest.json", {"items":{}})["items"]
     queue=read_json(root/"state/publish-queue.json", {"items":[]})
     qmap={x.get("slug"):x for x in queue.get("items",[])}
     rows=[]
     for job in bank.get("jobs",[]):
         slug=job.get("slug",""); title=job.get("title","")
-        checks={"slug":bool(slug),"title":0<len(title)<=100,
-          "script":bool(job.get("points") or job.get("hook_say")),
+        runtime=job.get("runtime_target_sec", job.get("est_sec"))
+        toonbaazi = primary_bank(root).as_posix().endswith("toonbaazi/episodes.json")
+        render_file=qmap.get(slug,{}).get("file")
+        checks={"slug":bool(slug), "title":0<len(title)<=100,
+          "long_form": bool(job.get("kind") == "long" and isinstance(runtime, int) and 300 <= runtime <= 600) if toonbaazi else True,
+          "story": bool(job.get("story_beats")) if toonbaazi else bool(job.get("points") or job.get("hook_say")),
+          "owner_approval": job.get("approval") == "approved" if toonbaazi else True,
           "rights":bool(rights.get(slug,{}).get("approved")),
-          "render":bool(qmap.get(slug,{}).get("file") and (root/qmap[slug]["file"]).is_file())}
+          "render":bool(render_file and (root/render_file).is_file() and job.get("render_status") in (None,"qc_passed"))}
         rows.append({"slug":slug,"checks":checks,"ready_to_publish":all(checks.values())})
-    report={"generated_at":now(),"jobs":rows,"ready":sum(r["ready_to_publish"] for r in rows),"total":len(rows)}
+    report={"generated_at":now(),"scope":"toonbaazi_production_readiness" if primary_bank(root).as_posix().endswith("toonbaazi/episodes.json") else "legacy",
+            "jobs":rows,"ready":sum(r["ready_to_publish"] for r in rows),"total":len(rows)}
     atomic_json(root/"reports/quality.json",report); return {"ready":report["ready"],"total":report["total"]}
 
 def backup_manifest(root: Path) -> dict[str, Any]:
     files=[]
-    include=[root/"config",root/"policy",root/"autopilot",root/"channel1-dark-v3/scripts-bank.json",root/"state/publish-queue.json"]
+    include=[root/"config", root/"policy", root/"autopilot", root/"toonbaazi", primary_bank(root), root/"state/publish-queue.json"]
     for item in include:
         paths=item.rglob('*') if item.is_dir() else [item]
         for p in paths:
@@ -118,10 +140,13 @@ def analytics_summary(root: Path) -> dict[str, Any]:
 def repair_overdue_queue(root: Path) -> dict[str, Any]:
     """Move stale queued slots forward. Never changes published records or triggers uploads."""
     path=root/"state/publish-queue.json"; data=read_json(path,{"items":[]})
+    bank_path = primary_bank(root)
+    active_slugs = {j.get("slug") for j in read_json(bank_path, {}).get("jobs", [])}
+    scoped = bank_path.as_posix().endswith("toonbaazi/episodes.json")
     ist=timezone(timedelta(hours=5,minutes=30)); cursor=datetime.now(ist)+timedelta(hours=1)
     moved=0
     for item in sorted(data.get("items",[]),key=lambda x:x.get("slot","")):
-        if item.get("state")!="queued": continue
+        if item.get("state")!="queued" or (scoped and item.get("slug") not in active_slugs): continue
         try: slot=datetime.fromisoformat(item["slot"])
         except (KeyError,TypeError,ValueError): slot=cursor-timedelta(seconds=1)
         if slot.astimezone(ist)>cursor: continue

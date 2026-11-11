@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "season": 1,
+  "rule": "Every setup must be paid off, explicitly carried, or retired with an owner-reviewed reason.",
+  "threads": [
+    {"id":"wifi-cafe-identity","opened_episode":1,"status":"carried","expected_payoff_episode":3,"owner":"ensemble","note":"EP03 may resolve only after script continuity review."},
+    {"id":"rahul-jock-swagger","opened_episode":12,"status":"planned","expected_payoff_episode":null,"owner":"Rahul","note":"Locked roadmap seed; not yet canon dialogue."}
+  ]
+}

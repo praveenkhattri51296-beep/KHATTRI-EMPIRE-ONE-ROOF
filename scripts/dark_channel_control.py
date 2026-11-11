@@ -11,6 +11,6 @@ def main(argv=None):
     ap=argparse.ArgumentParser(); ap.add_argument("command",choices=("audit","plan")); a=ap.parse_args(argv)
     result=audit(ROOT)
     if a.command=="plan":
-        result["next_steps"]=["verify exact channel ID with read-only OAuth","import owner YouTube Analytics export","quarantine queue entries whose files do not exist","review claims and rights per candidate","render and QC a small recovery batch","use hardened private-scheduled uploader only after explicit activation"]
+        result["next_steps"]=["verify exact channel ID with read-only OAuth","import owner YouTube Analytics export","keep mismatched queue/media bindings quarantined","table-read and approve or revise the five safer recovery scripts","record rights evidence per replacement asset","fresh-render and QC the approved recovery batch","use hardened private-scheduled uploader only after explicit activation"]
     print(json.dumps(result,indent=2)); return 0
 if __name__=="__main__": raise SystemExit(main())

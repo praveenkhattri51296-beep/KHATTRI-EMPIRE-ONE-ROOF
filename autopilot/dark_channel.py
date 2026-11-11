@@ -39,6 +39,21 @@ def audit(root: Path) -> dict[str, Any]:
     analytics_doc=_read(root/cfg.get("analytics","state/dark-analytics.json"),{})
     cloud=_read(root/cfg.get("cloud_evidence","state/dark-cloud-evidence.json"),{})
     cloud_candidates=cloud.get("render_candidates",[])
+    recovery_batch=_read(root/cloud.get("recovery_batch","channel1-dark-v3/recovery-batch-v1.json"),{})
+    recovery_candidates=recovery_batch.get("candidates",[])
+    recovery_slugs={x.get("slug") for x in recovery_candidates}
+    cloud_slugs={x.get("slug") for x in cloud_candidates}
+    unsafe_rewrites=[]
+    for item in recovery_candidates:
+        draft=" ".join(str(item.get(key,"")) for key in ("draft_title","hook","script")).lower()
+        if len(str(item.get("script","")).split()) < 100 or any(word in draft for word in ("narcissist","psychopath","sociopath")):
+            unsafe_rewrites.append(item.get("slug"))
+    rewrite_status={
+      "drafts":len(recovery_candidates),
+      "covers_cloud_candidates":bool(cloud_slugs) and recovery_slugs==cloud_slugs,
+      "unsafe_or_thin":sorted(x for x in unsafe_rewrites if x),
+      "approved":recovery_batch.get("status")=="approved",
+    }
     analytics=bool(analytics_doc.get("owner_export_verified")) and bool(analytics_doc.get("exact_youtube_channel_id"))
     approved=sum(bool(rights.get(slug,{}).get("approved")) for slug in slugs)
     gates={
@@ -56,6 +71,7 @@ def audit(root: Path) -> dict[str, Any]:
       "unique_slugs":len(slugs)==len(set(slugs)) and None not in slugs,
       "inventory":{"renders":len(renders),"cloud_render_candidates":len(cloud_candidates),"cloud_candidates_on_hold":sum(bool(x.get("holds")) for x in cloud_candidates),"queued":len(queued),"queue_missing_files":sorted(set(missing_files)),"rights_approved":approved},
       "historical_duplicate_holds":len(cloud.get("historical_duplicate_evidence",[])),
+      "recovery_rewrites":rewrite_status,
       "content_review_flags":review_flags,"security_gates":gates,
       "safe_to_activate":all(gates.values()),
       "recommendation":"Keep recovery read-only; rebuild content/rights/render inventory before exact-channel private scheduling." if not all(gates.values()) else "Eligible for explicit owner activation review.",

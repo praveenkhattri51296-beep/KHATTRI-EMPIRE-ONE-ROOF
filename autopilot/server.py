@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .controller import Controller
+from .toonbaazi import audit as toonbaazi_audit
 
 class Dashboard:
     def __init__(self, root: Path):
@@ -29,6 +30,8 @@ class Dashboard:
                                           ("analytics", "analytics-summary.json"), ("plan", "pipeline-plan.json")):
                         try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
                         except (OSError, ValueError): data[key] = None
+                    try: data["toonbaazi"] = toonbaazi_audit(app.root)
+                    except (OSError, ValueError, KeyError) as exc: data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
                 if path in ("/", "/index.html"):

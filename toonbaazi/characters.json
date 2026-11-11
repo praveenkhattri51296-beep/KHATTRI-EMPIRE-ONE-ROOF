@@ -1,0 +1,85 @@
+{
+  "version": 2,
+  "status": "working_character_bible",
+  "rule": "These are original working constraints. Source-locked facts win; story evolution requires a logged continuity update.",
+  "characters": {
+    "Khattri": {
+      "silhouette": "upright compact posture, clean angular layers",
+      "motive": "understand chaos before it controls the group",
+      "flaw": "withholds uncertainty until it becomes consequential",
+      "dialogue_rhythm": "short observations, delayed dry turn",
+      "comedic_engine": "accurate diagnosis delivered one beat too late",
+      "relationships": {
+        "Rocky": "competitive trust",
+        "Golu": "protective friction"
+      },
+      "season_arc": "learns that being correct is not the same as being present"
+    },
+    "Rocky": {
+      "silhouette": "broad open stance, sporty asymmetry",
+      "motive": "be visibly capable and impossible to dismiss",
+      "flaw": "promises outcomes before checking the cost",
+      "dialogue_rhythm": "fast confident setup, honest crack under pressure",
+      "comedic_engine": "real competence applied to the wrong battlefield",
+      "relationships": {
+        "Khattri": "rivalry with respect",
+        "Golu": "co-conspirator who exposes the bluff"
+      },
+      "season_arc": "separates genuine confidence from performance"
+    },
+    "Golu": {
+      "silhouette": "rounded layers, expressive hands, forward lean",
+      "motive": "keep the group emotionally connected and included",
+      "flaw": "acts on emotional certainty before factual certainty",
+      "dialogue_rhythm": "accelerating specifics, sudden plain truth",
+      "comedic_engine": "chaotic inference that reveals what everyone avoids",
+      "relationships": {
+        "Khattri": "tests his emotional distance",
+        "Rocky": "amplifies and punctures his schemes"
+      },
+      "season_arc": "turns sensitivity into agency rather than permanent reaction"
+    },
+    "Rahul": {
+      "silhouette": "precise posture disrupted by deliberate athletic styling",
+      "motive": "escape the identity others assigned him",
+      "flaw": "treats reinvention like a solvable exam",
+      "dialogue_rhythm": "structured clauses interrupted by rehearsed swagger",
+      "comedic_engine": "over-prepared spontaneity",
+      "relationships": {
+        "core_trio": "needs their messiness but judges their methods"
+      },
+      "season_arc": "integrates intellect and physical confidence without imitation"
+    },
+    "Staff": {
+      "silhouette": "role-specific shape language, never a recycled core silhouette",
+      "motive": "episode-specific institutional pressure",
+      "flaw": "must be explicit per appearance",
+      "dialogue_rhythm": "distinct per role",
+      "comedic_engine": "authority colliding with student logic",
+      "relationships": {},
+      "season_arc": "walk-on category, not silently promoted to core cast"
+    },
+    "Simran": {
+      "silhouette": "tall layered fashion shape with phone-led gestures",
+      "motive": "control how campus stories are framed in public",
+      "flaw": "confuses visibility with understanding",
+      "dialogue_rhythm": "sharp headline first, qualifying detail later",
+      "comedic_engine": "turns private confusion into an over-produced public narrative",
+      "relationships": {
+        "core_trio": "source material, rivals, and reluctant collaborators"
+      },
+      "season_arc": "learns to participate in reality instead of only packaging it"
+    },
+    "Bunty": {
+      "silhouette": "low-energy slouch with one precise visual accent",
+      "motive": "protect his peace while noticing everything",
+      "flaw": "waits so long to speak that silence becomes a choice",
+      "dialogue_rhythm": "long quiet, one dry decisive line",
+      "comedic_engine": "possesses the missing fact but dislikes the effort of explaining it",
+      "relationships": {
+        "core_trio": "observer whose selective loyalty changes outcomes"
+      },
+      "season_arc": "moves from detached witness to accountable friend"
+    }
+  }
+}

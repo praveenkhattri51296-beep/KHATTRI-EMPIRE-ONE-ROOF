@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "checked_at": "2026-11-11T16:30:00Z",
+  "policy": "Drive originals are immutable references. Working derivatives use new versioned files.",
+  "priority": ["latest_owner_instruction", "hybrid_dna_v1", "long_form_master", "latest_handoff", "god_tier_json"],
+  "sources": [
+    {"role":"hybrid_dna_v1","drive_id":"1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA","name":"TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md","bytes":11802,"md5":"f58f6116173d90d58427fc62f8e6e3e9","sha256":"a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e","locked":true},
+    {"role":"long_form_master","drive_id":"1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7","name":"TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py","bytes":4970,"md5":"7fc5015ec6ea593c741a281a863d1dab","sha256":"6b549cf66351b686747dc76723c73ecc6833b14ba4dfe9fce1c117078429e3cc","locked":true},
+    {"role":"god_tier_json","drive_id":"1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep","name":"TOONBAZI_GOD_TIER_FINAL_LOCKED.json","bytes":4880,"md5":"8410cac86f126c48bb11779f0a882740","sha256":"3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c","locked":true},
+    {"role":"latest_handoff","drive_id":"1RXDs_1-mTisuvvUa3M_HzYDx41Wm7lPl","name":"TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08f.md","bytes":15671,"md5":"e8f3cfb70184168179f53d05673eb76e","sha256":"a1a93dd7a917ebf8c10a5bdb17dddf22b687a944206f008839cc3c50ccae8300","locked":true}
+  ],
+  "archived_not_canonical": ["60-second master blueprint", "archived Shorts agent guidance"]
+}

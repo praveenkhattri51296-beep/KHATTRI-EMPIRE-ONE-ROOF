@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
+from .toonbaazi import audit as toonbaazi_audit
 
 @dataclass
 class AgentResult:
@@ -23,7 +24,8 @@ def _json(path: Path, default: Any) -> Any:
 
 
 def integrity_agent(root: Path, _: dict[str, Any]) -> AgentResult:
-    required = ["main.py", "scripts/auto_publish.py", "channel1-dark-v3/scripts-bank.json",
+    required = ["main.py", "scripts/auto_publish.py", "toonbaazi/episodes.json",
+                "toonbaazi/hybrid-v2.json", "toonbaazi/dna/drive-source-manifest.json",
                 ".github/workflows/control-plane.yml"]
     missing = [p for p in required if not (root / p).exists()]
     syntax_errors = []
@@ -39,13 +41,26 @@ def content_agent(root: Path, config: dict[str, Any]) -> AgentResult:
     for channel in config["channels"]:
         bank = _json(root / channel["bank"], {})
         jobs = bank.get("jobs", [])
-        longs = sum(1 for j in jobs if j.get("kind") != "short" and (j.get("est_sec") or 999) > 60)
-        shorts = len(jobs) - longs
-        need = config["content"]["min_ready_days"]
-        channels.append({"id": channel["id"], "longs": longs, "shorts": shorts,
-                         "ready_days": longs, "target_days": need})
-    warning = any(c["ready_days"] < c["target_days"] for c in channels)
-    return AgentResult("content", "warning" if warning else "ok", {"channels": channels})
+        valid = [j for j in jobs if j.get("kind") == "long" and
+                 isinstance(j.get("runtime_target_sec"), int) and 300 <= j["runtime_target_sec"] <= 600]
+        production_ready = [j for j in valid if j.get("approval") == "approved" and
+                            j.get("rights_status") == "approved" and j.get("render_status") == "qc_passed"]
+        channels.append({"id": channel["id"], "paused": bool(channel.get("paused")),
+                         "valid_long_form": len(valid), "production_ready": len(production_ready),
+                         "proposals": sum(j.get("canon") == "proposal" for j in jobs),
+                         "invalid_or_non_primary": len(jobs) - len(valid)})
+    primary = [c for c in channels if not c["paused"]]
+    warning = any(c["production_ready"] == 0 for c in primary)
+    return AgentResult("content", "warning" if warning else "ok", {
+        "channels": channels, "rule": "Only approved 300-600s Toonbaazi episodes with rights and render QC count as ready."})
+
+
+def toonbaazi_agent(root: Path, _: dict[str, Any]) -> AgentResult:
+    try:
+        detail = toonbaazi_audit(root)
+    except (OSError, ValueError, KeyError) as exc:
+        return AgentResult("toonbaazi_canon", "error", {"error": str(exc)[:300]})
+    return AgentResult("toonbaazi_canon", "ok" if detail["ok"] else "error", detail)
 
 
 def queue_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -76,12 +91,13 @@ def credentials_agent(root: Path, _: dict[str, Any]) -> AgentResult:
 
 
 def media_agent(root: Path, _: dict[str, Any]) -> AgentResult:
-    images = [p for base in (root / "channel1-dark-v3/art", root / "babloo-auto/art", root / "babloo-auto/panels")
+    images = [p for base in (root / "toonbaazi/assets",)
               if base.exists() for p in base.rglob("*") if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png")]
-    videos = [p for base in (root / "channel1-dark-v3/output", root / "babloo-auto/output")
+    videos = [p for base in (root / "toonbaazi/output",)
               if base.exists() for p in base.glob("*.mp4") if p.stat().st_size > 0]
-    status = "ok" if len(images) >= 20 else "warning"
-    return AgentResult("media", status, {"images": len(images), "rendered_videos": len(videos), "minimum_images": 20})
+    return AgentResult("media", "warning" if not videos else "ok", {
+        "scope": "toonbaazi", "source_assets": len(images), "rendered_videos": len(videos),
+        "production_ready": 0, "note": "File presence is technical health; animation, lip-sync and human QC gates are separate."})
 
 
 def integrations_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -124,6 +140,6 @@ def policy_agent(root: Path, config: dict[str, Any]) -> AgentResult:
                         "destructive_actions": autonomy["destructive_actions"]})
 
 AGENTS: tuple[Callable[[Path, dict[str, Any]], AgentResult], ...] = (
-    integrity_agent, content_agent, queue_agent, credentials_agent, media_agent,
+    integrity_agent, toonbaazi_agent, content_agent, queue_agent, credentials_agent, media_agent,
     integrations_agent, rights_agent, monetization_agent, policy_agent,
 )

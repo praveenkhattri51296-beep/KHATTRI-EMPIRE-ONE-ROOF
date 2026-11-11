@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "scope": "toonbaazi",
+  "drafts": [
+    {
+      "id": "tb-s01e04",
+      "episode": 4,
+      "title": "Proxy Ka Perfect Crime",
+      "premise": "A harmless proxy-attendance plan creates two versions of the same student on campus.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e05",
+      "episode": 5,
+      "title": "Canteen Ka Udhaar King",
+      "premise": "Rocky claims unlimited canteen credit until the real account owner arrives.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e06",
+      "episode": 6,
+      "title": "Voice Note Galat Group Mein",
+      "premise": "A private complaint reaches the college announcement group and everyone hunts the sender.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e07",
+      "episode": 7,
+      "title": "Hostel Room 404",
+      "premise": "The trio monetises a supposedly missing hostel room before discovering who uses it at night.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e08",
+      "episode": 8,
+      "title": "Fest Ka Fake VIP",
+      "premise": "A counterfeit VIP pass gets Rocky backstage, then makes him responsible for the whole show.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e09",
+      "episode": 9,
+      "title": "Confession Page Admin",
+      "premise": "A viral confession describes all three friends, making each suspect the others.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e10",
+      "episode": 10,
+      "title": "Placement Ka Shortcut",
+      "premise": "Khattri’s interview rehearsal is mistaken for a real recruitment round.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e11",
+      "episode": 11,
+      "title": "Midnight Maggi Startup",
+      "premise": "Golu’s hostel snack business succeeds too fast and attracts an impossible order.",
+      "status": "concept",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    },
+    {
+      "id": "tb-s01e12",
+      "episode": 12,
+      "title": "Rahul Ka Jock Swagger",
+      "premise": "Topper Rahul joins the group to reinvent himself as an athlete and hides why it matters.",
+      "status": "locked_roadmap_entry",
+      "approval": "not_approved",
+      "note": "Development proposal; not owner-approved canon or publish-ready."
+    }
+  ]
+}

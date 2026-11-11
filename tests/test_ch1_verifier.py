@@ -65,14 +65,14 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
         secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
         self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
-        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v4.zip").is_file())
+        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v5.zip").is_file())
         text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
         self.assertNotIn('client_secret\":', text)
         self.assertNotIn('refresh_token\":', text)
 
     def test_installer_registers_only_after_setup_and_disables_on_failed_poll(self):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
-        self.assertLess(source.index("bridge.js') setup"), source.index("Register-ScheduledTask"))
+        self.assertLess(source.index("'setup' $oauthPath"), source.index("Register-ScheduledTask"))
         self.assertIn("Disable-ScheduledTask -TaskName $task", source)
         self.assertIn("-RunLevel Limited", source)
 
@@ -88,20 +88,68 @@ class Ch1VerifierTests(unittest.TestCase):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("ConvertFrom-Json -ErrorAction Stop", source)
         self.assertIn("$oauthDocument.installed.client_id", source)
-        self.assertIn("UnfortunatelyHumanVerifier-SAFE-ERROR.txt", source)
+        self.assertIn("UnfortunatelyHumanVerifier-V5-SAFE-ERROR.txt", source)
         self.assertIn("Start-Process -FilePath 'notepad.exe'", source)
         self.assertIn("OAuth tokens included in this report: NO", source)
         self.assertIn("$nodeOutput=@(& $node", source)
         self.assertIn("Get-ChildItem -LiteralPath $root -File -Filter 'client_secret*.json'", source)
         self.assertIn("$validCandidates.Count -eq 1", source)
 
-    def test_v4_launcher_opens_a_separate_visible_powershell_window(self):
+    def test_v5_launcher_opens_visible_setup_without_leaving_a_command_prompt(self):
         source = (APP / "START-HERE.cmd").read_text(encoding="utf-8")
-        self.assertIn("V4 LAUNCHER STARTED", source)
-        self.assertIn("start \"Unfortunately Human Safe Setup V4\" powershell.exe", source)
-        self.assertIn("-NoExit", source)
+        self.assertIn("V5 LAUNCHER STARTED", source)
+        self.assertIn("start \"Unfortunately Human Safe Setup V5\" powershell.exe", source)
+        self.assertNotIn("-NoExit", source)
+        self.assertIn("Do not type commands", source)
         self.assertIn("-ExecutionPolicy Bypass", source)
         self.assertIn("if not exist \"%~dp0install.ps1\"", source)
+
+    def test_v5_uses_fresh_state_root_sid_acl_and_automatic_location_fallback(self):
+        installer = (APP / "install.ps1").read_text(encoding="utf-8")
+        bridge = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("UnfortunatelyHumanVerifierV5-", installer)
+        self.assertIn("[Guid]::NewGuid()", installer)
+        self.assertIn("@($env:LOCALAPPDATA,$env:USERPROFILE)", installer)
+        self.assertIn("$windowsIdentity.User.Value", installer)
+        self.assertIn("$aclGrant='*'+$sid+':(OI)(CI)F'", installer)
+        self.assertIn(".acl-write-test", installer)
+        self.assertIn("'--home' $verifierRoot 'setup'", installer)
+        self.assertIn("--home \"{1}\" poll", installer)
+        self.assertIn("SAFE READY V5", installer)
+        self.assertIn("runtimeArgs[0] === '--home'", bridge)
+        self.assertIn("UnfortunatelyHumanVerifierV5", bridge)
+        self.assertNotIn("'UnfortunatelyHumanVerifier');", bridge)
+
+    def test_v5_home_argument_is_used_for_secret_free_status(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "fresh v5 state"
+            root.mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "version": 1,
+                "bridgeCode": "0123456789abcdef",
+                "statusFileId": None,
+                "channelId": None,
+                "expectedHandle": "@unfortunatelyhuman_",
+            }), encoding="utf-8")
+            result = subprocess.run(
+                ["node", str(BRIDGE), "--home", str(root), "status"],
+                cwd=ROOT, text=True, capture_output=True, timeout=15,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["bridgeCode"], "0123456789abcdef")
+            self.assertTrue(report["readOnly"])
+            self.assertFalse(report["tokenValuesExposed"])
+
+    def test_v5_failure_is_token_free_and_does_not_enable_any_task(self):
+        source = (APP / "install.ps1").read_text(encoding="utf-8")
+        stop = source.index("function Stop-Safely")
+        register = source.index("Register-ScheduledTask")
+        self.assertLess(stop, register)
+        self.assertIn("Unregister-ScheduledTask -TaskName $task", source)
+        self.assertIn("OAuth tokens included in this report: NO", source)
+        self.assertIn("Failed-attempt cleanup:", source)
+        self.assertIn("YouTube writes attempted: NO", source)
 
     def test_bridge_has_secret_free_console_fallback_when_log_write_fails(self):
         source = BRIDGE.read_text(encoding="utf-8")

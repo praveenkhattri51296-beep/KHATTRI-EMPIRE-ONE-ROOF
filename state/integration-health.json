@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-11-11T00:00:00Z",
+  "arena_connectors": {
+    "dropbox": {"credential": "valid", "root_listing": "ok", "items_observed": 7},
+    "google_drive": {"credential": "valid", "root_listing": "ok", "items_observed": "100+ (paginated)"}
+  },
+  "production_runtime": {
+    "status": "not_injected",
+    "note": "Arena connected-app authorization is not exported into GitHub Actions. Production uses separate official least-privilege secrets."
+  }
+}

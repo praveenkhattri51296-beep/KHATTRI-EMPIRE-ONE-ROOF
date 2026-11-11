@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+config/credentials.json
+config/tokens-*.json
+state/*.db
+state/*.db-shm
+state/*.db-wal
+reports/latest.json
+
+reports/*
+!reports/.gitkeep

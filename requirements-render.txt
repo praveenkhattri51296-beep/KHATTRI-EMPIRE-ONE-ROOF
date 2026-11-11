@@ -1,0 +1,2 @@
+# Rendering only. Control-plane core uses Python standard library.
+edge-tts==7.3.1

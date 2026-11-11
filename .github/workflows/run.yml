@@ -1,68 +1,18 @@
-name: Trill Run
+name: Legacy run compatibility gate
 on:
   workflow_dispatch:
-    inputs:
-      channel:
-        description: "ch1 / ch2 / both"
-        default: "both"
-      eps:
-        description: "all ya 8 ya 1,2,8"
-        default: "all"
-      fps:
-        description: "24 / 30"
-        default: "30"
-      test:
-        description: "test seconds (khaali = poora)"
-        default: ""
-      upload:
-        description: "true = Dropbox + YouTube (secrets chahiye)"
-        default: "false"
-  schedule:
-    - cron: "0 2 * * *"
 permissions:
   contents: read
 jobs:
-  godmode:
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
+  safe-control-plane:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: 1) System laao
-        run: |
-          curl -L --retry 3 "https://www.dropbox.com/scl/fi/fzpgygapoupqqg2251gve/trill-studio.zip?rlkey=18amj9dicqsrxzofkwc17zrmp&dl=1" -o s.zip
-          unzip -q s.zip
-          mv trill-studio work
-          echo "system: $(ls work | wc -l) items"
-
-      - name: 2) Tokens (agar secrets hain)
-        env:
-          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
-          YT_TOKENS_BABLOO: ${{ secrets.YT_TOKENS_BABLOO }}
-          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
-          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
-        run: |
-          mkdir -p work/config
-          [ -n "$YT_CREDENTIALS" ] && printf '%s' "$YT_CREDENTIALS" > work/config/credentials.json && echo "credentials OK" || echo "credentials MISS"
-          [ -n "$YT_TOKENS_BABLOO" ] && printf '%s' "$YT_TOKENS_BABLOO" > work/config/tokens-babloo.json && echo "babloo OK" || echo "babloo MISS"
-          [ -n "$YT_TOKENS_MAIN" ] && printf '%s' "$YT_TOKENS_MAIN" > work/config/tokens-main.json && echo "main OK" || echo "main MISS"
-          [ -n "$DROPBOX_TOKEN" ] && echo "dropbox OK" || echo "dropbox MISS"
-
-      - name: 3) GODMODE (khud repair + render)
-        env:
-          DROPBOX_TOKEN: ${{ secrets.DROPBOX_TOKEN }}
-        run: |
-          cd work
-          python3 scripts/godmode.py \
-            --channel "${{ inputs.channel || 'both' }}" \
-            --eps "${{ inputs.eps || 'all' }}" \
-            --fps "${{ inputs.fps || '30' }}" \
-            ${{ inputs.test && format('--test {0}', inputs.test) || '' }} \
-            ${{ inputs.upload == 'true' && '--upload' || '' }}
-
-      - name: 4) Video (artifact)
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          name: trill-output
-          path: work/**/*.mp4
-          if-no-files-found: warn
-          retention-days: 7
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s tests -v
+      - run: python main.py run

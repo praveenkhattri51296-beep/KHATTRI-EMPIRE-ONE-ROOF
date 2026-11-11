@@ -65,6 +65,7 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
         secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
         self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
+        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v3.zip").is_file())
         text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
         self.assertNotIn('client_secret\":', text)
         self.assertNotIn('refresh_token\":', text)
@@ -82,6 +83,21 @@ class Ch1VerifierTests(unittest.TestCase):
                 re.search(r"(?im)^\s*\$home\s*=", source),
                 f"{name} assigns PowerShell's read-only HOME variable",
             )
+
+    def test_installer_prevalidates_oauth_and_opens_safe_diagnostic_automatically(self):
+        source = (APP / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("ConvertFrom-Json -ErrorAction Stop", source)
+        self.assertIn("$oauthDocument.installed.client_id", source)
+        self.assertIn("UnfortunatelyHumanVerifier-SAFE-ERROR.txt", source)
+        self.assertIn("Start-Process -FilePath 'notepad.exe'", source)
+        self.assertIn("OAuth tokens included in this report: NO", source)
+        self.assertIn("$nodeOutput=@(& $node", source)
+
+    def test_bridge_has_secret_free_console_fallback_when_log_write_fails(self):
+        source = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("process.on('uncaughtException'", source)
+        self.assertIn("catch { console.error(safeError); }", source)
+        self.assertNotIn("JSON.stringify(error", source)
 
 
 if __name__ == "__main__":

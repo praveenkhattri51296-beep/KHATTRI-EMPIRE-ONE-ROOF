@@ -84,6 +84,26 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("not compulsory", lock["position"])
         self.assertIn("no character is weakened", lock["ensemble_rule"])
 
+    def test_ep01_package_is_contiguous_long_form_and_fail_closed(self):
+        package = ROOT / "toonbaazi/production/episodes/tb-s01e01"
+        board = json.loads((package / "scene-board.json").read_text())
+        review = json.loads((package / "review-status.json").read_text())
+        decision = json.loads((package / "showrunner-decision.json").read_text())
+        self.assertEqual(board["runtime_seconds"], 480)
+        self.assertEqual(board["scenes"][0]["start"], 0)
+        self.assertEqual(board["scenes"][-1]["end"], 480)
+        self.assertTrue(all(a["end"] == b["start"] for a, b in zip(board["scenes"], board["scenes"][1:])))
+        self.assertEqual(decision["selection_status"], "showrunner_recommendation_not_owner_approved")
+        self.assertFalse(review["release_ready"])
+        self.assertEqual(review["checks"]["owner_story_approval"], "not-approved")
+
+    def test_ep01_script_preserves_foundation_without_compulsory_khattri_win(self):
+        script = (ROOT / "toonbaazi/production/episodes/tb-s01e01/script-v1.md").read_text()
+        self.assertIn("PYAAR, WI-FI AUR DHOKHA", script)
+        self.assertIn("GOLU OWNS THE PAYOFF", script)
+        self.assertNotIn("Khattri's signature mastermind reveal", script)
+        self.assertGreaterEqual(len(script.split()), 900)
+
     def test_source_import_is_all_or_nothing_and_checksum_locked(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp); source = base / "source"; dest = base / "dest"

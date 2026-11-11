@@ -34,10 +34,14 @@ class Dashboard:
                         data["toonbaazi"] = toonbaazi_audit(app.root)
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
                         data["completeness"] = json.loads((app.root / "toonbaazi/production/completeness-matrix.json").read_text(encoding="utf-8"))
+                        data["ep01_review"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/review-status.json").read_text(encoding="utf-8"))
+                        data["ep01_board"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/scene-board.json").read_text(encoding="utf-8"))
                     except (OSError, ValueError, KeyError) as exc:
                         data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
                         data["creative_battle"] = None
                         data["completeness"] = None
+                        data["ep01_review"] = None
+                        data["ep01_board"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
                 if path in ("/", "/index.html"):

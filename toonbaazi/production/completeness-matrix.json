@@ -1,36 +1,158 @@
 {
   "version": 1,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
-  "states": ["implemented","specified","waiting-evidence","blocked"],
+  "states": [
+    "implemented",
+    "specified",
+    "waiting-evidence",
+    "blocked"
+  ],
   "capabilities": [
-    {"id":"long_form_lock","state":"implemented","evidence":"hybrid-v2.json + validator"},
-    {"id":"owner_inspired_khattri_privacy","state":"implemented","evidence":"creative-constitution.json + characters.json"},
-    {"id":"khattri_emotional_performance_range","state":"specified","evidence":"characters.json + voice-bible.json"},
-    {"id":"ensemble_agency_and_balance","state":"implemented","evidence":"rolling-window validator + character bible"},
-    {"id":"character_unlocks_and_recognition","state":"specified","evidence":"visual-bible.json recognition layers"},
-    {"id":"story_motivated_costume_changes","state":"specified","evidence":"characters.json costume system"},
-    {"id":"original_voice_and_consent","state":"specified","evidence":"voice-bible.json"},
-    {"id":"accent_authenticity_without_caricature","state":"specified","evidence":"voice-bible.json + policy-matrix.json"},
-    {"id":"indian_texture_global_readability","state":"specified","evidence":"creative-constitution.json + visual-bible.json"},
-    {"id":"dark_comedy_policy_safety","state":"specified","evidence":"policy-matrix.json; current policy review still required at release"},
-    {"id":"copyright_and_reference_transformation","state":"implemented","evidence":"reference-lessons.json transformation gate"},
-    {"id":"cinematic_visual_grammar","state":"specified","evidence":"visual-bible.json"},
-    {"id":"animation_and_lip_sync","state":"waiting-evidence","evidence":"pipeline specified; no finished Toonbaazi render exists"},
-    {"id":"sound_music_and_mix_rights","state":"waiting-evidence","evidence":"rights manifest remains unapproved"},
-    {"id":"hundred_to_two_hundred_option_battle","state":"implemented","evidence":"EP01 deterministic 200-option battle"},
-    {"id":"red_team_and_ruthless_selection","state":"implemented","evidence":"creative-agents.json + battle warnings"},
-    {"id":"table_read_and_animatic_tests","state":"waiting-evidence","evidence":"required by constitution; no receipt exists"},
-    {"id":"title_thumbnail_tournament","state":"specified","evidence":"packaging experiment schema; no owner analytics sample yet"},
-    {"id":"leakage_resistant_backtest","state":"implemented","evidence":"autopilot/backtest.py + tests"},
-    {"id":"calibrated_audience_model","state":"waiting-evidence","evidence":"requires at least five eligible owner/official observations"},
-    {"id":"shorts_from_finished_episode_only","state":"implemented","evidence":"format and validator lock"},
-    {"id":"continuity_and_open_threads","state":"implemented","evidence":"continuity ledger + validator"},
-    {"id":"anti_mess_change_control","state":"implemented","evidence":"decision order, hard rejects, digest and room status"},
-    {"id":"brand_architecture_and_clearance","state":"waiting-evidence","evidence":"Toonbaazi retained; legal/search/handle clearance pending"},
-    {"id":"subtitles_dubbing_and_accessibility","state":"specified","evidence":"global rule; production receipts not yet created"},
-    {"id":"monetization_and_growth_learning","state":"waiting-evidence","evidence":"YouTube Studio/owner analytics absent; no eligibility invented"},
-    {"id":"recovery_and_source_integrity","state":"implemented","evidence":"Drive checksums, immutable import and canon digest"},
-    {"id":"release_rights_owner_approval","state":"blocked","evidence":"0 of 12 episodes currently approved or render-QC complete"}
+    {
+      "id": "long_form_lock",
+      "state": "implemented",
+      "evidence": "hybrid-v2.json + validator"
+    },
+    {
+      "id": "owner_inspired_khattri_privacy",
+      "state": "implemented",
+      "evidence": "creative-constitution.json + characters.json"
+    },
+    {
+      "id": "khattri_emotional_performance_range",
+      "state": "specified",
+      "evidence": "characters.json + voice-bible.json"
+    },
+    {
+      "id": "ensemble_agency_and_balance",
+      "state": "implemented",
+      "evidence": "rolling-window validator + character bible"
+    },
+    {
+      "id": "character_unlocks_and_recognition",
+      "state": "specified",
+      "evidence": "visual-bible.json recognition layers"
+    },
+    {
+      "id": "story_motivated_costume_changes",
+      "state": "specified",
+      "evidence": "characters.json costume system"
+    },
+    {
+      "id": "original_voice_and_consent",
+      "state": "specified",
+      "evidence": "voice-bible.json"
+    },
+    {
+      "id": "accent_authenticity_without_caricature",
+      "state": "specified",
+      "evidence": "voice-bible.json + policy-matrix.json"
+    },
+    {
+      "id": "indian_texture_global_readability",
+      "state": "specified",
+      "evidence": "creative-constitution.json + visual-bible.json"
+    },
+    {
+      "id": "dark_comedy_policy_safety",
+      "state": "specified",
+      "evidence": "policy-matrix.json; current policy review still required at release"
+    },
+    {
+      "id": "copyright_and_reference_transformation",
+      "state": "implemented",
+      "evidence": "reference-lessons.json transformation gate"
+    },
+    {
+      "id": "cinematic_visual_grammar",
+      "state": "specified",
+      "evidence": "visual-bible.json"
+    },
+    {
+      "id": "animation_and_lip_sync",
+      "state": "waiting-evidence",
+      "evidence": "pipeline specified; no finished Toonbaazi render exists"
+    },
+    {
+      "id": "sound_music_and_mix_rights",
+      "state": "waiting-evidence",
+      "evidence": "rights manifest remains unapproved"
+    },
+    {
+      "id": "hundred_to_two_hundred_option_battle",
+      "state": "implemented",
+      "evidence": "EP01 deterministic 200-option battle"
+    },
+    {
+      "id": "red_team_and_ruthless_selection",
+      "state": "implemented",
+      "evidence": "creative-agents.json + battle warnings"
+    },
+    {
+      "id": "ep01_long_form_production_package",
+      "state": "implemented",
+      "evidence": "verified roadmap foundation, selected structural direction, 8-minute V1 script, scene board, performance/visual/packaging plans and fail-closed review status"
+    },
+    {
+      "id": "table_read_and_animatic_tests",
+      "state": "waiting-evidence",
+      "evidence": "required by constitution; no receipt exists"
+    },
+    {
+      "id": "title_thumbnail_tournament",
+      "state": "specified",
+      "evidence": "packaging experiment schema; no owner analytics sample yet"
+    },
+    {
+      "id": "leakage_resistant_backtest",
+      "state": "implemented",
+      "evidence": "autopilot/backtest.py + tests"
+    },
+    {
+      "id": "calibrated_audience_model",
+      "state": "waiting-evidence",
+      "evidence": "requires at least five eligible owner/official observations"
+    },
+    {
+      "id": "shorts_from_finished_episode_only",
+      "state": "implemented",
+      "evidence": "format and validator lock"
+    },
+    {
+      "id": "continuity_and_open_threads",
+      "state": "implemented",
+      "evidence": "continuity ledger + validator"
+    },
+    {
+      "id": "anti_mess_change_control",
+      "state": "implemented",
+      "evidence": "decision order, hard rejects, digest and room status"
+    },
+    {
+      "id": "brand_architecture_and_clearance",
+      "state": "waiting-evidence",
+      "evidence": "Toonbaazi retained; legal/search/handle clearance pending"
+    },
+    {
+      "id": "subtitles_dubbing_and_accessibility",
+      "state": "specified",
+      "evidence": "global rule; production receipts not yet created"
+    },
+    {
+      "id": "monetization_and_growth_learning",
+      "state": "waiting-evidence",
+      "evidence": "YouTube Studio/owner analytics absent; no eligibility invented"
+    },
+    {
+      "id": "recovery_and_source_integrity",
+      "state": "implemented",
+      "evidence": "Drive checksums, immutable import and canon digest"
+    },
+    {
+      "id": "release_rights_owner_approval",
+      "state": "blocked",
+      "evidence": "0 of 12 episodes currently approved or render-QC complete"
+    }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."
 }

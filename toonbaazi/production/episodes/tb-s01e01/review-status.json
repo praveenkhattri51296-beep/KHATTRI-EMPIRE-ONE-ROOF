@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "script":"v1_showrunner_recommendation",
+  "checks": {
+    "authoritative_long_form_foundation":"pass",
+    "runtime_300_600":"pass",
+    "required_story_beats":"pass",
+    "khattri_consequential_not_compulsory_winner":"pass",
+    "golu_agency_and_payoff":"pass",
+    "rocky_competence_not_permanent_fool":"pass",
+    "original_plot_dialogue_and_composition_declaration":"pass_pending_independent_review",
+    "dangerous_cyber_instruction_absent":"pass",
+    "dark_comedy_target_review":"pass_pending_current_platform_review",
+    "title_thumbnail_promise_match":"pass_pending_mobile_test",
+    "voice_consent_and_table_read":"waiting-evidence",
+    "animatic_retention":"waiting-evidence",
+    "asset_rights":"waiting-evidence",
+    "render_technical_qc":"waiting-evidence",
+    "owner_story_approval":"not-approved"
+  },
+  "open_risks": [
+    "Anonymous TEST 01 thread must receive a planned season payoff or be removed.",
+    "The privacy theme needs performance warmth so the episode does not become a lecture.",
+    "Screen text volume must be tested in animatic for mobile readability and pacing.",
+    "Final policy review must use the rules current on release date.",
+    "No voice, music, SFX, artwork or thumbnail rights are approved yet."
+  ],
+  "release_ready": false
+}

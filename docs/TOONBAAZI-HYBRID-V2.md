@@ -36,7 +36,22 @@ Run a deterministic structural battle:
 python scripts/toonbaazi_battle.py tb-s01e01 --count 200
 ```
 
-The battle explores 100–200 combinations and keeps at most ten diverse options. Its score is explicitly `structural_preflight`, capped at 84 before human evidence. It never predicts views, performed humour, acting quality, or artistic greatness. EP01 currently has 200 explored options and no silently selected winner; source verification, showrunner review, originality review, table read, animatic and owner approval remain required.
+The battle explores 100–200 combinations and keeps at most ten diverse options. Its score is explicitly `structural_preflight`, capped at 84 before human evidence. It never predicts views, performed humour, acting quality, or artistic greatness. EP01 explored 200 options. The showrunner recommends candidate `276c53e059d79e2e`, preserving the authoritative Wi-Fi romance misunderstanding while giving Golu the emotional payoff and keeping Khattri consequential without a compulsory mastermind victory. This recommendation is not owner-approved canon.
+
+## EP01 production package
+
+`toonbaazi/production/episodes/tb-s01e01/` now contains:
+
+- locked-source provenance and conflict-resolution notes;
+- the showrunner decision plus rejected directions;
+- an original 8:00 Hinglish V1 script;
+- a contiguous ten-scene beat board covering every required story beat;
+- Khattri/Rocky/Golu voice-performance and costume direction;
+- cinematic colour/acting/entry plans;
+- honest title/thumbnail hypotheses; and
+- fail-closed originality, policy, table-read, animatic, rights, render and owner-approval status.
+
+The package resolves its own privacy-trap story and carries one explicit `TEST 01` thread to the continuity ledger. It cannot become release-ready until independent originality review, spoken table read, animatic retention test, asset rights, current platform-policy review, render QC and owner story approval exist.
 
 Backtesting uses only hypotheses timestamped before publication and owner exports or official API observations:
 

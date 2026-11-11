@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "runtime_seconds": 480,
+  "scenes": [
+    {"id":"S01","start":0,"end":28,"beat":"cold_open_contradiction","location":"Chai Circuit cafe","question":"Why is Golu's private confession counting down on a public board?","change":"comic panic becomes a privacy threat"},
+    {"id":"S02","start":28,"end":78,"beat":"character_desire","location":"college lane and cafe entrance","question":"Why does Golu need the signal to be romantic?","change":"desire for public validation is established"},
+    {"id":"S03","start":78,"end":135,"beat":"inciting_mistake","location":"cafe table","question":"Who is sending personalised Wi-Fi prompts?","change":"Golu submits private answers and Rocky makes the claim public"},
+    {"id":"S04","start":135,"end":195,"beat":"escalation_1","location":"cafe and college confession feed","question":"How does the network know the trio?","change":"the joke spreads beyond the table"},
+    {"id":"S05","start":195,"end":255,"beat":"escalation_2","location":"campus corridor","question":"Is Khattri behind the trap?","change":"evidence points at Khattri and friendship pressure rises"},
+    {"id":"S06","start":255,"end":315,"beat":"midpoint_reversal","location":"closed computer lab corridor","question":"Why does Golu keep feeding the trap after learning it is fake?","change":"helper Golu is revealed to have a conflicting emotional desire"},
+    {"id":"S07","start":315,"end":365,"beat":"relationship_cost","location":"stairwell during power cut","question":"Will the trio protect each other or protect their image?","change":"Khattri's controlled anger exposes the trust crack"},
+    {"id":"S08","start":365,"end":415,"beat":"false_resolution","location":"cafe reopening","question":"Can a decoy confession end the countdown?","change":"the board appears cleared, then schedules the biggest secret"},
+    {"id":"S09","start":415,"end":467,"beat":"earned_payoff","location":"cafe public board","question":"Who chooses what becomes public?","change":"Golu confesses his motive, denies the trap its shame and redirects the crowd"},
+    {"id":"S10","start":467,"end":480,"beat":"callback_or_season_thread","location":"cafe table","question":"Is the anonymous test truly over?","change":"comic bill callback resolves the beat; a tiny printed receipt carries the fair season thread"}
+  ]
+}

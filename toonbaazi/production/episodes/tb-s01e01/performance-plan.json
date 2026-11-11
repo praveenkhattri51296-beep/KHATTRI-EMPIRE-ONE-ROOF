@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "status": "plan_not_recorded",
+  "characters": {
+    "Khattri": {
+      "modes":[{"scenes":[1,2,3,4],"mode":"still_water"},{"scenes":[5,6],"mode":"analytical concern"},{"scenes":[7],"mode":"earned_anger"},{"scenes":[8,9,10],"mode":"controlled warmth and exhausted dry turn"}],
+      "direction":"Do not force a constant flat pitch. Preserve measured center and low variation in calm mode, then let breath, timing and intensity change with trigger.",
+      "owner_privacy":"No real owner biography or undisclosed voice material is used."
+    },
+    "Rocky": {"arc":"swagger -> defensive joke -> hurt -> useful loyalty -> comic accountability","direction":"Competent physical confidence; never play every line as stupidity."},
+    "Golu": {"arc":"romantic hope -> public performance -> defensive lie -> exposed need -> accountable choice","direction":"Energy masks loneliness. The table confession is plain and specific, not melodramatic."},
+    "Staff": {"arc":"busy cafe authority becomes unwilling witness","direction":"Natural local register; accent itself is never the joke."}
+  },
+  "table_read_tests": ["Does the cold-open line feel conversational rather than written for virality?","Is Golu sympathetic after the betrayal without removing consequence?","Does Khattri's stairwell anger feel earned and distinct from a villain imitation?","Are Rocky's jokes covering hurt rather than resetting it?","Does the final thread preserve the episode payoff?"],
+  "required_receipt": ["performers","consent_scope","recording_date","unclear_lines","forced_lines","laugh_or_silence_timing","relationship_truth","revision_decision"],
+  "voice_gate":"Measured pitch is continuity evidence, not artistic approval; human acting and originality review are mandatory."
+}

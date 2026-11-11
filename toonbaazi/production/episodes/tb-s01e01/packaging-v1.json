@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "status": "hypotheses_not_experimented",
+  "recommended": {
+    "title":"Pyaar, Wi-Fi aur Dhokha",
+    "title_reason":"Preserves the authoritative memorable title and honestly names romance, technology and betrayal without exposing the reversal.",
+    "thumbnail": {
+      "lead":"Golu",
+      "conflict":"Golu holds a phone showing a heart-shaped Wi-Fi icon while the cafe board behind him counts down his confession; Khattri is a concerned reaction, not a dominant glamour pose.",
+      "focal_elements":3,
+      "text":"SECRET LIVE?",
+      "promise_match":"S01 public countdown and S09 reveal occur in the episode.",
+      "mobile_test":"pending rendered thumbnail at 10 percent scale"
+    }
+  },
+  "alternatives": [
+    {"title":"Free Wi-Fi Ne Sabka Raaz Khol Diya","variable":"title","hypothesis":"Concrete consequence may improve immediate comprehension but loses the romantic identity."},
+    {"title":"Golu Ki Secret Admirer Fake Thi?","variable":"title","hypothesis":"Character-led question may attract returning viewers after Golu has recognition; premature for an unknown channel."},
+    {"thumbnail":"Khattri and Golu separated by the red countdown board; no text","variable":"thumbnail_composition","hypothesis":"Relationship conflict may outperform device curiosity after an established audience exists."}
+  ],
+  "experiment_rule":"Test only one title or thumbnail variable after the animatic proves the depicted event and after an impression/sample stop rule is preregistered.",
+  "reject":["romantic girl face not present in episode","hacker hoodie stereotype","fake explosion","copied creator composition","100M or viral claim"]
+}

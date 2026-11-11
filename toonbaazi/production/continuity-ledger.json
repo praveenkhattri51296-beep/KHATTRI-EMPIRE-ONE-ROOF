@@ -3,7 +3,21 @@
   "season": 1,
   "rule": "Every setup must be paid off, explicitly carried, or retired with an owner-reviewed reason.",
   "threads": [
-    {"id":"wifi-cafe-identity","opened_episode":1,"status":"carried","expected_payoff_episode":3,"owner":"ensemble","note":"EP03 may resolve only after script continuity review."},
-    {"id":"rahul-jock-swagger","opened_episode":12,"status":"planned","expected_payoff_episode":null,"owner":"Rahul","note":"Locked roadmap seed; not yet canon dialogue."}
+    {
+      "id": "wifi-cafe-identity",
+      "opened_episode": 1,
+      "status": "open",
+      "expected_payoff_episode": 3,
+      "owner": "ensemble",
+      "note": "EP01 introduces anonymous TEST 01 receipt after resolving its own privacy trap; EP03 payoff remains a proposal and must be explicitly planned or the receipt removed."
+    },
+    {
+      "id": "rahul-jock-swagger",
+      "opened_episode": 12,
+      "status": "planned",
+      "expected_payoff_episode": null,
+      "owner": "Rahul",
+      "note": "Locked roadmap seed; not yet canon dialogue."
+    }
   ]
 }

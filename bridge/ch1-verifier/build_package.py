@@ -7,9 +7,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 FILES = (
     "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1", "README.md",
-    "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd",
+    "START-HERE.cmd", "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd",
 )
-PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier-v3.zip"
+PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier-v4.zip"
 MANIFEST = ROOT / "SHA256SUMS.txt"
 
 

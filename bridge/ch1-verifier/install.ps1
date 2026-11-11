@@ -1,6 +1,11 @@
 # Installs a read-only verifier. It does not edit Studio, uploaders, videos, or channel settings.
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
+$Host.UI.RawUI.WindowTitle='Unfortunately Human — Safe Read-Only Setup V4'
+Write-Host '============================================================' -ForegroundColor Cyan
+Write-Host ' Unfortunately Human V4 started successfully' -ForegroundColor Cyan
+Write-Host ' Read-only verification only — no YouTube writes' -ForegroundColor Green
+Write-Host '============================================================' -ForegroundColor Cyan
 
 function Stop-Safely([string]$Reason) {
   $safeReason=($Reason -replace '[\r\n]+',' ').Trim()
@@ -39,19 +44,44 @@ try {
   if ($LASTEXITCODE -ne 0) { Stop-Safely 'Windows could not restrict the local verifier folder to this account.' }
 } catch { Stop-Safely ('Local protected-folder setup failed: '+$_.Exception.Message) }
 
-$dialog=New-Object System.Windows.Forms.OpenFileDialog
-$dialog.Title='Select a Desktop OAuth client JSON from Google Cloud (not a token)'
-$dialog.Filter='Google Desktop OAuth JSON (*.json)|*.json'
-$dialog.InitialDirectory=Join-Path $env:USERPROFILE 'Downloads'
-if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Stop-Safely 'No Desktop OAuth JSON was selected.' }
-try { $oauthDocument=Get-Content -LiteralPath $dialog.FileName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }
+function Test-DesktopOAuthJson([string]$Path) {
+  try {
+    $candidateDocument=Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    return [bool]($candidateDocument.installed.client_id)
+  } catch { return $false }
+}
+$searchRoots=@(
+  (Join-Path $env:USERPROFILE 'Downloads'),
+  [Environment]::GetFolderPath('Desktop'),
+  [Environment]::GetFolderPath('MyDocuments')
+) | Select-Object -Unique
+$validCandidates=@()
+foreach ($root in $searchRoots) {
+  if (Test-Path -LiteralPath $root) {
+    $files=Get-ChildItem -LiteralPath $root -File -Filter 'client_secret*.json' -ErrorAction SilentlyContinue
+    foreach ($file in $files) { if (Test-DesktopOAuthJson $file.FullName) { $validCandidates += $file } }
+  }
+}
+$oauthPath=$null
+if ($validCandidates.Count -eq 1) {
+  $oauthPath=$validCandidates[0].FullName
+  Write-Host ('Desktop OAuth JSON found automatically: '+$validCandidates[0].Name) -ForegroundColor Green
+} else {
+  $dialog=New-Object System.Windows.Forms.OpenFileDialog
+  $dialog.Title='Select the Google Cloud Desktop OAuth client JSON (not a token)'
+  $dialog.Filter='Google Desktop OAuth JSON (client_secret*.json)|client_secret*.json|JSON files (*.json)|*.json'
+  $dialog.InitialDirectory=Join-Path $env:USERPROFILE 'Downloads'
+  if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Stop-Safely 'No Desktop OAuth JSON was selected.' }
+  $oauthPath=$dialog.FileName
+}
+try { $oauthDocument=Get-Content -LiteralPath $oauthPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }
 catch { Stop-Safely 'The selected file is not valid JSON. Select the Google Cloud Desktop OAuth client JSON.' }
 if (-not $oauthDocument.installed.client_id) { Stop-Safely 'The selected JSON is not a Desktop OAuth client. In Google Cloud, choose OAuth client type Desktop app.' }
 
 Write-Host ''
 Write-Host 'Two browser approvals will open: private Drive status, then READ-ONLY Unfortunately Human.'
 Write-Host 'Choose @unfortunatelyhuman_ in the YouTube approval. A different channel is refused.'
-$nodeOutput=@(& $node (Join-Path $app 'bridge.js') setup $dialog.FileName 2>&1)
+$nodeOutput=@(& $node (Join-Path $app 'bridge.js') setup $oauthPath 2>&1)
 $nodeExit=$LASTEXITCODE
 $nodeOutput | ForEach-Object { Write-Host $_ }
 if ($nodeExit -ne 0) {

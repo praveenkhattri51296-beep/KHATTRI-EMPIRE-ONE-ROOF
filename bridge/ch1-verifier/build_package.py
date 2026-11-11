@@ -9,7 +9,7 @@ FILES = (
     "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1", "README.md",
     "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd",
 )
-PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier.zip"
+PACKAGE = ROOT / "UnfortunatelyHuman-ReadOnly-Verifier-v3.zip"
 MANIFEST = ROOT / "SHA256SUMS.txt"
 
 

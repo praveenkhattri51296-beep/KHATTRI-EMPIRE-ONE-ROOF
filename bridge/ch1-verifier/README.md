@@ -28,7 +28,7 @@ This verifier cannot apply the approved profile/banner, change descriptions, arr
 4. Approve the private Drive status grant, then choose `@unfortunatelyhuman_` for the read-only YouTube grant.
 5. Send only the short bridge code printed in the window. Never send the OAuth JSON, tokens, `%LOCALAPPDATA%` folder, or screenshots containing grants.
 
-Setup does not register the scheduled task unless exact-handle verification succeeds. The task runs as the current user at logon and every five minutes with overlapping runs blocked.
+Setup does not register the scheduled task unless exact-handle verification succeeds. The task runs as the current user at logon and every five minutes with overlapping runs blocked. If setup stops, it automatically opens a token-free `UnfortunatelyHumanVerifier-SAFE-ERROR.txt` report on the Desktop; no manual log navigation is required.
 
 ## Stop or remove
 

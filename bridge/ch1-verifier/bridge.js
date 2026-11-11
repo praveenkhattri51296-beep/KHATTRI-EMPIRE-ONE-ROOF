@@ -1,6 +1,15 @@
 #!/usr/bin/env node
 'use strict';
 // Read-only verifier for @unfortunatelyhuman_. It cannot edit or upload to YouTube.
+// Keep startup failures useful without exposing credential values or requiring log-file navigation.
+process.on('uncaughtException', error => {
+  console.error('ERROR: Verifier startup failed: ' + String(error?.message || 'unknown error').replace(/[\r\n]/g, ' ').slice(0, 160));
+  process.exitCode = 1;
+});
+process.on('unhandledRejection', error => {
+  console.error('ERROR: Verifier startup failed: ' + String(error?.message || error || 'unknown error').replace(/[\r\n]/g, ' ').slice(0, 160));
+  process.exitCode = 1;
+});
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -227,6 +236,11 @@ if (require.main === module) {
       else if (mode === 'poll') await poll();
       else if (mode === 'status') status();
       else throw Error('Usage: setup <Desktop OAuth JSON> | poll | status');
-    } catch (error) { note('ERROR: ' + String(error.message).slice(0, 180)); process.exitCode = 1; }
+    } catch (error) {
+      const safeError = 'ERROR: ' + String(error?.message || 'Unknown verifier failure').replace(/[\r\n]/g, ' ').slice(0, 180);
+      try { note(safeError); }
+      catch { console.error(safeError); } // Never hide the useful cause if local log creation itself fails.
+      process.exitCode = 1;
+    }
   })();
 } else module.exports = {normalizedHandle, verifyChannel};

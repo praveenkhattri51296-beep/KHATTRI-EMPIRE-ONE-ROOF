@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "channel_id": "legacy-dark-psychology",
+  "language": "English",
+  "status": "recovery_read_only",
+  "expected_youtube_channel_id": null,
+  "bank": "channel1-dark-v3/scripts-bank.json",
+  "output": "channel1-dark-v3/output",
+  "queue": "state/publish-queue.json",
+  "rights": "state/dark-rights-manifest.json",
+  "analytics": "state/dark-analytics.json",
+  "formats": {
+    "short_max_seconds": 60,
+    "standard_min_seconds": 90,
+    "standard_max_seconds": 180,
+    "compilation_min_seconds": 420
+  },
+  "security": {
+    "official_api_only": true,
+    "exact_channel_id_required": true,
+    "private_scheduled_only": true,
+    "readback_required": true,
+    "durable_duplicate_ledger_required": true,
+    "immutable_media_hash_required": true,
+    "ambiguous_remote_result_never_retried": true,
+    "live_publish_enabled": false
+  },
+  "content_rules": [
+    "Do not diagnose viewers or third parties.",
+    "Do not present manipulation, coercion or isolation as instructions.",
+    "Use uncertainty and context instead of universal claims about motives.",
+    "No fabricated studies, credentials, statistics or clinical authority.",
+    "Titles and thumbnails must match the actual video and avoid fear-only deception.",
+    "Every script, visual, voice, music and SFX asset needs commercial rights evidence."
+  ],
+  "activation_gates": [
+    "exact channel identity verified read-only",
+    "owner analytics imported",
+    "queue rebuilt from files that actually exist",
+    "content and clinical-language review passed",
+    "rights manifest approved",
+    "render technical QC passed",
+    "hardened private-scheduled pipeline integration proved",
+    "explicit owner production approval"
+  ],
+  "expected_youtube_handle": "@unfortunatelyhuman_",
+  "cloud_evidence": "state/dark-cloud-evidence.json"
+}

@@ -254,6 +254,24 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
         if marker not in script.upper(): errors.append(f"EP01 script marker missing: {marker}")
     if review.get("release_ready") is not False or review.get("checks", {}).get("owner_story_approval") != "not-approved":
         errors.append("EP01 draft must remain fail-closed before owner approval")
+    ultimate = base / "ultimate-battle"
+    source_audit = load(ultimate / "source-audit.json")
+    treatments = load(ultimate / "treatments.json")
+    comparison = load(ultimate / "comparison.json")
+    original = next((x for x in manifest.get("sources", []) if x.get("role") == "ep01_original_script_visual_draft"), {})
+    if source_audit.get("owner_original", {}).get("script_drive_id") != original.get("drive_id"):
+        errors.append("Ultimate battle does not point to the locked owner EP01 script")
+    if len(treatments.get("treatments", [])) < 20:
+        errors.append("Ultimate battle must compare at least 20 genuine treatments")
+    treatment_ids = [x.get("id") for x in treatments.get("treatments", [])]
+    if len(treatment_ids) != len(set(treatment_ids)):
+        errors.append("Ultimate battle treatment IDs are not unique")
+    for filename in ("version-a-foundation-perfected.md", "version-b-event-level.md"):
+        text = (ultimate / filename).read_text(encoding="utf-8")
+        if len(text.split()) < 900: errors.append(f"Ultimate battle script too thin: {filename}")
+    result = comparison.get("room_result", {})
+    if result.get("winner_on_paper") not in ("version_a", "version_b") or result.get("winner_final") is not None:
+        errors.append("Ultimate battle must recommend on paper but keep final winner evidence-gated")
     return errors
 
 def audit(root: Path) -> dict[str, Any]:

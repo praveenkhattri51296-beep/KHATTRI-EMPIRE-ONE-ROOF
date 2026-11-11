@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "channel": "legacy-dark-psychology",
+  "expected_handle": "@unfortunatelyhuman_",
+  "exact_youtube_channel_id": null,
+  "owner_export_verified": false,
+  "snapshot_date": "2026-11-05",
+  "source_drive_file_id": "1OiqP0IjV-MBXbzt9W0m1UFjTKcWN9Lqk",
+  "historical_summary": {
+    "uploaded_videos": 21,
+    "videos_with_data": 14,
+    "views": 2528,
+    "average_retention_percent": 56.0,
+    "watch_hours": 6.82,
+    "subscribers_gained": 7,
+    "duplicate_groups": 4,
+    "duplicate_videos": 7
+  },
+  "historical_patterns": {
+    "secret_or_secretly": {"sample": 4, "median_views": 272, "average_retention_percent": 50.5},
+    "emoji": {"sample": 4, "median_views": 266, "average_retention_percent": 59.6},
+    "number_first": {"sample": 5, "median_views": 67, "average_retention_percent": 38.0}
+  },
+  "notice": "Imported historical report only. It is stale, partial, and not a verified owner Analytics export; it must not open the activation gate."
+}

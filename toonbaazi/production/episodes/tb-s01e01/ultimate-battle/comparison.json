@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "benchmark": "Ultimate God-Tier 100M-class ambition; no view guarantee and no self-awarded final quality",
+  "inputs": [
+    {"id":"owner_original","runtime_seconds":570,"status":"immutable Drive evidence","strength":"production-developed comic foundation","limitation":"technical structure score is not audience quality"},
+    {"id":"repository_v1","runtime_seconds":480,"status":"showrunner prototype","strength":"relationship cost and Golu-owned payoff","limitation":"privacy thesis can become preachy and anonymous TEST thread generic"},
+    {"id":"version_a","runtime_seconds":520,"status":"full table-read draft","strength":"best preservation of owner work and reusable production assets","limitation":"smaller event scale and less season mystery"},
+    {"id":"version_b","runtime_seconds":535,"status":"full table-read draft","strength":"strongest cinematic escalation, ensemble choice and anticipation","limitation":"highest animation/sound/crowd complexity and still needs performance proof"}
+  ],
+  "dimensions": {
+    "owner_dna_fidelity":{"owner_original":10,"repository_v1":6,"version_a":10,"version_b":8},
+    "cold_open_question":{"owner_original":6,"repository_v1":8,"version_a":8,"version_b":10},
+    "character_agency":{"owner_original":6,"repository_v1":9,"version_a":9,"version_b":10},
+    "comedy_variety_on_page":{"owner_original":8,"repository_v1":7,"version_a":9,"version_b":8},
+    "relationship_cost":{"owner_original":4,"repository_v1":9,"version_a":8,"version_b":10},
+    "earned_twist":{"owner_original":5,"repository_v1":7,"version_a":8,"version_b":9},
+    "cinematic_visual_potential":{"owner_original":7,"repository_v1":8,"version_a":8,"version_b":10},
+    "episode_payoff_before_thread":{"owner_original":8,"repository_v1":8,"version_a":9,"version_b":9},
+    "production_feasibility":{"owner_original":9,"repository_v1":7,"version_a":10,"version_b":6},
+    "originality_distance":{"owner_original":8,"repository_v1":8,"version_a":9,"version_b":9}
+  },
+  "score_notice":"Numbers are internal comparative judgments from scripts and known assets, not audience measurements, view forecasts or approval.",
+  "room_result": {
+    "version_a":"Best production-first choice. It protects the owner's existing script/voice/board investment while repairing agency, stakes and repetitive mastermind mechanics.",
+    "version_b":"Best Ultimate God-Tier creative ambition choice. It has the strongest hook, visual identity, ensemble climax and next-episode anticipation, but must earn its advantage in table read and animatic.",
+    "recommendation":"Advance Version B to a low-cost table read and grayscale animatic; keep Version A as the fallback baseline. Do not discard the owner original or existing 101 voice clips.",
+    "winner_on_paper":"version_b",
+    "winner_final":null
+  },
+  "required_before_final_winner": ["spoken table read with timing","joke/silence response notes","grayscale animatic","mobile screen-text test","crowd animation feasibility estimate","independent originality review","owner decision"]
+}

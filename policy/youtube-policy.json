@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "reviewed": "2026-11-11",
+  "rules": {
+    "original_or_licensed": "Only publish original or explicitly licensed media; keep provenance.",
+    "human_review_for_publish": "A person enables external publishing after preview and rights checks.",
+    "no_engagement_manipulation": "No fake views, subscribers, comments, spam or deceptive metadata.",
+    "no_credential_bypass": "Use official OAuth/API access only; never bypass consent or platform controls.",
+    "disclose_synthetic_media": "Apply platform disclosure where realistic altered or synthetic media requires it.",
+    "monetization_quality": "Prefer meaningful original value; reject mass-produced repetitive output."
+  },
+  "gates": ["rights", "quality", "metadata", "policy", "owner_publish_opt_in"]
+}

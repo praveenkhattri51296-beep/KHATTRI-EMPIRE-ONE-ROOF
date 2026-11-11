@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "channel": "Toonbaazi",
+  "identity": "Original fast-paced Hinglish college-chaos comedy with recurring characters and escalating consequences",
+  "format": {"fps": 30, "short_seconds": 60, "hook_seconds": 5, "visual_change_seconds": 3},
+  "characters": {
+    "Khattri": {"role": "innocent mastermind", "voice": "soft, deceptive", "rule": "wins through planning, not cruelty"},
+    "Rocky": {"role": "confident rival", "voice": "deep swagger", "rule": "confidence creates the failure"},
+    "Golu": {"role": "chaos engine", "voice": "fast, high-energy", "rule": "misunderstands ordinary situations"},
+    "Rahul": {"role": "smart but impractical ally", "voice": "nerdy confidence", "rule": "theory collides with reality"},
+    "Simran": {"role": "dramatic influencer", "voice": "sharp and theatrical", "rule": "raises public stakes"},
+    "Bunty": {"role": "quiet observer", "voice": "lazy and dry", "rule": "reveals the decisive secret"}
+  },
+  "episode_shape": ["0-5s contradiction hook", "5-20s setup", "20-45s three escalations", "45-55s reversal", "55-60s punchline and open loop"],
+  "originality_lock": "Characters, dialogue, art and timing must be independently created. References teach only abstract pacing principles; never imitate another creator's protected expression or branding.",
+  "banned": ["copied dialogue", "creator impersonation", "reused-watermark clips", "fake engagement", "unsafe prank instructions"]
+}

@@ -60,12 +60,12 @@ class Ch1VerifierTests(unittest.TestCase):
     def test_package_contains_kill_switch_and_no_secret_material(self):
         expected = {
             "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1",
-            "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd", "README.md",
+            "START-HERE.cmd", "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd", "README.md",
         }
         self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
         secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
         self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
-        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v3.zip").is_file())
+        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v4.zip").is_file())
         text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
         self.assertNotIn('client_secret\":', text)
         self.assertNotIn('refresh_token\":', text)
@@ -92,6 +92,16 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertIn("Start-Process -FilePath 'notepad.exe'", source)
         self.assertIn("OAuth tokens included in this report: NO", source)
         self.assertIn("$nodeOutput=@(& $node", source)
+        self.assertIn("Get-ChildItem -LiteralPath $root -File -Filter 'client_secret*.json'", source)
+        self.assertIn("$validCandidates.Count -eq 1", source)
+
+    def test_v4_launcher_opens_a_separate_visible_powershell_window(self):
+        source = (APP / "START-HERE.cmd").read_text(encoding="utf-8")
+        self.assertIn("V4 LAUNCHER STARTED", source)
+        self.assertIn("start \"Unfortunately Human Safe Setup V4\" powershell.exe", source)
+        self.assertIn("-NoExit", source)
+        self.assertIn("-ExecutionPolicy Bypass", source)
+        self.assertIn("if not exist \"%~dp0install.ps1\"", source)
 
     def test_bridge_has_secret_free_console_fallback_when_log_write_fails(self):
         source = BRIDGE.read_text(encoding="utf-8")

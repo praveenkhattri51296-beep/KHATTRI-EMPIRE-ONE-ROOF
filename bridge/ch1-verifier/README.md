@@ -23,8 +23,8 @@ This verifier cannot apply the approved profile/banner, change descriptions, arr
 ## Run
 
 1. Extract the ZIP to a trusted local folder.
-2. Double-click `Run-Once.cmd`.
-3. Select the Desktop OAuth client JSON when prompted.
+2. Double-click `START-HERE.cmd`. It launches a separate, visible V4 setup window that stays open.
+3. Setup automatically uses a single valid `client_secret*.json` found in Downloads, Desktop, or Documents. If none or several exist, select the Desktop OAuth client JSON when prompted.
 4. Approve the private Drive status grant, then choose `@unfortunatelyhuman_` for the read-only YouTube grant.
 5. Send only the short bridge code printed in the window. Never send the OAuth JSON, tokens, `%LOCALAPPDATA%` folder, or screenshots containing grants.
 

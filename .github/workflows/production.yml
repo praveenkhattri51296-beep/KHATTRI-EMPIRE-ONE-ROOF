@@ -38,10 +38,15 @@ jobs:
           chmod 600 config/credentials.json config/tokens-main.json
       - name: Release gate
         id: gate
-        continue-on-error: true
-        run: python scripts/release_gate.py
+        run: |
+          if python scripts/release_gate.py; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "Production remains safely blocked; proof artifact will still be retained."
+          fi
       - name: Publish due approved items
-        if: steps.gate.outcome == 'success'
+        if: steps.gate.outputs.allowed == 'true'
         run: python scripts/auto_publish.py --channel main
       - name: Retain complete proof
         if: always()

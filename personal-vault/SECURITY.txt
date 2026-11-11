@@ -1,0 +1,10 @@
+PERSONAL VAULT SECURITY RULES
+
+1. Never reuse any password/passphrase posted in chat, including pass.txt.txt.
+2. Extract this package before running START-HERE.cmd.
+3. Create the .pvault locally; upload only the verified .pvault file.
+4. Never upload raw IDs, passwords, OAuth tokens, private keys, or the passphrase.
+5. Keep the recovery passphrase offline and separate from every vault copy.
+6. VERIFY after creation and perform a test RESTORE before deleting originals.
+7. Existing files are never overwritten and originals are never auto-deleted.
+8. TOONBAAZI and Unfortunately Human channel credentials must remain separate.

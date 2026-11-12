@@ -123,14 +123,45 @@ class PersonalVaultTests(unittest.TestCase):
         self.assertIn('"filenames_locked": true', result.stdout)
         self.assertNotIn("notes.txt", result.stdout + result.stderr)
 
-    def test_windows_launcher_and_secret_free_deterministic_package(self):
+    def test_private_stdin_protocol_supports_gui_without_command_line_secret(self):
+        vault = self.base / "stdin-created.pvault"
+        payload = json.dumps({
+            "passphrase": "new offline stdin passphrase 2026",
+            "confirmation": "new offline stdin passphrase 2026",
+        })
+        command = [
+            "node", str(TOOL), "create", "--source", str(self.source),
+            "--output", str(vault), "--passphrase-stdin",
+        ]
+        created = subprocess.run(command, cwd=ROOT, input=payload, capture_output=True, text=True, timeout=120)
+        self.assertEqual(created.returncode, 0, created.stderr)
+        self.assertNotIn("stdin passphrase", created.stdout + created.stderr)
+        verified = subprocess.run(
+            ["node", str(TOOL), "verify", "--vault", str(vault), "--passphrase-stdin"],
+            cwd=ROOT, input=payload, capture_output=True, text=True, timeout=120,
+        )
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertNotIn("stdin passphrase", verified.stdout + verified.stderr)
+
+    def test_windows_gui_automation_and_secret_free_deterministic_package(self):
         launcher = (ROOT / "personal-vault" / "START-HERE.cmd").read_text(encoding="utf-8")
+        gui = (ROOT / "personal-vault" / "vault-gui.ps1").read_text(encoding="utf-8")
+        auto = (ROOT / "personal-vault" / "auto-backup.ps1").read_text(encoding="utf-8")
         self.assertIn("where node.exe", launcher)
         self.assertIn("DisableDelayedExpansion", launcher)
+        self.assertIn("CREATE + VERIFY + TEST RESTORE", gui)
+        self.assertIn("UseSystemPasswordChar=$true", gui)
+        self.assertIn("DataProtectionScope]::CurrentUser", gui)
+        self.assertIn("OwnerSecureVaultV2Backup", gui)
+        self.assertIn("-RunLevel Limited", gui)
+        self.assertIn("RedirectStandardInput=$true", gui)
+        self.assertIn("Remove-Item -LiteralPath $testDestination", gui)
+        self.assertIn("secret_values_exposed=$false", auto)
+        self.assertNotIn("Write-Host $Passphrase", gui + auto)
         self.assertIn("Passphrase (hidden)", TOOL.read_text(encoding="utf-8"))
         first = subprocess.run([sys.executable, str(BUILD)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(first.returncode, 0, first.stderr)
-        package = ROOT / "personal-vault" / "Personal-Encrypted-Vault-v1.zip"
+        package = ROOT / "personal-vault" / "Owner-Secure-Vault-v2.zip"
         digest1 = hashlib.sha256(package.read_bytes()).hexdigest()
         second = subprocess.run([sys.executable, str(BUILD)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(second.returncode, 0, second.stderr)

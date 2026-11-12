@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = ROOT / "owner-control-center"
+OUT = HERE / "Owner-Secure-Control-Center-v1.zip"
+FILES = [
+    HERE / "START-HERE.cmd",
+    HERE / "control-center.ps1",
+    HERE / "README.md",
+    ROOT / "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v6.zip",
+    ROOT / "personal-vault/Owner-Secure-Vault-v2.zip",
+]
+PREFIX = "Owner-Secure-Control-Center-v1"
+
+def main():
+    missing = [str(p) for p in FILES if not p.is_file()]
+    if missing:
+        raise SystemExit("Missing required package files: " + ", ".join(missing))
+    with ZipFile(OUT, "w", ZIP_DEFLATED, compresslevel=9) as zf:
+        for path in FILES:
+            info = ZipInfo(f"{PREFIX}/{path.name}", (2025, 1, 1, 0, 0, 0))
+            info.compress_type = ZIP_DEFLATED
+            info.external_attr = 0o100644 << 16
+            zf.writestr(info, path.read_bytes())
+    print(OUT)
+
+if __name__ == "__main__":
+    main()

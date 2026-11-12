@@ -55,9 +55,17 @@
     "self_modify_or_auto_merge": false
   },
   "score_policy": {
+    "version": 2,
     "never_claim_overall_100_until_all_external_evidence_passes": true,
     "separate_system_integrity_from_mission_completion": true,
-    "missing_evidence_is_not_success": true
+    "missing_evidence_is_not_success": true,
+    "granular_evidence_progress": true,
+    "weights": {
+      "backend": 10,
+      "ch1": 30,
+      "ch2": 50,
+      "recovery": 10
+    }
   },
   "protected_boundaries": {
     "finance_or_trading": true,

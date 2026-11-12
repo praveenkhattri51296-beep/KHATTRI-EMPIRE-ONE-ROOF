@@ -114,12 +114,16 @@ def main() -> int:
         failures.append("durable continuity contract is missing, stale or unsafe")
 
     ultimate=load("config/ultimate-extreme-god-tier.json")
+    score_policy=ultimate.get("score_policy",{})
     ultimate_safe=(
         ultimate.get("version") == 1
         and ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER"
         and set(ultimate.get("owner_commands",{})) == {"Status","Recap"}
         and ultimate.get("response_contract",{}).get("include_backend_improvement_footer") is True
-        and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True
+        and score_policy.get("never_claim_overall_100_until_all_external_evidence_passes") is True
+        and score_policy.get("version") == 2 and score_policy.get("granular_evidence_progress") is True
+        and score_policy.get("weights") == {"backend":10,"ch1":30,"ch2":50,"recovery":10}
+        and sum(score_policy.get("weights",{}).values()) == 100
         and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False
         and ultimate.get("protected_boundaries",{}).get("finance_or_trading") is True
     )

@@ -31,6 +31,7 @@
 - Added the CH1 owner-control contract and scheduled gate. Branding and V9 package hashes are verified automatically while exact channel identity, read-only OAuth and installation remain pending/blocked until genuine privacy-minimal owner evidence exists; no token, write scope, security bypass or branding mutation is accepted.
 - Upgraded the audit journal to multi-writer DAG V2: each writer owns an atomic hash chain, legacy V1 rows remain verifiable, and concurrent writers cannot race on one logical head. Added local/CI kill switches via `STOP` or `CONTROL_PLANE_STOP`, checked before agent execution.
 - Added an evidence-first autonomy engineering contract. Content-addressed memoization, cross-run quarantine, dead-man alerts, paid-workload budgets and Level 9 orchestration remain deferred until measured need or independent durable monitoring exists; GitHub Actions is not described as guaranteed 24/7 free compute.
+- Replaced the coarse four-switch mission meter (25-point jumps) with granular evidence scoring V2: backend 10, CH1 30, CH2 50 and recovery 10. Partial verified work is now visible while missing external evidence still earns zero and 100 remains impossible until every required gate passes.
 
 ## Owner laptop evidence
 

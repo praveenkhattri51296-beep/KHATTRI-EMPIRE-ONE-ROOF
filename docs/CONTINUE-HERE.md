@@ -7,6 +7,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - `Status` means a fresh zero-to-current full status: history, changes, automation health, failures, drift, pending work and `⚙️ Backend sudhar`.
 - `Recap` means a fresh zero-to-current full recap with the same complete scope.
 - Replies stay simple Hinglish, short, main-points-first and emoji-assisted. Long detail appears only when requested.
+- Mission score uses granular evidence V2 (backend 10, CH1 30, CH2 50, recovery 10), so verified partial progress is visible; missing proof earns zero and cannot be hidden by system integrity.
 
 ## Control team
 

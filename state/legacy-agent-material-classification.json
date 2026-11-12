@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T18:45:25Z",
+  "method": "read-only repository allowlist check plus Google Drive metadata/text review and Dropbox metadata/text review",
+  "repository": {
+    "current_runtime_agents": 12,
+    "current_creative_agents": 17,
+    "unknown_agents": 0,
+    "retired_family_hits": 0,
+    "classification": "CURRENT_ALLOWLIST_CLEAN"
+  },
+  "google_drive": {
+    "active_agent_or_handoff_matches_reviewed": 8,
+    "items": [
+      {
+        "class": "latest_toonbaazi_resume_handoff",
+        "count": 1,
+        "classification": "HISTORICAL_USEFUL_EXTRACT_ONLY",
+        "active_authority": false,
+        "useful_for": [
+          "legacy 19-scene and 112-cue compatibility history",
+          "backup and durability incident history",
+          "source identifiers and old test evidence"
+        ],
+        "stale_or_conflicting": [
+          "old 9:30 production foundation is not the current 8:00 derivative",
+          "old worker-folder scope and pipeline lock do not override current owner contracts",
+          "old scores and deployment state are historical"
+        ],
+        "disposition": "retain as historical rollback evidence; never execute as current instructions"
+      },
+      {
+        "class": "superseded_toonbaazi_resume_handoffs",
+        "count": 6,
+        "classification": "ACTIVE_JUNK_SUPERSEDED_HISTORY",
+        "active_authority": false,
+        "disposition": "do not use; preserve only as recoverable history until retention proof permits cleanup"
+      },
+      {
+        "class": "third_party_youtube_agent_setup_guide",
+        "count": 1,
+        "classification": "ACTIVE_JUNK_UNAUDITED_THIRD_PARTY_GUIDE",
+        "active_authority": false,
+        "useful_for": [
+          "optional idea reference only"
+        ],
+        "stale_or_conflicting": [
+          "not Toonbaazi canon or owner evidence",
+          "installation would duplicate current reviewed capabilities",
+          "third-party code was not audited or approved"
+        ],
+        "disposition": "do not install or execute; Drive item is not owner-controlled"
+      }
+    ]
+  },
+  "dropbox": {
+    "active_agent_name_matches_reviewed": 1,
+    "items": [
+      {
+        "class": "toonbazi_agent_guidance_60_second",
+        "count": 1,
+        "classification": "ACTIVE_JUNK_CONFLICTS_WITH_LONG_FORM_LOCK",
+        "active_authority": false,
+        "stale_or_conflicting": [
+          "requires 60-second episodes instead of locked 5-10 minute long form",
+          "contains imitation-prone Looney Tunes direction",
+          "requests obsolete EP01 initialization already superseded"
+        ],
+        "disposition": "never execute; retain only inside protected backup until safe replacement and restore evidence permit cleanup"
+      }
+    ]
+  },
+  "mutation_performed": false,
+  "permanent_deletion_authorized": false,
+  "finance_or_trading_touched": false,
+  "truth": "One latest Drive handoff has limited historical value, but none of the reviewed previous-agent files is current authority. Six old handoffs, the third-party setup guide and the Dropbox 60-second agent guidance are junk for active execution."
+}

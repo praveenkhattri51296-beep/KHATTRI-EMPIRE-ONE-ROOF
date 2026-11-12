@@ -101,8 +101,46 @@ class DashboardSafetyTests(unittest.TestCase):
         self.assertFalse(status["install_authorized"])
         self.assertIn("cannot control",status["truth"])
         html=(Path(__file__).resolve().parents[1]/"dashboard/index.html").read_text()
-        self.assertIn("REFRESH READ-ONLY STATUS",html)
-        self.assertIn("No remote control, OAuth, install or security bypass",html)
+        self.assertIn("LAPTOP STATUS",html)
+        self.assertIn("REFRESH ALL READ-ONLY",html)
+        self.assertIn("Laptop, Google Drive and Dropbox evidence in one read-only place",html)
+
+    def test_security_control_center_consolidates_three_read_only_surfaces(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/"state").mkdir()
+            evidence={
+                "version":1,"verified_at":"2026-11-12T18:43:17Z",
+                "services":{
+                    "laptop":{"status":"BLOCKED_BY_WINDOWS_POLICY","remote_control_available":False,"installation_authorized":False},
+                    "google_drive":{"credential_validation":"PASS","active_bridge_laptop_matches":0,"mutation_performed_in_refresh":False},
+                    "dropbox":{"credential_validation":"PASS","toonbaazi_backup_found":True,"toonbaazi_backup_active_shared_links":0,"mutation_performed_in_refresh":False},
+                },
+                "boundaries":{"cloud_mutation":False,"laptop_control":False,"money":False},
+                "truth":"read-only consolidated evidence",
+            }
+            (root/"state/security-control-center.json").write_text(json.dumps(evidence))
+            status=Dashboard(root).security_control_center()
+        self.assertEqual(status["status"],"ATTENTION")
+        self.assertTrue(status["contract_valid"])
+        self.assertTrue(status["cloud_evidence_safe"])
+        self.assertTrue(status["read_only"])
+        self.assertFalse(status["live_connector_refresh_available_in_dashboard"])
+        self.assertEqual(set(status["services"]),{"laptop","google_drive","dropbox"})
+        html=(Path(__file__).resolve().parents[1]/"dashboard/index.html").read_text()
+        for text in ("Security &amp; Storage Control Center","LAPTOP STATUS","GOOGLE DRIVE STATUS","DROPBOX STATUS","REFRESH ALL READ-ONLY"):
+            self.assertIn(text,html)
+
+    def test_security_control_center_fails_closed_on_authority_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/"state").mkdir()
+            (root/"state/security-control-center.json").write_text(json.dumps({
+                "version":1,"services":{"laptop":{},"google_drive":{},"dropbox":{}},
+                "boundaries":{"dashboard_can_move_or_delete_cloud_files":True},
+            }))
+            status=Dashboard(root).security_control_center()
+        self.assertEqual(status["status"],"BLOCKED")
+        self.assertFalse(status["contract_valid"])
+        self.assertEqual(status["services"],{})
 
     def test_owner_inbox_interrupts_only_for_actionable_final_decisions(self):
         with tempfile.TemporaryDirectory() as temp:

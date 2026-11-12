@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T18:43:17Z",
+  "mode": "consolidated-read-only-evidence",
+  "services": {
+    "laptop": {
+      "state_source": "state/laptop-installation-status.json",
+      "connection": "no_remote_bridge",
+      "status": "BLOCKED_BY_WINDOWS_POLICY",
+      "remote_control_available": false,
+      "installation_authorized": false
+    },
+    "google_drive": {
+      "connector_enabled": true,
+      "credential_validation": "PASS",
+      "active_bridge_laptop_matches": 0,
+      "active_bridge_search_complete": true,
+      "scoped_restore_evidence": "VERIFIED",
+      "mutation_performed_in_refresh": false
+    },
+    "dropbox": {
+      "connector_enabled": true,
+      "credential_validation": "PASS",
+      "used_bytes": 418809389,
+      "allocated_bytes": 2147483648,
+      "used_percent": 19.5,
+      "toonbaazi_backup_found": true,
+      "toonbaazi_backup_active_shared_links": 0,
+      "mutation_performed_in_refresh": false
+    }
+  },
+  "legacy_agent_material": {
+    "classification_source": "state/legacy-agent-material-classification.json",
+    "current_authority_files": 0,
+    "historical_useful_extract_only": 1,
+    "active_junk_items": 8,
+    "mutation_performed": false
+  },
+  "boundaries": {
+    "dashboard_can_call_cloud_connectors": false,
+    "dashboard_can_control_laptop": false,
+    "dashboard_can_install_software": false,
+    "dashboard_can_move_or_delete_cloud_files": false,
+    "dashboard_can_change_sharing": false,
+    "dashboard_can_accept_oauth_consent": false,
+    "dashboard_can_move_money_or_trade": false
+  },
+  "truth": "One dashboard can display consolidated laptop, Google Drive and Dropbox evidence. It does not create a remote laptop bridge or grant cloud mutation authority. Connector-backed live checks are performed outside the dashboard and persisted only as privacy-minimal status evidence."
+}

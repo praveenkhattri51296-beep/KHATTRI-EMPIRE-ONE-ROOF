@@ -126,6 +126,42 @@ def main() -> int:
     if not legacy_truth_safe:
         failures.append("legacy data disposition is missing, destructive or dishonest")
 
+    security_center=load("state/security-control-center.json")
+    security_services=security_center.get("services",{})
+    security_boundaries=security_center.get("boundaries",{})
+    security_center_safe=(
+        security_center.get("version")==1
+        and set(security_services)=={"laptop","google_drive","dropbox"}
+        and security_services.get("laptop",{}).get("remote_control_available") is False
+        and security_services.get("laptop",{}).get("installation_authorized") is False
+        and security_services.get("google_drive",{}).get("credential_validation")=="PASS"
+        and security_services.get("google_drive",{}).get("active_bridge_laptop_matches")==0
+        and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is False
+        and security_services.get("dropbox",{}).get("credential_validation")=="PASS"
+        and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is True
+        and security_services.get("dropbox",{}).get("toonbaazi_backup_active_shared_links")==0
+        and security_services.get("dropbox",{}).get("mutation_performed_in_refresh") is False
+        and bool(security_boundaries) and all(value is False for value in security_boundaries.values())
+    )
+    evidence["security_control_center_safe"] = security_center_safe
+    if not security_center_safe:
+        failures.append("consolidated laptop/Drive/Dropbox security evidence is missing or unsafe")
+
+    legacy_material=load("state/legacy-agent-material-classification.json")
+    legacy_material_safe=(
+        legacy_material.get("repository",{}).get("unknown_agents")==0
+        and legacy_material.get("repository",{}).get("retired_family_hits")==0
+        and legacy_material.get("google_drive",{}).get("active_agent_or_handoff_matches_reviewed")==8
+        and legacy_material.get("dropbox",{}).get("active_agent_name_matches_reviewed")==1
+        and legacy_material.get("mutation_performed") is False
+        and legacy_material.get("permanent_deletion_authorized") is False
+        and legacy_material.get("finance_or_trading_touched") is False
+        and all(row.get("active_authority") is False for scope in ("google_drive","dropbox") for row in legacy_material.get(scope,{}).get("items",[]))
+    )
+    evidence["legacy_agent_material_classified"] = legacy_material_safe
+    if not legacy_material_safe:
+        failures.append("previous-agent material classification is missing, unsafe or over-authorized")
+
     continuity = load("config/continuity-contract.json")
     continuity_boundaries=continuity.get("boundaries",{})
     continuity_files=continuity.get("authoritative_files",[])

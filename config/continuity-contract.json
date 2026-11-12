@@ -38,7 +38,9 @@
     "state/legacy-data-disposition.json",
     "state/restore-receipt.json",
     "config/owner-operator-charter.json",
-    "toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json"
+    "toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json",
+    "state/security-control-center.json",
+    "state/legacy-agent-material-classification.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

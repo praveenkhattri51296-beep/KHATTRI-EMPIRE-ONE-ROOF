@@ -1,27 +1,37 @@
-# Continue here
+# 🏆 ULTIMATE EXTREME GOD-TIER — Continue here
 
-For a new repository session, say:
+For every new repository session, read `config/continuity-contract.json`, `config/ultimate-extreme-god-tier.json` and every authoritative file before acting.
 
-> Evidence-first delta-only continue karo across GitHub, Google Drive, Dropbox, YouTube, Toonbaazi and Guardian laptop. Fresh passing evidence reuse karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Sirf changed, stale, failed, drifted, unavailable or newly evidenced scope safely verify and remediate karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo.
+## Owner commands
 
-The agent must read `config/continuity-contract.json` and every file in its `authoritative_files` list before proposing changes. Git history and current files are evidence; chat memory is not treated as authoritative. Reuse fresh passing automatic evidence instead of repeatedly running the same exhaustive audit. Perform a new full recheck only after state changes, stale/failed audits, package/cloud drift, new external evidence, or an explicit owner request for fresh verification. Owner-facing replies default to simple Hinglish, short sentences, main points and helpful emojis; provide long detail only when requested.
+- `Status` means a fresh zero-to-current full status: history, changes, automation health, failures, drift, pending work and `⚙️ Backend sudhar`.
+- `Recap` means a fresh zero-to-current full recap with the same complete scope.
+- Replies stay simple Hinglish, short, main-points-first and emoji-assisted. Long detail appears only when requested.
+
+## Control team
+
+- 🎭 CH1 owner control: Unfortunately Human branding, exact identity and read-only owner proof.
+- 🎬 CH2 production: Toonbaazi canon, scripts, production, render, lip-sync, rights, QC and release evidence.
+- ⚙️ Backend safety: tests, hashes, dependency monitoring, status, recovery and privacy.
+- 🧹 Legacy guard: blocks retired agents, unsafe publishers, duplicate packages and obsolete workflows.
+- ☁️ Cloud evidence: privacy-minimal Drive/Dropbox package, permission, sharing and backup checks.
 
 ## Current system identities
 
-- Active control-plane channel: Toonbaazi only.
-- Unfortunately Human retention: approved branding and read-only Verifier V9 only.
-- Current owner packages: Guardian V4, Control Center V1.9 and Vault V2.
+- Active production control-plane channel: Toonbaazi only.
+- Unfortunately Human retention: approved branding and read-only Verifier V9 only; external publishing remains disabled.
+- Current owner packages: Verifier V9, Guardian V4, Control Center V1.9 and Vault V2.
 - Babloo and obsolete Jarvis/agent families are retired and blocked from returning.
 
-## Fail-closed boundaries
+## Fail-closed truth
 
-- Do not claim Toonbaazi release readiness without finished render, rights, lip-sync, technical/story QC and owner approval evidence.
-- Do not claim laptop installation or health without a fresh, privacy-valid Guardian V4 aggregate.
-- Do not move or delete C/D/E/F/G items without classification, selected-file hashes, independent backup, restore proof, explicit destination and rollback evidence.
+- Never claim overall 100/100 while CH1 owner proof, CH2 release evidence or real restore evidence is missing.
+- Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
+- Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
+- Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.
 - Cloud cleanup is recoverable-trash only; permanent purge is disabled.
-- Never place tokens, credentials, passphrases, private conversations, personal filenames or file contents in continuity reports.
 
 ## Automatic evidence
 
-Every pull request and six-hour scheduled audit runs tests, the hygiene gate, central owner status and read-only auto-doctor. Generated reports are CI artifacts, not a substitute for external laptop, rights, restore or owner-approval evidence.
+Every pull request and six-hour scheduled audit runs tests, hygiene, central status, auto-doctor, the ULTIMATE EXTREME GOD-TIER report and a safe agent cycle. Reports detect and block drift; they cannot self-modify, auto-merge, bypass Google consent, control a powered-off laptop or send unsolicited chat messages.

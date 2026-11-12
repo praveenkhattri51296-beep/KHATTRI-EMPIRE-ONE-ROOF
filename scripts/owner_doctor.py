@@ -70,12 +70,15 @@ def main() -> int:
     workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
     dependabot=(ROOT/".github/dependabot.yml").read_text(encoding="utf-8")
     continuity=load(ROOT/"config/continuity-contract.json")
+    ultimate=load(ROOT/"config/ultimate-extreme-god-tier.json")
     checks={
         "continuity_contract_safe":continuity.get("version") == 1 and all(value is False for value in continuity.get("boundaries",{}).values()) and all(continuity.get("operating_preferences",{}).get(key) is True for key in ("evidence_first","avoid_redundant_full_rechecks","reuse_fresh_passing_automatic_evidence")),
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
         "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
         "owner_status_scheduled":"python scripts/owner_status.py" in workflow,
         "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
+        "ultimate_status_scheduled":"python scripts/ultimate_status.py" in workflow,
+        "ultimate_contract_safe":ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER" and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False,
         "status_artifacts_retained":"reports/*.json" in workflow,
         "github_actions_update_monitor":"package-ecosystem: github-actions" in dependabot,
         "python_update_monitor":"package-ecosystem: pip" in dependabot,

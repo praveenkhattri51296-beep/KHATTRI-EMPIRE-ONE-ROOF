@@ -113,6 +113,39 @@ def main() -> int:
     if not continuity_safe:
         failures.append("durable continuity contract is missing, stale or unsafe")
 
+    ultimate=load("config/ultimate-extreme-god-tier.json")
+    ultimate_safe=(
+        ultimate.get("version") == 1
+        and ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER"
+        and set(ultimate.get("owner_commands",{})) == {"Status","Recap"}
+        and ultimate.get("response_contract",{}).get("include_backend_improvement_footer") is True
+        and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True
+        and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False
+        and ultimate.get("protected_boundaries",{}).get("finance_or_trading") is True
+    )
+    evidence["ultimate_contract_safe"] = ultimate_safe
+    if not ultimate_safe:
+        failures.append("ULTIMATE EXTREME GOD-TIER control contract is missing or unsafe")
+
+    pipeline=load("config/pipeline-registry.json")
+    actual_workflows={path.name for path in (ROOT/".github/workflows").glob("*.yml")}
+    expected_workflows=set(pipeline.get("current_workflows",{}))
+    pipeline_safe=(
+        pipeline.get("version") == 1
+        and pipeline.get("mode") == "fail-closed"
+        and actual_workflows == expected_workflows
+        and all(item.get("external_publish") is False and item.get("destructive_actions") is False for item in pipeline.get("current_workflows",{}).values())
+        and pipeline.get("current_workflows",{}).get("upload.yml",{}).get("dry_run_only") is True
+        and all(pipeline.get("rules",{}).get(key) is expected for key,expected in (
+            ("unknown_workflow_blocks",True),("retired_workflow_blocks",True),("retired_agent_blocks",True),
+            ("actions_commit_pinned",True),("auto_merge",False),("self_modification",False),
+        ))
+    )
+    evidence["pipeline_registry_safe"] = pipeline_safe
+    evidence["current_workflows"] = sorted(actual_workflows)
+    if not pipeline_safe:
+        failures.append("current/retired pipeline registry drift")
+
     control = load("config/control-plane.json")
     channel_ids = [item.get("id") for item in control.get("channels", [])]
     evidence["active_channels"] = channel_ids

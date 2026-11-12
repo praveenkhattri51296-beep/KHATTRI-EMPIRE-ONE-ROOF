@@ -22,6 +22,9 @@
 - Added `scripts/owner_doctor.py` to every six-hour audit. It checks schedule/update-monitor drift, regenerates status reports, validates optional privacy-minimal restore receipts and emits safe recommendations; healing is deliberately report-only with no self-modification, auto-merge, deletion or device/cloud mutation.
 - Added `config/continuity-contract.json` and `docs/CONTINUE-HERE.md` as the secret-free durable new-session handoff. The hygiene gate and auto-doctor reject missing, stale or mutation-authorizing continuity state; repository evidence, not hidden conversational memory, remains authoritative. Fresh passing automatic evidence is reused, and exhaustive rechecks are reserved for state change, stale/failed audits, drift, new evidence or an explicit owner request. The canonical continuation prompt explicitly covers repository/cloud/YouTube/laptop scope, legacy-agent and pipeline regressions, packages, permissions, sharing, rights, hashes, schedules, reports, recovery and rollback while preserving protected-data boundaries.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
+- Added the `ULTIMATE EXTREME GOD-TIER` control contract and dedicated CH1, CH2, backend-safety, legacy-guard and cloud-evidence team lanes. `Status` and `Recap` now mean zero-to-current full evidence reports with an emoji backend-improvement footer.
+- Added `scripts/ultimate_status.py` to every pull request and six-hour audit. It separately scores repository/system integrity and mission completion so healthy automation can never conceal missing CH1, CH2 or real-restore evidence.
+- Added `config/pipeline-registry.json` as an exact fail-closed allowlist for the three reviewed workflows. Any unknown workflow, retired pipeline/agent return, external publishing flag or destructive-action drift now blocks the audit.
 
 ## Owner laptop evidence
 

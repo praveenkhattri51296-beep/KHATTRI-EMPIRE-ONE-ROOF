@@ -68,6 +68,17 @@ class RepositoryHygieneTests(unittest.TestCase):
             if path.name.endswith(forbidden_suffixes) or path.name in {"credentials.json","tokens-main.json"}:bad.append(str(path.relative_to(ROOT)))
         self.assertEqual(bad,[])
 
+    def test_pipeline_registry_allows_only_reviewed_fail_closed_workflows(self):
+        registry=json.loads((ROOT/"config/pipeline-registry.json").read_text(encoding="utf-8"))
+        actual={path.name for path in (ROOT/".github/workflows").glob("*.yml")}
+        self.assertEqual(actual,set(registry["current_workflows"]))
+        self.assertTrue(registry["current_workflows"]["upload.yml"]["dry_run_only"])
+        self.assertTrue(all(not item["external_publish"] and not item["destructive_actions"] for item in registry["current_workflows"].values()))
+        self.assertFalse(registry["rules"]["auto_merge"])
+        self.assertFalse(registry["rules"]["self_modification"])
+        self.assertTrue(all(not (ROOT/".github/workflows"/name).exists() for name in registry["retired_workflows"]))
+        self.assertTrue(all(not (ROOT/path).exists() for path in registry["retired_agents"]))
+
     def test_github_actions_are_commit_pinned(self):
         action_pattern=re.compile(r"uses:\s*[^\s@]+@([^\s#]+)")
         for workflow in (ROOT/".github/workflows").glob("*.yml"):
@@ -105,11 +116,38 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(contract["operating_preferences"]["evidence_first"])
         self.assertTrue(contract["operating_preferences"]["avoid_redundant_full_rechecks"])
         self.assertTrue(contract["operating_preferences"]["reuse_fresh_passing_automatic_evidence"])
+        self.assertTrue(contract["operating_preferences"]["status_and_recap_are_full_recheck_triggers"])
+        self.assertEqual(contract["owner_command_contract"]["mode_name"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertIn("reports/ultimate-status.json",contract["automatic_evidence"])
         self.assertGreaterEqual(len(contract["operating_preferences"]["full_recheck_triggers"]),5)
         self.assertIn("docs/CONTINUE-HERE.md",contract["authoritative_files"])
         policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))
         for package in policy["cloud"]["current_packages"]:
             self.assertIn(package,contract["current_packages"].values())
+
+    def test_ultimate_extreme_god_tier_contract_is_safe_and_honest(self):
+        config=json.loads((ROOT/"config/ultimate-extreme-god-tier.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["name"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(set(config["owner_commands"]),{"Status","Recap"})
+        self.assertTrue(config["response_contract"]["include_backend_improvement_footer"])
+        self.assertTrue(config["response_contract"]["never_hide_failures"])
+        self.assertTrue(config["score_policy"]["never_claim_overall_100_until_all_external_evidence_passes"])
+        self.assertFalse(config["automation"]["self_modify_or_auto_merge"])
+        self.assertFalse(config["automation"]["can_send_unsolicited_chat_messages"])
+        self.assertFalse(config["automation"]["can_control_powered_off_laptop"])
+        self.assertFalse(config["automation"]["can_bypass_google_consent"])
+        self.assertTrue(config["protected_boundaries"]["finance_or_trading"])
+        ids={item["id"] for item in config["control_team"]}
+        self.assertEqual(ids,{"ch1_owner_control","ch2_toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
+
+    def test_ultimate_status_is_scheduled_and_read_only(self):
+        workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
+        source=(ROOT/"scripts/ultimate_status.py").read_text(encoding="utf-8")
+        self.assertIn("python scripts/ultimate_status.py",workflow)
+        self.assertIn('"external_publish_authorized": False',source)
+        self.assertIn('"money_or_trading_action": False',source)
+        self.assertIn('"permanent_deletion": False',source)
+        self.assertNotIn("gh pr merge",source)
 
     def test_laptop_safe_stop_evidence_prevents_unsafe_retries(self):
         evidence=json.loads((ROOT/"state/laptop-installation-status.json").read_text(encoding="utf-8"))

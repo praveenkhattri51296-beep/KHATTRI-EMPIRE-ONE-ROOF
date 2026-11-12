@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "purpose": "Secret-free durable handoff for a new repository session",
-  "continuation_prompt": "Evidence-first delta-only continue karo across GitHub, Google Drive, Dropbox, YouTube, Toonbaazi and Guardian laptop. Fresh passing evidence reuse karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Sirf changed, stale, failed, drifted, unavailable or newly evidenced scope safely verify and remediate karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo.",
+  "purpose": "Secret-free durable ULTIMATE EXTREME GOD-TIER handoff for every repository session",
+  "continuation_prompt": "ULTIMATE EXTREME GOD-TIER mode mein evidence-first continue karo across GitHub, Google Drive, Dropbox, YouTube CH1 Unfortunately Human, CH2 Toonbaazi and Guardian laptop. Owner Status ya Recap likhe toh zero-shuru-se-current history, changes, automation health, failures, drift, pending work aur emoji backend-sudhar footer report karo. Fresh passing evidence reuse karo, lekin explicit Status/Recap ko full recap request treat karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo. CH1 control, CH2 production aur backend safety teams parallel evidence lanes hain; Google consent, owner approval, powered-off laptop control aur unsolicited chat bypass mat karo.",
   "authoritative_files": [
     "docs/CONTINUE-HERE.md",
     "docs/IMPLEMENTATION-STATUS.md",
@@ -10,7 +10,9 @@
     "config/control-plane.json",
     "toonbaazi/production/completeness-matrix.json",
     "state/rights-manifest.json",
-    "state/laptop-installation-status.json"
+    "state/laptop-installation-status.json",
+    "config/ultimate-extreme-god-tier.json",
+    "config/pipeline-registry.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -21,8 +23,14 @@
   "automatic_evidence": [
     "reports/hygiene-gate.json",
     "reports/owner-status.json",
-    "reports/owner-doctor.json"
+    "reports/owner-doctor.json",
+    "reports/ultimate-status.json"
   ],
+  "owner_command_contract": {
+    "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",
+    "Recap": "zero-to-current full recap plus changes, automation health, failures, drift, pending actions and backend improvement footer",
+    "mode_name": "ULTIMATE EXTREME GOD-TIER"
+  },
   "communication_preferences": {
     "language": "simple Hinglish",
     "concise_by_default": true,
@@ -35,6 +43,7 @@
     "evidence_first": true,
     "avoid_redundant_full_rechecks": true,
     "reuse_fresh_passing_automatic_evidence": true,
+    "status_and_recap_are_full_recheck_triggers": true,
     "full_recheck_triggers": [
       "tracked state changed",
       "scheduled audit failed or became stale",

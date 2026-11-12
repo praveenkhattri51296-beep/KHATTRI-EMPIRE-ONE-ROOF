@@ -32,6 +32,8 @@
       "doc_audit",
       "arena-chat-bridge",
       "automation-recovery-patch",
+      "archived_toonbazi_agent_guidance",
+      "youtube_agent_skill_setup_guide",
       "personal-encrypted-vault-v1"
     ],
     "deletion": "recoverable-trash-only",

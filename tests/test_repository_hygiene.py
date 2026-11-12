@@ -84,6 +84,8 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(policy["laptop"]["automatic_move_or_delete"])
         self.assertEqual(policy["laptop"]["roles"],"unclassified-until-owner-device-evidence")
         self.assertIn("finance",policy["laptop"]["protected_categories"])
+        self.assertIn("archived_toonbazi_agent_guidance",policy["cloud"]["retired_name_patterns"])
+        self.assertIn("youtube_agent_skill_setup_guide",policy["cloud"]["retired_name_patterns"])
         self.assertIn("restore-tested",policy["toonbaazi_retirement_gate"])
 
     def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):

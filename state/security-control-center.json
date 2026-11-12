@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verified_at": "2026-11-12T18:52:13Z",
+  "verified_at": "2026-11-12T19:09:09Z",
   "mode": "consolidated-read-only-dashboard-with-external-cleanup-evidence",
   "services": {
     "laptop": {
@@ -16,10 +16,16 @@
       "active_bridge_laptop_matches": 0,
       "active_bridge_search_complete": true,
       "scoped_restore_evidence": "VERIFIED",
-      "cleanup_evidence": "state/google-drive-cleanup-evidence-2026-11-12.json",
-      "cleanup_mode": "RECOVERABLE_TRASH_ONLY",
-      "cleanup_items_trashed": 15,
-      "permanent_deletion_performed": false,
+      "cleanup_evidence": "state/google-drive-recheck-2026-11-12.json",
+      "cleanup_mode": "OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH",
+      "active_owner_items_reviewed": 241,
+      "permanent_duplicate_deletions": 4,
+      "permanent_deletion_performed": true,
+      "permanent_deletion_owner_authorized": true,
+      "permanent_deletion_scope": "VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY",
+      "unique_or_ambiguous_items_permanently_deleted": false,
+      "recurring_legacy_items_retrashed": 6,
+      "new_multipart_toonbaazi_backup_parts_protected": 6,
       "sharing_or_permissions_changed": false,
       "protected_mixed_recovery_hold_found": true,
       "mutation_performed_in_refresh": true
@@ -41,6 +47,7 @@
     "historical_useful_extract_only": 1,
     "recoverably_trashed_superseded_handoffs": 6,
     "recoverably_trashed_executable_agent_bundles": 1,
+    "recurring_legacy_items_retrashed": 6,
     "remaining_active_execution_junk_items": 2,
     "remaining_items_blocked_from_execution": true,
     "mutation_performed": true
@@ -54,5 +61,5 @@
     "dashboard_can_accept_oauth_consent": false,
     "dashboard_can_move_money_or_trade": false
   },
-  "truth": "One dashboard displays consolidated laptop, Google Drive and Dropbox evidence. External connector cleanup used recoverable Trash only and did not grant the dashboard cloud mutation authority, create a remote laptop bridge, change sharing or permanently delete data."
+  "truth": "The dashboard remains read-only. External connector actions permanently deleted four verified byte-identical duplicates under explicit Owner authorization, recoverably re-trashed six recurring legacy execution items, protected six new Toonbaazi multipart backup parts, and made no sharing, permission, finance or laptop changes."
 }

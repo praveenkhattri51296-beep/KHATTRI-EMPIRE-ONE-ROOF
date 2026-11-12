@@ -136,9 +136,15 @@ def main() -> int:
         and security_services.get("laptop",{}).get("installation_authorized") is False
         and security_services.get("google_drive",{}).get("credential_validation")=="PASS"
         and security_services.get("google_drive",{}).get("active_bridge_laptop_matches")==0
-        and security_services.get("google_drive",{}).get("cleanup_mode")=="RECOVERABLE_TRASH_ONLY"
-        and security_services.get("google_drive",{}).get("cleanup_items_trashed")==15
-        and security_services.get("google_drive",{}).get("permanent_deletion_performed") is False
+        and security_services.get("google_drive",{}).get("cleanup_mode")=="OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH"
+        and security_services.get("google_drive",{}).get("active_owner_items_reviewed")==241
+        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions")==4
+        and security_services.get("google_drive",{}).get("permanent_deletion_performed") is True
+        and security_services.get("google_drive",{}).get("permanent_deletion_owner_authorized") is True
+        and security_services.get("google_drive",{}).get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
+        and security_services.get("google_drive",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
+        and security_services.get("google_drive",{}).get("recurring_legacy_items_retrashed")==6
+        and security_services.get("google_drive",{}).get("new_multipart_toonbaazi_backup_parts_protected")==6
         and security_services.get("google_drive",{}).get("sharing_or_permissions_changed") is False
         and security_services.get("google_drive",{}).get("protected_mixed_recovery_hold_found") is True
         and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is True
@@ -154,6 +160,7 @@ def main() -> int:
 
     legacy_material=load("state/legacy-agent-material-classification.json")
     drive_cleanup=load("state/google-drive-cleanup-evidence-2026-11-12.json")
+    drive_recheck=load("state/google-drive-recheck-2026-11-12.json")
     legacy_material_safe=(
         legacy_material.get("repository",{}).get("unknown_agents")==0
         and legacy_material.get("repository",{}).get("retired_family_hits")==0
@@ -173,6 +180,20 @@ def main() -> int:
         and drive_cleanup.get("verification",{}).get("active_bridge_laptop_matches")==0
         and drive_cleanup.get("verification",{}).get("active_jarvis_persist_installer_or_deadman_matches")==0
         and drive_cleanup.get("verification",{}).get("protected_mixed_recovery_hold_found") is True
+        and drive_recheck.get("inventory",{}).get("active_owner_items_reviewed")==241
+        and drive_recheck.get("inventory",{}).get("pagination_complete") is True
+        and drive_recheck.get("inventory",{}).get("new_items_since_2026_11_12_18_52_13z")==9
+        and drive_recheck.get("inventory",{}).get("new_items_classified")==9
+        and drive_recheck.get("owner_authorization",{}).get("received") is True
+        and drive_recheck.get("permanent_duplicate_deletions",{}).get("count")==4
+        and drive_recheck.get("recurrence_containment",{}).get("recoverably_trashed_again_count")==6
+        and drive_recheck.get("recurrence_containment",{}).get("post_action_active_matches")==0
+        and drive_recheck.get("new_important_material",{}).get("retained_count")==6
+        and drive_recheck.get("new_important_material",{}).get("archive_integrity_verified") is False
+        and drive_recheck.get("new_important_material",{}).get("full_restore_verified") is False
+        and drive_recheck.get("safety",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
+        and drive_recheck.get("safety",{}).get("toonbaazi_production_assets_deleted") is False
+        and drive_recheck.get("safety",{}).get("sharing_changed") is False
         and all(row.get("active_authority") is False for scope in ("google_drive","dropbox") for row in legacy_material.get(scope,{}).get("items",[]))
     )
     evidence["legacy_agent_material_classified"] = legacy_material_safe

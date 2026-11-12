@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "observed_at": "2026-11-12T15:05:52.9801507Z",
+  "source": "owner-visible local safe-stop dialogs; screenshots are not stored",
+  "overall": "BLOCKED_BY_WINDOWS_POLICY",
+  "verifier_v9": {
+    "installed": false,
+    "oauth_started": false,
+    "tokens_created_or_exposed": false,
+    "youtube_writes_attempted": false,
+    "scheduled_task_enabled": false,
+    "reason": "Windows denied the PowerShell-only preflight in all private locations before OAuth"
+  },
+  "guardian_v4": {
+    "installed": false,
+    "scheduled_task_enabled": false,
+    "personal_files_deleted": false,
+    "downloads_or_browser_data_touched": false,
+    "secrets_or_tokens_reported": false,
+    "reason": "Initial Guardian health cycle failed"
+  },
+  "safety_boundary": {
+    "retry_unchanged_packages": false,
+    "administrator_mode": false,
+    "disable_or_weaken_endpoint_security": false,
+    "relocate_code_to_bypass_policy": false,
+    "cloud_and_repository_audits_continue": true
+  }
+}

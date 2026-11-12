@@ -8,5 +8,5 @@ OWNER SECURE VAULT V2 — SECURITY RULES
 6. Keep the recovery passphrase offline. DPAPI automation settings are machine/user-bound and are not disaster recovery.
 7. Trust a vault only after CREATE + VERIFY + TEST RESTORE reports VERIFIED READY V2.
 8. Existing originals and verified snapshots are never automatically deleted.
-9. Personal, Toonbaazi, Babloo/Toonbaazi-channel and Unfortunately Human credentials remain isolated.
+9. Personal, Toonbaazi and Unfortunately Human credentials remain isolated.
 10. Disable or remove automation with the included kill switches; encrypted vault files remain untouched.

@@ -1,0 +1,29 @@
+# Repository hygiene and retention policy
+
+## Keep
+
+- Human-readable source, tests, policy, manifests and approved media required by the active systems.
+- Latest generated deliverables only:
+  - `UnfortunatelyHuman-ReadOnly-Verifier-v9.zip`
+  - `Owner-Secure-Control-Center-v1.7.zip`
+  - `Owner-Guardian-v2.zip`
+  - `Owner-Secure-Vault-v2.zip`
+  - approved Unfortunately Human branding pack
+- Toonbaazi source/canon/development assets until a complete replacement is independently verified.
+- Money, trading, finance, personal data, vault snapshots, keys and passphrases are outside automated repository cleanup scope.
+
+## Remove from active tree
+
+- Obsolete generated versions already superseded by a tested package.
+- Unwanted Babloo channel assets and code.
+- Duplicate legacy agent trees after required safety gates are promoted and tested in the active implementation.
+- Cache, temporary, log and build output.
+
+## Safety rules
+
+1. Cloud deletions use recoverable trash unless the owner explicitly requests permanent purge of an exact reviewed item.
+2. Laptop-drive cleanup requires a read-only inventory first; drive letters and folder roles are never guessed.
+3. Toonbaazi originals are not deleted merely because a newer plan exists. A replacement needs checksum, completeness and restore proof.
+4. Security automation never hides failures or weakens endpoint protection.
+5. Regression tests enforce the active package allowlist and absence of retired paths.
+6. Git history is recovery, not an excuse to delete unclassified personal or cloud data.

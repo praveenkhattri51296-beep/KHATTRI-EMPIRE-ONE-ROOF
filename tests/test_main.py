@@ -6,8 +6,8 @@ from main import validate_slug
 class ValidateSlugTests(unittest.TestCase):
     def test_accepts_expected_slug(self):
         self.assertEqual(
-            validate_slug("babloo-shaadi-plate"),
-            "babloo-shaadi-plate",
+            validate_slug("toonbaazi-shaadi-plate"),
+            "toonbaazi-shaadi-plate",
         )
 
     def test_accepts_single_character(self):

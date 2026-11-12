@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2
-$Version=1
+$Version=2
 $ReportJson=Join-Path $StatePath 'latest-status.json'
 $ReportText=Join-Path $StatePath 'latest-status.txt'
 $History=Join-Path $StatePath 'history'
@@ -115,7 +115,7 @@ function Publish-Report($Report) {
   $json=$Report|ConvertTo-Json -Depth 12
   Write-Atomic $ReportJson $json
   $summary=@(
-    'OWNER GUARDIAN V1 - TOKEN-FREE STATUS'
+    'OWNER GUARDIAN V2 - TOKEN-FREE STATUS'
     ('Time UTC: '+$Report.at)
     ('Overall: '+$Report.overall)
     ('Guardian code integrity healthy: '+$Report.integrity.healthy)
@@ -161,7 +161,7 @@ try {
   if(-not $patches.healthy){$attention+='windowsUpdates'}
   if(-not $vault.healthy){$attention+='vaultFreshness'}
   $overall=if($critical.Count){'ACTION_REQUIRED'}elseif($attention.Count){'ATTENTION'}else{'HEALTHY'}
-  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV1');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='guardian-owned reports and stale control-center staging only'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
+  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV2');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='guardian-owned reports and stale control-center staging only'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
   Publish-Report $report
   Write-Host ('OWNER GUARDIAN '+$overall)
 } catch {

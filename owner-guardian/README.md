@@ -1,4 +1,4 @@
-# Owner Guardian V1
+# Owner Guardian V2
 
 Owner Guardian is conservative, current-user Windows automation for security visibility and safe maintenance. It is not a replacement for Windows security, a managed IT service, or an impossible guarantee that failures can never occur.
 

@@ -14,4 +14,6 @@ Main episodes must be 300–600 seconds. Shorts never count as main inventory an
 
 `production/language-bible.json` allows sharp, purposeful, character-specific Hinglish profanity. Impact matters more than quantity: protected-trait slurs, owner humiliation, real-person harassment, copied film/celebrity delivery and profanity used instead of writing are rejected. The exact final cut still needs table-read, age/context, monetization and current-platform review.
 
+`production/team-accountability-system.json` and `scripts/team_scorecard.py` score team governance separately from execution. Registry/governance controls may score 100 when all defined checks pass, but every agent task remains unscored until an exact-candidate receipt exists. `production/reference-intake-ledger.json` scores owner-mentioned reference utility and risk under a 60-point evidence cap; that score never permits copying and is not a claim of completed external research.
+
 EP01 has a versioned eight-minute script, ten-scene board and deterministic 53-cue current-script recording manifest. It is not release-ready: recording/consent, originality review, animatic, rights, render/lip-sync QC and owner approval remain evidence-gated.

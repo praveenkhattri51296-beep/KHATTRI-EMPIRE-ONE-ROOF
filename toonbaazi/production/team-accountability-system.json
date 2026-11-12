@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Team Accountability",
+  "purpose": "Score team work from task-specific evidence, not confidence, role names or agreement with the preferred idea.",
+  "task_scorecard_100": {
+    "assigned_deliverables_complete": 20,
+    "evidence_traceable_to_exact_candidate": 20,
+    "independent_challenge_quality": 15,
+    "originality_and_reference_boundary": 15,
+    "owner_direction_and_khattri_dignity": 10,
+    "risk_and_failure_reporting": 10,
+    "handoff_reproducibility": 5,
+    "calibration_after_observation": 5
+  },
+  "hard_gates": [
+    "no self approval",
+    "no manufactured evidence",
+    "no hidden dissent",
+    "no rights or policy bypass",
+    "no owner humiliation",
+    "no copied expression",
+    "no score without task ID, candidate hash, evidence links and reviewer"
+  ],
+  "score_states": {
+    "unscored": "required task evidence does not exist",
+    "provisional": "deterministic or model-assisted evidence exists but independent/human evidence remains pending",
+    "verified": "required independent receipts match the exact candidate",
+    "blocked": "a hard gate failed"
+  },
+  "team_level_rules": [
+    "Registry integrity and governance readiness are system scores, not creative-performance scores.",
+    "An agent's current task score is null until its required outputs and review receipt exist.",
+    "A team average cannot hide one mandatory agent's hard-gate failure.",
+    "Red-team disagreement lowers no score merely for dissent; evidence quality is scored.",
+    "100/100 on one task means that task's defined evidence passed, not that the agent or show is perfect forever."
+  ],
+  "mandatory_final_roles": ["character_director","originality_guard","policy_rights","red_team","final_editor"],
+  "current_execution_score": null,
+  "current_execution_reason": "No agent-specific signed exact-candidate task receipts exist for table read, animatic, originality, rights, final render and owner approval."
+}

@@ -26,7 +26,10 @@
     "toonbaazi/production/language-bible.json",
     "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-preflight-v1.json",
     "toonbaazi/production/anticipation-bible.json",
-    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/season-bridge-v1.json"
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/season-bridge-v1.json",
+    "toonbaazi/production/team-accountability-system.json",
+    "toonbaazi/production/reference-intake-ledger.json",
+    "toonbaazi/production/reality-board-structure-audit.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -41,7 +44,8 @@
     "reports/ultimate-status.json",
     "reports/agent-guard.json",
     "reports/production-gate.json",
-    "reports/ch1-control-gate.json"
+    "reports/ch1-control-gate.json",
+    "reports/team-scorecard.json"
   ],
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",

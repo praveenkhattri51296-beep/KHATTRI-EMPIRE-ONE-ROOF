@@ -248,6 +248,32 @@ def validate_evaluation_system(evaluation: dict[str, Any], protocol: dict[str, A
         errors.append("earned anticipation truth or satisfaction gate missing")
     return errors
 
+def validate_team_accountability(team: dict[str, Any], ledger: dict[str, Any], governance: dict[str, Any], board: dict[str, Any], agents: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    if sum(team.get("task_scorecard_100",{}).values()) != 100:
+        errors.append("team task scorecard does not total 100")
+    if team.get("current_execution_score") is not None:
+        errors.append("team execution was scored without task receipts")
+    actual={row.get("id") for row in agents.get("agents",[])}
+    mandatory=set(team.get("mandatory_final_roles",[]))
+    members=set(board.get("independence",{}).get("members",[]))
+    if not mandatory.issubset(actual) or not mandatory.issubset(members):
+        errors.append("mandatory team accountability roles missing")
+    cap=ledger.get("evidence_cap")
+    for row in ledger.get("entries",[]):
+        if row.get("raw_score") != sum(row.get("scores",{}).values()) or row.get("reported_score") != min(row.get("raw_score",0),cap or 0):
+            errors.append(f"reference intake score math invalid: {row.get('id')}")
+    if ledger.get("evidence_level") != "owner_mentioned_intent_plus_repository_abstraction_only" or cap != 60:
+        errors.append("reference intake evidence cap or level is dishonest")
+    checks=governance.get("checks",[])
+    if governance.get("scope") != "governance_readiness_only" or governance.get("score") != sum(row.get("points",0) for row in checks if row.get("passed")) or governance.get("maximum") != 100 or governance.get("creative_execution_score") is not None:
+        errors.append("Reality Board governance audit scope or score is invalid")
+    if governance.get("score") != 100:
+        errors.append("Reality Board defined governance controls are incomplete")
+    if board.get("team_accountability") != "team-accountability-system.json" or board.get("reference_intake_ledger") != "reference-intake-ledger.json" or board.get("governance_audit") != "reality-board-structure-audit.json":
+        errors.append("Reality Check Board is not linked to team/reference governance")
+    return errors
+
 def validate_completeness(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     rows = data.get("capabilities", [])
@@ -393,6 +419,9 @@ def audit(root: Path) -> dict[str, Any]:
     review_protocol = load(root / "toonbaazi/production/adversarial-review-protocol.json")
     language_bible = load(root / "toonbaazi/production/language-bible.json")
     anticipation = load(root / "toonbaazi/production/anticipation-bible.json")
+    team_accountability = load(root / "toonbaazi/production/team-accountability-system.json")
+    reference_ledger = load(root / "toonbaazi/production/reference-intake-ledger.json")
+    governance_audit = load(root / "toonbaazi/production/reality-board-structure-audit.json")
     jobs = bank.get("jobs", [])
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
@@ -404,6 +433,7 @@ def audit(root: Path) -> dict[str, Any]:
         "pipeline": validate_pipeline(pipeline),
         "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization, owner_lock, reality_board),
         "evaluation_system": validate_evaluation_system(evaluation, review_protocol, language_bible, reality_board, anticipation),
+        "team_accountability": validate_team_accountability(team_accountability, reference_ledger, governance_audit, reality_board, agents),
         "ep01_battle": validate_battle(ep01_battle),
         "completeness": validate_completeness(completeness),
         "ep01_package": validate_episode_package(root, bank, manifest, ep01_battle, room),
@@ -423,6 +453,8 @@ def audit(root: Path) -> dict[str, Any]:
                         "localization": localization, "owner_lock": owner_lock,
                         "reality_board": reality_board, "evaluation": evaluation,
                         "review_protocol": review_protocol, "language_bible": language_bible,
-                        "anticipation": anticipation, "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
+                        "anticipation": anticipation, "team_accountability": team_accountability,
+                        "reference_ledger": reference_ledger, "governance_audit": governance_audit,
+                        "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
         ).hexdigest(),
     }

@@ -3,7 +3,7 @@
   "mode": "fail-closed",
   "current_workflows": {
     "control-plane.yml": {
-      "purpose": "tests, hygiene, status, doctor, ultimate report and safe agent cycle",
+      "purpose": "tests, hygiene, exact agent and team-evidence scoring, status, doctor, ultimate report and safe agent cycle",
       "schedule": "17 */6 * * *",
       "external_publish": false,
       "destructive_actions": false

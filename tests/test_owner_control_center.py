@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CENTER = ROOT / "owner-control-center"
 BUILD = CENTER / "build_package.py"
-OUT = CENTER / "Owner-Secure-Control-Center-v1.1.zip"
+OUT = CENTER / "Owner-Secure-Control-Center-v1.2.zip"
 
 
 class OwnerControlCenterTests(unittest.TestCase):
@@ -16,14 +16,14 @@ class OwnerControlCenterTests(unittest.TestCase):
         script = (CENTER / "control-center.ps1").read_text(encoding="utf-8")
         guide = (CENTER / "README.md").read_text(encoding="utf-8")
         self.assertIn("RUN ONE-TIME SECURE SETUP", script)
-        self.assertIn("UnfortunatelyHumanReadOnlyVerifierV6", script)
+        self.assertIn("UnfortunatelyHumanReadOnlyVerifierV7", script)
         self.assertIn("OwnerSecureVaultV2Backup", script)
         self.assertIn("-RunLevel Limited", (ROOT / "personal-vault/vault-gui.ps1").read_text(encoding="utf-8"))
         self.assertIn("current-user SID-only", guide)
         self.assertIn("does **not** bypass Google consent", guide)
-        self.assertIn("V6 is read-only", guide)
+        self.assertIn("V7 is read-only", guide)
         self.assertIn("Babloo/Toonbaazi identity and rename eligibility remain unproven", guide)
-        self.assertIn("OwnerSecureControlCenterV11-", script)
+        self.assertIn("OwnerSecureControlCenterV12-", script)
         self.assertIn("[Guid]::NewGuid()", script)
         self.assertIn("@($env:LOCALAPPDATA,$env:TEMP)", script)
         self.assertIn("Remove-Staging $p", script)
@@ -43,7 +43,7 @@ class OwnerControlCenterTests(unittest.TestCase):
         with zipfile.ZipFile(OUT) as archive:
             names = archive.namelist()
         self.assertEqual(len(names), 5)
-        self.assertTrue(any(name.endswith("UnfortunatelyHuman-ReadOnly-Verifier-v6.zip") for name in names))
+        self.assertTrue(any(name.endswith("UnfortunatelyHuman-ReadOnly-Verifier-v7.zip") for name in names))
         self.assertTrue(any(name.endswith("Owner-Secure-Vault-v2.zip") for name in names))
         self.assertFalse(any("credential" in name.lower() or "token" in name.lower() for name in names))
 

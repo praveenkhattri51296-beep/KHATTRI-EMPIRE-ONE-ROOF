@@ -1,7 +1,7 @@
 {
   "version": 1,
   "purpose": "Secret-free durable handoff for a new repository session",
-  "continuation_prompt": "Latest merged implementation status and retention policy se continue karo.",
+  "continuation_prompt": "Evidence-first delta-only continue karo across GitHub, Google Drive, Dropbox, YouTube, Toonbaazi and Guardian laptop. Fresh passing evidence reuse karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Sirf changed, stale, failed, drifted, unavailable or newly evidenced scope safely verify and remediate karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo.",
   "authoritative_files": [
     "docs/CONTINUE-HERE.md",
     "docs/IMPLEMENTATION-STATUS.md",

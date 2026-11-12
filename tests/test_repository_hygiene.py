@@ -89,7 +89,9 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):
         contract=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["version"],1)
-        self.assertTrue(contract["continuation_prompt"])
+        prompt=contract["continuation_prompt"].lower()
+        for required in ("github","google drive","dropbox","youtube","toonbaazi","guardian laptop","legacy pipelines","retired agents","fail-closed","permanent deletion","finance/trading","rollback"):
+            self.assertIn(required,prompt)
         self.assertTrue(all((ROOT/path).is_file() for path in contract["authoritative_files"]))
         self.assertTrue(all(value is False for value in contract["boundaries"].values()))
         self.assertTrue(contract["operating_preferences"]["evidence_first"])

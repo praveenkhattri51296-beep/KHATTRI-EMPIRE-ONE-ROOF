@@ -176,5 +176,29 @@
     "dashboard_permanent_lock_panel": true,
     "rule": "Never claim the repository can restore or permanently pin Arena chat UI buttons. Keep the emoji lock panel in the live Toonbaazi dashboard and repeat the short lock recap in responses.",
     "permanent_lock_screen_path": "dashboard/lock-screen.html"
+  },
+  "chat_presentation_template": {
+    "status": "PERMANENT_DEFAULT",
+    "surface": "Arena chat response text, not an image and not a screenshot",
+    "header": "🏆 ULTIMATE EXTREME GOD-TIER",
+    "order": [
+      "🏆 ULTIMATE EXTREME GOD-TIER",
+      "🔁 repeat verification when applicable",
+      "❌ honest not-all-100 truth",
+      "🔒✅ LOCKED WORK",
+      "⏳ PENDING WORK",
+      "🎯 CURRENT MISSION",
+      "🧾 FRESH PROOF"
+    ],
+    "style": [
+      "large markdown headings",
+      "emoji-led short lines",
+      "phone-readable Hinglish",
+      "locked work before pending work",
+      "no fake universal score",
+      "do not describe the response as a screenshot"
+    ],
+    "locked_recall": "When owner says locked work dikhao, render every ledger item in this chat format plus the complete numbered pending chain.",
+    "cannot_control": "Arena provider UI buttons or pinning; this contract controls response formatting only."
   }
 }

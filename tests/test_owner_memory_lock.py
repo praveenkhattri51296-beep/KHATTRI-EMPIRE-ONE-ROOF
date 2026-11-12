@@ -43,6 +43,12 @@ class OwnerMemoryLockTests(unittest.TestCase):
         memory = json.loads((ROOT / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
         self.assertFalse(memory["chat_ui_boundary"]["arena_chat_buttons_controlled_by_repository"])
         self.assertTrue(memory["chat_ui_boundary"]["dashboard_permanent_lock_panel"])
+        presentation = memory["chat_presentation_template"]
+        self.assertEqual(presentation["status"], "PERMANENT_DEFAULT")
+        self.assertEqual(presentation["header"], "🏆 ULTIMATE EXTREME GOD-TIER")
+        self.assertIn("🔒✅ LOCKED WORK", presentation["order"])
+        self.assertIn("⏳ PENDING WORK", presentation["order"])
+        self.assertEqual(presentation["surface"], "Arena chat response text, not an image and not a screenshot")
 
 
 if __name__ == "__main__":

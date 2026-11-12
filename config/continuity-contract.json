@@ -14,7 +14,8 @@
     "config/ultimate-extreme-god-tier.json",
     "config/pipeline-registry.json",
     "config/agent-registry.json",
-    "toonbaazi/production/receipt-contract.json"
+    "toonbaazi/production/receipt-contract.json",
+    "config/ch1-control-contract.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -28,7 +29,8 @@
     "reports/owner-doctor.json",
     "reports/ultimate-status.json",
     "reports/agent-guard.json",
-    "reports/production-gate.json"
+    "reports/production-gate.json",
+    "reports/ch1-control-gate.json"
   ],
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",

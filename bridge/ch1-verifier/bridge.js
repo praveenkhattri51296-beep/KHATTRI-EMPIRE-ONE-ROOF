@@ -17,7 +17,7 @@ const http = require('http');
 const crypto = require('crypto');
 const cp = require('child_process');
 
-// V6 accepts an installer-selected, fresh per-attempt state root. This avoids
+// V7 accepts an installer-selected, fresh per-attempt state root. This avoids
 // ever overwriting a stale Windows ACL from an earlier failed installation.
 const CLI_ARGS = process.argv.slice(2);
 let runtimeArgs = [...CLI_ARGS];
@@ -26,10 +26,10 @@ if (runtimeArgs[0] === '--home') {
   homeOverride = runtimeArgs[1];
   runtimeArgs = runtimeArgs.slice(2);
   if (!homeOverride || !path.isAbsolute(homeOverride) || homeOverride.includes('\0')) {
-    throw Error('V6 local state path is invalid');
+    throw Error('V7 local state path is invalid');
   }
 }
-const HOME = homeOverride || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifierV6');
+const HOME = homeOverride || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifierV7');
 const CLIENT = path.join(HOME, 'client.dpapi');
 const DRIVE_TOKEN = path.join(HOME, 'drive.dpapi');
 const YT_TOKEN = path.join(HOME, 'youtube.dpapi');
@@ -237,7 +237,7 @@ async function poll() {
 }
 function probe() {
   const file = path.join(HOME, '.node-write-test');
-  const marker = 'v6-node-dpapi-probe';
+  const marker = 'v7-node-dpapi-probe';
   try {
     fs.writeFileSync(file, marker, {mode: 0o600, flag: 'wx'});
     if (fs.readFileSync(file, 'utf8') !== marker) throw Error('Node local-state read-back mismatch');

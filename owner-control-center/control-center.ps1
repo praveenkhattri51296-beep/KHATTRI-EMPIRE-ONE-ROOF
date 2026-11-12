@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
 $root=$PSScriptRoot
-$uhZip=Join-Path $root 'UnfortunatelyHuman-ReadOnly-Verifier-v6.zip'
+$uhZip=Join-Path $root 'UnfortunatelyHuman-ReadOnly-Verifier-v7.zip'
 $vaultZip=Join-Path $root 'Owner-Secure-Vault-v2.zip'
 
 function New-SecureRunRoot {
@@ -14,7 +14,7 @@ function New-SecureRunRoot {
   $parents=@($env:LOCALAPPDATA,$env:TEMP) | Where-Object { $_ } | Select-Object -Unique
   $errors=@()
   foreach ($parent in $parents) {
-    $candidate=Join-Path $parent ('OwnerSecureControlCenterV11-'+$attempt)
+    $candidate=Join-Path $parent ('OwnerSecureControlCenterV12-'+$attempt)
     try {
       New-Item -ItemType Directory -Path $candidate -ErrorAction Stop|Out-Null
       & icacls.exe $candidate '/inheritance:r' '/grant:r' $grant '/Q'|Out-Null
@@ -32,7 +32,7 @@ function New-SecureRunRoot {
 }
 
 function Prepare-Packages {
-  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center V1.1 ZIP.' }
+  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center V1.2 ZIP.' }
   $runRoot=$null
   try {
     # Every invocation uses a new path. A stale or endpoint-protection-locked
@@ -42,7 +42,7 @@ function Prepare-Packages {
     New-Item -ItemType Directory -Path $packageRoot -ErrorAction Stop|Out-Null
     Expand-Archive -LiteralPath $uhZip -DestinationPath $packageRoot -ErrorAction Stop
     Expand-Archive -LiteralPath $vaultZip -DestinationPath $packageRoot -ErrorAction Stop
-    $uh=Join-Path $packageRoot 'UnfortunatelyHuman-ReadOnly-Verifier-v6'
+    $uh=Join-Path $packageRoot 'UnfortunatelyHuman-ReadOnly-Verifier-v7'
     $vault=Join-Path $packageRoot 'Owner-Secure-Vault-v2'
     if (-not (Test-Path -LiteralPath (Join-Path $uh 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $vault 'START-HERE.cmd'))) { throw 'Embedded package validation failed after extraction.' }
     return [PSCustomObject]@{Root=$runRoot;UH=$uh;Vault=$vault}
@@ -75,7 +75,7 @@ function Task-State([string]$Name) {
 }
 
 $form=New-Object Windows.Forms.Form
-$form.Text='Owner Secure Control Center V1.1'
+$form.Text='Owner Secure Control Center V1.2'
 $form.Size=New-Object Drawing.Size(820,610)
 $form.StartPosition='CenterScreen'
 $form.FormBorderStyle='FixedDialog'
@@ -91,7 +91,7 @@ $truth.Multiline=$true; $truth.ReadOnly=$true; $truth.ScrollBars='Vertical'; $tr
 $truth.Text=@"
 CURRENT HONEST BOUNDARY
 
-1. Unfortunately Human V6 proves exact @unfortunatelyhuman_ + UC identity with youtube.readonly. It cannot edit, upload or apply branding.
+1. Unfortunately Human V7 proves exact @unfortunatelyhuman_ + UC identity with youtube.readonly. It cannot edit, upload or apply branding.
 2. Owner Secure Vault V2 creates, fully verifies and test-restores an encrypted backup. Optional weekly snapshots use Windows DPAPI and a limited scheduled task.
 3. Google-required consent cannot be bypassed. Branding write authorization is a later one-time phase only after exact identity proof and current-value backup.
 4. Babloo/Toonbaazi channel identity is not yet authorized. No rename or new-channel claim is made here.
@@ -100,7 +100,7 @@ CURRENT HONEST BOUNDARY
 $form.Controls.Add($truth)
 
 $status=New-Object Windows.Forms.Label; $status.Location=New-Object Drawing.Point(30,342); $status.Size=New-Object Drawing.Size(740,60); $status.ForeColor=[Drawing.Color]::LightSkyBlue; $form.Controls.Add($status)
-function Refresh-Status { $status.Text='Unfortunately Human verifier task: '+(Task-State 'UnfortunatelyHumanReadOnlyVerifierV6')+"`r`nPersonal Vault weekly task: "+(Task-State 'OwnerSecureVaultV2Backup') }
+function Refresh-Status { $status.Text='Unfortunately Human verifier task: '+(Task-State 'UnfortunatelyHumanReadOnlyVerifierV7')+"`r`nPersonal Vault weekly task: "+(Task-State 'OwnerSecureVaultV2Backup') }
 Refresh-Status
 
 $runAll=New-Object Windows.Forms.Button; $runAll.Text='RUN ONE-TIME SECURE SETUP'; $runAll.Location=New-Object Drawing.Point(30,418); $runAll.Size=New-Object Drawing.Size(350,48); $runAll.BackColor=[Drawing.Color]::FromArgb(35,125,95); $runAll.ForeColor=[Drawing.Color]::White; $runAll.Font=New-Object Drawing.Font('Segoe UI',10,[Drawing.FontStyle]::Bold); $form.Controls.Add($runAll)
@@ -112,7 +112,7 @@ $close=New-Object Windows.Forms.Button; $close.Text='Close'; $close.Location=New
 
 $openUH.Add_Click({
   $p=$null
-  try { $p=Prepare-Packages; $code=Run-CmdPackage (Join-Path $p.UH 'START-HERE.cmd'); Refresh-Status; if($code -ne 0){throw 'YouTube verifier stopped safely. Read its visible V6 report.'} }
+  try { $p=Prepare-Packages; $code=Run-CmdPackage (Join-Path $p.UH 'START-HERE.cmd'); Refresh-Status; if($code -ne 0){throw 'YouTube verifier stopped safely. Read its visible V7 report.'} }
   catch {[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Control Center','OK','Error')|Out-Null}
   finally { Remove-Staging $p }
 })
@@ -129,7 +129,7 @@ $runAll.Add_Click({
     $p=Prepare-Packages
     [Windows.Forms.MessageBox]::Show('Phase 1 opens the exact-channel READ-ONLY verifier. Follow only its file picker and Google approvals.','One-Time Setup - Phase 1 of 2','OK','Information')|Out-Null
     $code=Run-CmdPackage (Join-Path $p.UH 'START-HERE.cmd')
-    if ($code -ne 0) { throw 'Phase 1 stopped safely. Vault setup was not started; read the visible V6 report.' }
+    if ($code -ne 0) { throw 'Phase 1 stopped safely. Vault setup was not started; read the visible V7 report.' }
     [Windows.Forms.MessageBox]::Show('Phase 1 completed. Phase 2 now opens Owner Secure Vault V2. Choose the important source folder and encrypted backup destination.','One-Time Setup - Phase 2 of 2','OK','Information')|Out-Null
     $code=Run-CmdPackage (Join-Path $p.Vault 'START-HERE.cmd')
     if ($code -ne 0) { throw 'Phase 2 was not completed. No personal original was deleted.' }

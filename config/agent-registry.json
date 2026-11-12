@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "mode": "exact-allowlist-fail-closed",
+  "runtime_agents": [
+    "integrity_agent",
+    "toonbaazi_agent",
+    "creative_room_agent",
+    "audience_calibration_agent",
+    "content_agent",
+    "queue_agent",
+    "credentials_agent",
+    "media_agent",
+    "integrations_agent",
+    "rights_agent",
+    "monetization_agent",
+    "policy_agent"
+  ],
+  "creative_agents": [
+    "showrunner",
+    "story_architect",
+    "character_director",
+    "comedy_room",
+    "dark_comedy_editor",
+    "mystery_architect",
+    "cinematic_director",
+    "indian_authenticity_editor",
+    "costume_design",
+    "voice_performance",
+    "retention_engineer",
+    "packaging_lab",
+    "originality_guard",
+    "policy_rights",
+    "audience_calibration",
+    "red_team",
+    "final_editor"
+  ],
+  "retired_families": [
+    "babloo",
+    "jarvis",
+    "dark_channel",
+    "cloud_autopilot",
+    "ecosystem_lock",
+    "panel_vault",
+    "auto_publish",
+    "render_queue",
+    "short_from_long",
+    "tool_scout"
+  ],
+  "rules": {
+    "unknown_runtime_agent_blocks": true,
+    "missing_runtime_agent_blocks": true,
+    "unknown_creative_agent_blocks": true,
+    "retired_family_return_blocks": true,
+    "agent_self_approval": false,
+    "agent_publish_permission": false,
+    "agent_destructive_permission": false,
+    "agent_money_or_trading_permission": false,
+    "agent_self_modify_or_auto_merge": false
+  },
+  "continuity": {
+    "checked_on_every_pull_request": true,
+    "checked_every_six_hours": true,
+    "chat_idle_requires_github_runner": true,
+    "unsolicited_chat_messages": false
+  }
+}

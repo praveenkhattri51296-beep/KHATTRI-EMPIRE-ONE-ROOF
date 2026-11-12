@@ -30,17 +30,20 @@ def run(command: list[str]) -> tuple[bool, str]:
 def main() -> int:
     config = load(ROOT / "config/ultimate-extreme-god-tier.json")
     hygiene_ok, _ = run([sys.executable, str(ROOT / "scripts/hygiene_gate.py")])
+    agent_guard_ok, _ = run([sys.executable, str(ROOT / "scripts/agent_guard.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
     doctor_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_doctor.py")])
     toonbaazi_ok, toonbaazi_output = run([sys.executable, str(ROOT / "scripts/toonbaazi_validate.py")])
 
     hygiene = load(ROOT / "reports/hygiene-gate.json")
+    agent_guard = load(ROOT / "reports/agent-guard.json")
     status = load(ROOT / "reports/owner-status.json")
     doctor = load(ROOT / "reports/owner-doctor.json")
     workflows = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.yml"))
     pipeline=load(ROOT/"config/pipeline-registry.json")
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
+        "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
         "owner_status_generated": status_ok and not status.get("failures"),
         "auto_doctor": doctor_ok and not doctor.get("failures"),
         "toonbaazi_structure": toonbaazi_ok,
@@ -107,6 +110,10 @@ def main() -> int:
             "scheduled_audit": "every six hours",
             "legacy_paths_present": hygiene.get("evidence", {}).get("retired_paths_present", []),
             "unknown_packages": hygiene.get("evidence", {}).get("unknown_zip_packages", []),
+            "agent_guard_ok": agent_guard.get("ok") is True,
+            "runtime_agents": len(agent_guard.get("runtime",{}).get("actual",[])),
+            "creative_agents": len(agent_guard.get("creative",{}).get("actual",[])),
+            "retired_agent_hits": agent_guard.get("retired_family_hits",{}),
             "auto_improvement_boundary": "report, test and block drift; no self-modification or auto-merge",
         },
         "blockers": blockers,

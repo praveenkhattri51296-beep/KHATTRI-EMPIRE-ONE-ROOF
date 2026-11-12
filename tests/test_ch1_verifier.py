@@ -59,25 +59,25 @@ class Ch1VerifierTests(unittest.TestCase):
 
     def test_package_contains_kill_switch_and_no_secret_material(self):
         expected = {
-            "bridge.js", "dpapi.ps1", "install.ps1", "remove.ps1",
+            "bridge.js", "dpapi.ps1", "node-runner.ps1", "install.ps1", "remove.ps1",
             "START-HERE.cmd", "Run-Once.cmd", "Disable-Bridge.cmd", "Remove-Bridge.cmd", "README.md",
         }
         self.assertTrue(expected.issubset({path.name for path in APP.iterdir()}))
         secret_suffixes = {".dpapi", ".json.enc", ".pem", ".key"}
         self.assertFalse([path for path in APP.iterdir() if path.suffix.lower() in secret_suffixes])
-        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v7.zip").is_file())
+        self.assertTrue((APP / "UnfortunatelyHuman-ReadOnly-Verifier-v8.zip").is_file())
         text = "\n".join(path.read_text(encoding="utf-8", errors="ignore") for path in APP.iterdir() if path.is_file())
         self.assertNotIn('client_secret\":', text)
         self.assertNotIn('refresh_token\":', text)
 
     def test_installer_registers_only_after_setup_and_disables_on_failed_poll(self):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
-        self.assertLess(source.index("'setup',$privateOAuthPath"), source.index("Register-ScheduledTask"))
+        self.assertLess(source.index("'setup' $privateOAuthPath"), source.index("Register-ScheduledTask"))
         self.assertIn("Disable-ScheduledTask -TaskName $task", source)
         self.assertIn("-RunLevel Limited", source)
 
     def test_powershell_scripts_do_not_assign_reserved_home_variable(self):
-        for name in ("install.ps1", "remove.ps1"):
+        for name in ("install.ps1", "remove.ps1", "node-runner.ps1"):
             source = (APP / name).read_text(encoding="utf-8")
             self.assertIsNone(
                 re.search(r"(?im)^\s*\$home\s*=", source),
@@ -88,17 +88,18 @@ class Ch1VerifierTests(unittest.TestCase):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("ConvertFrom-Json -ErrorAction Stop", source)
         self.assertIn("$oauthDocument.installed.client_id", source)
-        self.assertIn("UnfortunatelyHumanVerifier-V7-SAFE-ERROR.txt", source)
+        self.assertIn("UnfortunatelyHumanVerifier-V8-SAFE-ERROR.txt", source)
         self.assertIn("Start-Process -FilePath 'notepad.exe'", source)
         self.assertIn("OAuth tokens included in this report: NO", source)
-        self.assertIn("Invoke-NativeCapture $node", source)
+        self.assertIn("Invoke-NativeCapture $runnerHost", source)
+        self.assertNotIn("Invoke-NativeCapture $node", source)
         self.assertNotIn("@(& $node", source)
         self.assertIn("Get-ChildItem -LiteralPath $root -File -Filter 'client_secret*.json'", source)
         self.assertIn("$validCandidates.Count -eq 1", source)
 
-    def test_v7_launcher_keeps_failures_visible_without_a_second_window(self):
+    def test_v8_launcher_keeps_failures_visible_without_a_second_window(self):
         source = (APP / "START-HERE.cmd").read_text(encoding="utf-8")
-        self.assertIn("V7 LAUNCHER STARTED", source)
+        self.assertIn("V8 LAUNCHER STARTED", source)
         self.assertIn("powershell.exe -STA -NoProfile", source)
         self.assertNotIn("start \"", source)
         self.assertIn("window is intentionally staying open", source)
@@ -107,27 +108,28 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertIn("-ExecutionPolicy Bypass", source)
         self.assertIn("if not exist \"%~dp0install.ps1\"", source)
 
-    def test_v7_uses_fresh_state_root_sid_acl_and_automatic_location_fallback(self):
+    def test_v8_uses_fresh_state_root_sid_acl_and_automatic_location_fallback(self):
         installer = (APP / "install.ps1").read_text(encoding="utf-8")
         bridge = BRIDGE.read_text(encoding="utf-8")
-        self.assertIn("UnfortunatelyHumanVerifierV7-", installer)
+        self.assertIn("UnfortunatelyHumanVerifierV8-", installer)
         self.assertIn("[Guid]::NewGuid()", installer)
         self.assertIn("@($env:LOCALAPPDATA,$env:USERPROFILE)", installer)
         self.assertIn("$windowsIdentity.User.Value", installer)
         self.assertIn("$aclGrant='*'+$sid+':(OI)(CI)F'", installer)
         self.assertIn(".acl-write-test", installer)
-        self.assertIn("$candidatePreflight=Invoke-NativeCapture $node @($candidateBridge,'--home',$candidate,'probe')", installer)
+        self.assertIn("$candidatePreflight=Invoke-NativeCapture $runnerHost", installer)
         self.assertLess(installer.index("& icacls.exe $candidate"), installer.index("$candidatePreflight=Invoke-NativeCapture"))
         self.assertLess(installer.index("$candidatePreflight=Invoke-NativeCapture"), installer.index("$script:verifierRoot=$candidate"))
         self.assertIn("throw (Get-SafeNativeFailure", installer)
-        self.assertIn("@($bridgePath,'--home',$verifierRoot,'setup',$privateOAuthPath)", installer)
-        self.assertIn("--home \"{1}\" poll", installer)
-        self.assertIn("SAFE READY V7", installer)
+        self.assertIn("Get-RunnerArguments $runnerPath $bridgePath $verifierRoot 'setup' $privateOAuthPath", installer)
+        self.assertIn("-Mode poll", installer)
+        self.assertIn("New-ScheduledTaskAction -Execute $runnerHost", installer)
+        self.assertIn("SAFE READY V8", installer)
         self.assertIn("runtimeArgs[0] === '--home'", bridge)
-        self.assertIn("UnfortunatelyHumanVerifierV7", bridge)
+        self.assertIn("UnfortunatelyHumanVerifierV8", bridge)
         self.assertNotIn("'UnfortunatelyHumanVerifier');", bridge)
 
-    def test_v7_native_capture_preflight_and_private_oauth_staging_regression(self):
+    def test_v8_native_capture_preflight_and_private_oauth_staging_regression(self):
         installer = (APP / "install.ps1").read_text(encoding="utf-8")
         bridge = BRIDGE.read_text(encoding="utf-8")
         self.assertIn("System.Diagnostics.ProcessStartInfo", installer)
@@ -143,9 +145,24 @@ class Ch1VerifierTests(unittest.TestCase):
         self.assertIn("dpapi('protect', marker)", bridge)
         self.assertIn("dpapi('unprotect', protectedMarker)", bridge)
 
-    def test_v7_home_argument_is_used_for_secret_free_status(self):
+    def test_v8_private_stdin_runner_avoids_node_script_file_open(self):
+        runner = (APP / "node-runner.ps1").read_text(encoding="utf-8")
+        installer = (APP / "install.ps1").read_text(encoding="utf-8")
+        bridge = BRIDGE.read_text(encoding="utf-8")
+        self.assertIn("$start.RedirectStandardInput=$true", runner)
+        self.assertIn("$process.StandardInput.Write($source)", runner)
+        self.assertIn("$arguments=@('-','--home',$HomePath,$Mode)", runner)
+        self.assertIn("$start.EnvironmentVariables['OWNER_VERIFIER_APP']=$app", runner)
+        self.assertNotIn("WriteAllText", runner)
+        self.assertNotIn("Start-Process", runner)
+        self.assertIn("foreach ($name in @('bridge.js','dpapi.ps1','node-runner.ps1'))", installer)
+        self.assertNotIn("Invoke-NativeCapture $node", installer)
+        self.assertIn("process.env.OWNER_VERIFIER_APP", bridge)
+        self.assertIn("path.join(APP_DIR, 'dpapi.ps1')", bridge)
+
+    def test_v8_home_argument_is_used_for_secret_free_status(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "fresh v7 state"
+            root = Path(temp) / "fresh v8 state"
             root.mkdir()
             (root / "config.json").write_text(json.dumps({
                 "version": 1,
@@ -164,7 +181,17 @@ class Ch1VerifierTests(unittest.TestCase):
             self.assertTrue(report["readOnly"])
             self.assertFalse(report["tokenValuesExposed"])
 
-    def test_v7_failure_is_token_free_and_does_not_enable_any_task(self):
+            env = os.environ.copy()
+            env["OWNER_VERIFIER_APP"] = str(APP)
+            piped = subprocess.run(
+                ["node", "-", "--home", str(root), "status"], cwd=APP,
+                env=env, input=BRIDGE.read_text(encoding="utf-8"), text=True,
+                capture_output=True, timeout=15,
+            )
+            self.assertEqual(piped.returncode, 0, piped.stderr)
+            self.assertEqual(json.loads(piped.stdout)["bridgeCode"], "0123456789abcdef")
+
+    def test_v8_failure_is_token_free_and_does_not_enable_any_task(self):
         source = (APP / "install.ps1").read_text(encoding="utf-8")
         stop = source.index("function Stop-Safely")
         register = source.index("Register-ScheduledTask")

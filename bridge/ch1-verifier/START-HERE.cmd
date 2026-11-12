@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Unfortunately Human V7 Launcher
+title Unfortunately Human V8 Launcher
 color 0B
 echo ============================================================
-echo  UNFORTUNATELY HUMAN V7 LAUNCHER STARTED
+echo  UNFORTUNATELY HUMAN V8 LAUNCHER STARTED
 echo  Secure native-error recovery is enabled.
 echo  Do not type commands. Follow only visible dialogs/browser.
 echo ============================================================
@@ -20,7 +20,7 @@ if not "%setupCode%"=="0" (
   echo.
   echo SETUP STOPPED SAFELY. No YouTube write was attempted and no task was enabled.
   echo This window is intentionally staying open so the error cannot disappear.
-  echo Press any key only after reading the V7 error dialog/report.
+  echo Press any key only after reading the V8 error dialog/report.
   pause >nul
 )
 exit /b %setupCode%

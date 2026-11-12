@@ -136,7 +136,12 @@ def main() -> int:
         and security_services.get("laptop",{}).get("installation_authorized") is False
         and security_services.get("google_drive",{}).get("credential_validation")=="PASS"
         and security_services.get("google_drive",{}).get("active_bridge_laptop_matches")==0
-        and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is False
+        and security_services.get("google_drive",{}).get("cleanup_mode")=="RECOVERABLE_TRASH_ONLY"
+        and security_services.get("google_drive",{}).get("cleanup_items_trashed")==15
+        and security_services.get("google_drive",{}).get("permanent_deletion_performed") is False
+        and security_services.get("google_drive",{}).get("sharing_or_permissions_changed") is False
+        and security_services.get("google_drive",{}).get("protected_mixed_recovery_hold_found") is True
+        and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is True
         and security_services.get("dropbox",{}).get("credential_validation")=="PASS"
         and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is True
         and security_services.get("dropbox",{}).get("toonbaazi_backup_active_shared_links")==0
@@ -148,14 +153,26 @@ def main() -> int:
         failures.append("consolidated laptop/Drive/Dropbox security evidence is missing or unsafe")
 
     legacy_material=load("state/legacy-agent-material-classification.json")
+    drive_cleanup=load("state/google-drive-cleanup-evidence-2026-11-12.json")
     legacy_material_safe=(
         legacy_material.get("repository",{}).get("unknown_agents")==0
         and legacy_material.get("repository",{}).get("retired_family_hits")==0
-        and legacy_material.get("google_drive",{}).get("active_agent_or_handoff_matches_reviewed")==8
+        and legacy_material.get("google_drive",{}).get("active_agent_or_handoff_matches_reviewed")==9
         and legacy_material.get("dropbox",{}).get("active_agent_name_matches_reviewed")==1
-        and legacy_material.get("mutation_performed") is False
+        and legacy_material.get("mutation_performed") is True
+        and legacy_material.get("mutation_type")=="recoverable_trash_and_quarantine_labeling_only"
+        and legacy_material.get("permanent_deletion_performed") is False
         and legacy_material.get("permanent_deletion_authorized") is False
+        and legacy_material.get("sharing_or_permissions_changed") is False
         and legacy_material.get("finance_or_trading_touched") is False
+        and drive_cleanup.get("trashed",{}).get("count")==15
+        and drive_cleanup.get("trashed",{}).get("recoverable_only") is True
+        and drive_cleanup.get("safety",{}).get("permanent_deletion_performed") is False
+        and drive_cleanup.get("safety",{}).get("sharing_changed") is False
+        and drive_cleanup.get("safety",{}).get("toonbaazi_production_assets_trashed") is False
+        and drive_cleanup.get("verification",{}).get("active_bridge_laptop_matches")==0
+        and drive_cleanup.get("verification",{}).get("active_jarvis_persist_installer_or_deadman_matches")==0
+        and drive_cleanup.get("verification",{}).get("protected_mixed_recovery_hold_found") is True
         and all(row.get("active_authority") is False for scope in ("google_drive","dropbox") for row in legacy_material.get(scope,{}).get("items",[]))
     )
     evidence["legacy_agent_material_classified"] = legacy_material_safe

@@ -1,16 +1,19 @@
-# Unfortunately Human read-only verifier V5
+# Unfortunately Human read-only verifier V6
 
 This Windows verifier proves which YouTube channel is authorized before any channel work is considered. It is deliberately **not** an uploader or editor.
 
-## Why V5 exists
+## Why V6 exists
 
-V4 correctly stopped when Windows denied access to an old protected `bridge.js`, but retrying could not repair that stale ACL. V5 never overwrites V4 or an earlier failed V5 folder:
+V4 correctly stopped on a stale protected-folder ACL. V5 bypassed that folder, but Windows PowerShell 5 converted Node's first stderr line into a terminating `NativeCommandError`, hiding the useful cause and closing the launcher. V6 permanently addresses both classes of failure:
 
 - every setup attempt uses a fresh, unpredictable local folder;
 - `%LOCALAPPDATA%` is preferred and `%USERPROFILE%` is an automatic fallback;
-- write access is tested before and after applying the owner SID-only ACL;
-- failed attempts are cleaned when Windows permits it; a locked attempt cannot block the next run;
-- the installer displays a clear READY/error dialog and exits—there is no PowerShell prompt where the owner must type commands.
+- PowerShell write access is tested before and after owner SID-only ACL hardening;
+- Node read/write and Windows DPAPI round trips are tested **before** OAuth;
+- Node is run through redirected .NET process pipes, not PowerShell's fragile native-command pipeline;
+- the validated OAuth JSON is normalized into the private, preflighted folder so Node never reopens a Downloads/OneDrive file that endpoint protection may deny;
+- failed attempts are cleaned when Windows permits it, and a locked attempt cannot block the next run;
+- the launcher intentionally remains visible after errors, while a token-free report and clear dialog explain the result.
 
 ## Security boundary
 
@@ -18,7 +21,7 @@ V4 correctly stopped when Windows denied access to an old protected `bridge.js`,
 - First successful check pins the exact `UC...` channel ID; later identity drift fails closed.
 - YouTube authorization is exactly `youtube.readonly`. The program rejects unexpected scopes.
 - The only write permission is `drive.file`, restricted to files this verifier creates.
-- OAuth client and grants stay in the fresh V5 state folder, encrypted for the current Windows user with DPAPI and protected by an account SID-only ACL.
+- OAuth client and grants stay in the fresh V6 state folder, encrypted for the current Windows user with DPAPI and protected by an account SID-only ACL.
 - No YouTube `POST`, `PUT`, `PATCH`, or `DELETE` path exists.
 - The private Drive status contains identity/public health and up to 25 recent uploads; it contains no OAuth token.
 
@@ -37,14 +40,14 @@ This verifier cannot apply the approved profile/banner, change descriptions, arr
 3. **Do not type anything in PowerShell.** Follow only the file picker and Google browser approvals.
 4. Setup automatically uses a single valid `client_secret*.json` in Downloads, Desktop, or Documents. If none or several exist, choose the Desktop OAuth client JSON in the picker.
 5. Approve the private Drive status grant, then choose `@unfortunatelyhuman_` for the read-only YouTube grant.
-6. Wait for the **SAFE READY V5** dialog. Then return to Arena chat and type only `OAuth done`.
+6. Wait for the **SAFE READY V6** dialog. Then return to Arena chat and type only `OAuth done`.
 
-Setup registers no scheduled task unless exact-handle verification succeeds. The V5 task runs as the current user at logon and every five minutes with overlapping runs blocked. A failed setup opens a token-free `UnfortunatelyHumanVerifier-V5-SAFE-ERROR.txt` report on the Desktop.
+Setup registers no scheduled task unless exact-handle verification succeeds and a live API read-back passes. The V6 task runs as the current user at logon and every five minutes with overlapping runs blocked. A failed setup opens token-free `UnfortunatelyHumanVerifier-V6-SAFE-ERROR.txt` on the Desktop and deliberately leaves the launcher visible.
 
 ## Stop or remove
 
-- `Disable-Bridge.cmd` immediately disables both V5 and legacy V4 task names while retaining encrypted local grants.
-- `Remove-Bridge.cmd` unregisters both task names and removes V5 attempt folders plus the legacy V4 folder when Windows allows it.
+- `Disable-Bridge.cmd` immediately disables V6 and legacy task names while retaining encrypted local grants.
+- `Remove-Bridge.cmd` unregisters V4–V6 task names and removes known verifier attempt folders when Windows allows it.
 - For full server-side revocation, remove the app at <https://myaccount.google.com/permissions>.
 
 A private Drive status file may remain after removal and can be deleted manually in Drive.

@@ -1,11 +1,11 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Unfortunately Human V5 Launcher
+title Unfortunately Human V6 Launcher
 color 0B
 echo ============================================================
-echo  UNFORTUNATELY HUMAN V5 LAUNCHER STARTED
-echo  Fresh-folder permission recovery is enabled.
-echo  Do not type commands. Follow only the Google browser windows.
+echo  UNFORTUNATELY HUMAN V6 LAUNCHER STARTED
+echo  Secure native-error recovery is enabled.
+echo  Do not type commands. Follow only visible dialogs/browser.
 echo ============================================================
 if not exist "%~dp0install.ps1" (
   color 0C
@@ -13,12 +13,14 @@ if not exist "%~dp0install.ps1" (
   pause
   exit /b 1
 )
-start "Unfortunately Human Safe Setup V5" powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
-if errorlevel 1 (
+powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
+set "setupCode=%errorlevel%"
+if not "%setupCode%"=="0" (
   color 0C
-  echo ERROR: Windows could not open PowerShell.
-  pause
-  exit /b 1
+  echo.
+  echo SETUP STOPPED SAFELY. No YouTube write was attempted and no task was enabled.
+  echo This window is intentionally staying open so the error cannot disappear.
+  echo Press any key only after reading the V6 error dialog/report.
+  pause >nul
 )
-timeout /t 3 /nobreak >nul
-exit /b 0
+exit /b %setupCode%

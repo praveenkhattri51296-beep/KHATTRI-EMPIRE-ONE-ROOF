@@ -2,6 +2,7 @@ import json
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ class OwnerStatusTests(unittest.TestCase):
 
     def test_private_guardian_aggregate_can_be_verified_without_names(self):
         guardian={
-            "guardianVersion":4,"at":"2026-11-12T00:00:00Z","overall":"HEALTHY",
+            "guardianVersion":4,"at":datetime.now(timezone.utc).isoformat(),"overall":"HEALTHY",
             "antivirus":{"healthy":True},"firewall":{"allEnabled":True},
             "smartScreen":{"enabled":True},"uac":{"enabled":True},"patches":{"healthy":True},
             "storageInventory":{"checked":True,"drives":4,"protectedMatches":3,"retiredNameCandidates":1,"mutationAuthorized":False},
@@ -37,6 +38,24 @@ class OwnerStatusTests(unittest.TestCase):
         self.assertEqual(report["laptop"]["state"],"HEALTHY")
         self.assertTrue(report["laptop"]["privacy_contract_verified"])
         self.assertNotIn("entries",report["laptop"].get("storage",{}))
+
+    def test_stale_or_replayed_guardian_status_fails_closed(self):
+        base={
+            "guardianVersion":4,"overall":"HEALTHY",
+            "antivirus":{"healthy":True},"firewall":{"allEnabled":True},"smartScreen":{"enabled":True},"uac":{"enabled":True},"patches":{"healthy":True},
+            "storageInventory":{"checked":True,"drives":4,"protectedMatches":0,"retiredNameCandidates":0,"mutationAuthorized":False},
+            "privacy":{"tokensIncluded":False,"secretsIncluded":False,"personalFilenamesIncluded":False,"browsingHistoryIncluded":False,"fileContentsIncluded":False},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            current=Path(temp)/"current.json";previous=Path(temp)/"previous.json"
+            timestamp=(datetime.now(timezone.utc)-timedelta(hours=20)).isoformat()
+            current.write_text(json.dumps({**base,"at":timestamp}),encoding="utf-8")
+            previous.write_text(json.dumps({**base,"at":timestamp}),encoding="utf-8")
+            result=subprocess.run(["python3",str(SCRIPT),"--guardian-status",str(current),"--previous-guardian-status",str(previous)],cwd=ROOT,capture_output=True,text=True,check=False)
+        self.assertNotEqual(result.returncode,0)
+        report=json.loads((ROOT/"reports/owner-status.json").read_text(encoding="utf-8"))
+        self.assertTrue(any("stale" in item for item in report["failures"]))
+        self.assertTrue(any("replay" in item for item in report["failures"]))
 
     def test_unsafe_guardian_privacy_contract_fails_closed(self):
         guardian={

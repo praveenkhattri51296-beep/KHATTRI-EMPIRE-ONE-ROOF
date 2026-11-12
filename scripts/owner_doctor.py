@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Read-only watchdog and auto-doctor for the owner control plane.
+
+Safe healing is limited to regenerating reports. The doctor never modifies cloud,
+laptop, channel, finance, trading, vault, or personal data.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+REPORT=ROOT/"reports/owner-doctor.json"
+TEXT=ROOT/"reports/owner-doctor.txt"
+SHA256=re.compile(r"^[a-f0-9]{64}$")
+
+
+def load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def parse_time(value: object) -> datetime | None:
+    if not isinstance(value,str): return None
+    try:
+        parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:return None
+
+
+def validate_restore_receipt(path: Path | None) -> tuple[dict,list[str]]:
+    if path is None or not path.is_file():
+        return ({"state":"UNVERIFIED","mutation_authorized":False},[])
+    raw=load(path);failures=[]
+    tested=parse_time(raw.get("tested_at"));now=datetime.now(timezone.utc)
+    source=raw.get("source_sha256");restored=raw.get("restored_sha256")
+    if raw.get("schema") != 1: failures.append("restore receipt schema is unsupported")
+    if not SHA256.fullmatch(source or "") or source != restored: failures.append("restore receipt hashes are missing or unequal")
+    if not isinstance(raw.get("bytes"),int) or raw["bytes"] <= 0: failures.append("restore receipt byte count is invalid")
+    if raw.get("restore_opened") is not True: failures.append("restore receipt does not prove an opened restore")
+    if tested is None or tested > now+timedelta(minutes=10) or now-tested > timedelta(days=30): failures.append("restore receipt timestamp is missing, future or stale")
+    return ({
+        "state":"VERIFIED" if not failures else "BLOCKED",
+        "tested_at":raw.get("tested_at"),"hash_match":source == restored and bool(SHA256.fullmatch(source or "")),
+        "bytes_positive":isinstance(raw.get("bytes"),int) and raw.get("bytes",0)>0,
+        "restore_opened":raw.get("restore_opened") is True,"mutation_authorized":False,
+    },failures)
+
+
+def main() -> int:
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--guardian-status",type=Path)
+    parser.add_argument("--previous-guardian-status",type=Path)
+    parser.add_argument("--restore-receipt",type=Path)
+    args=parser.parse_args()
+
+    status_command=[sys.executable,str(ROOT/"scripts/owner_status.py")]
+    if args.guardian_status:status_command += ["--guardian-status",str(args.guardian_status)]
+    if args.previous_guardian_status:status_command += ["--previous-guardian-status",str(args.previous_guardian_status)]
+    status_run=subprocess.run(status_command,cwd=ROOT,capture_output=True,text=True)
+    status_path=ROOT/"reports/owner-status.json"
+    status=load(status_path) if status_path.is_file() else {"overall":"BLOCKED","failures":["owner status missing"]}
+    failures=list(status.get("failures",[]))
+    if status_run.returncode != 0 and not failures:failures.append("owner status generation failed")
+
+    workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
+    dependabot=(ROOT/".github/dependabot.yml").read_text(encoding="utf-8")
+    checks={
+        "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
+        "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
+        "owner_status_scheduled":"python scripts/owner_status.py" in workflow,
+        "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
+        "status_artifacts_retained":"reports/*.json" in workflow,
+        "github_actions_update_monitor":"package-ecosystem: github-actions" in dependabot,
+        "python_update_monitor":"package-ecosystem: pip" in dependabot,
+    }
+    for name,ok in checks.items():
+        if not ok:failures.append("automation drift: "+name)
+
+    receipt,receipt_failures=validate_restore_receipt(args.restore_receipt);failures.extend(receipt_failures)
+    attention=list(status.get("attention",[]))
+    if receipt["state"] == "UNVERIFIED":attention.append("no recent real restore receipt supplied; backup recovery remains unproven")
+    recommendations=[]
+    if status.get("laptop",{}).get("state") == "UNVERIFIED":recommendations.append("Install/run Guardian V4 once on the owner laptop; do not weaken endpoint security.")
+    if receipt["state"] != "VERIFIED":recommendations.append("Perform a real owner-data restore test and retain only its privacy-minimal receipt.")
+    if not status.get("toonbaazi",{}).get("release_ready",False):recommendations.append("Keep Toonbaazi originals until render, rights, QC and owner approval all pass.")
+
+    overall="BLOCKED" if failures else "ATTENTION" if attention else "HEALTHY"
+    report={
+        "version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"overall":overall,
+        "failures":failures,"attention":attention,"checks":checks,"restore_receipt":receipt,
+        "owner_status":status.get("overall"),"recommendations":recommendations,
+        "safe_healing":{"reports_regenerated":True,"destructive_actions_attempted":False,"self_modification_attempted":False,"automatic_upgrade_or_merge":False},
+        "boundaries":{"cloud_mutation":False,"laptop_mutation":False,"money_or_trading_action":False,"permanent_deletion":False},
+    }
+    REPORT.parent.mkdir(parents=True,exist_ok=True);REPORT.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+    lines=["OWNER AUTO-DOCTOR",f"Overall: {overall}",f"Checks passed: {sum(checks.values())}/{len(checks)}","Safe healing: reports regenerated only","Cloud/laptop/money/permanent-delete mutation: NO"]
+    if attention:lines.append("Attention: "+" | ".join(attention))
+    if failures:lines.append("Failures: "+" | ".join(failures))
+    TEXT.write_text("\n".join(lines)+"\n",encoding="utf-8")
+    print(json.dumps(report,indent=2))
+    return 1 if failures else 0
+
+
+if __name__=="__main__":sys.exit(main())

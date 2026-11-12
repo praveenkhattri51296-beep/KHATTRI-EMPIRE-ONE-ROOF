@@ -74,6 +74,10 @@ def main() -> int:
     ch1_checks=ch1_gate.get("checks",{})
     matrix=load(ROOT/"toonbaazi/production/completeness-matrix.json")
     ep01_package=any(row.get("id")=="ep01_long_form_production_package" and row.get("state")=="implemented" for row in matrix.get("capabilities",[]))
+    cue_manifest=load(ROOT/"toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json")
+    compatibility=load(ROOT/"toonbaazi/production/episodes/tb-s01e01/source-compatibility.json")
+    cue_manifest_valid=cue_manifest.get("cue_count")==53 and cue_manifest.get("scenes")==10 and all(row.get("recording_state")=="not_recorded" and row.get("rights_state")=="unverified" for row in cue_manifest.get("cues",[]))
+    compatibility_locked=compatibility.get("decision")=="foundation_only_not_direct_render_input" and compatibility.get("compatibility",{}).get("old_voice_clips_directly_reusable") is False
     receipt_verified=int(production_gate.get("counts",{}).get("verified",0))
     vault=ROOT/"personal-vault/Owner-Secure-Vault-v2.zip"
     vault_manifest=ROOT/"personal-vault/PACKAGE-SHA256.txt"
@@ -93,11 +97,13 @@ def main() -> int:
         },
         "ch2": {
             "structure_validated": {"earned":5 if toonbaazi_ok else 0,"possible":5,"passed":toonbaazi_ok},
-            "ep01_package": {"earned":5 if ep01_package else 0,"possible":5,"passed":ep01_package},
-            "receipt_gate_healthy": {"earned":4 if production_gate_ok and not production_gate.get("failures") else 0,"possible":4,"passed":production_gate_ok and not production_gate.get("failures")},
-            "six_production_receipts": {"earned":receipt_verified*5,"possible":30,"passed":receipt_verified==6},
-            "rights_ready": {"earned":3 if status.get("toonbaazi",{}).get("rights_ready") is True else 0,"possible":3,"passed":status.get("toonbaazi",{}).get("rights_ready") is True},
-            "release_ready": {"earned":3 if toonbaazi_ready else 0,"possible":3,"passed":toonbaazi_ready},
+            "ep01_package": {"earned":4 if ep01_package else 0,"possible":4,"passed":ep01_package},
+            "current_dialogue_cues": {"earned":4 if cue_manifest_valid else 0,"possible":4,"passed":cue_manifest_valid},
+            "legacy_source_compatibility_lock": {"earned":2 if compatibility_locked else 0,"possible":2,"passed":compatibility_locked},
+            "receipt_gate_healthy": {"earned":3 if production_gate_ok and not production_gate.get("failures") else 0,"possible":3,"passed":production_gate_ok and not production_gate.get("failures")},
+            "six_production_receipts": {"earned":receipt_verified*4,"possible":24,"passed":receipt_verified==6},
+            "rights_ready": {"earned":4 if status.get("toonbaazi",{}).get("rights_ready") is True else 0,"possible":4,"passed":status.get("toonbaazi",{}).get("rights_ready") is True},
+            "release_ready": {"earned":4 if toonbaazi_ready else 0,"possible":4,"passed":toonbaazi_ready},
         },
         "recovery": {
             "vault_package_integrity": {"earned":3 if vault_integrity else 0,"possible":3,"passed":vault_integrity},

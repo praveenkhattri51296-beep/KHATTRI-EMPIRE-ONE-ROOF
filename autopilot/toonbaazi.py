@@ -221,7 +221,8 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     base = root / "toonbaazi/production/episodes/tb-s01e01"
     required = ("source-provenance.json", "showrunner-decision.json", "scene-board.json",
                 "script-v1.md", "performance-plan.json", "visual-plan.json",
-                "packaging-v1.json", "review-status.json")
+                "packaging-v1.json", "review-status.json", "dialogue-cues-v1.json",
+                "source-compatibility.json")
     for name in required:
         if not (base / name).is_file(): errors.append(f"EP01 package missing: {name}")
     if errors: return errors
@@ -252,6 +253,26 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     if len(script.split()) < 900: errors.append("EP01 script is too thin for long-form table read")
     for marker in ("S01", "S10", "PYAAR, WI-FI AUR DHOKHA"):
         if marker not in script.upper(): errors.append(f"EP01 script marker missing: {marker}")
+    cues=load(base/"dialogue-cues-v1.json");cue_rows=cues.get("cues",[])
+    script_digest=hashlib.sha256(script.encode()).hexdigest()
+    if cues.get("source_sha256") != script_digest:errors.append("EP01 dialogue cues are stale against script")
+    if cues.get("cue_count") != len(cue_rows) or cues.get("scenes") != len({row.get("scene") for row in cue_rows}):
+        errors.append("EP01 dialogue cue counts are inconsistent")
+    if {row.get("scene") for row in cue_rows} != {row.get("id") for row in scenes}:
+        errors.append("EP01 dialogue cues do not cover every current scene")
+    if len({row.get("id") for row in cue_rows}) != len(cue_rows) or any(not row.get("dialogue") for row in cue_rows):
+        errors.append("EP01 dialogue cue IDs or text are invalid")
+    if any(row.get("recording_state") != "not_recorded" or row.get("rights_state") != "unverified" for row in cue_rows):
+        errors.append("EP01 dialogue planning cannot claim recording or rights evidence")
+    compatibility=load(base/"source-compatibility.json");current=compatibility.get("current_derivative",{});locked=compatibility.get("locked_drive_foundation",{});reuse=compatibility.get("compatibility",{})
+    board_source=next((x for x in manifest.get("sources",[]) if x.get("role")=="ep01_scene_board_v2"),{})
+    cue_source=next((x for x in manifest.get("sources",[]) if x.get("role")=="ep01_dialogue_cues"),{})
+    if current.get("runtime_seconds") != board.get("runtime_seconds") or current.get("scenes") != len(scenes) or current.get("dialogue_cues") != len(cue_rows):
+        errors.append("EP01 current derivative compatibility facts drifted")
+    if locked.get("scene_board_drive_id") != board_source.get("drive_id") or locked.get("scene_board_sha256") != board_source.get("sha256") or locked.get("dialogue_cues_drive_id") != cue_source.get("drive_id") or locked.get("dialogue_cues_sha256") != cue_source.get("sha256"):
+        errors.append("EP01 locked source compatibility facts drifted")
+    if any(reuse.get(key) is not False for key in ("scene_timing_reusable","dialogue_timing_reusable","old_voice_clips_directly_reusable")):
+        errors.append("EP01 incompatible legacy timing/audio was marked reusable")
     if review.get("release_ready") is not False or review.get("checks", {}).get("owner_story_approval") != "not-approved":
         errors.append("EP01 draft must remain fail-closed before owner approval")
     ultimate = base / "ultimate-battle"

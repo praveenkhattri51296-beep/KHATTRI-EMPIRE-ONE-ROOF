@@ -41,7 +41,7 @@
     {
       "id": "original_voice_and_consent",
       "state": "specified",
-      "evidence": "voice-bible.json"
+      "evidence": "voice-bible.json + EP01 deterministic 53-cue current-script recording manifest; no recording or consent receipt yet"
     },
     {
       "id": "accent_authenticity_without_caricature",
@@ -91,7 +91,7 @@
     {
       "id": "ep01_long_form_production_package",
       "state": "implemented",
-      "evidence": "verified roadmap foundation, selected structural direction, 8-minute V1 script, scene board, performance/visual/packaging plans and fail-closed review status"
+      "evidence": "verified roadmap foundation, selected structural direction, 8-minute V1 script, scene board, 53 current-script dialogue cues, source-version compatibility lock, performance/visual/packaging plans and fail-closed review status"
     },
     {
       "id": "table_read_and_animatic_tests",

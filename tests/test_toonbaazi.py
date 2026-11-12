@@ -10,6 +10,7 @@ from autopilot.backtest import backtest
 from autopilot.creative_engine import generate_battle, validate_battle
 from autopilot.toonbaazi import audit, validate_episode, validate_season
 from scripts import toonbaazi_sources
+from scripts.build_ep01_cues import build as build_ep01_cues
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -103,6 +104,21 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("GOLU OWNS THE PAYOFF", script)
         self.assertNotIn("Khattri's signature mastermind reveal", script)
         self.assertGreaterEqual(len(script.split()), 900)
+
+    def test_current_ep01_recording_cues_are_deterministic_and_legacy_audio_is_blocked(self):
+        package=ROOT/"toonbaazi/production/episodes/tb-s01e01"
+        tracked=json.loads((package/"dialogue-cues-v1.json").read_text())
+        rebuilt=build_ep01_cues(ROOT)
+        compatibility=json.loads((package/"source-compatibility.json").read_text())
+        self.assertEqual(tracked,rebuilt)
+        self.assertEqual(tracked["cue_count"],53)
+        self.assertEqual(tracked["scenes"],10)
+        self.assertEqual({row["scene"] for row in tracked["cues"]},{f"S{n:02d}" for n in range(1,11)})
+        self.assertTrue(all(row["recording_state"]=="not_recorded" and row["rights_state"]=="unverified" for row in tracked["cues"]))
+        self.assertEqual(compatibility["decision"],"foundation_only_not_direct_render_input")
+        self.assertFalse(compatibility["compatibility"]["old_voice_clips_directly_reusable"])
+        self.assertEqual(compatibility["locked_drive_foundation"]["runtime_seconds"],570)
+        self.assertEqual(compatibility["current_derivative"]["runtime_seconds"],480)
 
     def test_ultimate_battle_uses_owner_script_and_keeps_final_winner_open(self):
         base = ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle"

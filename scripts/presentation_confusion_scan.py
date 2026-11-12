@@ -11,6 +11,7 @@ ACTIVE_SURFACES = [
     "dashboard/animatic-review.html",
     "dashboard/table-read.html",
     "dashboard/lock-screen.html",
+    "dashboard/retention-review.html",
     "toonbaazi/truth.json",
     "config/owner-operating-memory.json",
 ]
@@ -26,6 +27,7 @@ REQUIRED_DASHBOARD = [
     'href="/animatic-review.html"',
     'href="/table-read.html"',
     'href="/lock-screen.html"',
+    'href="/retention-review.html"',
     'id="permanentPending"',
     'id="missionFocus"',
 ]

@@ -1,0 +1,744 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+  "plan_sha256": "8f148e12c500796c00d7d965e54f1da4cd66b817e417a7adbbfcbfb9baf21bf6",
+  "status": "review_packet_ready_render_and_human_observation_pending",
+  "runtime_seconds": 510,
+  "shot_count": 42,
+  "deterministic_watchpoint_shots": 25,
+  "review_passes": [
+    {
+      "id": "normal_speed_story",
+      "requires": "rendered animatic with temp performance",
+      "result": null
+    },
+    {
+      "id": "muted_visual_clarity",
+      "requires": "rendered animatic muted",
+      "result": null
+    },
+    {
+      "id": "mobile_360px",
+      "requires": "360px playback and text collision check",
+      "result": null
+    },
+    {
+      "id": "pacing_dead_zone",
+      "requires": "timestamped human attention notes",
+      "result": null
+    },
+    {
+      "id": "dignity_originality",
+      "requires": "human review of staging and performance",
+      "result": null
+    }
+  ],
+  "shots": [
+    {
+      "id": "S01-A",
+      "scene": "S01",
+      "start": 0,
+      "end": 11,
+      "duration": 11,
+      "intent": "thirty-phone reveal",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S01-B",
+      "scene": "S01",
+      "start": 11,
+      "end": 21,
+      "duration": 10,
+      "intent": "trio threat reaction",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S01-C",
+      "scene": "S01",
+      "start": 21,
+      "end": 32,
+      "duration": 11,
+      "intent": "Khattri deadline/title",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S02-A",
+      "scene": "S02",
+      "start": 32,
+      "end": 44,
+      "duration": 12,
+      "intent": "warm cafe reset",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S02-B",
+      "scene": "S02",
+      "start": 44,
+      "end": 56,
+      "duration": 12,
+      "intent": "trio signal banter",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S02-C",
+      "scene": "S02",
+      "start": 56,
+      "end": 68,
+      "duration": 12,
+      "intent": "Table 7 network reveal",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S03-A",
+      "scene": "S03",
+      "start": 68,
+      "end": 80,
+      "duration": 12,
+      "intent": "question insert",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S03-B",
+      "scene": "S03",
+      "start": 80,
+      "end": 92,
+      "duration": 12,
+      "intent": "Rocky/Golu answer",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S03-C",
+      "scene": "S03",
+      "start": 92,
+      "end": 104,
+      "duration": 12,
+      "intent": "empty-raincoat reveal",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S04-A",
+      "scene": "S04",
+      "start": 104,
+      "end": 116,
+      "duration": 12,
+      "intent": "three prompts",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S04-B",
+      "scene": "S04",
+      "start": 116,
+      "end": 128,
+      "duration": 12,
+      "intent": "performance chaos",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S04-C",
+      "scene": "S04",
+      "start": 128,
+      "end": 140,
+      "duration": 12,
+      "intent": "saucer counter experiment",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check",
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S05-A",
+      "scene": "S05",
+      "start": 140,
+      "end": 152,
+      "duration": 12,
+      "intent": "shutter/rain escalation",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S05-B",
+      "scene": "S05",
+      "start": 152,
+      "end": 164,
+      "duration": 12,
+      "intent": "challenge montage",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S05-C",
+      "scene": "S05",
+      "start": 164,
+      "end": 176,
+      "duration": 12,
+      "intent": "Khattri social-listening discovery",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S06-A",
+      "scene": "S06",
+      "start": 176,
+      "end": 189,
+      "duration": 13,
+      "intent": "false evidence reveal",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S06-B",
+      "scene": "S06",
+      "start": 189,
+      "end": 203,
+      "duration": 14,
+      "intent": "trio trust fracture",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S06-C",
+      "scene": "S06",
+      "start": 203,
+      "end": 216,
+      "duration": 13,
+      "intent": "82-percent vote",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S07-A",
+      "scene": "S07",
+      "start": 216,
+      "end": 228,
+      "duration": 12,
+      "intent": "table-message comparison",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S07-B",
+      "scene": "S07",
+      "start": 228,
+      "end": 240,
+      "duration": 12,
+      "intent": "Golu realization",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S07-C",
+      "scene": "S07",
+      "start": 240,
+      "end": 252,
+      "duration": 12,
+      "intent": "exposure-choice blackout",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S08-A",
+      "scene": "S08",
+      "start": 252,
+      "end": 265,
+      "duration": 13,
+      "intent": "portrait vote",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S08-B",
+      "scene": "S08",
+      "start": 265,
+      "end": 279,
+      "duration": 14,
+      "intent": "Rocky shield",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S08-C",
+      "scene": "S08",
+      "start": 279,
+      "end": 292,
+      "duration": 13,
+      "intent": "Golu locks phone",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S09-A",
+      "scene": "S09",
+      "start": 292,
+      "end": 305,
+      "duration": 13,
+      "intent": "question-four evidence",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S09-B",
+      "scene": "S09",
+      "start": 305,
+      "end": 317,
+      "duration": 12,
+      "intent": "Golu confession",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S09-C",
+      "scene": "S09",
+      "start": 317,
+      "end": 330,
+      "duration": 13,
+      "intent": "stopped-joke apology",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S10-A",
+      "scene": "S10",
+      "start": 330,
+      "end": 343,
+      "duration": 13,
+      "intent": "reaction observation",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S10-B",
+      "scene": "S10",
+      "start": 343,
+      "end": 355,
+      "duration": 12,
+      "intent": "human-pattern deduction",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S10-C",
+      "scene": "S10",
+      "start": 355,
+      "end": 368,
+      "duration": 13,
+      "intent": "phones-face-down start",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S11-A",
+      "scene": "S11",
+      "start": 368,
+      "end": 385,
+      "duration": 17,
+      "intent": "Golu addresses room",
+      "watchpoints": [
+        "long_shot_verify_internal_acting_or_deliberate_hold",
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S11-B",
+      "scene": "S11",
+      "start": 385,
+      "end": 401,
+      "duration": 16,
+      "intent": "Rocky truth",
+      "watchpoints": [
+        "long_shot_verify_internal_acting_or_deliberate_hold",
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S11-C",
+      "scene": "S11",
+      "start": 401,
+      "end": 418,
+      "duration": 17,
+      "intent": "Khattri truth/trio unity",
+      "watchpoints": [
+        "long_shot_verify_internal_acting_or_deliberate_hold",
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S12-A",
+      "scene": "S12",
+      "start": 418,
+      "end": 431,
+      "duration": 13,
+      "intent": "system lie barrage",
+      "watchpoints": [],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S12-B",
+      "scene": "S12",
+      "start": 431,
+      "end": 445,
+      "duration": 14,
+      "intent": "crowd face-down wave",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S12-C",
+      "scene": "S12",
+      "start": 445,
+      "end": 458,
+      "duration": 13,
+      "intent": "board death/rain silence",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S13-A",
+      "scene": "S13",
+      "start": 458,
+      "end": 469,
+      "duration": 11,
+      "intent": "warm power return",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S13-B",
+      "scene": "S13",
+      "start": 469,
+      "end": 481,
+      "duration": 12,
+      "intent": "quiz answer/bill callback",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S13-C",
+      "scene": "S13",
+      "start": 481,
+      "end": 492,
+      "duration": 11,
+      "intent": "samosa split",
+      "watchpoints": [
+        "dialogue_free_visual_clarity_check",
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S14-A",
+      "scene": "S14",
+      "start": 492,
+      "end": 498,
+      "duration": 6,
+      "intent": "official network check",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S14-B",
+      "scene": "S14",
+      "start": 498,
+      "end": 504,
+      "duration": 6,
+      "intent": "broken-bars clue",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    },
+    {
+      "id": "S14-C",
+      "scene": "S14",
+      "start": 504,
+      "end": 510,
+      "duration": 6,
+      "intent": "exam/chit hook",
+      "watchpoints": [
+        "mobile_composition_density_check"
+      ],
+      "render_observed": false,
+      "mobile_legibility": null,
+      "story_clarity": null,
+      "pacing": null,
+      "attention_question": null,
+      "reviewer_note": null
+    }
+  ],
+  "required_receipt": [
+    "render_file_sha256",
+    "candidate_sha256",
+    "reviewer_identity",
+    "review_date_utc",
+    "device_and_viewport",
+    "timestamped_notes",
+    "dead_zone_ranges",
+    "mobile_text_failures",
+    "revision_disposition"
+  ],
+  "boundaries": {
+    "claims_rendered_animatic_exists": false,
+    "claims_human_review": false,
+    "claims_mobile_test_passed": false,
+    "claims_retention_proven": false,
+    "claims_audience_response": false,
+    "authorizes_stage_promotion": false
+  },
+  "truth": "This packet prepares a reproducible review. Blueprint timing and deterministic watchpoints are not rendered footage, human perception, audience retention or stage-promotion evidence."
+}

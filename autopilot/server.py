@@ -234,7 +234,7 @@ class Dashboard:
                         data["ep01_stage_score"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
-                if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/lock-screen.html"):
+                if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/retention-review.html", "/lock-screen.html"):
                     body = (app.root / "dashboard" / path.removeprefix("/")).read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")

@@ -42,6 +42,7 @@ jobs:
           python scripts/ep01_active_preflight.py
           python scripts/build_active_animatic_review.py
           python scripts/build_active_table_read.py
+          python scripts/build_animatic_retention_packet.py
       - name: One-source truth verification
         run: python scripts/toonbaazi_truth.py --verify
       - name: Creative lineage and score-scope guard

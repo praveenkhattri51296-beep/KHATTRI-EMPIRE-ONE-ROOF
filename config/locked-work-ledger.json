@@ -63,6 +63,13 @@
       "receipt": "python scripts/build_active_table_read.py"
     },
     {
+      "emoji": "📈🔒✅",
+      "id": "animatic_retention_preparation",
+      "label": "Exact-input 42-shot animatic retention/mobile review packet prepared; render and human result not claimed",
+      "state": "PREPARATION_SCOPE_LOCKED",
+      "receipt": "python scripts/build_animatic_retention_packet.py"
+    },
+    {
       "emoji": "📱🔒✅",
       "id": "permanent_lock_screen",
       "label": "Mobile permanent lock screen and complete recall ledger",

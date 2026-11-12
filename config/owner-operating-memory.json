@@ -138,7 +138,7 @@
     {
       "number": 4,
       "item": "Rendered active animatic and retention/mobile review",
-      "state": "PENDING"
+      "state": "EXACT_REVIEW_PACKET_READY_RENDER_AND_HUMAN_MOBILE_REVIEW_PENDING"
     },
     {
       "number": 5,

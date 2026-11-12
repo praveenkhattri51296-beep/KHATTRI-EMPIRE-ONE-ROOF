@@ -20,7 +20,11 @@
     "toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json",
     "toonbaazi/production/episodes/tb-s01e01/source-compatibility.json",
     "toonbaazi/owner-creative-lock.json",
-    "toonbaazi/production/reality-check-board.json"
+    "toonbaazi/production/reality-check-board.json",
+    "toonbaazi/production/evaluation-system.json",
+    "toonbaazi/production/adversarial-review-protocol.json",
+    "toonbaazi/production/language-bible.json",
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-preflight-v1.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

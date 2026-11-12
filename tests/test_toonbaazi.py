@@ -154,6 +154,33 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertEqual(compatibility["locked_drive_foundation"]["runtime_seconds"],570)
         self.assertEqual(compatibility["current_derivative"]["runtime_seconds"],480)
 
+    def test_layered_scores_language_and_adversarial_review_are_fail_closed(self):
+        production=ROOT/"toonbaazi/production"
+        evaluation=json.loads((production/"evaluation-system.json").read_text())
+        protocol=json.loads((production/"adversarial-review-protocol.json").read_text())
+        language=json.loads((production/"language-bible.json").read_text())
+        cards=evaluation["separate_scorecards"]
+        self.assertTrue(all(sum(card.get("dimensions",{}).values())==100 for card in cards if "dimensions" in card))
+        self.assertEqual(len(protocol["passes"]),14)
+        self.assertEqual(len({row["id"] for row in protocol["passes"]}),14)
+        self.assertIn("protected-trait slur",language["hard_rejects"])
+        self.assertIn("owner-directed humiliation",language["hard_rejects"])
+        self.assertIn("celebrity/film dialogue imitation",language["hard_rejects"])
+        self.assertIn("not maximum quantity",language["intent"])
+
+    def test_version_b_preflight_is_hash_locked_scored_and_not_final(self):
+        base=ROOT/"toonbaazi/production/episodes/tb-s01e01/ultimate-battle"
+        preflight=json.loads((base/"version-b-preflight-v1.json").read_text())
+        comparison=json.loads((base/"comparison.json").read_text())
+        candidate=(base/preflight["candidate_file"]).read_bytes()
+        raw=sum(values["version_b"] for values in comparison["dimensions"].values())
+        self.assertEqual(preflight["candidate_sha256"],hashlib.sha256(candidate).hexdigest())
+        self.assertEqual(preflight["idea_treatment_score"]["raw_comparative_score"],raw)
+        self.assertEqual(preflight["idea_treatment_score"]["evidence_cap"],84)
+        self.assertEqual(preflight["idea_treatment_score"]["reported_score"],min(raw,84))
+        self.assertEqual(preflight["promotion"],"table_read_candidate_not_final_winner")
+        self.assertFalse(preflight["release_ready"])
+
     def test_ultimate_battle_uses_owner_script_and_keeps_final_winner_open(self):
         base = ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle"
         source = json.loads((base / "source-audit.json").read_text())

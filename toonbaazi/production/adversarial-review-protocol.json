@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "name": "Change-Triggered Multi-Pass Review",
+  "owner_intent": "Check every important layer extremely thoroughly without pretending that identical repeated runs create new evidence.",
+  "passes": [
+    {"id":"source_truth","owner":"showrunner","checks":["source IDs and hashes","instruction hierarchy","candidate identity"]},
+    {"id":"reference_distance","owner":"originality_guard","checks":["premise","dialogue","jokes","persona","voice/cadence","visual/staging","music/branding"]},
+    {"id":"khattri_dignity","owner":"character_director","checks":["humiliation","agency","competence","privacy","original aura","anti-favoritism"]},
+    {"id":"ensemble_strength","owner":"character_director","checks":["independent motives","capable opposition","payoff balance","relationship change"]},
+    {"id":"story_logic","owner":"story_architect","checks":["causality","plant/payoff","reversal","ending","continuity"]},
+    {"id":"comedy_target","owner":"dark_comedy_editor","checks":["target","cruelty","status turns","earned escalation"]},
+    {"id":"dialogue_and_profanity","owner":"comedy_room","checks":["character voice","purpose","intensity","frequency","no slur","no copied catchphrase","bleep option"]},
+    {"id":"indian_authenticity","owner":"indian_authenticity_editor","checks":["specificity","stereotype","accent","global readability"]},
+    {"id":"performance","owner":"voice_performance","checks":["acting","timing","consent","original voice","human listening"]},
+    {"id":"cinematic_animatic","owner":"cinematic_director","checks":["staging","clarity","motion","mobile text","production feasibility"]},
+    {"id":"retention_reality","owner":"retention_engineer","checks":["question ladder","dead zones","observed animatic notes","no fake prediction"]},
+    {"id":"rights_policy","owner":"policy_rights","checks":["assets","music/SFX","publicity","privacy","current platform policy","age suitability"]},
+    {"id":"red_team_attack","owner":"red_team","checks":["why it may fail","cliche","flattery","reference fixation","false confidence"]},
+    {"id":"final_evidence_reconciliation","owner":"final_editor","checks":["candidate hashes","receipts","dissent","unresolved risk","score caps","owner approval"]}
+  ],
+  "rerun_triggers": ["candidate hash changes","new source/reference adopted","dialogue changes","performance changes","visual or audio changes","rights evidence changes","platform policy becomes stale","review fails","owner requests full recheck"],
+  "reuse_rule": "Fresh passing deterministic evidence may be reused when its exact input hash is unchanged. Human and external evidence must remain candidate-specific and within its declared validity window.",
+  "stop_rule": "Any hard-gate failure stops promotion. The failing layer is revised before downstream production continues.",
+  "truth": "Fourteen independent passes are stronger than a huge number of identical checks. Check count is never a quality score."
+}

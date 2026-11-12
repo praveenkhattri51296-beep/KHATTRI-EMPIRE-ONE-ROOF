@@ -46,6 +46,8 @@
 - The live channel rename is still an external operation requiring verified channel control, reversible backup/read-back, handle availability and legal clearance; repository naming is not proof that deployment occurred.
 - `toonbaazi/owner-creative-lock.json` protects Khattri dignity, agency and original aura without compulsory victory or a weakened ensemble. Celebrity/film moments are abstract craft references only, never permission to copy likeness, persona, voice, cadence, dialogue, gestures, costumes, scenes, staging, music or fandom.
 - `toonbaazi/production/reality-check-board.json` defines an independent evidence-only 100-point final-readiness board. It currently remains unscored and fail-closed because final-candidate performance, originality, rights, render/lip-sync and owner-approval evidence does not exist.
+- Added separate 100-point reference, idea, Khattri-dignity, dialogue/language, script, performance, visual and packaging scorecards so averaging cannot hide a failed layer. A fourteen-pass change-triggered protocol replaces meaningless identical rechecks. Purposeful character-specific Hinglish profanity is allowed for impact, but slurs, owner humiliation, imitation and policy bypass are hard rejects.
+- EP01 Version B remains the on-paper table-read candidate: its existing comparative page score is 89 but is honestly capped/reported at 84 until independent originality, spoken-performance and animatic evidence exists. Its candidate file hash is locked; it is not the final winner or release-ready.
 
 ## Toonbaazi truth
 

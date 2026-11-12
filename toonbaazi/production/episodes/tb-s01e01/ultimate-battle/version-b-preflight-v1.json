@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "candidate": "version_b",
+  "candidate_file": "version-b-event-level.md",
+  "stage": "page_only_model_assisted_preflight",
+  "not_evidence_for": [
+    "performed humour",
+    "acting quality",
+    "audience retention",
+    "originality clearance",
+    "rights clearance",
+    "owner approval",
+    "final readiness"
+  ],
+  "idea_treatment_score": {
+    "raw_comparative_score": 89,
+    "evidence_cap": 84,
+    "reported_score": 84,
+    "source": "comparison.json dimension sum for version_b",
+    "status": "strong_with_open_evidence"
+  },
+  "page_findings": {
+    "strengths": [
+      "Immediate visual question and public countdown",
+      "Golu owns the emotional confession and climax",
+      "Rocky protects Khattri and later admits his own lie",
+      "Khattri solves the human pattern without a compulsory mastermind speech or smirk",
+      "Trio honesty breaks the system and completes the episode before the season tease",
+      "Monsoon, warm-gold restoration and face-down phones create a distinct cinematic motif"
+    ],
+    "khattri_dignity": "provisional_pass_requires_independent_review: the system falsely frames Khattri, but the script does not endorse contempt; he retains composure, agency, competence, friendship and emotional consequence.",
+    "original_aura": "provisional_pass_requires_performance_review: calm precision is character-specific on page, but acting must avoid celebrity cadence or mannerism.",
+    "language": "revision_opportunity: current draft is mostly clean. Selective character-specific L1/L2 or one tested L3 bleep may sharpen pressure beats, but profanity must not target Khattri dignity or become the episode identity.",
+    "production_risk": "High crowd, screen, rain, lighting, sound and phone-animation complexity; grayscale animatic and feasibility estimate required before final selection."
+  },
+  "mandatory_next_tests": [
+    "independent Khattri dignity and anti-flattery review",
+    "independent originality and reference-distance review",
+    "three language passes: clean, selective explicit and bleeped; compare in table read",
+    "timed full table read with performer consent",
+    "grayscale animatic with mobile screen-text test",
+    "crowd/rain/screen production feasibility estimate",
+    "current policy and age/context review",
+    "version-specific owner decision"
+  ],
+  "promotion": "table_read_candidate_not_final_winner",
+  "release_ready": false,
+  "candidate_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
+}

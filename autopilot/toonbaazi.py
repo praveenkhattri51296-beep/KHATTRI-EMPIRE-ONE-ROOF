@@ -219,6 +219,31 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
         errors.append("human localization review lock missing")
     return errors
 
+def validate_evaluation_system(evaluation: dict[str, Any], protocol: dict[str, Any], language: dict[str, Any], board: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    scorecards=evaluation.get("separate_scorecards",[])
+    required={"reference_intake_100","idea_treatment_100","khattri_dignity_and_aura_100","dialogue_comedy_language_100","script_100","performance_100","visual_animation_100","packaging_100","final_readiness_100"}
+    ids={row.get("id") for row in scorecards}
+    if not required.issubset(ids): errors.append("layered creative scorecards missing")
+    for row in scorecards:
+        dimensions=row.get("dimensions")
+        if dimensions is not None and sum(dimensions.values()) != 100:
+            errors.append(f"creative scorecard does not total 100: {row.get('id')}")
+    passes=protocol.get("passes",[])
+    if len(passes) != 14 or len({row.get("id") for row in passes}) != len(passes):
+        errors.append("adversarial review must contain fourteen unique passes")
+    if "identical checks" not in protocol.get("truth",""):
+        errors.append("adversarial review must reject confidence from identical reruns")
+    levels=language.get("levels",{})
+    if set(levels) != {"L0","L1","L2","L3","L4"}:
+        errors.append("language intensity levels are incomplete")
+    rejects=" ".join(language.get("hard_rejects",[])).lower()
+    for phrase in ("protected-trait slur","owner-directed humiliation","celebrity/film dialogue imitation"):
+        if phrase not in rejects: errors.append(f"language hard reject missing: {phrase}")
+    if board.get("evaluation_system") != "evaluation-system.json" or board.get("adversarial_review_protocol") != "adversarial-review-protocol.json" or board.get("language_bible") != "language-bible.json":
+        errors.append("Reality Check Board is not linked to layered evaluation contracts")
+    return errors
+
 def validate_completeness(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     rows = data.get("capabilities", [])
@@ -314,6 +339,18 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     result = comparison.get("room_result", {})
     if result.get("winner_on_paper") not in ("version_a", "version_b") or result.get("winner_final") is not None:
         errors.append("Ultimate battle must recommend on paper but keep final winner evidence-gated")
+    preflight=load(ultimate/"version-b-preflight-v1.json")
+    candidate=ultimate/preflight.get("candidate_file","")
+    candidate_hash=hashlib.sha256(candidate.read_bytes()).hexdigest() if candidate.is_file() else None
+    score=preflight.get("idea_treatment_score",{})
+    if preflight.get("candidate") != "version_b" or preflight.get("candidate_sha256") != candidate_hash:
+        errors.append("Version B preflight is stale or points to the wrong candidate")
+    if score.get("raw_comparative_score") != sum(values.get("version_b",0) for values in comparison.get("dimensions",{}).values()):
+        errors.append("Version B raw comparative score drifted")
+    if score.get("reported_score") != min(score.get("raw_comparative_score",0),score.get("evidence_cap",0)) or score.get("evidence_cap") != 84:
+        errors.append("Version B page-only evidence cap is invalid")
+    if preflight.get("promotion") != "table_read_candidate_not_final_winner" or preflight.get("release_ready") is not False:
+        errors.append("Version B page preflight falsely promotes final readiness")
     return errors
 
 def audit(root: Path) -> dict[str, Any]:
@@ -339,6 +376,9 @@ def audit(root: Path) -> dict[str, Any]:
     localization = load(root / "toonbaazi/production/localization-accessibility.json")
     owner_lock = load(root / "toonbaazi/owner-creative-lock.json")
     reality_board = load(root / "toonbaazi/production/reality-check-board.json")
+    evaluation = load(root / "toonbaazi/production/evaluation-system.json")
+    review_protocol = load(root / "toonbaazi/production/adversarial-review-protocol.json")
+    language_bible = load(root / "toonbaazi/production/language-bible.json")
     jobs = bank.get("jobs", [])
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
@@ -349,6 +389,7 @@ def audit(root: Path) -> dict[str, Any]:
         "continuity": validate_continuity(continuity, {j.get("episode") for j in jobs}),
         "pipeline": validate_pipeline(pipeline),
         "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization, owner_lock, reality_board),
+        "evaluation_system": validate_evaluation_system(evaluation, review_protocol, language_bible, reality_board),
         "ep01_battle": validate_battle(ep01_battle),
         "completeness": validate_completeness(completeness),
         "ep01_package": validate_episode_package(root, bank, manifest, ep01_battle, room),
@@ -366,6 +407,8 @@ def audit(root: Path) -> dict[str, Any]:
                         "voice": voice, "learning": learning, "policy": policy, "brand": brand, "room": room,
                         "ep01_battle": ep01_battle, "completeness": completeness, "audio": audio,
                         "localization": localization, "owner_lock": owner_lock,
-                        "reality_board": reality_board, "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
+                        "reality_board": reality_board, "evaluation": evaluation,
+                        "review_protocol": review_protocol, "language_bible": language_bible,
+                        "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
         ).hexdigest(),
     }

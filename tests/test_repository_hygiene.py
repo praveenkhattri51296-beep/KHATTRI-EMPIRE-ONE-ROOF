@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -83,6 +84,20 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertEqual(policy["laptop"]["roles"],"unclassified-until-owner-device-evidence")
         self.assertIn("finance",policy["laptop"]["protected_categories"])
         self.assertIn("restore-tested",policy["toonbaazi_retirement_gate"])
+
+    def test_automatic_hygiene_gate_is_safe_and_reports_retirement_block(self):
+        result=subprocess.run(
+            ["python3",str(ROOT/"scripts/hygiene_gate.py")],
+            cwd=ROOT,capture_output=True,text=True,check=False,
+        )
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((ROOT/"reports/hygiene-gate.json").read_text(encoding="utf-8"))
+        self.assertTrue(report["ok"])
+        self.assertFalse(report["boundaries"]["cloud_mutation"])
+        self.assertFalse(report["boundaries"]["laptop_mutation"])
+        self.assertFalse(report["boundaries"]["toonbaazi_source_retirement_authorized"])
+        self.assertFalse(report["evidence"]["toonbaazi_release_ready"])
+        self.assertFalse(report["evidence"]["toonbaazi_rights_ready"])
 
     def test_hygiene_policy_protects_finance_and_requires_inventory(self):
         policy=(ROOT/"docs/REPOSITORY-HYGIENE.md").read_text(encoding="utf-8")

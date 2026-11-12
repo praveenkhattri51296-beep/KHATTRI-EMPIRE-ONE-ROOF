@@ -22,6 +22,8 @@ jobs:
           python-version: "3.12"
       - name: Tests
         run: python -m unittest discover -s tests -v
+      - name: Fail-closed hygiene gate
+        run: python scripts/hygiene_gate.py
       - name: Safe agent cycle
         run: python main.py run
       - name: Status proof
@@ -31,6 +33,7 @@ jobs:
           name: control-plane-status-${{ github.run_id }}
           path: |
             reports/*.json
+            config/retention-policy.json
             state/rights-manifest.json
             state/content-drafts.json
           if-no-files-found: warn

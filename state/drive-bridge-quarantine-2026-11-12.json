@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "observed_at": "2026-11-12T18:08:00Z",
+  "scope": "Google Drive folder metadata and non-secret code review; secret contents were not opened or copied",
+  "folder": {
+    "id_persisted": false,
+    "name": "BRIDGE-LAPTOP",
+    "created_at": "2026-11-12T18:02:48.171Z",
+    "description": "Bridge <-> laptop connection files. Plain, no lock.",
+    "permissions": "owner-only at inspection",
+    "child_count": 17
+  },
+  "classification": "UNSAFE_RETIRED_BRIDGE_AND_SECRET_MATERIAL_RECURRENCE",
+  "findings": [
+    "bridge.js is byte-identical by MD5 to a previously trashed legacy bridge.js",
+    "autopilot.py explicitly runs retired Babloo and old channel pipelines and includes live upload paths",
+    "Run-Once.cmd invokes PowerShell with ExecutionPolicy Bypass",
+    "install.ps1 requests three OAuth grants and registers a one-minute repeating scheduled task",
+    "CONNECT.txt says no lock and claims the private key is absent, but a private-key file was later added to the same folder",
+    "the folder contains filenames indicating private keys, old credentials, old tokens and an encrypted vault",
+    "no public or non-owner permission was observed",
+    "secret/key/token file contents were deliberately not read"
+  ],
+  "inventory": [
+    {"name":"autopilot.py","md5":"778e8be3df85f80aaeed1b3fab6f2969","size":19869,"class":"retired_active_uploader_code"},
+    {"name":"bridge.js","md5":"c18ac844172e2647ed8d6813f358e573","size":16042,"class":"resurrected_legacy_bridge"},
+    {"name":"CONNECT.txt","md5":"df1d456b88150bcc5c9edf8407e90fc4","size":604,"class":"unsafe_install_guidance"},
+    {"name":"install.ps1","md5":"ab9e286ee238af4b9e4e862cf8b84f3b","size":2594,"class":"oauth_and_scheduled_task_installer"},
+    {"name":"dpapi.ps1","md5":"c6abf1a5de3c6ad41c10936f476a20cd","size":753,"class":"local_token_encryption_helper"},
+    {"name":"Run-Once.cmd","md5":"80ab2ee993dc681c2818b361475fe551","size":262,"class":"execution_policy_bypass_launcher"},
+    {"name":"public-key.pem","md5":"eb111e5f836d80e220180a0b4061fa06","size":113,"class":"public_key"},
+    {"name":"bridge-private-key.pem","hash_persisted":false,"size":119,"class":"secret_unread"},
+    {"name":"old-bridge.key.txt","hash_persisted":false,"size":65,"class":"secret_unread"},
+    {"name":"old-credentials.json.txt","hash_persisted":false,"size":93,"class":"credential_material_unread"},
+    {"name":"old-tokens-full.json.txt","hash_persisted":false,"size":108,"class":"token_material_unread"},
+    {"name":"old-tokens-main.json.txt","hash_persisted":false,"size":83,"class":"token_material_unread"},
+    {"name":"KEY-INVENTORY.md","hash_persisted":false,"size":5014,"class":"sensitive_inventory_unread"},
+    {"name":"vault.enc","hash_persisted":false,"size":376,"class":"encrypted_secret_container_unread"},
+    {"name":"gen.js","md5":"490bea2a34cab5a8b51be782fec560be","size":766,"class":"key_generation_code_unread"},
+    {"name":"sign.js","md5":"a90dbad6af560f398de72ca96e8f7492","size":3709,"class":"signing_code_unread"},
+    {"name":"verify.js","md5":"b58f8b1c69b5818bb1508c73ccb26dba","size":2721,"class":"verification_code_unread"}
+  ],
+  "decision": "RECOVERABLE_TRASH_WHOLE_FOLDER",
+  "rollback": "Find the exact trashed folder by name and creation timestamp, then use Google Drive untrash only if a later evidence-backed review proves a lawful need; never execute or install these files.",
+  "credential_truth": "Trash does not revoke a real credential. Any credential ever activated outside this folder would require provider-side revocation; activation was not established by this inspection.",
+  "excluded": [
+    "Money Trading Bot — Master Status was not opened, moved or modified because finance/trading is protected",
+    "YouTube_Agent_Skill_Setup_Guide.pdf could not be modified and was not touched",
+    "already-trashed historical bridge/agent files were not permanently purged"
+  ]
+}

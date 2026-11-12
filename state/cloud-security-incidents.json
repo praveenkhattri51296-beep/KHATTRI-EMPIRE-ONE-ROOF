@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "incidents": [
+    {
+      "id": "drive-bridge-laptop-2026-11-12",
+      "observed_at": "2026-11-12T18:08:00Z",
+      "source": "live Google Drive metadata and non-secret code inspection",
+      "classification": "unsafe retired bridge and secret-material recurrence",
+      "scope": "BRIDGE-LAPTOP folder with seventeen children",
+      "findings": [
+        "owner-only permissions at inspection",
+        "legacy bridge code matched a previously trashed bridge hash",
+        "retired Babloo/old-channel autopilot contained upload paths",
+        "launcher used PowerShell ExecutionPolicy Bypass",
+        "installer requested multiple OAuth grants and a repeating scheduled task",
+        "private-key, old-credential and old-token filenames were present",
+        "secret contents were not opened, copied or persisted"
+      ],
+      "containment": {
+        "state": "RECOVERABLE_TRASH_VERIFIED",
+        "folder_active_search_count_after": 0,
+        "recent_active_files_after": 0,
+        "permanent_deletion": false,
+        "finance_or_trading_touched": false
+      },
+      "credential_activation": "UNVERIFIED",
+      "laptop_installation": "UNVERIFIED_NOT_ATTEMPTED_BY_THIS_AGENT",
+      "required_if_ever_executed": "Revoke the corresponding Google OAuth grants/tokens and remove the scheduled task using owner-visible provider/Windows controls; do not expose credentials in chat.",
+      "rollback": "Recoverable Drive untrash exists, but restoration is prohibited without evidence-backed security review.",
+      "evidence": "state/drive-bridge-quarantine-2026-11-12.json"
+    }
+  ]
+}

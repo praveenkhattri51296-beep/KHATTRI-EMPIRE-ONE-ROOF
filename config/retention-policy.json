@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "mode": "fail-closed",
   "cloud": {
     "current_packages": [
@@ -34,22 +34,47 @@
       "automation-recovery-patch",
       "archived_toonbazi_agent_guidance",
       "youtube_agent_skill_setup_guide",
-      "personal-encrypted-vault-v1"
+      "personal-encrypted-vault-v1",
+      "bridge-laptop",
+      "bridge-private-key.pem",
+      "old-bridge.key.txt",
+      "old-credentials.json.txt",
+      "old-tokens-full.json.txt",
+      "old-tokens-main.json.txt"
     ],
     "deletion": "recoverable-trash-only",
-    "permanent_purge": false
+    "permanent_purge": false,
+    "security_quarantine_rule": "Exact retired bridge/key/token recurrences require owner-only permission audit, metadata-only inventory, no secret reads, and recoverable trash; never execute, install, permanently purge, or use relocation as a policy bypass."
   },
   "repository": {
-    "active_channels": ["toonbaazi"],
-    "unfortunately_human_retained": ["approved-branding", "read-only-verifier-v9"],
+    "active_channels": [
+      "toonbaazi"
+    ],
+    "unfortunately_human_retained": [
+      "approved-branding",
+      "read-only-verifier-v9"
+    ],
     "external_publish": false
   },
   "laptop": {
-    "roots": ["C", "D", "E", "F", "G"],
+    "roots": [
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ],
     "inventory": "read-only-top-level",
     "roles": "unclassified-until-owner-device-evidence",
     "automatic_move_or_delete": false,
-    "protected_categories": ["finance", "trading", "personal", "vault", "credentials", "backups"]
+    "protected_categories": [
+      "finance",
+      "trading",
+      "personal",
+      "vault",
+      "credentials",
+      "backups"
+    ]
   },
   "toonbaazi_retirement_gate": [
     "finished-render",

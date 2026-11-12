@@ -50,6 +50,8 @@ def main() -> int:
     pipeline=load(ROOT/"config/pipeline-registry.json")
     engineering=load(ROOT/"config/autonomy-engineering.json")
     reality_board=load(ROOT/"toonbaazi/production/reality-check-board.json")
+    cloud_incidents=load(ROOT/"state/cloud-security-incidents.json")
+    bridge_incident=next((row for row in cloud_incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -130,6 +132,8 @@ def main() -> int:
         blockers.append("CH2 needs final render, rights, lip-sync/QC and owner approval")
     if not restore_ready:
         blockers.append("real owner-data restore proof is unavailable")
+    if bridge_incident.get("credential_activation") == "UNVERIFIED":
+        blockers.append("unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified")
     blockers.extend(doctor.get("failures", []))
 
     report = {
@@ -186,6 +190,12 @@ def main() -> int:
             "autonomy_controls_adopted":sorted(engineering.get("adopted",{})),
             "autonomy_controls_deferred":sorted(engineering.get("deferred_until_measured_need",{})),
             "auto_improvement_boundary": "report, test and block drift; no self-modification or auto-merge",
+            "cloud_security_incident": {
+                "classification":bridge_incident.get("classification"),
+                "containment":bridge_incident.get("containment",{}).get("state"),
+                "credential_activation":bridge_incident.get("credential_activation"),
+                "permanent_deletion":bridge_incident.get("containment",{}).get("permanent_deletion"),
+            },
         },
         "blockers": blockers,
         "privacy": {

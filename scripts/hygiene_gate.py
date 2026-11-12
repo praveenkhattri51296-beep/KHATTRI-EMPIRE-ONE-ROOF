@@ -102,6 +102,30 @@ def main() -> int:
     if not bridge_incident_safe:
         failures.append("unsafe Drive bridge incident is missing or containment evidence drifted")
 
+    drive_time=load("state/drive-time-verification.json")
+    bridge_window=drive_time.get("bridge_laptop_window",{})
+    drive_time_safe=(
+        bridge_window.get("classification")=="same-current-session-window"
+        and bridge_window.get("all_observed_items_trashed_at_follow_up") is True
+        and bridge_window.get("active_items_created_after_2026_11_12_18_00_count")==0
+    )
+    evidence["drive_incident_time_verified"] = drive_time_safe
+    if not drive_time_safe:
+        failures.append("Drive bridge timestamp verification is missing or drifted")
+
+    disposition=load("state/legacy-data-disposition.json")
+    legacy_truth_safe=(
+        disposition.get("all_old_agent_data_permanently_deleted") is False
+        and disposition.get("repository",{}).get("active_retired_agent_hits")==0
+        and disposition.get("google_drive",{}).get("unsafe_bridge_active_count")==0
+        and disposition.get("google_drive",{}).get("protected_toonbaazi_backups_remain") is True
+        and disposition.get("google_drive",{}).get("permanent_purge_authorized") is False
+        and disposition.get("finance_trading")=="not touched"
+    )
+    evidence["legacy_data_disposition_honest"] = legacy_truth_safe
+    if not legacy_truth_safe:
+        failures.append("legacy data disposition is missing, destructive or dishonest")
+
     continuity = load("config/continuity-contract.json")
     continuity_boundaries=continuity.get("boundaries",{})
     continuity_files=continuity.get("authoritative_files",[])

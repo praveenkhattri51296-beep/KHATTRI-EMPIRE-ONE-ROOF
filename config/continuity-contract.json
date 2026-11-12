@@ -33,7 +33,9 @@
     "state/cloud-security-incidents.json",
     "state/drive-bridge-quarantine-2026-11-12.json",
     "toonbaazi/production/reference-discovery-policy.json",
-    "toonbaazi/production/executive-orchestration-charter.json"
+    "toonbaazi/production/executive-orchestration-charter.json",
+    "state/drive-time-verification.json",
+    "state/legacy-data-disposition.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

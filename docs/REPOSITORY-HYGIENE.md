@@ -7,8 +7,8 @@ The machine-readable enforcement contract is `config/retention-policy.json`. It 
 - Human-readable source, tests, policy, manifests and approved media required by the active systems.
 - Latest generated deliverables only:
   - `UnfortunatelyHuman-ReadOnly-Verifier-v9.zip`
-  - `Owner-Secure-Control-Center-v1.8.zip`
-  - `Owner-Guardian-v3.zip`
+  - `Owner-Secure-Control-Center-v1.9.zip`
+  - `Owner-Guardian-v4.zip`
   - `Owner-Secure-Vault-v2.zip`
   - approved Unfortunately Human branding pack
 - Toonbaazi source/canon/development assets until a complete rights-cleared render and replacement are independently verified.

@@ -5,7 +5,7 @@
 - Creator Control Plane with local-first, fail-closed agents and tamper-evident memory.
 - Toonbaazi canon, episode development, production bibles and immutable source manifest.
 - Unfortunately Human approved local branding and PowerShell-only read-only Verifier V9.
-- Owner Secure Vault V2, Guardian V3 and Control Center V1.8.
+- Owner Secure Vault V2, Guardian V4 and Control Center V1.9. Guardian V4 adds integrity-checked, local-only storage decision planning: protected/system/reparse/unclassified entries are held, retired-name matches remain review candidates, and no drive role or mutation is authorized without hashes, backup and restore evidence.
 - Production release gates remain off. External publishing and destructive runtime actions are fail-closed.
 
 ## Fine-grained cleanup completed

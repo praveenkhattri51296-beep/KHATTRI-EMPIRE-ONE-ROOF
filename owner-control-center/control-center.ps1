@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.Drawing
 $root=$PSScriptRoot
 $uhZip=Join-Path $root 'UnfortunatelyHuman-ReadOnly-Verifier-v9.zip'
 $vaultZip=Join-Path $root 'Owner-Secure-Vault-v2.zip'
-$guardianZip=Join-Path $root 'Owner-Guardian-v3.zip'
+$guardianZip=Join-Path $root 'Owner-Guardian-v4.zip'
 
 function New-SecureRunRoot {
   $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
@@ -15,7 +15,7 @@ function New-SecureRunRoot {
   $parents=@($env:LOCALAPPDATA,$env:TEMP) | Where-Object { $_ } | Select-Object -Unique
   $errors=@()
   foreach ($parent in $parents) {
-    $candidate=Join-Path $parent ('OwnerSecureControlCenterV18-'+$attempt)
+    $candidate=Join-Path $parent ('OwnerSecureControlCenterV19-'+$attempt)
     try {
       New-Item -ItemType Directory -Path $candidate -ErrorAction Stop|Out-Null
       & icacls.exe $candidate '/inheritance:r' '/grant:r' $grant '/Q'|Out-Null
@@ -33,7 +33,7 @@ function New-SecureRunRoot {
 }
 
 function Prepare-Packages {
-  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip) -or -not (Test-Path -LiteralPath $guardianZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center V1.8 ZIP.' }
+  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip) -or -not (Test-Path -LiteralPath $guardianZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center V1.9 ZIP.' }
   $runRoot=$null
   try {
     # Every invocation uses a new path. A stale or endpoint-protection-locked
@@ -46,7 +46,7 @@ function Prepare-Packages {
     Expand-Archive -LiteralPath $guardianZip -DestinationPath $packageRoot -ErrorAction Stop
     $uh=Join-Path $packageRoot 'UnfortunatelyHuman-ReadOnly-Verifier-v9'
     $vault=Join-Path $packageRoot 'Owner-Secure-Vault-v2'
-    $guardian=Join-Path $packageRoot 'Owner-Guardian-v3'
+    $guardian=Join-Path $packageRoot 'Owner-Guardian-v4'
     if (-not (Test-Path -LiteralPath (Join-Path $uh 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $vault 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $guardian 'START-HERE.cmd'))) { throw 'Embedded package validation failed after extraction.' }
     return [PSCustomObject]@{Root=$runRoot;UH=$uh;Vault=$vault;Guardian=$guardian}
   } catch {
@@ -78,7 +78,7 @@ function Task-State([string]$Name) {
 }
 
 $form=New-Object Windows.Forms.Form
-$form.Text='Owner Secure Control Center V1.8'
+$form.Text='Owner Secure Control Center V1.9'
 $form.Size=New-Object Drawing.Size(820,610)
 $form.StartPosition='CenterScreen'
 $form.FormBorderStyle='FixedDialog'
@@ -95,7 +95,7 @@ $truth.Text=@"
 CURRENT HONEST BOUNDARY
 
 1. Unfortunately Human V9 proves exact @unfortunatelyhuman_ + UC identity with youtube.readonly. It cannot edit, upload or apply branding.
-2. Owner Guardian V3 monitors Defender, Firewall, SmartScreen, UAC, update age, disk health, vault freshness and task health every six hours.
+2. Owner Guardian V4 monitors Defender, Firewall, SmartScreen, UAC, update age, disk health, vault freshness and task health every six hours.
 3. Guardian cleans only its own old reports and stale Control Center staging. It never auto-deletes personal files, Downloads, browser data, Recycle Bin or vault snapshots.
 4. Owner Secure Vault V2 remains isolated and unchanged. Optional weekly snapshots use Windows DPAPI and a limited scheduled task.
 5. Google-required consent cannot be bypassed. Branding writes and Toonbaazi channel identity remain unproven and fail-closed.
@@ -103,7 +103,7 @@ CURRENT HONEST BOUNDARY
 $form.Controls.Add($truth)
 
 $status=New-Object Windows.Forms.Label; $status.Location=New-Object Drawing.Point(30,342); $status.Size=New-Object Drawing.Size(740,60); $status.ForeColor=[Drawing.Color]::LightSkyBlue; $form.Controls.Add($status)
-function Refresh-Status { $status.Text='YouTube verifier task: '+(Task-State 'UnfortunatelyHumanReadOnlyVerifierV9')+"`r`nOwner Guardian task: "+(Task-State 'OwnerSecurityGuardianV3')+"`r`nPersonal Vault weekly task: "+(Task-State 'OwnerSecureVaultV2Backup') }
+function Refresh-Status { $status.Text='YouTube verifier task: '+(Task-State 'UnfortunatelyHumanReadOnlyVerifierV9')+"`r`nOwner Guardian task: "+(Task-State 'OwnerSecurityGuardianV4')+"`r`nPersonal Vault weekly task: "+(Task-State 'OwnerSecureVaultV2Backup') }
 Refresh-Status
 
 $runAll=New-Object Windows.Forms.Button; $runAll.Text='INSTALL V9 + SECURITY GUARDIAN'; $runAll.Location=New-Object Drawing.Point(30,418); $runAll.Size=New-Object Drawing.Size(350,48); $runAll.BackColor=[Drawing.Color]::FromArgb(35,125,95); $runAll.ForeColor=[Drawing.Color]::White; $runAll.Font=New-Object Drawing.Font('Segoe UI',10,[Drawing.FontStyle]::Bold); $form.Controls.Add($runAll)

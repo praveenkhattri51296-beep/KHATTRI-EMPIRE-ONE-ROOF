@@ -10,7 +10,7 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0control-ce
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
   echo.
-  echo Owner Secure Control Center V1.8 stopped with code %RC%.
+  echo Owner Secure Control Center V1.9 stopped with code %RC%.
   echo Nothing was silently marked complete.
   pause
 )

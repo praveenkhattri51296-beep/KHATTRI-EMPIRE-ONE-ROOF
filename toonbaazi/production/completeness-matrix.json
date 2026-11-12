@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -217,6 +217,21 @@
       "id": "reality_board_governance_audit",
       "state": "implemented",
       "evidence": "reality-board-structure-audit.json scores defined governance controls 100/100 without claiming creative quality"
+    },
+    {
+      "id": "craft_problem_reference_discovery",
+      "state": "implemented",
+      "evidence": "reference-discovery-policy.json searches by fourteen craft domains instead of requiring the owner to list every actor; all external research starts pending"
+    },
+    {
+      "id": "executive_orchestration_without_self_approval",
+      "state": "implemented",
+      "evidence": "executive-orchestration-charter.json coordinates work while keeping originality, policy, rights, dignity, evidence and owner gates independent"
+    },
+    {
+      "id": "pushpa_reference_abstraction",
+      "state": "implemented",
+      "evidence": "reference-lessons.json + reference-intake-ledger.json retain rooted defiance/physical storytelling only under a 60 evidence cap and reject persona/catchphrase imitation"
     }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."

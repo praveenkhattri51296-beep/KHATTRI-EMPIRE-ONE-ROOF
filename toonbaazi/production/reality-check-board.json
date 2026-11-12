@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Reality Check Board",
   "status": "active_contract_waiting_candidate_evidence",
   "purpose": "Research broadly, challenge preferred ideas, protect owner direction and prevent a plan, reference resemblance or confident score from being mislabeled as finished quality.",
@@ -146,5 +146,7 @@
   "language_bible": "language-bible.json",
   "team_accountability": "team-accountability-system.json",
   "reference_intake_ledger": "reference-intake-ledger.json",
-  "governance_audit": "reality-board-structure-audit.json"
+  "governance_audit": "reality-board-structure-audit.json",
+  "reference_discovery": "reference-discovery-policy.json",
+  "executive_orchestration": "executive-orchestration-charter.json"
 }

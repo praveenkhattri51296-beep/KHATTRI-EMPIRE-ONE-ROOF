@@ -222,6 +222,35 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn("CONTROL_PLANE_STOP",workflow)
         self.assertIn("Kill switch preflight",workflow)
 
+    def test_previous_agent_material_is_classified_without_becoming_authority(self):
+        classification=json.loads((ROOT/"state/legacy-agent-material-classification.json").read_text(encoding="utf-8"))
+        self.assertEqual(classification["repository"]["unknown_agents"],0)
+        self.assertEqual(classification["repository"]["retired_family_hits"],0)
+        self.assertEqual(classification["google_drive"]["active_agent_or_handoff_matches_reviewed"],8)
+        self.assertEqual(classification["dropbox"]["active_agent_name_matches_reviewed"],1)
+        items=classification["google_drive"]["items"]+classification["dropbox"]["items"]
+        self.assertTrue(all(item["active_authority"] is False for item in items))
+        self.assertEqual(sum(item["count"] for item in items if item["classification"].startswith("ACTIVE_JUNK")),8)
+        self.assertFalse(classification["mutation_performed"])
+        self.assertFalse(classification["permanent_deletion_authorized"])
+        self.assertFalse(classification["finance_or_trading_touched"])
+
+    def test_security_control_center_is_privacy_minimal_read_only_and_complete(self):
+        center=json.loads((ROOT/"state/security-control-center.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(center["services"]),{"laptop","google_drive","dropbox"})
+        self.assertEqual(center["services"]["laptop"]["status"],"BLOCKED_BY_WINDOWS_POLICY")
+        self.assertFalse(center["services"]["laptop"]["remote_control_available"])
+        self.assertEqual(center["services"]["google_drive"]["credential_validation"],"PASS")
+        self.assertEqual(center["services"]["google_drive"]["active_bridge_laptop_matches"],0)
+        self.assertEqual(center["services"]["dropbox"]["credential_validation"],"PASS")
+        self.assertTrue(center["services"]["dropbox"]["toonbaazi_backup_found"])
+        self.assertEqual(center["services"]["dropbox"]["toonbaazi_backup_active_shared_links"],0)
+        self.assertEqual(center["legacy_agent_material"]["current_authority_files"],0)
+        self.assertEqual(center["legacy_agent_material"]["active_junk_items"],8)
+        self.assertTrue(all(value is False for value in center["boundaries"].values()))
+        self.assertNotIn("token",json.dumps(center).lower())
+        self.assertNotIn("email",json.dumps(center).lower())
+
     def test_laptop_safe_stop_evidence_prevents_unsafe_retries(self):
         evidence=json.loads((ROOT/"state/laptop-installation-status.json").read_text(encoding="utf-8"))
         self.assertEqual(evidence["overall"],"BLOCKED_BY_WINDOWS_POLICY")

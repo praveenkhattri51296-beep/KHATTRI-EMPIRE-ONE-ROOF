@@ -32,6 +32,42 @@ class Dashboard:
             "truth": "Read-only status only. This dashboard cannot control or install software on the owner's laptop.",
         }
 
+    def security_control_center(self) -> dict:
+        try:
+            center=json.loads((self.root/"state/security-control-center.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            center={}
+        services=center.get("services",{})
+        boundaries=center.get("boundaries",{})
+        contract_valid=(
+            center.get("version")==1
+            and set(services)=={"laptop","google_drive","dropbox"}
+            and bool(boundaries)
+            and all(value is False for value in boundaries.values())
+        )
+        google=services.get("google_drive",{})
+        dropbox=services.get("dropbox",{})
+        cloud_safe=(
+            google.get("credential_validation")=="PASS"
+            and google.get("active_bridge_laptop_matches")==0
+            and google.get("mutation_performed_in_refresh") is False
+            and dropbox.get("credential_validation")=="PASS"
+            and dropbox.get("toonbaazi_backup_found") is True
+            and dropbox.get("toonbaazi_backup_active_shared_links")==0
+            and dropbox.get("mutation_performed_in_refresh") is False
+        )
+        return {
+            "status":"ATTENTION" if contract_valid and cloud_safe else "BLOCKED",
+            "verified_at":center.get("verified_at"),
+            "services":services if contract_valid else {},
+            "legacy_agent_material":center.get("legacy_agent_material",{}) if contract_valid else {},
+            "contract_valid":contract_valid,
+            "cloud_evidence_safe":cloud_safe if contract_valid else False,
+            "read_only":True,
+            "live_connector_refresh_available_in_dashboard":False,
+            "truth":center.get("truth") if contract_valid else "Security control-center evidence is missing or unsafe.",
+        }
+
     def owner_approval_inbox(self) -> dict:
         def read(relative: str) -> dict:
             try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
@@ -123,6 +159,7 @@ class Dashboard:
                         try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
                         except (OSError, ValueError): data[key] = None
                     data["local_security"] = app.local_security_status()
+                    data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     try:
                         data["toonbaazi"] = toonbaazi_audit(app.root)

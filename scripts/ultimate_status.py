@@ -56,6 +56,7 @@ def main() -> int:
     bridge_incident=next((row for row in cloud_incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
     drive_time=load(ROOT/"state/drive-time-verification.json")
     legacy_disposition=load(ROOT/"state/legacy-data-disposition.json")
+    security_center=load(ROOT/"state/security-control-center.json")
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -216,6 +217,17 @@ def main() -> int:
                 "permanent_deletion":bridge_incident.get("containment",{}).get("permanent_deletion"),
                 "folder_created_utc":drive_time.get("bridge_laptop_window",{}).get("folder_created_utc"),
                 "time_classification":drive_time.get("bridge_laptop_window",{}).get("classification"),
+            },
+            "security_control_center": {
+                "verified_at":security_center.get("verified_at"),
+                "services":sorted(security_center.get("services",{})),
+                "google_drive_active_bridge_matches":security_center.get("services",{}).get("google_drive",{}).get("active_bridge_laptop_matches"),
+                "dropbox_toonbaazi_backup_found":security_center.get("services",{}).get("dropbox",{}).get("toonbaazi_backup_found"),
+                "dropbox_active_backup_shared_links":security_center.get("services",{}).get("dropbox",{}).get("toonbaazi_backup_active_shared_links"),
+                "legacy_agent_current_authority_files":security_center.get("legacy_agent_material",{}).get("current_authority_files"),
+                "legacy_agent_active_junk_items":security_center.get("legacy_agent_material",{}).get("active_junk_items"),
+                "dashboard_cloud_mutation":False,
+                "dashboard_laptop_control":False,
             },
             "legacy_data_disposition": {
                 "all_old_agent_data_permanently_deleted":legacy_disposition.get("all_old_agent_data_permanently_deleted"),

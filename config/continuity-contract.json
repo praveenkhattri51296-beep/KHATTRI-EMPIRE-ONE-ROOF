@@ -29,7 +29,9 @@
     "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/season-bridge-v1.json",
     "toonbaazi/production/team-accountability-system.json",
     "toonbaazi/production/reference-intake-ledger.json",
-    "toonbaazi/production/reality-board-structure-audit.json"
+    "toonbaazi/production/reality-board-structure-audit.json",
+    "state/cloud-security-incidents.json",
+    "state/drive-bridge-quarantine-2026-11-12.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

@@ -86,6 +86,22 @@ def main() -> int:
     if not policy_safe:
         failures.append("retention policy weakened")
 
+    incidents=load("state/cloud-security-incidents.json")
+    bridge_incident=next((row for row in incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
+    containment=bridge_incident.get("containment",{})
+    bridge_incident_safe=(
+        bridge_incident.get("classification")=="unsafe retired bridge and secret-material recurrence"
+        and containment.get("state")=="RECOVERABLE_TRASH_VERIFIED"
+        and containment.get("folder_active_search_count_after")==0
+        and containment.get("recent_active_files_after")==0
+        and containment.get("permanent_deletion") is False
+        and containment.get("finance_or_trading_touched") is False
+        and bridge_incident.get("credential_activation")=="UNVERIFIED"
+    )
+    evidence["drive_bridge_containment_verified"] = bridge_incident_safe
+    if not bridge_incident_safe:
+        failures.append("unsafe Drive bridge incident is missing or containment evidence drifted")
+
     continuity = load("config/continuity-contract.json")
     continuity_boundaries=continuity.get("boundaries",{})
     continuity_files=continuity.get("authoritative_files",[])

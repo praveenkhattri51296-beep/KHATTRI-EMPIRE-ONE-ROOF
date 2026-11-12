@@ -99,6 +99,24 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn("youtube_agent_skill_setup_guide",policy["cloud"]["retired_name_patterns"])
         self.assertIn("restore-tested",policy["toonbaazi_retirement_gate"])
 
+    def test_drive_bridge_incident_is_contained_without_secret_or_permanent_delete(self):
+        incidents=json.loads((ROOT/"state/cloud-security-incidents.json").read_text(encoding="utf-8"))
+        incident=next(row for row in incidents["incidents"] if row["id"]=="drive-bridge-laptop-2026-11-12")
+        containment=incident["containment"]
+        self.assertEqual(incident["classification"],"unsafe retired bridge and secret-material recurrence")
+        self.assertEqual(containment["state"],"RECOVERABLE_TRASH_VERIFIED")
+        self.assertEqual(containment["folder_active_search_count_after"],0)
+        self.assertEqual(containment["recent_active_files_after"],0)
+        self.assertFalse(containment["permanent_deletion"])
+        self.assertFalse(containment["finance_or_trading_touched"])
+        self.assertEqual(incident["credential_activation"],"UNVERIFIED")
+        evidence=json.loads((ROOT/incident["evidence"]).read_text(encoding="utf-8"))
+        self.assertEqual(evidence["decision"],"RECOVERABLE_TRASH_WHOLE_FOLDER")
+        self.assertTrue(all("id" not in row for row in evidence["inventory"]))
+        sensitive=[row for row in evidence["inventory"] if row["class"] in {"secret_unread","credential_material_unread","token_material_unread","sensitive_inventory_unread","encrypted_secret_container_unread"}]
+        self.assertTrue(sensitive)
+        self.assertTrue(all(row.get("hash_persisted") is False for row in sensitive))
+
     def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):
         contract=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["version"],1)

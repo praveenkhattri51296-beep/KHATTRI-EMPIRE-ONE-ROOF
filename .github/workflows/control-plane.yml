@@ -36,7 +36,11 @@ jobs:
         run: python scripts/production_gate.py
       - name: EP01 evidence readiness gate
         run: python scripts/evidence_readiness.py
-      - name: EP01 animatic review build and preflight
+      - name: EP01 active V2 reconciliation build and preflight
+        run: |
+          python scripts/build_ep01_v2_package.py
+          python scripts/ep01_v2_preflight.py
+      - name: EP01 preserved V1 animatic review build and preflight
         run: |
           python scripts/build_dialogue_timing.py
           python scripts/build_scratch_subtitles.py

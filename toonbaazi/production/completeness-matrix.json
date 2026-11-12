@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -8,6 +8,11 @@
     "blocked"
   ],
   "capabilities": [
+    {
+      "id": "ep01_latest_creative_lane_reconciled",
+      "state": "implemented",
+      "evidence": "episode-canon-v2.json selects the later event-level mix as active production-reconciliation source; script-v1 and both ultimate-battle versions remain preserved; deterministic V2 board, 42-shot plan, 46 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
+    },
     {
       "id": "owner_named_canon_separated_from_legacy_hybrid",
       "state": "implemented",
@@ -206,7 +211,7 @@
     {
       "id": "character_specific_profanity_and_language",
       "state": "specified",
-      "evidence": "language-bible.json allows purposeful Hinglish intensity while blocking slurs, owner humiliation, imitation and policy bypass"
+      "evidence": "language-bible.json plus V2 clean/selective/bleep comparison for three character-specific pressure beats; selective page choices exist but table-read and owner language approval remain pending"
     },
     {
       "id": "ep01_version_b_page_preflight",

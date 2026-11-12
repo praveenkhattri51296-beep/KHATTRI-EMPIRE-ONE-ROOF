@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "selective_page_pass_requires_table_read_and_owner_review",
+  "source_script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
+  "source_sha256": "89c74bd7593d754610a3a03551cce2e6c0fd8ab22b473130e65c6e94dd34c74b",
+  "comparisons": [
+    {
+      "scene": "S08",
+      "speaker": "ROCKY",
+      "clean": "Ye drama band kar. Villain chahiye toh mujhe banao.",
+      "selective": "Ye bakchodi band kar. Villain chahiye toh mujhe banao.",
+      "bleeped": "Ye bak— band kar. Villain chahiye toh mujhe banao.",
+      "selected_on_page": "selective",
+      "function": "protective pressure burst"
+    },
+    {
+      "scene": "S10",
+      "speaker": "KHATTRI",
+      "clean": "Phone todne ki zarurat nahi. Iski bekaar script todni hai.",
+      "selective": "Phone todne ki zarurat nahi. Iski bakwaas script todni hai.",
+      "bleeped": "Phone todne ki zarurat nahi. Iski b— script todni hai.",
+      "selected_on_page": "selective",
+      "function": "rare precise low-volume rejection"
+    },
+    {
+      "scene": "S11",
+      "speaker": "GOLU",
+      "clean": "Sach bhi tere liye content hai? Band ho ja.",
+      "selective": "Sach bhi tere liye content hai? Bhaad mein ja.",
+      "bleeped": "Sach bhi tere liye content hai? Bhaa— mein ja.",
+      "selected_on_page": "selective",
+      "function": "emotion-first refusal of exploitation"
+    }
+  ],
+  "hard_rejects": [
+    "protected-trait slur",
+    "owner humiliation",
+    "real-person harassment",
+    "copied catchphrase or cadence",
+    "profanity as episode identity",
+    "quantity quota"
+  ],
+  "boundaries": {
+    "claims_table_read_winner": false,
+    "claims_owner_language_approval": false,
+    "claims_platform_safety": false
+  },
+  "truth": "Selective lines are page choices only; clean/selective/bleep comparison remains mandatory in table read."
+}

@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/"scripts/evidence_readiness.py"
-PLAN=ROOT/"toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json"
+PLAN=ROOT/"toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v2.json"
 
 
 class EvidenceReadinessTests(unittest.TestCase):
@@ -21,6 +21,9 @@ class EvidenceReadinessTests(unittest.TestCase):
         self.assertTrue(report["cue_manifest_match"])
         self.assertTrue(report["scene_board_match"])
         self.assertTrue(report["animatic_blueprint_match"])
+        self.assertTrue(report["language_pass_match"])
+        self.assertEqual((report["runtime_seconds"],report["scene_count"],report["shot_count"],report["cue_count"],report["asset_count"]),(510,14,42,46,63))
+        self.assertTrue(report["prior_versions_preserved"])
         self.assertTrue(report["receipt_contract_match"])
         self.assertTrue(report["boundaries_safe"])
 
@@ -33,7 +36,7 @@ class EvidenceReadinessTests(unittest.TestCase):
         self.assertTrue(all(row["cannot_be_self_attested"] for row in readiness.values()))
         self.assertFalse(readiness["owner-approval.json"]["owner_actionable_now"])
         self.assertTrue(all(value is False for value in plan["boundaries"].values()))
-        self.assertEqual(plan["sources"]["dialogue_cues"]["speaker_counts"],{"KHATTRI":19,"GOLU":18,"ROCKY":16})
+        self.assertEqual(plan["sources"]["dialogue_cues"]["speaker_counts"],{"KHATTRI":15,"GOLU":16,"ROCKY":14,"PROFESSOR":1})
 
     def test_gate_is_scheduled(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")

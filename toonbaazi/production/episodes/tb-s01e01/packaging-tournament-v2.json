@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "page_tournament_not_owner_approved_or_audience_tested",
+  "evidence_cap": 80,
+  "titles": [
+    {
+      "id": "T1",
+      "text": "Pyaar, Wi-Fi aur Dhokha"
+    },
+    {
+      "id": "T2",
+      "text": "Har Phone Par Golu"
+    },
+    {
+      "id": "T3",
+      "text": "Secret Choose Karo"
+    },
+    {
+      "id": "T4",
+      "text": "Café Ne Sabko Expose Kar Diya"
+    },
+    {
+      "id": "T5",
+      "text": "Golu Ka Fake Pyaar LIVE"
+    },
+    {
+      "id": "T6",
+      "text": "Phone Neeche Rakho"
+    }
+  ],
+  "thumbnails": [
+    {
+      "id": "H1",
+      "concept": "Golu foreground; thirty cyan phones behind; red CHOOSE ONE SECRET board; no invented admirer face",
+      "focal_elements": 3
+    },
+    {
+      "id": "H2",
+      "concept": "Khattri portrait at 82 percent while Rocky shields him and Golu hesitates",
+      "focal_elements": 3
+    },
+    {
+      "id": "H3",
+      "concept": "Trio phones face-down against a panicking cyan board",
+      "focal_elements": 2
+    },
+    {
+      "id": "H4",
+      "concept": "Warm restored trio versus one dying cyan screen, broken-bars-zero clue small but readable",
+      "focal_elements": 3
+    }
+  ],
+  "recommended_pair": {
+    "title_id": "T1",
+    "thumbnail_id": "H1",
+    "state": "page_recommendation_not_owner_approved",
+    "reason": "Retains episode identity while honestly promising the event-level cold open."
+  },
+  "tests": [
+    {
+      "id": "title_only",
+      "state": "pending_real_impressions"
+    },
+    {
+      "id": "thumbnail_only",
+      "state": "pending_real_impressions"
+    }
+  ],
+  "boundaries": {
+    "claims_rendered_thumbnail": false,
+    "claims_mobile_test": false,
+    "claims_audience_sample": false,
+    "claims_ctr_result": false,
+    "claims_owner_approval": false
+  },
+  "truth": "Page tournament is not audience evidence."
+}

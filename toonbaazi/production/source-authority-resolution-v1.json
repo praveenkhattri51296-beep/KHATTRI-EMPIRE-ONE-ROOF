@@ -18,16 +18,35 @@
       "id": "1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA",
       "name": "TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md",
       "decision": "historical_measurement_evidence_only",
-      "retain": ["verified original voice measurements", "format facts requiring independent confirmation", "take-transform-reject safety concept"],
-      "reject_as_authority": ["Hybrid as system identity", "same-but-different as an imitation target", "named-reference vibe as success criterion", "mandatory palette as borrowed identity", "automatic gates replacing owner approval"]
+      "retain": [
+        "verified original voice measurements",
+        "format facts requiring independent confirmation",
+        "take-transform-reject safety concept"
+      ],
+      "reject_as_authority": [
+        "Hybrid as system identity",
+        "same-but-different as an imitation target",
+        "named-reference vibe as success criterion",
+        "mandatory palette as borrowed identity",
+        "automatic gates replacing owner approval"
+      ]
     },
     {
       "provider": "google_drive",
       "id": "1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep",
       "name": "TOONBAZI_GOD_TIER_FINAL_LOCKED.json",
       "decision": "superseded_legacy_seed_not_active_canon",
-      "conflicts": ["short legacy name", "named external-channel DNA", "60-second main format", "guessed voice pitches", "compulsory repetitive SFX and smirk logic"],
-      "retain": ["historical episode seeds only after independent rewrite", "original trio foundation subject to current character canon"]
+      "conflicts": [
+        "short legacy name",
+        "named external-channel DNA",
+        "60-second main format",
+        "guessed voice pitches",
+        "compulsory repetitive SFX and smirk logic"
+      ],
+      "retain": [
+        "historical episode seeds only after independent rewrite",
+        "original trio foundation subject to current character canon"
+      ]
     },
     {
       "provider": "google_drive",
@@ -50,16 +69,45 @@
     "Reference resemblance is a redesign trigger, never a target score."
   ],
   "episode_1_assessment": {
-    "strengths": ["clear original privacy-versus-attention theme", "Golu owns emotional payoff", "Rocky and Khattri retain agency", "episode conflict resolves before a season question", "Indian cafe and college social texture"],
-    "risks": ["anonymous-system device can become repetitive", "final TEST label is still a page hypothesis", "audience-wait claim requires table-read recall, animatic and real continuation data", "final profanity level requires exact-line review rather than quota"],
+    "strengths": [
+      "clear original privacy-versus-attention theme",
+      "Golu owns emotional payoff",
+      "Rocky and Khattri retain agency",
+      "episode conflict resolves before a season question",
+      "Indian cafe and college social texture"
+    ],
+    "risks": [
+      "anonymous-system device can become repetitive",
+      "final TEST label is still a page hypothesis",
+      "audience-wait claim requires table-read recall, animatic and real continuation data",
+      "final profanity level requires exact-line review rather than quota"
+    ],
     "page_conclusion": "Strong long-form foundation with an earned continuation hypothesis; not proof that viewers will wait."
   },
   "team_gap_resolution": {
     "previous_specialized_roles": 17,
     "current_specialized_roles": 22,
-    "added": ["animation_director", "sound_director", "continuity_editor", "localization_accessibility_editor", "production_coordinator"]
+    "added": [
+      "animation_director",
+      "sound_director",
+      "continuity_editor",
+      "localization_accessibility_editor",
+      "production_coordinator"
+    ]
   },
   "cloud_files_modified": false,
   "external_publish_authorized": false,
-  "truth": "This resolves repository authority and records a bounded cloud review. It does not certify originality, audience response, rights, final quality or owner approval."
+  "truth": "This resolves repository authority and records a bounded cloud review. It does not certify originality, audience response, rights, final quality or owner approval.",
+  "active_episode_reconciliation": {
+    "selector": "toonbaazi/production/episodes/tb-s01e01/episode-canon-v2.json",
+    "script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
+    "decision": "latest event-level mix is active production-planning direction; V1 and both battle versions are preserved",
+    "runtime_seconds": 510,
+    "scenes": 14,
+    "shots": 42,
+    "dialogue_cues": 46,
+    "language_pass": "three clean/selective/bleep comparisons with selective page choices; table-read and owner language approval pending",
+    "final_story_approved": false,
+    "release_ready": false
+  }
 }

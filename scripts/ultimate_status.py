@@ -37,6 +37,7 @@ def main() -> int:
     animatic_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/animatic_preflight.py")])
     packaging_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/packaging_preflight.py")])
     design_brief_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/design_brief_preflight.py")])
+    ep01_v2_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/ep01_v2_preflight.py")])
     team_scorecard_ok, _ = run([sys.executable, str(ROOT / "scripts/team_scorecard.py")])
     ch1_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/ch1_control_gate.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
@@ -50,6 +51,7 @@ def main() -> int:
     animatic_preflight = load(ROOT / "reports/animatic-preflight.json")
     packaging_preflight = load(ROOT / "reports/packaging-preflight.json")
     design_brief_preflight = load(ROOT / "reports/design-brief-preflight.json")
+    ep01_v2_preflight = load(ROOT / "reports/ep01-v2-preflight.json")
     team_scorecard = load(ROOT / "reports/team-scorecard.json")
     ch1_gate = load(ROOT / "reports/ch1-control-gate.json")
     status = load(ROOT / "reports/owner-status.json")
@@ -71,6 +73,7 @@ def main() -> int:
         "animatic_blueprint_preflight": animatic_preflight_ok and animatic_preflight.get("ok") is True and animatic_preflight.get("animatic_exists") is False,
         "packaging_tournament_preflight": packaging_preflight_ok and packaging_preflight.get("ok") is True and packaging_preflight.get("audience_sample_exists") is False,
         "p0_design_brief_preflight": design_brief_preflight_ok and design_brief_preflight.get("ok") is True and design_brief_preflight.get("assets_created") is False,
+        "ep01_active_v2_reconciliation": ep01_v2_preflight_ok and ep01_v2_preflight.get("ok") is True and ep01_v2_preflight.get("prior_versions_preserved") is True and ep01_v2_preflight.get("release_ready") is False,
         "team_scorecard": team_scorecard_ok and team_scorecard.get("ok") is True,
         "ch1_control_gate": ch1_gate_ok and not ch1_gate.get("failures"),
         "owner_status_generated": status_ok and not status.get("failures"),
@@ -186,6 +189,24 @@ def main() -> int:
                 "verified_receipts":evidence_readiness.get("verified_receipts"),
                 "owner_actionable_now":evidence_readiness.get("owner_actionable_now"),
                 "truth":evidence_readiness.get("truth"),
+            },
+            "active_v2_reconciliation": {
+                "preflight_ok":ep01_v2_preflight.get("ok"),
+                "runtime_seconds":ep01_v2_preflight.get("runtime_seconds"),
+                "scenes":ep01_v2_preflight.get("scenes"),
+                "shots":ep01_v2_preflight.get("shots"),
+                "dialogue_cues":ep01_v2_preflight.get("cues"),
+                "timing_pressure_shots":ep01_v2_preflight.get("timing_pressure_shots"),
+                "scratch_subtitle_events":ep01_v2_preflight.get("subtitle_events"),
+                "asset_requirements":ep01_v2_preflight.get("assets"),
+                "asset_priority_counts":ep01_v2_preflight.get("asset_priority_counts"),
+                "language_comparisons":ep01_v2_preflight.get("language_comparisons"),
+                "prior_versions_preserved":ep01_v2_preflight.get("prior_versions_preserved"),
+                "final_story_approved":ep01_v2_preflight.get("final_story_approved"),
+                "artwork_exists":ep01_v2_preflight.get("artwork_exists"),
+                "audio_exists":ep01_v2_preflight.get("audio_exists"),
+                "release_ready":ep01_v2_preflight.get("release_ready"),
+                "truth":ep01_v2_preflight.get("truth"),
             },
             "animatic_blueprint": {
                 "preflight_ok":animatic_preflight.get("ok"),

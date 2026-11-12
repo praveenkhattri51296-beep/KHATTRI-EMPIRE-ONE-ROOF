@@ -5,7 +5,7 @@
   "explored": 200,
   "shortlisted": 10,
   "selection": "276c53e059d79e2e",
-  "status": "script_v1_showrunner_recommendation",
+  "status": "historical_room_receipt_superseded_by_selected_version_b",
   "completed": [
     "structural option generation",
     "diversity shortlist",
@@ -23,5 +23,7 @@
     "asset rights evidence",
     "owner story approval"
   ],
-  "note": "Candidate selected as a showrunner recommendation only. It is not owner-approved canon or release-ready."
+  "note": "Historical ideation-room receipt only. Current authority is Selected Version B at stage 3; it is not owner-approved or release-ready.",
+  "active_selection": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "active_script_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c"
 }

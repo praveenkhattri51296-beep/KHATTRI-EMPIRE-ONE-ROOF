@@ -7,7 +7,7 @@ class LockedWorkLedgerTests(unittest.TestCase):
  def test_verifier_and_complete_recall(self):
   r=subprocess.run(['python3',str(ROOT/'scripts/locked_work_ledger.py'),'--verify'],cwd=ROOT,capture_output=True,text=True)
   self.assertEqual(r.returncode,0,r.stdout+r.stderr);x=json.loads(r.stdout)
-  self.assertTrue(x['ok']);self.assertEqual(x['locked_items'],10);self.assertEqual(x['pending_items'],8)
+  self.assertTrue(x['ok']);self.assertEqual(x['locked_items'],11);self.assertEqual(x['pending_items'],8)
   self.assertEqual(x['recall_phrase'],'locked work dikhao')
  def test_mobile_screen_and_api_are_wired(self):
   page=(ROOT/'dashboard/lock-screen.html').read_text(encoding='utf-8')

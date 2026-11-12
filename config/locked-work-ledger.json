@@ -70,6 +70,13 @@
       "receipt": "python scripts/build_animatic_retention_packet.py"
     },
     {
+      "emoji": "🧬🔒✅",
+      "id": "season_evolution_governance",
+      "label": "Season evolution, title-agent and new-character entry governance verified; creative candidates remain unscored and non-canon",
+      "state": "GOVERNANCE_SCOPE_100_LOCKED",
+      "receipt": "python scripts/season_evolution_lock.py"
+    },
+    {
       "emoji": "📱🔒✅",
       "id": "permanent_lock_screen",
       "label": "Mobile permanent lock screen and complete recall ledger",

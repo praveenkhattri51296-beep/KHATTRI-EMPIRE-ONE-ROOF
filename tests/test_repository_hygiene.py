@@ -96,6 +96,12 @@ class RepositoryHygieneTests(unittest.TestCase):
             self.assertIn(required,prompt)
         self.assertTrue(all((ROOT/path).is_file() for path in contract["authoritative_files"]))
         self.assertTrue(all(value is False for value in contract["boundaries"].values()))
+        communication=contract["communication_preferences"]
+        self.assertTrue(communication["concise_by_default"])
+        self.assertTrue(communication["short_sentences"])
+        self.assertTrue(communication["main_points_only"])
+        self.assertTrue(communication["use_helpful_emojis"])
+        self.assertTrue(communication["long_detail_only_when_requested"])
         self.assertTrue(contract["operating_preferences"]["evidence_first"])
         self.assertTrue(contract["operating_preferences"]["avoid_redundant_full_rechecks"])
         self.assertTrue(contract["operating_preferences"]["reuse_fresh_passing_automatic_evidence"])

@@ -90,9 +90,13 @@ def main() -> int:
     continuity_boundaries=continuity.get("boundaries",{})
     continuity_files=continuity.get("authoritative_files",[])
     continuity_preferences=continuity.get("operating_preferences",{})
+    communication_preferences=continuity.get("communication_preferences",{})
     continuity_safe=(
         continuity.get("version") == 1
         and bool(continuity.get("continuation_prompt"))
+        and all(communication_preferences.get(key) is True for key in (
+            "concise_by_default","short_sentences","main_points_only","use_helpful_emojis","long_detail_only_when_requested",
+        ))
         and continuity_preferences.get("evidence_first") is True
         and continuity_preferences.get("avoid_redundant_full_rechecks") is True
         and continuity_preferences.get("reuse_fresh_passing_automatic_evidence") is True

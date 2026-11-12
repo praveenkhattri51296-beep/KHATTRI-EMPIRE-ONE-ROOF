@@ -33,6 +33,7 @@ def main() -> int:
     hygiene_ok, _ = run([sys.executable, str(ROOT / "scripts/hygiene_gate.py")])
     agent_guard_ok, _ = run([sys.executable, str(ROOT / "scripts/agent_guard.py")])
     production_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/production_gate.py")])
+    team_scorecard_ok, _ = run([sys.executable, str(ROOT / "scripts/team_scorecard.py")])
     ch1_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/ch1_control_gate.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
     doctor_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_doctor.py")])
@@ -41,6 +42,7 @@ def main() -> int:
     hygiene = load(ROOT / "reports/hygiene-gate.json")
     agent_guard = load(ROOT / "reports/agent-guard.json")
     production_gate = load(ROOT / "reports/production-gate.json")
+    team_scorecard = load(ROOT / "reports/team-scorecard.json")
     ch1_gate = load(ROOT / "reports/ch1-control-gate.json")
     status = load(ROOT / "reports/owner-status.json")
     doctor = load(ROOT / "reports/owner-doctor.json")
@@ -52,6 +54,7 @@ def main() -> int:
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
         "production_receipt_gate": production_gate_ok and not production_gate.get("failures"),
+        "team_scorecard": team_scorecard_ok and team_scorecard.get("ok") is True,
         "ch1_control_gate": ch1_gate_ok and not ch1_gate.get("failures"),
         "owner_status_generated": status_ok and not status.get("failures"),
         "auto_doctor": doctor_ok and not doctor.get("failures"),
@@ -161,6 +164,9 @@ def main() -> int:
             "production_gate": production_gate.get("overall"),
             "reality_check_board": {
                 "status":reality_board.get("status"),
+                "governance_readiness_score":team_scorecard.get("governance_readiness_score"),
+                "team_execution_score":team_scorecard.get("team_execution_score"),
+                "team_execution_reason":team_scorecard.get("team_execution_reason"),
                 "final_readiness_score":reality_board.get("scorecard",{}).get("current_score"),
                 "maximum":reality_board.get("scorecard",{}).get("maximum"),
                 "release_ready":reality_board.get("release_ready"),

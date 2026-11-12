@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "scope": "governance_readiness_only",
+  "checks": [
+    {"id":"owner_direction_linked","points":10,"passed":true,"evidence":"owner-creative-lock.json"},
+    {"id":"independent_mandatory_quorum","points":15,"passed":true,"evidence":"reality-check-board.json"},
+    {"id":"separation_of_author_and_approver","points":10,"passed":true,"evidence":"reality-check-board.json independence.conflict_rule"},
+    {"id":"layer_specific_scorecards","points":10,"passed":true,"evidence":"evaluation-system.json"},
+    {"id":"hard_gates_cannot_be_averaged","points":10,"passed":true,"evidence":"evaluation-system.json anti_gaming"},
+    {"id":"human_evidence_not_fabricated","points":10,"passed":true,"evidence":"reality-check-board.json scorecard.rules"},
+    {"id":"references_scored_and_capped","points":10,"passed":true,"evidence":"reference-intake-ledger.json"},
+    {"id":"change_triggered_adversarial_passes","points":10,"passed":true,"evidence":"adversarial-review-protocol.json"},
+    {"id":"release_fail_closed","points":10,"passed":true,"evidence":"reality-check-board.json release_ready=false"},
+    {"id":"no_view_or_perfection_guarantee","points":5,"passed":true,"evidence":"creative-constitution.json + anticipation-bible.json"}
+  ],
+  "score": 100,
+  "maximum": 100,
+  "creative_execution_score": null,
+  "truth": "100/100 here means the governance contract contains every defined structural control. It does not score EP01 quality, team task performance, audience response or final readiness."
+}

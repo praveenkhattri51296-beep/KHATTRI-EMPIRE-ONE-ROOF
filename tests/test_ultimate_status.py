@@ -28,6 +28,8 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertFalse(report["ch1"]["external_publish_authorized"])
         self.assertEqual(report["ch2"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
         self.assertFalse(report["ch2"]["release_ready"])
+        self.assertEqual(report["ch2"]["reality_check_board"]["governance_readiness_score"],100)
+        self.assertIsNone(report["ch2"]["reality_check_board"]["team_execution_score"])
         self.assertIsNone(report["ch2"]["reality_check_board"]["final_readiness_score"])
         self.assertEqual(report["ch2"]["reality_check_board"]["maximum"],100)
         self.assertFalse(report["ch2"]["reality_check_board"]["release_ready"])

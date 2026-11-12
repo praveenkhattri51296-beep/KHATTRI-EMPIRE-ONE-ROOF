@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -202,6 +202,21 @@
       "id": "ep01_ep03_candidate_bridge",
       "state": "specified",
       "evidence": "season-bridge-v1.json links the resolved EP01 conflict to EP02/EP03 hypotheses with an 84 page-evidence cap and explicit anti-repetition risk"
+    },
+    {
+      "id": "team_task_evidence_scoring",
+      "state": "implemented",
+      "evidence": "team-accountability-system.json + scripts/team_scorecard.py; governance scores are separate while execution scores stay null without receipts"
+    },
+    {
+      "id": "reference_intake_scoring",
+      "state": "implemented",
+      "evidence": "reference-intake-ledger.json scores utility/risk under a 60-point owner-intent evidence cap; it is not external research or copying permission"
+    },
+    {
+      "id": "reality_board_governance_audit",
+      "state": "implemented",
+      "evidence": "reality-board-structure-audit.json scores defined governance controls 100/100 without claiming creative quality"
     }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."

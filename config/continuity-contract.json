@@ -12,7 +12,8 @@
     "state/rights-manifest.json",
     "state/laptop-installation-status.json",
     "config/ultimate-extreme-god-tier.json",
-    "config/pipeline-registry.json"
+    "config/pipeline-registry.json",
+    "config/agent-registry.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -24,7 +25,8 @@
     "reports/hygiene-gate.json",
     "reports/owner-status.json",
     "reports/owner-doctor.json",
-    "reports/ultimate-status.json"
+    "reports/ultimate-status.json",
+    "reports/agent-guard.json"
   ],
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",

@@ -146,6 +146,25 @@ def main() -> int:
     if not pipeline_safe:
         failures.append("current/retired pipeline registry drift")
 
+    agent_registry=load("config/agent-registry.json")
+    agent_rules=agent_registry.get("rules",{})
+    agent_registry_safe=(
+        agent_registry.get("version") == 1
+        and agent_registry.get("mode") == "exact-allowlist-fail-closed"
+        and len(agent_registry.get("runtime_agents",[])) == len(set(agent_registry.get("runtime_agents",[])))
+        and len(agent_registry.get("creative_agents",[])) == len(set(agent_registry.get("creative_agents",[])))
+        and all(agent_rules.get(key) is True for key in (
+            "unknown_runtime_agent_blocks","missing_runtime_agent_blocks","unknown_creative_agent_blocks","retired_family_return_blocks",
+        ))
+        and all(agent_rules.get(key) is False for key in (
+            "agent_self_approval","agent_publish_permission","agent_destructive_permission",
+            "agent_money_or_trading_permission","agent_self_modify_or_auto_merge",
+        ))
+    )
+    evidence["agent_registry_safe"] = agent_registry_safe
+    if not agent_registry_safe:
+        failures.append("agent registry missing, duplicated or unsafe")
+
     control = load("config/control-plane.json")
     channel_ids = [item.get("id") for item in control.get("channels", [])]
     evidence["active_channels"] = channel_ids

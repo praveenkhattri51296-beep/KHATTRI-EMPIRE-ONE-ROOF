@@ -75,6 +75,7 @@ def main() -> int:
         "continuity_contract_safe":continuity.get("version") == 1 and all(value is False for value in continuity.get("boundaries",{}).values()) and all(continuity.get("operating_preferences",{}).get(key) is True for key in ("evidence_first","avoid_redundant_full_rechecks","reuse_fresh_passing_automatic_evidence")),
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
         "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
+        "agent_guard_scheduled":"python scripts/agent_guard.py" in workflow,
         "owner_status_scheduled":"python scripts/owner_status.py" in workflow,
         "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
         "ultimate_status_scheduled":"python scripts/ultimate_status.py" in workflow,

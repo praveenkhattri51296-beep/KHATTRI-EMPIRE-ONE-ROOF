@@ -1,9 +1,9 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title Owner Guardian V3
+title Owner Guardian V4
 color 0B
 echo ============================================================
-echo  OWNER GUARDIAN V3 - SAFE AUTOMATION SETUP
+echo  OWNER GUARDIAN V4 - SAFE AUTOMATION SETUP
 echo  No Administrator mode. No personal-file cleanup.
 echo ============================================================
 if not exist "%~dp0install.ps1" (

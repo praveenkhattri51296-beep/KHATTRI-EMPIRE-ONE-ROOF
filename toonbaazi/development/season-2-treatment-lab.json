@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Season 2 Treatment Lab",
+  "status": "non_canon_treatments_only_waiting_season1_evidence",
+  "season_promise": "The trio enters a student-run campus media and festival ecosystem where every attempt to control reputation creates a more personal truth test.",
+  "why_it_evolves": [
+    "moves from one cafe privacy event to a broader institution of microphones, repairs, debates, cameras and public promises",
+    "tests Khattri through relationships and responsibility rather than compulsory victory or title billing",
+    "gives Rocky and Golu independent competence, choices and consequences",
+    "introduces four candidates through conflicts they own rather than as support props",
+    "builds a six-episode question about who owns a public story without copying any named reference"
+  ],
+  "core_arc": {
+    "Khattri": "moves from diagnosing hidden motives to asking direct questions before acting; his restraint sometimes helps and sometimes costs intimacy",
+    "Rocky": "turns performance into dependable execution, then learns that reliability includes admitting limits",
+    "Golu": "uses emotional honesty deliberately instead of accidentally, while learning that honesty without boundaries can still hurt",
+    "ensemble": "the trio's friendship survives because responsibility rotates; no one permanently owns the solution, joke or moral high ground"
+  },
+  "candidate_entry_rule": "Ira, Kabir, Mitali and Zoya remain non-canon until voice separation, dignity, originality, three-episode runway and owner review pass.",
+  "episodes": [
+    {
+      "id": "s02-treatment-01",
+      "working_title": "Mic Band Tha, Sach Nahi",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "Ira and Golu",
+      "premise": "A supposedly closed campus-radio mic carries Golu's helpful private advice into a live election debate, and Ira must choose between protecting the show and correcting the story.",
+      "khattri_use": "He spots the transmission pattern but cannot solve the consent conflict for Ira.",
+      "character_change": "Ira leaves deliberate silence on air rather than editing everyone into certainty.",
+      "fair_hook": "A caller quotes a sentence that was never spoken near the studio.",
+      "title_brief": "Sell the live-mic contradiction, not a character name or fake scandal."
+    },
+    {
+      "id": "s02-treatment-02",
+      "working_title": "Project Chal Gaya, Team Toot Gayi",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "Kabir and Rocky",
+      "premise": "Kabir's perfect festival queue machine works so well that Rocky publicly promises impossible delivery times and divides the volunteer team.",
+      "khattri_use": "He is assigned logistics evidence, not hero entry or final speech.",
+      "character_change": "Rocky cancels his own headline promise before somebody else takes the blame.",
+      "fair_hook": "The machine prints one job ticket that nobody entered.",
+      "title_brief": "Lead with the working-machine/broken-team reversal; avoid tech jargon."
+    },
+    {
+      "id": "s02-treatment-03",
+      "working_title": "Kal Tumne Haan Bola Tha",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "Mitali and Rocky",
+      "premise": "Mitali's exact record of casual volunteer promises turns a small hostel favour into a campus tribunal where every accurate quote has a missing context.",
+      "khattri_use": "His own precise words become evidence against him; dignity remains intact through accountability and response.",
+      "character_change": "Mitali admits that accuracy without context can become unfair.",
+      "fair_hook": "One promise exists in two recordings with different room noise.",
+      "title_brief": "Use the remembered promise as the conflict; no courtroom clickbait."
+    },
+    {
+      "id": "s02-treatment-04",
+      "working_title": "Camera Off Tha Kya?",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "Zoya and Khattri",
+      "premise": "Zoya stages a harmless festival rehearsal for visual clarity, then discovers the unplanned background has captured a real friendship fracture nobody consented to publish.",
+      "khattri_use": "He is emotionally involved and cannot hide behind neutral analysis; he must state what he wants removed and why.",
+      "character_change": "Zoya chooses an unseen moment over the strongest footage.",
+      "fair_hook": "The deleted clip leaves a continuity jump that points to a second camera.",
+      "title_brief": "Ask the honest camera-state question; do not promise leaked footage."
+    },
+    {
+      "id": "s02-treatment-05",
+      "working_title": "Vote, Vada aur Voice Note",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "full ensemble",
+      "premise": "A voice-note scheduler releases each candidate's campaign promise at the worst possible moment, forcing the group to separate manipulation from ordinary incompetence.",
+      "khattri_use": "One diagnosis is wrong, and he corrects it publicly before the plot rewards him.",
+      "character_change": "Golu withholds a damaging truth until consent exists, proving growth without becoming passive.",
+      "fair_hook": "All scheduled files share a two-second sound that belongs to no campaign room.",
+      "title_brief": "Keep the three-part rhythm only if mobile reading and spoken recall beat simpler challengers."
+    },
+    {
+      "id": "s02-treatment-06",
+      "working_title": "Live Tha, Lekin Sach Nahi",
+      "title_state": "working_label_not_title_agent_winner",
+      "lead_engine": "rotating ensemble finale",
+      "premise": "During the festival broadcast, individually truthful clips assemble into a false story about the trio, and the only clean correction would expose a private choice made by someone they now trust.",
+      "khattri_use": "He proposes the correction but does not own the final decision; the affected character chooses the boundary.",
+      "character_change": "The ensemble publishes an incomplete but honest correction and accepts the reputational cost.",
+      "fair_hook": "The season resolves the broadcast conflict while revealing who built the repeating two-second audio marker and why.",
+      "title_brief": "Promise truth-versus-live contradiction without claiming a conspiracy or naming Khattri."
+    }
+  ],
+  "title_agent_handoff": {
+    "required_per_episode": 12,
+    "working_title_is_seed_only": true,
+    "khattri_name_required": false,
+    "character_name_required": false,
+    "hashtags_scored_separately": true,
+    "winner_requires_rendered_mobile_test": true,
+    "real_performance_requires_authorized_impression_data": true
+  },
+  "reference_distance": {
+    "named_reference_dna_adopted": false,
+    "method": "craft-problem abstractions only; remove names, generate Toonbaazi-native conflicts, then require independent expression review",
+    "external_research_complete": false,
+    "reason": "The lawful multi-source research backlog remains pending; these treatments do not pretend it happened."
+  },
+  "boundaries": {
+    "canon": false,
+    "scripts_written": false,
+    "titles_selected": false,
+    "new_characters_approved": false,
+    "season2_approved": false,
+    "audience_interest_proven": false,
+    "authorizes_production": false
+  },
+  "truth": "These treatments create a stronger testable runway, not a claim that Season 2, its characters or titles are objectively better. Promotion waits for Season 1 evidence, independent review and owner authority."
+}

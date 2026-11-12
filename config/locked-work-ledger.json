@@ -77,6 +77,13 @@
       "receipt": "python scripts/season_evolution_lock.py"
     },
     {
+      "emoji": "🌱🔒✅",
+      "id": "season2_treatment_preparation",
+      "label": "Six-episode Season 2 treatment runway prepared with separate title handoff; non-canon, unscored and scripts not claimed",
+      "state": "PREPARATION_SCOPE_LOCKED",
+      "receipt": "python scripts/season2_treatment_lock.py"
+    },
+    {
       "emoji": "📱🔒✅",
       "id": "permanent_lock_screen",
       "label": "Mobile permanent lock screen and complete recall ledger",

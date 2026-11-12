@@ -138,7 +138,10 @@
     "animatic_retention_state": "PACKET_READY_RENDER_AND_HUMAN_REVIEW_PENDING",
     "season_evolution_contract": "toonbaazi/production/season-evolution-contract.json",
     "season_evolution_verify": "python scripts/season_evolution_lock.py",
-    "future_full_season_scripts_allowed_now": false
+    "future_full_season_scripts_allowed_now": false,
+    "season2_treatment_lab": "toonbaazi/development/season-2-treatment-lab.json",
+    "season2_treatment_verify": "python scripts/season2_treatment_lock.py",
+    "season2_state": "NON_CANON_TREATMENTS_ONLY"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

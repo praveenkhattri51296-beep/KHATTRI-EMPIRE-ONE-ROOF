@@ -92,6 +92,10 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(contract["continuation_prompt"])
         self.assertTrue(all((ROOT/path).is_file() for path in contract["authoritative_files"]))
         self.assertTrue(all(value is False for value in contract["boundaries"].values()))
+        self.assertTrue(contract["operating_preferences"]["evidence_first"])
+        self.assertTrue(contract["operating_preferences"]["avoid_redundant_full_rechecks"])
+        self.assertTrue(contract["operating_preferences"]["reuse_fresh_passing_automatic_evidence"])
+        self.assertGreaterEqual(len(contract["operating_preferences"]["full_recheck_triggers"]),5)
         self.assertIn("docs/CONTINUE-HERE.md",contract["authoritative_files"])
         policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))
         for package in policy["cloud"]["current_packages"]:

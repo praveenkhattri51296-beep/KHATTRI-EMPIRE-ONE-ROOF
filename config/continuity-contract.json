@@ -22,6 +22,18 @@
     "reports/owner-status.json",
     "reports/owner-doctor.json"
   ],
+  "operating_preferences": {
+    "evidence_first": true,
+    "avoid_redundant_full_rechecks": true,
+    "reuse_fresh_passing_automatic_evidence": true,
+    "full_recheck_triggers": [
+      "tracked state changed",
+      "scheduled audit failed or became stale",
+      "package or cloud version drift appeared",
+      "new external evidence arrived",
+      "owner explicitly requested fresh verification"
+    ]
+  },
   "boundaries": {
     "contains_secrets": false,
     "contains_personal_filenames": false,

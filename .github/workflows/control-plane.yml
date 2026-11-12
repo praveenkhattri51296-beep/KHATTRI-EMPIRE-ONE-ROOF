@@ -24,6 +24,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Fail-closed hygiene gate
         run: python scripts/hygiene_gate.py
+      - name: Privacy-minimal owner status
+        run: python scripts/owner_status.py
       - name: Safe agent cycle
         run: python main.py run
       - name: Status proof

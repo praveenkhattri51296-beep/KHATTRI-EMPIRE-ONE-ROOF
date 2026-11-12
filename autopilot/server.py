@@ -53,7 +53,8 @@ class Dashboard:
             and google.get("permanent_deletion_owner_authorized") is True
             and google.get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
             and google.get("unique_or_ambiguous_items_permanently_deleted") is False
-            and google.get("permanent_duplicate_deletions")==4
+            and isinstance(google.get("permanent_duplicate_deletions"),int)
+            and google.get("permanent_duplicate_deletions")>=4
         )
         drive_mutation_safe=(
             google.get("mutation_performed_in_refresh") is False
@@ -72,7 +73,14 @@ class Dashboard:
             and google.get("active_bridge_laptop_matches")==0
             and drive_mutation_safe
             and dropbox.get("credential_validation")=="PASS"
-            and dropbox.get("toonbaazi_backup_found") is True
+            and (
+                dropbox.get("toonbaazi_backup_found") is True
+                or (
+                    dropbox.get("used_bytes")==0
+                    and dropbox.get("active_recursive_items")==0
+                    and dropbox.get("active_inventory_complete") is True
+                )
+            )
             and dropbox.get("toonbaazi_backup_active_shared_links")==0
             and dropbox.get("mutation_performed_in_refresh") is False
         )

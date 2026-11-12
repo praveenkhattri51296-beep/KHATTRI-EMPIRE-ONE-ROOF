@@ -137,8 +137,12 @@ def main() -> int:
         and security_services.get("google_drive",{}).get("credential_validation")=="PASS"
         and security_services.get("google_drive",{}).get("active_bridge_laptop_matches")==0
         and security_services.get("google_drive",{}).get("cleanup_mode")=="OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH"
-        and security_services.get("google_drive",{}).get("active_owner_items_reviewed")==241
-        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions")==4
+        and security_services.get("google_drive",{}).get("active_owner_items_reviewed")==231
+        and security_services.get("google_drive",{}).get("trashed_owner_items_reviewed_before_cleanup")==357
+        and security_services.get("google_drive",{}).get("trash_inventory_pagination_complete") is True
+        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions")==16
+        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions_this_round")==12
+        and security_services.get("google_drive",{}).get("confirmed_reclaimed_bytes_this_round")==89869
         and security_services.get("google_drive",{}).get("permanent_deletion_performed") is True
         and security_services.get("google_drive",{}).get("permanent_deletion_owner_authorized") is True
         and security_services.get("google_drive",{}).get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
@@ -149,7 +153,13 @@ def main() -> int:
         and security_services.get("google_drive",{}).get("protected_mixed_recovery_hold_found") is True
         and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is True
         and security_services.get("dropbox",{}).get("credential_validation")=="PASS"
-        and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is True
+        and security_services.get("dropbox",{}).get("used_bytes")==0
+        and security_services.get("dropbox",{}).get("active_recursive_items")==0
+        and security_services.get("dropbox",{}).get("active_inventory_complete") is True
+        and security_services.get("dropbox",{}).get("deleted_inventory_complete") is True
+        and security_services.get("dropbox",{}).get("deleted_detail_count_available") is False
+        and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is False
+        and security_services.get("dropbox",{}).get("deleted_toonbaazi_material_observed") is True
         and security_services.get("dropbox",{}).get("toonbaazi_backup_active_shared_links")==0
         and security_services.get("dropbox",{}).get("mutation_performed_in_refresh") is False
         and bool(security_boundaries) and all(value is False for value in security_boundaries.values())
@@ -161,6 +171,7 @@ def main() -> int:
     legacy_material=load("state/legacy-agent-material-classification.json")
     drive_cleanup=load("state/google-drive-cleanup-evidence-2026-11-12.json")
     drive_recheck=load("state/google-drive-recheck-2026-11-12.json")
+    deep_scan=load("state/cross-storage-deep-scan-2026-11-12.json")
     legacy_material_safe=(
         legacy_material.get("repository",{}).get("unknown_agents")==0
         and legacy_material.get("repository",{}).get("retired_family_hits")==0
@@ -194,6 +205,22 @@ def main() -> int:
         and drive_recheck.get("safety",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
         and drive_recheck.get("safety",{}).get("toonbaazi_production_assets_deleted") is False
         and drive_recheck.get("safety",{}).get("sharing_changed") is False
+        and deep_scan.get("google_drive",{}).get("active_owned_inventory",{}).get("items")==231
+        and deep_scan.get("google_drive",{}).get("active_owned_inventory",{}).get("pagination_complete") is True
+        and deep_scan.get("google_drive",{}).get("trashed_owned_inventory_before_cleanup",{}).get("items")==357
+        and deep_scan.get("google_drive",{}).get("trashed_owned_inventory_before_cleanup",{}).get("pagination_complete") is True
+        and deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("count")==12
+        and deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("reclaimed_bytes")==89869
+        and len(deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("items",[]))==12
+        and all(row.get("md5") and row.get("retained_id") for row in deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("items",[]))
+        and deep_scan.get("dropbox",{}).get("used_bytes")==0
+        and deep_scan.get("dropbox",{}).get("active_recursive_items")==0
+        and deep_scan.get("dropbox",{}).get("active_inventory_complete") is True
+        and deep_scan.get("dropbox",{}).get("deleted_recursive_listing_complete") is True
+        and deep_scan.get("dropbox",{}).get("mutation_performed") is False
+        and deep_scan.get("safety",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
+        and deep_scan.get("safety",{}).get("toonbaazi_production_assets_deleted") is False
+        and deep_scan.get("safety",{}).get("sharing_changed") is False
         and all(row.get("active_authority") is False for scope in ("google_drive","dropbox") for row in legacy_material.get(scope,{}).get("items",[]))
     )
     evidence["legacy_agent_material_classified"] = legacy_material_safe

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER",
+  "mission": "Keep CH1 owner control, CH2 Toonbaazi production, repository safety, cloud evidence, recovery and legacy-pipeline hygiene under one evidence-first fail-closed control team.",
+  "owner_commands": {
+    "Status": "Rebuild and explain the zero-to-current status, changes, automation health, failures, drift and pending work.",
+    "Recap": "Rebuild and explain the zero-to-current history, completed work, current truth, backend improvements and pending work."
+  },
+  "response_contract": {
+    "always_use_name": true,
+    "language": "simple Hinglish",
+    "short_main_points": true,
+    "helpful_emojis": true,
+    "include_backend_improvement_footer": true,
+    "footer_label": "⚙️ Backend sudhar",
+    "never_hide_failures": true
+  },
+  "control_team": [
+    {
+      "id": "ch1_owner_control",
+      "scope": "Unfortunately Human branding, exact channel identity, read-only verification and owner-control evidence",
+      "publish_authorized": false,
+      "blocked_until": ["exact owner OAuth consent", "verified channel identity", "Windows policy-compatible verifier evidence"]
+    },
+    {
+      "id": "ch2_toonbaazi_production",
+      "scope": "Toonbaazi canon, scripts, production evidence, rights, render, lip-sync, QC and owner release gate",
+      "publish_authorized": false,
+      "blocked_until": ["final render", "rights clearance", "lip-sync and QC receipts", "owner approval"]
+    },
+    {
+      "id": "backend_safety",
+      "scope": "tests, package hashes, dependency monitoring, status, doctor, recovery and privacy boundaries",
+      "mutation_authorized": false
+    },
+    {
+      "id": "legacy_pipeline_guard",
+      "scope": "prevent retired agents, duplicate packages, unsafe publishers and obsolete workflows from returning",
+      "mutation_authorized": false
+    },
+    {
+      "id": "cloud_evidence_guard",
+      "scope": "privacy-minimal Drive and Dropbox package, permission, sharing and backup evidence",
+      "live_connector_checks_in_ci": false,
+      "permanent_deletion_authorized": false
+    }
+  ],
+  "automation": {
+    "github_audit_schedule": "17 */6 * * *",
+    "runs_when_chat_is_idle": true,
+    "requires_github_runner": true,
+    "can_send_unsolicited_chat_messages": false,
+    "can_control_powered_off_laptop": false,
+    "can_bypass_google_consent": false,
+    "self_modify_or_auto_merge": false
+  },
+  "score_policy": {
+    "never_claim_overall_100_until_all_external_evidence_passes": true,
+    "separate_system_integrity_from_mission_completion": true,
+    "missing_evidence_is_not_success": true
+  },
+  "protected_boundaries": {
+    "finance_or_trading": true,
+    "credentials_and_tokens": true,
+    "personal_files": true,
+    "toonbaazi_originals_until_replacement_proven": true,
+    "recovery_passphrase_stays_offline": true
+  }
+}

@@ -1,0 +1,36 @@
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+
+
+class UltimateStatusTests(unittest.TestCase):
+    def test_report_is_honest_complete_and_fail_closed(self):
+        result=subprocess.run(
+            ["python3",str(ROOT/"scripts/ultimate_status.py")],
+            cwd=ROOT,capture_output=True,text=True,check=False,
+        )
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((ROOT/"reports/ultimate-status.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["name"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(report["system_integrity_score"],100)
+        self.assertLess(report["mission_completion_score"],100)
+        self.assertFalse(report["ch1"]["owner_control_verified"])
+        self.assertFalse(report["ch1"]["external_publish_authorized"])
+        self.assertFalse(report["ch2"]["release_ready"])
+        self.assertTrue(report["ch2"]["originals_protected"])
+        self.assertTrue(report["blockers"])
+        self.assertFalse(any(report["privacy"].values()))
+
+    def test_text_report_has_name_scores_and_backend_footer(self):
+        subprocess.run(["python3",str(ROOT/"scripts/ultimate_status.py")],cwd=ROOT,capture_output=True,text=True,check=True)
+        text=(ROOT/"reports/ultimate-status.txt").read_text(encoding="utf-8")
+        self.assertIn("🏆 ULTIMATE EXTREME GOD-TIER",text)
+        self.assertIn("🛡️ System integrity:",text)
+        self.assertIn("🎯 Mission completion:",text)
+        self.assertIn("⚙️ Backend sudhar:",text)
+
+
+if __name__=="__main__":unittest.main()

@@ -1,4 +1,4 @@
-# Owner Secure Control Center V1
+# Owner Secure Control Center V1.1
 
 This is a one-time Windows launcher for two intentionally isolated security modules:
 
@@ -7,7 +7,7 @@ This is a one-time Windows launcher for two intentionally isolated security modu
 
 ## Exact one-time procedure
 
-1. Copy `Owner-Secure-Control-Center-v1.zip` to the Windows laptop.
+1. Delete or archive the extracted V1 folder. Copy `Owner-Secure-Control-Center-v1.1.zip` to the Windows laptop. V1.1 uses a fresh owner-only staging path on every run, so a stale locked V1 path is never reused.
 2. Right-click it, choose **Extract All**, and open the extracted folder. Do not run it from inside the ZIP.
 3. Double-click `START-HERE.cmd`.
 4. Click **RUN ONE-TIME SECURE SETUP**.
@@ -29,4 +29,4 @@ This is a one-time Windows launcher for two intentionally isolated security modu
 
 ## Emergency controls
 
-The extracted module folders under `%LOCALAPPDATA%\OwnerSecureControlCenterV1\packages` contain their documented disable/remove launchers. Existing encrypted backups and original files are retained.
+V1.1 staging folders are uniquely named and removed on a best-effort basis only after a module exits. A locked earlier staging folder is bypassed, never trusted or reused. To access a module's documented disable/remove launcher later, extract its embedded ZIP from the Control Center folder. Existing encrypted backups and original files are retained.

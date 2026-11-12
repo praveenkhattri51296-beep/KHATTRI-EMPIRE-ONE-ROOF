@@ -4,25 +4,58 @@ Add-Type -AssemblyName System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
 $root=$PSScriptRoot
-$stateRoot=Join-Path $env:LOCALAPPDATA 'OwnerSecureControlCenterV1'
-$packageRoot=Join-Path $stateRoot 'packages'
 $uhZip=Join-Path $root 'UnfortunatelyHuman-ReadOnly-Verifier-v6.zip'
 $vaultZip=Join-Path $root 'Owner-Secure-Vault-v2.zip'
 
-function Prepare-Packages {
-  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center ZIP.' }
-  New-Item -ItemType Directory -Path $packageRoot -Force|Out-Null
-  $uh=Join-Path $packageRoot 'UnfortunatelyHuman-ReadOnly-Verifier-v6'
-  $vault=Join-Path $packageRoot 'Owner-Secure-Vault-v2'
-  if (Test-Path -LiteralPath $uh) { Remove-Item -LiteralPath $uh -Recurse -Force }
-  if (Test-Path -LiteralPath $vault) { Remove-Item -LiteralPath $vault -Recurse -Force }
-  Expand-Archive -LiteralPath $uhZip -DestinationPath $packageRoot -Force
-  Expand-Archive -LiteralPath $vaultZip -DestinationPath $packageRoot -Force
+function New-SecureRunRoot {
   $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
   $grant='*'+$identity.User.Value+':(OI)(CI)F'
-  & icacls.exe $stateRoot '/inheritance:r' '/grant:r' $grant '/T' '/C' '/Q'|Out-Null
-  if ($LASTEXITCODE -ne 0) { throw 'Windows could not restrict the local control-center state to this account.' }
-  return [PSCustomObject]@{UH=$uh;Vault=$vault}
+  $attempt=(Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
+  $parents=@($env:LOCALAPPDATA,$env:TEMP) | Where-Object { $_ } | Select-Object -Unique
+  $errors=@()
+  foreach ($parent in $parents) {
+    $candidate=Join-Path $parent ('OwnerSecureControlCenterV11-'+$attempt)
+    try {
+      New-Item -ItemType Directory -Path $candidate -ErrorAction Stop|Out-Null
+      & icacls.exe $candidate '/inheritance:r' '/grant:r' $grant '/Q'|Out-Null
+      if ($LASTEXITCODE -ne 0) { throw 'Windows ACL restriction failed.' }
+      $probe=Join-Path $candidate '.write-test'
+      [IO.File]::WriteAllText($probe,'owner-only',[Text.UTF8Encoding]::new($false))
+      Remove-Item -LiteralPath $probe -Force -ErrorAction Stop
+      return $candidate
+    } catch {
+      $errors += $_.Exception.Message
+      try { Remove-Item -LiteralPath $candidate -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    }
+  }
+  throw ('Windows blocked both fresh owner-only staging locations: '+(($errors|Select-Object -First 2)-join ' | '))
+}
+
+function Prepare-Packages {
+  if (-not (Test-Path -LiteralPath $uhZip) -or -not (Test-Path -LiteralPath $vaultZip)) { throw 'A required embedded package is missing. Extract the complete Owner Control Center V1.1 ZIP.' }
+  $runRoot=$null
+  try {
+    # Every invocation uses a new path. A stale or endpoint-protection-locked
+    # earlier attempt is never opened, overwritten, or deleted before setup.
+    $runRoot=New-SecureRunRoot
+    $packageRoot=Join-Path $runRoot 'packages'
+    New-Item -ItemType Directory -Path $packageRoot -ErrorAction Stop|Out-Null
+    Expand-Archive -LiteralPath $uhZip -DestinationPath $packageRoot -ErrorAction Stop
+    Expand-Archive -LiteralPath $vaultZip -DestinationPath $packageRoot -ErrorAction Stop
+    $uh=Join-Path $packageRoot 'UnfortunatelyHuman-ReadOnly-Verifier-v6'
+    $vault=Join-Path $packageRoot 'Owner-Secure-Vault-v2'
+    if (-not (Test-Path -LiteralPath (Join-Path $uh 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $vault 'START-HERE.cmd'))) { throw 'Embedded package validation failed after extraction.' }
+    return [PSCustomObject]@{Root=$runRoot;UH=$uh;Vault=$vault}
+  } catch {
+    if ($runRoot) { try { Remove-Item -LiteralPath $runRoot -Recurse -Force -ErrorAction SilentlyContinue } catch {} }
+    throw
+  }
+}
+
+function Remove-Staging($Packages) {
+  if ($Packages -and $Packages.Root) {
+    try { Remove-Item -LiteralPath $Packages.Root -Recurse -Force -ErrorAction Stop } catch {}
+  }
 }
 
 function Run-CmdPackage([string]$CmdPath) {
@@ -42,7 +75,7 @@ function Task-State([string]$Name) {
 }
 
 $form=New-Object Windows.Forms.Form
-$form.Text='Owner Secure Control Center V1'
+$form.Text='Owner Secure Control Center V1.1'
 $form.Size=New-Object Drawing.Size(820,610)
 $form.StartPosition='CenterScreen'
 $form.FormBorderStyle='FixedDialog'
@@ -78,15 +111,20 @@ $readme=New-Object Windows.Forms.Button; $readme.Text='Open security guide'; $re
 $close=New-Object Windows.Forms.Button; $close.Text='Close'; $close.Location=New-Object Drawing.Point(590,490); $close.Size=New-Object Drawing.Size(180,40); $close.Add_Click({$form.Close()}); $form.Controls.Add($close)
 
 $openUH.Add_Click({
+  $p=$null
   try { $p=Prepare-Packages; $code=Run-CmdPackage (Join-Path $p.UH 'START-HERE.cmd'); Refresh-Status; if($code -ne 0){throw 'YouTube verifier stopped safely. Read its visible V6 report.'} }
   catch {[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Control Center','OK','Error')|Out-Null}
+  finally { Remove-Staging $p }
 })
 $openVault.Add_Click({
+  $p=$null
   try { $p=Prepare-Packages; $code=Run-CmdPackage (Join-Path $p.Vault 'START-HERE.cmd'); Refresh-Status; if($code -ne 0){throw 'Vault setup was not completed. No original was deleted.'} }
   catch {[Windows.Forms.MessageBox]::Show($_.Exception.Message,'Control Center','OK','Error')|Out-Null}
+  finally { Remove-Staging $p }
 })
 $runAll.Add_Click({
   $runAll.Enabled=$false
+  $p=$null
   try {
     $p=Prepare-Packages
     [Windows.Forms.MessageBox]::Show('Phase 1 opens the exact-channel READ-ONLY verifier. Follow only its file picker and Google approvals.','One-Time Setup - Phase 1 of 2','OK','Information')|Out-Null
@@ -100,7 +138,7 @@ $runAll.Add_Click({
   } catch {
     Refresh-Status
     [Windows.Forms.MessageBox]::Show($_.Exception.Message,'Owner Secure Control Center - stopped safely','OK','Error')|Out-Null
-  } finally { $runAll.Enabled=$true }
+  } finally { Remove-Staging $p; $runAll.Enabled=$true }
 })
 
 [void]$form.ShowDialog()

@@ -49,6 +49,7 @@ jobs:
         run: |
           python scripts/next_episode_autopilot.py --verify
           python scripts/toonbaazi_channel_lock.py --verify
+          python scripts/owner_memory_lock.py --verify
           python scripts/ep01_stage_score.py --verify
       - name: EP01 preserved V1 animatic review build and preflight
         run: |

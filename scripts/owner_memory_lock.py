@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Verify the persistent owner operating-memory and dangerous-action lock."""
+from __future__ import annotations
+import argparse,json
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+PATH=ROOT/"config/owner-operating-memory.json"
+
+def verify():
+ x=json.loads(PATH.read_text(encoding="utf-8"));fail=[]
+ d=x.get("dangerous_action_lock",{});c=x.get("completion_lock_protocol",{});r=x.get("response_protocol",{})
+ if d.get("status")!="PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION":fail.append("dangerous-action lock drift")
+ if d.get("blanket_permission_invalid") is not True or d.get("background_unlock_forbidden") is not True:fail.append("unsafe blanket/background unlock")
+ if len(d.get("actions",[]))<9:fail.append("dangerous action coverage incomplete")
+ if c.get("silent_unlock_forbidden") is not True or c.get("automatic_unlock_forbidden") is not True or c.get("completed_work_stays_visible") is not True:fail.append("completion lock can disappear or unlock silently")
+ if r.get("repeat_emoji")!="🔁" or r.get("number_pending_items") is not True:fail.append("repeat/numbered recap protocol drift")
+ locks={row.get("id"):row.get("state") for row in x.get("permanent_locks",[])}
+ for lock_id in ("repository_truth_authority","toonbaazi_identity","khattri_drive_vault","dangerous_actions"):
+  if lock_id not in locks:fail.append("missing permanent lock: "+lock_id)
+ pending=x.get("numbered_pending",[])
+ if [row.get("number") for row in pending]!=list(range(1,len(pending)+1)):fail.append("pending list is not contiguous")
+ vault=x.get("cloud_vault_request",{})
+ if vault.get("contents_read") is not False or vault.get("mutation_performed") is not False or vault.get("current_action")!="STATUS_ONLY_NO_CONSOLIDATION":fail.append("protected cloud vault boundary drift")
+ state=x.get("current_state",{})
+ if state.get("release_ready") is not False or state.get("freeze")!="OPEN":fail.append("pending EP01 mislabeled final")
+ return {"ok":not fail,"name":x.get("name"),"goal":x.get("owner_goal"),"dangerous_actions":d.get("status"),"permanent_locks":len(locks),"repeat_emoji":r.get("repeat_emoji"),"current_stage":state.get("current_pipeline_stage"),"pending_items":len(pending),"release_ready":state.get("release_ready"),"failures":fail}
+
+def main():
+ p=argparse.ArgumentParser();p.add_argument("--verify",action="store_true");a=p.parse_args()
+ if not a.verify:p.error("use --verify")
+ report=verify();print(json.dumps(report,indent=2,ensure_ascii=False));return 0 if report["ok"] else 1
+if __name__=="__main__":raise SystemExit(main())

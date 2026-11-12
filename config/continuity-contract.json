@@ -1,9 +1,13 @@
 {
   "version": 1,
   "purpose": "Secret-free durable ULTIMATE EXTREME GOD-TIER handoff for every repository session",
-  "continuation_prompt": "Sabse pehle toonbaazi/truth.json padho aur python scripts/toonbaazi_truth.py --verify chalao: repo ek source of truth hai, Series Canon rulebook hai, Selected Version B ek active EP01 script hai, ready proven nahi aur freeze last hai. ULTIMATE EXTREME GOD-TIER mode mein evidence-first continue karo across GitHub, Google Drive, Dropbox, YouTube CH1 Unfortunately Human, Toonbaazi and Guardian laptop. Owner Status ya Recap likhe toh zero-shuru-se-current history, changes, automation health, failures, drift, pending work aur emoji backend-sudhar footer report karo. Fresh passing evidence reuse karo, lekin explicit Status/Recap ko full recap request treat karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo. CH1 control, Toonbaazi production aur backend safety teams parallel evidence lanes hain; Google consent, owner approval, powered-off laptop control aur unsolicited chat bypass mat karo. Toonbaazi ka exact owner-selected canon naam TOONBAAZI ULTIMATE EXTREME GOD TIER hai. Khattri owner-inspired fictional flagship hai: dignity, agency aur original aura protect karo, lekin guaranteed win ya weak ensemble mat banao. Salman-Khan-scale presence aur KGF lead ke concise dialogue moment sirf abstract impact references hain; likeness, persona, voice, cadence, dialogue, gesture, staging ya scene copy mat karo aur naye reference pe fixate mat ho. Reality Check Board 100/100 sirf exact-candidate independent receipts aur owner approval ke baad de sakta hai. Owner ko har famous actor ka naam dene ki zarurat nahi: reference discovery craft-problem se multi-source backlog banaye, pending research ko completed na bole, aur final expression ko independent Toonbaazi-native rakhe. Coordinator manager/CEO ki tarah safe work route kare lekin apne satisfaction se execution/final 100 self-award na kare.",
+  "continuation_prompt": "Har work response se pehle config/owner-operating-memory.json aur toonbaazi/truth.json padho. Short 🧾 zero-to-current recap, current task aur numbered pending list do. Repeated owner request ko 🔁 mark karke completed work restart mat karo; receipt verify karo, drift permanently fix karo aur next unblocked task par badho. 100 sirf named evidence scope ko 🔒✅ lock karta hai; silent/automatic unlock mana hai. Dangerous actions exact current-conversation owner permission, target, dry-run impact preview aur rollback ke bina permanently locked hain. Sabse pehle toonbaazi/truth.json padho aur python scripts/toonbaazi_truth.py --verify chalao: repo ek source of truth hai, Series Canon rulebook hai, Selected Version B ek active EP01 script hai, ready proven nahi aur freeze last hai. ULTIMATE EXTREME GOD-TIER mode mein evidence-first continue karo across GitHub, Google Drive, Dropbox, YouTube CH1 Unfortunately Human, Toonbaazi and Guardian laptop. Owner Status ya Recap likhe toh zero-shuru-se-current history, changes, automation health, failures, drift, pending work aur emoji backend-sudhar footer report karo. Fresh passing evidence reuse karo, lekin explicit Status/Recap ko full recap request treat karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo. CH1 control, Toonbaazi production aur backend safety teams parallel evidence lanes hain; Google consent, owner approval, powered-off laptop control aur unsolicited chat bypass mat karo. Toonbaazi ka exact owner-selected canon naam TOONBAAZI ULTIMATE EXTREME GOD TIER hai. Khattri owner-inspired fictional flagship hai: dignity, agency aur original aura protect karo, lekin guaranteed win ya weak ensemble mat banao. Salman-Khan-scale presence aur KGF lead ke concise dialogue moment sirf abstract impact references hain; likeness, persona, voice, cadence, dialogue, gesture, staging ya scene copy mat karo aur naye reference pe fixate mat ho. Reality Check Board 100/100 sirf exact-candidate independent receipts aur owner approval ke baad de sakta hai. Owner ko har famous actor ka naam dene ki zarurat nahi: reference discovery craft-problem se multi-source backlog banaye, pending research ko completed na bole, aur final expression ko independent Toonbaazi-native rakhe. Coordinator manager/CEO ki tarah safe work route kare lekin apne satisfaction se execution/final 100 self-award na kare.",
   "authoritative_files": [
     "toonbaazi/truth.json",
+    "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json",
+    "toonbaazi/production/next-episode-autopilot.json",
+    "config/toonbaazi-channel-lock.json",
+    "config/owner-operating-memory.json",
     "docs/CONTINUE-HERE.md",
     "docs/IMPLEMENTATION-STATUS.md",
     "docs/REPOSITORY-HYGIENE.md",
@@ -93,7 +97,8 @@
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",
     "Recap": "zero-to-current full recap plus changes, automation health, failures, drift, pending actions and backend improvement footer",
-    "mode_name": "ULTIMATE EXTREME GOD-TIER"
+    "mode_name": "ULTIMATE EXTREME GOD-TIER",
+    "Repeat": "Mark 🔁, verify the existing lock/receipt, fix drift permanently, then continue to the next unblocked task."
   },
   "communication_preferences": {
     "language": "simple Hinglish",
@@ -101,7 +106,12 @@
     "short_sentences": true,
     "main_points_only": true,
     "use_helpful_emojis": true,
-    "long_detail_only_when_requested": true
+    "long_detail_only_when_requested": true,
+    "quick_recap_before_work": true,
+    "numbered_pending_always": true,
+    "repeat_emoji": "🔁",
+    "completion_lock_emoji": "🔒✅",
+    "dangerous_action_emoji": "⛔"
   },
   "operating_preferences": {
     "evidence_first": true,

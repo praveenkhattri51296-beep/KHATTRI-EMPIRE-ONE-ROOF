@@ -213,6 +213,10 @@ class Dashboard:
                     data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     try:
+                        data["owner_operating_memory"] = json.loads((app.root / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        data["owner_operating_memory"] = None
+                    try:
                         data["toonbaazi"] = toonbaazi_audit(app.root)
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
                         data["completeness"] = json.loads((app.root / "toonbaazi/production/completeness-matrix.json").read_text(encoding="utf-8"))

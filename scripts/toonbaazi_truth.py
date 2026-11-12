@@ -110,6 +110,14 @@ def verify() -> dict:
     if truth.get("freeze", {}).get("status") != "OPEN":
         failures.append("truth was frozen before proof and owner approval")
 
+    owner_memory = truth.get("owner_operating_memory", {})
+    if not owner_memory.get("path") or not (ROOT / owner_memory["path"]).is_file():
+        failures.append("missing owner operating memory")
+    if owner_memory.get("dangerous_actions") != "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION":
+        failures.append("dangerous-action lock drift")
+    if owner_memory.get("repeat_emoji") != "🔁" or owner_memory.get("numbered_pending") is not True:
+        failures.append("owner recap/repeat protocol drift")
+
     next_episode = truth.get("next_episode_system", {})
     for key in ("pipeline_path", "reference_registry_path", "channel_lock_path", "ep01_stage_score_path", "active_dashboard_review"):
         rel = next_episode.get(key)

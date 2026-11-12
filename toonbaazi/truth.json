@@ -128,5 +128,13 @@
     "ep01_current_stage": 3,
     "ep01_stage_status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
     "active_dashboard_review": "dashboard/animatic-review.html"
+  },
+  "owner_operating_memory": {
+    "path": "config/owner-operating-memory.json",
+    "verify_command": "python scripts/owner_memory_lock.py --verify",
+    "dangerous_actions": "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION",
+    "repeat_emoji": "🔁",
+    "completion_lock_emoji": "🔒✅",
+    "numbered_pending": true
   }
 }

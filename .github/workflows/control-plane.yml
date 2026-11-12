@@ -51,6 +51,7 @@ jobs:
           python scripts/next_episode_autopilot.py --verify
           python scripts/toonbaazi_channel_lock.py --verify
           python scripts/owner_memory_lock.py --verify
+          python scripts/locked_work_ledger.py --verify
           python scripts/presentation_confusion_scan.py
           python scripts/ep01_stage_score.py --verify
           python scripts/ep01_stage3_preflight.py

@@ -20,7 +20,9 @@
     "truth_emoji": "🧾",
     "language": "short direct Hinglish",
     "number_pending_items": true,
-    "never_hide_failures": true
+    "never_hide_failures": true,
+    "locked_work_recall_phrase": "locked work dikhao",
+    "locked_work_recall_rule": "Show every item from config/locked-work-ledger.json and the complete numbered pending chain; never silently omit or invent a universal score."
   },
   "completion_lock_protocol": {
     "rule": "A 100 score locks only its explicitly named scope after every required receipt and hard gate passes. It never means universal artistic perfection, predicted views or release readiness.",
@@ -172,6 +174,7 @@
     "arena_chat_buttons_controlled_by_repository": false,
     "arena_chat_pinned_banner_guaranteed": false,
     "dashboard_permanent_lock_panel": true,
-    "rule": "Never claim the repository can restore or permanently pin Arena chat UI buttons. Keep the emoji lock panel in the live Toonbaazi dashboard and repeat the short lock recap in responses."
+    "rule": "Never claim the repository can restore or permanently pin Arena chat UI buttons. Keep the emoji lock panel in the live Toonbaazi dashboard and repeat the short lock recap in responses.",
+    "permanent_lock_screen_path": "dashboard/lock-screen.html"
   }
 }

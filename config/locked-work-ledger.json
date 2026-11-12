@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "name": "🏆 ULTIMATE EXTREME GOD-TIER — Permanent Work Memory",
+  "recall_phrase": "locked work dikhao",
+  "recall_rule": "Return every locked_work item and the complete numbered pending chain. Never replace evidence-backed state with an invented universal score.",
+  "score_truth": "Saara kaam 100/100 nahi hua. A 100 applies only to an explicitly named scope after its hard gates pass.",
+  "locked_work": [
+    {
+      "emoji": "🧾🔒✅",
+      "id": "repository_truth",
+      "label": "Repository single source of truth",
+      "state": "LOCKED",
+      "receipt": "python scripts/toonbaazi_truth.py --verify"
+    },
+    {
+      "emoji": "🏆🔒✅",
+      "id": "toonbaazi_identity",
+      "label": "TOONBAAZI ULTIMATE EXTREME GOD TIER identity; CH2 deprecated only",
+      "state": "LOCKED",
+      "receipt": "python scripts/toonbaazi_channel_lock.py --verify"
+    },
+    {
+      "emoji": "🧿🔒✅",
+      "id": "khattri_vault_boundary",
+      "label": "KHATTRI HERE Drive vault metadata-only safety boundary",
+      "state": "LOCKED_DO_NOT_TOUCH",
+      "receipt": "python scripts/toonbaazi_channel_lock.py --verify"
+    },
+    {
+      "emoji": "⛔🔒✅",
+      "id": "dangerous_actions",
+      "label": "Dangerous actions require exact current-conversation owner permission",
+      "state": "LOCKED",
+      "receipt": "python scripts/owner_memory_lock.py --verify"
+    },
+    {
+      "emoji": "🎬🔒✅",
+      "id": "ep01_active_candidate",
+      "label": "EP01 Selected Version B is the sole active script",
+      "state": "LOCKED_TO_HASH",
+      "candidate_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+      "receipt": "python scripts/toonbaazi_truth.py --verify"
+    },
+    {
+      "emoji": "📦🔒✅",
+      "id": "ep01_active_package",
+      "label": "EP01 planning package: 510s, 14 scenes, 42 shots, 46 cues",
+      "state": "PLANNING_SCOPE_LOCKED",
+      "receipt": "python scripts/ep01_active_preflight.py"
+    },
+    {
+      "emoji": "🛡️🔒✅",
+      "id": "stage3_internal_preflight",
+      "label": "Internal phrase and policy-risk preflight passed; external evidence still pending",
+      "state": "INTERNAL_SCOPE_LOCKED",
+      "receipt": "python scripts/ep01_stage3_preflight.py"
+    },
+    {
+      "emoji": "🎙️🔒✅",
+      "id": "table_read_preparation",
+      "label": "Exact-hash table-read packet prepared; recording and consent not claimed",
+      "state": "PREPARATION_SCOPE_LOCKED",
+      "receipt": "python scripts/build_active_table_read.py"
+    },
+    {
+      "emoji": "📱🔒✅",
+      "id": "permanent_lock_screen",
+      "label": "Mobile permanent lock screen and complete recall ledger",
+      "state": "LOCKED",
+      "receipt": "python scripts/locked_work_ledger.py --verify"
+    }
+  ],
+  "pending_source": "config/owner-operating-memory.json#numbered_pending",
+  "unlock_policy": {
+    "silent_unlock_forbidden": true,
+    "automatic_unlock_forbidden": true,
+    "exact_lock_id_required": true,
+    "impact_preview_required": true,
+    "new_receipt_required": true
+  }
+}

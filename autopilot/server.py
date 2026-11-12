@@ -214,8 +214,10 @@ class Dashboard:
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     try:
                         data["owner_operating_memory"] = json.loads((app.root / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
+                        data["locked_work_ledger"] = json.loads((app.root / "config/locked-work-ledger.json").read_text(encoding="utf-8"))
                     except (OSError, ValueError):
                         data["owner_operating_memory"] = None
+                        data["locked_work_ledger"] = None
                     try:
                         data["toonbaazi"] = toonbaazi_audit(app.root)
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
@@ -232,7 +234,7 @@ class Dashboard:
                         data["ep01_stage_score"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
-                if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html"):
+                if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/lock-screen.html"):
                     body = (app.root / "dashboard" / path.removeprefix("/")).read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")

@@ -177,6 +177,19 @@ def main() -> int:
     if not receipt_contract_safe:
         failures.append("EP01 production receipt contract missing or unsafe")
 
+    ch1=load("config/ch1-control-contract.json");ch1_safety=ch1.get("safety",{})
+    ch1_contract_safe=(
+        ch1.get("version") == 1 and ch1.get("expected_handle") == "@unfortunatelyhuman_"
+        and len(ch1.get("receipt_required_true",[])) >= 5
+        and all(ch1_safety.get(key) is False for key in (
+            "administrator_mode","endpoint_security_weakening","unchanged_package_retry_after_policy_block",
+            "youtube_write_authorized","credential_or_token_reporting","automatic_branding_change",
+        ))
+    )
+    evidence["ch1_control_contract_safe"] = ch1_contract_safe
+    if not ch1_contract_safe:
+        failures.append("CH1 owner-control contract missing or unsafe")
+
     control = load("config/control-plane.json")
     channel_ids = [item.get("id") for item in control.get("channels", [])]
     evidence["active_channels"] = channel_ids

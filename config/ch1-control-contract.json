@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "channel": "Unfortunately Human",
+  "expected_handle": "@unfortunatelyhuman_",
+  "branding_manifest": "channel1-dark-v3/branding/SHA256SUMS.txt",
+  "branding_config": "channel1-dark-v3/branding/channel-branding.json",
+  "verifier_package": "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+  "verifier_hash_manifest": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+  "optional_owner_receipt": "state/ch1-owner-control-receipt.json",
+  "receipt_required_true": [
+    "exact_handle_verified",
+    "exact_channel_id_pinned",
+    "youtube_readonly_scope_verified",
+    "youtube_write_scope_absent",
+    "verifier_installed"
+  ],
+  "activation_requires": [
+    "valid owner receipt",
+    "current branding backup receipt",
+    "explicit owner-authorized customization scope",
+    "post-change official API read-back"
+  ],
+  "safety": {
+    "administrator_mode": false,
+    "endpoint_security_weakening": false,
+    "unchanged_package_retry_after_policy_block": false,
+    "youtube_write_authorized": false,
+    "credential_or_token_reporting": false,
+    "automatic_branding_change": false
+  }
+}

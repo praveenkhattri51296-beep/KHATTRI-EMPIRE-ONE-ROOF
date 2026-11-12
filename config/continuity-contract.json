@@ -24,7 +24,9 @@
     "toonbaazi/production/evaluation-system.json",
     "toonbaazi/production/adversarial-review-protocol.json",
     "toonbaazi/production/language-bible.json",
-    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-preflight-v1.json"
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-preflight-v1.json",
+    "toonbaazi/production/anticipation-bible.json",
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/season-bridge-v1.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

@@ -48,6 +48,8 @@
 - `toonbaazi/production/reality-check-board.json` defines an independent evidence-only 100-point final-readiness board. It currently remains unscored and fail-closed because final-candidate performance, originality, rights, render/lip-sync and owner-approval evidence does not exist.
 - Added separate 100-point reference, idea, Khattri-dignity, dialogue/language, script, performance, visual and packaging scorecards so averaging cannot hide a failed layer. A fourteen-pass change-triggered protocol replaces meaningless identical rechecks. Purposeful character-specific Hinglish profanity is allowed for impact, but slurs, owner humiliation, imitation and policy bypass are hard rejects.
 - EP01 Version B remains the on-paper table-read candidate: its existing comparative page score is 89 but is honestly capped/reported at 84 until independent originality, spoken-performance and animatic evidence exists. Its candidate file hash is locked; it is not the final winner or release-ready.
+- Added an earned-anticipation system: each episode must satisfy its own promise before opening a specific fair future question. The EP01→EP02→EP03 candidate bridge scores 88 on paper but reports 84 under the no-audience-evidence cap; it explicitly cannot guarantee that viewers will wait. Anonymous-screen hooks repeating every episode are now an anti-pattern.
+- Latest exact-allowlist scan finds zero active or unknown retired agents. Retired names remain only in deny-lists, tests and historical documentation so any return blocks CI; they are not running agents. Laptop Verifier V9 and Guardian V4 remain safely blocked by Windows policy and must not be retried unchanged or used to weaken endpoint security.
 
 ## Toonbaazi truth
 

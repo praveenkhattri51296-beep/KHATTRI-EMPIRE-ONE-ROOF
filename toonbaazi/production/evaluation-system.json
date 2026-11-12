@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Layered Evaluation System",
   "purpose": "Score each creative layer separately so a high total cannot hide copying, Khattri disrespect, weak performance, rights risk or unfinished production.",
   "score_scale": {
@@ -18,43 +18,159 @@
   "separate_scorecards": [
     {
       "id": "reference_intake_100",
-      "dimensions": {"craft_usefulness":20,"transformability":20,"toonbaazi_relevance":20,"originality_distance":20,"long_term_value":20},
-      "hard_gates": ["specific_expression_rejected","anti_fixation_passed","source_and_date_recorded"]
+      "dimensions": {
+        "craft_usefulness": 20,
+        "transformability": 20,
+        "toonbaazi_relevance": 20,
+        "originality_distance": 20,
+        "long_term_value": 20
+      },
+      "hard_gates": [
+        "specific_expression_rejected",
+        "anti_fixation_passed",
+        "source_and_date_recorded"
+      ]
     },
     {
       "id": "idea_treatment_100",
-      "dimensions": {"original_premise":10,"character_desire":10,"causality":10,"escalation":10,"midpoint_reversal":10,"relationship_cost":10,"earned_payoff":10,"comedy_variety":10,"cinematic_potential":10,"feasibility":10},
+      "dimensions": {
+        "original_premise": 10,
+        "character_desire": 10,
+        "causality": 10,
+        "escalation": 10,
+        "midpoint_reversal": 10,
+        "relationship_cost": 10,
+        "earned_payoff": 10,
+        "comedy_variety": 10,
+        "cinematic_potential": 10,
+        "feasibility": 10
+      },
       "evidence_cap_before_table_read_and_animatic": 84
     },
     {
       "id": "khattri_dignity_and_aura_100",
-      "dimensions": {"dignity":20,"agency":15,"competence":15,"original_aura":15,"emotional_truth":10,"privacy":10,"anti_favoritism":10,"ensemble_strength":5},
-      "hard_gates": ["no_owner_humiliation","no_private_owner_fact","no_celebrity_imitation","no_punching_bag_loop"]
+      "dimensions": {
+        "dignity": 20,
+        "agency": 15,
+        "competence": 15,
+        "original_aura": 15,
+        "emotional_truth": 10,
+        "privacy": 10,
+        "anti_favoritism": 10,
+        "ensemble_strength": 5
+      },
+      "hard_gates": [
+        "no_owner_humiliation",
+        "no_private_owner_fact",
+        "no_celebrity_imitation",
+        "no_punching_bag_loop"
+      ]
     },
     {
       "id": "dialogue_comedy_language_100",
-      "dimensions": {"character_voice":15,"comic_function":15,"precision":10,"performance_rhythm":10,"originality":10,"target_safety":10,"profanity_purpose":10,"intensity_control":5,"subtitle_localization":5,"table_read_response":10},
-      "hard_gates": ["no_protected_trait_slur","no_owner_humiliation","no_copied_catchphrase","current_age_and_platform_review"]
+      "dimensions": {
+        "character_voice": 15,
+        "comic_function": 15,
+        "precision": 10,
+        "performance_rhythm": 10,
+        "originality": 10,
+        "target_safety": 10,
+        "profanity_purpose": 10,
+        "intensity_control": 5,
+        "subtitle_localization": 5,
+        "table_read_response": 10
+      },
+      "hard_gates": [
+        "no_protected_trait_slur",
+        "no_owner_humiliation",
+        "no_copied_catchphrase",
+        "current_age_and_platform_review"
+      ]
     },
     {
       "id": "script_100",
-      "dimensions": {"hook":10,"character_agency":10,"story_causality":10,"scene_progression":10,"comedy":10,"emotion":10,"mystery_fairness":10,"visual_storytelling":10,"ending_payoff":10,"originality":10},
+      "dimensions": {
+        "hook": 10,
+        "character_agency": 10,
+        "story_causality": 10,
+        "scene_progression": 10,
+        "comedy": 10,
+        "emotion": 10,
+        "mystery_fairness": 10,
+        "visual_storytelling": 10,
+        "ending_payoff": 10,
+        "originality": 10
+      },
       "evidence_cap_before_spoken_and_visual_testing": 84
     },
     {
       "id": "performance_100",
-      "dimensions": {"acting_truth":20,"character_distinction":15,"comic_timing":15,"emotional_turns":15,"intelligibility":10,"original_voice":10,"consent":10,"accent_authenticity":5},
-      "requires": ["recorded_table_read","human_listening","performer_consent"]
+      "dimensions": {
+        "acting_truth": 20,
+        "character_distinction": 15,
+        "comic_timing": 15,
+        "emotional_turns": 15,
+        "intelligibility": 10,
+        "original_voice": 10,
+        "consent": 10,
+        "accent_authenticity": 5
+      },
+      "requires": [
+        "recorded_table_read",
+        "human_listening",
+        "performer_consent"
+      ]
     },
     {
       "id": "visual_animation_100",
-      "dimensions": {"original_design":15,"staging_clarity":15,"cinematic_identity":15,"acting_animation":15,"continuity":10,"motion_rhythm":10,"lip_sync":10,"mobile_readability":5,"technical_delivery":5},
-      "requires": ["animatic","render","human_visual_review"]
+      "dimensions": {
+        "original_design": 15,
+        "staging_clarity": 15,
+        "cinematic_identity": 15,
+        "acting_animation": 15,
+        "continuity": 10,
+        "motion_rhythm": 10,
+        "lip_sync": 10,
+        "mobile_readability": 5,
+        "technical_delivery": 5
+      },
+      "requires": [
+        "animatic",
+        "render",
+        "human_visual_review"
+      ]
+    },
+    {
+      "id": "anticipation_and_return_100",
+      "dimensions": {
+        "current_episode_satisfaction": 20,
+        "character_attachment_or_change": 15,
+        "specific_next_question": 15,
+        "fair_clue_or_setup": 10,
+        "future_escalation_runway": 10,
+        "surprise_without_randomness": 10,
+        "next_episode_promise_clarity": 10,
+        "originality": 5,
+        "production_feasibility": 5
+      },
+      "evidence_cap_before_observed_audience_data": 84,
+      "hard_rule": "A cliffhanger cannot compensate for an unresolved current episode or become a return-view guarantee."
     },
     {
       "id": "packaging_100",
-      "dimensions": {"truthful_promise":20,"specific_conflict":15,"curiosity":15,"mobile_read":15,"originality":15,"title_thumbnail_complement":10,"observed_test":10},
-      "requires": ["mobile_test","owner_or_official_observation"]
+      "dimensions": {
+        "truthful_promise": 20,
+        "specific_conflict": 15,
+        "curiosity": 15,
+        "mobile_read": 15,
+        "originality": 15,
+        "title_thumbnail_complement": 10,
+        "observed_test": 10
+      },
+      "requires": [
+        "mobile_test",
+        "owner_or_official_observation"
+      ]
     },
     {
       "id": "final_readiness_100",

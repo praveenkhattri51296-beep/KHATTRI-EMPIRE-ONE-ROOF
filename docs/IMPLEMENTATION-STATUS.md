@@ -40,6 +40,11 @@
 - `state/laptop-installation-status.json` durably records `BLOCKED_BY_WINDOWS_POLICY` without screenshots, secrets or personal filenames. Central status and Auto-Doctor now prevent repeated unchanged-package attempts and prohibit Administrator mode, endpoint-security weakening or code relocation as a bypass.
 - Repository/cloud audits remain active; laptop antivirus/storage automation is not installed and is not claimed healthy.
 
+## Toonbaazi naming truth
+
+- Internal production system: **Toonbaazi — ULTIMATE EXTREME GOD-TIER**.
+- Public channel/studio brand: **Toonbaazi** until explicit owner approval plus name/handle/legal-clearance evidence authorizes a public rename. Automation cannot silently rename the public brand.
+
 ## Toonbaazi truth
 
 Toonbaazi is **not complete**. The repository proves a validated canon/planning system, 200-option EP01 structural battle, an eight-minute V1 script and production specifications. It does not contain a finished animation, lip-sync proof, rights-approved audio/visual inventory, table-read/animatic receipts, render QC or owner release approval. Therefore Toonbaazi originals and backups remain protected. Deleting them would create loss, not cleanup.

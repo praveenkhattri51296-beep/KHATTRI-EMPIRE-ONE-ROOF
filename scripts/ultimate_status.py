@@ -150,7 +150,8 @@ def main() -> int:
             "external_publish_authorized": False,
         },
         "ch2": {
-            "name": "Toonbaazi",
+            "name": "Toonbaazi — ULTIMATE EXTREME GOD-TIER",
+            "public_brand_name":"Toonbaazi",
             "structure_validated": toonbaazi_ok,
             "validator": toonbaazi_output.splitlines()[:2],
             "release_ready": toonbaazi_ready and production_gate.get("release_ready") is True,

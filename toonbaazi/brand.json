@@ -1,7 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "master_brand": "Toonbaazi",
-  "decision": "retain_as_working_master_brand",
+  "production_system_name": "Toonbaazi — ULTIMATE EXTREME GOD-TIER",
+  "public_brand_name": "Toonbaazi",
+  "naming_rule": "Use the full ULTIMATE EXTREME GOD-TIER name for the internal production system and reports. Keep the public channel/studio name Toonbaazi until owner approval and clearance evidence explicitly authorize a rename.",
+  "decision": "retain_public_brand_and_lock_ultimate_production_system_name",
   "rationale": ["short and memorable","combines animation with Indian mischief","supports comedy, mystery and multiple future shows","pronounceable beyond one language","does not trap the brand inside one campus premise"],
   "architecture": {"channel_and_studio":"Toonbaazi","flagship_show":"title pending tested development","season_subtitle":"derived from the locked season conflict, never reference branding"},
   "clearance_before_final_lock": ["YouTube name confusion search","social handle check","domain check","Indian and target-market trademark review","spoken recall test","international pronunciation test"],

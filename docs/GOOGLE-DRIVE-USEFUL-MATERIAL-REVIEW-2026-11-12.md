@@ -16,7 +16,7 @@ None was executed, restored, promoted to canon, or represented as production-rea
 ## Use now
 
 - Keep `TOONBAAZI_LONG_FORM_MASTER_USER_ORIGINAL.py` as the owner authority: 5–10 minutes, 30 FPS, long-form first.
-- Keep the useful verified original measurements already represented in `toonbaazi/ultimate-extreme-god-tier-v3.json`: original visual direction, measured voice baselines, and strict take/transform/reject copyright boundaries.
+- Keep the useful verified original measurements already represented in `toonbaazi/series-canon.json`: original visual direction, measured voice baselines, and strict take/transform/reject copyright boundaries.
 - Use `TOONBAAZI_DRIVE_BACKUP_INDEX_2026-11-11.md` as the recovery map for character, expression, production, code, worker-state, long-form, and multipart Dropbox backups.
 - Use `00_START_HERE_LONG_VIDEO.md` as an external asset/status map, not as proof that EP01 is finished or perceptually approved.
 

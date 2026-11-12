@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the preserved, owner-directed EP01 V2 production-planning package.
+"""Build production revision 2 for the selected EP01 Version B script.
 
-V1 remains untouched as rollback/comparison evidence. V2 promotes the later
-Version-B event treatment into the active reconciliation lane, but claims no
-performance, art, rights, final approval, audience response, or release state.
+The selected Version B path is the one canonical active script. V1 and Version
+A remain rollback/comparison evidence. Revision 2 claims no performance, art,
+rights, final approval, audience response, or release state.
 """
 from __future__ import annotations
 import hashlib,json,re,textwrap
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 EP=ROOT/"toonbaazi/production/episodes/tb-s01e01"
-SCRIPT=EP/"script-v2.md"
+SCRIPT=EP/"ultimate-battle/version-b-event-level.md"
 SCENE_RE=re.compile(r"^## (S\d{2}) — (.+?) \((\d+):(\d+)–(\d+):(\d+)\)$")
 BOLD=re.compile(r"^\*\*(.+?)\*\*$")
 SPEAKER=re.compile(r"^(KHATTRI|ROCKY|GOLU|STAFF|PROFESSOR)(?:\s*\((.+)\))?$",re.I)
@@ -62,12 +62,12 @@ for raw in text.splitlines():
  if pending and line and not line.startswith(("#","---")):
   counts[scene]+=1;sp,delivery=pending;cues.append({"id":f"{scene}-{counts[scene]:03d}","scene":scene,"cue_in_scene":counts[scene],"speaker":sp,"delivery":delivery,"dialogue":line,"recording_state":"not_recorded","rights_state":"unverified","lip_sync_state":"not_started"});pending=None
 
-selection={"version":2,"episode":"tb-s01e01","status":"owner_directed_reconciliation_active_final_story_approval_pending","exact_system_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER","active_script":"toonbaazi/production/episodes/tb-s01e01/script-v2.md","active_script_sha256":sha(SCRIPT),"preserved_predecessors":["script-v1.md","ultimate-battle/version-a-foundation-perfected.md","ultimate-battle/version-b-event-level.md"],"decision":"Use the later event-level rebuild as active production-planning source, retain every prior version for rollback/comparison, add selective original Hinglish intensity, and regenerate every script-dependent artifact under V2 names.","non_negotiables":["independent Toonbaazi authorship","Khattri dignity, agency, warmth and fallibility without compulsory victory","capable Rocky and Golu","current episode resolves before specific continuation hook","references remain abstract comparison only","no final-readiness claim without receipts and owner approval"],"boundaries":{"deletes_prior_work":False,"claims_final_story_approval":False,"claims_art_or_audio_exists":False,"claims_release_ready":False,"authorizes_publish":False}}
-dump("episode-canon-v2.json",selection)
-board={"version":2,"episode":"tb-s01e01","status":"active_reconciliation_board_not_final_approval","runtime_seconds":510,"source_script":"toonbaazi/production/episodes/tb-s01e01/script-v2.md","source_sha256":sha(SCRIPT),"scenes":[{k:v for k,v in s.items() if k not in ("shot_intents","assets")} for s in scenes],"truth":"This board reflects the owner-directed latest creative lane. Timing remains a page plan until table read and animatic review."}
-board_path=dump("scene-board-v2.json",board)
-cues_doc={"version":2,"episode":"tb-s01e01","source_script":selection["active_script"],"source_sha256":sha(SCRIPT),"status":"recording_not_started","language_pass":"selective_original_hinglish","audio_spec":{"sample_rate_hz":44100,"minimum_bitrate_kbps":64,"preferred_format":"wav_lossless_master"},"naming":"{cue_id}_{speaker_lower}_v2.wav","cue_count":len(cues),"scenes":len(counts),"speaker_counts":dict(sorted(Counter(x["speaker"] for x in cues).items())),"cues":cues,"truth":"Cue extraction is planning only; no recording, consent, performance, rights or lip-sync is claimed."}
-cues_path=dump("dialogue-cues-v2.json",cues_doc)
+selection={"version":2,"episode":"tb-s01e01","status":"selected_version_b_unique_active_final_story_approval_pending","exact_system_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER","active_script":"toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md","active_script_sha256":sha(SCRIPT),"creative_identity":"selected_version_b","production_revision":2,"historical_scored_baseline_sha256":"50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4","preserved_predecessors":["script-v1.md","ultimate-battle/version-a-foundation-perfected.md"],"decision":"Keep one canonical selected Version B script, apply the 8:30 timing and selective-language production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.","non_negotiables":["independent Toonbaazi authorship","Khattri dignity, agency, warmth and fallibility without compulsory victory","capable Rocky and Golu","current episode resolves before specific continuation hook","references remain abstract comparison only","no final-readiness claim without receipts and owner approval"],"boundaries":{"deletes_prior_work":False,"claims_final_story_approval":False,"claims_art_or_audio_exists":False,"claims_release_ready":False,"authorizes_publish":False}}
+dump("active-selection.json",selection)
+board={"version":2,"episode":"tb-s01e01","status":"selected_version_b_board_not_final_approval","runtime_seconds":510,"source_script":"toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md","source_sha256":sha(SCRIPT),"scenes":[{k:v for k,v in s.items() if k not in ("shot_intents","assets")} for s in scenes],"truth":"This board is generated from the one active selected Version B script. Timing remains a page plan until table read and animatic review."}
+board_path=dump("active-scene-board.json",board)
+cues_doc={"version":2,"episode":"tb-s01e01","source_script":selection["active_script"],"source_sha256":sha(SCRIPT),"status":"recording_not_started","language_pass":"selective_original_hinglish","audio_spec":{"sample_rate_hz":44100,"minimum_bitrate_kbps":64,"preferred_format":"wav_lossless_master"},"naming":"{cue_id}_{speaker_lower}_active.wav","cue_count":len(cues),"scenes":len(counts),"speaker_counts":dict(sorted(Counter(x["speaker"] for x in cues).items())),"cues":cues,"truth":"Cue extraction is planning only; no recording, consent, performance, rights or lip-sync is claimed."}
+cues_path=dump("active-dialogue-cues.json",cues_doc)
 
 # Three sequential edit shots per scene. Cue allocation balances estimated speech load.
 shots=[];cue_to_shot={}
@@ -83,8 +83,8 @@ for s in scenes:
   shot={"id":f"{s['id']}-{chr(65+n)}","scene":s["id"],"start":cuts[n],"end":cuts[n+1],"frames":(cuts[n+1]-cuts[n])*30,"intent":s["shot_intents"][n],"description":f"{s['title'].title()}: {s['shot_intents'][n]}; preserve readable acting, geography and independent composition.","cues":groups[n],"assets":s["assets"],"review_state":"blueprint_only_not_rendered"}
   shots.append(shot)
   for cid in groups[n]:cue_to_shot[cid]=shot["id"]
-plan={"version":2,"episode":"tb-s01e01","status":"active_blueprint_not_rendered","fps":30,"runtime_seconds":510,"source_board":"toonbaazi/production/episodes/tb-s01e01/scene-board-v2.json","source_board_sha256":sha(board_path),"source_cues":"toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v2.json","source_cues_sha256":sha(cues_path),"shot_count":len(shots),"shots":shots,"boundaries":{"claims_animatic_exists":False,"claims_artwork_exists":False,"claims_perceptual_qc":False,"claims_owner_approval":False,"authorizes_external_publish":False},"truth":"The 42-shot V2 blueprint is deterministic production input, not a rendered animatic."}
-plan_path=dump("animatic-plan-v2.json",plan)
+plan={"version":2,"episode":"tb-s01e01","status":"active_blueprint_not_rendered","fps":30,"runtime_seconds":510,"source_board":"toonbaazi/production/episodes/tb-s01e01/active-scene-board.json","source_board_sha256":sha(board_path),"source_cues":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json","source_cues_sha256":sha(cues_path),"shot_count":len(shots),"shots":shots,"boundaries":{"claims_animatic_exists":False,"claims_artwork_exists":False,"claims_perceptual_qc":False,"claims_owner_approval":False,"authorizes_external_publish":False},"truth":"The 42-shot active production blueprint is deterministic production input, not a rendered animatic."}
+plan_path=dump("active-animatic-plan.json",plan)
 
 # Scratch cue timing.
 cue_map={x["id"]:x for x in cues};timed=[];pressure=[]
@@ -96,11 +96,11 @@ for shot in shots:
  cursor=shot["start"]+edge
  for i,(cid,w) in enumerate(zip(ids,want)):
   c=cue_map[cid];d=w*scale;end=cursor+d;timed.append({"cue_id":cid,"scene":c["scene"],"shot":shot["id"],"speaker":c["speaker"],"dialogue":c["dialogue"],"word_count":words(c["dialogue"]),"target_start":round(cursor,3),"target_end":round(end,3),"target_duration":round(d,3),"timing_state":"scratch_estimate_not_performance_evidence","recording_state":"not_recorded","rights_state":"unverified"});cursor=end+(.28 if i<len(ids)-1 else 0)
-timing={"version":2,"episode":"tb-s01e01","status":"scratch_timing_not_recorded","fps":30,"runtime_seconds":510,"source_plan":"toonbaazi/production/episodes/tb-s01e01/animatic-plan-v2.json","source_plan_sha256":sha(plan_path),"source_cues":"toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v2.json","source_cues_sha256":sha(cues_path),"cue_count":len(timed),"pressure_shots":pressure,"speaker_target_seconds":dict(sorted((k,round(v,3)) for k,v in Counter({}).items())),"cues":timed,"boundaries":{"claims_audio_recorded":False,"claims_performance_approved":False,"claims_final_timing":False,"claims_rights_cleared":False},"truth":"Scratch timing is editorial estimation only."}
+timing={"version":2,"episode":"tb-s01e01","status":"scratch_timing_not_recorded","fps":30,"runtime_seconds":510,"source_plan":"toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json","source_plan_sha256":sha(plan_path),"source_cues":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json","source_cues_sha256":sha(cues_path),"cue_count":len(timed),"pressure_shots":pressure,"speaker_target_seconds":dict(sorted((k,round(v,3)) for k,v in Counter({}).items())),"cues":timed,"boundaries":{"claims_audio_recorded":False,"claims_performance_approved":False,"claims_final_timing":False,"claims_rights_cleared":False},"truth":"Scratch timing is editorial estimation only."}
 sp=defaultdict(float)
 for x in timed:sp[x["speaker"]]+=x["target_duration"]
 timing["speaker_target_seconds"]={k:round(v,3) for k,v in sorted(sp.items())}
-timing_path=dump("dialogue-timing-v2.json",timing)
+timing_path=dump("active-dialogue-timing.json",timing)
 
 # Review-only subtitles.
 events=[]
@@ -109,9 +109,9 @@ for c in timed:
  for i,(card,w) in enumerate(zip(cards,weights),1):
   end=c["target_end"] if i==len(cards) else cursor+minimum+extra*w/sum(weights);events.append({"cue_id":c["cue_id"],"part":i,"parts":len(cards),"speaker":c["speaker"],"start":round(cursor,3),"end":round(end,3),"lines":card});cursor=end
 blocks=[f"{i}\n{ts(e['start'])} --> {ts(e['end'])}\n"+"\n".join(e["lines"]) for i,e in enumerate(events,1)]
-srt=EP/"subtitles-hinglish-scratch-v2.srt";srt.write_text("\n\n".join(blocks)+"\n",encoding="utf-8")
-subs={"version":2,"episode":"tb-s01e01","status":"scratch_subtitles_not_human_reviewed","language":"Hinglish-Latin","source_timing":"toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v2.json","source_timing_sha256":sha(timing_path),"output_srt":"toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.srt","output_srt_sha256":sha(srt),"cue_count":len(timed),"event_count":len(events),"maximum_characters_per_line":42,"maximum_lines_per_event":2,"minimum_event_duration_seconds":round(min(e["end"]-e["start"] for e in events),3),"maximum_estimated_characters_per_second":round(max(sum(map(len,e["lines"]))/(e["end"]-e["start"]) for e in events),3),"events":events,"boundaries":{"claims_human_review":False,"claims_final_audio_alignment":False,"claims_accessibility_complete":False,"claims_release_ready":False},"truth":"Generated from V2 scratch timing, not final audio."}
-dump("subtitles-hinglish-scratch-v2.json",subs)
+srt=EP/"active-subtitles.srt";srt.write_text("\n\n".join(blocks)+"\n",encoding="utf-8")
+subs={"version":2,"episode":"tb-s01e01","status":"scratch_subtitles_not_human_reviewed","language":"Hinglish-Latin","source_timing":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json","source_timing_sha256":sha(timing_path),"output_srt":"toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt","output_srt_sha256":sha(srt),"cue_count":len(timed),"event_count":len(events),"maximum_characters_per_line":42,"maximum_lines_per_event":2,"minimum_event_duration_seconds":round(min(e["end"]-e["start"] for e in events),3),"maximum_estimated_characters_per_second":round(max(sum(map(len,e["lines"]))/(e["end"]-e["start"]) for e in events),3),"events":events,"boundaries":{"claims_human_review":False,"claims_final_audio_alignment":False,"claims_accessibility_complete":False,"claims_release_ready":False},"truth":"Generated from active scratch timing, not final audio."}
+dump("active-subtitles.json",subs)
 
 # Asset manifest and deterministic priority board.
 uses=defaultdict(list)
@@ -124,44 +124,44 @@ for aid,shot_ids in sorted(uses.items()):
  first=int(shot_ids[0][1:3]);scene_uses={shot[:3] for shot in shot_ids}
  priority="P0" if first<=4 or len(scene_uses)>=2 or aid in {"PROP_PUBLIC_BOARD_V2","PROP_GOLU_PHONE_V2","CHAR_TRIO_NIGHT"} else "P1" if first<=10 else "P2"
  assets.append({"id":aid,"kind":kind(aid),"shots":shot_ids,"priority":priority,"creation_state":"not_created","provenance_state":"missing","rights_state":"unverified","approval_state":"not_reviewed"})
-manifest={"version":2,"episode":"tb-s01e01","status":"requirements_only_assets_not_created","source_plan":"toonbaazi/production/episodes/tb-s01e01/animatic-plan-v2.json","source_plan_sha256":sha(plan_path),"required_assets":len(assets),"assets":assets,"boundaries":{"claims_assets_created":False,"claims_provenance_verified":False,"claims_rights_cleared":False,"claims_art_approved":False},"truth":"Requirements are not artwork or rights evidence."}
-manifest_path=dump("animatic-asset-manifest-v2.json",manifest)
+manifest={"version":2,"episode":"tb-s01e01","status":"requirements_only_assets_not_created","source_plan":"toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json","source_plan_sha256":sha(plan_path),"required_assets":len(assets),"assets":assets,"boundaries":{"claims_assets_created":False,"claims_provenance_verified":False,"claims_rights_cleared":False,"claims_art_approved":False},"truth":"Requirements are not artwork or rights evidence."}
+manifest_path=dump("active-animatic-assets.json",manifest)
 lanes={"identity_and_cold_open":[],"story_progression":[],"climax_and_carry":[]}
 for a in assets:
  lanes["identity_and_cold_open" if a["priority"]=="P0" else "story_progression" if a["priority"]=="P1" else "climax_and_carry"].append(a["id"])
-board2={"version":2,"episode":"tb-s01e01","status":"priority_board_assets_not_created","source_manifest":"toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v2.json","source_manifest_sha256":sha(manifest_path),"priority_counts":dict(sorted(Counter(a["priority"] for a in assets).items())),"lanes":lanes,"assets":assets,"boundaries":manifest["boundaries"],"truth":"Priority is sequencing guidance, not completion evidence."}
-dump("asset-production-board-v2.json",board2)
+board2={"version":2,"episode":"tb-s01e01","status":"priority_board_assets_not_created","source_manifest":"toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json","source_manifest_sha256":sha(manifest_path),"priority_counts":dict(sorted(Counter(a["priority"] for a in assets).items())),"lanes":lanes,"assets":assets,"boundaries":manifest["boundaries"],"truth":"Priority is sequencing guidance, not completion evidence."}
+dump("active-asset-board.json",board2)
 
-language={"version":2,"episode":"tb-s01e01","status":"selective_page_pass_requires_table_read_and_owner_review","source_script":"toonbaazi/production/episodes/tb-s01e01/script-v2.md","source_sha256":sha(SCRIPT),"comparisons":[
+language={"version":2,"episode":"tb-s01e01","status":"selective_page_pass_requires_table_read_and_owner_review","source_script":"toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md","source_sha256":sha(SCRIPT),"comparisons":[
 {"scene":"S08","speaker":"ROCKY","clean":"Ye drama band kar. Villain chahiye toh mujhe banao.","selective":"Ye bakchodi band kar. Villain chahiye toh mujhe banao.","bleeped":"Ye bak— band kar. Villain chahiye toh mujhe banao.","selected_on_page":"selective","function":"protective pressure burst"},
 {"scene":"S10","speaker":"KHATTRI","clean":"Phone todne ki zarurat nahi. Iski bekaar script todni hai.","selective":"Phone todne ki zarurat nahi. Iski bakwaas script todni hai.","bleeped":"Phone todne ki zarurat nahi. Iski b— script todni hai.","selected_on_page":"selective","function":"rare precise low-volume rejection"},
 {"scene":"S11","speaker":"GOLU","clean":"Sach bhi tere liye content hai? Band ho ja.","selective":"Sach bhi tere liye content hai? Bhaad mein ja.","bleeped":"Sach bhi tere liye content hai? Bhaa— mein ja.","selected_on_page":"selective","function":"emotion-first refusal of exploitation"}],"hard_rejects":["protected-trait slur","owner humiliation","real-person harassment","copied catchphrase or cadence","profanity as episode identity","quantity quota"],"boundaries":{"claims_table_read_winner":False,"claims_owner_language_approval":False,"claims_platform_safety":False},"truth":"Selective lines are page choices only; clean/selective/bleep comparison remains mandatory in table read."}
-dump("language-pass-comparison-v2.json",language)
+dump("active-language-pass.json",language)
 
 pack={"version":2,"episode":"tb-s01e01","status":"page_tournament_not_owner_approved_or_audience_tested","evidence_cap":80,"titles":[{"id":"T1","text":"Pyaar, Wi-Fi aur Dhokha"},{"id":"T2","text":"Har Phone Par Golu"},{"id":"T3","text":"Secret Choose Karo"},{"id":"T4","text":"Café Ne Sabko Expose Kar Diya"},{"id":"T5","text":"Golu Ka Fake Pyaar LIVE"},{"id":"T6","text":"Phone Neeche Rakho"}],"thumbnails":[{"id":"H1","concept":"Golu foreground; thirty cyan phones behind; red CHOOSE ONE SECRET board; no invented admirer face","focal_elements":3},{"id":"H2","concept":"Khattri portrait at 82 percent while Rocky shields him and Golu hesitates","focal_elements":3},{"id":"H3","concept":"Trio phones face-down against a panicking cyan board","focal_elements":2},{"id":"H4","concept":"Warm restored trio versus one dying cyan screen, broken-bars-zero clue small but readable","focal_elements":3}],"recommended_pair":{"title_id":"T1","thumbnail_id":"H1","state":"page_recommendation_not_owner_approved","reason":"Retains episode identity while honestly promising the event-level cold open."},"tests":[{"id":"title_only","state":"pending_real_impressions"},{"id":"thumbnail_only","state":"pending_real_impressions"}],"boundaries":{"claims_rendered_thumbnail":False,"claims_mobile_test":False,"claims_audience_sample":False,"claims_ctr_result":False,"claims_owner_approval":False},"truth":"Page tournament is not audience evidence."}
-dump("packaging-tournament-v2.json",pack)
+dump("active-packaging.json",pack)
 
 contract=ROOT/"toonbaazi/production/receipt-contract.json"
-readiness={"version":2,"episode":"tb-s01e01","purpose":"Prepare exact V2 review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.","sources":{
-"active_selection":{"path":"toonbaazi/production/episodes/tb-s01e01/episode-canon-v2.json","sha256":sha(EP/"episode-canon-v2.json")},
-"script":{"path":"toonbaazi/production/episodes/tb-s01e01/script-v2.md","sha256":sha(SCRIPT)},
-"dialogue_cues":{"path":"toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v2.json","sha256":sha(cues_path),"cue_count":len(cues),"scene_count":len(scenes),"speaker_counts":cues_doc["speaker_counts"]},
-"scene_board":{"path":"toonbaazi/production/episodes/tb-s01e01/scene-board-v2.json","sha256":sha(board_path),"runtime_seconds":510,"scene_count":len(scenes)},
-"animatic_plan":{"path":"toonbaazi/production/episodes/tb-s01e01/animatic-plan-v2.json","sha256":sha(plan_path),"shot_count":len(shots),"cue_count":len(cues)},
-"animatic_assets":{"path":"toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v2.json","sha256":sha(manifest_path),"asset_count":len(assets)},
-"dialogue_timing":{"path":"toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v2.json","sha256":sha(timing_path),"cue_count":len(cues),"pressure_shots":len(pressure)},
-"asset_production_board":{"path":"toonbaazi/production/episodes/tb-s01e01/asset-production-board-v2.json","sha256":sha(EP/"asset-production-board-v2.json"),"asset_count":len(assets)},
-"scratch_subtitles":{"path":"toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.json","sha256":sha(EP/"subtitles-hinglish-scratch-v2.json"),"cue_count":len(cues),"event_count":len(events)},
-"scratch_subtitles_srt":{"path":"toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.srt","sha256":sha(srt)},
-"language_comparison":{"path":"toonbaazi/production/episodes/tb-s01e01/language-pass-comparison-v2.json","sha256":sha(EP/"language-pass-comparison-v2.json"),"comparison_count":3},
+readiness={"version":2,"episode":"tb-s01e01","purpose":"Prepare exact selected-Version-B review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.","sources":{
+"active_selection":{"path":"toonbaazi/production/episodes/tb-s01e01/active-selection.json","sha256":sha(EP/"active-selection.json")},
+"script":{"path":"toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md","sha256":sha(SCRIPT)},
+"dialogue_cues":{"path":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json","sha256":sha(cues_path),"cue_count":len(cues),"scene_count":len(scenes),"speaker_counts":cues_doc["speaker_counts"]},
+"scene_board":{"path":"toonbaazi/production/episodes/tb-s01e01/active-scene-board.json","sha256":sha(board_path),"runtime_seconds":510,"scene_count":len(scenes)},
+"animatic_plan":{"path":"toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json","sha256":sha(plan_path),"shot_count":len(shots),"cue_count":len(cues)},
+"animatic_assets":{"path":"toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json","sha256":sha(manifest_path),"asset_count":len(assets)},
+"dialogue_timing":{"path":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json","sha256":sha(timing_path),"cue_count":len(cues),"pressure_shots":len(pressure)},
+"asset_production_board":{"path":"toonbaazi/production/episodes/tb-s01e01/active-asset-board.json","sha256":sha(EP/"active-asset-board.json"),"asset_count":len(assets)},
+"scratch_subtitles":{"path":"toonbaazi/production/episodes/tb-s01e01/active-subtitles.json","sha256":sha(EP/"active-subtitles.json"),"cue_count":len(cues),"event_count":len(events)},
+"scratch_subtitles_srt":{"path":"toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt","sha256":sha(srt)},
+"language_comparison":{"path":"toonbaazi/production/episodes/tb-s01e01/active-language-pass.json","sha256":sha(EP/"active-language-pass.json"),"comparison_count":3},
 "receipt_contract":{"path":"toonbaazi/production/receipt-contract.json","sha256":hashlib.sha256(contract.read_bytes()).hexdigest()}},
 "receipt_readiness":{
-"originality-review.json":{"packet_state":"prepared_waiting_independent_reviewer","external_receipt_state":"pending","inputs":["exact V2 script hash","reference-removal test","anti-copy transformation rules"],"cannot_be_self_attested":True},
+"originality-review.json":{"packet_state":"prepared_waiting_independent_reviewer","external_receipt_state":"pending","inputs":["exact active script hash","reference-removal test","anti-copy transformation rules"],"cannot_be_self_attested":True},
 "table-read.json":{"packet_state":"prepared_waiting_performers","external_receipt_state":"pending","inputs":[f"{len(cues)} ordered cues across {len(scenes)} scenes","clean/selective/bleep comparison","consent before recording","unclear-line log"],"cannot_be_self_attested":True},
 "animatic-qc.json":{"packet_state":"prepared_waiting_animatic","external_receipt_state":"pending","inputs":["510-second board","14 scenes and 42 shots","46 cues exactly once","63 rights-unverified assets","mobile text, pacing and story clarity"],"cannot_be_self_attested":True},
 "rights-clearance.json":{"packet_state":"inventory_prepared_waiting_lawful_evidence","external_receipt_state":"pending","categories":{"script":"pending independent originality and policy review","visuals":"pending provenance and license evidence","voices":"pending consent and usage grant","music":"pending original or licensed evidence","sfx":"pending per-effect license evidence","thumbnail":"pending final provenance and clearance"},"cannot_be_self_attested":True},
 "render-qc.json":{"packet_state":"checklist_prepared_waiting_final_render","external_receipt_state":"pending","inputs":["decode checks","510-second comparison","46-cue lip-sync review","technical QC"],"cannot_be_self_attested":True},
 "owner-approval.json":{"packet_state":"not_actionable_until_other_five_receipts_verify","external_receipt_state":"pending","owner_actionable_now":False,"cannot_be_self_attested":True}},
-"boundaries":{"claims_any_receipt_verified":False,"claims_rights_cleared":False,"claims_render_exists":False,"claims_owner_approval":False,"authorizes_recording":False,"authorizes_external_publish":False,"contains_credentials_or_personal_data":False},"truth":"V2 packets are prepared inputs only; external evidence remains pending."}
-dump("evidence-readiness-v2.json",readiness)
+"boundaries":{"claims_any_receipt_verified":False,"claims_rights_cleared":False,"claims_render_exists":False,"claims_owner_approval":False,"authorizes_recording":False,"authorizes_external_publish":False,"contains_credentials_or_personal_data":False},"truth":"Active-script packets are prepared inputs only; external evidence remains pending."}
+dump("active-evidence-readiness.json",readiness)
 print(json.dumps({"script_sha256":sha(SCRIPT),"runtime_seconds":510,"scenes":len(scenes),"shots":len(shots),"cues":len(cues),"timing_pressure_shots":len(pressure),"subtitle_events":len(events),"assets":len(assets),"priorities":board2["priority_counts"]},indent=2))

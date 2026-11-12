@@ -1,19 +1,19 @@
 {
   "version": 2,
   "episode": "tb-s01e01",
-  "purpose": "Prepare exact V2 review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.",
+  "purpose": "Prepare exact selected-Version-B review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.",
   "sources": {
     "active_selection": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/episode-canon-v2.json",
-      "sha256": "2af4172ebebfa227612634e84a6fd4bd3d61deff47e99e6e787737e5eda13979"
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+      "sha256": "b86c99750548cd7a37faa93b9f98dad4072ec511772d8c53cbb3dcb4738dd6bb"
     },
     "script": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
-      "sha256": "89c74bd7593d754610a3a03551cce2e6c0fd8ab22b473130e65c6e94dd34c74b"
+      "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+      "sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66"
     },
     "dialogue_cues": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v2.json",
-      "sha256": "f85b6a2e825dccf892e9cbe9a6e87ebc8d8c89ea142239cb93004f7137ee1264",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
+      "sha256": "83d6306bc20d036ade5be978c36e79a587ec09752bff5b657a71444d63cd9ea9",
       "cue_count": 46,
       "scene_count": 14,
       "speaker_counts": {
@@ -24,46 +24,46 @@
       }
     },
     "scene_board": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/scene-board-v2.json",
-      "sha256": "91dcd303a953667b35c1f35a8fa5e6ae232ceadfe9d6c520ffad442318d763fb",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+      "sha256": "aca7de1aa97611d2e822470525b5422955172802d84de9b6b172d8510c2916e0",
       "runtime_seconds": 510,
       "scene_count": 14
     },
     "animatic_plan": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v2.json",
-      "sha256": "4416e0a134d8d38ddb81d39e09ca9611a5e64b204daf00b75ed6547b811300de",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+      "sha256": "d0ffcb0ded4d7e390de101e7a7c8a511e57c4bdb2a1d3453aa5844bd96b7078d",
       "shot_count": 42,
       "cue_count": 46
     },
     "animatic_assets": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v2.json",
-      "sha256": "16f658ca04f034671cfaa31423896cfd04796940b76fb7cab4530c2fa16f470a",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
+      "sha256": "b318c4eebdb9228d0ddb79122b24d5b4be91b1daf90c155ab4ad3bf9c29a1a4a",
       "asset_count": 63
     },
     "dialogue_timing": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v2.json",
-      "sha256": "49ec35f458dd0b9d7fc47e5ae3942d69994e7ef045c20d49a91d83062aa21430",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
+      "sha256": "8dfdb57fc94f5ae4c9d27db503e530b0dcecd2bef9daf9989f119aab36ac5fe4",
       "cue_count": 46,
       "pressure_shots": 0
     },
     "asset_production_board": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/asset-production-board-v2.json",
-      "sha256": "3c69d79b7a02aaa7befd7e609496567be8d4f389bf25ac08bc539caa59fb5c5c",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
+      "sha256": "f72a4701a72cf9442f84994f35e05705f6f953856b50dc999f4ecb31b8eaea11",
       "asset_count": 63
     },
     "scratch_subtitles": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.json",
-      "sha256": "156a21e4d665b8ae4fe82e73a2efa44fd0cc1e00cfcd2b7d03dde16fad507fcc",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
+      "sha256": "47f9dec254adb5b5ef1ae6f6ef838f8c5042de2207675c1306789e43fcb251f7",
       "cue_count": 46,
       "event_count": 48
     },
     "scratch_subtitles_srt": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.srt",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
       "sha256": "9be349805f675fa2eef475b2ec71517b1b451cd6e090925763a97efb4c1a3490"
     },
     "language_comparison": {
-      "path": "toonbaazi/production/episodes/tb-s01e01/language-pass-comparison-v2.json",
-      "sha256": "f1980902caab9de3bb6a4a13a2f94747d8490d79ecccf74df1aa3d297495fd26",
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json",
+      "sha256": "4e9a387033de69bab759ce573ba18adddd8c5d64eff6b0732bfb111fb008067c",
       "comparison_count": 3
     },
     "receipt_contract": {
@@ -76,7 +76,7 @@
       "packet_state": "prepared_waiting_independent_reviewer",
       "external_receipt_state": "pending",
       "inputs": [
-        "exact V2 script hash",
+        "exact active script hash",
         "reference-removal test",
         "anti-copy transformation rules"
       ],
@@ -145,5 +145,5 @@
     "authorizes_external_publish": false,
     "contains_credentials_or_personal_data": false
   },
-  "truth": "V2 packets are prepared inputs only; external evidence remains pending."
+  "truth": "Active-script packets are prepared inputs only; external evidence remains pending."
 }

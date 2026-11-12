@@ -79,7 +79,7 @@ class ToonbaaziCanonTests(unittest.TestCase):
 
     def test_exact_owner_name_is_locked_without_faking_live_channel_deployment(self):
         brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())
-        canon=json.loads((ROOT/"toonbaazi/ultimate-extreme-god-tier-v3.json").read_text())
+        canon=json.loads((ROOT/"toonbaazi/series-canon.json").read_text())
         exact="TOONBAAZI ULTIMATE EXTREME GOD TIER"
         self.assertEqual(brand["master_brand"],exact)
         self.assertEqual(brand["production_system_name"],exact)
@@ -187,13 +187,16 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("not evidence that viewers will wait",bridge["truth"])
         self.assertEqual(bridge["status"],"candidate_bridge_not_owner_approved_canon")
 
-    def test_version_b_preflight_is_hash_locked_scored_and_not_final(self):
+    def test_version_b_preflight_separates_historical_score_from_active_hash(self):
         base=ROOT/"toonbaazi/production/episodes/tb-s01e01/ultimate-battle"
         preflight=json.loads((base/"version-b-preflight-v1.json").read_text())
         comparison=json.loads((base/"comparison.json").read_text())
         candidate=(base/preflight["candidate_file"]).read_bytes()
         raw=sum(values["version_b"] for values in comparison["dimensions"].values())
-        self.assertEqual(preflight["candidate_sha256"],hashlib.sha256(candidate).hexdigest())
+        self.assertEqual(preflight["active_production_revision_sha256"],hashlib.sha256(candidate).hexdigest())
+        self.assertEqual(preflight["historical_scored_baseline_sha256"],"50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4")
+        self.assertIsNone(preflight["active_production_revision_score"])
+        self.assertFalse(preflight["score_transfer_to_active_revision"])
         self.assertEqual(preflight["idea_treatment_score"]["raw_comparative_score"],raw)
         self.assertEqual(preflight["idea_treatment_score"]["evidence_cap"],84)
         self.assertEqual(preflight["idea_treatment_score"]["reported_score"],min(raw,84))

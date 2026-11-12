@@ -4,10 +4,10 @@
   "status": "active_blueprint_not_rendered",
   "fps": 30,
   "runtime_seconds": 510,
-  "source_board": "toonbaazi/production/episodes/tb-s01e01/scene-board-v2.json",
-  "source_board_sha256": "91dcd303a953667b35c1f35a8fa5e6ae232ceadfe9d6c520ffad442318d763fb",
-  "source_cues": "toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v2.json",
-  "source_cues_sha256": "f85b6a2e825dccf892e9cbe9a6e87ebc8d8c89ea142239cb93004f7137ee1264",
+  "source_board": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+  "source_board_sha256": "aca7de1aa97611d2e822470525b5422955172802d84de9b6b172d8510c2916e0",
+  "source_cues": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
+  "source_cues_sha256": "83d6306bc20d036ade5be978c36e79a587ec09752bff5b657a71444d63cd9ea9",
   "shot_count": 42,
   "shots": [
     {
@@ -838,5 +838,5 @@
     "claims_owner_approval": false,
     "authorizes_external_publish": false
   },
-  "truth": "The 42-shot V2 blueprint is deterministic production input, not a rendered animatic."
+  "truth": "The 42-shot active production blueprint is deterministic production input, not a rendered animatic."
 }

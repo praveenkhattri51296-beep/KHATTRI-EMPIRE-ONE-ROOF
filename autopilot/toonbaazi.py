@@ -408,8 +408,10 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     candidate=ultimate/preflight.get("candidate_file","")
     candidate_hash=hashlib.sha256(candidate.read_bytes()).hexdigest() if candidate.is_file() else None
     score=preflight.get("idea_treatment_score",{})
-    if preflight.get("candidate") != "version_b" or preflight.get("candidate_sha256") != candidate_hash:
-        errors.append("Version B preflight is stale or points to the wrong candidate")
+    if preflight.get("candidate") != "version_b" or preflight.get("active_production_revision_sha256") != candidate_hash:
+        errors.append("Selected Version B preflight is stale or points to the wrong active script")
+    if preflight.get("active_production_revision_score") is not None or preflight.get("score_transfer_to_active_revision") is not False:
+        errors.append("Historical Version B score was transferred to the changed active revision")
     if score.get("raw_comparative_score") != sum(values.get("version_b",0) for values in comparison.get("dimensions",{}).values()):
         errors.append("Version B raw comparative score drifted")
     if score.get("reported_score") != min(score.get("raw_comparative_score",0),score.get("evidence_cap",0)) or score.get("evidence_cap") != 84:
@@ -428,7 +430,7 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     return errors
 
 def audit(root: Path) -> dict[str, Any]:
-    dna = load(root / "toonbaazi/ultimate-extreme-god-tier-v3.json")
+    dna = load(root / "toonbaazi/series-canon.json")
     bank = load(root / "toonbaazi/episodes.json")
     manifest = load(root / "toonbaazi/dna/drive-source-manifest.json")
     characters = load(root / "toonbaazi/characters.json")
@@ -463,7 +465,7 @@ def audit(root: Path) -> dict[str, Any]:
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
         "drive_sources": validate_drive_manifest(manifest),
-        "owner_named_canon_v3": validate_named_canon(dna),
+        "series_canon": validate_named_canon(dna),
         "characters": validate_characters(characters),
         "season": validate_season(jobs),
         "continuity": validate_continuity(continuity, {j.get("episode") for j in jobs}),

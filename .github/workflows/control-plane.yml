@@ -36,10 +36,12 @@ jobs:
         run: python scripts/production_gate.py
       - name: EP01 evidence readiness gate
         run: python scripts/evidence_readiness.py
-      - name: EP01 active V2 reconciliation build and preflight
+      - name: EP01 active selected-Version-B production revision build and preflight
         run: |
-          python scripts/build_ep01_v2_package.py
-          python scripts/ep01_v2_preflight.py
+          python scripts/build_ep01_active_package.py
+          python scripts/ep01_active_preflight.py
+      - name: One-source truth verification
+        run: python scripts/toonbaazi_truth.py --verify
       - name: Creative lineage and score-scope guard
         run: python scripts/creative_lineage_preflight.py
       - name: EP01 preserved V1 animatic review build and preflight

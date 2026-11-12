@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(result, indent=2))
     else:
-        print("PASS" if result["ok"] else "FAIL", "TOONBAAZI ULTIMATE EXTREME GOD TIER V3")
+        print("PASS" if result["ok"] else "FAIL", "TOONBAAZI SERIES CANON")
         print(f"Episodes: {result['episodes']} | Drive sources: {result['drive_sources']}")
         for error in result["errors"]:
             print(f"- {error}")

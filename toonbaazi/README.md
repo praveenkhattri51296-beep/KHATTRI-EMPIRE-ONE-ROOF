@@ -1,12 +1,14 @@
 # 🏆 TOONBAAZI ULTIMATE EXTREME GOD TIER
 
+Start with `truth.json`. It is the single repository index for the series canon, one active EP01 script, score commands, ready-versus-proven state and last-step freeze. Verify it in under one second with `python scripts/toonbaazi_truth.py --verify`.
+
 This is the exact owner-selected canonical creative name. The repository now uses it for the studio/production identity. A real channel rename remains a separate external operation requiring verified channel control, reversible backup/read-back, handle availability and legal clearance.
 
 `owner-creative-lock.json` preserves the durable direction: unmistakably original Toonbaazi, 100M-class ambition without a view guarantee, Khattri dignity and original aura without compulsory victory, capable ensemble/opposition, and no celebrity or reference imitation.
 
 Owner-mentioned Salman-Khan-scale presence and the KGF lead's concise dialogue moment are abstract impact references only. The system may study effortless respect, warmth, pause control, surprising compression and status change. It must not copy likeness, persona, voice, cadence, dialogue, gestures, costume, scene, staging, camera, score or fan relationship. A newly mentioned reference never becomes the whole show.
 
-`ultimate-extreme-god-tier-v3.json` is the owner-named working production brain. Legacy Hybrid V1 is preserved only as immutable historical measurement evidence; it is not the system name, creative authority, story generator or permission to imitate any reference. Drive originals remain immutable and are identified by checksums in `dna/drive-source-manifest.json`.
+`series-canon.json` is the owner-named working production brain. Legacy Hybrid V1 is preserved only as immutable historical measurement evidence; it is not the system name, creative authority, story generator or permission to imitate any reference. Drive originals remain immutable and are identified by checksums in `dna/drive-source-manifest.json`.
 
 Main episodes must be 300–600 seconds. Shorts never count as main inventory and may be derived only after a finished episode. `episodes.json` separates foundation-reference seeds from proposals; `proposal` never means owner-approved canon.
 
@@ -18,4 +20,4 @@ Main episodes must be 300–600 seconds. Shorts never count as main inventory an
 
 The owner does not need to name every famous actor or film. `production/reference-discovery-policy.json` starts from fourteen craft problems, requires contrasting lawful examples, removes reference names and generates Toonbaazi-native alternatives before adoption. Pushpa currently contributes only abstract rooted self-respect, physical storytelling, underdog status reversal and local/global readability under the same 60 evidence cap. `production/executive-orchestration-charter.json` coordinates the work but cannot self-award creative execution or final-readiness 100/100.
 
-EP01 now preserves the eight-minute V1 package as rollback/comparison evidence while the owner-directed latest event-level mix is active under V2 filenames: 8:30, 14 scenes, 42 planned shots, 46 dialogue cues, three clean/selective/bleep language comparisons and a specific EP02 chit hook. The V2 package is hash-bound and regenerated deterministically; it is still not final-story-approved or release-ready because table read, recording/consent, originality review, rendered animatic, rights, render/lip-sync QC and owner approval remain evidence-gated.
+EP01 has one active script: the selected Version B production revision at `production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md`. It is 8:30 with 14 scenes, 42 planned shots, 46 dialogue cues, three clean/selective/bleep language comparisons and a specific EP02 chit hook. V1 and Version A are inactive comparison evidence only; there is no duplicate `script-v2.md`. The active package is hash-bound and deterministic, but not final-story-approved or release-ready because table read, recording/consent, originality review, rendered animatic, rights, render/lip-sync QC and owner approval remain evidence-gated.

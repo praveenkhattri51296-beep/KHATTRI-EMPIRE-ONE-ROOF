@@ -17,6 +17,6 @@ def main():
  if governance.get("score")!=100 or x["current_system_scores"]["reality_board_governance"]["score"]!=100:fail.append("governance score drift")
  if len(agents.get("agents",[]))!=22 or x["fixed_team"]["specialized_roles"]!=22:fail.append("fixed team count drift")
  if active.get("score") is not None or x["current_system_scores"]["team_creative_execution"]["score"] is not None or x["current_system_scores"]["final_release_readiness"]["score"] is not None or x["practical_winners"]["best_final_episode"] is not None:fail.append("unearned score or winner")
- r={"version":1,"ok":not fail,"failures":fail,"active_candidate_sha256":sha(script),"historical_page_scores":totals,"page_winner":comp["room_result"]["winner_on_paper"],"active_v2_score":None,"governance_score":100,"team_roles":len(agents["agents"]),"team_execution_score":None,"final_readiness_score":None,"truth":"Score scopes are locked; no changed candidate inherits an old score."}
+ r={"version":1,"ok":not fail,"failures":fail,"active_candidate_sha256":sha(script),"historical_page_scores":totals,"page_winner":comp["room_result"]["winner_on_paper"],"active_revision_score":None,"governance_score":100,"team_roles":len(agents["agents"]),"team_execution_score":None,"final_readiness_score":None,"truth":"Score scopes are locked; no changed candidate inherits an old score."}
  REPORT.parent.mkdir(exist_ok=True);REPORT.write_text(json.dumps(r,indent=2)+"\n");print(json.dumps(r,indent=2));return 1 if fail else 0
 if __name__=="__main__":sys.exit(main())

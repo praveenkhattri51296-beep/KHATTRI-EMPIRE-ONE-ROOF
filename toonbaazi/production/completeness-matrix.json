@@ -9,19 +9,19 @@
   ],
   "capabilities": [
     {
-      "id": "ep01_latest_creative_lane_reconciled",
+      "id": "ep01_selected_version_b_single_active",
       "state": "implemented",
-      "evidence": "episode-canon-v2.json selects the later event-level mix as active production-reconciliation source; script-v1 and both ultimate-battle versions remain preserved; deterministic V2 board, 42-shot plan, 46 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
+      "evidence": "truth.json and active-selection.json name selected Version B as the one active script; script-v1 and Version A remain inactive comparison evidence; the duplicate script-v2 was removed; the deterministic active board, 42-shot plan, 46 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
     },
     {
       "id": "owner_named_canon_separated_from_legacy_hybrid",
       "state": "implemented",
-      "evidence": "ultimate-extreme-god-tier-v3.json is active canon; legacy Hybrid V1 remains immutable historical measurement evidence only and cannot drive identity, story or reference imitation"
+      "evidence": "series-canon.json is active canon; legacy Hybrid V1 remains immutable historical measurement evidence only and cannot drive identity, story or reference imitation"
     },
     {
       "id": "exact_owner_selected_canonical_name",
       "state": "implemented",
-      "evidence": "brand.json + ultimate-extreme-god-tier-v3.json + owner-creative-lock.json; live channel rename remains externally unverified"
+      "evidence": "brand.json + series-canon.json + owner-creative-lock.json; live channel rename remains externally unverified"
     },
     {
       "id": "khattri_owner_dignity_without_favoritism",
@@ -41,7 +41,7 @@
     {
       "id": "long_form_lock",
       "state": "implemented",
-      "evidence": "ultimate-extreme-god-tier-v3.json + validator"
+      "evidence": "series-canon.json + validator"
     },
     {
       "id": "owner_inspired_khattri_privacy",
@@ -211,7 +211,7 @@
     {
       "id": "character_specific_profanity_and_language",
       "state": "specified",
-      "evidence": "language-bible.json plus V2 clean/selective/bleep comparison for three character-specific pressure beats; selective page choices exist but table-read and owner language approval remain pending"
+      "evidence": "language-bible.json plus the active clean/selective/bleep comparison for three character-specific pressure beats; selective page choices exist but table-read and owner language approval remain pending"
     },
     {
       "id": "ep01_version_b_page_preflight",

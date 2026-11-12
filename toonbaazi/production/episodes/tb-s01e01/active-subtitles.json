@@ -3,9 +3,9 @@
   "episode": "tb-s01e01",
   "status": "scratch_subtitles_not_human_reviewed",
   "language": "Hinglish-Latin",
-  "source_timing": "toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v2.json",
-  "source_timing_sha256": "49ec35f458dd0b9d7fc47e5ae3942d69994e7ef045c20d49a91d83062aa21430",
-  "output_srt": "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v2.srt",
+  "source_timing": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
+  "source_timing_sha256": "8dfdb57fc94f5ae4c9d27db503e530b0dcecd2bef9daf9989f119aab36ac5fe4",
+  "output_srt": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
   "output_srt_sha256": "9be349805f675fa2eef475b2ec71517b1b451cd6e090925763a97efb4c1a3490",
   "cue_count": 46,
   "event_count": 48,
@@ -573,5 +573,5 @@
     "claims_accessibility_complete": false,
     "claims_release_ready": false
   },
-  "truth": "Generated from V2 scratch timing, not final audio."
+  "truth": "Generated from active scratch timing, not final audio."
 }

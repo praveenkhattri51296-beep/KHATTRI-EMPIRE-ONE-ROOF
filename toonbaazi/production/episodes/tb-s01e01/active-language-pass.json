@@ -2,8 +2,8 @@
   "version": 2,
   "episode": "tb-s01e01",
   "status": "selective_page_pass_requires_table_read_and_owner_review",
-  "source_script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
-  "source_sha256": "89c74bd7593d754610a3a03551cce2e6c0fd8ab22b473130e65c6e94dd34c74b",
+  "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "source_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
   "comparisons": [
     {
       "scene": "S08",

@@ -1,8 +1,8 @@
 {
   "version": 2,
   "episode": "tb-s01e01",
-  "source_script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
-  "source_sha256": "89c74bd7593d754610a3a03551cce2e6c0fd8ab22b473130e65c6e94dd34c74b",
+  "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "source_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
   "status": "recording_not_started",
   "language_pass": "selective_original_hinglish",
   "audio_spec": {
@@ -10,7 +10,7 @@
     "minimum_bitrate_kbps": 64,
     "preferred_format": "wav_lossless_master"
   },
-  "naming": "{cue_id}_{speaker_lower}_v2.wav",
+  "naming": "{cue_id}_{speaker_lower}_active.wav",
   "cue_count": 46,
   "scenes": 14,
   "speaker_counts": {

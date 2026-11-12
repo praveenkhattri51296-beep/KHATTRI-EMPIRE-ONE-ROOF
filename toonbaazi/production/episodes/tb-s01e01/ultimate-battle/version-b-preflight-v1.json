@@ -45,5 +45,9 @@
   ],
   "promotion": "table_read_candidate_not_final_winner",
   "release_ready": false,
-  "candidate_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
+  "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
+  "active_production_revision_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
+  "active_production_revision_score": null,
+  "score_transfer_to_active_revision": false,
+  "truth": "The 89 raw / 84 capped result belongs to the historical scored baseline hash. The selected Version B production revision is active but unscored until exact-candidate evidence exists."
 }

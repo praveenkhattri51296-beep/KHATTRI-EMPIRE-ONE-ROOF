@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "purpose": "One confusion-proof repository index. This file names authority; referenced files hold detail.",
+  "source_of_truth": {
+    "type": "git_repository",
+    "repository_only": true,
+    "cloud_files_are_authority": false,
+    "jarvis_is_toonbaazi_authority": false,
+    "legacy_hybrid_is_toonbaazi_authority": false
+  },
+  "series": {
+    "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+    "blueprint_label": "Series Canon",
+    "blueprint_path": "toonbaazi/series-canon.json",
+    "note": "The JSON schema has an internal version number; it is not a competing creative candidate or episode version.",
+    "creative_quality_score": null
+  },
+  "active_episode": {
+    "episode": "tb-s01e01",
+    "title": "Pyaar, Wi-Fi aur Dhokha",
+    "creative_identity": "Selected Version B",
+    "production_revision": 2,
+    "script_path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "selection_path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+    "historical_scored_baseline": {
+      "raw_page_score": 89,
+      "evidence_capped_score": 84,
+      "sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
+    },
+    "active_revision_quality_score": null,
+    "why_null": "Runtime and three language beats changed after the historical baseline was scored; no score transfers across hashes."
+  },
+  "inactive_comparison_only": [
+    "toonbaazi/production/episodes/tb-s01e01/script-v1.md",
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-a-foundation-perfected.md"
+  ],
+  "forbidden_duplicate_active_script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
+  "scores": [
+    {
+      "id": "historical_ep01_page_comparison",
+      "scope": "internal page comparison only",
+      "values": {"owner_original": 71, "repository_v1": 77, "version_a": 88, "version_b_historical_baseline": 89},
+      "command": "python scripts/creative_lineage_preflight.py",
+      "proves": "arithmetic and recorded dimension winners",
+      "does_not_prove": "audience response, performance, rights, final quality or approval"
+    },
+    {
+      "id": "reality_board_structure",
+      "scope": "defined governance controls only",
+      "value": 100,
+      "command": "python scripts/toonbaazi_truth.py --verify",
+      "does_not_prove": "episode quality or team execution"
+    },
+    {
+      "id": "active_script_creative_quality",
+      "scope": "exact active script hash",
+      "value": null,
+      "command": "python scripts/toonbaazi_truth.py --verify",
+      "reason": "fresh exact-candidate review receipts do not exist"
+    },
+    {
+      "id": "team_creative_execution",
+      "scope": "exact-candidate role execution",
+      "value": null,
+      "command": "python scripts/team_scorecard.py",
+      "reason": "independent signed role receipts do not exist"
+    },
+    {
+      "id": "release_readiness",
+      "scope": "external evidence and owner approval",
+      "value": null,
+      "command": "python scripts/evidence_readiness.py",
+      "reason": "verified external receipts are zero"
+    }
+  ],
+  "state": {
+    "planning_ready": true,
+    "creative_quality_proven": false,
+    "final_story_approved": false,
+    "artwork_proven": false,
+    "audio_proven": false,
+    "rights_proven": false,
+    "human_qc_proven": false,
+    "owner_publish_approval": false,
+    "release_ready": false,
+    "verified_external_receipts": 0,
+    "required_external_receipts": 6
+  },
+  "freeze": {
+    "status": "OPEN",
+    "rule": "Freeze is last, after exact-candidate reviews and explicit owner approval; never freeze planning as proven output.",
+    "verify_command": "python scripts/toonbaazi_truth.py --verify",
+    "target_seconds": 1.0
+  },
+  "plain_truth": "One series canon, one selected Version B active script, archived comparisons only, and no final/proven claim without receipts."
+}

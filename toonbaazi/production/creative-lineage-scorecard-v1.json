@@ -3,12 +3,12 @@
   "status": "evidence_scoped_comparison_not_final_quality",
   "purpose": "Prevent future confusion by separating historical system, character, page-comparison, governance, execution and final-readiness scores.",
   "active_candidate": {
-    "id": "ep01_v2_owner_directed_reconciliation",
-    "path": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
-    "sha256": "89c74bd7593d754610a3a03551cce2e6c0fd8ab22b473130e65c6e94dd34c74b",
+    "id": "ep01_selected_version_b_production_revision",
+    "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
     "score": null,
-    "reason": "V2 changed timing and three language beats after Version B was scored. The old 89/84 cannot silently transfer to a different hash. Fresh independent page review, table read and animatic are required.",
-    "production_lane": "active",
+    "reason": "The selected Version B production revision changed timing and three language beats after the historical baseline was scored. The old 89/84 cannot transfer to a changed hash; fresh exact-candidate evidence is required.",
+    "production_lane": "unique_active",
     "final_story_approved": false
   },
   "historical_reported_scores": [
@@ -48,16 +48,69 @@
     "truth": "These are internal page judgments, not audience measurements or final approval."
   },
   "best_by_page_dimension": {
-    "owner_dna_fidelity": {"best": ["owner_original", "version_a"], "score": 10},
-    "cold_open_question": {"best": ["version_b"], "score": 10},
-    "character_agency": {"best": ["version_b"], "score": 10},
-    "comedy_variety_on_page": {"best": ["version_a"], "score": 9},
-    "relationship_cost": {"best": ["version_b"], "score": 10},
-    "earned_twist": {"best": ["version_b"], "score": 9},
-    "cinematic_visual_potential": {"best": ["version_b"], "score": 10},
-    "episode_payoff_before_thread": {"best": ["version_a", "version_b"], "score": 9},
-    "production_feasibility": {"best": ["version_a"], "score": 10},
-    "originality_distance": {"best": ["version_a", "version_b"], "score": 9}
+    "owner_dna_fidelity": {
+      "best": [
+        "owner_original",
+        "version_a"
+      ],
+      "score": 10
+    },
+    "cold_open_question": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "character_agency": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "comedy_variety_on_page": {
+      "best": [
+        "version_a"
+      ],
+      "score": 9
+    },
+    "relationship_cost": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "earned_twist": {
+      "best": [
+        "version_b"
+      ],
+      "score": 9
+    },
+    "cinematic_visual_potential": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "episode_payoff_before_thread": {
+      "best": [
+        "version_a",
+        "version_b"
+      ],
+      "score": 9
+    },
+    "production_feasibility": {
+      "best": [
+        "version_a"
+      ],
+      "score": 10
+    },
+    "originality_distance": {
+      "best": [
+        "version_a",
+        "version_b"
+      ],
+      "score": 9
+    }
   },
   "current_system_scores": {
     "reality_board_governance": {
@@ -86,12 +139,18 @@
     "best_historical_system_lesson": "legacy Hybrid only for measured facts and workflow lessons, never identity authority",
     "best_owner_fidelity_and_feasibility": "version_a",
     "best_page_creative_ambition": "version_b",
-    "best_active_direction": "V2 reconciliation because it preserves Version B event strengths, the exact owner-name canon, selective-language intent, Khattri dignity and all prior rollback evidence; its quality score remains honestly pending",
+    "best_active_direction": "Selected Version B production revision: one active script retaining the event strengths, owner-name canon, selective-language intent, Khattri dignity and comparison evidence; exact-candidate quality score remains pending.",
     "best_final_episode": null
   },
   "fixed_team": {
     "specialized_roles": 22,
-    "mandatory_independent_dissent": ["character_director", "originality_guard", "policy_rights", "red_team", "final_editor"],
+    "mandatory_independent_dissent": [
+      "character_director",
+      "originality_guard",
+      "policy_rights",
+      "red_team",
+      "final_editor"
+    ],
     "coordinator_cannot_self_approve": true,
     "owner_approval_cannot_be_manufactured": true
   },

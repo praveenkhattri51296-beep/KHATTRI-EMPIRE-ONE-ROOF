@@ -3,12 +3,12 @@
   "reviewed_at": "2026-11-12T20:22:00Z",
   "status": "repository_authority_resolved_no_cloud_mutation",
   "exact_active_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "active_canon": "toonbaazi/ultimate-extreme-god-tier-v3.json",
+  "active_canon": "toonbaazi/series-canon.json",
   "authority_order": [
     "latest explicit owner direction",
     "toonbaazi/owner-creative-lock.json",
     "toonbaazi/creative-constitution.json",
-    "toonbaazi/ultimate-extreme-god-tier-v3.json",
+    "toonbaazi/series-canon.json",
     "versioned current episode package",
     "immutable Drive sources as evidence only"
   ],
@@ -98,10 +98,10 @@
   "cloud_files_modified": false,
   "external_publish_authorized": false,
   "truth": "This resolves repository authority and records a bounded cloud review. It does not certify originality, audience response, rights, final quality or owner approval.",
-  "active_episode_reconciliation": {
-    "selector": "toonbaazi/production/episodes/tb-s01e01/episode-canon-v2.json",
-    "script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
-    "decision": "latest event-level mix is active production-planning direction; V1 and both battle versions are preserved",
+  "active_episode_selection": {
+    "selector": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+    "script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "decision": "Selected Version B is the one active script; V1 and Version A are inactive comparison evidence, and no duplicate script-v2 exists.",
     "runtime_seconds": 510,
     "scenes": 14,
     "shots": 42,

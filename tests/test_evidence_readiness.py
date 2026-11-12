@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/"scripts/evidence_readiness.py"
-PLAN=ROOT/"toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v2.json"
+PLAN=ROOT/"toonbaazi/production/episodes/tb-s01e01/active-evidence-readiness.json"
 
 
 class EvidenceReadinessTests(unittest.TestCase):

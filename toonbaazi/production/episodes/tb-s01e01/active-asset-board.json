@@ -1,10 +1,85 @@
 {
   "version": 2,
   "episode": "tb-s01e01",
-  "status": "requirements_only_assets_not_created",
-  "source_plan": "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v2.json",
-  "source_plan_sha256": "4416e0a134d8d38ddb81d39e09ca9611a5e64b204daf00b75ed6547b811300de",
-  "required_assets": 63,
+  "status": "priority_board_assets_not_created",
+  "source_manifest": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
+  "source_manifest_sha256": "b318c4eebdb9228d0ddb79122b24d5b4be91b1daf90c155ab4ad3bf9c29a1a4a",
+  "priority_counts": {
+    "P0": 21,
+    "P1": 25,
+    "P2": 17
+  },
+  "lanes": {
+    "identity_and_cold_open": [
+      "BG_CAFE_MONSOON_BLACKOUT",
+      "BG_CAFE_PERFORMANCE",
+      "BG_CAFE_WARM_WIDE",
+      "BG_TABLE7_V2",
+      "CHAR_GOLU_CLOSE_V2",
+      "CHAR_KHATTRI_CAFE_V2",
+      "CHAR_ROCKY_CAFE_V2",
+      "CHAR_TRIO_CAFE_V2",
+      "CHAR_TRIO_NIGHT",
+      "CHAR_TRIO_PERFORMANCE",
+      "FX_LIGHTNING_BROKEN_BARS",
+      "FX_REACTION_COUNTER",
+      "PROP_CHAI_SAUCER",
+      "PROP_COUNTER_UI",
+      "PROP_EMPTY_RAINCOAT",
+      "PROP_GOLU_PHONE_V2",
+      "PROP_PHONE_QUESTION_UI",
+      "PROP_PHONE_SYSTEM",
+      "PROP_PUBLIC_BOARD_V2",
+      "PROP_TABLE7_RAINCOAT",
+      "PROP_TRIPLE_RECEIPT"
+    ],
+    "story_progression": [
+      "BG_CAFE_PORTRAIT_BOARD",
+      "BG_CAFE_QUIET_RAIN",
+      "BG_CAFE_REACTION_MAP",
+      "BG_CAFE_SHUTTER_RAIN",
+      "BG_CAFE_TABLE_MONTAGE",
+      "BG_CAFE_VOTE",
+      "CHAR_CROWD_CAFE",
+      "CHAR_GOLU_CHOICE",
+      "CHAR_GOLU_CONFESSION",
+      "CHAR_GOLU_HURT_V2",
+      "CHAR_KHATTRI_COMPOSED",
+      "CHAR_KHATTRI_DEDUCTION",
+      "CHAR_KHATTRI_HURT",
+      "CHAR_ROCKY_PROTECT",
+      "CHAR_ROCKY_SOFTEN",
+      "CHAR_TRIO_CONFLICT",
+      "FX_EMERGENCY_BOARD",
+      "FX_MONSOON_WINDOWS",
+      "PROP_BILL_PHOTO_EVIDENCE",
+      "PROP_CHALLENGE_UI",
+      "PROP_MULTI_PHONE_MESSAGES",
+      "PROP_PHONE_FACE_DOWN",
+      "PROP_PRIVATE_DEAL_UI",
+      "PROP_REACTION_BOARD",
+      "PROP_VOTE_UI"
+    ],
+    "climax_and_carry": [
+      "BG_CAFE_PUBLIC_CLIMAX",
+      "BG_CAFE_SYSTEM_PANIC",
+      "BG_CAFE_WARM_RESTORED",
+      "BG_TABLE7_AFTER_RAIN",
+      "CHAR_CROWD_PHONES_DOWN",
+      "CHAR_GOLU_TABLE7",
+      "CHAR_KHATTRI_CONFESSION",
+      "CHAR_ROCKY_CONFESSION",
+      "CHAR_TRIO_FINAL_V2",
+      "CHAR_TRIO_RELEASE",
+      "FX_SCREEN_COLOR_DRAIN",
+      "PROP_BROKEN_BARS_STICKER",
+      "PROP_OFFICIAL_NETWORK_NOTICE",
+      "PROP_PANIC_BOARD_UI",
+      "PROP_REAL_QUIZ_BOARD",
+      "PROP_ROCKY_PHONE_V2",
+      "PROP_SAMOSA_PLATTER"
+    ]
+  },
   "assets": [
     {
       "id": "BG_CAFE_MONSOON_BLACKOUT",
@@ -898,5 +973,5 @@
     "claims_rights_cleared": false,
     "claims_art_approved": false
   },
-  "truth": "Requirements are not artwork or rights evidence."
+  "truth": "Priority is sequencing guidance, not completion evidence."
 }

@@ -77,6 +77,16 @@ class ToonbaaziCanonTests(unittest.TestCase):
             self.assertEqual(result["matched"], 0)
             self.assertIn("look-ahead", result["rejected"][0]["reason"])
 
+    def test_ultimate_name_is_locked_without_unsafe_public_rename(self):
+        brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())
+        hybrid=json.loads((ROOT/"toonbaazi/hybrid-v2.json").read_text())
+        self.assertEqual(brand["production_system_name"],"Toonbaazi — ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(hybrid["system_name"],brand["production_system_name"])
+        self.assertEqual(brand["public_brand_name"],"Toonbaazi")
+        self.assertEqual(hybrid["public_brand_name"],"Toonbaazi")
+        self.assertIn("owner approval",brand["naming_rule"])
+        self.assertIn("clearance",brand["naming_rule"])
+
     def test_khattri_is_owner_inspired_but_privacy_and_ensemble_locked(self):
         constitution = json.loads((ROOT / "toonbaazi/creative-constitution.json").read_text())
         lock = constitution["khattri_lock"]

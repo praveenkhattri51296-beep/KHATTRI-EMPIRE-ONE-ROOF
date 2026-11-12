@@ -24,6 +24,8 @@
     },
     {
       "id": "ch2_toonbaazi_production",
+      "name": "Toonbaazi — ULTIMATE EXTREME GOD-TIER",
+      "public_brand_name": "Toonbaazi",
       "scope": "Toonbaazi canon, scripts, production evidence, rights, render, lip-sync, QC and owner release gate",
       "publish_authorized": false,
       "blocked_until": ["final render", "rights clearance", "lip-sync and QC receipts", "owner approval"]

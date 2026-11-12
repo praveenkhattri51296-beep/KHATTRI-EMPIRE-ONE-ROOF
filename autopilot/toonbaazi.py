@@ -186,6 +186,11 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
         errors.append("policy matrix must reject strike-proof claims")
     if brand.get("master_brand") != "Toonbaazi" or "trademark" not in " ".join(brand.get("clearance_before_final_lock", [])).lower():
         errors.append("Toonbaazi working brand or clearance gate missing")
+    if brand.get("production_system_name") != "Toonbaazi — ULTIMATE EXTREME GOD-TIER" or brand.get("public_brand_name") != "Toonbaazi":
+        errors.append("Toonbaazi ULTIMATE EXTREME GOD-TIER production/public naming lock missing")
+    naming_rule=brand.get("naming_rule","").lower()
+    if "owner approval" not in naming_rule or "clearance" not in naming_rule:
+        errors.append("Toonbaazi public rename approval/clearance gate missing")
     if room.get("battle_digest") != battle.get("candidate_digest"):
         errors.append("EP01 room status points to a different battle digest")
     if room.get("selection") is not None and room.get("status") == "room_review_required":

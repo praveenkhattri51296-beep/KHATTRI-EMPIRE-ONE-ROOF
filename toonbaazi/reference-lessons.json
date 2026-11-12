@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "status": "impact_references_only_not_source_material",
   "notice": "Names below record owner intent. They do not authorize copying and are not evidence that any specific technique belongs to a named work.",
   "references": [
@@ -103,6 +103,31 @@
         "music",
         "scene context",
         "character persona"
+      ]
+    },
+    {
+      "label": "owner-mentioned Pushpa-scale rooted defiance and mass impact",
+      "take_only": [
+        "rooted self-respect",
+        "physical storytelling before dialogue",
+        "underdog status reversal",
+        "local texture with broad readability"
+      ],
+      "never_take": [
+        "character persona",
+        "likeness",
+        "voice",
+        "cadence",
+        "accent imitation",
+        "signature gait or gesture",
+        "costume",
+        "catchphrase",
+        "dialogue",
+        "smuggling plot",
+        "specific world",
+        "shot design",
+        "music",
+        "iconography"
       ]
     }
   ],

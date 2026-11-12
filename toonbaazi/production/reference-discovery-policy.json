@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Reference Discovery",
+  "answer_to_owner": "The owner does not need to list every famous actor, film, series or creator. The team searches by craft problem, compares multiple examples and records only transferable abstractions.",
+  "discovery_domains": [
+    {"id":"mass_presence","question":"How is respect established before spectacle?"},
+    {"id":"rooted_defiance","question":"How does an underdog change status without becoming a copy of a star persona?"},
+    {"id":"comic_timing","question":"How do setup, silence, reaction and reversal create laughter?"},
+    {"id":"emotional_vulnerability","question":"How does strength coexist with uncertainty, affection or regret?"},
+    {"id":"capable_opposition","question":"How does a rival remain dangerous, human and story-specific?"},
+    {"id":"dialogue_compression","question":"How can one precise line turn status without becoming a catchphrase imitation?"},
+    {"id":"silent_reaction","question":"What can blocking, eyes, posture and withheld response communicate without copied mannerisms?"},
+    {"id":"action_and_crowd_staging","question":"How does scale remain spatially clear and character-driven?"},
+    {"id":"ensemble_chemistry","question":"How do friends and rivals retain independent agency?"},
+    {"id":"regional_authenticity","question":"How does local texture travel globally without stereotype?"},
+    {"id":"visual_identity","question":"How do colour, silhouette, light and motion become unmistakably original?"},
+    {"id":"mystery_and_anticipation","question":"How are clues fair, payoffs complete and future questions earned?"},
+    {"id":"romance_and_social_embarrassment","question":"How can vulnerability be funny without humiliation or cruelty?"},
+    {"id":"music_and_sound_impact","question":"How does original or licensed sound amplify a beat without copying a signature score?"}
+  ],
+  "workflow": [
+    "define the Toonbaazi craft problem before searching",
+    "collect multiple lawful examples from different industries, eras, regions and formats",
+    "record source, date, context and only the abstract observable lesson",
+    "score utility, transformability, Toonbaazi relevance, originality distance and long-term value",
+    "red-team celebrity fixation, publicity risk, cultural stereotype and copied expression",
+    "remove all reference names and independently generate at least three Toonbaazi-native solutions",
+    "adopt only the solution that remains complete without the reference",
+    "attach table-read, animatic or audience evidence before raising the evidence cap"
+  ],
+  "diversity_rules": [
+    "No single actor, film, franchise, channel, country or genre may dominate the working DNA.",
+    "Fame is not evidence of transferability.",
+    "At least three contrasting examples are required before a general craft rule is promoted.",
+    "A newly exciting reference enters the backlog; it does not automatically enter an episode.",
+    "Named examples remain impact references, never source material."
+  ],
+  "research_backlog": [
+    {"domain":"mass_presence","status":"pending_lawful_multi_source_research"},
+    {"domain":"rooted_defiance","status":"pending_lawful_multi_source_research"},
+    {"domain":"comic_timing","status":"pending_lawful_multi_source_research"},
+    {"domain":"emotional_vulnerability","status":"pending_lawful_multi_source_research"},
+    {"domain":"capable_opposition","status":"pending_lawful_multi_source_research"},
+    {"domain":"dialogue_compression","status":"pending_lawful_multi_source_research"},
+    {"domain":"silent_reaction","status":"pending_lawful_multi_source_research"},
+    {"domain":"action_and_crowd_staging","status":"pending_lawful_multi_source_research"},
+    {"domain":"ensemble_chemistry","status":"pending_lawful_multi_source_research"},
+    {"domain":"regional_authenticity","status":"pending_lawful_multi_source_research"},
+    {"domain":"visual_identity","status":"pending_lawful_multi_source_research"},
+    {"domain":"mystery_and_anticipation","status":"pending_lawful_multi_source_research"},
+    {"domain":"romance_and_social_embarrassment","status":"pending_lawful_multi_source_research"},
+    {"domain":"music_and_sound_impact","status":"pending_lawful_multi_source_research"}
+  ],
+  "truth": "This policy creates a disciplined discovery queue. It does not claim that pending external research has happened, and it cannot guarantee originality without independent review of the final expression."
+}

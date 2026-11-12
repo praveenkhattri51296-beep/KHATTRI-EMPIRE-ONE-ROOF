@@ -248,7 +248,7 @@ def validate_evaluation_system(evaluation: dict[str, Any], protocol: dict[str, A
         errors.append("earned anticipation truth or satisfaction gate missing")
     return errors
 
-def validate_team_accountability(team: dict[str, Any], ledger: dict[str, Any], governance: dict[str, Any], board: dict[str, Any], agents: dict[str, Any]) -> list[str]:
+def validate_team_accountability(team: dict[str, Any], ledger: dict[str, Any], governance: dict[str, Any], board: dict[str, Any], agents: dict[str, Any], discovery: dict[str, Any], orchestration: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     if sum(team.get("task_scorecard_100",{}).values()) != 100:
         errors.append("team task scorecard does not total 100")
@@ -272,6 +272,16 @@ def validate_team_accountability(team: dict[str, Any], ledger: dict[str, Any], g
         errors.append("Reality Board defined governance controls are incomplete")
     if board.get("team_accountability") != "team-accountability-system.json" or board.get("reference_intake_ledger") != "reference-intake-ledger.json" or board.get("governance_audit") != "reality-board-structure-audit.json":
         errors.append("Reality Check Board is not linked to team/reference governance")
+    domains=discovery.get("discovery_domains",[]);backlog=discovery.get("research_backlog",[])
+    if len(domains) < 14 or {row.get("id") for row in domains} != {row.get("domain") for row in backlog} or any(row.get("status") != "pending_lawful_multi_source_research" for row in backlog):
+        errors.append("reference discovery domains/backlog are incomplete or falsely researched")
+    if "does not need to list every famous actor" not in discovery.get("answer_to_owner","") or "does not claim" not in discovery.get("truth",""):
+        errors.append("reference discovery owner/truth contract missing")
+    prohibited=" ".join(orchestration.get("coordinator_may_not",[])).lower()
+    if "self-award" not in prohibited or "manufacture" not in prohibited or "satisfaction" not in orchestration.get("satisfaction_rule","").lower():
+        errors.append("executive orchestration self-approval/evidence boundary missing")
+    if board.get("reference_discovery") != "reference-discovery-policy.json" or board.get("executive_orchestration") != "executive-orchestration-charter.json":
+        errors.append("Reality Check Board is not linked to discovery/orchestration contracts")
     return errors
 
 def validate_completeness(data: dict[str, Any]) -> list[str]:
@@ -422,6 +432,8 @@ def audit(root: Path) -> dict[str, Any]:
     team_accountability = load(root / "toonbaazi/production/team-accountability-system.json")
     reference_ledger = load(root / "toonbaazi/production/reference-intake-ledger.json")
     governance_audit = load(root / "toonbaazi/production/reality-board-structure-audit.json")
+    reference_discovery = load(root / "toonbaazi/production/reference-discovery-policy.json")
+    executive_orchestration = load(root / "toonbaazi/production/executive-orchestration-charter.json")
     jobs = bank.get("jobs", [])
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
@@ -433,7 +445,7 @@ def audit(root: Path) -> dict[str, Any]:
         "pipeline": validate_pipeline(pipeline),
         "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization, owner_lock, reality_board),
         "evaluation_system": validate_evaluation_system(evaluation, review_protocol, language_bible, reality_board, anticipation),
-        "team_accountability": validate_team_accountability(team_accountability, reference_ledger, governance_audit, reality_board, agents),
+        "team_accountability": validate_team_accountability(team_accountability, reference_ledger, governance_audit, reality_board, agents, reference_discovery, executive_orchestration),
         "ep01_battle": validate_battle(ep01_battle),
         "completeness": validate_completeness(completeness),
         "ep01_package": validate_episode_package(root, bank, manifest, ep01_battle, room),
@@ -455,6 +467,7 @@ def audit(root: Path) -> dict[str, Any]:
                         "review_protocol": review_protocol, "language_bible": language_bible,
                         "anticipation": anticipation, "team_accountability": team_accountability,
                         "reference_ledger": reference_ledger, "governance_audit": governance_audit,
+                        "reference_discovery": reference_discovery, "executive_orchestration": executive_orchestration,
                         "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
         ).hexdigest(),
     }

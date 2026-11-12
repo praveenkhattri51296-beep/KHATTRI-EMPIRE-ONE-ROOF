@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -8,6 +8,26 @@
     "blocked"
   ],
   "capabilities": [
+    {
+      "id": "exact_owner_selected_canonical_name",
+      "state": "implemented",
+      "evidence": "brand.json + hybrid-v2.json + owner-creative-lock.json; live channel rename remains externally unverified"
+    },
+    {
+      "id": "khattri_owner_dignity_without_favoritism",
+      "state": "implemented",
+      "evidence": "creative-constitution.json + characters.json + owner-creative-lock.json + validator"
+    },
+    {
+      "id": "reference_abstraction_and_anti_fixation",
+      "state": "implemented",
+      "evidence": "reference-lessons.json + owner-creative-lock.json; no reference authorizes copying"
+    },
+    {
+      "id": "independent_reality_check_board",
+      "state": "implemented",
+      "evidence": "creative-agents.json + production/reality-check-board.json; final candidate evidence still pending"
+    },
     {
       "id": "long_form_lock",
       "state": "implemented",

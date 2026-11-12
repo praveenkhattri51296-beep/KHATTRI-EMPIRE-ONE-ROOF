@@ -1,27 +1,173 @@
 {
-  "version": 1,
+  "version": 2,
   "governance": {
     "rule": "Agents propose and challenge; none can self-approve publication or manufacture evidence.",
     "independence": "The red team and rights/policy agents cannot be overruled by the idea's author without a recorded owner decision and lawful evidence.",
-    "score_rule": "Automated scores describe structural preflight, never predicted views or objective artistic quality."
+    "score_rule": "Automated scores describe structural preflight, never predicted views or objective artistic quality.",
+    "reality_check_board": "Existing independent agents form the Reality Check Board. Mandatory dissent comes from red_team, originality_guard, policy_rights, character_director and final_editor; no new self-approving super-agent exists.",
+    "owner_direction": "Protect Khattri dignity and original aura without celebrity imitation, owner-private material, guaranteed victory or a weakened ensemble.",
+    "final_score_rule": "100/100 requires the exact-candidate evidence contract in production/reality-check-board.json; plans and model confidence cannot earn final-readiness points."
   },
   "agents": [
-    {"id":"showrunner","owns":"single episode promise and series tone","must_produce":["creative brief","trade-offs","rejected directions"]},
-    {"id":"story_architect","owns":"causality, setup, reversal and payoff","must_produce":["beat map","plant-payoff map","false-resolution logic"]},
-    {"id":"character_director","owns":"motive, flaw, agency and relationship change","must_produce":["agency ledger","character cost","balance exception if any"]},
-    {"id":"comedy_room","owns":"comic engines and escalation","must_produce":["joke functions","status turns","table-read questions"]},
-    {"id":"dark_comedy_editor","owns":"irony without cruelty substitution","must_produce":["target audit","tone risk","safer stronger alternative"]},
-    {"id":"mystery_architect","owns":"fair clues and changed interpretation","must_produce":["clue ledger","misdirection","reveal proof"]},
-    {"id":"cinematic_director","owns":"blocking, shot intention, light and visual rhythm","must_produce":["visual grammar","hero moments","clarity risks"]},
-    {"id":"indian_authenticity_editor","owns":"specific social texture without stereotype","must_produce":["setting detail","language register","regional authenticity notes"]},
-    {"id":"costume_design","owns":"outfit storytelling and silhouette continuity","must_produce":["costume purpose","recognition anchors","repetition check"]},
-    {"id":"voice_performance","owns":"original performance, emotional modes and intelligibility","must_produce":["performance map","accent review","table-read receipt"]},
-    {"id":"retention_engineer","owns":"attention hypotheses, information flow and scene compression","must_produce":["question ladder","dead-zone risks","animatic tests"]},
-    {"id":"packaging_lab","owns":"honest titles and thumbnails","must_produce":["one-variable hypotheses","mobile read test","promise-match proof"]},
-    {"id":"originality_guard","owns":"similarity and independent authorship","must_produce":["reference distance review","phrase search receipt","redesign requests"]},
-    {"id":"policy_rights","owns":"platform safety and evidence","must_produce":["policy checklist","rights manifest","release block or clearance"]},
-    {"id":"audience_calibration","owns":"comparison of predictions with owner analytics","must_produce":["sample size","prediction error","recalibration notes"]},
-    {"id":"red_team","owns":"attempting to disprove creative confidence","must_produce":["fatal risks","cliche audit","why this may fail"]},
-    {"id":"final_editor","owns":"removal of weak or incompatible material","must_produce":["cuts","remaining liabilities","recommendation"]}
+    {
+      "id": "showrunner",
+      "owns": "single episode promise and series tone",
+      "must_produce": [
+        "creative brief",
+        "trade-offs",
+        "rejected directions"
+      ]
+    },
+    {
+      "id": "story_architect",
+      "owns": "causality, setup, reversal and payoff",
+      "must_produce": [
+        "beat map",
+        "plant-payoff map",
+        "false-resolution logic"
+      ]
+    },
+    {
+      "id": "character_director",
+      "owns": "motive, flaw, agency and relationship change",
+      "must_produce": [
+        "agency ledger",
+        "character cost",
+        "balance exception if any",
+        "Khattri dignity and agency audit"
+      ]
+    },
+    {
+      "id": "comedy_room",
+      "owns": "comic engines and escalation",
+      "must_produce": [
+        "joke functions",
+        "status turns",
+        "table-read questions"
+      ]
+    },
+    {
+      "id": "dark_comedy_editor",
+      "owns": "irony without cruelty substitution",
+      "must_produce": [
+        "target audit",
+        "tone risk",
+        "safer stronger alternative"
+      ]
+    },
+    {
+      "id": "mystery_architect",
+      "owns": "fair clues and changed interpretation",
+      "must_produce": [
+        "clue ledger",
+        "misdirection",
+        "reveal proof"
+      ]
+    },
+    {
+      "id": "cinematic_director",
+      "owns": "blocking, shot intention, light and visual rhythm",
+      "must_produce": [
+        "visual grammar",
+        "hero moments",
+        "clarity risks"
+      ]
+    },
+    {
+      "id": "indian_authenticity_editor",
+      "owns": "specific social texture without stereotype",
+      "must_produce": [
+        "setting detail",
+        "language register",
+        "regional authenticity notes"
+      ]
+    },
+    {
+      "id": "costume_design",
+      "owns": "outfit storytelling and silhouette continuity",
+      "must_produce": [
+        "costume purpose",
+        "recognition anchors",
+        "repetition check"
+      ]
+    },
+    {
+      "id": "voice_performance",
+      "owns": "original performance, emotional modes and intelligibility",
+      "must_produce": [
+        "performance map",
+        "accent review",
+        "table-read receipt"
+      ]
+    },
+    {
+      "id": "retention_engineer",
+      "owns": "attention hypotheses, information flow and scene compression",
+      "must_produce": [
+        "question ladder",
+        "dead-zone risks",
+        "animatic tests"
+      ]
+    },
+    {
+      "id": "packaging_lab",
+      "owns": "honest titles and thumbnails",
+      "must_produce": [
+        "one-variable hypotheses",
+        "mobile read test",
+        "promise-match proof"
+      ]
+    },
+    {
+      "id": "originality_guard",
+      "owns": "similarity and independent authorship",
+      "must_produce": [
+        "reference distance review",
+        "phrase search receipt",
+        "redesign requests",
+        "celebrity-expression distance review",
+        "anti-fixation review"
+      ]
+    },
+    {
+      "id": "policy_rights",
+      "owns": "platform safety and evidence",
+      "must_produce": [
+        "policy checklist",
+        "rights manifest",
+        "release block or clearance"
+      ]
+    },
+    {
+      "id": "audience_calibration",
+      "owns": "comparison of predictions with owner analytics",
+      "must_produce": [
+        "sample size",
+        "prediction error",
+        "recalibration notes"
+      ]
+    },
+    {
+      "id": "red_team",
+      "owns": "attempting to disprove creative confidence",
+      "must_produce": [
+        "fatal risks",
+        "cliche audit",
+        "why this may fail",
+        "Khattri flattery-versus-dignity challenge",
+        "reference-removal test"
+      ]
+    },
+    {
+      "id": "final_editor",
+      "owns": "removal of weak or incompatible material",
+      "must_produce": [
+        "cuts",
+        "remaining liabilities",
+        "recommendation",
+        "evidence-backed final-readiness scorecard",
+        "mandatory dissent disposition"
+      ]
+    }
   ]
 }

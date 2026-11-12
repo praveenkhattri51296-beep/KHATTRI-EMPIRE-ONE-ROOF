@@ -1,13 +1,22 @@
 {
   "version": "2.0.0",
-  "system_name": "Toonbaazi — ULTIMATE EXTREME GOD-TIER",
-  "public_brand_name": "Toonbaazi",
+  "system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "public_brand_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
   "status": "working_canon",
-  "inherits": ["hybrid_dna_v1", "long_form_master", "latest_owner_instruction"],
+  "inherits": [
+    "hybrid_dna_v1",
+    "long_form_master",
+    "latest_owner_instruction"
+  ],
   "identity": "Original Hinglish animated college-chaos ensemble: grounded emotion, absurd escalation, cinematic callbacks.",
   "format": {
     "primary": "long_form",
-    "runtime_seconds": {"minimum": 300, "target_minimum": 420, "target_maximum": 510, "maximum": 600},
+    "runtime_seconds": {
+      "minimum": 300,
+      "target_minimum": 420,
+      "target_maximum": 510,
+      "maximum": 600
+    },
     "fps": 30,
     "audio_hz": 44100,
     "minimum_audio_kbps": 64,
@@ -15,22 +24,77 @@
     "shorts": "derived_only_after_finished_episode"
   },
   "visual_dna": {
-    "palette": {"background":"#181715", "gold":"#DBB05A", "cream":"#E8EBE7"},
-    "targets": {"brightness":100, "contrast_std":77, "saturation":62, "edge_density_percent":6.6},
-    "tolerance": {"brightness":15, "contrast_std":12, "saturation":15, "edge_density_percent":2.5},
+    "palette": {
+      "background": "#181715",
+      "gold": "#DBB05A",
+      "cream": "#E8EBE7"
+    },
+    "targets": {
+      "brightness": 100,
+      "contrast_std": 77,
+      "saturation": 62,
+      "edge_density_percent": 6.6
+    },
+    "tolerance": {
+      "brightness": 15,
+      "contrast_std": 12,
+      "saturation": 15,
+      "edge_density_percent": 2.5
+    },
     "rule": "Mood and measured craft may transfer; characters, compositions and protected expression must be original."
   },
   "voice_dna": {
-    "Khattri":{"pitch_hz":112.1,"pitch_sd":3.4,"tolerance_hz":8,"delivery":"controlled deadpan; warmth under restraint"},
-    "Rocky":{"pitch_hz":109.1,"pitch_sd":10.9,"tolerance_hz":8,"delivery":"swagger that cracks honestly under pressure"},
-    "Golu":{"pitch_hz":121.0,"pitch_sd":17.4,"tolerance_hz":8,"delivery":"high variation, clear diction, emotional acceleration"},
-    "Staff":{"pitch_hz":140.1,"pitch_sd":18.4,"tolerance_hz":8,"delivery":"walk-on; never silently promoted to core cast"}
+    "Khattri": {
+      "pitch_hz": 112.1,
+      "pitch_sd": 3.4,
+      "tolerance_hz": 8,
+      "delivery": "controlled deadpan; warmth under restraint"
+    },
+    "Rocky": {
+      "pitch_hz": 109.1,
+      "pitch_sd": 10.9,
+      "tolerance_hz": 8,
+      "delivery": "swagger that cracks honestly under pressure"
+    },
+    "Golu": {
+      "pitch_hz": 121.0,
+      "pitch_sd": 17.4,
+      "tolerance_hz": 8,
+      "delivery": "high variation, clear diction, emotional acceleration"
+    },
+    "Staff": {
+      "pitch_hz": 140.1,
+      "pitch_sd": 18.4,
+      "tolerance_hz": 8,
+      "delivery": "walk-on; never silently promoted to core cast"
+    }
   },
   "story_engine": {
-    "required_beats": ["cold_open_contradiction", "character_desire", "inciting_mistake", "escalation_1", "escalation_2", "midpoint_reversal", "relationship_cost", "false_resolution", "earned_payoff", "callback_or_season_thread"],
-    "micro_change_seconds": {"minimum":3, "target_maximum":12},
-    "meaningful_story_change_seconds": {"target_maximum":40},
-    "rules": ["SFX supports a beat; it does not replace writing", "No compulsory final smirk", "No identical act timing across every episode", "Every open question is tracked to payoff or intentional carry-over"]
+    "required_beats": [
+      "cold_open_contradiction",
+      "character_desire",
+      "inciting_mistake",
+      "escalation_1",
+      "escalation_2",
+      "midpoint_reversal",
+      "relationship_cost",
+      "false_resolution",
+      "earned_payoff",
+      "callback_or_season_thread"
+    ],
+    "micro_change_seconds": {
+      "minimum": 3,
+      "target_maximum": 12
+    },
+    "meaningful_story_change_seconds": {
+      "target_maximum": 40
+    },
+    "rules": [
+      "SFX supports a beat; it does not replace writing",
+      "No compulsory final smirk",
+      "No identical act timing across every episode",
+      "Every open question is tracked to payoff or intentional carry-over"
+    ]
   },
   "ensemble_lock": {
     "Khattri": "intelligent anchor, never guaranteed hero, villain, victim or payoff owner",
@@ -39,17 +103,47 @@
     "rolling_window_episodes": 3,
     "max_same_payoff_owner_in_window": 2,
     "max_same_thumbnail_lead_in_window": 2,
-    "dialogue_share_soft_range_percent": {"minimum":15,"maximum":40},
+    "dialogue_share_soft_range_percent": {
+      "minimum": 15,
+      "maximum": 40
+    },
     "rule": "Story may break a soft range only with a recorded reason; balance is measured across a rolling window, not forced per scene."
   },
   "packaging": {
-    "title": ["specific conflict", "curiosity without deception", "no duplicate thumbnail sentence"],
-    "thumbnail": ["one readable conflict", "maximum three focal elements", "mobile legibility", "no fake event"],
+    "title": [
+      "specific conflict",
+      "curiosity without deception",
+      "no duplicate thumbnail sentence"
+    ],
+    "thumbnail": [
+      "one readable conflict",
+      "maximum three focal elements",
+      "mobile legibility",
+      "no fake event"
+    ],
     "experiments": "One variable per test; log hypothesis, sample and outcome. No invented CTR target."
   },
   "copyright": {
-    "take": ["pacing principles", "act craft", "contrast and loudness measurements", "comedic pause mechanics"],
-    "transform": ["broad mood", "genre expectations", "ensemble mystery mechanics"],
-    "reject": ["specific characters", "dialogue", "jokes", "story events", "logos", "music", "voice impersonation", "signature visual compositions"]
+    "take": [
+      "pacing principles",
+      "act craft",
+      "contrast and loudness measurements",
+      "comedic pause mechanics"
+    ],
+    "transform": [
+      "broad mood",
+      "genre expectations",
+      "ensemble mystery mechanics"
+    ],
+    "reject": [
+      "specific characters",
+      "dialogue",
+      "jokes",
+      "story events",
+      "logos",
+      "music",
+      "voice impersonation",
+      "signature visual compositions"
+    ]
   }
 }

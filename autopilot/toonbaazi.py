@@ -149,7 +149,8 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
                              lab: dict[str, Any], visual: dict[str, Any], voice: dict[str, Any],
                              learning: dict[str, Any], policy: dict[str, Any], brand: dict[str, Any],
                              room: dict[str, Any], battle: dict[str, Any], audio: dict[str, Any],
-                             localization: dict[str, Any]) -> list[str]:
+                             localization: dict[str, Any], owner_lock: dict[str, Any],
+                             reality_board: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     ambition = constitution.get("ambition", {})
     if "never a view guarantee" not in ambition.get("scale_language", ""):
@@ -184,13 +185,28 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
         errors.append("view prediction enabled without owner analytics")
     if "strike-proof" not in policy.get("rule", ""):
         errors.append("policy matrix must reject strike-proof claims")
-    if brand.get("master_brand") != "Toonbaazi" or "trademark" not in " ".join(brand.get("clearance_before_final_lock", [])).lower():
-        errors.append("Toonbaazi working brand or clearance gate missing")
-    if brand.get("production_system_name") != "Toonbaazi — ULTIMATE EXTREME GOD-TIER" or brand.get("public_brand_name") != "Toonbaazi":
-        errors.append("Toonbaazi ULTIMATE EXTREME GOD-TIER production/public naming lock missing")
+    if "trademark" not in " ".join(brand.get("clearance_before_final_lock", [])).lower():
+        errors.append("Toonbaazi trademark clearance gate missing")
+    exact_name="TOONBAAZI ULTIMATE EXTREME GOD TIER"
+    if brand.get("master_brand") != exact_name or brand.get("production_system_name") != exact_name or brand.get("public_brand_name") != exact_name:
+        errors.append("exact owner-selected TOONBAAZI ULTIMATE EXTREME GOD TIER naming lock missing")
     naming_rule=brand.get("naming_rule","").lower()
-    if "owner approval" not in naming_rule or "clearance" not in naming_rule:
-        errors.append("Toonbaazi public rename approval/clearance gate missing")
+    if "channel control" not in naming_rule or "clearance" not in naming_rule or "repository canon" not in naming_rule:
+        errors.append("Toonbaazi live rename control/clearance truth gate missing")
+    if owner_lock.get("canonical_name") != exact_name or owner_lock.get("status") != "owner_direction_locked":
+        errors.append("owner creative direction lock missing or renamed")
+    khattri_lock=constitution.get("khattri_lock",{})
+    if "owner humiliation" not in khattri_lock.get("dignity_rule","").lower() or "celebrity" not in khattri_lock.get("aura_rule","").lower():
+        errors.append("Khattri dignity/original-aura lock missing")
+    board_score=reality_board.get("scorecard",{})
+    categories=board_score.get("categories",[])
+    if sum(row.get("points",0) for row in categories) != 100 or board_score.get("maximum") != 100:
+        errors.append("Reality Check Board final-readiness score does not total 100")
+    required_board={"red_team","originality_guard","policy_rights","character_director","final_editor"}
+    if not required_board.issubset(set(reality_board.get("independence",{}).get("members",[]))):
+        errors.append("Reality Check Board mandatory independent members missing")
+    if reality_board.get("release_ready") is not False or board_score.get("current_score") is not None:
+        errors.append("Reality Check Board must remain unscored/fail-closed without candidate evidence")
     if room.get("battle_digest") != battle.get("candidate_digest"):
         errors.append("EP01 room status points to a different battle digest")
     if room.get("selection") is not None and room.get("status") == "room_review_required":
@@ -321,6 +337,8 @@ def audit(root: Path) -> dict[str, Any]:
     completeness = load(root / "toonbaazi/production/completeness-matrix.json")
     audio = load(root / "toonbaazi/production/audio-bible.json")
     localization = load(root / "toonbaazi/production/localization-accessibility.json")
+    owner_lock = load(root / "toonbaazi/owner-creative-lock.json")
+    reality_board = load(root / "toonbaazi/production/reality-check-board.json")
     jobs = bank.get("jobs", [])
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
@@ -330,7 +348,7 @@ def audit(root: Path) -> dict[str, Any]:
         "season": validate_season(jobs),
         "continuity": validate_continuity(continuity, {j.get("episode") for j in jobs}),
         "pipeline": validate_pipeline(pipeline),
-        "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization),
+        "creative_system": validate_creative_system(constitution, agents, references, lab, visual, voice, learning, policy, brand, room, ep01_battle, audio, localization, owner_lock, reality_board),
         "ep01_battle": validate_battle(ep01_battle),
         "completeness": validate_completeness(completeness),
         "ep01_package": validate_episode_package(root, bank, manifest, ep01_battle, room),
@@ -347,6 +365,7 @@ def audit(root: Path) -> dict[str, Any]:
                         "agents": agents, "references": references, "lab": lab, "visual": visual,
                         "voice": voice, "learning": learning, "policy": policy, "brand": brand, "room": room,
                         "ep01_battle": ep01_battle, "completeness": completeness, "audio": audio,
-                        "localization": localization, "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
+                        "localization": localization, "owner_lock": owner_lock,
+                        "reality_board": reality_board, "ep01_package_digest": ep01_package_digest}, sort_keys=True).encode()
         ).hexdigest(),
     }

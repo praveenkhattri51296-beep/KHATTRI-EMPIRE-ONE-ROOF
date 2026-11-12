@@ -26,7 +26,9 @@ class OwnerMemoryLockTests(unittest.TestCase):
     def test_dashboard_keeps_owner_lock_and_pending_list_visible(self):
         page = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
         self.assertIn("🔒✅ PERMANENT OWNER LOCK", page)
-        self.assertIn("This panel stays visible", page)
+        self.assertIn("ULTIMATE LOCK SCREEN", page)
+        self.assertIn("🏆 GOAL LOCKED", page)
+        self.assertIn("🧿 KHATTRI VAULT SAFE", page)
         self.assertIn('id="permanentPending"', page)
         self.assertIn("Dangerous actions need exact owner permission", page)
 
@@ -38,6 +40,9 @@ class OwnerMemoryLockTests(unittest.TestCase):
         self.assertIn("🔒✅", prompt)
         self.assertTrue(contract["communication_preferences"]["quick_recap_before_work"])
         self.assertTrue(contract["communication_preferences"]["numbered_pending_always"])
+        memory = json.loads((ROOT / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
+        self.assertFalse(memory["chat_ui_boundary"]["arena_chat_buttons_controlled_by_repository"])
+        self.assertTrue(memory["chat_ui_boundary"]["dashboard_permanent_lock_panel"])
 
 
 if __name__ == "__main__":

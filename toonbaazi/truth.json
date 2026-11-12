@@ -127,7 +127,9 @@
     "ep01_stage_score_path": "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json",
     "ep01_current_stage": 3,
     "ep01_stage_status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
-    "active_dashboard_review": "dashboard/animatic-review.html"
+    "active_dashboard_review": "dashboard/animatic-review.html",
+    "stage3_internal_preflight_command": "python scripts/ep01_stage3_preflight.py",
+    "stage3_internal_preflight": "PASS_EXTERNAL_EVIDENCE_STILL_BLOCKED"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

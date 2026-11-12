@@ -19,6 +19,8 @@ def verify():
   if lock_id not in locks:fail.append("missing permanent lock: "+lock_id)
  pending=x.get("numbered_pending",[])
  if [row.get("number") for row in pending]!=list(range(1,len(pending)+1)):fail.append("pending list is not contiguous")
+ chat=x.get("chat_ui_boundary",{})
+ if chat.get("arena_chat_buttons_controlled_by_repository") is not False or chat.get("arena_chat_pinned_banner_guaranteed") is not False or chat.get("dashboard_permanent_lock_panel") is not True:fail.append("chat/dashboard UI boundary drift")
  vault=x.get("cloud_vault_request",{})
  if vault.get("contents_read") is not False or vault.get("mutation_performed") is not False or vault.get("current_action")!="STATUS_ONLY_NO_CONSOLIDATION":fail.append("protected cloud vault boundary drift")
  state=x.get("current_state",{})

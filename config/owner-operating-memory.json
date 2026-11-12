@@ -121,12 +121,12 @@
     {
       "number": 1,
       "item": "Current platform-policy evidence for the exact EP01 candidate",
-      "state": "BLOCKED_EXTERNAL_CURRENT_EVIDENCE"
+      "state": "INTERNAL_POLICY_RISK_PREFLIGHT_PASS_EXTERNAL_CURRENT_EVIDENCE_BLOCKED"
     },
     {
       "number": 2,
       "item": "Independent originality and reference-distance review",
-      "state": "PENDING_INDEPENDENT_REVIEW"
+      "state": "INTERNAL_PHRASE_SCAN_PASS_INDEPENDENT_REVIEW_PENDING"
     },
     {
       "number": 3,
@@ -167,5 +167,11 @@
     "contents_read": false,
     "mutation_performed": false
   },
-  "truth": "This repository memory contract persists the operating rules for future agents. It cannot control Arena chat UI, guarantee provider-side chat memory, work while no runner is available, or bypass external evidence and owner authority."
+  "truth": "This repository memory contract persists the operating rules for future agents. It cannot control Arena chat UI, guarantee provider-side chat memory, work while no runner is available, or bypass external evidence and owner authority.",
+  "chat_ui_boundary": {
+    "arena_chat_buttons_controlled_by_repository": false,
+    "arena_chat_pinned_banner_guaranteed": false,
+    "dashboard_permanent_lock_panel": true,
+    "rule": "Never claim the repository can restore or permanently pin Arena chat UI buttons. Keep the emoji lock panel in the live Toonbaazi dashboard and repeat the short lock recap in responses."
+  }
 }

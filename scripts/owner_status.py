@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Build one privacy-minimal, read-only owner status report.
+
+The report combines repository hygiene, Toonbaazi release evidence and an optional
+aggregate Guardian V4 status exported by the owner laptop. It never trades,
+moves money, uploads, deletes, or reads personal file names.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT_JSON = ROOT / "reports" / "owner-status.json"
+REPORT_TEXT = ROOT / "reports" / "owner-status.txt"
+
+
+def load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def guardian_summary(path: Path | None) -> tuple[dict, list[str]]:
+    if path is None or not path.is_file():
+        return ({
+            "state": "UNVERIFIED",
+            "reason": "No current owner-laptop Guardian V4 aggregate report is available in this runtime.",
+            "mutation_authorized": False,
+        }, [])
+    raw = load(path)
+    failures: list[str] = []
+    privacy = raw.get("privacy", {})
+    forbidden = ("tokensIncluded", "secretsIncluded", "personalFilenamesIncluded", "browsingHistoryIncluded", "fileContentsIncluded")
+    if any(privacy.get(key) is not False for key in forbidden):
+        failures.append("Guardian report privacy contract is missing or unsafe")
+    if raw.get("guardianVersion") != 4:
+        failures.append("Guardian aggregate report is not version 4")
+    storage = raw.get("storageInventory", {})
+    if storage.get("mutationAuthorized") is not False:
+        failures.append("Guardian storage report did not remain fail-closed")
+    safe = not failures
+    return ({
+        "state": raw.get("overall", "UNKNOWN") if safe else "BLOCKED",
+        "reported_at": raw.get("at"),
+        "guardian_version": raw.get("guardianVersion"),
+        "security": {
+            "antivirus_healthy": raw.get("antivirus", {}).get("healthy"),
+            "firewall_enabled": raw.get("firewall", {}).get("allEnabled"),
+            "smart_screen_enabled": raw.get("smartScreen", {}).get("enabled"),
+            "uac_enabled": raw.get("uac", {}).get("enabled"),
+            "patches_healthy": raw.get("patches", {}).get("healthy"),
+        },
+        "storage": {
+            "inventory_checked": storage.get("checked"),
+            "drives_seen": storage.get("drives"),
+            "protected_holds": storage.get("protectedMatches"),
+            "retired_name_candidates": storage.get("retiredNameCandidates"),
+            "mutation_authorized": False,
+        },
+        "privacy_contract_verified": safe,
+    }, failures)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--guardian-status", type=Path, help="Optional local/private aggregate OWNER-GUARDIAN-LATEST.json")
+    args = parser.parse_args()
+
+    gate = subprocess.run([sys.executable, str(ROOT / "scripts/hygiene_gate.py")], cwd=ROOT, capture_output=True, text=True)
+    hygiene_path = ROOT / "reports/hygiene-gate.json"
+    hygiene = load(hygiene_path) if hygiene_path.is_file() else {"ok": False, "failures": ["hygiene report missing"], "evidence": {}}
+    failures = list(hygiene.get("failures", []))
+    if gate.returncode != 0 and not failures:
+        failures.append("hygiene gate execution failed")
+
+    guardian, guardian_failures = guardian_summary(args.guardian_status)
+    failures.extend(guardian_failures)
+    evidence = hygiene.get("evidence", {})
+    states = evidence.get("toonbaazi_capability_states", {})
+    toonbaazi_ready = bool(evidence.get("toonbaazi_release_ready") and evidence.get("toonbaazi_rights_ready") and evidence.get("toonbaazi_source_retirement_safe"))
+
+    attention: list[str] = []
+    if guardian.get("state") == "UNVERIFIED":
+        attention.append("owner-laptop Guardian V4 has not supplied current aggregate evidence")
+    elif guardian.get("state") not in ("HEALTHY",):
+        attention.append("owner-laptop Guardian reports attention or action required")
+    if not toonbaazi_ready:
+        attention.append("Toonbaazi replacement is not release-ready; originals remain protected")
+    if failures:
+        overall = "BLOCKED"
+    elif attention:
+        overall = "ATTENTION"
+    else:
+        overall = "HEALTHY"
+
+    report = {
+        "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "overall": overall,
+        "failures": failures,
+        "attention": attention,
+        "repository": {
+            "hygiene_gate_ok": hygiene.get("ok") is True,
+            "active_channels": evidence.get("active_channels", []),
+            "retired_paths_present": len(evidence.get("retired_paths_present", [])),
+            "unknown_packages": len(evidence.get("unknown_zip_packages", [])),
+        },
+        "laptop": guardian,
+        "toonbaazi": {
+            "capability_states": states,
+            "release_ready": evidence.get("toonbaazi_release_ready") is True,
+            "rights_ready": evidence.get("toonbaazi_rights_ready") is True,
+            "source_retirement_authorized": evidence.get("toonbaazi_source_retirement_safe") is True,
+        },
+        "cloud": {
+            "expected_current_packages": load(ROOT / "config/retention-policy.json")["cloud"]["current_packages"],
+            "live_connector_verification_in_ci": False,
+            "permanent_purge_authorized": False,
+        },
+        "finance_and_trading": {
+            "protected_from_cleanup": True,
+            "automatic_trading_configured": False,
+            "money_movement_authorized": False,
+            "profit_or_loss_prevention_guaranteed": False,
+        },
+        "privacy": {
+            "personal_filenames_in_report": False,
+            "credentials_in_report": False,
+            "tokens_in_report": False,
+            "file_contents_in_report": False,
+        },
+        "automation_boundaries": {
+            "repository_audit_every_six_hours": True,
+            "offline_laptop_control_from_ci": False,
+            "cloud_or_laptop_mutation_from_this_report": False,
+            "human_rights_and_release_approval_bypassed": False,
+        },
+    }
+    REPORT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_JSON.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    lines = [
+        "OWNER CENTRAL STATUS",
+        f"Overall: {overall}",
+        f"Repository hygiene: {'PASS' if report['repository']['hygiene_gate_ok'] else 'BLOCKED'}",
+        f"Laptop Guardian: {guardian.get('state')}",
+        f"Toonbaazi release ready: {report['toonbaazi']['release_ready']}",
+        "Automatic trading or money movement: DISABLED",
+        "Permanent cloud purge: DISABLED",
+        "Private filenames, credentials, tokens or file contents included: NO",
+    ]
+    if attention:
+        lines.append("Attention: " + " | ".join(attention))
+    if failures:
+        lines.append("Failures: " + " | ".join(failures))
+    REPORT_TEXT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

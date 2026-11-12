@@ -1,0 +1,54 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parents[1]
+SCRIPT=ROOT/"scripts/owner_status.py"
+
+class OwnerStatusTests(unittest.TestCase):
+    def test_central_report_is_honest_private_and_non_mutating(self):
+        result=subprocess.run(["python3",str(SCRIPT)],cwd=ROOT,capture_output=True,text=True,check=False)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((ROOT/"reports/owner-status.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["overall"],"ATTENTION")
+        self.assertEqual(report["laptop"]["state"],"UNVERIFIED")
+        self.assertFalse(report["toonbaazi"]["source_retirement_authorized"])
+        self.assertFalse(report["finance_and_trading"]["automatic_trading_configured"])
+        self.assertFalse(report["finance_and_trading"]["money_movement_authorized"])
+        self.assertFalse(report["cloud"]["permanent_purge_authorized"])
+        self.assertFalse(report["privacy"]["personal_filenames_in_report"])
+        self.assertFalse(report["automation_boundaries"]["offline_laptop_control_from_ci"])
+
+    def test_private_guardian_aggregate_can_be_verified_without_names(self):
+        guardian={
+            "guardianVersion":4,"at":"2026-11-12T00:00:00Z","overall":"HEALTHY",
+            "antivirus":{"healthy":True},"firewall":{"allEnabled":True},
+            "smartScreen":{"enabled":True},"uac":{"enabled":True},"patches":{"healthy":True},
+            "storageInventory":{"checked":True,"drives":4,"protectedMatches":3,"retiredNameCandidates":1,"mutationAuthorized":False},
+            "privacy":{"tokensIncluded":False,"secretsIncluded":False,"personalFilenamesIncluded":False,"browsingHistoryIncluded":False,"fileContentsIncluded":False},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"guardian.json";path.write_text(json.dumps(guardian),encoding="utf-8")
+            result=subprocess.run(["python3",str(SCRIPT),"--guardian-status",str(path)],cwd=ROOT,capture_output=True,text=True,check=False)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((ROOT/"reports/owner-status.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["laptop"]["state"],"HEALTHY")
+        self.assertTrue(report["laptop"]["privacy_contract_verified"])
+        self.assertNotIn("entries",report["laptop"].get("storage",{}))
+
+    def test_unsafe_guardian_privacy_contract_fails_closed(self):
+        guardian={
+            "guardianVersion":4,"overall":"HEALTHY","storageInventory":{"mutationAuthorized":False},
+            "privacy":{"tokensIncluded":True,"secretsIncluded":False,"personalFilenamesIncluded":False,"browsingHistoryIncluded":False,"fileContentsIncluded":False},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"guardian.json";path.write_text(json.dumps(guardian),encoding="utf-8")
+            result=subprocess.run(["python3",str(SCRIPT),"--guardian-status",str(path)],cwd=ROOT,capture_output=True,text=True,check=False)
+        self.assertNotEqual(result.returncode,0)
+        report=json.loads((ROOT/"reports/owner-status.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["overall"],"BLOCKED")
+        self.assertEqual(report["laptop"]["state"],"BLOCKED")
+
+if __name__=="__main__":unittest.main()

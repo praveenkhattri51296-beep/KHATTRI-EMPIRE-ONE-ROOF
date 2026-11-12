@@ -18,6 +18,7 @@
 - Recoverably retired twenty obsolete dashboard generations plus stale bridge, handoff, audit, automation patch and channel-art distributions while preserving Toonbaazi evidence/backups, personal vault data and unclassified archives.
 - Added `config/retention-policy.json` as the permanent fail-closed cloud/repository/laptop allowlist contract.
 - Added a read-only automatic hygiene gate to every pull request and six-hour scheduled audit; it rejects retired paths, unknown packages, hash drift, policy weakening and premature Toonbaazi source retirement, then preserves its JSON evidence as a CI artifact.
+- Added `scripts/owner_status.py` as one privacy-minimal central report for repository hygiene, Toonbaazi readiness, optional Guardian V4 aggregate evidence, cloud boundaries and finance/trading non-authorization. It fails closed on unsafe laptop-report privacy and never performs mutations or money movement.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
 ## Toonbaazi truth

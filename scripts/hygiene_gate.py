@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Fail-closed repository retention gate.
+
+This gate never deletes or uploads anything. It rejects retired workspaces, unknown
+ZIP packages, weakened retention rules, package hash drift, and any claim that
+Toonbaazi source retirement is safe before production evidence is complete.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = ROOT / "reports" / "hygiene-gate.json"
+
+RETIRED_PATHS = {
+    "babloo-auto", "JARVIS-PATCH", ".github/workflows/jarvis-offline.yml",
+    ".github/workflows/bootstrap.yml", ".github/workflows/full.yml",
+    ".github/workflows/publish.yml", ".github/workflows/run.yml",
+    ".github/workflows/watchdog.yml", "scripts/cloud_autopilot.py",
+    "scripts/ecosystem_lock.py", "scripts/panel_vault.py", "scripts/yt_upload.py",
+    "scripts/auto_publish.py", "scripts/dark_channel_control.py",
+    "scripts/render_queue.py", "scripts/short_from_long.py", "scripts/doctor.py",
+    "scripts/tool_scout.py", "dark7.py", "autopilot/dark_channel.py",
+    "config/dark-psychology.json", "channel1-dark-v3/scripts-bank.json",
+    "channel1-dark-v3/recovery-batch-v1.json", "state/dark-cloud-evidence.json",
+    "state/dark-rights-manifest.json", "state/dark-analytics.json",
+}
+ALLOWED_ZIPS = {
+    "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+    "owner-control-center/Owner-Secure-Control-Center-v1.8.zip",
+    "owner-guardian/Owner-Guardian-v3.zip",
+    "personal-vault/Owner-Secure-Vault-v2.zip",
+    "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
+}
+HASH_MANIFESTS = {
+    "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+    "owner-guardian/Owner-Guardian-v3.zip": "owner-guardian/PACKAGE-SHA256.txt",
+    "personal-vault/Owner-Secure-Vault-v2.zip": "personal-vault/PACKAGE-SHA256.txt",
+}
+
+
+def load(path: str) -> dict:
+    return json.loads((ROOT / path).read_text(encoding="utf-8"))
+
+
+def main() -> int:
+    failures: list[str] = []
+    evidence: dict[str, object] = {}
+
+    returned = sorted(path for path in RETIRED_PATHS if (ROOT / path).exists())
+    evidence["retired_paths_present"] = returned
+    if returned:
+        failures.append("retired repository paths returned")
+
+    found_zips = {p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.zip")}
+    unknown_zips = sorted(found_zips - ALLOWED_ZIPS)
+    missing_zips = sorted(ALLOWED_ZIPS - found_zips)
+    evidence["unknown_zip_packages"] = unknown_zips
+    evidence["missing_current_zip_packages"] = missing_zips
+    if unknown_zips or missing_zips:
+        failures.append("tracked ZIP allowlist drift")
+
+    for package_name, manifest_name in HASH_MANIFESTS.items():
+        package, manifest = ROOT / package_name, ROOT / manifest_name
+        actual = hashlib.sha256(package.read_bytes()).hexdigest() if package.is_file() else None
+        expected = manifest.read_text(encoding="utf-8").split()[0] if manifest.is_file() else None
+        if not actual or actual != expected:
+            failures.append(f"package hash drift: {package_name}")
+
+    policy = load("config/retention-policy.json")
+    policy_safe = (
+        policy.get("mode") == "fail-closed"
+        and policy["cloud"].get("deletion") == "recoverable-trash-only"
+        and policy["cloud"].get("permanent_purge") is False
+        and policy["repository"].get("active_channels") == ["toonbaazi"]
+        and policy["repository"].get("external_publish") is False
+        and policy["laptop"].get("automatic_move_or_delete") is False
+        and policy["laptop"].get("roles") == "unclassified-until-owner-device-evidence"
+    )
+    evidence["retention_policy_safe"] = policy_safe
+    if not policy_safe:
+        failures.append("retention policy weakened")
+
+    control = load("config/control-plane.json")
+    channel_ids = [item.get("id") for item in control.get("channels", [])]
+    evidence["active_channels"] = channel_ids
+    if channel_ids != ["toonbaazi"] or control.get("autonomy", {}).get("external_publish") is not False:
+        failures.append("control plane is not Toonbaazi-only and fail-closed")
+
+    branding_root = ROOT / "channel1-dark-v3"
+    non_branding = sorted(
+        p.relative_to(branding_root).as_posix()
+        for p in branding_root.rglob("*")
+        if p.is_file() and "branding" not in p.relative_to(branding_root).parts
+    )
+    evidence["unfortunately_human_non_branding_files"] = non_branding
+    if non_branding:
+        failures.append("obsolete Unfortunately Human implementation returned")
+
+    matrix = load("toonbaazi/production/completeness-matrix.json")
+    states: dict[str, int] = {}
+    for item in matrix.get("capabilities", []):
+        state = item.get("state", "missing")
+        states[state] = states.get(state, 0) + 1
+    reviews = list((ROOT / "toonbaazi/production/episodes").glob("*/review-status.json"))
+    release_ready = bool(reviews) and all(load(str(p.relative_to(ROOT))).get("release_ready") is True for p in reviews)
+    rights = load("state/rights-manifest.json").get("items", {})
+    rights_ready = bool(rights) and all(item.get("approved") is True for item in rights.values())
+    retirement_safe = (
+        release_ready and rights_ready and not states.get("blocked", 0)
+        and not states.get("waiting-evidence", 0) and not states.get("specified", 0)
+    )
+    evidence["toonbaazi_capability_states"] = states
+    evidence["toonbaazi_release_ready"] = release_ready
+    evidence["toonbaazi_rights_ready"] = rights_ready
+    evidence["toonbaazi_source_retirement_safe"] = retirement_safe
+
+    report = {
+        "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "ok": not failures,
+        "mode": "read-only-fail-closed",
+        "failures": failures,
+        "evidence": evidence,
+        "boundaries": {
+            "cloud_mutation": False,
+            "laptop_mutation": False,
+            "toonbaazi_source_retirement_authorized": retirement_safe,
+        },
+    }
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

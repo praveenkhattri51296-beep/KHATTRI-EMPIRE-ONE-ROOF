@@ -17,6 +17,7 @@
 - Retired the old cloud Jarvis workspaces and Vault V1 using recoverable trash; current owner packages remain private at cloud root.
 - Recoverably retired twenty obsolete dashboard generations plus stale bridge, handoff, audit, automation patch and channel-art distributions while preserving Toonbaazi evidence/backups, personal vault data and unclassified archives.
 - Added `config/retention-policy.json` as the permanent fail-closed cloud/repository/laptop allowlist contract.
+- Added a read-only automatic hygiene gate to every pull request and six-hour scheduled audit; it rejects retired paths, unknown packages, hash drift, policy weakening and premature Toonbaazi source retirement, then preserves its JSON evidence as a CI artifact.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
 ## Toonbaazi truth

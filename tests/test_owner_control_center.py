@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CENTER = ROOT / "owner-control-center"
 BUILD = CENTER / "build_package.py"
-OUT = CENTER / "Owner-Secure-Control-Center-v1.zip"
+OUT = CENTER / "Owner-Secure-Control-Center-v1.1.zip"
 
 
 class OwnerControlCenterTests(unittest.TestCase):
@@ -23,6 +23,12 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertIn("does **not** bypass Google consent", guide)
         self.assertIn("V6 is read-only", guide)
         self.assertIn("Babloo/Toonbaazi identity and rename eligibility remain unproven", guide)
+        self.assertIn("OwnerSecureControlCenterV11-", script)
+        self.assertIn("[Guid]::NewGuid()", script)
+        self.assertIn("@($env:LOCALAPPDATA,$env:TEMP)", script)
+        self.assertIn("Remove-Staging $p", script)
+        self.assertNotIn("OwnerSecureControlCenterV1'", script)
+        self.assertNotIn("if (Test-Path -LiteralPath $uh) { Remove-Item", script)
         self.assertNotIn("permanent fix", (script + guide).lower())
         self.assertNotIn("client_secret", script.lower())
         self.assertNotIn("refresh_token", script.lower())

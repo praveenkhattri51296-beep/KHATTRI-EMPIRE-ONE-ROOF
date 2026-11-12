@@ -45,6 +45,7 @@ def main() -> int:
     doctor = load(ROOT / "reports/owner-doctor.json")
     workflows = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.yml"))
     pipeline=load(ROOT/"config/pipeline-registry.json")
+    engineering=load(ROOT/"config/autonomy-engineering.json")
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -121,6 +122,8 @@ def main() -> int:
             "runtime_agents": len(agent_guard.get("runtime",{}).get("actual",[])),
             "creative_agents": len(agent_guard.get("creative",{}).get("actual",[])),
             "retired_agent_hits": agent_guard.get("retired_family_hits",{}),
+            "autonomy_controls_adopted":sorted(engineering.get("adopted",{})),
+            "autonomy_controls_deferred":sorted(engineering.get("deferred_until_measured_need",{})),
             "auto_improvement_boundary": "report, test and block drift; no self-modification or auto-merge",
         },
         "blockers": blockers,

@@ -1,7 +1,12 @@
+import hashlib
 import json
+import os
+import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 from autopilot.agents import credentials_agent, policy_agent
 from autopilot.memory import Memory
@@ -29,6 +34,31 @@ class MemoryTests(unittest.TestCase):
         with self.memory.db() as db:
             db.execute("UPDATE audit SET payload='{}' WHERE seq=1")
         self.assertFalse(self.memory.verify_audit())
+
+    def test_v1_audit_rows_migrate_without_losing_verification(self):
+        old_path=Path(self.tmp.name)/"legacy.db"
+        created="2026-01-01T00:00:00+00:00";event="legacy";payload='{"ok":true}';previous="0"*64
+        digest=hashlib.sha256(f"{previous}\n{created}\n{event}\n{payload}".encode()).hexdigest()
+        with sqlite3.connect(old_path) as db:
+            db.execute("CREATE TABLE audit(seq INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,event TEXT NOT NULL,payload TEXT NOT NULL,previous_hash TEXT NOT NULL,hash TEXT NOT NULL UNIQUE)")
+            db.execute("INSERT INTO audit(created_at,event,payload,previous_hash,hash) VALUES(?,?,?,?,?)",(created,event,payload,previous,digest))
+        migrated=Memory(old_path)
+        self.assertTrue(migrated.verify_audit())
+        migrated.audit("v2",{"ok":True},writer_id="new-writer")
+        self.assertTrue(migrated.verify_audit())
+
+    def test_multi_writer_v2_concurrent_appends_do_not_corrupt(self):
+        def append(writer: str, number: int) -> str:
+            return self.memory.audit("concurrent.test",{"number":number},writer_id=writer)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            hashes=list(pool.map(lambda item:append(*item),[(f"writer-{writer}",n) for writer in range(3) for n in range(20)]))
+        self.assertEqual(len(hashes),60)
+        self.assertEqual(len(set(hashes)),60)
+        self.assertTrue(self.memory.verify_audit())
+        with self.memory.db() as db:
+            rows=db.execute("SELECT writer_id,COUNT(*) AS n,MIN(writer_seq) AS lo,MAX(writer_seq) AS hi FROM audit WHERE chain_version=2 GROUP BY writer_id").fetchall()
+        self.assertEqual({row["writer_id"]:(row["n"],row["lo"],row["hi"]) for row in rows},
+                         {f"writer-{writer}":(20,1,20) for writer in range(3)})
 
     def test_run_lifecycle_snapshot(self):
         run_id = self.memory.start_run()
@@ -63,6 +93,16 @@ class CLITests(unittest.TestCase):
 
     def test_subcommand_preflight(self):
         self.assertEqual(cli(["preflight", "--slug", "safe-video", "--dry-run"]), 0)
+
+    def test_stop_file_kills_cycle_before_controller_starts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/"STOP").touch()
+            with patch("main.ROOT",root):
+                self.assertEqual(cli(["run"]),2)
+
+    def test_stop_environment_kills_cycle_before_controller_starts(self):
+        with tempfile.TemporaryDirectory() as temp,patch("main.ROOT",Path(temp)),patch.dict(os.environ,{"CONTROL_PLANE_STOP":"true"},clear=False):
+            self.assertEqual(cli(["run"]),2)
 
 
 if __name__ == "__main__":

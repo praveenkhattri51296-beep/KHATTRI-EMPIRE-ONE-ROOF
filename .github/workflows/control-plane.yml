@@ -12,11 +12,17 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-24.04
+    env:
+      CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Kill switch preflight
+        run: |
+          case "${CONTROL_PLANE_STOP,,}" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
+          test ! -f STOP || { echo 'CONTROL PLANE STOPPED'; exit 2; }
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"

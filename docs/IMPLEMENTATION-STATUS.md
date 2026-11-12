@@ -29,6 +29,8 @@
 - Added `config/agent-registry.json` plus `scripts/agent_guard.py`: an exact allowlist for all 12 runtime agents and 17 Toonbaazi creative agents. Every pull request and six-hour audit now blocks missing/unknown agents, retired-family returns or weakened publish/destructive/money/self-modification boundaries.
 - Added the EP01 production receipt contract and scheduled production gate. It tracks independent originality review, table read, animatic QC, lawful rights, render/lip-sync QC and owner approval as six separate privacy-minimal receipts; missing evidence stays pending, malformed/false/private evidence blocks, and automation cannot manufacture approval.
 - Added the CH1 owner-control contract and scheduled gate. Branding and V9 package hashes are verified automatically while exact channel identity, read-only OAuth and installation remain pending/blocked until genuine privacy-minimal owner evidence exists; no token, write scope, security bypass or branding mutation is accepted.
+- Upgraded the audit journal to multi-writer DAG V2: each writer owns an atomic hash chain, legacy V1 rows remain verifiable, and concurrent writers cannot race on one logical head. Added local/CI kill switches via `STOP` or `CONTROL_PLANE_STOP`, checked before agent execution.
+- Added an evidence-first autonomy engineering contract. Content-addressed memoization, cross-run quarantine, dead-man alerts, paid-workload budgets and Level 9 orchestration remain deferred until measured need or independent durable monitoring exists; GitHub Actions is not described as guaranteed 24/7 free compute.
 
 ## Owner laptop evidence
 

@@ -149,6 +149,16 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn('"permanent_deletion": False',source)
         self.assertNotIn("gh pr merge",source)
 
+    def test_autonomy_engineering_adopts_only_proven_needed_controls(self):
+        engineering=json.loads((ROOT/"config/autonomy-engineering.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(engineering["adopted"]),{"multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit"})
+        self.assertIn("content_addressed_memo",engineering["deferred_until_measured_need"])
+        self.assertIn("level_9_self_healing",engineering["deferred_until_measured_need"])
+        self.assertTrue(all(value is False for value in engineering["rejected_claims"].values()))
+        workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
+        self.assertIn("CONTROL_PLANE_STOP",workflow)
+        self.assertIn("Kill switch preflight",workflow)
+
     def test_laptop_safe_stop_evidence_prevents_unsafe_retries(self):
         evidence=json.loads((ROOT/"state/laptop-installation-status.json").read_text(encoding="utf-8"))
         self.assertEqual(evidence["overall"],"BLOCKED_BY_WINDOWS_POLICY")

@@ -5,7 +5,7 @@
   "active_candidate": {
     "id": "ep01_selected_version_b_production_revision",
     "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-    "sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
+    "sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
     "score": null,
     "reason": "The selected Version B production revision changed timing and three language beats after the historical baseline was scored. The old 89/84 cannot transfer to a changed hash; fresh exact-candidate evidence is required.",
     "production_lane": "unique_active",

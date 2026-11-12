@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T19:09:09Z",
+  "scope": "Fresh owner-requested Google Drive recheck for TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "inventory": {
+    "active_owner_items_reviewed": 241,
+    "pagination_complete": true,
+    "new_items_since_2026_11_12_18_52_13z": 9,
+    "new_items_classified": 9
+  },
+  "owner_authorization": {
+    "received": true,
+    "scope": "permanently delete only verified duplicates",
+    "not_authorized": [
+      "permanent deletion of unique or ambiguous material",
+      "sharing or permission changes",
+      "finance or trading actions",
+      "deletion of protected Toonbaazi originals or backups"
+    ]
+  },
+  "permanent_duplicate_deletions": {
+    "count": 4,
+    "verification": "same name, size and MD5 as a retained active canonical copy",
+    "items": [
+      {
+        "id": "1q2AWkHb_B9N8aUky2NGF533k4qOrWpK3",
+        "name": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+        "md5": "2600c7fd7c3f6e68618172e27e8e9e56",
+        "retained_id": "1bZTyGatPpxrL0Vya4LewaKxTDM0YuWWy"
+      },
+      {
+        "id": "1WF47x-DpSIICy2ahS43rroXrAhwl7ypn",
+        "name": "Owner-Guardian-v4.zip",
+        "md5": "53741b1a308602deabd0e80d22d9730d",
+        "retained_id": "10UNTNv_Q-h-Z6wZzv-pW--WLa5y5vYvG"
+      },
+      {
+        "id": "1-Q7FK7czZANTZMnj6WCtiTjfjfvhn5fl",
+        "name": "Owner-Secure-Control-Center-v1.9.zip",
+        "md5": "7a54556810bbdcede843787d88b815bb",
+        "retained_id": "1M2Una0VAf0So5MWPZ5UUCYKqFXkti97E"
+      },
+      {
+        "id": "1fiZ3lhP2nBCC7rYyr8uh6V1gNVMoFU3L",
+        "name": "TOONBAAZI_EXPRESSION_SHEETS_BACKUP_2026-11-11.zip",
+        "md5": "b6f2ec3554e8d864df3aebf731e97cda",
+        "retained_id": "1GRpMGiXRFyKloB2Dd2xP8jp4mf_urDZA"
+      }
+    ]
+  },
+  "recurrence_containment": {
+    "finding": "Previously trashed legacy execution material was active again under the same Drive IDs.",
+    "recoverably_trashed_again_count": 6,
+    "items": [
+      "BRIDGE-LAPTOP",
+      "JARVIS-BRAIN",
+      "PERSIST.zip",
+      "JARVIS-PATCH.zip",
+      "google_drive.zip",
+      "wtest.zip"
+    ],
+    "post_action_active_matches": 0,
+    "permanent_deletion_used_for_recurrence": false
+  },
+  "new_important_material": {
+    "retained_count": 6,
+    "classification": "PROTECTED_MULTIPART_TOONBAAZI_BACKUP_PENDING_RESTORE_TEST",
+    "parent_id": "12ShvxBdfSeLNqobpY6CX9UEu06gWfZ4V",
+    "items": [
+      {"name": "Toonbaazi_Backup_part1.zip", "id": "1Lr104ALGHLfl6co_VbIKSuBOSgnB4bTz", "size": 96460657, "md5": "becb9bb2c2046ab096cfb9356ea9702e"},
+      {"name": "Toonbaazi_Backup_part2.zip", "id": "1R4DjWiNKJKAXCatE8QLAZxSJbr_A3ILd", "size": 98047668, "md5": "4964a9a62cf79910df30dfc81049d765"},
+      {"name": "Toonbaazi_Backup_part3.zip", "id": "190mHrYvsi7xy0I3morC3iSQj9qKcSSd1", "size": 17418052, "md5": "8bbe7ae6805bf1dd1240533d5af79136"},
+      {"name": "Toonbaazi_Backup_part4.zip", "id": "13LVUcfoc1dDEyuHfehi0Cij7ouOMnPY1", "size": 98785343, "md5": "9e58d6ce069712649ff27b4bfc993c76"},
+      {"name": "Toonbaazi_Backup_part5.zip", "id": "1KAy9QXCPuLJ7Q0LoPIRCew7vJhN50JNq", "size": 99416879, "md5": "1c0308e84493c15b9662cfeccde9bd76"},
+      {"name": "Toonbaazi_Backup_part6.zip", "id": "1_LfEoMXE451YUttiVUuE5Z8qlhSzkCRm", "size": 5059412, "md5": "6d562e2a9ac3c9f88aedadb66de1e0eb"}
+    ],
+    "archive_integrity_verified": false,
+    "full_restore_verified": false,
+    "reason_retained": "The parts are newly uploaded, differently hashed and may form one backup set; filename or part numbering is not duplicate evidence."
+  },
+  "protected": {
+    "mixed_recovery_hold_active_children": 13,
+    "mixed_recovery_hold_owner_only_permission_count": 1,
+    "canonical_owner_packages_retained": 3,
+    "latest_historical_handoff_retained": true,
+    "latest_drive_index_retained": true,
+    "toonbaazi_expression_archive_retained": true,
+    "production_blueprints_code_art_reference_and_rollback_material_retained": true,
+    "money_or_trading_material_touched": false
+  },
+  "safety": {
+    "sharing_changed": false,
+    "permissions_changed": false,
+    "unique_or_ambiguous_items_permanently_deleted": false,
+    "toonbaazi_production_assets_deleted": false,
+    "backend_authority_changed": false
+  },
+  "truth": "Four byte-identical duplicates were permanently deleted under the Owner's explicit duplicate-only authorization. Six recurring legacy execution items were moved back to recoverable Trash. Six new multipart Toonbaazi backup files were protected because they are unique parts and have not yet passed an archive/restore test."
+}

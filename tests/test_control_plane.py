@@ -130,6 +130,36 @@ class DashboardSafetyTests(unittest.TestCase):
         for text in ("Security &amp; Storage Control Center","LAPTOP STATUS","GOOGLE DRIVE STATUS","DROPBOX STATUS","REFRESH ALL READ-ONLY"):
             self.assertIn(text,html)
 
+    def test_security_control_center_accepts_only_scoped_owner_authorized_duplicate_purge(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/"state").mkdir()
+            evidence={
+                "version":1,"verified_at":"2026-11-12T19:09:09Z",
+                "services":{
+                    "laptop":{"status":"BLOCKED_BY_WINDOWS_POLICY","remote_control_available":False,"installation_authorized":False},
+                    "google_drive":{
+                        "credential_validation":"PASS","active_bridge_laptop_matches":0,"mutation_performed_in_refresh":True,
+                        "cleanup_mode":"OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH",
+                        "permanent_deletion_performed":True,"permanent_deletion_owner_authorized":True,
+                        "permanent_deletion_scope":"VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY",
+                        "unique_or_ambiguous_items_permanently_deleted":False,"permanent_duplicate_deletions":4,
+                        "sharing_or_permissions_changed":False,"protected_mixed_recovery_hold_found":True,
+                    },
+                    "dropbox":{"credential_validation":"PASS","toonbaazi_backup_found":True,"toonbaazi_backup_active_shared_links":0,"mutation_performed_in_refresh":False},
+                },
+                "boundaries":{"cloud_mutation":False,"laptop_control":False,"money":False},
+                "truth":"scoped duplicate purge evidence",
+            }
+            path=root/"state/security-control-center.json";path.write_text(json.dumps(evidence))
+            safe=Dashboard(root).security_control_center()
+            evidence["services"]["google_drive"]["unique_or_ambiguous_items_permanently_deleted"]=True
+            path.write_text(json.dumps(evidence))
+            unsafe=Dashboard(root).security_control_center()
+        self.assertEqual(safe["status"],"ATTENTION")
+        self.assertTrue(safe["cloud_evidence_safe"])
+        self.assertEqual(unsafe["status"],"BLOCKED")
+        self.assertFalse(unsafe["cloud_evidence_safe"])
+
     def test_security_control_center_fails_closed_on_authority_drift(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);(root/"state").mkdir()

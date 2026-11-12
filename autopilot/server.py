@@ -47,14 +47,24 @@ class Dashboard:
         )
         google=services.get("google_drive",{})
         dropbox=services.get("dropbox",{})
+        authorized_duplicate_purge_safe=(
+            google.get("cleanup_mode")=="OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH"
+            and google.get("permanent_deletion_performed") is True
+            and google.get("permanent_deletion_owner_authorized") is True
+            and google.get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
+            and google.get("unique_or_ambiguous_items_permanently_deleted") is False
+            and google.get("permanent_duplicate_deletions")==4
+        )
         drive_mutation_safe=(
             google.get("mutation_performed_in_refresh") is False
             or (
                 google.get("mutation_performed_in_refresh") is True
-                and google.get("cleanup_mode")=="RECOVERABLE_TRASH_ONLY"
-                and google.get("permanent_deletion_performed") is False
                 and google.get("sharing_or_permissions_changed") is False
                 and google.get("protected_mixed_recovery_hold_found") is True
+                and (
+                    (google.get("cleanup_mode")=="RECOVERABLE_TRASH_ONLY" and google.get("permanent_deletion_performed") is False)
+                    or authorized_duplicate_purge_safe
+                )
             )
         )
         cloud_safe=(

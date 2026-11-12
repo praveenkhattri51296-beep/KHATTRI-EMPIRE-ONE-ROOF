@@ -41,7 +41,8 @@
     "toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json",
     "state/security-control-center.json",
     "state/legacy-agent-material-classification.json",
-    "state/google-drive-cleanup-evidence-2026-11-12.json"
+    "state/google-drive-cleanup-evidence-2026-11-12.json",
+    "state/google-drive-recheck-2026-11-12.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

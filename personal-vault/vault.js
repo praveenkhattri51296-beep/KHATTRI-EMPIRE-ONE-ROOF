@@ -102,8 +102,34 @@ async function hiddenPrompt(label) {
   });
 }
 
+async function readPassphraseStdin(confirm) {
+  let raw = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) {
+    raw += chunk;
+    if (Buffer.byteLength(raw, 'utf8') > (MAX_PASSPHRASE_BYTES * 3 + 1024)) fail('secret input is too large');
+  }
+  let payload;
+  try { payload = JSON.parse(raw); } catch { fail('secret input protocol is invalid'); }
+  raw = '';
+  if (!payload || typeof payload.passphrase !== 'string') fail('secret input protocol is invalid');
+  const first = Buffer.from(payload.passphrase, 'utf8');
+  validatePassphrase(first);
+  if (confirm) {
+    if (typeof payload.confirmation !== 'string') { first.fill(0); fail('passphrase confirmation is missing'); }
+    const second = Buffer.from(payload.confirmation, 'utf8');
+    const matches = first.length === second.length && crypto.timingSafeEqual(first, second);
+    second.fill(0);
+    if (!matches) { first.fill(0); fail('passphrases do not match'); }
+  }
+  return first;
+}
+
 async function getPassphrase(args, confirm) {
+  const methods = Number(Boolean(args['passphrase-file'])) + Number(Boolean(args['passphrase-stdin']));
+  if (methods > 1) fail('choose exactly one private passphrase input method');
   if (args['passphrase-file']) return readPassphraseFile(args['passphrase-file']);
+  if (args['passphrase-stdin']) return readPassphraseStdin(confirm);
   const first = await hiddenPrompt('Passphrase (hidden): ');
   if (confirm) {
     const second = await hiddenPrompt('Repeat passphrase (hidden): ');
@@ -416,7 +442,7 @@ function parseArgs(argv) {
     const item = argv[i];
     if (!item.startsWith('--')) fail(`unexpected argument: ${item}`);
     const key = item.slice(2);
-    if (key === 'help') args.help = true;
+    if (key === 'help' || key === 'passphrase-stdin') args[key] = true;
     else { if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) fail(`missing value for --${key}`); args[key] = argv[++i]; }
   }
   return { command, args };

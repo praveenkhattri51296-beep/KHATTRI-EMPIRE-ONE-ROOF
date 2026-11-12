@@ -1,0 +1,46 @@
+import hashlib
+import subprocess
+import sys
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CENTER = ROOT / "owner-control-center"
+BUILD = CENTER / "build_package.py"
+OUT = CENTER / "Owner-Secure-Control-Center-v1.zip"
+
+
+class OwnerControlCenterTests(unittest.TestCase):
+    def test_launcher_is_isolated_fail_closed_and_honest(self):
+        script = (CENTER / "control-center.ps1").read_text(encoding="utf-8")
+        guide = (CENTER / "README.md").read_text(encoding="utf-8")
+        self.assertIn("RUN ONE-TIME SECURE SETUP", script)
+        self.assertIn("UnfortunatelyHumanReadOnlyVerifierV6", script)
+        self.assertIn("OwnerSecureVaultV2Backup", script)
+        self.assertIn("-RunLevel Limited", (ROOT / "personal-vault/vault-gui.ps1").read_text(encoding="utf-8"))
+        self.assertIn("current-user SID-only", guide)
+        self.assertIn("does **not** bypass Google consent", guide)
+        self.assertIn("V6 is read-only", guide)
+        self.assertIn("Babloo/Toonbaazi identity and rename eligibility remain unproven", guide)
+        self.assertNotIn("permanent fix", (script + guide).lower())
+        self.assertNotIn("client_secret", script.lower())
+        self.assertNotIn("refresh_token", script.lower())
+
+    def test_deterministic_package_embeds_only_required_archives(self):
+        first = subprocess.run([sys.executable, str(BUILD)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        digest = hashlib.sha256(OUT.read_bytes()).hexdigest()
+        second = subprocess.run([sys.executable, str(BUILD)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(hashlib.sha256(OUT.read_bytes()).hexdigest(), digest)
+        with zipfile.ZipFile(OUT) as archive:
+            names = archive.namelist()
+        self.assertEqual(len(names), 5)
+        self.assertTrue(any(name.endswith("UnfortunatelyHuman-ReadOnly-Verifier-v6.zip") for name in names))
+        self.assertTrue(any(name.endswith("Owner-Secure-Vault-v2.zip") for name in names))
+        self.assertFalse(any("credential" in name.lower() or "token" in name.lower() for name in names))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,56 +1,63 @@
-# Personal Encrypted Vault v1
+# Owner Secure Vault V2
 
-Owner-only, dependency-free local encryption for personal files and folders. It creates one authenticated `.pvault` file suitable for backup to the already private Drive/Dropbox `PERSONAL_ENCRYPTED_VAULT` folders.
+A visible Windows GUI for creating an owner-only encrypted backup, verifying every file, and performing a real temporary restore test before success is reported. It can optionally install weekly automatic snapshots without repeatedly asking for the passphrase.
 
-## Windows: one click
+## One-time setup
 
-1. Extract the ZIP completely. Do **not** run it inside the ZIP preview.
-2. Double-click **`START-HERE.cmd`**.
-3. Choose **CREATE**, drag in a personal file/folder, and choose an output path.
-4. Enter a **new** passphrase twice. Nothing appears while typing.
-5. Choose **VERIFY** and verify the resulting `.pvault` before uploading it.
-6. Upload only the `.pvault` file—not the original files or passphrase—to the private cloud folder.
+1. Extract the complete V2 ZIP. Do not run it inside ZIP preview.
+2. Double-click `START-HERE.cmd`.
+3. Choose one folder containing the important personal files you want protected.
+4. Choose a separate encrypted-backup destination. For automatic cloud backup, choose a **local Google Drive or Dropbox sync folder** that already belongs only to you.
+5. Enter a new unique recovery passphrase twice. Never send it through chat and never reuse a passphrase that appeared in chat.
+6. Leave weekly automation enabled unless you prefer manual snapshots.
+7. Click **CREATE + VERIFY + TEST RESTORE** and accept success only after `VERIFIED READY V2` appears.
 
-Node.js LTS is required; no npm packages are used.
+The initial workflow creates an authenticated `.pvault`, streams a complete verification, restores it to a random Windows temporary directory, verifies hashes during restore, and removes only that temporary test copy. Source files and old vaults are never deleted.
 
-## Security design
+## Automatic snapshots
 
-- AES-256-GCM authenticated encryption for every file and the encrypted manifest.
-- scrypt (`N=131072, r=8, p=1`) with a random 128-bit salt.
-- Separate derived keys for file records and the manifest.
-- Unique 96-bit nonce per encrypted record.
-- Filenames, relative paths, sizes, timestamps and SHA-256 hashes are inside the encrypted manifest.
-- Restore writes into a temporary directory and publishes it only after authentication succeeds.
-- Existing output/destination paths are never overwritten or merged.
-- Symlinks and special files are rejected to prevent ambiguous or escaped content.
-- Source data is never automatically deleted.
-- No network calls, telemetry, logs, npm dependencies or cloud credentials.
+If enabled after a successful test restore:
 
-This protects cloud backups at rest, but it cannot protect a compromised/unlocked computer or a weak/reused passphrase.
+- the source folder, destination and passphrase are stored together only as a Windows DPAPI CurrentUser ciphertext under `%LOCALAPPDATA%\OwnerSecureVaultV2`;
+- that directory receives a current-user SID-only ACL;
+- a limited current-user scheduled task runs every Sunday at 8 PM and uses `StartWhenAvailable`;
+- each run creates a new timestamped vault, verifies it fully, and never deletes an older verified snapshot;
+- a failed newly-created snapshot is removed only when its own authentication verification fails;
+- status is written locally without source paths, filenames, passphrases or secret values.
 
-## Mandatory rules
+`Disable-Auto-Backup.cmd` disables future runs but retains encrypted settings and vaults. `Remove-Automation.cmd` removes the scheduled task and local DPAPI settings while retaining every `.pvault` backup.
 
-- **Do not reuse `pass.txt.txt` or any passphrase ever posted in chat.** Treat it as compromised.
-- Never save the passphrase, recovery note, OAuth token, or raw private key beside the vault in Drive/Dropbox.
-- Keep an offline recovery copy of the new passphrase in a physically secure place.
-- Verify the vault after every creation and before deleting any local original.
-- Keep at least two verified encrypted copies. A cloud folder alone is not a backup strategy.
-- The tool never deletes originals. Delete or retain them only after your own recovery test.
+## Cryptography and data handling
 
-## Command line
+- AES-256-GCM authenticated encryption per file and encrypted manifest.
+- scrypt (`N=131072, r=8, p=1`) with random 128-bit salt.
+- Independent derived file and manifest keys.
+- Unique 96-bit nonce per record.
+- Filenames, relative paths, sizes, timestamps and hashes are encrypted.
+- Existing output and restore destinations are never overwritten or merged.
+- Symlinks and special files are rejected.
+- Passphrases travel to the local Node process over redirected stdin only—not command-line arguments, files, logs, chat or cloud APIs.
+- No telemetry, npm packages or network code exists in the vault engine.
+
+## Honest limits
+
+- DPAPI convenience protects secrets at rest, but malware running as the same unlocked Windows user may be able to decrypt them.
+- The offline recovery passphrase is still required after computer loss; DPAPI settings alone are machine/user-bound.
+- Arena cannot remotely scan the laptop. The one-time source selection defines what is protected.
+- Choosing an ordinary local destination does not upload anything. Automatic cloud copies require an already-working local Drive/Dropbox sync folder.
+- This is not a password manager or hardware security module.
+- Secure deletion cannot be guaranteed on SSDs, sync services, snapshots or backups.
+- No vault is trusted until create, verify and test restore all pass.
+
+## CLI
+
+The audited engine remains available:
 
 ```text
-node vault.js create  --source <file-or-folder> --output <backup.pvault>
+node vault.js create  --source <folder> --output <backup.pvault>
 node vault.js verify  --vault <backup.pvault>
 node vault.js extract --vault <backup.pvault> --destination <new-folder>
 node vault.js inspect --vault <backup.pvault>
 ```
 
-Passphrases are prompted without echo. `--passphrase-file` exists only for private local automation and tests; avoid it for normal use.
-
-## What this is not
-
-- It is not a password manager or HSM.
-- It does not grant YouTube OAuth access.
-- It does not upload automatically; this avoids placing cloud credentials in the package.
-- It does not claim secure deletion on SSDs, synced folders, backups or snapshots.
+Interactive CLI prompts remain hidden. V2 GUI/automation uses the private `--passphrase-stdin` protocol.

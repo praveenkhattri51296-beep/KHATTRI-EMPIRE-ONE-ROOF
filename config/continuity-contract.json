@@ -23,6 +23,14 @@
     "reports/owner-status.json",
     "reports/owner-doctor.json"
   ],
+  "communication_preferences": {
+    "language": "simple Hinglish",
+    "concise_by_default": true,
+    "short_sentences": true,
+    "main_points_only": true,
+    "use_helpful_emojis": true,
+    "long_detail_only_when_requested": true
+  },
   "operating_preferences": {
     "evidence_first": true,
     "avoid_redundant_full_rechecks": true,

@@ -35,6 +35,7 @@ def main() -> int:
     production_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/production_gate.py")])
     evidence_readiness_ok, _ = run([sys.executable, str(ROOT / "scripts/evidence_readiness.py")])
     animatic_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/animatic_preflight.py")])
+    packaging_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/packaging_preflight.py")])
     team_scorecard_ok, _ = run([sys.executable, str(ROOT / "scripts/team_scorecard.py")])
     ch1_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/ch1_control_gate.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
@@ -46,6 +47,7 @@ def main() -> int:
     production_gate = load(ROOT / "reports/production-gate.json")
     evidence_readiness = load(ROOT / "reports/evidence-readiness.json")
     animatic_preflight = load(ROOT / "reports/animatic-preflight.json")
+    packaging_preflight = load(ROOT / "reports/packaging-preflight.json")
     team_scorecard = load(ROOT / "reports/team-scorecard.json")
     ch1_gate = load(ROOT / "reports/ch1-control-gate.json")
     status = load(ROOT / "reports/owner-status.json")
@@ -65,6 +67,7 @@ def main() -> int:
         "production_receipt_gate": production_gate_ok and not production_gate.get("failures"),
         "evidence_readiness_gate": evidence_readiness_ok and evidence_readiness.get("ok") is True and evidence_readiness.get("verified_receipts")==0,
         "animatic_blueprint_preflight": animatic_preflight_ok and animatic_preflight.get("ok") is True and animatic_preflight.get("animatic_exists") is False,
+        "packaging_tournament_preflight": packaging_preflight_ok and packaging_preflight.get("ok") is True and packaging_preflight.get("audience_sample_exists") is False,
         "team_scorecard": team_scorecard_ok and team_scorecard.get("ok") is True,
         "ch1_control_gate": ch1_gate_ok and not ch1_gate.get("failures"),
         "owner_status_generated": status_ok and not status.get("failures"),
@@ -191,8 +194,20 @@ def main() -> int:
                 "asset_requirements":animatic_preflight.get("asset_requirements"),
                 "asset_production_board_valid":animatic_preflight.get("asset_production_board_valid"),
                 "asset_priority_counts":animatic_preflight.get("asset_priority_counts"),
+                "scratch_subtitles_valid":animatic_preflight.get("scratch_subtitles_valid"),
+                "scratch_subtitle_events":animatic_preflight.get("scratch_subtitle_events"),
                 "animatic_exists":animatic_preflight.get("animatic_exists"),
                 "truth":animatic_preflight.get("truth"),
+            },
+            "packaging_tournament": {
+                "preflight_ok":packaging_preflight.get("ok"),
+                "title_candidates":packaging_preflight.get("title_candidates"),
+                "thumbnail_candidates":packaging_preflight.get("thumbnail_candidates"),
+                "evidence_cap":packaging_preflight.get("evidence_cap"),
+                "recommended_pair":packaging_preflight.get("recommended_pair"),
+                "rendered_thumbnail_exists":packaging_preflight.get("rendered_thumbnail_exists"),
+                "audience_sample_exists":packaging_preflight.get("audience_sample_exists"),
+                "owner_approved":packaging_preflight.get("owner_approved"),
             },
             "reality_check_board": {
                 "status":reality_board.get("status"),

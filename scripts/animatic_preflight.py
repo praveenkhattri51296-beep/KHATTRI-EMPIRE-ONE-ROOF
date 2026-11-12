@@ -17,6 +17,8 @@ CUES = EPISODE / "dialogue-cues-v1.json"
 ASSETS = EPISODE / "animatic-asset-manifest-v1.json"
 TIMING = EPISODE / "dialogue-timing-v1.json"
 ASSET_BOARD = EPISODE / "asset-production-board-v1.json"
+SUBTITLE_MANIFEST = EPISODE / "subtitles-hinglish-scratch-v1.json"
+SUBTITLE_SRT = EPISODE / "subtitles-hinglish-scratch-v1.srt"
 REPORT = ROOT / "reports/animatic-preflight.json"
 
 
@@ -146,6 +148,28 @@ def main() -> int:
     if not asset_board_safe:
         failures.append("asset production board is stale or overclaims readiness")
 
+    subtitle_manifest = load(SUBTITLE_MANIFEST)
+    subtitle_events = subtitle_manifest.get("events", [])
+    ordered_subtitles = sorted(subtitle_events, key=lambda row: (row.get("start", -1), row.get("end", -1)))
+    subtitles_safe = (
+        subtitle_manifest.get("status") == "scratch_subtitles_not_human_reviewed"
+        and subtitle_manifest.get("source_timing_sha256") == digest(TIMING)
+        and subtitle_manifest.get("output_srt_sha256") == digest(SUBTITLE_SRT)
+        and subtitle_manifest.get("cue_count") == len(expected_cues) == 53
+        and set(row.get("cue_id") for row in subtitle_events) == set(expected_cues)
+        and Counter(row.get("cue_id") for row in subtitle_events) >= Counter(expected_cues)
+        and subtitle_manifest.get("maximum_characters_per_line") == 42
+        and subtitle_manifest.get("maximum_lines_per_event") == 2
+        and subtitle_manifest.get("minimum_event_duration_seconds", 0) >= 1.2
+        and subtitle_manifest.get("maximum_estimated_characters_per_second", 999) <= 22
+        and all(len(row.get("lines", [])) <= 2 and all(len(line) <= 42 for line in row.get("lines", [])) for row in subtitle_events)
+        and all(left.get("end", 0) <= right.get("start", 0) for left, right in zip(ordered_subtitles, ordered_subtitles[1:]))
+        and bool(subtitle_manifest.get("boundaries"))
+        and all(value is False for value in subtitle_manifest.get("boundaries", {}).values())
+    )
+    if not subtitles_safe:
+        failures.append("scratch subtitle packet is stale, unreadable or overclaims review")
+
     report = {
         "version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -163,6 +187,10 @@ def main() -> int:
         "asset_manifest_valid": manifest_safe,
         "asset_production_board_valid": asset_board_safe,
         "asset_priority_counts": asset_board.get("priority_counts", {}),
+        "scratch_subtitles_valid": subtitles_safe,
+        "scratch_subtitle_events": len(subtitle_events),
+        "subtitle_minimum_event_seconds": subtitle_manifest.get("minimum_event_duration_seconds"),
+        "subtitle_maximum_estimated_cps": subtitle_manifest.get("maximum_estimated_characters_per_second"),
         "animatic_exists": False,
         "external_receipt_verified": False,
         "release_ready": False,

@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 10,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -125,8 +125,8 @@
     },
     {
       "id": "title_thumbnail_tournament",
-      "state": "specified",
-      "evidence": "packaging experiment schema; no owner analytics sample yet"
+      "state": "implemented",
+      "evidence": "EP01 page tournament scores six titles and four honest thumbnail concepts under an 80 no-audience-evidence cap, selects T1/H1 only as a page recommendation and preregisters one-variable tests; rendered mobile test, owner approval and analytics sample remain pending"
     },
     {
       "id": "leakage_resistant_backtest",
@@ -159,9 +159,14 @@
       "evidence": "Toonbaazi retained; legal/search/handle clearance pending"
     },
     {
+      "id": "ep01_scratch_subtitle_preflight",
+      "state": "implemented",
+      "evidence": "62 review-only Hinglish subtitle events cover all 53 cues with <=42 characters per line, <=2 lines, >=1.2-second events and <=22 estimated characters/second; human language and final-audio review remain pending"
+    },
+    {
       "id": "subtitles_dubbing_and_accessibility",
       "state": "specified",
-      "evidence": "global rule; production receipts not yet created"
+      "evidence": "global strategy and EP01 scratch subtitles exist; final-audio alignment, human language/accessibility review, translated subtitle receipts and licensed dubbing remain pending"
     },
     {
       "id": "monetization_and_growth_learning",

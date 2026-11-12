@@ -51,6 +51,7 @@ def main() -> int:
     animatic_assets=load(ROOT/sources.get("animatic_assets",{}).get("path","missing"))
     dialogue_timing=load(ROOT/sources.get("dialogue_timing",{}).get("path","missing"))
     asset_board=load(ROOT/sources.get("asset_production_board",{}).get("path","missing"))
+    scratch_subtitles=load(ROOT/sources.get("scratch_subtitles",{}).get("path","missing"))
     assigned=[cue for shot in animatic.get("shots",[]) for cue in shot.get("cues",[])]
     animatic_safe=(
         animatic.get("status")=="animatic_blueprint_not_rendered"
@@ -63,6 +64,12 @@ def main() -> int:
         and all(row.get("timing_state")=="scratch_estimate_not_performance_evidence" and row.get("recording_state")=="not_recorded" and row.get("rights_state")=="unverified" for row in dialogue_timing.get("cues",[]))
         and asset_board.get("asset_count")==sources.get("asset_production_board",{}).get("asset_count")==52
         and sum(asset_board.get("priority_counts",{}).values())==52
+        and scratch_subtitles.get("cue_count")==sources.get("scratch_subtitles",{}).get("cue_count")==53
+        and scratch_subtitles.get("event_count")==sources.get("scratch_subtitles",{}).get("event_count")==62
+        and scratch_subtitles.get("status")=="scratch_subtitles_not_human_reviewed"
+        and scratch_subtitles.get("minimum_event_duration_seconds",0)>=1.2
+        and scratch_subtitles.get("maximum_estimated_characters_per_second",999)<=22
+        and all(value is False for value in scratch_subtitles.get("boundaries",{}).values())
         and all(row.get("production_state")=="not_started" and row.get("rights_state")=="unverified" and row.get("final_use_allowed") is False for row in asset_board.get("assets",[]))
         and all(row.get("production_state")=="required_not_created" and row.get("rights_state")=="unverified" and row.get("final_use_allowed") is False for row in animatic_assets.get("assets",[]))
         and all(value is False for value in animatic.get("boundaries",{}).values())

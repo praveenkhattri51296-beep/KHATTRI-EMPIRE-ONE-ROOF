@@ -46,6 +46,16 @@
       "sha256": "5961123c841048bbfee7b40e71a7a3ab5b24d44a9c37385ea70d0f5de72ddc8b",
       "asset_count": 52
     },
+    "scratch_subtitles": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v1.json",
+      "sha256": "832156d3ec41a406dfa14fcaf96d47181a420e5effea5f842cd9d07789725194",
+      "cue_count": 53,
+      "event_count": 62
+    },
+    "scratch_subtitles_srt": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v1.srt",
+      "sha256": "2d27aef4ce7705172a460afffa8a41d64435c8fe29d1b77f66f0188f51b80d5b"
+    },
     "receipt_contract": {
       "path": "toonbaazi/production/receipt-contract.json",
       "sha256": "b4f6e6f1e465ec08460603845ae117d990d5375a49150266e749dc1c830adde5"

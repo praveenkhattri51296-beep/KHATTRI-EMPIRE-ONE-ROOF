@@ -33,6 +33,10 @@ class AnimaticPreflightTests(unittest.TestCase):
         self.assertTrue(report["asset_manifest_valid"])
         self.assertTrue(report["asset_production_board_valid"])
         self.assertEqual(report["asset_priority_counts"],{"P0":21,"P1":15,"P2":16})
+        self.assertTrue(report["scratch_subtitles_valid"])
+        self.assertEqual(report["scratch_subtitle_events"],62)
+        self.assertGreaterEqual(report["subtitle_minimum_event_seconds"],1.2)
+        self.assertLessEqual(report["subtitle_maximum_estimated_cps"],22)
         self.assertFalse(report["animatic_exists"])
         self.assertFalse(report["external_receipt_verified"])
         self.assertFalse(report["release_ready"])
@@ -63,6 +67,21 @@ class AnimaticPreflightTests(unittest.TestCase):
         self.assertTrue(all(row["timing_state"]=="scratch_estimate_not_performance_evidence" for row in timing["cues"]))
         self.assertTrue(all(row["recording_state"]=="not_recorded" for row in timing["cues"]))
         self.assertTrue(all(value is False for value in timing["boundaries"].values()))
+
+    def test_scratch_subtitles_cover_every_cue_without_claiming_human_review(self):
+        result=subprocess.run(
+            ["python3",str(ROOT/"scripts/build_scratch_subtitles.py")],
+            cwd=ROOT,capture_output=True,text=True,check=False,
+        )
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        manifest=json.loads((EPISODE/"subtitles-hinglish-scratch-v1.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["cue_count"],53)
+        self.assertEqual(manifest["event_count"],62)
+        self.assertEqual({row["cue_id"] for row in manifest["events"]},{f"S{scene:02d}-{cue:03d}" for scene,count in ((1,3),(2,5),(3,7),(4,6),(5,6),(6,7),(7,5),(8,3),(9,7),(10,4)) for cue in range(1,count+1)})
+        self.assertTrue(all(len(row["lines"])<=2 and all(len(line)<=42 for line in row["lines"]) for row in manifest["events"]))
+        self.assertGreaterEqual(manifest["minimum_event_duration_seconds"],1.2)
+        self.assertLessEqual(manifest["maximum_estimated_characters_per_second"],22)
+        self.assertTrue(all(value is False for value in manifest["boundaries"].values()))
 
     def test_asset_manifest_blocks_uncreated_assets_from_final_use(self):
         assets = json.loads((EPISODE / "animatic-asset-manifest-v1.json").read_text(encoding="utf-8"))
@@ -115,6 +134,7 @@ class AnimaticPreflightTests(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/control-plane.yml").read_text(encoding="utf-8")
         self.assertIn("python scripts/build_animatic_review.py", workflow)
         self.assertIn("python scripts/build_dialogue_timing.py", workflow)
+        self.assertIn("python scripts/build_scratch_subtitles.py", workflow)
         self.assertIn("python scripts/build_asset_board.py", workflow)
         self.assertIn("python scripts/animatic_preflight.py", workflow)
 

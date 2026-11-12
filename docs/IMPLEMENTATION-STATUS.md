@@ -57,6 +57,7 @@
 - Added a dashboard **REFRESH READ-ONLY STATUS** laptop button. It displays V9/Guardian install truth and bridge containment but deliberately cannot control the laptop, start OAuth, install persistence or bypass Windows policy.
 - Added a durable owner/operator charter and dashboard approval inbox. Safe daily audits, planning, implementation and coordination stay delegated; the owner is interrupted only when an exact final decision is genuinely actionable. Waiting prerequisites are not presented as approval requests, and neither owner approval nor operator delegation can replace rights, safety or external evidence.
 - Performed a real scoped restore from the owner-only Google Drive long-form blueprint/guidance backup: the 41,104-byte source matched its recorded MD5, the restored copy matched SHA-256, the ZIP passed integrity testing, all 11 expected entries were present and a required blueprint entry was opened. Only a privacy-minimal receipt remains in the repository; the downloaded working copy was removed. This proves one scoped project-backup restore, not complete disaster recovery.
+- Prepared all six EP01 evidence packets against exact source hashes: originality review, consent-first table read, animatic QC, six-category rights clearance, render/lip-sync QC and final owner approval. The scheduled readiness gate verifies 53 cues across 10 scenes, 480-second timing and receipt-contract alignment while deliberately keeping verified receipts at zero and owner action at false until real external prerequisites exist.
 
 ## Toonbaazi truth
 

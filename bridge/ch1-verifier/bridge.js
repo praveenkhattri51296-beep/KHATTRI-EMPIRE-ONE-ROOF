@@ -16,8 +16,9 @@ const os = require('os');
 const http = require('http');
 const crypto = require('crypto');
 const cp = require('child_process');
+const APP_DIR = process.env.OWNER_VERIFIER_APP ? path.resolve(process.env.OWNER_VERIFIER_APP) : __dirname;
 
-// V7 accepts an installer-selected, fresh per-attempt state root. This avoids
+// V8 accepts an installer-selected, fresh per-attempt state root. This avoids
 // ever overwriting a stale Windows ACL from an earlier failed installation.
 const CLI_ARGS = process.argv.slice(2);
 let runtimeArgs = [...CLI_ARGS];
@@ -26,10 +27,10 @@ if (runtimeArgs[0] === '--home') {
   homeOverride = runtimeArgs[1];
   runtimeArgs = runtimeArgs.slice(2);
   if (!homeOverride || !path.isAbsolute(homeOverride) || homeOverride.includes('\0')) {
-    throw Error('V7 local state path is invalid');
+    throw Error('V8 local state path is invalid');
   }
 }
-const HOME = homeOverride || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifierV7');
+const HOME = homeOverride || path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'UnfortunatelyHumanVerifierV8');
 const CLIENT = path.join(HOME, 'client.dpapi');
 const DRIVE_TOKEN = path.join(HOME, 'drive.dpapi');
 const YT_TOKEN = path.join(HOME, 'youtube.dpapi');
@@ -65,7 +66,7 @@ function note(message) {
   console.log(safe);
 }
 function dpapi(mode, input) {
-  const script = path.join(__dirname, 'dpapi.ps1');
+  const script = path.join(APP_DIR, 'dpapi.ps1');
   const result = cp.spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, mode], {
     input, encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: 1024 * 1024
   });
@@ -237,7 +238,7 @@ async function poll() {
 }
 function probe() {
   const file = path.join(HOME, '.node-write-test');
-  const marker = 'v7-node-dpapi-probe';
+  const marker = 'v8-node-dpapi-probe';
   try {
     fs.writeFileSync(file, marker, {mode: 0o600, flag: 'wx'});
     if (fs.readFileSync(file, 'utf8') !== marker) throw Error('Node local-state read-back mismatch');
@@ -251,7 +252,7 @@ function status() {
   if (!config) throw Error('Verifier is not configured');
   console.log(JSON.stringify({configured: true, bridgeCode: config.bridgeCode, expectedHandle: config.expectedHandle, channelId: config.channelId || null, readOnly: true, tokenValuesExposed: false}, null, 2));
 }
-if (require.main === module) {
+if (require.main === module || process.argv[1] === '-') {
   (async () => {
     try {
       const mode = runtimeArgs[0];

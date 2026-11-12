@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -91,7 +91,7 @@
     {
       "id": "animation_and_lip_sync",
       "state": "waiting-evidence",
-      "evidence": "pipeline specified; no finished Toonbaazi render exists"
+      "evidence": "30-shot/480-second animatic blueprint and 52-item asset requirement manifest are implemented; no rendered animatic, recorded performance, verified lip-sync or finished Toonbaazi render exists"
     },
     {
       "id": "sound_music_and_mix_rights",
@@ -114,9 +114,14 @@
       "evidence": "verified roadmap foundation, selected structural direction, 8-minute V1 script, scene board, 53 current-script dialogue cues, source-version compatibility lock, performance/visual/packaging plans and fail-closed review status"
     },
     {
+      "id": "animatic_blueprint_preflight",
+      "state": "implemented",
+      "evidence": "animatic-plan-v1.json + animatic-asset-manifest-v1.json + scripts/animatic_preflight.py lock 30 contiguous shots, exact 480-second runtime, all 53 cues assigned once and 52 rights-unverified asset requirements"
+    },
+    {
       "id": "table_read_and_animatic_tests",
       "state": "waiting-evidence",
-      "evidence": "required by constitution; no receipt exists"
+      "evidence": "exact review packets are prepared; no performer table-read or rendered-animatic receipt exists"
     },
     {
       "id": "title_thumbnail_tournament",

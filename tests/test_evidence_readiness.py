@@ -20,6 +20,7 @@ class EvidenceReadinessTests(unittest.TestCase):
         self.assertTrue(report["source_hashes_match"])
         self.assertTrue(report["cue_manifest_match"])
         self.assertTrue(report["scene_board_match"])
+        self.assertTrue(report["animatic_blueprint_match"])
         self.assertTrue(report["receipt_contract_match"])
         self.assertTrue(report["boundaries_safe"])
 

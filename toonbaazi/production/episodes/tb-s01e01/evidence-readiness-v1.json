@@ -24,6 +24,17 @@
       "runtime_seconds": 480,
       "scene_count": 10
     },
+    "animatic_plan": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v1.json",
+      "sha256": "5fdd536fa22724b207d23eb206701961ccc0a3de8b539f29d2255b6ac5812896",
+      "shot_count": 30,
+      "cue_count": 53
+    },
+    "animatic_assets": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v1.json",
+      "sha256": "db08443232e69a9df6afd33771de1fdddbeae4094cdd4799bd6d374a5972e921",
+      "asset_count": 52
+    },
     "receipt_contract": {
       "path": "toonbaazi/production/receipt-contract.json",
       "sha256": "b4f6e6f1e465ec08460603845ae117d990d5375a49150266e749dc1c830adde5"
@@ -57,7 +68,9 @@
       "external_receipt_state": "pending",
       "inputs": [
         "480-second scene board",
-        "10 timed scenes",
+        "10 timed scenes and 30 contiguous shots",
+        "53 dialogue cues assigned exactly once",
+        "52-item rights-unverified asset requirement manifest",
         "mobile text legibility check",
         "pacing and story-clarity checks"
       ],

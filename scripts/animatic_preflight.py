@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Validate the EP01 animatic blueprint and build its rights-honest asset manifest."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EPISODE = ROOT / "toonbaazi/production/episodes/tb-s01e01"
+PLAN = EPISODE / "animatic-plan-v1.json"
+BOARD = EPISODE / "scene-board.json"
+CUES = EPISODE / "dialogue-cues-v1.json"
+ASSETS = EPISODE / "animatic-asset-manifest-v1.json"
+REPORT = ROOT / "reports/animatic-preflight.json"
+
+
+def load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def asset_kind(asset_id: str) -> str:
+    prefix = asset_id.split("_", 1)[0]
+    return {
+        "BG": "background",
+        "CHAR": "character_pose_or_performance",
+        "PROP": "prop_or_interface",
+        "FX": "effect",
+        "CROWD": "crowd_design",
+        "IMAGE": "story_insert",
+        "TITLE": "title_card",
+    }.get(prefix, "unclassified")
+
+
+def main() -> int:
+    plan, board, cues = load(PLAN), load(BOARD), load(CUES)
+    failures: list[str] = []
+    shots = plan.get("shots", [])
+    scenes = board.get("scenes", [])
+    scene_map = {row["id"]: row for row in scenes}
+
+    if plan.get("episode") != board.get("episode") or plan.get("runtime_seconds") != board.get("runtime_seconds"):
+        failures.append("plan and scene board identity/runtime drift")
+    if plan.get("status") != "animatic_blueprint_not_rendered":
+        failures.append("animatic status overclaims production")
+    if len(shots) != 30 or len({row.get("id") for row in shots}) != len(shots):
+        failures.append("expected 30 uniquely identified shots")
+
+    expected_start = 0
+    shot_counts: Counter[str] = Counter()
+    assigned_cues: list[str] = []
+    for shot in shots:
+        scene_id = shot.get("scene")
+        start, end = shot.get("start"), shot.get("end")
+        if not isinstance(start, int) or not isinstance(end, int) or start != expected_start or end <= start:
+            failures.append(f"non-contiguous or invalid timing: {shot.get('id')}")
+            break
+        expected_start = end
+        scene = scene_map.get(scene_id)
+        if not scene or start < scene["start"] or end > scene["end"]:
+            failures.append(f"shot outside scene boundary: {shot.get('id')}")
+        if end - start > 20:
+            failures.append(f"shot exceeds 20-second animatic ceiling: {shot.get('id')}")
+        if len(shot.get("screen_text", [])) > plan.get("editorial_rules", {}).get("maximum_simultaneous_screen_lines"):
+            failures.append(f"screen text overload: {shot.get('id')}")
+        if not shot.get("framing") or not shot.get("action") or not shot.get("assets"):
+            failures.append(f"shot lacks production direction: {shot.get('id')}")
+        shot_counts[scene_id] += 1
+        assigned_cues.extend(shot.get("cues", []))
+
+    if expected_start != board.get("runtime_seconds"):
+        failures.append("shot plan does not end at exact episode runtime")
+    if set(shot_counts) != set(scene_map) or any(shot_counts[scene] != 3 for scene in scene_map):
+        failures.append("every scene must have exactly three animatic shots")
+
+    expected_cues = [row.get("id") for row in cues.get("cues", [])]
+    if Counter(assigned_cues) != Counter(expected_cues):
+        failures.append("dialogue cue assignment is incomplete or duplicated")
+    cue_scene = {row.get("id"): row.get("scene") for row in cues.get("cues", [])}
+    for shot in shots:
+        if any(cue_scene.get(cue) != shot.get("scene") for cue in shot.get("cues", [])):
+            failures.append(f"cross-scene cue assignment: {shot.get('id')}")
+
+    boundaries = plan.get("boundaries", {})
+    if not boundaries or any(value is not False for value in boundaries.values()):
+        failures.append("animatic boundaries are missing or unsafe")
+
+    unique_assets = sorted({asset for shot in shots for asset in shot.get("assets", [])})
+    manifest = {
+        "version": 1,
+        "episode": plan.get("episode"),
+        "source_plan": str(PLAN.relative_to(ROOT)),
+        "source_plan_sha256": digest(PLAN),
+        "asset_count": len(unique_assets),
+        "assets": [
+            {
+                "id": asset,
+                "kind": asset_kind(asset),
+                "production_state": "required_not_created",
+                "rights_state": "unverified",
+                "final_use_allowed": False,
+            }
+            for asset in unique_assets
+        ],
+        "rules": {
+            "original_creation_required": True,
+            "reference_images_are_not_final_assets": True,
+            "temporary_assets_must_be_watermarked": True,
+            "every_final_asset_requires_provenance": True,
+        },
+        "truth": "This is a production shopping list, not evidence that artwork exists or rights are cleared.",
+    }
+    ASSETS.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    report = {
+        "version": 1,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "episode": plan.get("episode"),
+        "ok": not failures,
+        "failures": failures,
+        "runtime_seconds": plan.get("runtime_seconds"),
+        "shots": len(shots),
+        "scenes": len(scene_map),
+        "dialogue_cues_assigned_once": Counter(assigned_cues) == Counter(expected_cues),
+        "dialogue_cues": len(expected_cues),
+        "asset_requirements": len(unique_assets),
+        "animatic_exists": False,
+        "external_receipt_verified": False,
+        "release_ready": False,
+        "truth": "The blueprint is production-ready only as an animatic input. Perceptual pacing, mobile legibility and story clarity still require a rendered animatic and human review.",
+    }
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

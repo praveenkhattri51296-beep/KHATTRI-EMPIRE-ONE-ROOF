@@ -205,6 +205,12 @@ class Dashboard:
                         data["ep01_board"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
+                if path == "/animatic-review.html":
+                    body = (app.root / "dashboard/animatic-review.html").read_bytes()
+                    self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+                    self.end_headers(); self.wfile.write(body); return
                 if path in ("/", "/index.html"):
                     body = (app.root / "dashboard/index.html").read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")

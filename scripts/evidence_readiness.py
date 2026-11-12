@@ -47,6 +47,19 @@ def main() -> int:
     )
     if not board_safe: failures.append("scene-board readiness drift")
 
+    animatic=load(ROOT/sources.get("animatic_plan",{}).get("path","missing"))
+    animatic_assets=load(ROOT/sources.get("animatic_assets",{}).get("path","missing"))
+    assigned=[cue for shot in animatic.get("shots",[]) for cue in shot.get("cues",[])]
+    animatic_safe=(
+        animatic.get("status")=="animatic_blueprint_not_rendered"
+        and len(animatic.get("shots",[]))==sources.get("animatic_plan",{}).get("shot_count")==30
+        and Counter(assigned)==Counter(row.get("id") for row in cue_rows)
+        and animatic_assets.get("asset_count")==sources.get("animatic_assets",{}).get("asset_count")==52
+        and all(row.get("production_state")=="required_not_created" and row.get("rights_state")=="unverified" and row.get("final_use_allowed") is False for row in animatic_assets.get("assets",[]))
+        and all(value is False for value in animatic.get("boundaries",{}).values())
+    )
+    if not animatic_safe: failures.append("animatic blueprint readiness drift")
+
     contract=load(ROOT/sources.get("receipt_contract",{}).get("path","missing"))
     required_receipts=set(contract.get("receipts",{}))
     readiness=plan.get("receipt_readiness",{})
@@ -74,6 +87,7 @@ def main() -> int:
         "source_hashes_match":not any(item.startswith("source hash drift") for item in failures),
         "cue_manifest_match":cue_safe,
         "scene_board_match":board_safe,
+        "animatic_blueprint_match":animatic_safe,
         "receipt_contract_match":receipt_safe,
         "boundaries_safe":boundary_safe,
         "truth":"Preparation reduces future manual work but does not prove performance, rights, render quality or owner approval.",

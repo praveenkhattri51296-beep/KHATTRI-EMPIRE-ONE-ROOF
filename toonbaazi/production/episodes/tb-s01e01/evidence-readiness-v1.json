@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "purpose": "Prepare exact review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.",
+  "sources": {
+    "script": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/script-v1.md",
+      "sha256": "9426af7a64c43f6aa46b1d59660ceeb3f6b359d2873d37b4825f81041af6610a"
+    },
+    "dialogue_cues": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json",
+      "sha256": "5d5a985d492a1c040028e65577d1b54288a47ceec5601231768a5cd428841196",
+      "cue_count": 53,
+      "scene_count": 10,
+      "speaker_counts": {
+        "KHATTRI": 19,
+        "GOLU": 18,
+        "ROCKY": 16
+      }
+    },
+    "scene_board": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/scene-board.json",
+      "sha256": "91f6691f949e5807632c9267a383fd89cbc32a2301bccc7937c6fe4fbfc1ebf9",
+      "runtime_seconds": 480,
+      "scene_count": 10
+    },
+    "receipt_contract": {
+      "path": "toonbaazi/production/receipt-contract.json",
+      "sha256": "b4f6e6f1e465ec08460603845ae117d990d5375a49150266e749dc1c830adde5"
+    }
+  },
+  "receipt_readiness": {
+    "originality-review.json": {
+      "packet_state": "prepared_waiting_independent_reviewer",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "exact script hash",
+        "reference intake ledger",
+        "version B preflight",
+        "anti-copy transformation rules"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "table-read.json": {
+      "packet_state": "prepared_waiting_performers",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "53 ordered cues across 10 scenes",
+        "speaker allocation: Khattri 19, Golu 18, Rocky 16",
+        "consent required before recording",
+        "unclear-line and revision-decision fields required"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "animatic-qc.json": {
+      "packet_state": "prepared_waiting_animatic",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "480-second scene board",
+        "10 timed scenes",
+        "mobile text legibility check",
+        "pacing and story-clarity checks"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "rights-clearance.json": {
+      "packet_state": "inventory_prepared_waiting_lawful_evidence",
+      "external_receipt_state": "pending",
+      "categories": {
+        "script": "pending independent originality and policy review",
+        "visuals": "pending provenance and license evidence for every final asset",
+        "voices": "pending performer identity-minimal consent and usage grant",
+        "music": "no final track selected; original or properly licensed evidence required",
+        "sfx": "no final library selected; per-effect license evidence required",
+        "thumbnail": "pending final artwork provenance and clearance"
+      },
+      "cannot_be_self_attested": true
+    },
+    "render-qc.json": {
+      "packet_state": "checklist_prepared_waiting_final_render",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "video and audio decode checks",
+        "480-second runtime comparison",
+        "53-cue lip-sync review",
+        "technical QC decision"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "owner-approval.json": {
+      "packet_state": "not_actionable_until_other_five_receipts_verify",
+      "external_receipt_state": "pending",
+      "owner_actionable_now": false,
+      "cannot_be_self_attested": true
+    }
+  },
+  "operator_next_actions": [
+    "preserve exact source hashes while preparing production inputs",
+    "route the exact script to an independent originality reviewer",
+    "prepare consent-first table read without recording anyone automatically",
+    "build the animatic before requesting animatic QC",
+    "attach lawful provenance to every final visual, voice, music, SFX and thumbnail asset",
+    "request owner approval only after the preceding five receipts verify"
+  ],
+  "boundaries": {
+    "claims_any_receipt_verified": false,
+    "claims_rights_cleared": false,
+    "claims_render_exists": false,
+    "claims_owner_approval": false,
+    "authorizes_recording": false,
+    "authorizes_external_publish": false,
+    "contains_credentials_or_personal_data": false
+  }
+}

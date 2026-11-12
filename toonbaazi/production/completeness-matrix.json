@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -232,6 +232,11 @@
       "id": "pushpa_reference_abstraction",
       "state": "implemented",
       "evidence": "reference-lessons.json + reference-intake-ledger.json retain rooted defiance/physical storytelling only under a 60 evidence cap and reject persona/catchphrase imitation"
+    },
+    {
+      "id": "ep01_external_evidence_packet_readiness",
+      "state": "implemented",
+      "evidence": "evidence-readiness-v1.json + scripts/evidence_readiness.py prepare all six exact receipt inputs while keeping verified receipts at zero and owner action non-actionable"
     }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."

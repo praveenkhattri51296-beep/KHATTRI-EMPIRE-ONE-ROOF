@@ -37,7 +37,8 @@
     "state/drive-time-verification.json",
     "state/legacy-data-disposition.json",
     "state/restore-receipt.json",
-    "config/owner-operator-charter.json"
+    "config/owner-operator-charter.json",
+    "toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -53,7 +54,8 @@
     "reports/agent-guard.json",
     "reports/production-gate.json",
     "reports/ch1-control-gate.json",
-    "reports/team-scorecard.json"
+    "reports/team-scorecard.json",
+    "reports/evidence-readiness.json"
   ],
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",

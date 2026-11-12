@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Earned Anticipation",
+  "goal": "Make viewers want the next episode because they care about the characters and a specific fair question—not because the current episode withheld its promised payoff.",
+  "scorecard_100": {
+    "current_episode_satisfaction": 20,
+    "character_attachment_or_change": 15,
+    "specific_next_question": 15,
+    "fair_clue_or_setup": 10,
+    "future_escalation_runway": 10,
+    "surprise_without_randomness": 10,
+    "next_episode_promise_clarity": 10,
+    "originality": 5,
+    "production_feasibility": 5
+  },
+  "hard_gates": [
+    "current episode conflict resolves before the future hook",
+    "hook follows character choice or planted evidence",
+    "next question is specific enough to remember",
+    "no fake emergency, fake death, deceptive thumbnail or reference imitation",
+    "no compulsory Khattri victory or humiliation",
+    "continuity ledger records payoff, carry or owner-reviewed retirement"
+  ],
+  "attachment_engines": [
+    "relationship change that survives the episode",
+    "a character desire that evolves rather than resets",
+    "a fair mystery clue with more than one plausible meaning",
+    "a consequence created by the trio's own choice",
+    "a visual or verbal motif whose meaning changes later",
+    "an episode-specific laugh that also reveals affection or conflict"
+  ],
+  "anti_patterns": [
+    "ending every episode on an anonymous notification",
+    "withholding the episode payoff only to force the next click",
+    "random bigger villain with no setup",
+    "death/firing/betrayal bait reversed immediately",
+    "repeating one catchphrase, profanity pattern, smirk or SFX as anticipation",
+    "treating planned continuity as proof that viewers will care"
+  ],
+  "evidence_ladder": [
+    "page hypothesis",
+    "table-read recall question",
+    "animatic end-beat clarity and timing",
+    "owner-approved final cut",
+    "observed audience continuation and return data"
+  ],
+  "truth": "No script can guarantee that viewers wait. Anticipation is a testable hypothesis until real audience behaviour exists."
+}

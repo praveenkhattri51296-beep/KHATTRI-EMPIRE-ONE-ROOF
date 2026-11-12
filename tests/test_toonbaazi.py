@@ -168,6 +168,18 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("celebrity/film dialogue imitation",language["hard_rejects"])
         self.assertIn("not maximum quantity",language["intent"])
 
+    def test_anticipation_resolves_current_episode_and_never_guarantees_return(self):
+        production=ROOT/"toonbaazi/production"
+        bible=json.loads((production/"anticipation-bible.json").read_text())
+        bridge=json.loads((production/"episodes/tb-s01e01/ultimate-battle/season-bridge-v1.json").read_text())
+        self.assertEqual(sum(bible["scorecard_100"].values()),100)
+        self.assertIn("No script can guarantee",bible["truth"])
+        self.assertTrue(bridge["episode_1"]["resolved_promise"])
+        self.assertEqual(bridge["episode_1"]["future_hook"],"ROUND TWO REQUIRES A CHIT")
+        self.assertEqual(bridge["page_only_anticipation_score"]["reported"],84)
+        self.assertIn("not evidence that viewers will wait",bridge["truth"])
+        self.assertEqual(bridge["status"],"candidate_bridge_not_owner_approved_canon")
+
     def test_version_b_preflight_is_hash_locked_scored_and_not_final(self):
         base=ROOT/"toonbaazi/production/episodes/tb-s01e01/ultimate-battle"
         preflight=json.loads((base/"version-b-preflight-v1.json").read_text())

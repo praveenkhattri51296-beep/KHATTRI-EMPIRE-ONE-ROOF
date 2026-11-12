@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -192,6 +192,16 @@
       "id": "ep01_version_b_page_preflight",
       "state": "implemented",
       "evidence": "version-b-preflight-v1.json reports raw 89 capped to 84 and promotes only to table-read candidate"
+    },
+    {
+      "id": "earned_episode_anticipation",
+      "state": "implemented",
+      "evidence": "anticipation-bible.json requires current-episode satisfaction before a specific fair future question and rejects return guarantees"
+    },
+    {
+      "id": "ep01_ep03_candidate_bridge",
+      "state": "specified",
+      "evidence": "season-bridge-v1.json links the resolved EP01 conflict to EP02/EP03 hypotheses with an 84 page-evidence cap and explicit anti-repetition risk"
     }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."

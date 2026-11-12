@@ -58,9 +58,19 @@ class Memory:
                 CREATE TABLE IF NOT EXISTS audit (
                   seq INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
                   event TEXT NOT NULL, payload TEXT NOT NULL, previous_hash TEXT NOT NULL,
-                  hash TEXT NOT NULL UNIQUE
+                  hash TEXT NOT NULL UNIQUE, writer_id TEXT NOT NULL DEFAULT 'legacy',
+                  writer_seq INTEGER NOT NULL DEFAULT 0, chain_version INTEGER NOT NULL DEFAULT 2
                 );
             """)
+            columns={row["name"] for row in db.execute("PRAGMA table_info(audit)").fetchall()}
+            if "writer_id" not in columns:
+                db.execute("ALTER TABLE audit ADD COLUMN writer_id TEXT NOT NULL DEFAULT 'legacy'")
+            if "writer_seq" not in columns:
+                db.execute("ALTER TABLE audit ADD COLUMN writer_seq INTEGER NOT NULL DEFAULT 0")
+            if "chain_version" not in columns:
+                db.execute("ALTER TABLE audit ADD COLUMN chain_version INTEGER NOT NULL DEFAULT 1")
+            db.execute("UPDATE audit SET writer_seq=seq WHERE chain_version=1 AND writer_seq=0")
+            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS audit_writer_chain ON audit(chain_version,writer_id,writer_seq)")
 
     def remember(self, key: str, value: Any, *, source: str = "system", lock: bool = False,
                  owner_override: bool = False) -> bool:
@@ -87,28 +97,56 @@ class Memory:
             rows = db.execute("SELECT key,value,locked,source,updated_at FROM facts ORDER BY key").fetchall()
         return [{**dict(r), "value": json.loads(r["value"]), "locked": bool(r["locked"])} for r in rows]
 
-    def audit(self, event: str, payload: dict[str, Any]) -> str:
+    def audit(self, event: str, payload: dict[str, Any], *, writer_id: str = "system") -> str:
+        if not writer_id or len(writer_id) > 80 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in writer_id):
+            raise ValueError("writer_id must be 1-80 safe identifier characters")
         body = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         now = utcnow()
         with self.db() as db:
-            row = db.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
+            # BEGIN IMMEDIATE makes read-head + append atomic across processes. Writers
+            # have independent logical chains even though SQLite serializes the commit.
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT writer_seq,hash FROM audit WHERE chain_version=2 AND writer_id=? ORDER BY writer_seq DESC LIMIT 1",
+                (writer_id,),
+            ).fetchone()
+            writer_seq = int(row["writer_seq"])+1 if row else 1
             previous = row["hash"] if row else "0" * 64
-            digest = hashlib.sha256(f"{previous}\n{now}\n{event}\n{body}".encode()).hexdigest()
-            db.execute("INSERT INTO audit(created_at,event,payload,previous_hash,hash) VALUES(?,?,?,?,?)",
-                       (now, event, body, previous, digest))
+            digest = hashlib.sha256(
+                f"v2\n{writer_id}\n{writer_seq}\n{previous}\n{now}\n{event}\n{body}".encode()
+            ).hexdigest()
+            db.execute(
+                "INSERT INTO audit(created_at,event,payload,previous_hash,hash,writer_id,writer_seq,chain_version) VALUES(?,?,?,?,?,?,?,2)",
+                (now,event,body,previous,digest,writer_id,writer_seq),
+            )
         return digest
 
     def verify_audit(self) -> bool:
-        previous = "0" * 64
+        legacy_previous = "0" * 64
+        writer_heads: dict[str,tuple[int,str]] = {}
         with self.db() as db:
             rows = db.execute("SELECT * FROM audit ORDER BY seq").fetchall()
         for row in rows:
-            expected = hashlib.sha256(
-                f"{previous}\n{row['created_at']}\n{row['event']}\n{row['payload']}".encode()
+            if row["chain_version"] == 1:
+                expected = hashlib.sha256(
+                    f"{legacy_previous}\n{row['created_at']}\n{row['event']}\n{row['payload']}".encode()
+                ).hexdigest()
+                if row["previous_hash"] != legacy_previous or row["hash"] != expected:
+                    return False
+                legacy_previous = row["hash"]
+                continue
+            if row["chain_version"] != 2:
+                return False
+            writer=row["writer_id"]
+            prior_seq,previous=writer_heads.get(writer,(0,"0"*64))
+            if row["writer_seq"] != prior_seq+1:
+                return False
+            expected=hashlib.sha256(
+                f"v2\n{writer}\n{row['writer_seq']}\n{previous}\n{row['created_at']}\n{row['event']}\n{row['payload']}".encode()
             ).hexdigest()
             if row["previous_hash"] != previous or row["hash"] != expected:
                 return False
-            previous = row["hash"]
+            writer_heads[writer]=(row["writer_seq"],row["hash"])
         return True
 
     def start_run(self) -> int:

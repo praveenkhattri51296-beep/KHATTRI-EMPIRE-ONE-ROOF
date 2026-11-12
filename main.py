@@ -37,6 +37,10 @@ def cli(argv: list[str] | None = None) -> int:
     if command in ("run", "autopilot", "watch"):
         from autopilot.controller import Controller
         from autopilot.operations import run_tests
+        from autopilot.safety import stop_requested
+        stopped,reason=stop_requested(ROOT)
+        if stopped:
+            print(json.dumps({"status":"stopped","reason":reason,"actions_started":False},indent=2));return 2
         controller = Controller(ROOT)
         if command in ("run", "autopilot") or args.once:
             test_result = run_tests(ROOT) if command == "autopilot" else None

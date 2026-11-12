@@ -8,6 +8,7 @@ from .agents import AGENTS, AgentResult
 from .config import load_config
 from .memory import Memory
 from .operations import pipeline_plan
+from .safety import stop_requested
 
 class Controller:
     def __init__(self, root: Path):
@@ -72,5 +73,7 @@ class Controller:
     def run_forever(self) -> None:
         interval = max(60, int(self.config["autonomy"]["cycle_seconds"]))
         while True:
+            stopped,_=stop_requested(self.root)
+            if stopped:return
             self.run_once()
             time.sleep(interval)

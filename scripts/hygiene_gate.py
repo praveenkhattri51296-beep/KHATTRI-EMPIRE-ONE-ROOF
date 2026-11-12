@@ -190,6 +190,18 @@ def main() -> int:
     if not ch1_contract_safe:
         failures.append("CH1 owner-control contract missing or unsafe")
 
+    engineering=load("config/autonomy-engineering.json")
+    adopted=engineering.get("adopted",{});rejected=engineering.get("rejected_claims",{})
+    engineering_safe=(
+        engineering.get("version") == 1
+        and {"multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit"}.issubset(adopted)
+        and all(value is False for value in rejected.values())
+        and "level_9_self_healing" in engineering.get("deferred_until_measured_need",{})
+    )
+    evidence["autonomy_engineering_safe"] = engineering_safe
+    if not engineering_safe:
+        failures.append("autonomy engineering contract missing or overclaims capability")
+
     control = load("config/control-plane.json")
     channel_ids = [item.get("id") for item in control.get("channels", [])]
     evidence["active_channels"] = channel_ids

@@ -15,7 +15,8 @@
     "config/pipeline-registry.json",
     "config/agent-registry.json",
     "toonbaazi/production/receipt-contract.json",
-    "config/ch1-control-contract.json"
+    "config/ch1-control-contract.json",
+    "config/autonomy-engineering.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -117,6 +117,11 @@
       "id": "animatic_blueprint_preflight",
       "state": "implemented",
       "evidence": "animatic plan, scratch dialogue timing, asset manifest, prioritized 52-item production board and scheduled preflight lock 30 contiguous shots, exact 480-second runtime, all 53 cues assigned once and zero timing-pressure shots without claiming artwork"
+    },
+    {
+      "id": "ep01_p0_asset_design_briefs",
+      "state": "implemented",
+      "evidence": "all 21 P0 cold-open, identity and reusable asset requirements have original production briefs, must-show/avoid constraints, layered deliverables and a six-part design review gate; no artwork or rights are claimed"
     },
     {
       "id": "table_read_and_animatic_tests",

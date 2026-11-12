@@ -36,6 +36,7 @@ def main() -> int:
     evidence_readiness_ok, _ = run([sys.executable, str(ROOT / "scripts/evidence_readiness.py")])
     animatic_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/animatic_preflight.py")])
     packaging_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/packaging_preflight.py")])
+    design_brief_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/design_brief_preflight.py")])
     team_scorecard_ok, _ = run([sys.executable, str(ROOT / "scripts/team_scorecard.py")])
     ch1_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/ch1_control_gate.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
@@ -48,6 +49,7 @@ def main() -> int:
     evidence_readiness = load(ROOT / "reports/evidence-readiness.json")
     animatic_preflight = load(ROOT / "reports/animatic-preflight.json")
     packaging_preflight = load(ROOT / "reports/packaging-preflight.json")
+    design_brief_preflight = load(ROOT / "reports/design-brief-preflight.json")
     team_scorecard = load(ROOT / "reports/team-scorecard.json")
     ch1_gate = load(ROOT / "reports/ch1-control-gate.json")
     status = load(ROOT / "reports/owner-status.json")
@@ -68,6 +70,7 @@ def main() -> int:
         "evidence_readiness_gate": evidence_readiness_ok and evidence_readiness.get("ok") is True and evidence_readiness.get("verified_receipts")==0,
         "animatic_blueprint_preflight": animatic_preflight_ok and animatic_preflight.get("ok") is True and animatic_preflight.get("animatic_exists") is False,
         "packaging_tournament_preflight": packaging_preflight_ok and packaging_preflight.get("ok") is True and packaging_preflight.get("audience_sample_exists") is False,
+        "p0_design_brief_preflight": design_brief_preflight_ok and design_brief_preflight.get("ok") is True and design_brief_preflight.get("assets_created") is False,
         "team_scorecard": team_scorecard_ok and team_scorecard.get("ok") is True,
         "ch1_control_gate": ch1_gate_ok and not ch1_gate.get("failures"),
         "owner_status_generated": status_ok and not status.get("failures"),
@@ -194,6 +197,9 @@ def main() -> int:
                 "asset_requirements":animatic_preflight.get("asset_requirements"),
                 "asset_production_board_valid":animatic_preflight.get("asset_production_board_valid"),
                 "asset_priority_counts":animatic_preflight.get("asset_priority_counts"),
+                "p0_design_briefs_valid":design_brief_preflight.get("ok"),
+                "p0_design_briefs":design_brief_preflight.get("briefs"),
+                "p0_assets_created":design_brief_preflight.get("assets_created"),
                 "scratch_subtitles_valid":animatic_preflight.get("scratch_subtitles_valid"),
                 "scratch_subtitle_events":animatic_preflight.get("scratch_subtitle_events"),
                 "animatic_exists":animatic_preflight.get("animatic_exists"),

@@ -45,6 +45,8 @@ jobs:
           python scripts/animatic_preflight.py
       - name: EP01 packaging tournament preflight
         run: python scripts/packaging_preflight.py
+      - name: EP01 P0 design-brief preflight
+        run: python scripts/design_brief_preflight.py
       - name: Toonbaazi team evidence scorecard
         run: python scripts/team_scorecard.py
       - name: CH1 owner-control readiness gate

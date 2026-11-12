@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "status": "owner_direction_working_canon",
+  "intent": "Allow sharp, funny, character-specific Hinglish profanity when it improves truth, rhythm or escalation. 'Mast gaali' means memorable and perfectly placed—not maximum quantity or cruelty.",
+  "levels": {
+    "L0": "clean dialogue",
+    "L1": "mild colloquial frustration suitable for broad use after policy review",
+    "L2": "stronger non-slur profanity used selectively with context, age and monetization review",
+    "L3": "bleeped or partially obscured outburst only when performance impact justifies it",
+    "L4": "rejected: protected-trait slurs, sexualized/family degradation aimed at a real or identifiable person, owner humiliation, threats, harassment or copied catchphrases"
+  },
+  "character_grammar": {
+    "Khattri": "Rare and controlled. A precise low-volume word may mark earned anger; never copied star swagger, owner humiliation or casual cruelty.",
+    "Rocky": "Fast confidence and self-own energy. Strong language can burst under pressure but cannot make harassment his personality.",
+    "Golu": "Emotion-first and inventive. Escalation may trigger a surprising outburst, followed by human truth rather than endless abuse.",
+    "Staff": "Role-specific and sparing; authority cannot target identity or normalize abuse."
+  },
+  "line_gate": [
+    "Does the line reveal character or change rhythm rather than fill silence?",
+    "Is the target a fictional choice, situation or mutual dynamic—not identity or owner dignity?",
+    "Is it independently written and free of a recognizable performer/film catchphrase or cadence?",
+    "Would a cleaner or bleeped version hit harder? Compare all three before locking.",
+    "Does repetition weaken impact? Keep the strongest placement and cut the rest.",
+    "Have table-read performance, subtitles, age context, monetization risk and current platform policy been reviewed?"
+  ],
+  "hard_rejects": ["protected-trait slur","owner-directed humiliation","real-person harassment","celebrity/film dialogue imitation","profanity used to replace a joke","constant abuse that flattens character voice"],
+  "release_truth": "No profanity level is permanently platform-safe. The exact final cut requires current policy, age/context, monetization, subtitle and owner review."
+}

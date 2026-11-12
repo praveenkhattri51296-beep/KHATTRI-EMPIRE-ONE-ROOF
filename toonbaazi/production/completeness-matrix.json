@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -172,6 +172,26 @@
       "id": "release_rights_owner_approval",
       "state": "blocked",
       "evidence": "0 of 12 episodes currently approved or render-QC complete"
+    },
+    {
+      "id": "layered_creative_scorecards",
+      "state": "implemented",
+      "evidence": "evaluation-system.json keeps reference, idea, dignity, language, script, performance, visual, packaging and final scores separate with evidence caps"
+    },
+    {
+      "id": "change_triggered_adversarial_review",
+      "state": "implemented",
+      "evidence": "adversarial-review-protocol.json defines fourteen independent passes and prohibits confidence-by-identical-rerun"
+    },
+    {
+      "id": "character_specific_profanity_and_language",
+      "state": "specified",
+      "evidence": "language-bible.json allows purposeful Hinglish intensity while blocking slurs, owner humiliation, imitation and policy bypass"
+    },
+    {
+      "id": "ep01_version_b_page_preflight",
+      "state": "implemented",
+      "evidence": "version-b-preflight-v1.json reports raw 89 capped to 84 and promotes only to table-read candidate"
     }
   ],
   "truth": "Specified is not produced. Waiting-evidence is not failure. Blocked gates cannot be bypassed by a high creative score."

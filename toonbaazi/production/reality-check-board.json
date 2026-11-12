@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Reality Check Board",
   "status": "active_contract_waiting_candidate_evidence",
   "purpose": "Research broadly, challenge preferred ideas, protect owner direction and prevent a plan, reference resemblance or confident score from being mislabeled as finished quality.",
@@ -22,7 +22,7 @@
     ],
     "quorum": "red_team, originality_guard, policy_rights, character_director and final_editor must all return evidence-backed decisions",
     "conflict_rule": "The author of a candidate cannot approve their own originality, rights, Khattri-dignity or final-readiness gate.",
-    "research_rule": "Use lawful accessible sources, record source/date/lesson, compare multiple craft hypotheses and extract abstractions only. No copied expression and no invented research receipt."
+    "research_rule": "Use lawful accessible sources, record source/date/lesson, compare multiple craft hypotheses and extract abstractions only. No copied expression and no invented research receipt. New findings enter reference_intake_100 first; interesting does not mean adopted."
   },
   "scorecard": {
     "name": "final_readiness_100",
@@ -30,17 +30,107 @@
     "current_score": null,
     "current_score_reason": "No board-signed table-read, animatic, performance, originality, rights, render/lip-sync and owner-approval evidence package exists for a final candidate.",
     "categories": [
-      {"id":"originality_and_reference_distance","points":15,"required_evidence":["independent authorship review","dialogue/phrase search","visual and staging distance review"]},
-      {"id":"khattri_dignity_and_original_aura","points":15,"required_evidence":["dignity test","owner-identity privacy test","no-celebrity-imitation review","agency ledger"]},
-      {"id":"character_truth_and_ensemble","points":10,"required_evidence":["agency balance","relationship change","capable opposition","anti-favoritism review"]},
-      {"id":"story_causality_and_payoff","points":10,"required_evidence":["plant-payoff ledger","reversal proof","continuity review"]},
-      {"id":"comedy_dialogue_and_performance","points":10,"required_evidence":["recorded table read","human acting review","joke target audit"]},
-      {"id":"cinematic_visual_and_sound_identity","points":10,"required_evidence":["animatic","original art review","original/licensed sound manifest","mobile clarity test"]},
-      {"id":"indian_authenticity_and_global_readability","points":5,"required_evidence":["authenticity review","subtitle review","stereotype test"]},
-      {"id":"retention_and_audience_evidence","points":10,"required_evidence":["animatic timing observations","declared sample","prediction-versus-observation record"]},
-      {"id":"rights_policy_and_safety","points":5,"required_evidence":["asset rights manifest","current policy review","privacy/consent receipts"]},
-      {"id":"render_audio_lipsync_and_delivery_qc","points":5,"required_evidence":["final render receipt","30 FPS receipt","44.1 kHz receipt","lip-sync/human QC"]},
-      {"id":"owner_final_approval","points":5,"required_evidence":["version-specific owner approval"]}
+      {
+        "id": "originality_and_reference_distance",
+        "points": 15,
+        "required_evidence": [
+          "independent authorship review",
+          "dialogue/phrase search",
+          "visual and staging distance review"
+        ]
+      },
+      {
+        "id": "khattri_dignity_and_original_aura",
+        "points": 15,
+        "required_evidence": [
+          "dignity test",
+          "owner-identity privacy test",
+          "no-celebrity-imitation review",
+          "agency ledger"
+        ]
+      },
+      {
+        "id": "character_truth_and_ensemble",
+        "points": 10,
+        "required_evidence": [
+          "agency balance",
+          "relationship change",
+          "capable opposition",
+          "anti-favoritism review"
+        ]
+      },
+      {
+        "id": "story_causality_and_payoff",
+        "points": 10,
+        "required_evidence": [
+          "plant-payoff ledger",
+          "reversal proof",
+          "continuity review"
+        ]
+      },
+      {
+        "id": "comedy_dialogue_and_performance",
+        "points": 10,
+        "required_evidence": [
+          "recorded table read",
+          "human acting review",
+          "joke target audit"
+        ]
+      },
+      {
+        "id": "cinematic_visual_and_sound_identity",
+        "points": 10,
+        "required_evidence": [
+          "animatic",
+          "original art review",
+          "original/licensed sound manifest",
+          "mobile clarity test"
+        ]
+      },
+      {
+        "id": "indian_authenticity_and_global_readability",
+        "points": 5,
+        "required_evidence": [
+          "authenticity review",
+          "subtitle review",
+          "stereotype test"
+        ]
+      },
+      {
+        "id": "retention_and_audience_evidence",
+        "points": 10,
+        "required_evidence": [
+          "animatic timing observations",
+          "declared sample",
+          "prediction-versus-observation record"
+        ]
+      },
+      {
+        "id": "rights_policy_and_safety",
+        "points": 5,
+        "required_evidence": [
+          "asset rights manifest",
+          "current policy review",
+          "privacy/consent receipts"
+        ]
+      },
+      {
+        "id": "render_audio_lipsync_and_delivery_qc",
+        "points": 5,
+        "required_evidence": [
+          "final render receipt",
+          "30 FPS receipt",
+          "44.1 kHz receipt",
+          "lip-sync/human QC"
+        ]
+      },
+      {
+        "id": "owner_final_approval",
+        "points": 5,
+        "required_evidence": [
+          "version-specific owner approval"
+        ]
+      }
     ],
     "rules": [
       "Points are earned only from attached evidence; a specification or plan earns no final-readiness points.",
@@ -50,5 +140,8 @@
       "Research quantity, model confidence and reference similarity never substitute for audience, performance, rights or owner evidence."
     ]
   },
-  "release_ready": false
+  "release_ready": false,
+  "evaluation_system": "evaluation-system.json",
+  "adversarial_review_protocol": "adversarial-review-protocol.json",
+  "language_bible": "language-bible.json"
 }

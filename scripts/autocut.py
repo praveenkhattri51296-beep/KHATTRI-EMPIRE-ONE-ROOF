@@ -13,7 +13,7 @@ SAFETY (nuksan na ho)
 
 USAGE
 -----
-    python3 scripts/autocut.py babloo-auto/output/GS-EP08.mp4
+    python3 scripts/autocut.py toonbaazi/output/episode.mp4
     python3 scripts/autocut.py file.mp4 --margin 0.12 --apply
 """
 import argparse

@@ -54,13 +54,15 @@ class OwnerGuardianTests(unittest.TestCase):
         self.assertIn("Get-FileHash -LiteralPath $guardian -Algorithm SHA256",source)
         self.assertLess(source.index("$result=Invoke-Guardian"),source.index("Register-ScheduledTask"))
         self.assertIn("Scheduled task enabled: NO",source)
+        self.assertLess(source.index("Register-ScheduledTask"),source.index("OwnerSecurityGuardianV1"))
+        self.assertIn("OwnerGuardianV1-*",source)
         self.assertNotIn("RunLevel Highest",source)
 
     def test_disable_remove_and_documented_honest_limits(self):
         disable=(APP/"Disable-Guardian.cmd").read_text(encoding="utf-8")
         remove=(APP/"remove.ps1").read_text(encoding="utf-8")
         guide=(APP/"README.md").read_text(encoding="utf-8")
-        self.assertIn("OwnerSecurityGuardianV1",disable+remove)
+        self.assertIn("OwnerSecurityGuardianV2",disable+remove)
         self.assertIn("Unregister-ScheduledTask",remove)
         self.assertIn("not a replacement",guide)
         self.assertIn("never automatically deletes Downloads",guide)
@@ -68,13 +70,13 @@ class OwnerGuardianTests(unittest.TestCase):
 
     def test_deterministic_secret_free_package(self):
         subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
-        package=APP/"Owner-Guardian-v1.zip";first=package.read_bytes()
+        package=APP/"Owner-Guardian-v2.zip";first=package.read_bytes()
         subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
         self.assertEqual(first,package.read_bytes())
         self.assertEqual((APP/"PACKAGE-SHA256.txt").read_text().split()[0],hashlib.sha256(first).hexdigest())
         with zipfile.ZipFile(package) as z:
             names=z.namelist();text="\n".join(z.read(n).decode("utf-8","ignore") for n in names)
-        self.assertTrue(all(n.startswith("Owner-Guardian-v1/") for n in names))
+        self.assertTrue(all(n.startswith("Owner-Guardian-v2/") for n in names))
         self.assertNotRegex(text,r'(?i)(AIza[0-9A-Za-z_-]{35}|ya29\.|-----BEGIN .*PRIVATE KEY-----)')
 
     def test_no_reserved_home_assignment(self):

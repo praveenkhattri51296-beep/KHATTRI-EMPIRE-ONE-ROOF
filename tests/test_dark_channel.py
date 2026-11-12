@@ -54,9 +54,8 @@ class DarkChannelRecoveryTests(unittest.TestCase):
             self.assertNotEqual(manifest["declared_duration_seconds"],item["measured_duration_seconds"])
             self.assertEqual(item["binding_status"],"hold_path_and_duration_mismatch")
 
-    def test_promoted_publisher_is_hardened_copy(self):
-        self.assertEqual((ROOT/"scripts/auto_publish.py").read_bytes(),
-                         (ROOT/"JARVIS-PATCH/scripts/auto_publish.py").read_bytes())
+    def test_promoted_publisher_is_self_contained_and_hardened(self):
+        self.assertFalse((ROOT/"JARVIS-PATCH").exists())
         text=(ROOT/"scripts/auto_publish.py").read_text()
         self.assertIn('"--privacy", "private"',text)
         self.assertIn("BLOCKED: live upload disabled",text)

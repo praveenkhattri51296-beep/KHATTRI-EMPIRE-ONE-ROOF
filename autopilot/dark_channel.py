@@ -1,6 +1,6 @@
 """Read-only recovery audit for the separate English dark-psychology channel."""
 from __future__ import annotations
-import hashlib, json, os
+import json, os
 from pathlib import Path
 from typing import Any
 
@@ -8,10 +8,6 @@ from typing import Any
 def _read(path: Path, default: Any) -> Any:
     try: return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError): return default
-
-
-def _sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
 def audit(root: Path) -> dict[str, Any]:
@@ -32,8 +28,11 @@ def audit(root: Path) -> dict[str, Any]:
       "clinical_or_personality_labels":sum(word in json.dumps(j,ensure_ascii=False).lower() for j in jobs for word in ("narcissist","psychopath","sociopath")),
       "absolute_motive_language":sum(any(word in json.dumps(j,ensure_ascii=False).lower() for word in ("always","never","already chosen you","cannot")) for j in jobs),
     }
-    hardened=root/"JARVIS-PATCH/scripts/auto_publish.py"; promoted=root/"scripts/auto_publish.py"
-    publisher_match=bool(_sha(hardened) and _sha(hardened)==_sha(promoted))
+    promoted=root/"scripts/auto_publish.py"
+    publisher_text=promoted.read_text(encoding="utf-8") if promoted.is_file() else ""
+    publisher_match=bool(publisher_text and '"--privacy", "private"' in publisher_text and
+                         "BLOCKED: live upload disabled" in publisher_text and
+                         '"--privacy", "public"' not in publisher_text)
     security=cfg.get("security",{})
     vault_path=root/cfg.get("vault",".secure/ch1-vault.json.enc")
     vault_ready=vault_path.is_file() and not vault_path.is_symlink() and (vault_path.stat().st_mode & 0o077)==0 and (vault_path.parent.stat().st_mode & 0o077)==0

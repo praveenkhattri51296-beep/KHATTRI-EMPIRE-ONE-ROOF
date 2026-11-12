@@ -5,12 +5,15 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2
-$Version=2
+$Version=3
 $ReportJson=Join-Path $StatePath 'latest-status.json'
 $ReportText=Join-Path $StatePath 'latest-status.txt'
 $History=Join-Path $StatePath 'history'
 $LockFile=Join-Path $StatePath 'guardian.lock'
 $ExpectedHashFile=Join-Path $StatePath 'guardian.sha256'
+$InventoryScript=Join-Path $PSScriptRoot 'storage-inventory.ps1'
+$InventoryHashFile=Join-Path $StatePath 'storage-inventory.sha256'
+$InventoryReport=Join-Path $StatePath 'storage-inventory.json'
 $DefenderAction='not-available'
 $ScanAction='not-available'
 $CleanedBytes=[int64]0
@@ -115,7 +118,7 @@ function Publish-Report($Report) {
   $json=$Report|ConvertTo-Json -Depth 12
   Write-Atomic $ReportJson $json
   $summary=@(
-    'OWNER GUARDIAN V2 - TOKEN-FREE STATUS'
+    'OWNER GUARDIAN V3 - TOKEN-FREE STATUS'
     ('Time UTC: '+$Report.at)
     ('Overall: '+$Report.overall)
     ('Guardian code integrity healthy: '+$Report.integrity.healthy)
@@ -126,6 +129,8 @@ function Publish-Report($Report) {
     ('System disk healthy: '+$Report.disk.healthy)
     ('Windows updates recent: '+$Report.patches.healthy)
     ('Verified vault snapshot fresh: '+$Report.vault.healthy)
+    ('Read-only storage inventory drives: '+$Report.storageInventory.drives)
+    ('Protected-name groups flagged, never moved: '+$Report.storageInventory.protectedMatches)
     ('YouTube verifier task: '+$Report.youtubeVerifierTask)
     ('Vault backup task: '+$Report.vaultTask)
     ('Safe guardian-owned junk removed bytes: '+$Report.maintenance.cleanedBytes)
@@ -151,6 +156,13 @@ try {
   Invoke-SafeDefenderMaintenance $before
   $antivirus=Get-DefenderStatus
   $firewall=Get-FirewallStatus;$smart=Get-SmartScreenStatus;$uac=Get-UacStatus;$disk=Get-FreeDiskStatus;$patches=Get-PatchStatus;$vault=Get-VaultStatus
+  $storage=[ordered]@{checked=$false;drives=0;protectedMatches=0;errors=1;mode='read-only-top-level-inventory'}
+  try{
+    $expectedInventory=[IO.File]::ReadAllText($InventoryHashFile).Trim().ToLowerInvariant();$actualInventory=(Get-FileHash -LiteralPath $InventoryScript -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($expectedInventory -notmatch '^[a-f0-9]{64}$' -or $actualInventory -ne $expectedInventory){throw 'Storage inventory integrity check failed.'}
+    $inventory=& $InventoryScript -OutputPath $InventoryReport
+    $driveRows=@($inventory.drives);$storage=[ordered]@{checked=$true;drives=$driveRows.Count;protectedMatches=[int](($driveRows|Measure-Object -Property protectedMatches -Sum).Sum);errors=[int](($driveRows|ForEach-Object{@($_.errors).Count}|Measure-Object -Sum).Sum);mode='read-only-top-level-inventory'}
+  }catch{$storage=[ordered]@{checked=$false;drives=0;protectedMatches=0;errors=1;mode='read-only-top-level-inventory'}}
   Remove-GuardianOwnedJunk
   $critical=@();$attention=@()
   if(-not $antivirus.healthy){$critical+='antivirus'}
@@ -161,7 +173,7 @@ try {
   if(-not $patches.healthy){$attention+='windowsUpdates'}
   if(-not $vault.healthy){$attention+='vaultFreshness'}
   $overall=if($critical.Count){'ACTION_REQUIRED'}elseif($attention.Count){'ATTENTION'}else{'HEALTHY'}
-  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV2');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='guardian-owned reports and stale control-center staging only'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
+  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;storageInventory=$storage;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV3');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='guardian-owned reports and stale control-center staging only'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
   Publish-Report $report
   Write-Host ('OWNER GUARDIAN '+$overall)
 } catch {

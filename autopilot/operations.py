@@ -32,7 +32,7 @@ def primary_bank(root: Path) -> Path:
     config = read_json(root / "config/control-plane.json", {})
     channels = config.get("channels", [])
     primary = next((c for c in channels if c.get("primary") and not c.get("paused")), None)
-    candidate = root / primary["bank"] if primary and primary.get("bank") else root / "channel1-dark-v3/scripts-bank.json"
+    candidate = root / primary["bank"] if primary and primary.get("bank") else root / "toonbaazi/episodes.json"
     return candidate
 
 TOPICS = [

@@ -55,16 +55,18 @@ class SecretVaultTests(unittest.TestCase):
         with self.assertRaises(VaultError):
             read_private_file(link)
 
-    def test_github_workflows_do_not_schedule_or_persist_production_secrets(self):
-        production = (ROOT / ".github/workflows/production.yml").read_text()
-        envcheck = (ROOT / ".github/workflows/envcheck.yml").read_text()
-        self.assertNotIn("schedule:", production)
-        self.assertNotIn("YT_TOKENS_MAIN:", production)
-        self.assertNotIn("Publish due approved items", production)
-        self.assertNotIn("git push", envcheck)
-        self.assertNotIn("contents: write", envcheck)
-        self.assertIn("persist-credentials: false", production)
-        self.assertIn("persist-credentials: false", envcheck)
+    def test_github_workflows_do_not_publish_or_persist_production_secrets(self):
+        workflows=list((ROOT / ".github/workflows").glob("*.yml"))
+        self.assertTrue(workflows)
+        for path in workflows:
+            text=path.read_text()
+            self.assertNotIn("Publish due approved items",text,path)
+            self.assertNotIn("contents: write",text,path)
+            self.assertNotIn("git push",text,path)
+            self.assertIn("persist-credentials: false",text,path)
+        envcheck=(ROOT / ".github/workflows/envcheck.yml").read_text()
+        self.assertIn("YT_TOKENS_MAIN:",envcheck)
+        self.assertIn("No value was written, committed, uploaded, or echoed.",envcheck)
 
     def test_cli_never_prints_secret_and_can_consume_inputs(self):
         pass_file = self.base / "pass.txt"

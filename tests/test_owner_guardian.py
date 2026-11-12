@@ -55,14 +55,31 @@ class OwnerGuardianTests(unittest.TestCase):
         self.assertLess(source.index("$result=Invoke-Guardian"),source.index("Register-ScheduledTask"))
         self.assertIn("Scheduled task enabled: NO",source)
         self.assertLess(source.index("Register-ScheduledTask"),source.index("OwnerSecurityGuardianV1"))
+        self.assertIn("OwnerSecurityGuardianV2",source)
         self.assertIn("OwnerGuardianV1-*",source)
+        self.assertIn("OwnerGuardianV2-*",source)
+        self.assertIn("storage-inventory.sha256",source)
         self.assertNotIn("RunLevel Highest",source)
+
+    def test_storage_inventory_is_read_only_non_recursive_and_protective(self):
+        source=(APP/"storage-inventory.ps1").read_text(encoding="utf-8")
+        self.assertIn("@('C','D','E','F','G')",source)
+        self.assertIn("protectedPattern",source)
+        self.assertIn("driveRolesGuessed=$false",source)
+        self.assertIn("fileContentsRead=$false",source)
+        self.assertIn("recursiveScan=$false",source)
+        for dangerous in ("Remove-Item","Copy-Item","Set-Acl"):
+            self.assertNotIn(dangerous,source)
+        self.assertIn("Move-Item -LiteralPath $temp -Destination $OutputPath",source)
+        guardian=GUARDIAN.read_text(encoding="utf-8")
+        self.assertIn("storageInventory=$storage",guardian)
+        self.assertIn("personalFilenamesIncluded=$false",guardian)
 
     def test_disable_remove_and_documented_honest_limits(self):
         disable=(APP/"Disable-Guardian.cmd").read_text(encoding="utf-8")
         remove=(APP/"remove.ps1").read_text(encoding="utf-8")
         guide=(APP/"README.md").read_text(encoding="utf-8")
-        self.assertIn("OwnerSecurityGuardianV2",disable+remove)
+        self.assertIn("OwnerSecurityGuardianV3",disable+remove)
         self.assertIn("Unregister-ScheduledTask",remove)
         self.assertIn("not a replacement",guide)
         self.assertIn("never automatically deletes Downloads",guide)
@@ -70,13 +87,13 @@ class OwnerGuardianTests(unittest.TestCase):
 
     def test_deterministic_secret_free_package(self):
         subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
-        package=APP/"Owner-Guardian-v2.zip";first=package.read_bytes()
+        package=APP/"Owner-Guardian-v3.zip";first=package.read_bytes()
         subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
         self.assertEqual(first,package.read_bytes())
         self.assertEqual((APP/"PACKAGE-SHA256.txt").read_text().split()[0],hashlib.sha256(first).hexdigest())
         with zipfile.ZipFile(package) as z:
             names=z.namelist();text="\n".join(z.read(n).decode("utf-8","ignore") for n in names)
-        self.assertTrue(all(n.startswith("Owner-Guardian-v2/") for n in names))
+        self.assertTrue(all(n.startswith("Owner-Guardian-v3/") for n in names))
         self.assertNotRegex(text,r'(?i)(AIza[0-9A-Za-z_-]{35}|ya29\.|-----BEGIN .*PRIVATE KEY-----)')
 
     def test_no_reserved_home_assignment(self):

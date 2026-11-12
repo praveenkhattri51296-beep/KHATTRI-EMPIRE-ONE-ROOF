@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 CENTER=ROOT/"owner-control-center"
 BUILD=CENTER/"build_package.py"
-OUT=CENTER/"Owner-Secure-Control-Center-v1.7.zip"
+OUT=CENTER/"Owner-Secure-Control-Center-v1.8.zip"
 
 class OwnerControlCenterTests(unittest.TestCase):
     def test_launcher_is_isolated_fail_closed_and_honest(self):
@@ -16,9 +16,9 @@ class OwnerControlCenterTests(unittest.TestCase):
         guide=(CENTER/"README.md").read_text(encoding="utf-8")
         self.assertIn("INSTALL V9 + SECURITY GUARDIAN",script)
         self.assertIn("UnfortunatelyHumanReadOnlyVerifierV9",script)
-        self.assertIn("OwnerSecurityGuardianV2",script)
+        self.assertIn("OwnerSecurityGuardianV3",script)
         self.assertIn("OwnerSecureVaultV2Backup",script)
-        self.assertIn("OwnerSecureControlCenterV17-",script)
+        self.assertIn("OwnerSecureControlCenterV18-",script)
         self.assertIn("[Guid]::NewGuid()",script)
         self.assertIn("@($env:LOCALAPPDATA,$env:TEMP)",script)
         self.assertIn("Remove-Staging $p",script)
@@ -48,7 +48,7 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertEqual(len(names),6)
         self.assertTrue(any(name.endswith("UnfortunatelyHuman-ReadOnly-Verifier-v9.zip") for name in names))
         self.assertTrue(any(name.endswith("Owner-Secure-Vault-v2.zip") for name in names))
-        self.assertTrue(any(name.endswith("Owner-Guardian-v2.zip") for name in names))
+        self.assertTrue(any(name.endswith("Owner-Guardian-v3.zip") for name in names))
         self.assertFalse(any("credential" in name.lower() or "token" in name.lower() for name in names))
 
 if __name__=="__main__":unittest.main()

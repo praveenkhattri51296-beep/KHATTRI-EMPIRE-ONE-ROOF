@@ -14,32 +14,44 @@ class RepositoryHygieneTests(unittest.TestCase):
             ".github/workflows/publish.yml",".github/workflows/run.yml",".github/workflows/watchdog.yml",
             "scripts/cloud_autopilot.py","scripts/ecosystem_lock.py",
             "scripts/panel_vault.py","scripts/yt_upload.py",
-            "docs/LEFT-TO-AUTOMATE.md","docs/UPDATE-LOG.md",
+            "scripts/auto_publish.py","scripts/dark_channel_control.py","scripts/render_queue.py",
+            "scripts/short_from_long.py","scripts/doctor.py","scripts/tool_scout.py","dark7.py",
+            "autopilot/dark_channel.py","config/dark-psychology.json",
+            "channel1-dark-v3/scripts-bank.json","channel1-dark-v3/recovery-batch-v1.json",
+            "state/dark-cloud-evidence.json","state/dark-rights-manifest.json","state/dark-analytics.json",
+            "docs/DARK-PSYCHOLOGY-RECOVERY.md","docs/LEFT-TO-AUTOMATE.md","docs/UPDATE-LOG.md",
         ]
         self.assertEqual([path for path in retired if (ROOT/path).exists()],[])
 
     def test_only_current_generated_packages_are_tracked(self):
         allowed={
             "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
-            "owner-control-center/Owner-Secure-Control-Center-v1.7.zip",
-            "owner-guardian/Owner-Guardian-v2.zip",
+            "owner-control-center/Owner-Secure-Control-Center-v1.8.zip",
+            "owner-guardian/Owner-Guardian-v3.zip",
             "personal-vault/Owner-Secure-Vault-v2.zip",
             "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
         }
         found={str(path.relative_to(ROOT)).replace("\\","/") for path in ROOT.rglob("*.zip")}
         self.assertEqual(found,allowed)
 
-    def test_active_config_has_no_retired_channel_credentials(self):
+    def test_active_config_has_only_toonbaazi_and_no_retired_credentials(self):
         retired="bab"+"loo"
         env=json.loads((ROOT/"state/env-status.json").read_text(encoding="utf-8"))
         self.assertFalse(any(retired in key.lower() for key in env))
-        config=(ROOT/"config/control-plane.json").read_text(encoding="utf-8").lower()
-        self.assertNotIn(retired,config)
+        config=json.loads((ROOT/"config/control-plane.json").read_text(encoding="utf-8"))
+        self.assertEqual([item["id"] for item in config["channels"]],["toonbaazi"])
+        self.assertNotIn(retired,json.dumps(config).lower())
+
+    def test_unfortunately_human_retains_only_approved_branding(self):
+        retained={str(path.relative_to(ROOT/"channel1-dark-v3")).replace("\\","/")
+                  for path in (ROOT/"channel1-dark-v3").rglob("*") if path.is_file()}
+        self.assertTrue(retained)
+        self.assertTrue(all(path.startswith("branding/") for path in retained),retained)
 
     def test_latest_package_manifests_match(self):
         pairs=[
             (ROOT/"bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",ROOT/"bridge/ch1-verifier/PACKAGE-SHA256.txt"),
-            (ROOT/"owner-guardian/Owner-Guardian-v2.zip",ROOT/"owner-guardian/PACKAGE-SHA256.txt"),
+            (ROOT/"owner-guardian/Owner-Guardian-v3.zip",ROOT/"owner-guardian/PACKAGE-SHA256.txt"),
             (ROOT/"personal-vault/Owner-Secure-Vault-v2.zip",ROOT/"personal-vault/PACKAGE-SHA256.txt"),
         ]
         for package,manifest in pairs:

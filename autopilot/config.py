@@ -9,7 +9,7 @@ DEFAULTS = {
                  "max_retries": 3, "cycle_seconds": 900},
     "content": {"min_ready_days": 14, "daily_longs": 1, "daily_shorts": 2},
     "security": {"bind": "127.0.0.1", "port": 8787, "redact_secrets": True},
-    "channels": [{"id": "ch1", "platform": "youtube", "bank": "channel1-dark-v3/scripts-bank.json"}],
+    "channels": [{"id": "toonbaazi", "platform": "youtube", "bank": "toonbaazi/episodes.json", "output": "toonbaazi/output", "primary": True}],
 }
 
 

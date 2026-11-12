@@ -1,29 +1,33 @@
 # Current implementation status — 11 Nov 2026
 
-## Active, retained systems
+## Retained systems
 
 - Creator Control Plane with local-first, fail-closed agents and tamper-evident memory.
-- Toonbaazi canon, episode development, production bibles and source manifest. Planning is substantial, but no final publish-ready episode is proven.
-- Unfortunately Human read-only recovery, approved local branding assets and PowerShell-only Verifier V9. V9 remains unproven on the owner laptop until `SAFE READY V9` appears.
-- Owner Secure Vault V2. A harmless test reached `VERIFIED READY V2`; a real owner-data vault is not yet proven.
-- Owner Guardian V2 and Control Center V1.7. Guardian remains unproven until installed on the owner laptop.
-- Production release gates remain off. External publishing and destructive actions are fail-closed.
+- Toonbaazi canon, episode development, production bibles and immutable source manifest.
+- Unfortunately Human approved local branding and PowerShell-only read-only Verifier V9.
+- Owner Secure Vault V2, Guardian V3 and Control Center V1.8.
+- Production release gates remain off. External publishing and destructive runtime actions are fail-closed.
 
-## Repository cleanup completed
+## Fine-grained cleanup completed
 
-- Removed the unwanted Babloo workspace and all Babloo-specific active code/config references.
-- Removed the superseded JARVIS patch tree and its manual workflow after promoting the only retained hardened publisher checks into the active control plane.
-- Removed obsolete verifier V4–V7, Control Center V1–V1.2 and Vault V1 generated archives from the active tree. Git history remains the recovery source.
-- Removed obsolete Babloo/cloud-autopilot/panel-vault/ecosystem-lock uploader scripts and stale handoff documents.
-- Removed five duplicate legacy GitHub workflows and pinned every retained third-party action to a full commit SHA.
-- Added repository-hygiene regression tests so obsolete generated packages and legacy paths cannot silently return.
+- Removed the unwanted Babloo workspace, active identity references and cloud copies.
+- Removed superseded JARVIS patch/workspace agents, unsafe stale cloud-monitor scripts, duplicate workflows and obsolete packages.
+- Removed the old Unfortunately Human render/publisher/recovery stack because its scripts, renders, rights and exact identity were not production-proven. Only approved branding and read-only V9 identity verification remain.
+- Removed stale platform doctor/tool-downloader scripts that produced misleading network failures or could install unreviewed packages.
+- Retired the old cloud Jarvis workspaces and Vault V1 using recoverable trash; current owner packages remain private at cloud root.
+- Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
-## Automatically blocked until real evidence exists
+## Toonbaazi truth
 
-- Public upload or channel mutation: no approved write authorization and production locks remain off.
-- Unfortunately Human activation: owner-laptop V9 test and exact channel identity are pending.
-- Toonbaazi release: no final render with human QC, rights proof and owner-approved exact channel identity.
-- Real personal-data disaster recovery: harmless Vault V2 test is not a substitute for a verified real-data vault.
-- Continuous laptop operation: scheduled tasks run only while Windows is powered on; chat cannot execute on an offline device.
+Toonbaazi is **not complete**. The repository proves a validated canon/planning system, 200-option EP01 structural battle, an eight-minute V1 script and production specifications. It does not contain a finished animation, lip-sync proof, rights-approved audio/visual inventory, table-read/animatic receipts, render QC or owner release approval. Therefore Toonbaazi originals and backups remain protected. Deleting them would create loss, not cleanup.
 
-The system reports these boundaries rather than claiming false completion.
+## Automatically blocked until evidence exists
+
+- Public upload or channel mutation: production locks remain off.
+- Unfortunately Human channel changes: exact read-only V9 identity proof is pending; no content publisher remains.
+- Toonbaazi release: no final rights-cleared render with human QC and owner approval exists.
+- Real personal-data disaster recovery: a harmless Vault V2 test is not a verified real owner-data backup.
+- Laptop C/F/E/G cleanup: Arena cannot inspect offline local drives. No drive role is guessed and no local file is deleted without a read-only inventory and classification proof.
+- Continuous laptop operation: scheduled tasks run only while Windows is powered on.
+
+The system reports these boundaries instead of claiming false completion.

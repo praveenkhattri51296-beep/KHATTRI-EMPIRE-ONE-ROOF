@@ -1,32 +1,33 @@
-# Owner Secure Control Center V1.4
+# Owner Secure Control Center V1.5
 
-This is a one-time Windows launcher for two intentionally isolated security modules:
+V1.5 combines three intentionally isolated owner-security modules without sharing credentials:
 
-1. **Unfortunately Human Read-Only Verifier V9** — proves the exact `@unfortunatelyhuman_` / `UC...` identity using the least-privilege `youtube.readonly` scope and installs its existing security monitor only after verified success.
-2. **Owner Secure Vault V2** — creates an encrypted vault, performs a complete authenticated verification, performs a real temporary restore test, and can install weekly encrypted snapshots.
+1. **Unfortunately Human Read-Only Verifier V9** — PowerShell-only exact `@unfortunatelyhuman_` / `UC...` proof using `youtube.readonly`.
+2. **Owner Guardian V1** — limited current-user health automation for Defender, Firewall, SmartScreen, UAC, patch age, disk space, vault freshness, task health, private status, and narrowly scoped cleanup.
+3. **Owner Secure Vault V2** — the existing encrypted, fully verified and test-restored backup system. V1.5 does not alter its passphrase or existing snapshots.
 
-## Exact one-time procedure
+## Recommended established-owner flow
 
-1. Delete or archive the extracted V1 folder. Copy `Owner-Secure-Control-Center-v1.4.zip` to the Windows laptop. V1.4 uses a fresh owner-only staging path on every run, so a stale locked V1 path is never reused.
-2. Right-click it, choose **Extract All**, and open the extracted folder. Do not run it from inside the ZIP.
-3. Double-click `START-HERE.cmd`.
-4. Click **RUN ONE-TIME SECURE SETUP**.
-5. In Phase 1, follow the V9 file picker and Google authorization windows. Google consent is an unavoidable security boundary; never paste an OAuth code, token, passphrase, or client secret into chat.
-6. Continue only when V9 displays its successful exact-identity result.
-7. In Phase 2, select the important source folder and an encrypted-vault destination, enter a strong unique passphrase twice, and optionally enable weekly snapshots.
-8. Continue only when the Vault window displays **VERIFIED READY V2**.
-9. Return to Arena and type only: `One-time setup done`.
+1. Extract the complete V1.5 ZIP; do not run it inside the ZIP and do not use Administrator mode.
+2. Open `START-HERE.cmd` and click **INSTALL V9 + SECURITY GUARDIAN**.
+3. Google consent is the only unavoidable owner action: approve private Drive status, approve read-only YouTube, and choose `@unfortunatelyhuman_`.
+4. After `SAFE READY V9`, Guardian installs automatically. Existing Vault V2 is not rerun.
+5. Return to Arena and type `Automation ready` only after the final success dialog.
 
-## Honest limits
+Separate buttons are available for V9, Guardian, and Vault maintenance. Do not rerun Vault setup merely to install Guardian.
 
-- This package does **not** bypass Google consent or Windows security.
-- V9 is read-only. It cannot apply branding, rename channels, upload, or delete videos.
-- The branding write phase remains blocked until exact identity is proven and current channel values are backed up. It will require a separate explicit least-privilege authorization because read-only credentials must never be silently escalated.
-- Babloo/Toonbaazi identity and rename eligibility remain unproven; no mutation is attempted.
-- The vault passphrase cannot be recovered. Keep an offline recovery copy outside the laptop.
-- Local control-center state and vault automation settings are restricted with a current-user SID-only Windows ACL; DPAPI remains bound to that Windows user profile.
-- Automation protects future snapshots but cannot guarantee access if the Windows profile/DPAPI keys, passphrase recovery copy, and all vault copies are lost.
+## Honest automation boundary
 
-## Emergency controls
+- Guardian runs at logon and every six hours while Windows is on. No local automation can operate while the laptop is powered off or disconnected.
+- Guardian uses Windows built-in Defender commands. It requests stale signature updates and overdue quick scans, but Windows security policy can refuse them.
+- Anti-phishing health covers Defender network/download protection and SmartScreen. It does not inspect or upload browsing history, email, URLs, cookies, or message contents.
+- Safe cleanup covers Guardian history older than 30 days and stale Control Center staging older than three days. Downloads, browser data, Recycle Bin, arbitrary TEMP files, personal media, and vaults are excluded.
+- Reports contain category status only—no credentials, OAuth tokens, passphrases, personal filenames, browsing history, or file contents.
+- Automatic downloaded-code execution is deliberately prohibited. Safe upgrades remain versioned, hash-verified, tested, and owner-launched rather than silently replacing security code.
+- “Never fail,” “always online,” and “only good news” are unsafe promises. The system reports attention honestly and fails closed instead of hiding risk.
 
-V1.4 staging folders are uniquely named and removed on a best-effort basis only after a module exits. A locked earlier staging folder is bypassed, never trusted or reused. To access a module's documented disable/remove launcher later, extract its embedded ZIP from the Control Center folder. Existing encrypted backups and original files are retained.
+## Private status and controls
+
+Guardian keeps owner-SID-only local reports. If `D:\My Drive` exists, it also writes a minimal token-free status under `OWNER_SECURITY_STATUS` so it can sync to the owner's private Drive. No public/shared link is created by this package.
+
+Each embedded module has its own disable/remove launcher. Removing Guardian never deletes cloud status, personal data, browser data, vault snapshots, or Defender settings. V1.5 staging is fresh, owner-SID-only, and removed best-effort after each module exits.

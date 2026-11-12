@@ -26,6 +26,8 @@ jobs:
         run: python scripts/hygiene_gate.py
       - name: Privacy-minimal owner status
         run: python scripts/owner_status.py
+      - name: Read-only owner auto-doctor
+        run: python scripts/owner_doctor.py
       - name: Safe agent cycle
         run: python main.py run
       - name: Status proof

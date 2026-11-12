@@ -11,7 +11,7 @@ import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,17 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def guardian_summary(path: Path | None) -> tuple[dict, list[str]]:
+def parse_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def guardian_summary(path: Path | None, previous_path: Path | None = None) -> tuple[dict, list[str]]:
     if path is None or not path.is_file():
         return ({
             "state": "UNVERIFIED",
@@ -38,6 +48,20 @@ def guardian_summary(path: Path | None) -> tuple[dict, list[str]]:
         failures.append("Guardian report privacy contract is missing or unsafe")
     if raw.get("guardianVersion") != 4:
         failures.append("Guardian aggregate report is not version 4")
+    reported_at=parse_time(raw.get("at"));now=datetime.now(timezone.utc)
+    age_hours=(now-reported_at).total_seconds()/3600 if reported_at else None
+    if reported_at is None:
+        failures.append("Guardian report timestamp is missing or invalid")
+    elif reported_at > now+timedelta(minutes=10):
+        failures.append("Guardian report timestamp is implausibly in the future")
+    elif age_hours is not None and age_hours > 14:
+        failures.append("Guardian report is stale beyond the fourteen-hour fail-closed window")
+    if previous_path is not None and previous_path.is_file():
+        previous=parse_time(load(previous_path).get("at"))
+        if previous is None:
+            failures.append("Previous Guardian timestamp is invalid")
+        elif reported_at is not None and reported_at <= previous:
+            failures.append("Guardian report replay or non-advancing timestamp detected")
     storage = raw.get("storageInventory", {})
     if storage.get("mutationAuthorized") is not False:
         failures.append("Guardian storage report did not remain fail-closed")
@@ -45,6 +69,8 @@ def guardian_summary(path: Path | None) -> tuple[dict, list[str]]:
     return ({
         "state": raw.get("overall", "UNKNOWN") if safe else "BLOCKED",
         "reported_at": raw.get("at"),
+        "age_hours": round(age_hours,2) if age_hours is not None else None,
+        "freshness_verified": reported_at is not None and not any("stale" in item or "future" in item or "timestamp" in item or "replay" in item for item in failures),
         "guardian_version": raw.get("guardianVersion"),
         "security": {
             "antivirus_healthy": raw.get("antivirus", {}).get("healthy"),
@@ -67,6 +93,7 @@ def guardian_summary(path: Path | None) -> tuple[dict, list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--guardian-status", type=Path, help="Optional local/private aggregate OWNER-GUARDIAN-LATEST.json")
+    parser.add_argument("--previous-guardian-status", type=Path, help="Optional previous aggregate used for replay detection")
     args = parser.parse_args()
 
     gate = subprocess.run([sys.executable, str(ROOT / "scripts/hygiene_gate.py")], cwd=ROOT, capture_output=True, text=True)
@@ -76,7 +103,7 @@ def main() -> int:
     if gate.returncode != 0 and not failures:
         failures.append("hygiene gate execution failed")
 
-    guardian, guardian_failures = guardian_summary(args.guardian_status)
+    guardian, guardian_failures = guardian_summary(args.guardian_status,args.previous_guardian_status)
     failures.extend(guardian_failures)
     evidence = hygiene.get("evidence", {})
     states = evidence.get("toonbaazi_capability_states", {})

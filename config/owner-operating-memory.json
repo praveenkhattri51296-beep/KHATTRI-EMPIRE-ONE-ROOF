@@ -131,7 +131,7 @@
     {
       "number": 3,
       "item": "Recorded table read, human listening notes and performer consent",
-      "state": "PENDING"
+      "state": "PACKET_READY_RECORDING_HUMAN_LISTENING_AND_CONSENT_PENDING"
     },
     {
       "number": 4,

@@ -129,7 +129,10 @@
     "ep01_stage_status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
     "active_dashboard_review": "dashboard/animatic-review.html",
     "stage3_internal_preflight_command": "python scripts/ep01_stage3_preflight.py",
-    "stage3_internal_preflight": "PASS_EXTERNAL_EVIDENCE_STILL_BLOCKED"
+    "stage3_internal_preflight": "PASS_EXTERNAL_EVIDENCE_STILL_BLOCKED",
+    "active_table_read_packet": "toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json",
+    "active_table_read_dashboard": "dashboard/table-read.html",
+    "table_read_state": "PACKET_READY_RECORDING_AND_CONSENT_PENDING"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

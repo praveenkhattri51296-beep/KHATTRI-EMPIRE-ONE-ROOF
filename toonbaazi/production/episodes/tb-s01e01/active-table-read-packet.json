@@ -1,0 +1,728 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate": "Selected Version B — Production Revision 2",
+  "candidate_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+  "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "status": "packet_ready_recording_and_consent_not_started",
+  "runtime_seconds": 510,
+  "scene_count": 14,
+  "cue_count": 46,
+  "speaker_counts": {
+    "GOLU": 16,
+    "KHATTRI": 15,
+    "PROFESSOR": 1,
+    "ROCKY": 14
+  },
+  "language_comparison_count": 3,
+  "performance_guides": {
+    "KHATTRI": {
+      "dialogue_rhythm": "short observations, delayed dry turn",
+      "motive": "understand chaos before it controls the group",
+      "vulnerability": "mistakes emotional distance for protection and can become frighteningly controlled when hurt",
+      "performance_modes": {
+        "still_water": "quiet observation, minimal gesture, delayed dry turn",
+        "friend_chaos": "looser posture, fast playful retaliation, warmth visible",
+        "earned_anger": "lower volume before intensity; precise words; anger changes a relationship",
+        "mischievous_menace": "controlled playful darkness, never cruelty for applause",
+        "unguarded": "hesitation and incomplete sentences; no joke used to erase emotion"
+      },
+      "imitation_forbidden": true
+    },
+    "ROCKY": {
+      "dialogue_rhythm": "fast confident setup, honest crack under pressure",
+      "motive": "be visibly capable and impossible to dismiss",
+      "vulnerability": "fears being dismissed when performance drops",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "imitation_forbidden": true
+    },
+    "GOLU": {
+      "dialogue_rhythm": "accelerating specifics, sudden plain truth",
+      "motive": "keep the group emotionally connected and included",
+      "vulnerability": "fears exclusion and acts before certainty",
+      "performance_modes": {
+        "baseline": "character-specific neutral",
+        "pressure": "flaw becomes visible",
+        "truth": "defence drops and motive becomes clear"
+      },
+      "imitation_forbidden": true
+    }
+  },
+  "scenes": [
+    {
+      "id": "S01",
+      "cues": [
+        {
+          "id": "S01-001",
+          "scene": "S01",
+          "speaker": "ROCKY",
+          "dialogue": "Bhai, pehle ladki tujhe choose kar rahi thi. Ab tu poori café choose karega?",
+          "target_start": 0.88,
+          "target_end": 7.254,
+          "target_duration": 6.374,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S01-002",
+          "scene": "S01",
+          "speaker": "GOLU",
+          "dialogue": "Maine pyaar maanga tha. Democracy kisne on kar di?",
+          "target_start": 11.8,
+          "target_end": 15.913,
+          "target_duration": 4.113,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S01-003",
+          "scene": "S01",
+          "speaker": "KHATTRI",
+          "dialogue": "Kisi ka naam mat dabana.",
+          "target_start": 21.88,
+          "target_end": 24.141,
+          "target_duration": 2.261,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "cues": [
+        {
+          "id": "S02-001",
+          "scene": "S02",
+          "speaker": "GOLU",
+          "dialogue": "Bhai… usne teen baar signal diya.",
+          "target_start": 32.96,
+          "target_end": 35.849,
+          "target_duration": 2.889,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S02-002",
+          "scene": "S02",
+          "speaker": "ROCKY",
+          "dialogue": "Kaun? Left wali ya right wali?",
+          "target_start": 44.96,
+          "target_end": 47.849,
+          "target_duration": 2.889,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S02-003",
+          "scene": "S02",
+          "speaker": "GOLU",
+          "dialogue": "Upar wali.",
+          "target_start": 48.129,
+          "target_end": 49.629,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S02-004",
+          "scene": "S02",
+          "speaker": "ROCKY",
+          "dialogue": "Ceiling fan?",
+          "target_start": 56.96,
+          "target_end": 58.46,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S02-005",
+          "scene": "S02",
+          "speaker": "KHATTRI",
+          "dialogue": "Fan band hai. Iska bharam full speed pe.",
+          "target_start": 58.74,
+          "target_end": 62.445,
+          "target_duration": 3.705,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "cues": [
+        {
+          "id": "S03-001",
+          "scene": "S03",
+          "speaker": "ROCKY",
+          "dialogue": "Physique.",
+          "target_start": 68.96,
+          "target_end": 70.46,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S03-002",
+          "scene": "S03",
+          "speaker": "GOLU",
+          "dialogue": "Meri?",
+          "target_start": 70.74,
+          "target_end": 72.24,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S03-003",
+          "scene": "S03",
+          "speaker": "ROCKY",
+          "dialogue": "General suggestion tha.",
+          "target_start": 80.96,
+          "target_end": 82.46,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S03-004",
+          "scene": "S03",
+          "speaker": "KHATTRI",
+          "dialogue": "Café ka login alag hai.",
+          "target_start": 92.96,
+          "target_end": 95.221,
+          "target_duration": 2.261,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S03-005",
+          "scene": "S03",
+          "speaker": "GOLU",
+          "dialogue": "Admirer independent hai. Green flag.",
+          "target_start": 95.501,
+          "target_end": 97.982,
+          "target_duration": 2.481,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "cues": [
+        {
+          "id": "S04-001",
+          "scene": "S04",
+          "speaker": "ROCKY",
+          "dialogue": "System talent pehchanta hai.",
+          "target_start": 104.96,
+          "target_end": 106.813,
+          "target_duration": 1.853,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S04-002",
+          "scene": "S04",
+          "speaker": "KHATTRI",
+          "dialogue": "System tumhe kaam de raha hai. Talent ka case pending hai.",
+          "target_start": 116.96,
+          "target_end": 121.89,
+          "target_duration": 4.93,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "cues": [
+        {
+          "id": "S05-001",
+          "scene": "S05",
+          "speaker": "PROFESSOR",
+          "dialogue": "Network unstable hai.",
+          "target_start": 140.96,
+          "target_end": 142.46,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S05-002",
+          "scene": "S05",
+          "speaker": "KHATTRI",
+          "dialogue": "Network stable hai. Log unstable ho rahe hain.",
+          "target_start": 152.96,
+          "target_end": 156.665,
+          "target_duration": 3.705,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "cues": [
+        {
+          "id": "S06-001",
+          "scene": "S06",
+          "speaker": "ROCKY",
+          "dialogue": "Pastel hoodie ke andar kya chal raha hai?",
+          "target_start": 177.0,
+          "target_end": 180.485,
+          "target_duration": 3.485,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S06-002",
+          "scene": "S06",
+          "speaker": "GOLU",
+          "dialogue": "Prank hai toh bol de. Hurt main crowd ke baad ho jaunga.",
+          "target_start": 190.0,
+          "target_end": 195.338,
+          "target_duration": 5.338,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S06-003",
+          "scene": "S06",
+          "speaker": "KHATTRI",
+          "dialogue": "Kal tum dono ki chhe chai ka bill dispute kar raha tha.",
+          "target_start": 204.0,
+          "target_end": 209.118,
+          "target_duration": 5.118,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S06-004",
+          "scene": "S06",
+          "speaker": "ROCKY",
+          "dialogue": "Privacy issue mein accounts mat la.",
+          "target_start": 209.398,
+          "target_end": 212.067,
+          "target_duration": 2.669,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "cues": [
+        {
+          "id": "S07-001",
+          "scene": "S07",
+          "speaker": "GOLU",
+          "dialogue": "Main special nahi tha.",
+          "target_start": 216.96,
+          "target_end": 218.813,
+          "target_duration": 1.853,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S07-002",
+          "scene": "S07",
+          "speaker": "KHATTRI",
+          "dialogue": "Message special nahi tha. Tera answer tha.",
+          "target_start": 228.96,
+          "target_end": 232.257,
+          "target_duration": 3.297,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S07-003",
+          "scene": "S07",
+          "speaker": "GOLU",
+          "dialogue": "Difference abhi motivational poster jaisa lag raha hai.",
+          "target_start": 240.96,
+          "target_end": 244.445,
+          "target_duration": 3.485,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "cues": [
+        {
+          "id": "S08-001",
+          "scene": "S08",
+          "speaker": "ROCKY",
+          "dialogue": "Ye bakchodi band kar. Villain chahiye toh mujhe banao.",
+          "target_start": 253.0,
+          "target_end": 257.113,
+          "target_duration": 4.113,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started",
+          "language_variants": {
+            "clean": "Ye drama band kar. Villain chahiye toh mujhe banao.",
+            "selective": "Ye bakchodi band kar. Villain chahiye toh mujhe banao.",
+            "bleeped": "Ye bak— band kar. Villain chahiye toh mujhe banao.",
+            "function": "protective pressure burst"
+          }
+        },
+        {
+          "id": "S08-002",
+          "scene": "S08",
+          "speaker": "KHATTRI",
+          "dialogue": "Ye audition nahi hai.",
+          "target_start": 266.0,
+          "target_end": 267.853,
+          "target_duration": 1.853,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S08-003",
+          "scene": "S08",
+          "speaker": "KHATTRI",
+          "dialogue": "Daba de. Crowd ko ending mil jayegi.",
+          "target_start": 280.0,
+          "target_end": 283.297,
+          "target_duration": 3.297,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "cues": [
+        {
+          "id": "S09-001",
+          "scene": "S09",
+          "speaker": "ROCKY",
+          "dialogue": "Tujhe pata tha?",
+          "target_start": 293.0,
+          "target_end": 294.5,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S09-002",
+          "scene": "S09",
+          "speaker": "GOLU",
+          "dialogue": "Doubt tha. Par pehli baar room meri wajah se ruk raha tha.",
+          "target_start": 305.96,
+          "target_end": 311.298,
+          "target_duration": 5.338,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S09-003",
+          "scene": "S09",
+          "speaker": "KHATTRI",
+          "dialogue": "Attention maang leta. Auction kyun lagayi?",
+          "target_start": 318.0,
+          "target_end": 320.889,
+          "target_duration": 2.889,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S09-004",
+          "scene": "S09",
+          "speaker": "GOLU",
+          "dialogue": "Maangta toh joke bana dete.",
+          "target_start": 321.169,
+          "target_end": 323.43,
+          "target_duration": 2.261,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "cues": [
+        {
+          "id": "S10-001",
+          "scene": "S10",
+          "speaker": "KHATTRI",
+          "dialogue": "Isko password nahi chahiye. Performance chahiye.",
+          "target_start": 331.0,
+          "target_end": 333.889,
+          "target_duration": 2.889,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S10-002",
+          "scene": "S10",
+          "speaker": "KHATTRI",
+          "dialogue": "Phone todne ki zarurat nahi. Iski bakwaas script todni hai.",
+          "target_start": 343.96,
+          "target_end": 348.482,
+          "target_duration": 4.522,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started",
+          "language_variants": {
+            "clean": "Phone todne ki zarurat nahi. Iski bekaar script todni hai.",
+            "selective": "Phone todne ki zarurat nahi. Iski bakwaas script todni hai.",
+            "bleeped": "Phone todne ki zarurat nahi. Iski b— script todni hai.",
+            "function": "rare precise low-volume rejection"
+          }
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "cues": [
+        {
+          "id": "S11-001",
+          "scene": "S11",
+          "speaker": "GOLU",
+          "dialogue": "Haan, mujhe laga koi mujhe choose kar raha hai. Phir pata chala sabko same line mili. Phir bhi main chalta raha.",
+          "target_start": 369.0,
+          "target_end": 378.451,
+          "target_duration": 9.451,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S11-002",
+          "scene": "S11",
+          "speaker": "GOLU",
+          "dialogue": "Sach bhi tere liye content hai? Bhaad mein ja.",
+          "target_start": 378.731,
+          "target_end": 382.845,
+          "target_duration": 4.113,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started",
+          "language_variants": {
+            "clean": "Sach bhi tere liye content hai? Band ho ja.",
+            "selective": "Sach bhi tere liye content hai? Bhaad mein ja.",
+            "bleeped": "Sach bhi tere liye content hai? Bhaa— mein ja.",
+            "function": "emotion-first refusal of exploitation"
+          }
+        },
+        {
+          "id": "S11-003",
+          "scene": "S11",
+          "speaker": "GOLU",
+          "dialogue": "Tum log mujhe dekhne nahi aaye. Check karne aaye ki kisi aur ka secret tumhare secret se zyada embarrassing hai ya nahi.",
+          "target_start": 386.0,
+          "target_end": 395.42,
+          "target_duration": 9.42,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S11-004",
+          "scene": "S11",
+          "speaker": "ROCKY",
+          "dialogue": "Meri bike nahi hai. Photo cousin ki hai.",
+          "target_start": 395.7,
+          "target_end": 399.405,
+          "target_duration": 3.705,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S11-005",
+          "scene": "S11",
+          "speaker": "KHATTRI",
+          "dialogue": "Maine bill teen baar pay kiya. In dono ko abhi tak nahi bataya tha.",
+          "target_start": 402.0,
+          "target_end": 408.154,
+          "target_duration": 6.154,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S11-006",
+          "scene": "S11",
+          "speaker": "ROCKY",
+          "dialogue": "Teen?",
+          "target_start": 408.434,
+          "target_end": 409.934,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S11-007",
+          "scene": "S11",
+          "speaker": "GOLU",
+          "dialogue": "Focus movement pe hai. Accounts baad mein.",
+          "target_start": 410.214,
+          "target_end": 413.511,
+          "target_duration": 3.297,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "cues": [
+        {
+          "id": "S12-001",
+          "scene": "S12",
+          "speaker": "ROCKY",
+          "dialogue": "Ek second ke liye system recover kar raha tha.",
+          "target_start": 419.0,
+          "target_end": 422.893,
+          "target_duration": 3.893,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "cues": [
+        {
+          "id": "S13-001",
+          "scene": "S13",
+          "speaker": "GOLU",
+          "dialogue": "Bill.",
+          "target_start": 458.88,
+          "target_end": 460.38,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S13-002",
+          "scene": "S13",
+          "speaker": "KHATTRI",
+          "dialogue": "Correct answer.",
+          "target_start": 469.96,
+          "target_end": 471.46,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "cues": [
+        {
+          "id": "S14-001",
+          "scene": "S14",
+          "speaker": "GOLU",
+          "dialogue": "Progress?",
+          "target_start": 492.48,
+          "target_end": 493.98,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S14-002",
+          "scene": "S14",
+          "speaker": "KHATTRI",
+          "dialogue": "Loading.",
+          "target_start": 498.48,
+          "target_end": 499.98,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        },
+        {
+          "id": "S14-003",
+          "scene": "S14",
+          "speaker": "ROCKY",
+          "dialogue": "Kal exam hai.",
+          "target_start": 504.48,
+          "target_end": 505.98,
+          "target_duration": 1.5,
+          "recording_state": "not_recorded",
+          "consent_state": "not_verified",
+          "human_listening_state": "not_started"
+        }
+      ]
+    }
+  ],
+  "session_checklist": [
+    "verify every performer or authorized voice source before recording",
+    "record explicit usage consent and intended platforms",
+    "read the exact candidate hash aloud into the session slate",
+    "perform clean, selective and bleeped alternatives for the three marked pressure beats",
+    "log unclear lines, forced jokes, dead air, emotional misses and accidental imitation",
+    "measure actual scene and episode timing",
+    "do not select winners until human listening notes exist",
+    "do not publish rehearsal audio"
+  ],
+  "required_receipt_fields": [
+    "candidate_sha256",
+    "session_date_utc",
+    "performer_or_voice_source_ids",
+    "consent_evidence_paths",
+    "human_listener_ids",
+    "actual_scene_timings",
+    "unclear_line_log",
+    "language_variant_decisions",
+    "performance_notes",
+    "signed_disposition"
+  ],
+  "boundaries": {
+    "claims_audio_recorded": false,
+    "claims_performer_consent": false,
+    "claims_human_listening": false,
+    "claims_table_read_passed": false,
+    "claims_voice_rights": false,
+    "authorizes_external_publish": false
+  },
+  "truth": "This exact-hash packet removes preparation ambiguity. It is not a recording, consent receipt, performance score, human review or release approval."
+}

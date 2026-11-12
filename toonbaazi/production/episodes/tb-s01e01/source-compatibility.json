@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "decision": "foundation_only_not_direct_render_input",
+  "current_derivative": {
+    "script": "script-v1.md",
+    "runtime_seconds": 480,
+    "scenes": 10,
+    "dialogue_cues": 53,
+    "status": "showrunner_recommendation_not_owner_approved"
+  },
+  "locked_drive_foundation": {
+    "scene_board_drive_id": "1Qw1Ik0REhykfy7_kGECFnuDaQktTi3kj",
+    "scene_board_sha256": "1141b921eccb879f5dce9fcc00cd7b55cd269c845a40b0a6376850eefc9dfe61",
+    "dialogue_cues_drive_id": "1ky95TP3eJaeA-7bZUSsH6o8VRLlQpVek",
+    "dialogue_cues_sha256": "0dd0d6eddf3e77d6423049a049a4c4500bb56dbce7bfb05917e5c9d26da34b50",
+    "quality_report_drive_id": "1CsECwnJOaU8muB8lNEuGNfjpb9YVOfHG",
+    "quality_report_sha256": "aabd1923ddc9aef266f866fdfe4ef98055c49df76411354b8369cabef36f5ec9",
+    "runtime_seconds": 570,
+    "scenes": 19,
+    "dialogue_cues": 112,
+    "observed_voice_files": 101,
+    "known_audio_failures": [
+      "six STAFF files at 24000 Hz instead of 44100 Hz",
+      "one STAFF file below 64 kbps",
+      "at least eleven cues lacked dedicated clips by count"
+    ]
+  },
+  "compatibility": {
+    "scene_timing_reusable": false,
+    "dialogue_timing_reusable": false,
+    "old_voice_clips_directly_reusable": false,
+    "visual_craft_lessons_reusable_after_originality_review": true,
+    "reason": "The current derivative is an eight-minute, ten-scene, fifty-three-cue script; the locked foundation is a nine-and-a-half-minute, nineteen-scene, one-hundred-twelve-cue version with different dialogue and known audio failures."
+  },
+  "required_action": "Record and time the current dialogue-cues-v1.json independently. Never relabel legacy audio as current-script evidence.",
+  "truth": "This compatibility decision prevents accidental reuse; it does not delete, invalidate or overwrite the immutable owner foundation."
+}

@@ -72,6 +72,18 @@ class RepositoryHygieneTests(unittest.TestCase):
             for ref in action_pattern.findall(workflow.read_text(encoding="utf-8")):
                 self.assertRegex(ref,r"^[a-f0-9]{40}$",workflow)
 
+    def test_machine_readable_retention_policy_is_fail_closed(self):
+        policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["mode"],"fail-closed")
+        self.assertFalse(policy["cloud"]["permanent_purge"])
+        self.assertEqual(policy["cloud"]["deletion"],"recoverable-trash-only")
+        self.assertEqual(policy["repository"]["active_channels"],["toonbaazi"])
+        self.assertFalse(policy["repository"]["external_publish"])
+        self.assertFalse(policy["laptop"]["automatic_move_or_delete"])
+        self.assertEqual(policy["laptop"]["roles"],"unclassified-until-owner-device-evidence")
+        self.assertIn("finance",policy["laptop"]["protected_categories"])
+        self.assertIn("restore-tested",policy["toonbaazi_retirement_gate"])
+
     def test_hygiene_policy_protects_finance_and_requires_inventory(self):
         policy=(ROOT/"docs/REPOSITORY-HYGIENE.md").read_text(encoding="utf-8")
         self.assertIn("Money, trading, finance",policy)

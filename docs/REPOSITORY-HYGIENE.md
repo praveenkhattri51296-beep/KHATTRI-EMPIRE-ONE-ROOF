@@ -1,5 +1,7 @@
 # Repository hygiene and retention policy
 
+The machine-readable enforcement contract is `config/retention-policy.json`. It keeps cloud deletion recoverable, protects unclassified laptop data, and prevents Toonbaazi retirement before complete replacement proof.
+
 ## Keep
 
 - Human-readable source, tests, policy, manifests and approved media required by the active systems.

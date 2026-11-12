@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from autopilot.agents import credentials_agent, policy_agent
 from autopilot.memory import Memory
+from autopilot.server import Dashboard
 from main import cli
 
 
@@ -85,6 +86,23 @@ class SafetyAgentTests(unittest.TestCase):
             (root / "policy/youtube-policy.json").write_text('{"rules": {}}')
             config = {"autonomy": {"external_publish": False, "destructive_actions": False}}
             self.assertEqual(policy_agent(root, config).status, "error")
+
+
+class DashboardSafetyTests(unittest.TestCase):
+    def test_laptop_button_status_is_read_only_and_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);(root/"state").mkdir()
+            (root/"state/laptop-installation-status.json").write_text(json.dumps({"overall":"BLOCKED_BY_WINDOWS_POLICY","verifier_v9":{"installed":False},"guardian_v4":{"installed":False}}))
+            (root/"state/cloud-security-incidents.json").write_text(json.dumps({"incidents":[{"id":"drive-bridge-laptop-2026-11-12","credential_activation":"UNVERIFIED","containment":{"state":"RECOVERABLE_TRASH_VERIFIED","permanent_deletion":False}}]}))
+            status=Dashboard(root).local_security_status()
+        self.assertEqual(status["laptop"]["overall"],"BLOCKED_BY_WINDOWS_POLICY")
+        self.assertEqual(status["bridge_containment"]["state"],"RECOVERABLE_TRASH_VERIFIED")
+        self.assertFalse(status["remote_control_available"])
+        self.assertFalse(status["install_authorized"])
+        self.assertIn("cannot control",status["truth"])
+        html=(Path(__file__).resolve().parents[1]/"dashboard/index.html").read_text()
+        self.assertIn("REFRESH READ-ONLY STATUS",html)
+        self.assertIn("No remote control, OAuth, install or security bypass",html)
 
 
 class CLITests(unittest.TestCase):

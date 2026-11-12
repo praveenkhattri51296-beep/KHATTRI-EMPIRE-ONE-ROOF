@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T18:19:09Z",
+  "all_old_agent_data_permanently_deleted": false,
+  "repository": {
+    "active_retired_agent_hits": 0,
+    "unknown_agents": 0,
+    "retired_names_in_deny_lists_tests_and_history": true
+  },
+  "google_drive": {
+    "unsafe_bridge_active_count": 0,
+    "unsafe_bridge_state": "recoverable_trash",
+    "historical_retired_agent_items": "recoverable trash; not permanently purged",
+    "protected_toonbaazi_backups_remain": true,
+    "current_owner_packages_remain": true,
+    "permanent_purge_authorized": false
+  },
+  "reason": "Permanent deletion would destroy rollback and may remove mixed Toonbaazi production/recovery evidence. Protected backups remain until replacement checksum and real restore proof pass.",
+  "finance_trading": "not touched",
+  "truth": "Clean active execution and permanent deletion are different claims. Active retired agents are blocked; recoverable historical evidence and protected backups intentionally remain."
+}

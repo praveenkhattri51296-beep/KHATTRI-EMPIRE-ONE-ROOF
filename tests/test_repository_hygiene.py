@@ -117,6 +117,19 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(sensitive)
         self.assertTrue(all(row.get("hash_persisted") is False for row in sensitive))
 
+    def test_drive_incident_is_current_window_and_legacy_truth_is_not_permanent_delete(self):
+        timing=json.loads((ROOT/"state/drive-time-verification.json").read_text())
+        window=timing["bridge_laptop_window"]
+        self.assertEqual(window["classification"],"same-current-session-window")
+        self.assertTrue(window["all_observed_items_trashed_at_follow_up"])
+        self.assertEqual(window["active_items_created_after_2026_11_12_18_00_count"],0)
+        disposition=json.loads((ROOT/"state/legacy-data-disposition.json").read_text())
+        self.assertFalse(disposition["all_old_agent_data_permanently_deleted"])
+        self.assertEqual(disposition["repository"]["active_retired_agent_hits"],0)
+        self.assertTrue(disposition["google_drive"]["protected_toonbaazi_backups_remain"])
+        self.assertFalse(disposition["google_drive"]["permanent_purge_authorized"])
+        self.assertEqual(disposition["finance_trading"],"not touched")
+
     def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):
         contract=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["version"],1)

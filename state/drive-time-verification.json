@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "verified_at_workspace_utc": "2026-11-12T18:19:09Z",
+  "source": "live Google Drive metadata plus workspace UTC clock",
+  "bridge_laptop_window": {
+    "folder_created_utc": "2026-11-12T18:02:48.171Z",
+    "last_child_created_utc": "2026-11-12T18:05:25.425Z",
+    "classification": "same-current-session-window",
+    "all_observed_items_trashed_at_follow_up": true,
+    "active_items_created_after_2026_11_12_18_00_count": 0
+  },
+  "truth": "The unsafe bridge was not merely old historical debris: Drive metadata places its creation roughly fourteen to sixteen minutes before the workspace clock verification. Exact timestamps are retained instead of relying on the word today."
+}

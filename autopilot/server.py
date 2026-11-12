@@ -13,6 +13,25 @@ class Dashboard:
         self.controller = Controller(root)
         self.token = secrets.token_urlsafe(24)
 
+    def local_security_status(self) -> dict:
+        def read(relative: str) -> dict:
+            try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
+            except (OSError, ValueError): return {}
+        laptop=read("state/laptop-installation-status.json")
+        incidents=read("state/cloud-security-incidents.json")
+        bridge=next((row for row in incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
+        return {
+            "laptop": laptop,
+            "bridge_containment": {
+                "state": bridge.get("containment",{}).get("state"),
+                "credential_activation": bridge.get("credential_activation"),
+                "permanent_deletion": bridge.get("containment",{}).get("permanent_deletion"),
+            },
+            "remote_control_available": False,
+            "install_authorized": False,
+            "truth": "Read-only status only. This dashboard cannot control or install software on the owner's laptop.",
+        }
+
     def serve(self, host: str, port: int) -> None:
         app = self
         class Handler(BaseHTTPRequestHandler):
@@ -30,6 +49,7 @@ class Dashboard:
                                           ("analytics", "analytics-summary.json"), ("plan", "pipeline-plan.json")):
                         try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
                         except (OSError, ValueError): data[key] = None
+                    data["local_security"] = app.local_security_status()
                     try:
                         data["toonbaazi"] = toonbaazi_audit(app.root)
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))

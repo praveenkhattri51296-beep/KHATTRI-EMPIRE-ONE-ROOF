@@ -52,6 +52,8 @@ def main() -> int:
     reality_board=load(ROOT/"toonbaazi/production/reality-check-board.json")
     cloud_incidents=load(ROOT/"state/cloud-security-incidents.json")
     bridge_incident=next((row for row in cloud_incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
+    drive_time=load(ROOT/"state/drive-time-verification.json")
+    legacy_disposition=load(ROOT/"state/legacy-data-disposition.json")
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -195,6 +197,14 @@ def main() -> int:
                 "containment":bridge_incident.get("containment",{}).get("state"),
                 "credential_activation":bridge_incident.get("credential_activation"),
                 "permanent_deletion":bridge_incident.get("containment",{}).get("permanent_deletion"),
+                "folder_created_utc":drive_time.get("bridge_laptop_window",{}).get("folder_created_utc"),
+                "time_classification":drive_time.get("bridge_laptop_window",{}).get("classification"),
+            },
+            "legacy_data_disposition": {
+                "all_old_agent_data_permanently_deleted":legacy_disposition.get("all_old_agent_data_permanently_deleted"),
+                "active_retired_agent_hits":legacy_disposition.get("repository",{}).get("active_retired_agent_hits"),
+                "protected_toonbaazi_backups_remain":legacy_disposition.get("google_drive",{}).get("protected_toonbaazi_backups_remain"),
+                "permanent_purge_authorized":legacy_disposition.get("google_drive",{}).get("permanent_purge_authorized"),
             },
         },
         "blockers": blockers,

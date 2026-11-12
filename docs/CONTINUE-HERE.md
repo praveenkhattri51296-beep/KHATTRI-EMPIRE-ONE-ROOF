@@ -4,7 +4,7 @@ For a new repository session, say:
 
 > Latest merged implementation status and retention policy se continue karo.
 
-The agent must read `config/continuity-contract.json` and every file in its `authoritative_files` list before proposing changes. Git history and current files are evidence; chat memory is not treated as authoritative.
+The agent must read `config/continuity-contract.json` and every file in its `authoritative_files` list before proposing changes. Git history and current files are evidence; chat memory is not treated as authoritative. Reuse fresh passing automatic evidence instead of repeatedly running the same exhaustive audit. Perform a new full recheck only after state changes, stale/failed audits, package/cloud drift, new external evidence, or an explicit owner request for fresh verification.
 
 ## Current system identities
 

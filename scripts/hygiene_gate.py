@@ -89,9 +89,14 @@ def main() -> int:
     continuity = load("config/continuity-contract.json")
     continuity_boundaries=continuity.get("boundaries",{})
     continuity_files=continuity.get("authoritative_files",[])
+    continuity_preferences=continuity.get("operating_preferences",{})
     continuity_safe=(
         continuity.get("version") == 1
         and bool(continuity.get("continuation_prompt"))
+        and continuity_preferences.get("evidence_first") is True
+        and continuity_preferences.get("avoid_redundant_full_rechecks") is True
+        and continuity_preferences.get("reuse_fresh_passing_automatic_evidence") is True
+        and len(continuity_preferences.get("full_recheck_triggers",[])) >= 5
         and all((ROOT/path).is_file() for path in continuity_files)
         and all(continuity_boundaries.get(key) is False for key in (
             "contains_secrets","contains_personal_filenames","authorizes_cloud_or_laptop_mutation",

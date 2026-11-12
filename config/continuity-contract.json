@@ -9,7 +9,8 @@
     "config/retention-policy.json",
     "config/control-plane.json",
     "toonbaazi/production/completeness-matrix.json",
-    "state/rights-manifest.json"
+    "state/rights-manifest.json",
+    "state/laptop-installation-status.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

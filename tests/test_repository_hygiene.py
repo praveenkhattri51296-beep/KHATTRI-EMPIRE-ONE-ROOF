@@ -105,6 +105,16 @@ class RepositoryHygieneTests(unittest.TestCase):
         for package in policy["cloud"]["current_packages"]:
             self.assertIn(package,contract["current_packages"].values())
 
+    def test_laptop_safe_stop_evidence_prevents_unsafe_retries(self):
+        evidence=json.loads((ROOT/"state/laptop-installation-status.json").read_text(encoding="utf-8"))
+        self.assertEqual(evidence["overall"],"BLOCKED_BY_WINDOWS_POLICY")
+        self.assertFalse(evidence["verifier_v9"]["installed"])
+        self.assertFalse(evidence["guardian_v4"]["installed"])
+        self.assertFalse(evidence["safety_boundary"]["retry_unchanged_packages"])
+        self.assertFalse(evidence["safety_boundary"]["administrator_mode"])
+        self.assertFalse(evidence["safety_boundary"]["disable_or_weaken_endpoint_security"])
+        self.assertFalse(evidence["safety_boundary"]["relocate_code_to_bypass_policy"])
+
     def test_automatic_hygiene_gate_is_safe_and_reports_retirement_block(self):
         result=subprocess.run(
             ["python3",str(ROOT/"scripts/hygiene_gate.py")],

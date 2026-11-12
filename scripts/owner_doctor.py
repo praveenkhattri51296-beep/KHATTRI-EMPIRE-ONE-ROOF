@@ -87,7 +87,9 @@ def main() -> int:
     attention=list(status.get("attention",[]))
     if receipt["state"] == "UNVERIFIED":attention.append("no recent real restore receipt supplied; backup recovery remains unproven")
     recommendations=[]
-    if status.get("laptop",{}).get("state") == "UNVERIFIED":recommendations.append("Install/run Guardian V4 once on the owner laptop; do not weaken endpoint security.")
+    laptop_state=status.get("laptop",{}).get("state")
+    if laptop_state == "UNVERIFIED":recommendations.append("Install/run Guardian V4 once on the owner laptop; do not weaken endpoint security.")
+    elif laptop_state == "BLOCKED_BY_WINDOWS_POLICY":recommendations.append("Do not retry unchanged laptop packages, use Administrator mode, weaken endpoint security or relocate code; repository/cloud audits remain the active safe layer.")
     if receipt["state"] != "VERIFIED":recommendations.append("Perform a real owner-data restore test and retain only its privacy-minimal receipt.")
     if not status.get("toonbaazi",{}).get("release_ready",False):recommendations.append("Keep Toonbaazi originals until render, rights, QC and owner approval all pass.")
 

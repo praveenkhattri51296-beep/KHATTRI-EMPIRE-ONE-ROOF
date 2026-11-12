@@ -23,6 +23,12 @@
 - Added `config/continuity-contract.json` and `docs/CONTINUE-HERE.md` as the secret-free durable new-session handoff. The hygiene gate and auto-doctor reject missing, stale or mutation-authorizing continuity state; repository evidence, not hidden conversational memory, remains authoritative. Fresh passing automatic evidence is reused, and exhaustive rechecks are reserved for state change, stale/failed audits, drift, new evidence or an explicit owner request. The canonical continuation prompt explicitly covers repository/cloud/YouTube/laptop scope, legacy-agent and pipeline regressions, packages, permissions, sharing, rights, hashes, schedules, reports, recovery and rollback while preserving protected-data boundaries.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
+## Owner laptop evidence
+
+- Owner-visible V1.9 setup attempts proved Verifier V9 and Guardian V4 both stopped safely before installation. No OAuth started, token/task/write/cleanup occurred, and no personal data was touched.
+- `state/laptop-installation-status.json` durably records `BLOCKED_BY_WINDOWS_POLICY` without screenshots, secrets or personal filenames. Central status and Auto-Doctor now prevent repeated unchanged-package attempts and prohibit Administrator mode, endpoint-security weakening or code relocation as a bypass.
+- Repository/cloud audits remain active; laptop antivirus/storage automation is not installed and is not claimed healthy.
+
 ## Toonbaazi truth
 
 Toonbaazi is **not complete**. The repository proves a validated canon/planning system, 200-option EP01 structural battle, an eight-minute V1 script and production specifications. It does not contain a finished animation, lip-sync proof, rights-approved audio/visual inventory, table-read/animatic receipts, render QC or owner release approval. Therefore Toonbaazi originals and backups remain protected. Deleting them would create loss, not cleanup.

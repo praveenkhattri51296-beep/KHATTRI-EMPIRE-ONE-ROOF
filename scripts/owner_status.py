@@ -35,6 +35,25 @@ def parse_time(value: object) -> datetime | None:
 
 def guardian_summary(path: Path | None, previous_path: Path | None = None) -> tuple[dict, list[str]]:
     if path is None or not path.is_file():
+        installation_path=ROOT/"state/laptop-installation-status.json"
+        if installation_path.is_file():
+            installation=load(installation_path)
+            boundaries=installation.get("safety_boundary",{})
+            safe=(
+                installation.get("schema") == 1
+                and installation.get("overall") == "BLOCKED_BY_WINDOWS_POLICY"
+                and boundaries.get("retry_unchanged_packages") is False
+                and boundaries.get("administrator_mode") is False
+                and boundaries.get("disable_or_weaken_endpoint_security") is False
+                and boundaries.get("relocate_code_to_bypass_policy") is False
+            )
+            if safe:
+                return ({
+                    "state":"BLOCKED_BY_WINDOWS_POLICY",
+                    "reported_at":installation.get("observed_at"),
+                    "reason":"Verifier V9 and Guardian V4 stopped safely before installation; unchanged packages must not be retried.",
+                    "verifier_installed":False,"guardian_installed":False,"mutation_authorized":False,
+                },[])
         return ({
             "state": "UNVERIFIED",
             "reason": "No current owner-laptop Guardian V4 aggregate report is available in this runtime.",
@@ -112,6 +131,8 @@ def main() -> int:
     attention: list[str] = []
     if guardian.get("state") == "UNVERIFIED":
         attention.append("owner-laptop Guardian V4 has not supplied current aggregate evidence")
+    elif guardian.get("state") == "BLOCKED_BY_WINDOWS_POLICY":
+        attention.append("owner laptop blocked Verifier V9 and Guardian V4 safely; unchanged packages must not be retried or endpoint security weakened")
     elif guardian.get("state") not in ("HEALTHY",):
         attention.append("owner-laptop Guardian reports attention or action required")
     if not toonbaazi_ready:

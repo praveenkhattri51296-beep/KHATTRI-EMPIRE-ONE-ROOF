@@ -116,7 +116,7 @@
     {
       "id": "animatic_blueprint_preflight",
       "state": "implemented",
-      "evidence": "animatic-plan-v1.json + dialogue-timing-v1.json + animatic-asset-manifest-v1.json + scheduled preflight lock 30 contiguous shots, exact 480-second runtime, all 53 cues assigned once, zero scratch timing-pressure shots and 52 rights-unverified asset requirements"
+      "evidence": "animatic plan, scratch dialogue timing, asset manifest, prioritized 52-item production board and scheduled preflight lock 30 contiguous shots, exact 480-second runtime, all 53 cues assigned once and zero timing-pressure shots without claiming artwork"
     },
     {
       "id": "table_read_and_animatic_tests",

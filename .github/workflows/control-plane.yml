@@ -40,6 +40,7 @@ jobs:
         run: |
           python scripts/build_dialogue_timing.py
           python scripts/build_animatic_review.py
+          python scripts/build_asset_board.py
           python scripts/animatic_preflight.py
       - name: Toonbaazi team evidence scorecard
         run: python scripts/team_scorecard.py

@@ -50,6 +50,7 @@ def main() -> int:
     animatic=load(ROOT/sources.get("animatic_plan",{}).get("path","missing"))
     animatic_assets=load(ROOT/sources.get("animatic_assets",{}).get("path","missing"))
     dialogue_timing=load(ROOT/sources.get("dialogue_timing",{}).get("path","missing"))
+    asset_board=load(ROOT/sources.get("asset_production_board",{}).get("path","missing"))
     assigned=[cue for shot in animatic.get("shots",[]) for cue in shot.get("cues",[])]
     animatic_safe=(
         animatic.get("status")=="animatic_blueprint_not_rendered"
@@ -60,6 +61,9 @@ def main() -> int:
         and len(dialogue_timing.get("pressure_shots",[]))==sources.get("dialogue_timing",{}).get("pressure_shots")==0
         and Counter(row.get("cue_id") for row in dialogue_timing.get("cues",[]))==Counter(row.get("id") for row in cue_rows)
         and all(row.get("timing_state")=="scratch_estimate_not_performance_evidence" and row.get("recording_state")=="not_recorded" and row.get("rights_state")=="unverified" for row in dialogue_timing.get("cues",[]))
+        and asset_board.get("asset_count")==sources.get("asset_production_board",{}).get("asset_count")==52
+        and sum(asset_board.get("priority_counts",{}).values())==52
+        and all(row.get("production_state")=="not_started" and row.get("rights_state")=="unverified" and row.get("final_use_allowed") is False for row in asset_board.get("assets",[]))
         and all(row.get("production_state")=="required_not_created" and row.get("rights_state")=="unverified" and row.get("final_use_allowed") is False for row in animatic_assets.get("assets",[]))
         and all(value is False for value in animatic.get("boundaries",{}).values())
     )

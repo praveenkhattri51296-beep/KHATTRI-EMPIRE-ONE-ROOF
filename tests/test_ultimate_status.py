@@ -37,6 +37,8 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertTrue(report["ch2"]["animatic_blueprint"]["scratch_dialogue_timing_valid"])
         self.assertEqual(report["ch2"]["animatic_blueprint"]["timing_pressure_shots"],0)
         self.assertEqual(report["ch2"]["animatic_blueprint"]["asset_requirements"],52)
+        self.assertTrue(report["ch2"]["animatic_blueprint"]["asset_production_board_valid"])
+        self.assertEqual(report["ch2"]["animatic_blueprint"]["asset_priority_counts"],{"P0":21,"P1":15,"P2":16})
         self.assertFalse(report["ch2"]["animatic_blueprint"]["animatic_exists"])
         self.assertEqual(report["ch2"]["reality_check_board"]["governance_readiness_score"],100)
         self.assertIsNone(report["ch2"]["reality_check_board"]["team_execution_score"])

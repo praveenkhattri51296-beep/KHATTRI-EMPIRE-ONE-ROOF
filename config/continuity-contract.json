@@ -44,6 +44,7 @@
     "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v1.json",
     "toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v1.json",
     "toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/asset-production-board-v1.json",
     "dashboard/animatic-review.html",
     "state/security-control-center.json",
     "state/legacy-agent-material-classification.json",

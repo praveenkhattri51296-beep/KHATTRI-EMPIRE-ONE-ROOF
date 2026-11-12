@@ -189,6 +189,8 @@ def main() -> int:
                 "scratch_dialogue_timing_valid":animatic_preflight.get("scratch_dialogue_timing_valid"),
                 "timing_pressure_shots":animatic_preflight.get("timing_pressure_shots"),
                 "asset_requirements":animatic_preflight.get("asset_requirements"),
+                "asset_production_board_valid":animatic_preflight.get("asset_production_board_valid"),
+                "asset_priority_counts":animatic_preflight.get("asset_priority_counts"),
                 "animatic_exists":animatic_preflight.get("animatic_exists"),
                 "truth":animatic_preflight.get("truth"),
             },

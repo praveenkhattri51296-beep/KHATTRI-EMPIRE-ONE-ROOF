@@ -16,6 +16,7 @@ BOARD = EPISODE / "scene-board.json"
 CUES = EPISODE / "dialogue-cues-v1.json"
 ASSETS = EPISODE / "animatic-asset-manifest-v1.json"
 TIMING = EPISODE / "dialogue-timing-v1.json"
+ASSET_BOARD = EPISODE / "asset-production-board-v1.json"
 REPORT = ROOT / "reports/animatic-preflight.json"
 
 
@@ -119,31 +120,31 @@ def main() -> int:
         failures.append("scratch dialogue timing is stale, pressured or invalid")
 
     unique_assets = sorted({asset for shot in shots for asset in shot.get("assets", [])})
-    manifest = {
-        "version": 1,
-        "episode": plan.get("episode"),
-        "source_plan": str(PLAN.relative_to(ROOT)),
-        "source_plan_sha256": digest(PLAN),
-        "asset_count": len(unique_assets),
-        "assets": [
-            {
-                "id": asset,
-                "kind": asset_kind(asset),
-                "production_state": "required_not_created",
-                "rights_state": "unverified",
-                "final_use_allowed": False,
-            }
-            for asset in unique_assets
-        ],
-        "rules": {
-            "original_creation_required": True,
-            "reference_images_are_not_final_assets": True,
-            "temporary_assets_must_be_watermarked": True,
-            "every_final_asset_requires_provenance": True,
-        },
-        "truth": "This is a production shopping list, not evidence that artwork exists or rights are cleared.",
-    }
-    ASSETS.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest = load(ASSETS)
+    manifest_safe = (
+        manifest.get("source_plan_sha256") == digest(PLAN)
+        and manifest.get("asset_count") == len(unique_assets) == 52
+        and {row.get("id") for row in manifest.get("assets", [])} == set(unique_assets)
+        and all(row.get("kind") == asset_kind(row.get("id", "")) and row.get("production_state") == "required_not_created" and row.get("rights_state") == "unverified" and row.get("final_use_allowed") is False for row in manifest.get("assets", []))
+        and all(manifest.get("rules", {}).values())
+    )
+    if not manifest_safe:
+        failures.append("animatic asset manifest is stale or overclaims readiness")
+
+    asset_board = load(ASSET_BOARD)
+    asset_board_safe = (
+        asset_board.get("status") == "production_board_not_artwork"
+        and asset_board.get("source_plan_sha256") == digest(PLAN)
+        and asset_board.get("source_manifest_sha256") == digest(ASSETS)
+        and asset_board.get("asset_count") == len(unique_assets) == 52
+        and {row.get("id") for row in asset_board.get("assets", [])} == set(unique_assets)
+        and sum(asset_board.get("priority_counts", {}).values()) == 52
+        and all(row.get("production_state") == "not_started" and row.get("rights_state") == "unverified" and row.get("final_use_allowed") is False for row in asset_board.get("assets", []))
+        and bool(asset_board.get("boundaries"))
+        and all(value is False for value in asset_board.get("boundaries", {}).values())
+    )
+    if not asset_board_safe:
+        failures.append("asset production board is stale or overclaims readiness")
 
     report = {
         "version": 1,
@@ -159,6 +160,9 @@ def main() -> int:
         "scratch_dialogue_timing_valid": timing_safe,
         "timing_pressure_shots": len(timing.get("pressure_shots", [])),
         "asset_requirements": len(unique_assets),
+        "asset_manifest_valid": manifest_safe,
+        "asset_production_board_valid": asset_board_safe,
+        "asset_priority_counts": asset_board.get("priority_counts", {}),
         "animatic_exists": False,
         "external_receipt_verified": False,
         "release_ready": False,

@@ -41,6 +41,11 @@
       "cue_count": 53,
       "pressure_shots": 0
     },
+    "asset_production_board": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/asset-production-board-v1.json",
+      "sha256": "5961123c841048bbfee7b40e71a7a3ab5b24d44a9c37385ea70d0f5de72ddc8b",
+      "asset_count": 52
+    },
     "receipt_contract": {
       "path": "toonbaazi/production/receipt-contract.json",
       "sha256": "b4f6e6f1e465ec08460603845ae117d990d5375a49150266e749dc1c830adde5"

@@ -1,0 +1,1087 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "status": "production_board_not_artwork",
+  "source_plan": "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v1.json",
+  "source_plan_sha256": "329c8a3c17b6d874e2bdf8d29b961c8525d446eadb113b9a656f8215af51d2c9",
+  "source_manifest": "toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v1.json",
+  "source_manifest_sha256": "9bf12a7a00080f776fa0635ada34311ad0779442aab2715fba8e683a8025c561",
+  "asset_count": 52,
+  "priority_counts": {
+    "P0": 21,
+    "P1": 15,
+    "P2": 16
+  },
+  "lane_counts": {
+    "character_and_performance": 19,
+    "effects_and_compositing": 3,
+    "environment_design": 12,
+    "props_graphics_and_ui": 18
+  },
+  "execution_order": [
+    "P0 identity, cold-open, reusable environment and repeated assets",
+    "P1 escalation and midpoint assets",
+    "P2 relationship-cost, payoff and final-thread assets",
+    "independent design-distance review",
+    "provenance and rights evidence before final use"
+  ],
+  "assets": [
+    {
+      "id": "BG_CAFE_WIDE",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 0,
+      "use_count": 1,
+      "shots": [
+        "S01-A"
+      ],
+      "scenes": [
+        "S01"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_CAFE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 0,
+      "use_count": 2,
+      "shots": [
+        "S01-A",
+        "S04-B"
+      ],
+      "scenes": [
+        "S01",
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_PUBLIC_BOARD",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 0,
+      "use_count": 8,
+      "shots": [
+        "S01-A",
+        "S01-C",
+        "S04-B",
+        "S08-B",
+        "S08-C",
+        "S09-A",
+        "S09-B",
+        "S09-C"
+      ],
+      "scenes": [
+        "S01",
+        "S04",
+        "S08",
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_TABLE",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 9,
+      "use_count": 2,
+      "shots": [
+        "S01-B",
+        "S10-C"
+      ],
+      "scenes": [
+        "S01",
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_KHATTRI_CAFE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 9,
+      "use_count": 3,
+      "shots": [
+        "S01-B",
+        "S03-B",
+        "S08-C"
+      ],
+      "scenes": [
+        "S01",
+        "S03",
+        "S08"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_ROCKY_CAFE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 9,
+      "use_count": 2,
+      "shots": [
+        "S01-B",
+        "S08-B"
+      ],
+      "scenes": [
+        "S01",
+        "S08"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_ROUTER",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 9,
+      "use_count": 2,
+      "shots": [
+        "S01-B",
+        "S10-A"
+      ],
+      "scenes": [
+        "S01",
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_BLACKOUT",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 19,
+      "use_count": 1,
+      "shots": [
+        "S01-C"
+      ],
+      "scenes": [
+        "S01"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "TITLE_EP01",
+      "kind": "title_card",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 19,
+      "use_count": 1,
+      "shots": [
+        "S01-C"
+      ],
+      "scenes": [
+        "S01"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_COLLEGE_LANE",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 28,
+      "use_count": 1,
+      "shots": [
+        "S02-A"
+      ],
+      "scenes": [
+        "S02"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_WALK",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 28,
+      "use_count": 1,
+      "shots": [
+        "S02-A"
+      ],
+      "scenes": [
+        "S02"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_GOLU_CLOSE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 44,
+      "use_count": 5,
+      "shots": [
+        "S02-B",
+        "S06-B",
+        "S07-B",
+        "S08-C",
+        "S09-B"
+      ],
+      "scenes": [
+        "S02",
+        "S06",
+        "S07",
+        "S08",
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "FX_SIGNAL_REFLECTION",
+      "kind": "effect",
+      "lane": "effects_and_compositing",
+      "priority": "P0",
+      "first_needed_second": 44,
+      "use_count": 1,
+      "shots": [
+        "S02-B"
+      ],
+      "scenes": [
+        "S02"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_GOLU_PHONE",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 44,
+      "use_count": 9,
+      "shots": [
+        "S02-B",
+        "S02-C",
+        "S03-A",
+        "S03-B",
+        "S03-C",
+        "S06-A",
+        "S07-A",
+        "S07-C",
+        "S08-A"
+      ],
+      "scenes": [
+        "S02",
+        "S03",
+        "S06",
+        "S07",
+        "S08"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_ENTRANCE",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 61,
+      "use_count": 1,
+      "shots": [
+        "S02-C"
+      ],
+      "scenes": [
+        "S02"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_RUN",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P0",
+      "first_needed_second": 61,
+      "use_count": 1,
+      "shots": [
+        "S02-C"
+      ],
+      "scenes": [
+        "S02"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_TABLE7",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P0",
+      "first_needed_second": 78,
+      "use_count": 1,
+      "shots": [
+        "S03-A"
+      ],
+      "scenes": [
+        "S03"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_QR_CARD",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 78,
+      "use_count": 2,
+      "shots": [
+        "S03-A",
+        "S04-C"
+      ],
+      "scenes": [
+        "S03",
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_EMPTY_CUP",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 97,
+      "use_count": 2,
+      "shots": [
+        "S03-B",
+        "S10-C"
+      ],
+      "scenes": [
+        "S03",
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "FX_HEARTS_ORIGINAL",
+      "kind": "effect",
+      "lane": "effects_and_compositing",
+      "priority": "P0",
+      "first_needed_second": 116,
+      "use_count": 1,
+      "shots": [
+        "S03-C"
+      ],
+      "scenes": [
+        "S03"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_ROCKY_PHONE",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P0",
+      "first_needed_second": 116,
+      "use_count": 1,
+      "shots": [
+        "S03-C"
+      ],
+      "scenes": [
+        "S03"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_CROWD",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P1",
+      "first_needed_second": 135,
+      "use_count": 1,
+      "shots": [
+        "S04-A"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_PHONE_NETWORK_UI",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 135,
+      "use_count": 1,
+      "shots": [
+        "S04-A"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_ROCKY_KEY",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 135,
+      "use_count": 1,
+      "shots": [
+        "S04-A"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CROWD_STUDENTS_A",
+      "kind": "crowd_design",
+      "lane": "character_and_performance",
+      "priority": "P1",
+      "first_needed_second": 155,
+      "use_count": 2,
+      "shots": [
+        "S04-B",
+        "S04-C"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_KHATTRI_CLOSE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P1",
+      "first_needed_second": 175,
+      "use_count": 1,
+      "shots": [
+        "S04-C"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_NAPKIN",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 175,
+      "use_count": 1,
+      "shots": [
+        "S04-C"
+      ],
+      "scenes": [
+        "S04"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_COLLEGE_CORRIDOR",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P1",
+      "first_needed_second": 195,
+      "use_count": 2,
+      "shots": [
+        "S05-A",
+        "S05-B"
+      ],
+      "scenes": [
+        "S05"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "IMAGE_CAFE_BILL_DISPUTE",
+      "kind": "story_insert",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 195,
+      "use_count": 1,
+      "shots": [
+        "S05-A"
+      ],
+      "scenes": [
+        "S05"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_NOTICE_DISPLAY",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 195,
+      "use_count": 1,
+      "shots": [
+        "S05-A"
+      ],
+      "scenes": [
+        "S05"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_CORRIDOR",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P1",
+      "first_needed_second": 215,
+      "use_count": 2,
+      "shots": [
+        "S05-B",
+        "S06-C"
+      ],
+      "scenes": [
+        "S05",
+        "S06"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_GOLU_HANDS",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P1",
+      "first_needed_second": 235,
+      "use_count": 1,
+      "shots": [
+        "S05-C"
+      ],
+      "scenes": [
+        "S05"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_ADMIN_PRINTER",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 235,
+      "use_count": 1,
+      "shots": [
+        "S05-C"
+      ],
+      "scenes": [
+        "S05"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_QUESTION4_PRINT",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 235,
+      "use_count": 2,
+      "shots": [
+        "S05-C",
+        "S06-B"
+      ],
+      "scenes": [
+        "S05",
+        "S06"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_LAB_CORRIDOR",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P1",
+      "first_needed_second": 255,
+      "use_count": 2,
+      "shots": [
+        "S06-A",
+        "S06-C"
+      ],
+      "scenes": [
+        "S06"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_KHATTRI_PHONE",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P1",
+      "first_needed_second": 255,
+      "use_count": 2,
+      "shots": [
+        "S06-A",
+        "S10-A"
+      ],
+      "scenes": [
+        "S06",
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_STAIRWELL_DARK",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P2",
+      "first_needed_second": 315,
+      "use_count": 1,
+      "shots": [
+        "S07-A"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "FX_PHONE_TORCH",
+      "kind": "effect",
+      "lane": "effects_and_compositing",
+      "priority": "P2",
+      "first_needed_second": 315,
+      "use_count": 2,
+      "shots": [
+        "S07-A",
+        "S07-B"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_KHATTRI_PROFILE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 332,
+      "use_count": 1,
+      "shots": [
+        "S07-B"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_ROCKY_HANDS",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 332,
+      "use_count": 1,
+      "shots": [
+        "S07-B"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_STAIRWELL_FLICKER",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P2",
+      "first_needed_second": 349,
+      "use_count": 1,
+      "shots": [
+        "S07-C"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_HUDDLE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 349,
+      "use_count": 1,
+      "shots": [
+        "S07-C"
+      ],
+      "scenes": [
+        "S07"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "BG_CAFE_PACKED",
+      "kind": "background",
+      "lane": "environment_design",
+      "priority": "P2",
+      "first_needed_second": 365,
+      "use_count": 2,
+      "shots": [
+        "S08-A",
+        "S09-A"
+      ],
+      "scenes": [
+        "S08",
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CROWD_STUDENTS_B",
+      "kind": "crowd_design",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 365,
+      "use_count": 2,
+      "shots": [
+        "S08-A",
+        "S08-B"
+      ],
+      "scenes": [
+        "S08"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_GOLU_TABLE",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 415,
+      "use_count": 1,
+      "shots": [
+        "S09-A"
+      ],
+      "scenes": [
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CROWD_STUDENTS_REACTION",
+      "kind": "crowd_design",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 435,
+      "use_count": 2,
+      "shots": [
+        "S09-B",
+        "S09-C"
+      ],
+      "scenes": [
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_TRIO_PAYOFF",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 449,
+      "use_count": 1,
+      "shots": [
+        "S09-C"
+      ],
+      "scenes": [
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_UNTOUCHED_CHAI",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P2",
+      "first_needed_second": 449,
+      "use_count": 1,
+      "shots": [
+        "S09-C"
+      ],
+      "scenes": [
+        "S09"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_STAFF_HAND",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 471,
+      "use_count": 1,
+      "shots": [
+        "S10-B"
+      ],
+      "scenes": [
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_TEST01_RECEIPT",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P2",
+      "first_needed_second": 471,
+      "use_count": 1,
+      "shots": [
+        "S10-B"
+      ],
+      "scenes": [
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "PROP_UNDERCOUNTER_PRINTER",
+      "kind": "prop_or_interface",
+      "lane": "props_graphics_and_ui",
+      "priority": "P2",
+      "first_needed_second": 471,
+      "use_count": 1,
+      "shots": [
+        "S10-B"
+      ],
+      "scenes": [
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    },
+    {
+      "id": "CHAR_GOLU_KHATTRI_END",
+      "kind": "character_pose_or_performance",
+      "lane": "character_and_performance",
+      "priority": "P2",
+      "first_needed_second": 476,
+      "use_count": 1,
+      "shots": [
+        "S10-C"
+      ],
+      "scenes": [
+        "S10"
+      ],
+      "production_state": "not_started",
+      "design_review_state": "pending",
+      "provenance_state": "pending",
+      "rights_state": "unverified",
+      "final_use_allowed": false
+    }
+  ],
+  "boundaries": {
+    "claims_any_artwork_created": false,
+    "claims_design_approved": false,
+    "claims_provenance_verified": false,
+    "claims_rights_cleared": false,
+    "authorizes_reference_copying": false,
+    "authorizes_external_publish": false
+  },
+  "truth": "Priority is derived from first screen need and reuse. It does not prove artwork, originality distance, provenance, rights or approval."
+}

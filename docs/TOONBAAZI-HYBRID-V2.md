@@ -18,7 +18,6 @@ Add `--import-verified` only to copy files whose SHA-256 exactly matches. Existi
 - A plan, proposal, Drive draft, rendered file, and publish-ready episode are different states.
 - Publish readiness requires owner approval, rights evidence, animated/lip-synced render QC, story QC, and release gates.
 - Shorts are derived only after a finished main episode.
-- The paused legacy dark-psychology bank never counts as Toonbaazi inventory.
 
 ## Canon and recovery
 

@@ -26,15 +26,6 @@
       "bank": "toonbaazi/episodes.json",
       "output": "toonbaazi/output",
       "primary": true
-    },
-    {
-      "id": "legacy-dark-psychology",
-      "platform": "youtube",
-      "bank": "channel1-dark-v3/scripts-bank.json",
-      "primary": false,
-      "paused": true,
-      "recovery_config": "config/dark-psychology.json",
-      "pause_reason": "No local renders, exact channel proof, analytics, rights approvals or cleared queue inventory."
     }
   ]
 }

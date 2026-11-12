@@ -2,8 +2,6 @@ import json
 import os
 import tempfile
 import unittest
-import subprocess
-import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -16,13 +14,19 @@ class OperationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        for d in ("config", "policy", "autopilot", "channel1-dark-v3", "state", "reports"):
+        for d in ("config", "policy", "autopilot", "toonbaazi", "state", "reports"):
             (self.root / d).mkdir(parents=True, exist_ok=True)
-        atomic_json(self.root / "config/channel-dna.json", {"episode_shape": ["hook"], "characters": {"A": {}}})
-        atomic_json(self.root / "channel1-dark-v3/scripts-bank.json", {"jobs": [{"slug": "one", "title": "One", "points": [1]}]})
-        atomic_json(self.root / "state/publish-queue.json", {"items": []})
+        atomic_json(self.root / "config/control-plane.json", {
+            "channels": [{"id": "toonbaazi", "bank": "toonbaazi/episodes.json", "primary": True}]
+        })
+        atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": [{
+            "slug": "one", "title": "One", "kind": "long", "runtime_target_sec": 480,
+            "canon": "proposal", "approval": "not-approved", "story_beats": ["hook"]
+        }]})
+        atomic_json(self.root / "state/publish-queue.json", {"version": 2, "scope": "toonbaazi", "items": []})
 
-    def tearDown(self): self.temp.cleanup()
+    def tearDown(self):
+        self.temp.cleanup()
 
     def test_rights_default_never_auto_approves(self):
         result = build_rights_manifest(self.root)
@@ -30,17 +34,20 @@ class OperationTests(unittest.TestCase):
         manifest = json.loads((self.root / "state/rights-manifest.json").read_text())
         self.assertFalse(manifest["items"]["one"]["approved"])
 
-    def test_content_factory_is_idempotent(self):
+    def test_content_factory_preserves_proposals_without_inventing_canon(self):
         first = create_drafts(self.root, 3)
         second = create_drafts(self.root, 3)
-        self.assertEqual(first["created"], 3)
-        self.assertEqual(second["created"], 3)
-        topics = [x["topic"] for x in json.loads((self.root / "state/content-drafts.json").read_text())["drafts"]]
-        self.assertEqual(len(topics), len(set(topics)))
+        self.assertEqual(first["created"], 0)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(first["total"], 1)
+        drafts = json.loads((self.root / "state/toonbaazi-development.json").read_text())["drafts"]
+        self.assertEqual(drafts[0]["approval"], "not-approved")
 
-    def test_stale_queue_moves_to_future(self):
+    def test_stale_toonbaazi_queue_moves_to_future(self):
         past = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
-        atomic_json(self.root / "state/publish-queue.json", {"items": [{"slug": "one", "kind": "long", "state": "queued", "slot": past}]})
+        atomic_json(self.root / "state/publish-queue.json", {"version": 2, "scope": "toonbaazi", "items": [
+            {"slug": "one", "kind": "long", "state": "queued", "slot": past}
+        ]})
         self.assertEqual(repair_overdue_queue(self.root)["rescheduled"], 1)
         item = json.loads((self.root / "state/publish-queue.json").read_text())["items"][0]
         self.assertGreater(datetime.fromisoformat(item["slot"]).timestamp(), datetime.now().timestamp())
@@ -53,15 +60,6 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(all(len(x["sha256"]) == 64 for x in files))
 
 
-class RendererTests(unittest.TestCase):
-    def test_renderer_dry_run_needs_no_network_or_media_tools(self):
-        root = Path(__file__).resolve().parents[1]
-        slug = json.loads((root / "channel1-dark-v3/scripts-bank.json").read_text())["jobs"][0]["slug"]
-        result = subprocess.run([sys.executable, "dark7.py", slug, "--dry-run"], cwd=root, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)["slug"], slug)
-
-
 class ReleaseGateTests(unittest.TestCase):
     def test_release_gate_fails_without_explicit_locks(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -72,4 +70,5 @@ class ReleaseGateTests(unittest.TestCase):
                 self.assertEqual(release_gate([]), 2)
 
 
-if __name__ == "__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()

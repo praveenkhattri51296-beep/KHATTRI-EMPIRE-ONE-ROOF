@@ -10,7 +10,6 @@ from typing import Any, Callable
 from .toonbaazi import audit as toonbaazi_audit
 from .creative_engine import generate_battle, validate_battle
 from .backtest import backtest
-from .dark_channel import audit as dark_channel_audit
 
 @dataclass
 class AgentResult:
@@ -27,7 +26,7 @@ def _json(path: Path, default: Any) -> Any:
 
 
 def integrity_agent(root: Path, _: dict[str, Any]) -> AgentResult:
-    required = ["main.py", "scripts/auto_publish.py", "toonbaazi/episodes.json",
+    required = ["main.py", "toonbaazi/episodes.json",
                 "toonbaazi/hybrid-v2.json", "toonbaazi/dna/drive-source-manifest.json",
                 ".github/workflows/control-plane.yml"]
     missing = [p for p in required if not (root / p).exists()]
@@ -81,11 +80,6 @@ def creative_room_agent(root: Path, _: dict[str, Any]) -> AgentResult:
 def audience_calibration_agent(root: Path, _: dict[str, Any]) -> AgentResult:
     detail = backtest(root)
     return AgentResult("audience_calibration", "ok" if detail["status"] == "calibrated" else "waiting-data", detail)
-
-
-def dark_channel_recovery_agent(root: Path, _: dict[str, Any]) -> AgentResult:
-    detail = dark_channel_audit(root)
-    return AgentResult("dark_channel_recovery", "ok" if detail["safe_to_activate"] else "blocked", detail)
 
 
 def queue_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -165,6 +159,6 @@ def policy_agent(root: Path, config: dict[str, Any]) -> AgentResult:
                         "destructive_actions": autonomy["destructive_actions"]})
 
 AGENTS: tuple[Callable[[Path, dict[str, Any]], AgentResult], ...] = (
-    integrity_agent, toonbaazi_agent, creative_room_agent, audience_calibration_agent, dark_channel_recovery_agent, content_agent, queue_agent, credentials_agent, media_agent,
+    integrity_agent, toonbaazi_agent, creative_room_agent, audience_calibration_agent, content_agent, queue_agent, credentials_agent, media_agent,
     integrations_agent, rights_agent, monetization_agent, policy_agent,
 )

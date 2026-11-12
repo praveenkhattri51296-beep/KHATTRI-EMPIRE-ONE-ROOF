@@ -1,4 +1,4 @@
-# Owner Guardian V2
+# Owner Guardian V3
 
 Owner Guardian is conservative, current-user Windows automation for security visibility and safe maintenance. It is not a replacement for Windows security, a managed IT service, or an impossible guarantee that failures can never occur.
 
@@ -11,6 +11,8 @@ At logon and every six hours it:
 - checks all Windows Firewall profiles, SmartScreen, UAC, recent Windows updates, and system-disk free space;
 - checks freshness of the encrypted vault at `D:\My Drive\PERSONAL_ENCRYPTED_VAULT` without opening it or requiring its passphrase;
 - reports the V9 YouTube verifier and Vault V2 scheduled-task states;
+- creates a weekly read-only top-level inventory of C:, D:, E:, F: and G: when present, flags protected-name groups, never reads file contents, never guesses drive roles, and never moves or deletes inventory items;
+- keeps detailed top-level names only in the owner-SID local report; the private cloud status contains aggregate counts only;
 - removes only Guardian history older than 30 days and stale Control Center staging older than three days;
 - writes token-free local JSON/text status and, when `D:\My Drive` exists, a minimal status copy under `OWNER_SECURITY_STATUS` for private owner review.
 

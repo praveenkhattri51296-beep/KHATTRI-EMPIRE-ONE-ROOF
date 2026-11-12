@@ -5,11 +5,12 @@
 - Human-readable source, tests, policy, manifests and approved media required by the active systems.
 - Latest generated deliverables only:
   - `UnfortunatelyHuman-ReadOnly-Verifier-v9.zip`
-  - `Owner-Secure-Control-Center-v1.7.zip`
-  - `Owner-Guardian-v2.zip`
+  - `Owner-Secure-Control-Center-v1.8.zip`
+  - `Owner-Guardian-v3.zip`
   - `Owner-Secure-Vault-v2.zip`
   - approved Unfortunately Human branding pack
-- Toonbaazi source/canon/development assets until a complete replacement is independently verified.
+- Toonbaazi source/canon/development assets until a complete rights-cleared render and replacement are independently verified.
+- Unfortunately Human approved branding plus read-only Verifier V9 only; old render banks, publishers, queues and recovery agents are retired.
 - Money, trading, finance, personal data, vault snapshots, keys and passphrases are outside automated repository cleanup scope.
 
 ## Remove from active tree

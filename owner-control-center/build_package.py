@@ -4,16 +4,16 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = ROOT / "owner-control-center"
-OUT = HERE / "Owner-Secure-Control-Center-v1.7.zip"
+OUT = HERE / "Owner-Secure-Control-Center-v1.8.zip"
 FILES = [
     HERE / "START-HERE.cmd",
     HERE / "control-center.ps1",
     HERE / "README.md",
     ROOT / "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
     ROOT / "personal-vault/Owner-Secure-Vault-v2.zip",
-    ROOT / "owner-guardian/Owner-Guardian-v2.zip",
+    ROOT / "owner-guardian/Owner-Guardian-v3.zip",
 ]
-PREFIX = "Owner-Secure-Control-Center-v1.7"
+PREFIX = "Owner-Secure-Control-Center-v1.8"
 
 def main():
     missing = [str(p) for p in FILES if not p.is_file()]

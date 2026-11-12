@@ -104,6 +104,48 @@ class DashboardSafetyTests(unittest.TestCase):
         self.assertIn("REFRESH READ-ONLY STATUS",html)
         self.assertIn("No remote control, OAuth, install or security bypass",html)
 
+    def test_owner_inbox_interrupts_only_for_actionable_final_decisions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for directory in ("config","reports","state","toonbaazi/production/episodes/tb-s01e01"):
+                (root/directory).mkdir(parents=True,exist_ok=True)
+            (root/"config/owner-operator-charter.json").write_text(json.dumps({
+                "version":1,
+                "boundaries":{"publish":False,"oauth":False,"money":False,"deletion":False,"bypass":False},
+                "approval_inbox_policy":{
+                    "show_only_decisions_requiring_owner_authority":True,
+                    "do_not_interrupt_owner_for_delegated_work":True,
+                    "blocked_items_are_not_actionable":True,
+                },
+            }))
+            checks={
+                "voice_consent_and_table_read":"waiting-evidence","animatic_retention":"waiting-evidence",
+                "asset_rights":"waiting-evidence","render_technical_qc":"waiting-evidence","owner_story_approval":"not-approved",
+            }
+            (root/"toonbaazi/production/episodes/tb-s01e01/review-status.json").write_text(json.dumps({"checks":checks}))
+            (root/"reports/production-gate.json").write_text(json.dumps({"release_ready":False}))
+            (root/"state/laptop-installation-status.json").write_text(json.dumps({"overall":"BLOCKED_BY_WINDOWS_POLICY"}))
+            inbox=Dashboard(root).owner_approval_inbox()
+            self.assertEqual(inbox["action_now_count"],0)
+            self.assertEqual({row["state"] for row in inbox["waiting"]},{"WAITING_PREREQUISITES","BLOCKED_BY_WINDOWS_POLICY","WAITING_RELEASE_GATE"})
+            self.assertFalse(inbox["money_or_trading_action"])
+            checks.update({
+                "voice_consent_and_table_read":"pass","animatic_retention":"pass",
+                "asset_rights":"pass","render_technical_qc":"pass",
+            })
+            (root/"toonbaazi/production/episodes/tb-s01e01/review-status.json").write_text(json.dumps({"checks":checks}))
+            inbox=Dashboard(root).owner_approval_inbox()
+            self.assertEqual(inbox["action_now_count"],1)
+            self.assertEqual(inbox["action_now"][0]["id"],"ep01_final_story_approval")
+            (root/"config/owner-operator-charter.json").write_text(json.dumps({"version":1,"boundaries":{"publish":True}}))
+            inbox=Dashboard(root).owner_approval_inbox()
+            self.assertFalse(inbox["contract_valid"])
+            self.assertEqual(inbox["action_now_count"],0)
+            self.assertEqual(inbox["waiting"][0]["state"],"BLOCKED_INVALID_CONTRACT")
+        html=(Path(__file__).resolve().parents[1]/"dashboard/index.html").read_text()
+        self.assertIn("Owner approval inbox",html)
+        self.assertIn("Waiting is not an approval request",html)
+
 
 class CLITests(unittest.TestCase):
     def test_legacy_preflight_stays_compatible(self):

@@ -86,6 +86,24 @@ def main() -> int:
     if not policy_safe:
         failures.append("retention policy weakened")
 
+    continuity = load("config/continuity-contract.json")
+    continuity_boundaries=continuity.get("boundaries",{})
+    continuity_files=continuity.get("authoritative_files",[])
+    continuity_safe=(
+        continuity.get("version") == 1
+        and bool(continuity.get("continuation_prompt"))
+        and all((ROOT/path).is_file() for path in continuity_files)
+        and all(continuity_boundaries.get(key) is False for key in (
+            "contains_secrets","contains_personal_filenames","authorizes_cloud_or_laptop_mutation",
+            "authorizes_money_or_trading_action","authorizes_permanent_deletion",
+            "claims_complete_laptop_evidence","claims_toonbaazi_release_ready",
+        ))
+        and set(continuity.get("current_packages",{}).values()).issubset({p.name for p in ROOT.rglob("*.zip")})
+    )
+    evidence["continuity_contract_safe"] = continuity_safe
+    if not continuity_safe:
+        failures.append("durable continuity contract is missing, stale or unsafe")
+
     control = load("config/control-plane.json")
     channel_ids = [item.get("id") for item in control.get("channels", [])]
     evidence["active_channels"] = channel_ids

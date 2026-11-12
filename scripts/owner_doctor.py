@@ -69,7 +69,9 @@ def main() -> int:
 
     workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
     dependabot=(ROOT/".github/dependabot.yml").read_text(encoding="utf-8")
+    continuity=load(ROOT/"config/continuity-contract.json")
     checks={
+        "continuity_contract_safe":continuity.get("version") == 1 and all(value is False for value in continuity.get("boundaries",{}).values()),
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
         "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
         "owner_status_scheduled":"python scripts/owner_status.py" in workflow,

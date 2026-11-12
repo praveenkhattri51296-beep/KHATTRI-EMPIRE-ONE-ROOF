@@ -20,6 +20,7 @@
 - Added a read-only automatic hygiene gate to every pull request and six-hour scheduled audit; it rejects retired paths, unknown packages, hash drift, policy weakening and premature Toonbaazi source retirement, then preserves its JSON evidence as a CI artifact.
 - Added `scripts/owner_status.py` as one privacy-minimal central report for repository hygiene, Toonbaazi readiness, optional Guardian V4 aggregate evidence, cloud boundaries and finance/trading non-authorization. It fails closed on unsafe laptop-report privacy, stale/future timestamps and replayed/non-advancing Guardian evidence, and never performs mutations or money movement.
 - Added `scripts/owner_doctor.py` to every six-hour audit. It checks schedule/update-monitor drift, regenerates status reports, validates optional privacy-minimal restore receipts and emits safe recommendations; healing is deliberately report-only with no self-modification, auto-merge, deletion or device/cloud mutation.
+- Added `config/continuity-contract.json` and `docs/CONTINUE-HERE.md` as the secret-free durable new-session handoff. The hygiene gate and auto-doctor reject missing, stale or mutation-authorizing continuity state; repository evidence, not hidden conversational memory, remains authoritative.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
 ## Toonbaazi truth

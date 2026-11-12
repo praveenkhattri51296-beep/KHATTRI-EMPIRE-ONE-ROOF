@@ -180,6 +180,14 @@ def main() -> int:
             },
             "originals_protected": status.get("toonbaazi", {}).get("source_retirement_authorized") is False,
         },
+        "recovery": {
+            "scoped_restore_verified":restore_ready,
+            "scope":doctor.get("restore_receipt",{}).get("scope"),
+            "source_provider":doctor.get("restore_receipt",{}).get("source_provider"),
+            "archive_test_passed":doctor.get("restore_receipt",{}).get("archive_test_passed") is True,
+            "full_disaster_recovery_proven":False,
+            "truth":"One real scoped Toonbaazi backup restore is verified; this is not proof of a complete disaster recovery.",
+        },
         "backend": {
             "workflows": workflows,
             "scheduled_audit": "every six hours",

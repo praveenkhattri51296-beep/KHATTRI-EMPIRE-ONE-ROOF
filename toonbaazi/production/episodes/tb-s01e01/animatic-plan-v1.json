@@ -15,45 +15,598 @@
     "watermark": "ANIMATIC - NOT FINAL - NOT FOR RELEASE"
   },
   "shots": [
-    {"id":"S01-A","scene":"S01","start":0,"end":9,"framing":"wide locked cafe tableau","action":"Menu prices vanish; countdown replaces them; trio register three different kinds of panic.","screen_text":["00:27","GOLU KA CONFESSION LIVE HONE WALA HAI"],"cues":["S01-001"],"assets":["BG_CAFE_WIDE","PROP_PUBLIC_BOARD","CHAR_TRIO_CAFE"]},
-    {"id":"S01-B","scene":"S01","start":9,"end":19,"framing":"Khattri medium to Rocky floor-level insert","action":"Khattri answers without looking up; Rocky studies the router under the table.","screen_text":["00:19"],"cues":["S01-002","S01-003"],"assets":["BG_CAFE_TABLE","PROP_ROUTER","CHAR_KHATTRI_CAFE","CHAR_ROCKY_CAFE"]},
-    {"id":"S01-C","scene":"S01","start":19,"end":28,"framing":"blackout silhouettes to board close-up","action":"Plug pull kills the room, emergency light rises, board remains alive; title cuts on Rocky's defeated plug-in.","screen_text":["Nice try, Rocky.","PYAAR, WI-FI AUR DHOKHA"],"cues":[],"assets":["BG_CAFE_BLACKOUT","PROP_PUBLIC_BOARD","TITLE_EP01"]},
-
-    {"id":"S02-A","scene":"S02","start":28,"end":44,"framing":"moving three-shot on college lane","action":"Golu hunts signal, Rocky checks reflection, Khattri cleans glasses; loneliness lands inside ordinary motion.","screen_text":[],"cues":["S02-001"],"assets":["BG_COLLEGE_LANE","CHAR_TRIO_WALK"]},
-    {"id":"S02-B","scene":"S02","start":44,"end":61,"framing":"phone insert to Golu reaction close-up","action":"Network name appears; ambient traffic falls away; router bars reflect in Golu's eyes.","screen_text":["GOLU_CONNECT_HERE"],"cues":["S02-002","S02-003"],"assets":["PROP_GOLU_PHONE","FX_SIGNAL_REFLECTION","CHAR_GOLU_CLOSE"]},
-    {"id":"S02-C","scene":"S02","start":61,"end":78,"framing":"trio medium with cafe depth","action":"Second prompt appears; Rocky declares security; Khattri punctures the logic as Golu runs.","screen_text":["TABLE_7. COME ALONE."],"cues":["S02-004","S02-005"],"assets":["BG_CAFE_ENTRANCE","PROP_GOLU_PHONE","CHAR_TRIO_RUN"]},
-
-    {"id":"S03-A","scene":"S03","start":78,"end":97,"framing":"Table 7 overhead into QR insert","action":"Empty table and QR card establish the trap; first question opens.","screen_text":["FREE WI-FI","FIND YOUR PERFECT MATCH","QUESTION 1"],"cues":["S03-001","S03-002"],"assets":["BG_CAFE_TABLE7","PROP_QR_CARD","PROP_GOLU_PHONE"]},
-    {"id":"S03-B","scene":"S03","start":97,"end":116,"framing":"precise cup insert and Khattri eyeline","action":"Second question turns Khattri's controlled cup placement into an answer; he notices the risk.","screen_text":["QUESTION 2"],"cues":["S03-003","S03-004","S03-005"],"assets":["PROP_EMPTY_CUP","PROP_GOLU_PHONE","CHAR_KHATTRI_CAFE"]},
-    {"id":"S03-C","scene":"S03","start":116,"end":135,"framing":"Rocky shoulder insert to group reaction","action":"Hearts burst, Rocky posts before proof, and public reveal promise replaces romance.","screen_text":["Trust unlocks love","Public love deserves a public reveal. 7 PM."],"cues":["S03-006","S03-007"],"assets":["PROP_ROCKY_PHONE","PROP_GOLU_PHONE","FX_HEARTS_ORIGINAL"]},
-
-    {"id":"S04-A","scene":"S04","start":135,"end":155,"framing":"cafe crowd build montage","action":"Selfies gather around Table 7; personalised networks reveal the trap's reach; Rocky hides a key.","screen_text":["ROCKY_IS_NOT_A_BIKER","KHATTRI_ALREADY_KNEW","GOLU_TELL_THE_TRUTH"],"cues":["S04-001","S04-002","S04-003"],"assets":["BG_CAFE_CROWD","PROP_ROCKY_KEY","PROP_PHONE_NETWORK_UI"]},
-    {"id":"S04-B","scene":"S04","start":155,"end":175,"framing":"board and trio alternating mediums","action":"Anonymous poll appears; Golu enjoys visibility while the votes accelerate.","screen_text":["WHO IS LYING?","GOLU / ROCKY / KHATTRI"],"cues":["S04-004"],"assets":["PROP_PUBLIC_BOARD","CHAR_TRIO_CAFE","CROWD_STUDENTS_A"]},
-    {"id":"S04-C","scene":"S04","start":175,"end":195,"framing":"Khattri observation inserts to hardened-eyes close-up","action":"QR, network and board connect; napkin covers the QR; instant jealousy message turns the crowd.","screen_text":["Khattri is jealous."],"cues":["S04-005","S04-006"],"assets":["PROP_QR_CARD","PROP_NAPKIN","CHAR_KHATTRI_CLOSE","CROWD_STUDENTS_A"]},
-
-    {"id":"S05-A","scene":"S05","start":195,"end":215,"framing":"corridor pursuit wide to notice-board insert","action":"Messages follow the trio outside; still image implicates Khattri.","screen_text":["Khattri planned Table 7."],"cues":["S05-001","S05-002"],"assets":["BG_COLLEGE_CORRIDOR","PROP_NOTICE_DISPLAY","IMAGE_CAFE_BILL_DISPUTE"]},
-    {"id":"S05-B","scene":"S05","start":215,"end":235,"framing":"stopped three-shot with distance between friends","action":"Khattri explains the image; bill callback exposes Rocky's deflection.","screen_text":[],"cues":["S05-003","S05-004"],"assets":["BG_COLLEGE_CORRIDOR","CHAR_TRIO_CORRIDOR"]},
-    {"id":"S05-C","scene":"S05","start":235,"end":255,"framing":"printer insert to Golu hand close-up","action":"Paper wakes by itself; Khattri asks the hidden question; Golu folds evidence too fast.","screen_text":["ASK GOLU WHY HE ANSWERED QUESTION FOUR."],"cues":["S05-005","S05-006"],"assets":["PROP_ADMIN_PRINTER","PROP_QUESTION4_PRINT","CHAR_GOLU_HANDS"]},
-
-    {"id":"S06-A","scene":"S06","start":255,"end":275,"framing":"phone and airplane-mode inserts with corridor master","action":"Khattri proves messages are queued, separating admirer uncertainty from trap certainty.","screen_text":["AIRPLANE MODE","scheduled notification"],"cues":["S06-001","S06-002","S06-003"],"assets":["BG_LAB_CORRIDOR","PROP_KHATTRI_PHONE","PROP_GOLU_PHONE"]},
-    {"id":"S06-B","scene":"S06","start":275,"end":295,"framing":"question paper to Golu held close-up","action":"Question four and YES are revealed; Golu admits the attention felt real.","screen_text":["If it is fake, do you still want everyone to believe it is real?","YES"],"cues":["S06-004"],"assets":["PROP_QUESTION4_PRINT","CHAR_GOLU_CLOSE"]},
-    {"id":"S06-C","scene":"S06","start":295,"end":315,"framing":"Rocky/Golu reverse then restrained Khattri three-shot","action":"Betrayal becomes specific; Khattri names the difference between asking and auctioning trust.","screen_text":[],"cues":["S06-005","S06-006","S06-007"],"assets":["BG_LAB_CORRIDOR","CHAR_TRIO_CORRIDOR"]},
-
-    {"id":"S07-A","scene":"S07","start":315,"end":332,"framing":"phone-torch stairwell handheld restraint","action":"Rocky takes the phone; deletion impulse collides with irreversible exposure.","screen_text":[],"cues":["S07-001","S07-002"],"assets":["BG_STAIRWELL_DARK","PROP_GOLU_PHONE","FX_PHONE_TORCH"]},
-    {"id":"S07-B","scene":"S07","start":332,"end":349,"framing":"Khattri profile and hand-return insert","action":"Khattri stops Rocky, returns agency, then delivers the relationship boundary without glamour framing.","screen_text":[],"cues":["S07-003","S07-004"],"assets":["CHAR_KHATTRI_PROFILE","CHAR_ROCKY_HANDS","CHAR_GOLU_CLOSE","FX_PHONE_TORCH"]},
-    {"id":"S07-C","scene":"S07","start":349,"end":365,"framing":"flicker-wide closing into phone insert","action":"Generator returns ugly light; final-round threat lands; trio huddles by instinct.","screen_text":["FINAL ROUND","KHATTRI'S BIGGEST SECRET - 7 PM"],"cues":["S07-005"],"assets":["BG_STAIRWELL_FLICKER","PROP_GOLU_PHONE","CHAR_TRIO_HUDDLE"]},
-
-    {"id":"S08-A","scene":"S08","start":365,"end":382,"framing":"packed-cafe master to decoy phone insert","action":"Khattri supplies harmless decoy; Rocky sells confidence.","screen_text":["Khattri ka secret: woh chai mein chini leta hai."],"cues":["S08-001"],"assets":["BG_CAFE_PACKED","PROP_GOLU_PHONE","CROWD_STUDENTS_B"]},
-    {"id":"S08-B","scene":"S08","start":382,"end":399,"framing":"board wide with crowd release","action":"System-cleared message drains the room; Rocky claims victory.","screen_text":["SYSTEM CLEARED","THANK YOU FOR YOUR HONESTY"],"cues":["S08-002"],"assets":["PROP_PUBLIC_BOARD","CROWD_STUDENTS_B","CHAR_ROCKY_CAFE"]},
-    {"id":"S08-C","scene":"S08","start":399,"end":415,"framing":"red-board insert to Khattri/Golu eyeline","action":"Decoy rejection restarts countdown; Khattri reads reaction as the target and looks to Golu.","screen_text":["DECOY DETECTED","UPLOAD IN 10... 9..."],"cues":["S08-003"],"assets":["PROP_PUBLIC_BOARD","CHAR_KHATTRI_CAFE","CHAR_GOLU_CLOSE"]},
-
-    {"id":"S09-A","scene":"S09","start":415,"end":432,"framing":"low-angle table climb settling to eye level","action":"Golu steps up theatrically, then framing lowers as he accepts fault plainly.","screen_text":["6... 5..."],"cues":["S09-001","S09-002"],"assets":["BG_CAFE_PACKED","CHAR_GOLU_TABLE","PROP_PUBLIC_BOARD"]},
-    {"id":"S09-B","scene":"S09","start":432,"end":449,"framing":"crowd faces and Golu eye-level close-up","action":"Golu turns spectatorship back on the crowd; countdown reaches one without a music swell.","screen_text":["1"],"cues":["S09-003"],"assets":["CROWD_STUDENTS_REACTION","CHAR_GOLU_CLOSE","PROP_PUBLIC_BOARD"]},
-    {"id":"S09-C","scene":"S09","start":449,"end":467,"framing":"board reveal to trio reaction and chai handoff","action":"Bill secret releases the shame trap; laughter becomes shared; Golu owns the late lesson and Khattri answers with chai.","screen_text":["KHATTRI'S BIGGEST SECRET","HE PAID THE CAFE BILL THREE TIMES."],"cues":["S09-004","S09-005","S09-006","S09-007"],"assets":["PROP_PUBLIC_BOARD","CHAR_TRIO_PAYOFF","PROP_UNTOUCHED_CHAI","CROWD_STUDENTS_REACTION"]},
-
-    {"id":"S10-A","scene":"S10","start":467,"end":471,"framing":"router and network-name insert","action":"Cafe network returns with the bill callback.","screen_text":["ROCKY_PAY_THE_BILL"],"cues":["S10-001","S10-002"],"assets":["PROP_ROUTER","PROP_KHATTRI_PHONE"]},
-    {"id":"S10-B","scene":"S10","start":471,"end":476,"framing":"under-counter printer macro","action":"Tiny receipt prints unnoticed; Staff finds it as delayed thunder lands.","screen_text":["TEST 01: PEOPLE FEAR SILENCE MORE THAN EXPOSURE."],"cues":[],"assets":["PROP_UNDERCOUNTER_PRINTER","PROP_TEST01_RECEIPT","CHAR_STAFF_HAND"]},
-    {"id":"S10-C","scene":"S10","start":476,"end":480,"framing":"warm table two-shot into black","action":"Golu raises empty cup; Khattri closes on the bill; hard cut protects the callback.","screen_text":[],"cues":["S10-003","S10-004"],"assets":["BG_CAFE_TABLE","PROP_EMPTY_CUP","CHAR_GOLU_KHATTRI_END"]}
+    {
+      "id": "S01-A",
+      "scene": "S01",
+      "start": 0,
+      "end": 9,
+      "framing": "wide locked cafe tableau",
+      "action": "Menu prices vanish; countdown replaces them; trio register three different kinds of panic.",
+      "screen_text": [
+        "00:27",
+        "GOLU KA CONFESSION LIVE HONE WALA HAI"
+      ],
+      "cues": [
+        "S01-001"
+      ],
+      "assets": [
+        "BG_CAFE_WIDE",
+        "PROP_PUBLIC_BOARD",
+        "CHAR_TRIO_CAFE"
+      ]
+    },
+    {
+      "id": "S01-B",
+      "scene": "S01",
+      "start": 9,
+      "end": 19,
+      "framing": "Khattri medium to Rocky floor-level insert",
+      "action": "Khattri answers without looking up; Rocky studies the router under the table.",
+      "screen_text": [
+        "00:19"
+      ],
+      "cues": [
+        "S01-002",
+        "S01-003"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE",
+        "PROP_ROUTER",
+        "CHAR_KHATTRI_CAFE",
+        "CHAR_ROCKY_CAFE"
+      ]
+    },
+    {
+      "id": "S01-C",
+      "scene": "S01",
+      "start": 19,
+      "end": 28,
+      "framing": "blackout silhouettes to board close-up",
+      "action": "Plug pull kills the room, emergency light rises, board remains alive; title cuts on Rocky's defeated plug-in.",
+      "screen_text": [
+        "Nice try, Rocky.",
+        "PYAAR, WI-FI AUR DHOKHA"
+      ],
+      "cues": [],
+      "assets": [
+        "BG_CAFE_BLACKOUT",
+        "PROP_PUBLIC_BOARD",
+        "TITLE_EP01"
+      ]
+    },
+    {
+      "id": "S02-A",
+      "scene": "S02",
+      "start": 28,
+      "end": 44,
+      "framing": "moving three-shot on college lane",
+      "action": "Golu hunts signal, Rocky checks reflection, Khattri cleans glasses; loneliness lands inside ordinary motion.",
+      "screen_text": [],
+      "cues": [
+        "S02-001"
+      ],
+      "assets": [
+        "BG_COLLEGE_LANE",
+        "CHAR_TRIO_WALK"
+      ]
+    },
+    {
+      "id": "S02-B",
+      "scene": "S02",
+      "start": 44,
+      "end": 61,
+      "framing": "phone insert to Golu reaction close-up",
+      "action": "Network name appears; ambient traffic falls away; router bars reflect in Golu's eyes.",
+      "screen_text": [
+        "GOLU_CONNECT_HERE"
+      ],
+      "cues": [
+        "S02-002",
+        "S02-003"
+      ],
+      "assets": [
+        "PROP_GOLU_PHONE",
+        "FX_SIGNAL_REFLECTION",
+        "CHAR_GOLU_CLOSE"
+      ]
+    },
+    {
+      "id": "S02-C",
+      "scene": "S02",
+      "start": 61,
+      "end": 78,
+      "framing": "trio medium with cafe depth",
+      "action": "Second prompt appears; Rocky declares security; Khattri punctures the logic as Golu runs.",
+      "screen_text": [
+        "TABLE_7. COME ALONE."
+      ],
+      "cues": [
+        "S02-004",
+        "S02-005"
+      ],
+      "assets": [
+        "BG_CAFE_ENTRANCE",
+        "PROP_GOLU_PHONE",
+        "CHAR_TRIO_RUN"
+      ]
+    },
+    {
+      "id": "S03-A",
+      "scene": "S03",
+      "start": 78,
+      "end": 97,
+      "framing": "Table 7 overhead into QR insert",
+      "action": "Empty table and QR card establish the trap; first question opens.",
+      "screen_text": [
+        "FREE WI-FI",
+        "FIND YOUR PERFECT MATCH",
+        "QUESTION 1"
+      ],
+      "cues": [
+        "S03-001",
+        "S03-002"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE7",
+        "PROP_QR_CARD",
+        "PROP_GOLU_PHONE"
+      ]
+    },
+    {
+      "id": "S03-B",
+      "scene": "S03",
+      "start": 97,
+      "end": 116,
+      "framing": "precise cup insert and Khattri eyeline",
+      "action": "Second question turns Khattri's controlled cup placement into an answer; he notices the risk.",
+      "screen_text": [
+        "QUESTION 2"
+      ],
+      "cues": [
+        "S03-003",
+        "S03-004",
+        "S03-005"
+      ],
+      "assets": [
+        "PROP_EMPTY_CUP",
+        "PROP_GOLU_PHONE",
+        "CHAR_KHATTRI_CAFE"
+      ]
+    },
+    {
+      "id": "S03-C",
+      "scene": "S03",
+      "start": 116,
+      "end": 135,
+      "framing": "Rocky shoulder insert to group reaction",
+      "action": "Hearts burst, Rocky posts before proof, and public reveal promise replaces romance.",
+      "screen_text": [
+        "Trust unlocks love",
+        "Public love deserves a public reveal. 7 PM."
+      ],
+      "cues": [
+        "S03-006",
+        "S03-007"
+      ],
+      "assets": [
+        "PROP_ROCKY_PHONE",
+        "PROP_GOLU_PHONE",
+        "FX_HEARTS_ORIGINAL"
+      ]
+    },
+    {
+      "id": "S04-A",
+      "scene": "S04",
+      "start": 135,
+      "end": 155,
+      "framing": "cafe crowd build montage",
+      "action": "Selfies gather around Table 7; personalised networks reveal the trap's reach; Rocky hides a key.",
+      "screen_text": [
+        "ROCKY_IS_NOT_A_BIKER",
+        "KHATTRI_ALREADY_KNEW",
+        "GOLU_TELL_THE_TRUTH"
+      ],
+      "cues": [
+        "S04-001",
+        "S04-002",
+        "S04-003"
+      ],
+      "assets": [
+        "BG_CAFE_CROWD",
+        "PROP_ROCKY_KEY",
+        "PROP_PHONE_NETWORK_UI"
+      ]
+    },
+    {
+      "id": "S04-B",
+      "scene": "S04",
+      "start": 155,
+      "end": 175,
+      "framing": "board and trio alternating mediums",
+      "action": "Anonymous poll appears; Golu enjoys visibility while the votes accelerate.",
+      "screen_text": [
+        "WHO IS LYING?",
+        "GOLU / ROCKY / KHATTRI"
+      ],
+      "cues": [
+        "S04-004"
+      ],
+      "assets": [
+        "PROP_PUBLIC_BOARD",
+        "CHAR_TRIO_CAFE",
+        "CROWD_STUDENTS_A"
+      ]
+    },
+    {
+      "id": "S04-C",
+      "scene": "S04",
+      "start": 175,
+      "end": 195,
+      "framing": "Khattri observation inserts to hardened-eyes close-up",
+      "action": "QR, network and board connect; napkin covers the QR; instant jealousy message turns the crowd.",
+      "screen_text": [
+        "Khattri is jealous."
+      ],
+      "cues": [
+        "S04-005",
+        "S04-006"
+      ],
+      "assets": [
+        "PROP_QR_CARD",
+        "PROP_NAPKIN",
+        "CHAR_KHATTRI_CLOSE",
+        "CROWD_STUDENTS_A"
+      ]
+    },
+    {
+      "id": "S05-A",
+      "scene": "S05",
+      "start": 195,
+      "end": 215,
+      "framing": "corridor pursuit wide to notice-board insert",
+      "action": "Messages follow the trio outside; still image implicates Khattri.",
+      "screen_text": [
+        "Khattri planned Table 7."
+      ],
+      "cues": [
+        "S05-001",
+        "S05-002"
+      ],
+      "assets": [
+        "BG_COLLEGE_CORRIDOR",
+        "PROP_NOTICE_DISPLAY",
+        "IMAGE_CAFE_BILL_DISPUTE"
+      ]
+    },
+    {
+      "id": "S05-B",
+      "scene": "S05",
+      "start": 215,
+      "end": 235,
+      "framing": "stopped three-shot with distance between friends",
+      "action": "Khattri explains the image; bill callback exposes Rocky's deflection.",
+      "screen_text": [],
+      "cues": [
+        "S05-003",
+        "S05-004"
+      ],
+      "assets": [
+        "BG_COLLEGE_CORRIDOR",
+        "CHAR_TRIO_CORRIDOR"
+      ]
+    },
+    {
+      "id": "S05-C",
+      "scene": "S05",
+      "start": 235,
+      "end": 255,
+      "framing": "printer insert to Golu hand close-up",
+      "action": "Paper wakes by itself; Khattri asks the hidden question; Golu folds evidence too fast.",
+      "screen_text": [
+        "ASK GOLU WHY HE ANSWERED QUESTION FOUR."
+      ],
+      "cues": [
+        "S05-005",
+        "S05-006"
+      ],
+      "assets": [
+        "PROP_ADMIN_PRINTER",
+        "PROP_QUESTION4_PRINT",
+        "CHAR_GOLU_HANDS"
+      ]
+    },
+    {
+      "id": "S06-A",
+      "scene": "S06",
+      "start": 255,
+      "end": 275,
+      "framing": "phone and airplane-mode inserts with corridor master",
+      "action": "Khattri proves messages are queued, separating admirer uncertainty from trap certainty.",
+      "screen_text": [
+        "AIRPLANE MODE",
+        "scheduled notification"
+      ],
+      "cues": [
+        "S06-001",
+        "S06-002",
+        "S06-003"
+      ],
+      "assets": [
+        "BG_LAB_CORRIDOR",
+        "PROP_KHATTRI_PHONE",
+        "PROP_GOLU_PHONE"
+      ]
+    },
+    {
+      "id": "S06-B",
+      "scene": "S06",
+      "start": 275,
+      "end": 295,
+      "framing": "question paper to Golu held close-up",
+      "action": "Question four and YES are revealed; Golu admits the attention felt real.",
+      "screen_text": [
+        "If it is fake, do you still want everyone to believe it is real?",
+        "YES"
+      ],
+      "cues": [
+        "S06-004"
+      ],
+      "assets": [
+        "PROP_QUESTION4_PRINT",
+        "CHAR_GOLU_CLOSE"
+      ]
+    },
+    {
+      "id": "S06-C",
+      "scene": "S06",
+      "start": 295,
+      "end": 315,
+      "framing": "Rocky/Golu reverse then restrained Khattri three-shot",
+      "action": "Betrayal becomes specific; Khattri names the difference between asking and auctioning trust.",
+      "screen_text": [],
+      "cues": [
+        "S06-005",
+        "S06-006",
+        "S06-007"
+      ],
+      "assets": [
+        "BG_LAB_CORRIDOR",
+        "CHAR_TRIO_CORRIDOR"
+      ]
+    },
+    {
+      "id": "S07-A",
+      "scene": "S07",
+      "start": 315,
+      "end": 332,
+      "framing": "phone-torch stairwell handheld restraint",
+      "action": "Rocky takes the phone; deletion impulse collides with irreversible exposure.",
+      "screen_text": [],
+      "cues": [
+        "S07-001",
+        "S07-002"
+      ],
+      "assets": [
+        "BG_STAIRWELL_DARK",
+        "PROP_GOLU_PHONE",
+        "FX_PHONE_TORCH"
+      ]
+    },
+    {
+      "id": "S07-B",
+      "scene": "S07",
+      "start": 332,
+      "end": 349,
+      "framing": "Khattri profile and hand-return insert",
+      "action": "Khattri stops Rocky, returns agency, then delivers the relationship boundary without glamour framing.",
+      "screen_text": [],
+      "cues": [
+        "S07-003",
+        "S07-004"
+      ],
+      "assets": [
+        "CHAR_KHATTRI_PROFILE",
+        "CHAR_ROCKY_HANDS",
+        "CHAR_GOLU_CLOSE",
+        "FX_PHONE_TORCH"
+      ]
+    },
+    {
+      "id": "S07-C",
+      "scene": "S07",
+      "start": 349,
+      "end": 365,
+      "framing": "flicker-wide closing into phone insert",
+      "action": "Generator returns ugly light; final-round threat lands; trio huddles by instinct.",
+      "screen_text": [
+        "FINAL ROUND",
+        "KHATTRI'S BIGGEST SECRET - 7 PM"
+      ],
+      "cues": [
+        "S07-005"
+      ],
+      "assets": [
+        "BG_STAIRWELL_FLICKER",
+        "PROP_GOLU_PHONE",
+        "CHAR_TRIO_HUDDLE"
+      ]
+    },
+    {
+      "id": "S08-A",
+      "scene": "S08",
+      "start": 365,
+      "end": 382,
+      "framing": "packed-cafe master to decoy phone insert",
+      "action": "Khattri supplies harmless decoy; Rocky sells confidence.",
+      "screen_text": [
+        "Khattri ka secret: woh chai mein chini leta hai."
+      ],
+      "cues": [
+        "S08-001"
+      ],
+      "assets": [
+        "BG_CAFE_PACKED",
+        "PROP_GOLU_PHONE",
+        "CROWD_STUDENTS_B"
+      ]
+    },
+    {
+      "id": "S08-B",
+      "scene": "S08",
+      "start": 382,
+      "end": 399,
+      "framing": "board wide with crowd release",
+      "action": "System-cleared message drains the room; Rocky claims victory.",
+      "screen_text": [
+        "SYSTEM CLEARED",
+        "THANK YOU FOR YOUR HONESTY"
+      ],
+      "cues": [
+        "S08-002"
+      ],
+      "assets": [
+        "PROP_PUBLIC_BOARD",
+        "CROWD_STUDENTS_B",
+        "CHAR_ROCKY_CAFE"
+      ]
+    },
+    {
+      "id": "S08-C",
+      "scene": "S08",
+      "start": 399,
+      "end": 415,
+      "framing": "red-board insert to Khattri/Golu eyeline",
+      "action": "Decoy rejection restarts countdown; Khattri reads reaction as the target and looks to Golu.",
+      "screen_text": [
+        "DECOY DETECTED",
+        "UPLOAD IN 10... 9..."
+      ],
+      "cues": [
+        "S08-003"
+      ],
+      "assets": [
+        "PROP_PUBLIC_BOARD",
+        "CHAR_KHATTRI_CAFE",
+        "CHAR_GOLU_CLOSE"
+      ]
+    },
+    {
+      "id": "S09-A",
+      "scene": "S09",
+      "start": 415,
+      "end": 435,
+      "framing": "low-angle table climb settling to eye level",
+      "action": "Golu steps up theatrically, then framing lowers as he accepts fault plainly.",
+      "screen_text": [
+        "6... 5..."
+      ],
+      "cues": [
+        "S09-001",
+        "S09-002"
+      ],
+      "assets": [
+        "BG_CAFE_PACKED",
+        "CHAR_GOLU_TABLE",
+        "PROP_PUBLIC_BOARD"
+      ]
+    },
+    {
+      "id": "S09-B",
+      "scene": "S09",
+      "start": 435,
+      "end": 449,
+      "framing": "crowd faces and Golu eye-level close-up",
+      "action": "Golu turns spectatorship back on the crowd; countdown reaches one without a music swell.",
+      "screen_text": [
+        "1"
+      ],
+      "cues": [
+        "S09-003"
+      ],
+      "assets": [
+        "CROWD_STUDENTS_REACTION",
+        "CHAR_GOLU_CLOSE",
+        "PROP_PUBLIC_BOARD"
+      ]
+    },
+    {
+      "id": "S09-C",
+      "scene": "S09",
+      "start": 449,
+      "end": 467,
+      "framing": "board reveal to trio reaction and chai handoff",
+      "action": "Bill secret releases the shame trap; laughter becomes shared; Golu owns the late lesson and Khattri answers with chai.",
+      "screen_text": [
+        "KHATTRI'S BIGGEST SECRET",
+        "HE PAID THE CAFE BILL THREE TIMES."
+      ],
+      "cues": [
+        "S09-004",
+        "S09-005",
+        "S09-006",
+        "S09-007"
+      ],
+      "assets": [
+        "PROP_PUBLIC_BOARD",
+        "CHAR_TRIO_PAYOFF",
+        "PROP_UNTOUCHED_CHAI",
+        "CROWD_STUDENTS_REACTION"
+      ]
+    },
+    {
+      "id": "S10-A",
+      "scene": "S10",
+      "start": 467,
+      "end": 471,
+      "framing": "router and network-name insert",
+      "action": "Cafe network returns with the bill callback.",
+      "screen_text": [
+        "ROCKY_PAY_THE_BILL"
+      ],
+      "cues": [
+        "S10-001",
+        "S10-002"
+      ],
+      "assets": [
+        "PROP_ROUTER",
+        "PROP_KHATTRI_PHONE"
+      ]
+    },
+    {
+      "id": "S10-B",
+      "scene": "S10",
+      "start": 471,
+      "end": 476,
+      "framing": "under-counter printer macro",
+      "action": "Tiny receipt prints unnoticed; Staff finds it as delayed thunder lands.",
+      "screen_text": [
+        "TEST 01: PEOPLE FEAR SILENCE MORE THAN EXPOSURE."
+      ],
+      "cues": [],
+      "assets": [
+        "PROP_UNDERCOUNTER_PRINTER",
+        "PROP_TEST01_RECEIPT",
+        "CHAR_STAFF_HAND"
+      ]
+    },
+    {
+      "id": "S10-C",
+      "scene": "S10",
+      "start": 476,
+      "end": 480,
+      "framing": "warm table two-shot into black",
+      "action": "Golu raises empty cup; Khattri closes on the bill; hard cut protects the callback.",
+      "screen_text": [],
+      "cues": [
+        "S10-003",
+        "S10-004"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE",
+        "PROP_EMPTY_CUP",
+        "CHAR_GOLU_KHATTRI_END"
+      ]
+    }
   ],
   "boundaries": {
     "claims_animatic_exists": false,

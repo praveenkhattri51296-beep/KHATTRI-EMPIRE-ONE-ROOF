@@ -11,19 +11,24 @@ ROOT = Path(__file__).resolve().parents[1]
 EPISODE = ROOT / "toonbaazi/production/episodes/tb-s01e01"
 PLAN = EPISODE / "animatic-plan-v1.json"
 CUES = EPISODE / "dialogue-cues-v1.json"
+TIMING = EPISODE / "dialogue-timing-v1.json"
 OUTPUT = ROOT / "dashboard/animatic-review.html"
 
 plan = json.loads(PLAN.read_text(encoding="utf-8"))
 cues_doc = json.loads(CUES.read_text(encoding="utf-8"))
-cues = {row["id"]: {"speaker": row["speaker"], "dialogue": row["dialogue"]} for row in cues_doc["cues"]}
+timing_doc = json.loads(TIMING.read_text(encoding="utf-8"))
+timing = {row["cue_id"]: row for row in timing_doc["cues"]}
+cues = {row["id"]: {"speaker": row["speaker"], "dialogue": row["dialogue"], "target_start": timing[row["id"]]["target_start"], "target_end": timing[row["id"]]["target_end"], "target_duration": timing[row["id"]]["target_duration"]} for row in cues_doc["cues"]}
 payload = json.dumps({"plan": plan, "cues": cues}, ensure_ascii=False).replace("</", "<\\/")
 plan_hash = hashlib.sha256(PLAN.read_bytes()).hexdigest()
+timing_hash = hashlib.sha256(TIMING.read_bytes()).hexdigest()
 
 page = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="source-plan-sha256" content="{plan_hash}">
+<meta name="dialogue-timing-sha256" content="{timing_hash}">
 <title>TOONBAAZI EP01 Animatic Review</title>
 <style>
 :root{{--ink:#eee9dd;--muted:#a9a59b;--panel:#201f1c;--line:#3b3933;--gold:#dbb05a;--cyan:#55b9c7;--red:#d95858;--bg:#11110f}}
@@ -38,7 +43,7 @@ const data=JSON.parse(document.getElementById('data').textContent),shots=data.pl
 let t=0,playing=false,last=0;const q=id=>document.getElementById(id);
 const fmt=s=>`${{String(Math.floor(s/60)).padStart(2,'0')}}:${{String(Math.floor(s%60)).padStart(2,'0')}}`;
 const shotAt=x=>shots.find(s=>x>=s.start&&x<s.end)||shots[shots.length-1];
-function draw(){{const s=shotAt(t);q('shotid').textContent=`${{s.id}} · ${{s.scene}}`;q('scene').textContent=`${{s.scene}} review`;q('action').textContent=s.action;q('framing').textContent=s.framing;q('range').textContent=`${{fmt(s.start)}}–${{fmt(s.end)}}`;q('screen').innerHTML=s.screen_text.map(x=>`<div>${{escapeHtml(x)}}</div>`).join('');q('mobiletext').textContent=s.screen_text.join(' / ')||'No screen text in this shot.';q('cues').innerHTML=s.cues.map(id=>`<div class="cue"><b>${{id}} · ${{escapeHtml(cues[id].speaker)}}</b><div>${{escapeHtml(cues[id].dialogue)}}</div></div>`).join('')||'<p>No dialogue cue; visual/action beat.</p>';q('assets').innerHTML=s.assets.map(x=>`<span class="asset">${{escapeHtml(x)}}</span>`).join('');q('clock').textContent=`${{fmt(t)}} / 08:00`;q('scrub').value=t;[...q('timeline').children].forEach((e,i)=>e.classList.toggle('active',shots[i].id===s.id));}}
+function draw(){{const s=shotAt(t);q('shotid').textContent=`${{s.id}} · ${{s.scene}}`;q('scene').textContent=`${{s.scene}} review`;q('action').textContent=s.action;q('framing').textContent=s.framing;q('range').textContent=`${{fmt(s.start)}}–${{fmt(s.end)}}`;q('screen').innerHTML=s.screen_text.map(x=>`<div>${{escapeHtml(x)}}</div>`).join('');q('mobiletext').textContent=s.screen_text.join(' / ')||'No screen text in this shot.';q('cues').innerHTML=s.cues.map(id=>`<div class="cue"><b>${{id}} · ${{escapeHtml(cues[id].speaker)}} · ${{fmt(cues[id].target_start)}}–${{fmt(cues[id].target_end)}} (${{cues[id].target_duration.toFixed(1)}}s)</b><div>${{escapeHtml(cues[id].dialogue)}}</div></div>`).join('')||'<p>No dialogue cue; visual/action beat.</p>';q('assets').innerHTML=s.assets.map(x=>`<span class="asset">${{escapeHtml(x)}}</span>`).join('');q('clock').textContent=`${{fmt(t)}} / 08:00`;q('scrub').value=t;[...q('timeline').children].forEach((e,i)=>e.classList.toggle('active',shots[i].id===s.id));}}
 function escapeHtml(x){{return String(x).replace(/[&<>\"]/g,c=>({{'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}}[c]))}}
 shots.forEach((s,i)=>{{const e=document.createElement('div');e.className='seg';e.style.width=((s.end-s.start)/4.8)+'%';e.style.background=`hsl(${{35+i*9}},55%,45%)`;e.title=s.id;e.onclick=()=>{{t=s.start;draw()}};q('timeline').appendChild(e)}});
 q('play').onclick=()=>{{playing=!playing;q('play').textContent=playing?'Pause':'Play';last=performance.now();requestAnimationFrame(tick)}};q('prev').onclick=()=>{{const s=shotAt(t),i=shots.indexOf(s);t=shots[Math.max(0,i-1)].start;draw()}};q('next').onclick=()=>{{const s=shotAt(t),i=shots.indexOf(s);t=shots[Math.min(shots.length-1,i+1)].start;draw()}};q('scrub').oninput=e=>{{t=Number(e.target.value);draw()}};

@@ -15,6 +15,7 @@ PLAN = EPISODE / "animatic-plan-v1.json"
 BOARD = EPISODE / "scene-board.json"
 CUES = EPISODE / "dialogue-cues-v1.json"
 ASSETS = EPISODE / "animatic-asset-manifest-v1.json"
+TIMING = EPISODE / "dialogue-timing-v1.json"
 REPORT = ROOT / "reports/animatic-preflight.json"
 
 
@@ -92,6 +93,31 @@ def main() -> int:
     if not boundaries or any(value is not False for value in boundaries.values()):
         failures.append("animatic boundaries are missing or unsafe")
 
+    timing = load(TIMING)
+    timing_rows = timing.get("cues", [])
+    timing_by_shot: dict[str, list[dict]] = {}
+    for row in timing_rows:
+        timing_by_shot.setdefault(row.get("shot"), []).append(row)
+    timing_safe = (
+        timing.get("status") == "scratch_timing_not_recorded"
+        and timing.get("source_plan_sha256") == digest(PLAN)
+        and timing.get("source_cues_sha256") == digest(CUES)
+        and Counter(row.get("cue_id") for row in timing_rows) == Counter(expected_cues)
+        and not timing.get("pressure_shots")
+        and bool(timing.get("boundaries"))
+        and all(value is False for value in timing.get("boundaries", {}).values())
+    )
+    shot_by_id = {shot.get("id"): shot for shot in shots}
+    for shot_id, rows in timing_by_shot.items():
+        shot = shot_by_id.get(shot_id)
+        ordered = sorted(rows, key=lambda row: row.get("target_start", -1))
+        if not shot or any(row.get("target_start", 0) < shot["start"] or row.get("target_end", 0) > shot["end"] or row.get("target_end", 0) <= row.get("target_start", 0) for row in ordered):
+            timing_safe = False
+        if any(left.get("target_end", 0) > right.get("target_start", 0) for left, right in zip(ordered, ordered[1:])):
+            timing_safe = False
+    if not timing_safe:
+        failures.append("scratch dialogue timing is stale, pressured or invalid")
+
     unique_assets = sorted({asset for shot in shots for asset in shot.get("assets", [])})
     manifest = {
         "version": 1,
@@ -130,6 +156,8 @@ def main() -> int:
         "scenes": len(scene_map),
         "dialogue_cues_assigned_once": Counter(assigned_cues) == Counter(expected_cues),
         "dialogue_cues": len(expected_cues),
+        "scratch_dialogue_timing_valid": timing_safe,
+        "timing_pressure_shots": len(timing.get("pressure_shots", [])),
         "asset_requirements": len(unique_assets),
         "animatic_exists": False,
         "external_receipt_verified": False,

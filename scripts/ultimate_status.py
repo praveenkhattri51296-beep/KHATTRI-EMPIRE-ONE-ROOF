@@ -7,6 +7,7 @@ credentials, changes cloud permissions, controls a laptop or moves money.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -66,15 +67,51 @@ def main() -> int:
     integrity_score = round(100 * sum(checks.values()) / len(checks))
 
     ch1_ready = ch1_gate.get("activation_ready") is True
-    toonbaazi_ready = status.get("toonbaazi", {}).get("release_ready") is True
+    toonbaazi_ready = status.get("toonbaazi", {}).get("release_ready") is True and production_gate.get("release_ready") is True
     restore_ready = doctor.get("restore_receipt", {}).get("state") == "VERIFIED"
+
+    # Granular V2 score: visible progress without turning pending evidence into success.
+    ch1_checks=ch1_gate.get("checks",{})
+    matrix=load(ROOT/"toonbaazi/production/completeness-matrix.json")
+    ep01_package=any(row.get("id")=="ep01_long_form_production_package" and row.get("state")=="implemented" for row in matrix.get("capabilities",[]))
+    receipt_verified=int(production_gate.get("counts",{}).get("verified",0))
+    vault=ROOT/"personal-vault/Owner-Secure-Vault-v2.zip"
+    vault_manifest=ROOT/"personal-vault/PACKAGE-SHA256.txt"
+    vault_expected=vault_manifest.read_text(encoding="utf-8").split()[0] if vault_manifest.is_file() else ""
+    vault_integrity=vault.is_file() and hashlib.sha256(vault.read_bytes()).hexdigest()==vault_expected
+    mission_milestones = {
+        "backend": {
+            "system_integrity": {"earned":10 if integrity_score==100 else 0,"possible":10,"passed":integrity_score==100},
+        },
+        "ch1": {
+            "expected_handle": {"earned":4 if ch1_checks.get("handle_config",{}).get("state")=="PASS" else 0,"possible":4,"passed":ch1_checks.get("handle_config",{}).get("state")=="PASS"},
+            "branding_integrity": {"earned":5 if ch1_checks.get("branding_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("branding_integrity",{}).get("state")=="PASS"},
+            "verifier_package_integrity": {"earned":5 if ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS"},
+            "verifier_installed": {"earned":5 if ch1_checks.get("windows_installation",{}).get("verifier_installed") is True else 0,"possible":5,"passed":ch1_checks.get("windows_installation",{}).get("verifier_installed") is True},
+            "owner_identity_receipt": {"earned":6 if ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS" else 0,"possible":6,"passed":ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS"},
+            "activation_ready": {"earned":5 if ch1_ready else 0,"possible":5,"passed":ch1_ready},
+        },
+        "ch2": {
+            "structure_validated": {"earned":5 if toonbaazi_ok else 0,"possible":5,"passed":toonbaazi_ok},
+            "ep01_package": {"earned":5 if ep01_package else 0,"possible":5,"passed":ep01_package},
+            "receipt_gate_healthy": {"earned":4 if production_gate_ok and not production_gate.get("failures") else 0,"possible":4,"passed":production_gate_ok and not production_gate.get("failures")},
+            "six_production_receipts": {"earned":receipt_verified*5,"possible":30,"passed":receipt_verified==6},
+            "rights_ready": {"earned":3 if status.get("toonbaazi",{}).get("rights_ready") is True else 0,"possible":3,"passed":status.get("toonbaazi",{}).get("rights_ready") is True},
+            "release_ready": {"earned":3 if toonbaazi_ready else 0,"possible":3,"passed":toonbaazi_ready},
+        },
+        "recovery": {
+            "vault_package_integrity": {"earned":3 if vault_integrity else 0,"possible":3,"passed":vault_integrity},
+            "real_restore_receipt": {"earned":7 if restore_ready else 0,"possible":7,"passed":restore_ready},
+        },
+    }
+    mission_breakdown={group:{"earned":sum(item["earned"] for item in rows.values()),"possible":sum(item["possible"] for item in rows.values())} for group,rows in mission_milestones.items()}
+    mission_score=sum(group["earned"] for group in mission_breakdown.values())
     mission_checks = {
         "repository_and_backend": integrity_score == 100,
         "ch1_verified_owner_control": ch1_ready,
         "ch2_release_ready": toonbaazi_ready,
         "real_restore_proven": restore_ready,
     }
-    mission_score = round(100 * sum(mission_checks.values()) / len(mission_checks))
 
     blockers = []
     if not ch1_ready:
@@ -93,6 +130,9 @@ def main() -> int:
         "overall": "BLOCKED" if doctor.get("failures") else "ATTENTION" if blockers else "HEALTHY",
         "system_integrity_score": integrity_score,
         "mission_completion_score": mission_score,
+        "mission_score_version":2,
+        "mission_breakdown":mission_breakdown,
+        "mission_milestones":mission_milestones,
         "integrity_checks": checks,
         "mission_checks": mission_checks,
         "ch1": {

@@ -40,10 +40,12 @@
 - `state/laptop-installation-status.json` durably records `BLOCKED_BY_WINDOWS_POLICY` without screenshots, secrets or personal filenames. Central status and Auto-Doctor now prevent repeated unchanged-package attempts and prohibit Administrator mode, endpoint-security weakening or code relocation as a bypass.
 - Repository/cloud audits remain active; laptop antivirus/storage automation is not installed and is not claimed healthy.
 
-## Toonbaazi naming truth
+## Toonbaazi naming and owner-direction truth
 
-- Internal production system: **Toonbaazi — ULTIMATE EXTREME GOD-TIER**.
-- Public channel/studio brand: **Toonbaazi** until explicit owner approval plus name/handle/legal-clearance evidence authorizes a public rename. Automation cannot silently rename the public brand.
+- Exact owner-selected repository canon: **TOONBAAZI ULTIMATE EXTREME GOD TIER**.
+- The live channel rename is still an external operation requiring verified channel control, reversible backup/read-back, handle availability and legal clearance; repository naming is not proof that deployment occurred.
+- `toonbaazi/owner-creative-lock.json` protects Khattri dignity, agency and original aura without compulsory victory or a weakened ensemble. Celebrity/film moments are abstract craft references only, never permission to copy likeness, persona, voice, cadence, dialogue, gestures, costumes, scenes, staging, music or fandom.
+- `toonbaazi/production/reality-check-board.json` defines an independent evidence-only 100-point final-readiness board. It currently remains unscored and fail-closed because final-candidate performance, originality, rights, render/lip-sync and owner-approval evidence does not exist.
 
 ## Toonbaazi truth
 

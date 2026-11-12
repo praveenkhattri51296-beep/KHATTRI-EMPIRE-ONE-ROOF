@@ -1,22 +1,109 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "impact_references_only_not_source_material",
   "notice": "Names below record owner intent. They do not authorize copying and are not evidence that any specific technique belongs to a named work.",
   "references": [
     {
       "label": "successful Indian animated comedy channels including owner-mentioned Hows Hardy and Not Your Type",
-      "take_only": ["immediate relatability", "clear recurring-character chemistry", "Indian conversational rhythm", "accessible visual premise"],
-      "never_take": ["character designs", "plots", "dialogue", "jokes", "voices", "thumbnails", "scene compositions", "branding"]
+      "take_only": [
+        "immediate relatability",
+        "clear recurring-character chemistry",
+        "Indian conversational rhythm",
+        "accessible visual premise"
+      ],
+      "never_take": [
+        "character designs",
+        "plots",
+        "dialogue",
+        "jokes",
+        "voices",
+        "thumbnails",
+        "scene compositions",
+        "branding"
+      ]
     },
     {
       "label": "owner-mentioned premium ensemble mystery and global streaming series",
-      "take_only": ["ensemble stakes", "planted mystery", "episode anticipation", "cinematic escalation", "season callbacks"],
-      "never_take": ["world rules", "creatures", "specific mysteries", "characters", "music", "iconography", "colour scripts", "story events"]
+      "take_only": [
+        "ensemble stakes",
+        "planted mystery",
+        "episode anticipation",
+        "cinematic escalation",
+        "season callbacks"
+      ],
+      "never_take": [
+        "world rules",
+        "creatures",
+        "specific mysteries",
+        "characters",
+        "music",
+        "iconography",
+        "colour scripts",
+        "story events"
+      ]
     },
     {
       "label": "owner-mentioned unpredictable Indian live-comedy energy",
-      "take_only": ["honest reaction", "timing confidence", "status reversal", "audience surprise"],
-      "never_take": ["persona", "delivery imitation", "phrasing", "bits", "controversy engineering", "voice"]
+      "take_only": [
+        "honest reaction",
+        "timing confidence",
+        "status reversal",
+        "audience surprise"
+      ],
+      "never_take": [
+        "persona",
+        "delivery imitation",
+        "phrasing",
+        "bits",
+        "controversy engineering",
+        "voice"
+      ]
+    },
+    {
+      "label": "owner-mentioned Salman Khan bhai-scale screen presence",
+      "take_only": [
+        "effortless respected entry",
+        "warmth beneath confidence",
+        "crowd-readable status",
+        "presence earned before spectacle"
+      ],
+      "never_take": [
+        "likeness",
+        "persona",
+        "voice",
+        "cadence",
+        "mannerisms",
+        "gestures",
+        "costumes",
+        "catchphrases",
+        "dialogue",
+        "plots",
+        "staging",
+        "music",
+        "fan-relationship imitation"
+      ]
+    },
+    {
+      "label": "owner-mentioned KGF lead one-word dialogue moment about nepotism",
+      "take_only": [
+        "surprising word choice",
+        "confident pause control",
+        "status shift from concise delivery",
+        "audience snap created by setup and conviction"
+      ],
+      "never_take": [
+        "the quoted word as a recurring hook",
+        "dialogue",
+        "voice",
+        "cadence",
+        "accent",
+        "pause pattern",
+        "facial performance",
+        "shot design",
+        "music",
+        "scene context",
+        "character persona"
+      ]
     }
   ],
   "transformation_test": [
@@ -25,5 +112,6 @@
     "Are premise, causality, dialogue, visuals, voice and payoff independently authored?",
     "Does removing the reference leave a complete and compelling episode?"
   ],
-  "fail_rule": "Any no answer blocks development until redesign and documented review."
+  "fail_rule": "Any no answer blocks development until redesign and documented review.",
+  "anti_fixation_rule": "A newly mentioned reference is one research input, never the next episode mandate or permanent DNA. The room must compare multiple independently sourced craft hypotheses and retain only what survives originality, character and story tests."
 }

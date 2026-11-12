@@ -1,11 +1,15 @@
-# 🏆 Toonbaazi — ULTIMATE EXTREME GOD-TIER
+# 🏆 TOONBAAZI ULTIMATE EXTREME GOD TIER
 
-This is the locked internal production-system name. The public channel/studio brand remains **Toonbaazi** until owner approval plus name, handle and legal-clearance evidence explicitly authorize any public rename.
+This is the exact owner-selected canonical creative name. The repository now uses it for the studio/production identity. A real channel rename remains a separate external operation requiring verified channel control, reversible backup/read-back, handle availability and legal clearance.
+
+`owner-creative-lock.json` preserves the durable direction: unmistakably original Toonbaazi, 100M-class ambition without a view guarantee, Khattri dignity and original aura without compulsory victory, capable ensemble/opposition, and no celebrity or reference imitation.
+
+Owner-mentioned Salman-Khan-scale presence and the KGF lead's concise dialogue moment are abstract impact references only. The system may study effortless respect, warmth, pause control, surprising compression and status change. It must not copy likeness, persona, voice, cadence, dialogue, gestures, costume, scene, staging, camera, score or fan relationship. A newly mentioned reference never becomes the whole show.
 
 `hybrid-v2.json` is the working production brain. Drive originals remain immutable and are identified by checksums in `dna/drive-source-manifest.json`.
 
 Main episodes must be 300–600 seconds. Shorts never count as main inventory and may be derived only after a finished episode. `episodes.json` separates foundation-reference seeds from proposals; `proposal` never means owner-approved canon.
 
-`creative-constitution.json` is the owner-direction lock. `creative-agents.json` defines the independent room and red team. `production/battle-lab.json` can explore 100–200 structural recipes, but automation cannot award artistic quality or predict views without calibrated owner analytics.
+`creative-constitution.json` is the craft and dignity lock. `creative-agents.json` defines the independent room. `production/reality-check-board.json` defines the evidence-only 100-point final-readiness board. Automation cannot award artistic perfection, predict views or call a candidate release-ready without independent originality, table-read, animatic, rights, render/lip-sync and owner-approval evidence.
 
 EP01 has a versioned eight-minute script, ten-scene board and deterministic 53-cue current-script recording manifest. It is not release-ready: recording/consent, originality review, animatic, rights, render/lip-sync QC and owner approval remain evidence-gated.

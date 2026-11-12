@@ -77,15 +77,39 @@ class ToonbaaziCanonTests(unittest.TestCase):
             self.assertEqual(result["matched"], 0)
             self.assertIn("look-ahead", result["rejected"][0]["reason"])
 
-    def test_ultimate_name_is_locked_without_unsafe_public_rename(self):
+    def test_exact_owner_name_is_locked_without_faking_live_channel_deployment(self):
         brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())
         hybrid=json.loads((ROOT/"toonbaazi/hybrid-v2.json").read_text())
-        self.assertEqual(brand["production_system_name"],"Toonbaazi — ULTIMATE EXTREME GOD-TIER")
-        self.assertEqual(hybrid["system_name"],brand["production_system_name"])
-        self.assertEqual(brand["public_brand_name"],"Toonbaazi")
-        self.assertEqual(hybrid["public_brand_name"],"Toonbaazi")
-        self.assertIn("owner approval",brand["naming_rule"])
+        exact="TOONBAAZI ULTIMATE EXTREME GOD TIER"
+        self.assertEqual(brand["master_brand"],exact)
+        self.assertEqual(brand["production_system_name"],exact)
+        self.assertEqual(brand["public_brand_name"],exact)
+        self.assertEqual(hybrid["system_name"],exact)
+        self.assertEqual(hybrid["public_brand_name"],exact)
+        self.assertIn("channel control",brand["naming_rule"])
         self.assertIn("clearance",brand["naming_rule"])
+        self.assertIn("separate pending external facts",brand["truth"])
+
+    def test_owner_creative_lock_protects_khattri_without_copy_or_favoritism(self):
+        lock=json.loads((ROOT/"toonbaazi/owner-creative-lock.json").read_text())
+        constitution=json.loads((ROOT/"toonbaazi/creative-constitution.json").read_text())
+        references=json.loads((ROOT/"toonbaazi/reference-lessons.json").read_text())
+        self.assertEqual(lock["canonical_name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
+        self.assertIn("No owner humiliation",lock["non_negotiables"]["khattri"])
+        self.assertIn("Do not weaken others",lock["non_negotiables"]["ensemble"])
+        self.assertIn("celebrity",constitution["khattri_lock"]["aura_rule"])
+        self.assertIn("never the next episode mandate",references["anti_fixation_rule"])
+        self.assertTrue(any("Salman Khan" in row["label"] for row in references["references"]))
+        self.assertTrue(any("KGF" in row["label"] for row in references["references"]))
+
+    def test_reality_check_board_totals_100_and_stays_fail_closed(self):
+        board=json.loads((ROOT/"toonbaazi/production/reality-check-board.json").read_text())
+        score=board["scorecard"]
+        self.assertEqual(sum(row["points"] for row in score["categories"]),100)
+        self.assertIsNone(score["current_score"])
+        self.assertFalse(board["release_ready"])
+        self.assertTrue({"red_team","originality_guard","policy_rights","character_director","final_editor"}.issubset(board["independence"]["members"]))
+        self.assertTrue(any("not a guarantee" in rule for rule in score["rules"]))
 
     def test_khattri_is_owner_inspired_but_privacy_and_ensemble_locked(self):
         constitution = json.loads((ROOT / "toonbaazi/creative-constitution.json").read_text())

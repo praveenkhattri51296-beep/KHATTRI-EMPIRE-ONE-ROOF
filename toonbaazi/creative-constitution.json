@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "status": "owner_direction_working_canon",
   "north_star": "Build an original Indian animated cinematic comedy-mystery universe whose craft, replay value and character attachment can compete globally.",
   "ambition": {
@@ -33,7 +33,8 @@
     "selection_rule": "Explore widely, combine narrowly. More ingredients do not mean a better final episode.",
     "surprise_rule": "Unexpected does not mean random: plant evidence, preserve character causality, then change the audience's interpretation.",
     "dialogue_rule": "Do not manufacture catchphrases. Write precise character truth that audiences may choose to repeat.",
-    "global_rule": "Keep Indian social detail; make intention, conflict and emotion readable without cultural footnotes. Prepare accurate subtitles and later dubbing without flattening the original."
+    "global_rule": "Keep Indian social detail; make intention, conflict and emotion readable without cultural footnotes. Prepare accurate subtitles and later dubbing without flattening the original.",
+    "reference_rule": "References are research prompts only. Extract abstract craft, then remove the reference and independently author premise, causality, dialogue, voice, visuals, staging and payoff. One exciting line or scene must never hijack the series DNA."
   },
   "khattri_lock": {
     "identity": "Khattri is the owner's fictionalized flagship avatar, not a documentary replica.",
@@ -48,7 +49,17 @@
       "fallible uncertainty"
     ],
     "recognition": "Outfits may change each episode, while face design, proportions, movement grammar and a controlled signature accent remain recognizable.",
-    "ensemble_rule": "A powerful Khattri requires powerful friends, rivals and opponents; no character is weakened to flatter him."
+    "ensemble_rule": "A powerful Khattri requires powerful friends, rivals and opponents; no character is weakened to flatter him.",
+    "owner_direction": "Khattri represents the owner as a fictional flagship presence. The camera and story must protect his dignity without turning the ensemble into servants or guaranteeing him every win.",
+    "dignity_rule": "No owner humiliation: never build comedy from degrading Khattri, making viewers look down on him, exposing owner-like private traits, or reducing him to a disposable fool, coward, creep, servant, punching bag or repeated public loser.",
+    "allowed_humanity": "Khattri may be wrong, vulnerable, outplayed, teased by trusted friends or face earned consequences only when he keeps agency, competence and self-respect and the scene is not owner humiliation.",
+    "aura_rule": "Aim for original effortless respect, warmth, controlled confidence and event-level presence. Do not copy any celebrity persona, likeness, voice, cadence, costume, gesture, catchphrase, scene or fan relationship.",
+    "dignity_test": [
+      "Is the laugh with Khattri or from character truth rather than contempt for him?",
+      "Does Khattri retain agency, competence or an honest recovery?",
+      "Would the scene still work if no owner association existed?",
+      "Are private owner facts and celebrity-specific expression absent?"
+    ]
   },
   "quality_ladder": {
     "explore": "100-200 structurally distinct possibilities may be generated before commitment.",
@@ -68,7 +79,10 @@
     "Khattri dominance achieved by making the ensemble incompetent",
     "darkness based only on abuse, gore, humiliation or policy-edge shock",
     "a score reported as audience truth without observed audience data",
-    "self-awarded perfect creative score without independent evidence"
+    "self-awarded perfect creative score without independent evidence",
+    "Khattri humiliation, contempt, dehumanization or repeated loser framing used as the joke",
+    "celebrity aura recreated through copied likeness, voice, cadence, mannerism, costume, catchphrase, staging or persona",
+    "a single owner-mentioned reference repeated until it becomes the show identity"
   ],
   "decision_order": [
     "safety_and_rights",

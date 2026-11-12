@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "status": "working_character_bible",
   "rule": "These are original working constraints. Source-locked facts win; story evolution requires a logged continuity update.",
   "characters": {
@@ -39,7 +39,10 @@
         ],
         "rule": "Change outfit with story while preserving at least two recognition anchors."
       },
-      "anti_favoritism": "Khattri earns competence and consequences. Other characters never become stupid to make him impressive."
+      "anti_favoritism": "Khattri earns competence and consequences. Other characters never become stupid to make him impressive.",
+      "owner_dignity": "No contempt framing, cheap public degradation, punching-bag loop, creep/coward/servant reduction or owner-private joke. Failure is allowed only with agency, competence, self-respect and story consequence intact.",
+      "original_aura": "Effortless respect, warmth, controlled confidence and high-impact presence must emerge from Khattri-specific choices—not celebrity imitation or compulsory victory.",
+      "friendly_roast_boundary": "Mutual friend banter may target a fictional choice, never owner identity or dignity; Khattri must retain an authentic response rather than silently absorb degradation."
     },
     "Rocky": {
       "silhouette": "broad open stance, sporty asymmetry",

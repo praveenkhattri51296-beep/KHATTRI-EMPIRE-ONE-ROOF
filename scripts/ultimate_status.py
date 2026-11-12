@@ -47,6 +47,7 @@ def main() -> int:
     workflows = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.yml"))
     pipeline=load(ROOT/"config/pipeline-registry.json")
     engineering=load(ROOT/"config/autonomy-engineering.json")
+    reality_board=load(ROOT/"toonbaazi/production/reality-check-board.json")
     checks = {
         "hygiene_gate": hygiene_ok and hygiene.get("ok") is True,
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
@@ -150,14 +151,21 @@ def main() -> int:
             "external_publish_authorized": False,
         },
         "ch2": {
-            "name": "Toonbaazi — ULTIMATE EXTREME GOD-TIER",
-            "public_brand_name":"Toonbaazi",
+            "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+            "public_brand_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER",
             "structure_validated": toonbaazi_ok,
             "validator": toonbaazi_output.splitlines()[:2],
             "release_ready": toonbaazi_ready and production_gate.get("release_ready") is True,
             "rights_ready": status.get("toonbaazi", {}).get("rights_ready") is True,
             "production_receipts": production_gate.get("counts",{}),
             "production_gate": production_gate.get("overall"),
+            "reality_check_board": {
+                "status":reality_board.get("status"),
+                "final_readiness_score":reality_board.get("scorecard",{}).get("current_score"),
+                "maximum":reality_board.get("scorecard",{}).get("maximum"),
+                "release_ready":reality_board.get("release_ready"),
+                "reason":reality_board.get("scorecard",{}).get("current_score_reason"),
+            },
             "originals_protected": status.get("toonbaazi", {}).get("source_retirement_authorized") is False,
         },
         "backend": {

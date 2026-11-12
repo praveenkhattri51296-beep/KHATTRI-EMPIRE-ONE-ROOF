@@ -153,6 +153,33 @@ def main() -> int:
     if not continuity_safe:
         failures.append("durable continuity contract is missing, stale or unsafe")
 
+    owner_operator=load("config/owner-operator-charter.json")
+    truth_contract=owner_operator.get("truth_contract",{})
+    operator_boundaries=owner_operator.get("boundaries",{})
+    inbox_policy=owner_operator.get("approval_inbox_policy",{})
+    owner_operator_safe=(
+        owner_operator.get("version")==1
+        and owner_operator.get("name")=="TOONBAAZI ULTIMATE EXTREME GOD TIER owner-operator charter"
+        and len(owner_operator.get("owner_reserved_decisions",[]))>=6
+        and len(owner_operator.get("operator_delegated_work",[]))>=6
+        and all(truth_contract.get(key) is True for key in (
+            "never_hide_failures","never_manufacture_owner_approval","never_convert_missing_evidence_into_success",
+            "respectfully_surface_risk_or_contradiction","scores_require_exact_evidence",
+        ))
+        and all(operator_boundaries.get(key) is False for key in (
+            "operator_can_publish_externally","operator_can_accept_oauth_consent","operator_can_move_money_or_trade",
+            "operator_can_permanently_delete","operator_can_bypass_law_security_or_platform_policy",
+            "owner_approval_replaces_rights_or_safety_evidence",
+        ))
+        and all(inbox_policy.get(key) is True for key in (
+            "show_only_decisions_requiring_owner_authority","do_not_interrupt_owner_for_delegated_work",
+            "blocked_items_are_not_actionable","missing_prerequisites_remain_visible",
+        ))
+    )
+    evidence["owner_operator_charter_safe"] = owner_operator_safe
+    if not owner_operator_safe:
+        failures.append("owner/operator charter is missing, dishonest or over-authorized")
+
     ultimate=load("config/ultimate-extreme-god-tier.json")
     score_policy=ultimate.get("score_policy",{})
     ultimate_safe=(

@@ -32,6 +32,79 @@ class Dashboard:
             "truth": "Read-only status only. This dashboard cannot control or install software on the owner's laptop.",
         }
 
+    def owner_approval_inbox(self) -> dict:
+        def read(relative: str) -> dict:
+            try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
+            except (OSError, ValueError): return {}
+
+        charter=read("config/owner-operator-charter.json")
+        review=read("toonbaazi/production/episodes/tb-s01e01/review-status.json")
+        production=read("reports/production-gate.json")
+        laptop=read("state/laptop-installation-status.json")
+        checks=review.get("checks",{})
+        boundaries=charter.get("boundaries",{})
+        inbox_policy=charter.get("approval_inbox_policy",{})
+        contract_valid=(
+            charter.get("version")==1
+            and boundaries
+            and all(value is False for value in boundaries.values())
+            and inbox_policy.get("show_only_decisions_requiring_owner_authority") is True
+            and inbox_policy.get("do_not_interrupt_owner_for_delegated_work") is True
+            and inbox_policy.get("blocked_items_are_not_actionable") is True
+        )
+        production_prerequisites=(
+            checks.get("voice_consent_and_table_read")=="pass"
+            and checks.get("animatic_retention")=="pass"
+            and checks.get("asset_rights")=="pass"
+            and checks.get("render_technical_qc")=="pass"
+        )
+        action_now=[]
+        waiting=[]
+        if not contract_valid:
+            waiting.append({
+                "id":"owner_operator_contract",
+                "decision":"No owner decision accepted",
+                "state":"BLOCKED_INVALID_CONTRACT",
+                "reason":"The authority and safety contract is missing or unsafe.",
+            })
+        if contract_valid and production_prerequisites and checks.get("owner_story_approval")!="approved":
+            action_now.append({
+                "id":"ep01_final_story_approval",
+                "decision":"Approve or reject the exact EP01 final candidate",
+                "state":"OWNER_DECISION_REQUIRED",
+            })
+        elif contract_valid and checks.get("owner_story_approval")!="approved":
+            waiting.append({
+                "id":"ep01_final_story_approval",
+                "decision":"Approve or reject the exact EP01 final candidate",
+                "state":"WAITING_PREREQUISITES",
+                "reason":"Table read, animatic, rights and render/QC evidence must pass first.",
+            })
+        if contract_valid and laptop.get("overall")=="BLOCKED_BY_WINDOWS_POLICY":
+            waiting.append({
+                "id":"ch1_identity_consent",
+                "decision":"Select the official account and grant read-only OAuth consent",
+                "state":"BLOCKED_BY_WINDOWS_POLICY",
+                "reason":"No unchanged-package retry or security bypass is allowed.",
+            })
+        if contract_valid and production.get("release_ready") is not True:
+            waiting.append({
+                "id":"external_publish_approval",
+                "decision":"Authorize external publishing of the exact release candidate",
+                "state":"WAITING_RELEASE_GATE",
+                "reason":"Publishing remains off until every production receipt and owner approval passes.",
+            })
+        return {
+            "contract_valid":contract_valid,
+            "action_now":action_now,
+            "action_now_count":len(action_now),
+            "waiting":waiting,
+            "delegated_work_continues_without_owner_interrupt":charter.get("approval_inbox_policy",{}).get("do_not_interrupt_owner_for_delegated_work") is True,
+            "money_or_trading_action":False,
+            "external_publish_authorized":False,
+            "truth":"Only genuine owner-reserved decisions appear here. Waiting items are not approval requests yet.",
+        }
+
     def serve(self, host: str, port: int) -> None:
         app = self
         class Handler(BaseHTTPRequestHandler):
@@ -50,6 +123,7 @@ class Dashboard:
                         try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
                         except (OSError, ValueError): data[key] = None
                     data["local_security"] = app.local_security_status()
+                    data["owner_approval_inbox"] = app.owner_approval_inbox()
                     try:
                         data["toonbaazi"] = toonbaazi_audit(app.root)
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))

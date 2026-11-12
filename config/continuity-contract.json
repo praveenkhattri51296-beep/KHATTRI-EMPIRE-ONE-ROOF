@@ -35,7 +35,8 @@
     "toonbaazi/production/reference-discovery-policy.json",
     "toonbaazi/production/executive-orchestration-charter.json",
     "state/drive-time-verification.json",
-    "state/legacy-data-disposition.json"
+    "state/legacy-data-disposition.json",
+    "config/owner-operator-charter.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

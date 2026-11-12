@@ -156,6 +156,17 @@ class RepositoryHygieneTests(unittest.TestCase):
         for package in policy["cloud"]["current_packages"]:
             self.assertIn(package,contract["current_packages"].values())
 
+    def test_owner_operator_charter_delegates_work_without_delegating_truth_or_authority(self):
+        charter=json.loads((ROOT/"config/owner-operator-charter.json").read_text(encoding="utf-8"))
+        self.assertEqual(charter["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER owner-operator charter")
+        self.assertGreaterEqual(len(charter["owner_reserved_decisions"]),6)
+        self.assertGreaterEqual(len(charter["operator_delegated_work"]),6)
+        self.assertTrue(all(charter["truth_contract"].values()))
+        self.assertTrue(all(value is False for value in charter["boundaries"].values()))
+        self.assertTrue(all(charter["approval_inbox_policy"].values()))
+        continuity=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
+        self.assertIn("config/owner-operator-charter.json",continuity["authoritative_files"])
+
     def test_ultimate_extreme_god_tier_contract_is_safe_and_honest(self):
         config=json.loads((ROOT/"config/ultimate-extreme-god-tier.json").read_text(encoding="utf-8"))
         self.assertEqual(config["name"],"ULTIMATE EXTREME GOD-TIER")

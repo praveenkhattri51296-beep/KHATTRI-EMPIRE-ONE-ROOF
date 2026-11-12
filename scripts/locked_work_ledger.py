@@ -12,6 +12,7 @@ def main()->int:
  failures=[]; rows=ledger.get('locked_work',[]); ids=[x.get('id') for x in rows]
  if len(rows)<9 or len(ids)!=len(set(ids)): failures.append('locked-work ledger missing or duplicate IDs')
  if ledger.get('recall_phrase')!='locked work dikhao': failures.append('recall phrase drift')
+ if ledger.get('recall_aliases',{}).get('CH2')!='Complete current ongoing TOONBAAZI ULTIMATE EXTREME GOD TIER project recall; private owner label only, not public identity.': failures.append('CH2 current-project recall drift')
  if any(not x.get('emoji','').endswith('🔒✅') for x in rows): failures.append('locked item emoji drift')
  policy=ledger.get('unlock_policy',{})
  for key in ('silent_unlock_forbidden','automatic_unlock_forbidden','exact_lock_id_required','impact_preview_required','new_receipt_required'):

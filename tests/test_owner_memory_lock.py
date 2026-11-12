@@ -49,6 +49,12 @@ class OwnerMemoryLockTests(unittest.TestCase):
         self.assertIn("🔒✅ LOCKED WORK", presentation["order"])
         self.assertIn("⏳ PENDING WORK", presentation["order"])
         self.assertEqual(presentation["surface"], "Arena chat response text, not an image and not a screenshot")
+        ch2 = memory["recall_triggers"]["CH2"]
+        self.assertEqual(ch2["state"], "PERMANENT_CURRENT_PROJECT_RECALL_LOCKED")
+        self.assertIn("TOONBAAZI ULTIMATE EXTREME GOD TIER", ch2["meaning"])
+        self.assertIn("private owner recall label", ch2["identity_boundary"])
+        self.assertFalse(ch2["presentation_mutation_authorized"])
+        self.assertTrue(ch2["silent_removal_forbidden"])
 
 
 if __name__ == "__main__":

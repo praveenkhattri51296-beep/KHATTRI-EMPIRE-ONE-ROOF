@@ -76,6 +76,7 @@ def main() -> int:
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
         "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
         "agent_guard_scheduled":"python scripts/agent_guard.py" in workflow,
+        "production_gate_scheduled":"python scripts/production_gate.py" in workflow,
         "owner_status_scheduled":"python scripts/owner_status.py" in workflow,
         "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
         "ultimate_status_scheduled":"python scripts/ultimate_status.py" in workflow,

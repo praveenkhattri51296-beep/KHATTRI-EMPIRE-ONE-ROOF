@@ -28,7 +28,13 @@
       "sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
     },
     "active_revision_quality_score": null,
-    "why_null": "Runtime and three language beats changed after the historical baseline was scored; no score transfers across hashes."
+    "why_null": "A fresh exact-candidate page score now exists, but final creative quality remains null until independent originality, current policy, spoken table-read and visual evidence pass.",
+    "active_revision_page_score": {
+      "raw": 89,
+      "evidence_cap": 84,
+      "reported": 84,
+      "command": "python scripts/ep01_stage_score.py --verify"
+    }
   },
   "inactive_comparison_only": [
     "toonbaazi/production/episodes/tb-s01e01/script-v1.md",
@@ -55,6 +61,16 @@
       "value": 100,
       "command": "python scripts/toonbaazi_truth.py --verify",
       "does_not_prove": "episode quality or team execution"
+    },
+    {
+      "id": "active_script_exact_page_review",
+      "scope": "exact active script hash; model-assisted page evidence only",
+      "value": 84,
+      "raw_value": 89,
+      "evidence_cap": 84,
+      "command": "python scripts/ep01_stage_score.py --verify",
+      "proves": "recorded page rubric arithmetic for the exact active hash",
+      "does_not_prove": "independent originality, performed humour, current policy, audience response, rights, final quality or approval"
     },
     {
       "id": "active_script_creative_quality",
@@ -106,6 +122,11 @@
     "automatic_fail_closed_gates": true,
     "automatic_owner_approval": false,
     "automatic_publish_authority": false,
-    "youtube_analytics_connected": false
+    "youtube_analytics_connected": false,
+    "channel_lock_path": "config/toonbaazi-channel-lock.json",
+    "ep01_stage_score_path": "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json",
+    "ep01_current_stage": 3,
+    "ep01_stage_status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
+    "active_dashboard_review": "dashboard/animatic-review.html"
   }
 }

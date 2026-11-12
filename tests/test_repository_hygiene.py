@@ -193,7 +193,7 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(config["response_contract"]["never_hide_failures"])
         self.assertTrue(config["score_policy"]["never_claim_overall_100_until_all_external_evidence_passes"])
         self.assertEqual(config["score_policy"]["version"],2)
-        self.assertEqual(config["score_policy"]["weights"],{"backend":10,"ch1":30,"ch2":50,"recovery":10})
+        self.assertEqual(config["score_policy"]["weights"],{"backend":10,"ch1":30,"toonbaazi":50,"recovery":10})
         self.assertEqual(sum(config["score_policy"]["weights"].values()),100)
         self.assertFalse(config["automation"]["self_modify_or_auto_merge"])
         self.assertFalse(config["automation"]["can_send_unsolicited_chat_messages"])
@@ -201,7 +201,7 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(config["automation"]["can_bypass_google_consent"])
         self.assertTrue(config["protected_boundaries"]["finance_or_trading"])
         ids={item["id"] for item in config["control_team"]}
-        self.assertEqual(ids,{"ch1_owner_control","ch2_toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
+        self.assertEqual(ids,{"ch1_owner_control","toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
 
     def test_ultimate_status_is_scheduled_and_read_only(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")

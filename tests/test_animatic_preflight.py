@@ -118,7 +118,7 @@ class AnimaticPreflightTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        page = (ROOT / "dashboard/animatic-review.html").read_text(encoding="utf-8")
+        page = (ROOT / "dashboard/animatic-review-v1.html").read_text(encoding="utf-8")
         expected = hashlib.sha256((EPISODE / "animatic-plan-v1.json").read_bytes()).hexdigest()
         actual = re.search(r'name="source-plan-sha256" content="([a-f0-9]{64})"', page)
         timing = re.search(r'name="dialogue-timing-sha256" content="([a-f0-9]{64})"', page)

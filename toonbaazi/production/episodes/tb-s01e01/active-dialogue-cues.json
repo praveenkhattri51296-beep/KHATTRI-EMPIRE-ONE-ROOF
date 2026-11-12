@@ -2,7 +2,7 @@
   "version": 2,
   "episode": "tb-s01e01",
   "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-  "source_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
+  "source_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
   "status": "recording_not_started",
   "language_pass": "selective_original_hinglish",
   "audio_spec": {

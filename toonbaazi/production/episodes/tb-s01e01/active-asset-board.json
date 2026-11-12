@@ -3,7 +3,7 @@
   "episode": "tb-s01e01",
   "status": "priority_board_assets_not_created",
   "source_manifest": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
-  "source_manifest_sha256": "b318c4eebdb9228d0ddb79122b24d5b4be91b1daf90c155ab4ad3bf9c29a1a4a",
+  "source_manifest_sha256": "9122c9da7b90971d1c68c5d1d1c904774485504d4835568a1dcbdaee673c9448",
   "priority_counts": {
     "P0": 21,
     "P1": 25,

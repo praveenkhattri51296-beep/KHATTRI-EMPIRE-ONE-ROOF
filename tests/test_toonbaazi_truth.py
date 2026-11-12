@@ -22,6 +22,7 @@ class ToonbaaziTruthTests(unittest.TestCase):
         self.assertEqual(report["series_blueprint"], "Series Canon")
         self.assertEqual(report["active_script"], "Selected Version B")
         self.assertIsNone(report["active_revision_score"])
+        self.assertEqual(report["active_revision_page_score"], 84)
         self.assertFalse(report["proven"])
         self.assertFalse(report["release_ready"])
         self.assertEqual(report["freeze"], "OPEN")

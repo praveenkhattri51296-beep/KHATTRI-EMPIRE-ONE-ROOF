@@ -46,8 +46,15 @@
   "promotion": "table_read_candidate_not_final_winner",
   "release_ready": false,
   "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
-  "active_production_revision_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
+  "active_production_revision_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
   "active_production_revision_score": null,
   "score_transfer_to_active_revision": false,
-  "truth": "The 89 raw / 84 capped result belongs to the historical scored baseline hash. The selected Version B production revision is active but unscored until exact-candidate evidence exists."
+  "truth": "The 89 raw / 84 capped historical comparison remains bound to its baseline hash. The active selected Version B now has a separate fresh 89 raw / 84 capped exact-candidate page review; final quality remains unscored and unproven until independent, spoken, visual, rights, policy and owner evidence exists.",
+  "active_production_revision_page_score": {
+    "raw_score": 89,
+    "evidence_cap": 84,
+    "reported_score": 84,
+    "command": "python scripts/ep01_stage_score.py --verify",
+    "scope": "exact active candidate page only"
+  }
 }

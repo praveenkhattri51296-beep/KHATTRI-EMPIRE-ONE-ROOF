@@ -116,9 +116,9 @@ The café laughs. Golu sees the viewer counter rise.
 
 Khattri quietly covers the QR card with his empty saucer.
 
-The counter stops rising.
+The **JOINED** counter stops rising; phones already inside keep reacting.
 
-When he removes the saucer, it rises again.
+When he removes the saucer, new joins begin again.
 
 ## S05 — THE MONSOON CLOSES THE DOOR (2:20–2:56)
 
@@ -153,7 +153,7 @@ Rocky looks at Khattri.
 **ROCKY**
 Pastel hoodie ke andar kya chal raha hai?
 
-A photo appears: Khattri speaking to Staff yesterday.
+A cropped frame appears from yesterday’s public café recap: Khattri speaking to Staff, with the bill counter cut out.
 
 **GOLU**
 Prank hai toh bol de. Hurt main crowd ke baad ho jaunga.
@@ -252,7 +252,7 @@ Rain, breathing, no SFX.
 
 Khattri studies the room—not code, people.
 
-Every vote triggers brighter screens. Every hesitation darkens them. The system survives on reactions.
+Every vote triggers brighter screens. Every hesitation darkens them. The page has no force of its own; the room keeps enforcing its prompts.
 
 **KHATTRI**
 Isko password nahi chahiye. Performance chahiye.
@@ -307,7 +307,7 @@ Teen?
 **GOLU**
 Focus movement pe hai. Accounts baad mein.
 
-The trio’s honest truths give the system nothing to weaponize.
+The room’s laughter turns warm instead of predatory. Truth without shame gives the prompts less leverage.
 
 ## S12 — THE SYSTEM PANICS (6:58–7:38)
 

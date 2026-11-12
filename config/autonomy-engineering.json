@@ -28,7 +28,7 @@
     "three_failure_quarantine": "Useful for a persistent runner, but GitHub-hosted jobs are ephemeral; do not claim cross-run quarantine without durable trusted state.",
     "deadman_alert": "A job cannot reliably alert that it did not run; requires an independent external monitor.",
     "daily_compute_budget": "Current six-hour schedule and ten-minute timeout already bound runs; add cost routing only when real paid workloads exist.",
-    "level_9_self_healing": "Not justified while external CH1/CH2 evidence gates, not orchestration scale, are the actual blockers."
+    "level_9_self_healing": "Not justified while external CH1/Toonbaazi evidence gates, not orchestration scale, are the actual blockers."
   },
   "rejected_claims": {
     "github_actions_guarantees_24_7": false,

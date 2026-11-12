@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "channel_identity": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "legacy_internal_alias": "CH2",
+  "legacy_alias_status": "deprecated_internal_compatibility_only",
+  "identity_locked": true,
+  "production_work_allowed": true,
+  "external_publish_authorized": false,
+  "channel_rename_authorized": false,
+  "channel_delete_authorized": false,
+  "external_account_mutation_authorized": false,
+  "lock_rule": "Lock protects identity, originals and external account state. It does not freeze creative development or block evidence-gated EP01 production work.",
+  "protected_google_drive_folder": {
+    "id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
+    "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+    "observed_at_utc": "2026-11-11T23:00:00Z",
+    "metadata_verified": true,
+    "contents_read": false,
+    "mutation_performed": false,
+    "permissions_changed": false,
+    "sharing_changed": false,
+    "policy": "Do not read descendants, upload, edit, move, rename, share, trash or delete. Display protection status only."
+  },
+  "boundaries": {
+    "authorizes_publish": false,
+    "authorizes_channel_mutation": false,
+    "authorizes_cloud_folder_mutation": false,
+    "authorizes_permanent_deletion": false,
+    "authorizes_credential_access": false
+  }
+}

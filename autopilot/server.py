@@ -41,6 +41,18 @@ class Dashboard:
             center={}
         services=center.get("services",{})
         boundaries=center.get("boundaries",{})
+        try:
+            channel_lock=json.loads((self.root/"config/toonbaazi-channel-lock.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            channel_lock={}
+        protected_folder=channel_lock.get("protected_google_drive_folder",{})
+        folder_lock_safe=(
+            channel_lock.get("identity_locked") is True
+            and channel_lock.get("external_publish_authorized") is False
+            and protected_folder.get("id")=="14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy"
+            and protected_folder.get("metadata_verified") is True
+            and all(protected_folder.get(key) is False for key in ("contents_read","mutation_performed","permissions_changed","sharing_changed"))
+        )
         contract_valid=(
             center.get("version")==1
             and set(services)=={"laptop","google_drive","dropbox"}
@@ -85,6 +97,7 @@ class Dashboard:
             )
             and dropbox.get("toonbaazi_backup_active_shared_links")==0
             and dropbox.get("mutation_performed_in_refresh") is False
+            and folder_lock_safe
         )
         return {
             "status":"ATTENTION" if contract_valid and cloud_safe else "BLOCKED",
@@ -95,6 +108,14 @@ class Dashboard:
             "cloud_evidence_safe":cloud_safe if contract_valid else False,
             "read_only":True,
             "live_connector_refresh_available_in_dashboard":False,
+            "protected_folder_lock": {
+                "safe": folder_lock_safe,
+                "name": protected_folder.get("name"),
+                "metadata_verified": protected_folder.get("metadata_verified") is True,
+                "contents_read": protected_folder.get("contents_read"),
+                "mutation_performed": protected_folder.get("mutation_performed"),
+                "policy": protected_folder.get("policy"),
+            },
             "truth":center.get("truth") if contract_valid else "Security control-center evidence is missing or unsafe.",
         }
 
@@ -196,17 +217,19 @@ class Dashboard:
                         data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
                         data["completeness"] = json.loads((app.root / "toonbaazi/production/completeness-matrix.json").read_text(encoding="utf-8"))
                         data["ep01_review"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/review-status.json").read_text(encoding="utf-8"))
-                        data["ep01_board"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/scene-board.json").read_text(encoding="utf-8"))
+                        data["ep01_board"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json").read_text(encoding="utf-8"))
+                        data["ep01_stage_score"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json").read_text(encoding="utf-8"))
                     except (OSError, ValueError, KeyError) as exc:
                         data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
                         data["creative_battle"] = None
                         data["completeness"] = None
                         data["ep01_review"] = None
                         data["ep01_board"] = None
+                        data["ep01_stage_score"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
-                if path == "/animatic-review.html":
-                    body = (app.root / "dashboard/animatic-review.html").read_bytes()
+                if path in ("/animatic-review.html", "/animatic-review-v1.html"):
+                    body = (app.root / "dashboard" / path.removeprefix("/")).read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
                     self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")

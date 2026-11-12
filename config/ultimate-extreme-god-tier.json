@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "ULTIMATE EXTREME GOD-TIER",
-  "mission": "Keep CH1 owner control, CH2 Toonbaazi production, repository safety, cloud evidence, recovery and legacy-pipeline hygiene under one evidence-first fail-closed control team.",
+  "mission": "Keep CH1 owner control, Toonbaazi production, repository safety, cloud evidence, recovery and legacy-pipeline hygiene under one evidence-first fail-closed control team.",
   "owner_commands": {
     "Status": "Rebuild and explain the zero-to-current status, changes, automation health, failures, drift and pending work.",
     "Recap": "Rebuild and explain the zero-to-current history, completed work, current truth, backend improvements and pending work."
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "id": "ch2_toonbaazi_production",
+      "id": "toonbaazi_production",
       "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
       "public_brand_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
       "scope": "Toonbaazi canon, scripts, production evidence, rights, render, lip-sync, QC and owner release gate",
@@ -74,7 +74,7 @@
     "weights": {
       "backend": 10,
       "ch1": 30,
-      "ch2": 50,
+      "toonbaazi": 50,
       "recovery": 10
     }
   },

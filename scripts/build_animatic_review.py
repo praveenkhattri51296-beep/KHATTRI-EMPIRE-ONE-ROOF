@@ -12,7 +12,7 @@ EPISODE = ROOT / "toonbaazi/production/episodes/tb-s01e01"
 PLAN = EPISODE / "animatic-plan-v1.json"
 CUES = EPISODE / "dialogue-cues-v1.json"
 TIMING = EPISODE / "dialogue-timing-v1.json"
-OUTPUT = ROOT / "dashboard/animatic-review.html"
+OUTPUT = ROOT / "dashboard/animatic-review-v1.html"
 
 plan = json.loads(PLAN.read_text(encoding="utf-8"))
 cues_doc = json.loads(CUES.read_text(encoding="utf-8"))

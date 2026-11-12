@@ -4,7 +4,7 @@
   "status": "selected_version_b_unique_active_final_story_approval_pending",
   "exact_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
   "active_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-  "active_script_sha256": "965cfad915b2e53596c47c380c8a6f056d7c905be82a54c5f17aeee3a01bcd66",
+  "active_script_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
   "creative_identity": "selected_version_b",
   "production_revision": 2,
   "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
@@ -12,7 +12,7 @@
     "script-v1.md",
     "ultimate-battle/version-a-foundation-perfected.md"
   ],
-  "decision": "Keep one canonical selected Version B script, apply the 8:30 timing and selective-language production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.",
+  "decision": "Keep one canonical selected Version B script, apply the 8:30 timing, selective-language and logic-clarity production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.",
   "non_negotiables": [
     "independent Toonbaazi authorship",
     "Khattri dignity, agency, warmth and fallibility without compulsory victory",

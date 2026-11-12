@@ -5,9 +5,9 @@
   "fps": 30,
   "runtime_seconds": 510,
   "source_plan": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
-  "source_plan_sha256": "d0ffcb0ded4d7e390de101e7a7c8a511e57c4bdb2a1d3453aa5844bd96b7078d",
+  "source_plan_sha256": "8f148e12c500796c00d7d965e54f1da4cd66b817e417a7adbbfcbfb9baf21bf6",
   "source_cues": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
-  "source_cues_sha256": "83d6306bc20d036ade5be978c36e79a587ec09752bff5b657a71444d63cd9ea9",
+  "source_cues_sha256": "5d5b6c2a33c55c06513eb4140127805882f183b9c4ad87fb4d16184d7b02e915",
   "cue_count": 46,
   "pressure_shots": [],
   "speaker_target_seconds": {

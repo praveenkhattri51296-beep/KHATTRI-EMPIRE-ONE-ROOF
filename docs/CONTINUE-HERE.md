@@ -7,12 +7,12 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - `Status` means a fresh zero-to-current full status: history, changes, automation health, failures, drift, pending work and `⚙️ Backend sudhar`.
 - `Recap` means a fresh zero-to-current full recap with the same complete scope.
 - Replies stay simple Hinglish, short, main-points-first and emoji-assisted. Long detail appears only when requested.
-- Mission score uses granular evidence V2 (backend 10, CH1 30, CH2 50, recovery 10), so verified partial progress is visible; missing proof earns zero and cannot be hidden by system integrity.
+- Mission score uses granular evidence V2 (backend 10, CH1 30, Toonbaazi 50, recovery 10), so verified partial progress is visible; missing proof earns zero and cannot be hidden by system integrity.
 
 ## Control team
 
 - 🎭 CH1 owner control: Unfortunately Human branding, exact identity and read-only owner proof.
-- 🎬 CH2 production: Toonbaazi canon, scripts, production, render, lip-sync, rights, QC and release evidence.
+- 🎬 Toonbaazi production: Toonbaazi canon, scripts, production, render, lip-sync, rights, QC and release evidence.
 - ⚙️ Backend safety: tests, hashes, dependency monitoring, status, recovery and privacy.
 - 🧹 Legacy guard: blocks retired agents, unsafe publishers, duplicate packages and obsolete workflows.
 - ☁️ Cloud evidence: privacy-minimal Drive/Dropbox package, permission, sharing and backup checks.
@@ -26,7 +26,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 
 ## Fail-closed truth
 
-- Never claim overall 100/100 while CH1 owner proof, CH2 release evidence or real restore evidence is missing.
+- Never claim overall 100/100 while CH1 owner proof, Toonbaazi release evidence or real restore evidence is missing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
 - Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
 - Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.

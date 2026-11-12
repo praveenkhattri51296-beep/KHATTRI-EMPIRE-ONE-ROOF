@@ -40,12 +40,16 @@ jobs:
         run: |
           python scripts/build_ep01_active_package.py
           python scripts/ep01_active_preflight.py
+          python scripts/build_active_animatic_review.py
       - name: One-source truth verification
         run: python scripts/toonbaazi_truth.py --verify
       - name: Creative lineage and score-scope guard
         run: python scripts/creative_lineage_preflight.py
       - name: Evidence-gated next-episode autopilot contract
-        run: python scripts/next_episode_autopilot.py --verify
+        run: |
+          python scripts/next_episode_autopilot.py --verify
+          python scripts/toonbaazi_channel_lock.py --verify
+          python scripts/ep01_stage_score.py --verify
       - name: EP01 preserved V1 animatic review build and preflight
         run: |
           python scripts/build_dialogue_timing.py

@@ -290,7 +290,7 @@ def main() -> int:
         and ultimate.get("response_contract",{}).get("include_backend_improvement_footer") is True
         and score_policy.get("never_claim_overall_100_until_all_external_evidence_passes") is True
         and score_policy.get("version") == 2 and score_policy.get("granular_evidence_progress") is True
-        and score_policy.get("weights") == {"backend":10,"ch1":30,"ch2":50,"recovery":10}
+        and score_policy.get("weights") == {"backend":10,"ch1":30,"toonbaazi":50,"recovery":10}
         and sum(score_policy.get("weights",{}).values()) == 100
         and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False
         and ultimate.get("protected_boundaries",{}).get("finance_or_trading") is True

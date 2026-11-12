@@ -119,7 +119,7 @@ def main() -> int:
             "owner_identity_receipt": {"earned":6 if ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS" else 0,"possible":6,"passed":ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS"},
             "activation_ready": {"earned":5 if ch1_ready else 0,"possible":5,"passed":ch1_ready},
         },
-        "ch2": {
+        "toonbaazi": {
             "structure_validated": {"earned":5 if toonbaazi_ok else 0,"possible":5,"passed":toonbaazi_ok},
             "ep01_package": {"earned":4 if ep01_package else 0,"possible":4,"passed":ep01_package},
             "current_dialogue_cues": {"earned":4 if cue_manifest_valid else 0,"possible":4,"passed":cue_manifest_valid},
@@ -139,7 +139,7 @@ def main() -> int:
     mission_checks = {
         "repository_and_backend": integrity_score == 100,
         "ch1_verified_owner_control": ch1_ready,
-        "ch2_release_ready": toonbaazi_ready,
+        "toonbaazi_release_ready": toonbaazi_ready,
         "real_restore_proven": restore_ready,
     }
 
@@ -147,7 +147,7 @@ def main() -> int:
     if not ch1_ready:
         blockers.append("CH1 exact owner control is not verified; V9/Guardian remain blocked by Windows policy and OAuth was not started")
     if not toonbaazi_ready:
-        blockers.append("CH2 needs final render, rights, lip-sync/QC and owner approval")
+        blockers.append("Toonbaazi needs final render, rights, lip-sync/QC and owner approval")
     if not restore_ready:
         blockers.append("real owner-data restore proof is unavailable")
     if bridge_incident.get("credential_activation") == "UNVERIFIED":
@@ -175,7 +175,7 @@ def main() -> int:
             "control_checks":ch1_gate.get("checks",{}),
             "external_publish_authorized": False,
         },
-        "ch2": {
+        "toonbaazi": {
             "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
             "public_brand_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER",
             "structure_validated": toonbaazi_ok,
@@ -319,7 +319,7 @@ def main() -> int:
         f"🛡️ System integrity: {integrity_score}/100",
         f"🎯 Mission completion: {mission_score}/100",
         f"🎭 CH1 owner control verified: {'YES' if ch1_ready else 'NO'}",
-        f"🎬 CH2 release ready: {'YES' if toonbaazi_ready else 'NO'}",
+        f"🎬 Toonbaazi release ready: {'YES' if toonbaazi_ready else 'NO'}",
         f"⚙️ Backend sudhar: audits active; legacy paths {len(report['backend']['legacy_paths_present'])}; unknown packages {len(report['backend']['unknown_packages'])}",
     ]
     if blockers:

@@ -78,7 +78,10 @@ def verify() -> dict:
     if preflight.get("active_production_revision_score") is not None or preflight.get("score_transfer_to_active_revision") is not False:
         failures.append("historical score transferred to changed active script")
     if truth["active_episode"].get("active_revision_quality_score") is not None:
-        failures.append("unearned active quality score")
+        failures.append("unearned active final quality score")
+    page_score = truth["active_episode"].get("active_revision_page_score", {})
+    if page_score.get("reported") != 84 or page_score.get("raw") != 89 or page_score.get("evidence_cap") != 84:
+        failures.append("exact active page score drift")
 
     comparison = load(ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/comparison.json")
     totals = {key: sum(row[key] for row in comparison["dimensions"].values()) for key in (
@@ -108,7 +111,7 @@ def verify() -> dict:
         failures.append("truth was frozen before proof and owner approval")
 
     next_episode = truth.get("next_episode_system", {})
-    for key in ("pipeline_path", "reference_registry_path"):
+    for key in ("pipeline_path", "reference_registry_path", "channel_lock_path", "ep01_stage_score_path", "active_dashboard_review"):
         rel = next_episode.get(key)
         if not rel or not (ROOT / rel).is_file():
             failures.append(f"missing next-episode authority: {key}")
@@ -138,6 +141,7 @@ def verify() -> dict:
         "active_script_sha256": active_hash,
         "historical_version_b_score": 89,
         "active_revision_score": None,
+        "active_revision_page_score": page_score.get("reported"),
         "planning_ready": state.get("planning_ready"),
         "proven": False,
         "release_ready": False,

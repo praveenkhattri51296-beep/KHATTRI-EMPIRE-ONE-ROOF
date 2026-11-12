@@ -1,7 +1,7 @@
 {
-  "version": 1,
-  "verified_at": "2026-11-12T18:45:25Z",
-  "method": "read-only repository allowlist check plus Google Drive metadata/text review and Dropbox metadata/text review",
+  "version": 2,
+  "verified_at": "2026-11-12T18:52:13Z",
+  "method": "repository allowlist review plus Google Drive metadata, permissions, manifest/text and checksum review plus Dropbox metadata/text review",
   "repository": {
     "current_runtime_agents": 12,
     "current_creative_agents": 17,
@@ -10,7 +10,8 @@
     "classification": "CURRENT_ALLOWLIST_CLEAN"
   },
   "google_drive": {
-    "active_agent_or_handoff_matches_reviewed": 8,
+    "active_agent_or_handoff_matches_reviewed": 9,
+    "cleanup_evidence": "state/google-drive-cleanup-evidence-2026-11-12.json",
     "items": [
       {
         "class": "latest_toonbaazi_resume_handoff",
@@ -27,14 +28,26 @@
           "old worker-folder scope and pipeline lock do not override current owner contracts",
           "old scores and deployment state are historical"
         ],
-        "disposition": "retain as historical rollback evidence; never execute as current instructions"
+        "disposition": "retained as historical rollback evidence; never execute as current instructions"
       },
       {
         "class": "superseded_toonbaazi_resume_handoffs",
         "count": 6,
-        "classification": "ACTIVE_JUNK_SUPERSEDED_HISTORY",
+        "classification": "RECOVERABLY_TRASHED_SUPERSEDED_HISTORY",
         "active_authority": false,
-        "disposition": "do not use; preserve only as recoverable history until retention proof permits cleanup"
+        "disposition": "moved to recoverable Google Drive Trash; latest historical extract retained"
+      },
+      {
+        "class": "jarvis_brain_executable_agent_bundle",
+        "count": 1,
+        "classification": "RECOVERABLY_TRASHED_UNREVIEWED_EXECUTABLE_AGENT",
+        "active_authority": false,
+        "stale_or_conflicting": [
+          "invited any agent to resume outside current contracts",
+          "contained boot, arm, deadman, jobs, kernel, memo and supervisor execution material",
+          "was not an approved backend-agent authority"
+        ],
+        "disposition": "moved to recoverable Google Drive Trash; mixed recovery backup retained in explicit hold"
       },
       {
         "class": "third_party_youtube_agent_setup_guide",
@@ -49,7 +62,7 @@
           "installation would duplicate current reviewed capabilities",
           "third-party code was not audited or approved"
         ],
-        "disposition": "do not install or execute; Drive item is not owner-controlled"
+        "disposition": "do not install or execute; Drive item is not owner-controlled and cannot be trashed by this account"
       }
     ]
   },
@@ -70,8 +83,11 @@
       }
     ]
   },
-  "mutation_performed": false,
+  "mutation_performed": true,
+  "mutation_type": "recoverable_trash_and_quarantine_labeling_only",
+  "permanent_deletion_performed": false,
   "permanent_deletion_authorized": false,
+  "sharing_or_permissions_changed": false,
   "finance_or_trading_touched": false,
-  "truth": "One latest Drive handoff has limited historical value, but none of the reviewed previous-agent files is current authority. Six old handoffs, the third-party setup guide and the Dropbox 60-second agent guidance are junk for active execution."
+  "truth": "No reviewed previous-agent file is current authority. Six superseded handoffs and one unreviewed JARVIS executable bundle were moved to recoverable Trash. The useful latest historical handoff, protected mixed recovery evidence, current Toonbaazi assets and backend continuity contracts remain."
 }

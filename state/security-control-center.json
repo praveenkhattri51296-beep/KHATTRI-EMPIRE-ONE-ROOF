@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "verified_at": "2026-11-12T18:43:17Z",
-  "mode": "consolidated-read-only-evidence",
+  "verified_at": "2026-11-12T18:52:13Z",
+  "mode": "consolidated-read-only-dashboard-with-external-cleanup-evidence",
   "services": {
     "laptop": {
       "state_source": "state/laptop-installation-status.json",
@@ -16,7 +16,13 @@
       "active_bridge_laptop_matches": 0,
       "active_bridge_search_complete": true,
       "scoped_restore_evidence": "VERIFIED",
-      "mutation_performed_in_refresh": false
+      "cleanup_evidence": "state/google-drive-cleanup-evidence-2026-11-12.json",
+      "cleanup_mode": "RECOVERABLE_TRASH_ONLY",
+      "cleanup_items_trashed": 15,
+      "permanent_deletion_performed": false,
+      "sharing_or_permissions_changed": false,
+      "protected_mixed_recovery_hold_found": true,
+      "mutation_performed_in_refresh": true
     },
     "dropbox": {
       "connector_enabled": true,
@@ -33,8 +39,11 @@
     "classification_source": "state/legacy-agent-material-classification.json",
     "current_authority_files": 0,
     "historical_useful_extract_only": 1,
-    "active_junk_items": 8,
-    "mutation_performed": false
+    "recoverably_trashed_superseded_handoffs": 6,
+    "recoverably_trashed_executable_agent_bundles": 1,
+    "remaining_active_execution_junk_items": 2,
+    "remaining_items_blocked_from_execution": true,
+    "mutation_performed": true
   },
   "boundaries": {
     "dashboard_can_call_cloud_connectors": false,
@@ -45,5 +54,5 @@
     "dashboard_can_accept_oauth_consent": false,
     "dashboard_can_move_money_or_trade": false
   },
-  "truth": "One dashboard can display consolidated laptop, Google Drive and Dropbox evidence. It does not create a remote laptop bridge or grant cloud mutation authority. Connector-backed live checks are performed outside the dashboard and persisted only as privacy-minimal status evidence."
+  "truth": "One dashboard displays consolidated laptop, Google Drive and Dropbox evidence. External connector cleanup used recoverable Trash only and did not grant the dashboard cloud mutation authority, create a remote laptop bridge, change sharing or permanently delete data."
 }

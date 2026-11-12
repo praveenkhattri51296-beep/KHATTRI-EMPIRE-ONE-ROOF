@@ -47,10 +47,20 @@ class Dashboard:
         )
         google=services.get("google_drive",{})
         dropbox=services.get("dropbox",{})
+        drive_mutation_safe=(
+            google.get("mutation_performed_in_refresh") is False
+            or (
+                google.get("mutation_performed_in_refresh") is True
+                and google.get("cleanup_mode")=="RECOVERABLE_TRASH_ONLY"
+                and google.get("permanent_deletion_performed") is False
+                and google.get("sharing_or_permissions_changed") is False
+                and google.get("protected_mixed_recovery_hold_found") is True
+            )
+        )
         cloud_safe=(
             google.get("credential_validation")=="PASS"
             and google.get("active_bridge_laptop_matches")==0
-            and google.get("mutation_performed_in_refresh") is False
+            and drive_mutation_safe
             and dropbox.get("credential_validation")=="PASS"
             and dropbox.get("toonbaazi_backup_found") is True
             and dropbox.get("toonbaazi_backup_active_shared_links")==0

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T18:52:13Z",
+  "scope": "Google Drive legacy-agent and duplicate cleanup for TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "method": "metadata, permissions, manifest/text and checksum review; recoverable Trash only",
+  "safety": {
+    "permanent_deletion_performed": false,
+    "sharing_changed": false,
+    "permissions_changed": false,
+    "finance_or_trading_touched": false,
+    "toonbaazi_production_assets_trashed": false,
+    "new_project_or_backend_agent_authority_changed": false
+  },
+  "trashed": {
+    "recoverable_only": true,
+    "count": 15,
+    "items": [
+      {
+        "id": "1rZd5T4N10TeCBsW2zCcZL2aNYF0Uto8m",
+        "name": "JARVIS-BRAIN",
+        "reason": "unreviewed executable agent bundle that invited any agent to resume; protected mixed recovery backup remains active"
+      },
+      {
+        "id": "1HMAmsCmlaF3o0wf9fywmP6JCLqNN18-U",
+        "name": "PERSIST.zip",
+        "reason": "redundant executable agent/kernel snapshot inside protected mixed recovery backup"
+      },
+      {
+        "id": "1pz_5HPCFgm8Dk3YfwT8UvwsnDh8bw-Qb",
+        "name": "JARVIS-PATCH.zip",
+        "reason": "redundant unreviewed agent patch snapshot inside protected mixed recovery backup"
+      },
+      {
+        "id": "14mMgFaXoRXIlMaNNatx-IWu44WKBc255",
+        "name": "google_drive.zip",
+        "reason": "redundant bridge, autopilot and installer snapshot; no active Drive bridge is authorized"
+      },
+      {
+        "id": "1B2VS_bS849gZ6LhNFUdZoRl11C0eDw4z",
+        "name": "wtest.zip",
+        "reason": "manifest explicitly classified it as test junk"
+      },
+      {
+        "id": "1PNDg119AoMOhFzWisj1xzxgU2_XTN_Wf",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08e.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "1P3SsQHlmh2eXYnSGDx807CLLfcSmk4Q8",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08d.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "1GivZoHhcN4zpFTnvcKMRGPrd1qbU6Gle",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08c.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "1pY9xf_BR07a-AiaDtXqCqOsaBK70P7XJ",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08b.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "15uiuAphwfzwz_jbS85J0QgVM7ZJ9PqCp",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1_UPDATED_2026-11-08.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "1JTSfoaWJ5akvtab5MLh_4Ez1BLisOlsg",
+        "name": "TOONBAAZI_RESUME_HANDOFF_V1.md",
+        "reason": "superseded handoff; latest historical extract retained"
+      },
+      {
+        "id": "13pRsjQaWO6g5CtTXdfUYGViRgjkMImpU",
+        "name": "TOONBAAZI_DRIVE_BACKUP_INDEX_2026-11-11.md",
+        "reason": "older cumulative index; newest and largest index retained"
+      },
+      {
+        "id": "1_sh9Kj0xeq5skKHo8MSPrSf26wB1dFVL",
+        "name": "TOONBAAZI_DRIVE_BACKUP_INDEX_2026-11-11.md",
+        "reason": "older cumulative index; newest and largest index retained"
+      },
+      {
+        "id": "1HMguuCCE66eRm7OL6basRRaeLZm1BfmQ",
+        "name": "TOONBAAZI_DRIVE_BACKUP_INDEX_2026-11-11.md",
+        "reason": "older cumulative index; newest and largest index retained"
+      },
+      {
+        "id": "1fiZ3lhP2nBCC7rYyr8uh6V1gNVMoFU3L",
+        "name": "TOONBAAZI_EXPRESSION_SHEETS_BACKUP_2026-11-11.zip",
+        "reason": "byte-identical duplicate; same size and MD5 as retained copy"
+      }
+    ]
+  },
+  "retained": {
+    "latest_historical_handoff": {
+      "id": "1RXDs_1-mTisuvvUa3M_HzYDx41Wm7lPl",
+      "active_authority": false
+    },
+    "latest_drive_backup_index": {
+      "id": "1p_vtQJkXxYwV75EFiuDuVpRELgTtwV7u",
+      "md5": "8bcde9730beb3948bba99bb5ad6b6f6f"
+    },
+    "expression_sheets_backup": {
+      "id": "1GRpMGiXRFyKloB2Dd2xP8jp4mf_urDZA",
+      "md5": "b6f2ec3554e8d864df3aebf731e97cda"
+    },
+    "mixed_recovery_hold": {
+      "id": "12ShvxBdfSeLNqobpY6CX9UEu06gWfZ4V",
+      "renamed_to": "RECOVERY-HOLD-MIXED-2026-11-12",
+      "owner_only_permission_count": 1,
+      "active_children_after_cleanup": 7,
+      "use": "protected recovery evidence only; not executable authority"
+    },
+    "protected_categories": [
+      "Toonbaazi production and code backups",
+      "blueprints and manifests",
+      "Dropbox original-data multipart archive",
+      "reference media and channel art",
+      "studio tools and output",
+      "screenshots and archive evidence",
+      "latest rollback/source history"
+    ]
+  },
+  "verification": {
+    "active_resume_handoffs": 1,
+    "active_drive_backup_indexes": 1,
+    "active_expression_sheet_archives": 1,
+    "active_bridge_laptop_matches": 0,
+    "active_jarvis_persist_installer_or_deadman_matches": 0,
+    "protected_mixed_recovery_hold_found": true
+  },
+  "truth": "Cleanup removed only recoverable superseded duplicates, explicit test junk and unreviewed executable legacy-agent material. Current Toonbaazi assets, reusable project material, protected recovery evidence and backend continuity contracts were retained."
+}

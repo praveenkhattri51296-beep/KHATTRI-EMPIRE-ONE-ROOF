@@ -43,7 +43,8 @@
     "scripts/short_from_long.py",
     "scripts/doctor.py",
     "scripts/tool_scout.py",
-    "autopilot/dark_channel.py"
+    "autopilot/dark_channel.py",
+    "state/content-drafts.json"
   ],
   "rules": {
     "unknown_workflow_blocks": true,

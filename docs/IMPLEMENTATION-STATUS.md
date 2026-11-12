@@ -25,6 +25,7 @@
 - Added the `ULTIMATE EXTREME GOD-TIER` control contract and dedicated CH1, CH2, backend-safety, legacy-guard and cloud-evidence team lanes. `Status` and `Recap` now mean zero-to-current full evidence reports with an emoji backend-improvement footer.
 - Added `scripts/ultimate_status.py` to every pull request and six-hour audit. It separately scores repository/system integrity and mission completion so healthy automation can never conceal missing CH1, CH2 or real-restore evidence.
 - Added `config/pipeline-registry.json` as an exact fail-closed allowlist for the three reviewed workflows. Any unknown workflow, retired pipeline/agent return, external publishing flag or destructive-action drift now blocks the audit.
+- Deep pipeline review found and removed the last tracked 60-second `state/content-drafts.json` artifact plus its dormant fallback factory. Content replenishment is now hard-locked to the canonical 300–600 second Toonbaazi bank, emits only `state/toonbaazi-development.json`, and blocks any short-form drift.
 
 ## Owner laptop evidence
 

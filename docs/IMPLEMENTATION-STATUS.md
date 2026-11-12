@@ -15,6 +15,8 @@
 - Removed the old Unfortunately Human render/publisher/recovery stack because its scripts, renders, rights and exact identity were not production-proven. Only approved branding and read-only V9 identity verification remain.
 - Removed stale platform doctor/tool-downloader scripts that produced misleading network failures or could install unreviewed packages.
 - Retired the old cloud Jarvis workspaces and Vault V1 using recoverable trash; current owner packages remain private at cloud root.
+- Recoverably retired twenty obsolete dashboard generations plus stale bridge, handoff, audit, automation patch and channel-art distributions while preserving Toonbaazi evidence/backups, personal vault data and unclassified archives.
+- Added `config/retention-policy.json` as the permanent fail-closed cloud/repository/laptop allowlist contract.
 - Pinned retained GitHub Actions to full commit SHAs and added hygiene regression tests preventing retired agents and packages from returning.
 
 ## Toonbaazi truth

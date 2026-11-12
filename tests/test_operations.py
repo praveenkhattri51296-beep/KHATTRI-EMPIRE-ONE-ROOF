@@ -40,8 +40,21 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(first["created"], 0)
         self.assertEqual(second["created"], 0)
         self.assertEqual(first["total"], 1)
-        drafts = json.loads((self.root / "state/toonbaazi-development.json").read_text())["drafts"]
+        development=json.loads((self.root / "state/toonbaazi-development.json").read_text())
+        self.assertEqual(development["version"],2)
+        self.assertEqual(development["scope"],"toonbaazi-long-form-only")
+        drafts=development["drafts"]
         self.assertEqual(drafts[0]["approval"], "not-approved")
+        self.assertEqual(drafts[0]["kind"],"long")
+        self.assertEqual(drafts[0]["runtime_target_sec"],480)
+        self.assertFalse((self.root/"state/content-drafts.json").exists())
+
+    def test_content_factory_blocks_non_long_form_drift(self):
+        atomic_json(self.root/"toonbaazi/episodes.json",{"jobs":[{
+            "slug":"bad-short","title":"Bad","kind":"short","runtime_target_sec":60,"canon":"proposal"
+        }]})
+        with self.assertRaisesRegex(ValueError,"non-long-form"):
+            create_drafts(self.root)
 
     def test_stale_toonbaazi_queue_moves_to_future(self):
         past = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()

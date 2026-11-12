@@ -41,6 +41,6 @@ jobs:
             reports/*.json
             config/retention-policy.json
             state/rights-manifest.json
-            state/content-drafts.json
+            state/toonbaazi-development.json
           if-no-files-found: warn
           retention-days: 30

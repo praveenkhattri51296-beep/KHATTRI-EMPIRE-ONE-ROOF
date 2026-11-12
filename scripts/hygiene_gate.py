@@ -25,7 +25,7 @@ RETIRED_PATHS = {
     "scripts/auto_publish.py", "scripts/dark_channel_control.py",
     "scripts/render_queue.py", "scripts/short_from_long.py", "scripts/doctor.py",
     "scripts/tool_scout.py", "dark7.py", "autopilot/dark_channel.py",
-    "config/dark-psychology.json", "channel1-dark-v3/scripts-bank.json",
+    "config/dark-psychology.json", "state/content-drafts.json", "channel1-dark-v3/scripts-bank.json",
     "channel1-dark-v3/recovery-batch-v1.json", "state/dark-cloud-evidence.json",
     "state/dark-rights-manifest.json", "state/dark-analytics.json",
 }

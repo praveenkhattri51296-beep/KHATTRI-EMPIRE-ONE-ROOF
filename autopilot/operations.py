@@ -35,42 +35,26 @@ def primary_bank(root: Path) -> Path:
     candidate = root / primary["bank"] if primary and primary.get("bank") else root / "toonbaazi/episodes.json"
     return candidate
 
-TOPICS = [
- "The fake attendance screenshot", "The canteen credit conspiracy", "The accidental college livestream",
- "The group project ghost", "The borrowed bike bluff", "The impossible gym challenge",
- "The anonymous confession page", "The hostel Wi-Fi detective", "The placement interview shortcut",
- "The birthday surprise leak", "The professor's mistaken voice note", "The influencer coupon disaster",
- "The lost ID card auction", "The exam timetable rumour", "The duplicate assignment mystery",
- "The farewell speech sabotage", "The library silent challenge", "The college fest VIP pass",
- "The fake internship email", "The midnight Maggi business"
-]
-
 def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
+    """Mirror reviewed long-form proposals; never revive the retired 60-second factory."""
+    del count  # Kept for API compatibility; the canonical bank controls proposal count.
     bank_path = primary_bank(root)
+    if not bank_path.as_posix().endswith("toonbaazi/episodes.json"):
+        raise ValueError("content replenishment is locked to the Toonbaazi long-form bank")
     bank = read_json(bank_path, {})
-    if bank_path.as_posix().endswith("toonbaazi/episodes.json"):
-        proposals = [{"id": j["slug"], "episode": j.get("episode"), "title": j.get("title"),
-                      "premise": j.get("premise"), "status": j.get("status"),
-                      "approval": j.get("approval"), "note": "Development proposal; not owner-approved canon or publish-ready."}
-                     for j in bank.get("jobs", []) if j.get("canon") == "proposal"]
-        data = {"version": 1, "scope": "toonbaazi", "drafts": proposals}
-        atomic_json(root / "state/toonbaazi-development.json", data)
-        return {"created": 0, "total": len(proposals), "existing_bank_jobs": len(bank.get("jobs", [])),
-                "scope": "toonbaazi_proposals"}
-    dna = read_json(root/"config/channel-dna.json", {})
-    out = read_json(root/"state/content-drafts.json", {"drafts": []})
-    used = {d["topic"] for d in out["drafts"]}
-    start = len(out["drafts"]) + 1
-    for topic in TOPICS:
-        if len(out["drafts"]) >= start-1+count or topic in used: continue
-        n=len(out["drafts"])+1
-        out["drafts"].append({"id": f"tb-draft-{n:03d}", "topic": topic, "status": "draft",
-          "format": dna.get("episode_shape", []), "characters": list(dna.get("characters",{}))[:4],
-          "hook": f"Sabko laga {topic.lower()} normal tha—phir Khattri ne ek detail notice ki.",
-          "rights": "original-script-required", "created_at": now(),
-          "note": "Concept only; dialogue, art, audio and final editorial review remain required."})
-    atomic_json(root/"state/content-drafts.json", out)
-    return {"created": len(out["drafts"])-(start-1), "total": len(out["drafts"]), "existing_bank_jobs": len(bank.get("jobs",[]))}
+    jobs = bank.get("jobs", [])
+    invalid = [j.get("slug") for j in jobs if j.get("kind") != "long" or not isinstance(j.get("runtime_target_sec"), int) or not 300 <= j["runtime_target_sec"] <= 600]
+    if invalid:
+        raise ValueError("non-long-form Toonbaazi jobs are blocked: " + ", ".join(str(item) for item in invalid))
+    proposals = [{"id": j["slug"], "episode": j.get("episode"), "kind": "long",
+                  "runtime_target_sec": j.get("runtime_target_sec"), "title": j.get("title"),
+                  "premise": j.get("premise"), "status": j.get("status"),
+                  "approval": j.get("approval"), "note": "Long-form development proposal; not owner-approved canon or publish-ready."}
+                 for j in jobs if j.get("canon") in ("proposal", "candidate")]
+    data = {"version": 2, "scope": "toonbaazi-long-form-only", "drafts": proposals}
+    atomic_json(root / "state/toonbaazi-development.json", data)
+    return {"created": 0, "total": len(proposals), "existing_bank_jobs": len(jobs),
+            "scope": "toonbaazi_long_form_proposals"}
 
 def build_rights_manifest(root: Path) -> dict[str, Any]:
     bank=read_json(primary_bank(root), {})

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "tested_at": "2026-11-12T18:30:56.323532+00:00",
+  "source_provider": "google_drive",
+  "source_artifact_class": "toonbaazi_longform_blueprint_guidance_backup",
+  "provider_metadata_verified_at": "2026-11-12T18:31:30Z",
+  "source_md5": "54b4f2708c9ae68af446c5db911580ab",
+  "source_owned_by_owner": true,
+  "source_trashed": false,
+  "source_sha256": "e815e94030de309c93d635b5f141275f7913ca4a0d0fea2aee85d9ad02ae9ded",
+  "restored_sha256": "e815e94030de309c93d635b5f141275f7913ca4a0d0fea2aee85d9ad02ae9ded",
+  "bytes": 41104,
+  "restore_opened": true,
+  "archive_test_passed": true,
+  "expected_entry_count": 11,
+  "opened_entry_count": 1,
+  "scope": "scoped-project-backup-restore-not-full-disaster-recovery",
+  "cloud_mutation": false,
+  "personal_data_in_receipt": false,
+  "finance_or_trading_touched": false
+}

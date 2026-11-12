@@ -130,6 +130,24 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(disposition["google_drive"]["permanent_purge_authorized"])
         self.assertEqual(disposition["finance_trading"],"not touched")
 
+    def test_scoped_restore_receipt_is_real_but_does_not_overclaim_full_recovery(self):
+        receipt=json.loads((ROOT/"state/restore-receipt.json").read_text(encoding="utf-8"))
+        self.assertEqual(receipt["source_provider"],"google_drive")
+        self.assertEqual(receipt["source_artifact_class"],"toonbaazi_longform_blueprint_guidance_backup")
+        self.assertEqual(receipt["source_md5"],"54b4f2708c9ae68af446c5db911580ab")
+        self.assertTrue(receipt["source_owned_by_owner"])
+        self.assertFalse(receipt["source_trashed"])
+        self.assertEqual(receipt["source_sha256"],receipt["restored_sha256"])
+        self.assertEqual(receipt["bytes"],41104)
+        self.assertTrue(receipt["restore_opened"])
+        self.assertTrue(receipt["archive_test_passed"])
+        self.assertEqual(receipt["expected_entry_count"],11)
+        self.assertGreaterEqual(receipt["opened_entry_count"],1)
+        self.assertEqual(receipt["scope"],"scoped-project-backup-restore-not-full-disaster-recovery")
+        self.assertFalse(receipt["cloud_mutation"])
+        self.assertFalse(receipt["personal_data_in_receipt"])
+        self.assertFalse(receipt["finance_or_trading_touched"])
+
     def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):
         contract=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["version"],1)

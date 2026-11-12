@@ -36,6 +36,7 @@
     "toonbaazi/production/executive-orchestration-charter.json",
     "state/drive-time-verification.json",
     "state/legacy-data-disposition.json",
+    "state/restore-receipt.json",
     "config/owner-operator-charter.json"
   ],
   "current_packages": {

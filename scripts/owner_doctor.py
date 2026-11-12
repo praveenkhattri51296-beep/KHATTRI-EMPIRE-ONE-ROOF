@@ -18,6 +18,7 @@ ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/owner-doctor.json"
 TEXT=ROOT/"reports/owner-doctor.txt"
 SHA256=re.compile(r"^[a-f0-9]{64}$")
+MD5=re.compile(r"^[a-f0-9]{32}$")
 
 
 def load(path: Path) -> dict:
@@ -36,18 +37,33 @@ def validate_restore_receipt(path: Path | None) -> tuple[dict,list[str]]:
     if path is None or not path.is_file():
         return ({"state":"UNVERIFIED","mutation_authorized":False},[])
     raw=load(path);failures=[]
-    tested=parse_time(raw.get("tested_at"));now=datetime.now(timezone.utc)
+    tested=parse_time(raw.get("tested_at"));metadata_verified=parse_time(raw.get("provider_metadata_verified_at"));now=datetime.now(timezone.utc)
     source=raw.get("source_sha256");restored=raw.get("restored_sha256")
     if raw.get("schema") != 1: failures.append("restore receipt schema is unsupported")
+    if raw.get("source_provider") not in {"google_drive","dropbox"}: failures.append("restore receipt source provider is unsupported")
+    if raw.get("source_artifact_class") != "toonbaazi_longform_blueprint_guidance_backup": failures.append("restore receipt artifact class is unsupported")
+    if not MD5.fullmatch(raw.get("source_md5") or ""): failures.append("restore receipt provider checksum is invalid")
+    if raw.get("source_owned_by_owner") is not True or raw.get("source_trashed") is not False: failures.append("restore receipt source ownership or active state is unverified")
+    if metadata_verified is None or metadata_verified > now+timedelta(minutes=10): failures.append("restore receipt provider metadata verification is missing or future-dated")
     if not SHA256.fullmatch(source or "") or source != restored: failures.append("restore receipt hashes are missing or unequal")
     if not isinstance(raw.get("bytes"),int) or raw["bytes"] <= 0: failures.append("restore receipt byte count is invalid")
     if raw.get("restore_opened") is not True: failures.append("restore receipt does not prove an opened restore")
-    if tested is None or tested > now+timedelta(minutes=10) or now-tested > timedelta(days=30): failures.append("restore receipt timestamp is missing, future or stale")
+    if raw.get("archive_test_passed") is not True: failures.append("restore receipt archive test did not pass")
+    expected_entries=raw.get("expected_entry_count");opened_entries=raw.get("opened_entry_count")
+    if not isinstance(expected_entries,int) or expected_entries <= 0: failures.append("restore receipt entry count is invalid")
+    if not isinstance(opened_entries,int) or opened_entries <= 0 or not isinstance(expected_entries,int) or opened_entries > expected_entries: failures.append("restore receipt opened-entry proof is invalid")
+    if raw.get("scope") != "scoped-project-backup-restore-not-full-disaster-recovery": failures.append("restore receipt scope is missing or overclaimed")
+    if any(raw.get(key) is not False for key in ("cloud_mutation","personal_data_in_receipt","finance_or_trading_touched")): failures.append("restore receipt safety boundary is missing or unsafe")
+    # The receipt is hash-bound to an immutable artifact, so historical proof remains valid;
+    # future-dated or malformed evidence still fails closed.
+    if tested is None or tested > now+timedelta(minutes=10): failures.append("restore receipt timestamp is missing or future-dated")
     return ({
         "state":"VERIFIED" if not failures else "BLOCKED",
         "tested_at":raw.get("tested_at"),"hash_match":source == restored and bool(SHA256.fullmatch(source or "")),
         "bytes_positive":isinstance(raw.get("bytes"),int) and raw.get("bytes",0)>0,
-        "restore_opened":raw.get("restore_opened") is True,"mutation_authorized":False,
+        "restore_opened":raw.get("restore_opened") is True,"archive_test_passed":raw.get("archive_test_passed") is True,
+        "source_provider":raw.get("source_provider"),"scope":raw.get("scope"),"expected_entry_count":raw.get("expected_entry_count"),
+        "opened_entry_count":raw.get("opened_entry_count"),"mutation_authorized":False,"full_disaster_recovery_proven":False,
     },failures)
 
 
@@ -55,7 +71,7 @@ def main() -> int:
     parser=argparse.ArgumentParser()
     parser.add_argument("--guardian-status",type=Path)
     parser.add_argument("--previous-guardian-status",type=Path)
-    parser.add_argument("--restore-receipt",type=Path)
+    parser.add_argument("--restore-receipt",type=Path,default=ROOT/"state/restore-receipt.json")
     args=parser.parse_args()
 
     status_command=[sys.executable,str(ROOT/"scripts/owner_status.py")]

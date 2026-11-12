@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Validate privacy-minimal EP01 production receipts without manufacturing evidence."""
+from __future__ import annotations
+
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT=Path(__file__).resolve().parents[1]
+REPORT=ROOT/"reports/production-gate.json"
+
+
+def load(path: Path) -> dict[str,Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
+    contract=load(root/"toonbaazi/production/receipt-contract.json")
+    evidence=root/contract["evidence_directory"]
+    rows={};failures=[]
+    for filename,spec in contract.get("receipts",{}).items():
+        path=evidence/filename
+        if not path.is_file():
+            rows[filename]={"state":"PENDING","present":False,"passed":False}
+            continue
+        try:raw=load(path)
+        except (OSError,ValueError) as exc:
+            failures.append(f"{filename}: invalid JSON")
+            rows[filename]={"state":"BLOCKED","present":True,"passed":False,"reason":str(exc)[:120]}
+            continue
+        if raw.get("schema") != 1 or raw.get("episode") != contract.get("episode"):
+            failures.append(f"{filename}: schema or episode mismatch")
+        missing=[key for key in spec.get("required_true",[]) if raw.get(key) is not True]
+        forbidden=[key for key in ("token","credentials","passphrase","private_conversation","personal_filename") if key in raw]
+        if missing:failures.append(f"{filename}: required evidence not true: {','.join(missing)}")
+        if forbidden:failures.append(f"{filename}: forbidden private fields present")
+        passed=not missing and not forbidden and raw.get("schema") == 1 and raw.get("episode") == contract.get("episode")
+        rows[filename]={"state":"VERIFIED" if passed else "BLOCKED","present":True,"passed":passed}
+    release_ready=bool(rows) and all(row["passed"] for row in rows.values()) and not failures
+    report={
+        "version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"episode":contract.get("episode"),
+        "overall":"BLOCKED" if failures else "READY" if release_ready else "PENDING",
+        "release_ready":release_ready,"receipts":rows,"failures":failures,
+        "counts":{"verified":sum(row["state"]=="VERIFIED" for row in rows.values()),
+                  "pending":sum(row["state"]=="PENDING" for row in rows.values()),
+                  "blocked":sum(row["state"]=="BLOCKED" for row in rows.values())},
+        "boundaries":{"evidence_created":False,"owner_approval_bypassed":False,"rights_assumed":False,"publish_authorized":False},
+    }
+    return report,failures
+
+
+def main() -> int:
+    report,failures=evaluate()
+    REPORT.parent.mkdir(parents=True,exist_ok=True)
+    REPORT.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(report,indent=2))
+    return 1 if failures else 0
+
+
+if __name__=="__main__":raise SystemExit(main())

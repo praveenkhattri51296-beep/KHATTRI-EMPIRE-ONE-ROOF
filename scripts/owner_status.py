@@ -131,6 +131,7 @@ def main() -> int:
         "attention": attention,
         "repository": {
             "hygiene_gate_ok": hygiene.get("ok") is True,
+            "continuity_contract_safe": evidence.get("continuity_contract_safe") is True,
             "active_channels": evidence.get("active_channels", []),
             "retired_paths_present": len(evidence.get("retired_paths_present", [])),
             "unknown_packages": len(evidence.get("unknown_zip_packages", [])),

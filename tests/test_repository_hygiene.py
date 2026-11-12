@@ -86,6 +86,17 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn("finance",policy["laptop"]["protected_categories"])
         self.assertIn("restore-tested",policy["toonbaazi_retirement_gate"])
 
+    def test_continuity_contract_is_secret_free_fail_closed_and_complete(self):
+        contract=json.loads((ROOT/"config/continuity-contract.json").read_text(encoding="utf-8"))
+        self.assertEqual(contract["version"],1)
+        self.assertTrue(contract["continuation_prompt"])
+        self.assertTrue(all((ROOT/path).is_file() for path in contract["authoritative_files"]))
+        self.assertTrue(all(value is False for value in contract["boundaries"].values()))
+        self.assertIn("docs/CONTINUE-HERE.md",contract["authoritative_files"])
+        policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))
+        for package in policy["cloud"]["current_packages"]:
+            self.assertIn(package,contract["current_packages"].values())
+
     def test_automatic_hygiene_gate_is_safe_and_reports_retirement_block(self):
         result=subprocess.run(
             ["python3",str(ROOT/"scripts/hygiene_gate.py")],

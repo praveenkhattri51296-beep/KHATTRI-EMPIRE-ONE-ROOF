@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "purpose": "Secret-free durable handoff for a new repository session",
+  "continuation_prompt": "Latest merged implementation status and retention policy se continue karo.",
+  "authoritative_files": [
+    "docs/CONTINUE-HERE.md",
+    "docs/IMPLEMENTATION-STATUS.md",
+    "docs/REPOSITORY-HYGIENE.md",
+    "config/retention-policy.json",
+    "config/control-plane.json",
+    "toonbaazi/production/completeness-matrix.json",
+    "state/rights-manifest.json"
+  ],
+  "current_packages": {
+    "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+    "owner_guardian": "Owner-Guardian-v4.zip",
+    "control_center": "Owner-Secure-Control-Center-v1.9.zip",
+    "vault": "Owner-Secure-Vault-v2.zip"
+  },
+  "automatic_evidence": [
+    "reports/hygiene-gate.json",
+    "reports/owner-status.json",
+    "reports/owner-doctor.json"
+  ],
+  "boundaries": {
+    "contains_secrets": false,
+    "contains_personal_filenames": false,
+    "authorizes_cloud_or_laptop_mutation": false,
+    "authorizes_money_or_trading_action": false,
+    "authorizes_permanent_deletion": false,
+    "claims_complete_laptop_evidence": false,
+    "claims_toonbaazi_release_ready": false
+  }
+}

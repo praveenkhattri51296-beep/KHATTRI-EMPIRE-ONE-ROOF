@@ -6,7 +6,7 @@ This is the exact owner-selected canonical creative name. The repository now use
 
 Owner-mentioned Salman-Khan-scale presence and the KGF lead's concise dialogue moment are abstract impact references only. The system may study effortless respect, warmth, pause control, surprising compression and status change. It must not copy likeness, persona, voice, cadence, dialogue, gestures, costume, scene, staging, camera, score or fan relationship. A newly mentioned reference never becomes the whole show.
 
-`hybrid-v2.json` is the working production brain. Drive originals remain immutable and are identified by checksums in `dna/drive-source-manifest.json`.
+`ultimate-extreme-god-tier-v3.json` is the owner-named working production brain. Legacy Hybrid V1 is preserved only as immutable historical measurement evidence; it is not the system name, creative authority, story generator or permission to imitate any reference. Drive originals remain immutable and are identified by checksums in `dna/drive-source-manifest.json`.
 
 Main episodes must be 300–600 seconds. Shorts never count as main inventory and may be derived only after a finished episode. `episodes.json` separates foundation-reference seeds from proposals; `proposal` never means owner-approved canon.
 

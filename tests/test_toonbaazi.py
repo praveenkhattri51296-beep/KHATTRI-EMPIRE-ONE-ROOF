@@ -79,13 +79,18 @@ class ToonbaaziCanonTests(unittest.TestCase):
 
     def test_exact_owner_name_is_locked_without_faking_live_channel_deployment(self):
         brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())
-        hybrid=json.loads((ROOT/"toonbaazi/hybrid-v2.json").read_text())
+        canon=json.loads((ROOT/"toonbaazi/ultimate-extreme-god-tier-v3.json").read_text())
         exact="TOONBAAZI ULTIMATE EXTREME GOD TIER"
         self.assertEqual(brand["master_brand"],exact)
         self.assertEqual(brand["production_system_name"],exact)
         self.assertEqual(brand["public_brand_name"],exact)
-        self.assertEqual(hybrid["system_name"],exact)
-        self.assertEqual(hybrid["public_brand_name"],exact)
+        self.assertEqual(canon["system_name"],exact)
+        self.assertEqual(canon["public_brand_name"],exact)
+        self.assertEqual(canon["status"],"owner_named_working_canon")
+        self.assertNotIn("hybrid_dna_v1",canon["inherits"])
+        self.assertIn("historical measurement input only",canon["canon_basis"]["legacy_hybrid_status"])
+        self.assertIn("same-but-different imitation target",canon["originality_lock"]["forbidden"])
+        self.assertFalse((ROOT/"toonbaazi/hybrid-v2.json").exists())
         self.assertIn("channel control",brand["naming_rule"])
         self.assertIn("clearance",brand["naming_rule"])
         self.assertIn("separate pending external facts",brand["truth"])
@@ -167,6 +172,8 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("owner-directed humiliation",language["hard_rejects"])
         self.assertIn("celebrity/film dialogue imitation",language["hard_rejects"])
         self.assertIn("not maximum quantity",language["intent"])
+        self.assertIn("broad intensity",language["owner_shorthand_interpretation"])
+        self.assertIn("literal quota",language["owner_shorthand_interpretation"])
 
     def test_anticipation_resolves_current_episode_and_never_guarantees_return(self):
         production=ROOT/"toonbaazi/production"

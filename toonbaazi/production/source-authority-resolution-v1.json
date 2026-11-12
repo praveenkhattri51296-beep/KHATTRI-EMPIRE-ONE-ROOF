@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "reviewed_at": "2026-11-12T20:22:00Z",
+  "status": "repository_authority_resolved_no_cloud_mutation",
+  "exact_active_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "active_canon": "toonbaazi/ultimate-extreme-god-tier-v3.json",
+  "authority_order": [
+    "latest explicit owner direction",
+    "toonbaazi/owner-creative-lock.json",
+    "toonbaazi/creative-constitution.json",
+    "toonbaazi/ultimate-extreme-god-tier-v3.json",
+    "versioned current episode package",
+    "immutable Drive sources as evidence only"
+  ],
+  "reviewed_cloud_evidence": [
+    {
+      "provider": "google_drive",
+      "id": "1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA",
+      "name": "TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md",
+      "decision": "historical_measurement_evidence_only",
+      "retain": ["verified original voice measurements", "format facts requiring independent confirmation", "take-transform-reject safety concept"],
+      "reject_as_authority": ["Hybrid as system identity", "same-but-different as an imitation target", "named-reference vibe as success criterion", "mandatory palette as borrowed identity", "automatic gates replacing owner approval"]
+    },
+    {
+      "provider": "google_drive",
+      "id": "1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep",
+      "name": "TOONBAZI_GOD_TIER_FINAL_LOCKED.json",
+      "decision": "superseded_legacy_seed_not_active_canon",
+      "conflicts": ["short legacy name", "named external-channel DNA", "60-second main format", "guessed voice pitches", "compulsory repetitive SFX and smirk logic"],
+      "retain": ["historical episode seeds only after independent rewrite", "original trio foundation subject to current character canon"]
+    },
+    {
+      "provider": "google_drive",
+      "id": "1xRO2QZmk0zxL6wZ-YD6VrHWHQiQwwL3N",
+      "name": "MIXED-RECOVERY-HOLD-MANIFEST.txt",
+      "decision": "historical_inventory_only",
+      "boundary": "JARVIS, PERSIST, studio and Toonbaazi archives listed together do not merge their authority, runtime or identity."
+    },
+    {
+      "provider": "dropbox",
+      "query_scope": "document search for toon and jarvis",
+      "result": "no matching active documents returned",
+      "decision": "no Dropbox creative authority inferred"
+    }
+  ],
+  "independent_identity_test": [
+    "Remove every reference name and the series remains fully describable through Khattri, Rocky, Golu, their relationships, Indian world and original conflict engine.",
+    "Premise, causality, dialogue, jokes, performance, movement, visual compositions, staging, music, sound and payoff are authored from zero for the current work.",
+    "An informed viewer should name this series and its characters before naming an influence.",
+    "Reference resemblance is a redesign trigger, never a target score."
+  ],
+  "episode_1_assessment": {
+    "strengths": ["clear original privacy-versus-attention theme", "Golu owns emotional payoff", "Rocky and Khattri retain agency", "episode conflict resolves before a season question", "Indian cafe and college social texture"],
+    "risks": ["anonymous-system device can become repetitive", "final TEST label is still a page hypothesis", "audience-wait claim requires table-read recall, animatic and real continuation data", "final profanity level requires exact-line review rather than quota"],
+    "page_conclusion": "Strong long-form foundation with an earned continuation hypothesis; not proof that viewers will wait."
+  },
+  "team_gap_resolution": {
+    "previous_specialized_roles": 17,
+    "current_specialized_roles": 22,
+    "added": ["animation_director", "sound_director", "continuity_editor", "localization_accessibility_editor", "production_coordinator"]
+  },
+  "cloud_files_modified": false,
+  "external_publish_authorized": false,
+  "truth": "This resolves repository authority and records a bounded cloud review. It does not certify originality, audience response, rights, final quality or owner approval."
+}

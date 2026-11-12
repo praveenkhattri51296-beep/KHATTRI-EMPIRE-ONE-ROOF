@@ -1,14 +1,15 @@
 {
-  "version": "2.0.0",
+  "version": "3.0.0",
   "system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
   "public_brand_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "status": "working_canon",
+  "status": "owner_named_working_canon",
   "inherits": [
-    "hybrid_dna_v1",
-    "long_form_master",
-    "latest_owner_instruction"
+    "owner_creative_lock_v2",
+    "creative_constitution_v4",
+    "long_form_format_facts",
+    "verified_original_voice_measurements"
   ],
-  "identity": "Original Hinglish animated college-chaos ensemble: grounded emotion, absurd escalation, cinematic callbacks.",
+  "identity": "TOONBAAZI ULTIMATE EXTREME GOD TIER: an independently authored Hinglish animated Indian college-chaos comedy-mystery universe built around Khattri, Rocky and Golu.",
   "format": {
     "primary": "long_form",
     "runtime_seconds": {
@@ -41,7 +42,7 @@
       "saturation": 15,
       "edge_density_percent": 2.5
     },
-    "rule": "Mood and measured craft may transfer; characters, compositions and protected expression must be original."
+    "rule": "Palette values are an internal current art-direction hypothesis, not borrowed identity. Every character, composition, setting and expressive choice must be independently authored and may evolve through owner-reviewed testing."
   },
   "voice_dna": {
     "Khattri": {
@@ -145,5 +146,39 @@
       "voice impersonation",
       "signature visual compositions"
     ]
+  },
+  "canon_basis": {
+    "primary_authority": "owner-creative-lock.json and the exact owner-selected canonical name",
+    "identity_rule": "TOONBAAZI ULTIMATE EXTREME GOD TIER is independently authored from its own characters, relationships, Indian world, story causality and audience promise.",
+    "legacy_hybrid_status": "historical measurement input only; never the system name, creative authority, story generator or permission to imitate references",
+    "reference_removal_test": "After every named reference is removed, premise, character engine, dialogue, staging, sound, visual language and payoff must remain complete and recognizably this series."
+  },
+  "originality_lock": {
+    "reference_role": "comparison and abstract craft diagnosis only",
+    "author_from_zero": [
+      "premise",
+      "causality",
+      "characters",
+      "relationships",
+      "dialogue",
+      "jokes",
+      "performance",
+      "movement grammar",
+      "visual compositions",
+      "staging",
+      "music",
+      "sound design",
+      "payoff",
+      "fan relationship"
+    ],
+    "forbidden": [
+      "reference-led identity",
+      "same-but-different imitation target",
+      "creator or celebrity likeness/persona/voice/cadence",
+      "signature scene or composition reconstruction",
+      "copied or closely paraphrased dialogue/joke/plot",
+      "reference palette treated as mandatory identity"
+    ],
+    "decision_test": "Would an informed viewer describe the work using Toonbaazi characters and world rather than naming a source? If no, reject and redesign."
   }
 }

@@ -27,7 +27,7 @@ def _json(path: Path, default: Any) -> Any:
 
 def integrity_agent(root: Path, _: dict[str, Any]) -> AgentResult:
     required = ["main.py", "toonbaazi/episodes.json",
-                "toonbaazi/hybrid-v2.json", "toonbaazi/dna/drive-source-manifest.json",
+                "toonbaazi/ultimate-extreme-god-tier-v3.json", "toonbaazi/dna/drive-source-manifest.json",
                 ".github/workflows/control-plane.yml"]
     missing = [p for p in required if not (root / p).exists()]
     syntax_errors = []

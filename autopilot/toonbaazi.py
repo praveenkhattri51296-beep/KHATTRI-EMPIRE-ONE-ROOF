@@ -1,4 +1,4 @@
-"""Deterministic Toonbaazi Hybrid V2 production gates."""
+"""Deterministic TOONBAAZI ULTIMATE EXTREME GOD TIER production gates."""
 from __future__ import annotations
 import hashlib
 import json
@@ -41,8 +41,28 @@ def validate_drive_manifest(manifest: dict[str, Any]) -> list[str]:
     return errors
 
 
-def validate_hybrid(dna: dict[str, Any]) -> list[str]:
+def validate_named_canon(dna: dict[str, Any]) -> list[str]:
     errors: list[str] = []
+    exact_name = "TOONBAAZI ULTIMATE EXTREME GOD TIER"
+    if dna.get("system_name") != exact_name or dna.get("public_brand_name") != exact_name:
+        errors.append("owner-named canon identity drift")
+    if dna.get("status") != "owner_named_working_canon":
+        errors.append("owner-named canon status missing")
+    inherits = set(dna.get("inherits", []))
+    if "hybrid_dna_v1" in inherits or "owner_creative_lock_v2" not in inherits:
+        errors.append("legacy Hybrid source is active authority or owner lock is missing")
+    basis = dna.get("canon_basis", {})
+    if "historical measurement input only" not in basis.get("legacy_hybrid_status", ""):
+        errors.append("legacy Hybrid source boundary missing")
+    if "independently authored" not in basis.get("identity_rule", ""):
+        errors.append("independent identity rule missing")
+    originality = dna.get("originality_lock", {})
+    authored = set(originality.get("author_from_zero", []))
+    required_authored = {"premise", "causality", "characters", "relationships", "dialogue", "jokes", "performance", "visual compositions", "staging", "music", "sound design", "payoff"}
+    if not required_authored.issubset(authored):
+        errors.append("independent authorship coverage incomplete")
+    if "same-but-different imitation target" not in originality.get("forbidden", []):
+        errors.append("same-but-different imitation rejection missing")
     fmt = dna.get("format", {})
     runtime = fmt.get("runtime_seconds", {})
     if runtime.get("minimum") != 300 or runtime.get("maximum") != 600:
@@ -165,10 +185,12 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
         errors.append("Khattri anti-favoritism lock missing")
     agent_ids = {item.get("id") for item in agents.get("agents", [])}
     required_agents = {"showrunner", "character_director", "comedy_room", "retention_engineer",
-                       "originality_guard", "policy_rights", "red_team", "final_editor"}
+                       "originality_guard", "policy_rights", "red_team", "final_editor",
+                       "animation_director", "sound_director", "continuity_editor",
+                       "localization_accessibility_editor", "production_coordinator"}
     if missing := required_agents - agent_ids:
         errors.append(f"creative agents missing: {','.join(sorted(missing))}")
-    if len(agents.get("agents", [])) < 15: errors.append("creative room must contain at least 15 specialized roles")
+    if len(agents.get("agents", [])) < 22: errors.append("creative room must contain at least 22 specialized roles")
     if not references.get("transformation_test") or references.get("fail_rule") is None:
         errors.append("reference transformation gate missing")
     limits = lab.get("count", {})
@@ -240,6 +262,9 @@ def validate_evaluation_system(evaluation: dict[str, Any], protocol: dict[str, A
     rejects=" ".join(language.get("hard_rejects",[])).lower()
     for phrase in ("protected-trait slur","owner-directed humiliation","celebrity/film dialogue imitation"):
         if phrase not in rejects: errors.append(f"language hard reject missing: {phrase}")
+    shorthand=language.get("owner_shorthand_interpretation","")
+    if "broad intensity" not in shorthand or "literal quota" not in shorthand:
+        errors.append("owner profanity shorthand interpretation missing")
     if board.get("evaluation_system") != "evaluation-system.json" or board.get("adversarial_review_protocol") != "adversarial-review-protocol.json" or board.get("language_bible") != "language-bible.json":
         errors.append("Reality Check Board is not linked to layered evaluation contracts")
     if sum(anticipation.get("scorecard_100",{}).values()) != 100:
@@ -403,7 +428,7 @@ def validate_episode_package(root: Path, bank: dict[str, Any], manifest: dict[st
     return errors
 
 def audit(root: Path) -> dict[str, Any]:
-    dna = load(root / "toonbaazi/hybrid-v2.json")
+    dna = load(root / "toonbaazi/ultimate-extreme-god-tier-v3.json")
     bank = load(root / "toonbaazi/episodes.json")
     manifest = load(root / "toonbaazi/dna/drive-source-manifest.json")
     characters = load(root / "toonbaazi/characters.json")
@@ -438,7 +463,7 @@ def audit(root: Path) -> dict[str, Any]:
     ep01_package_digest = tree_digest(root / "toonbaazi/production/episodes/tb-s01e01")
     groups = {
         "drive_sources": validate_drive_manifest(manifest),
-        "hybrid_v2": validate_hybrid(dna),
+        "owner_named_canon_v3": validate_named_canon(dna),
         "characters": validate_characters(characters),
         "season": validate_season(jobs),
         "continuity": validate_continuity(continuity, {j.get("episode") for j in jobs}),

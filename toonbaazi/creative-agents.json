@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "governance": {
     "rule": "Agents propose and challenge; none can self-approve publication or manufacture evidence.",
     "independence": "The red team and rights/policy agents cannot be overruled by the idea's author without a recorded owner decision and lawful evidence.",
@@ -145,6 +145,56 @@
         "sample size",
         "prediction error",
         "recalibration notes"
+      ]
+    },
+    {
+      "id": "animation_director",
+      "owns": "pose-to-pose acting, motion grammar, timing feasibility and final animation clarity",
+      "must_produce": [
+        "animation approach",
+        "pose and transition review",
+        "motion continuity risks",
+        "animatic-to-final delta"
+      ]
+    },
+    {
+      "id": "sound_director",
+      "owns": "original score, ambience, SFX storytelling, dialogue priority and mix translation",
+      "must_produce": [
+        "sound motif map",
+        "rights-clean source ledger",
+        "mix plan",
+        "speaker and headphone translation receipt"
+      ]
+    },
+    {
+      "id": "continuity_editor",
+      "owns": "episode facts, props, geography, relationship state and season plant-payoff continuity",
+      "must_produce": [
+        "continuity delta",
+        "prop and geography ledger",
+        "season thread update",
+        "contradiction disposition"
+      ]
+    },
+    {
+      "id": "localization_accessibility_editor",
+      "owns": "subtitle readability, Hinglish meaning, accessibility and future dubbing intent",
+      "must_produce": [
+        "human subtitle review",
+        "reading-speed receipt",
+        "cultural meaning notes",
+        "accessibility exceptions"
+      ]
+    },
+    {
+      "id": "production_coordinator",
+      "owns": "dependencies, asset state, provenance, review routing and truthful schedule risk",
+      "must_produce": [
+        "dependency board",
+        "asset and provenance status",
+        "blocked-owner decisions",
+        "candidate receipt index"
       ]
     },
     {

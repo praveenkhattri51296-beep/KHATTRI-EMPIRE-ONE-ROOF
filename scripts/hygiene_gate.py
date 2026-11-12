@@ -321,7 +321,7 @@ def main() -> int:
     agent_registry=load("config/agent-registry.json")
     agent_rules=agent_registry.get("rules",{})
     agent_registry_safe=(
-        agent_registry.get("version") == 1
+        agent_registry.get("version") == 2
         and agent_registry.get("mode") == "exact-allowlist-fail-closed"
         and len(agent_registry.get("runtime_agents",[])) == len(set(agent_registry.get("runtime_agents",[])))
         and len(agent_registry.get("creative_agents",[])) == len(set(agent_registry.get("creative_agents",[])))

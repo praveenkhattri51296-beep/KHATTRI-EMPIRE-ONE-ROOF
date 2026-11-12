@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "owner_direction_working_canon",
   "intent": "Allow sharp, funny, character-specific Hinglish profanity when it improves truth, rhythm or escalation. 'Mast gaali' means memorable and perfectly placed—not maximum quantity or cruelty.",
   "levels": {
@@ -23,6 +23,14 @@
     "Does repetition weaken impact? Keep the strongest placement and cut the rest.",
     "Have table-read performance, subtitles, age context, monetization risk and current platform policy been reviewed?"
   ],
-  "hard_rejects": ["protected-trait slur","owner-directed humiliation","real-person harassment","celebrity/film dialogue imitation","profanity used to replace a joke","constant abuse that flattens character voice"],
-  "release_truth": "No profanity level is permanently platform-safe. The exact final cut requires current policy, age/context, monetization, subtitle and owner review."
+  "hard_rejects": [
+    "protected-trait slur",
+    "owner-directed humiliation",
+    "real-person harassment",
+    "celebrity/film dialogue imitation",
+    "profanity used to replace a joke",
+    "constant abuse that flattens character voice"
+  ],
+  "release_truth": "No profanity level is permanently platform-safe. The exact final cut requires current policy, age/context, monetization, subtitle and owner review.",
+  "owner_shorthand_interpretation": "Owner ka 'gaaliyan/mota-mota bol raha hoon' broad intensity aur clarity direction hai, literal quota ya har scene mein gaali bharne ka order nahi. Team character truth, comic impact, dignity, rights/policy and final owner review ke hisaab se exact wording choose karegi."
 }

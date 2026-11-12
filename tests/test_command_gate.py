@@ -1,0 +1,67 @@
+import json
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from autopilot.command_gate import CommandRejected, OperatorCommandGate
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class OperatorCommandGateTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 11, 12, 20, 0, tzinfo=timezone.utc)
+        self.gate = OperatorCommandGate()
+
+    def command(self, **changes):
+        command = {
+            "id": "cmd-safe-cycle-0001",
+            "action": "safe_cycle",
+            "issued_at": (self.now - timedelta(seconds=5)).isoformat(),
+            "expires_at": (self.now + timedelta(minutes=5)).isoformat(),
+            "expected": {"external_publish": False},
+            "payload": {},
+        }
+        command.update(changes)
+        return command
+
+    def test_exact_fresh_fail_closed_command_is_claimed_once(self):
+        claimed = self.gate.claim(self.command(), now=self.now)
+        self.assertEqual(claimed["action"], "safe_cycle")
+        self.assertEqual(claimed["expected"], {"external_publish": False})
+        with self.assertRaisesRegex(CommandRejected, "replay"):
+            self.gate.claim(self.command(), now=self.now)
+
+    def test_publish_cloud_laptop_and_payload_actions_are_not_available(self):
+        for action in ("publish", "upload", "drive_write", "laptop_install", "trade"):
+            with self.subTest(action=action), self.assertRaises(CommandRejected):
+                self.gate.claim(self.command(id=f"cmd-rejected-{action}-0001", action=action), now=self.now)
+        with self.assertRaisesRegex(CommandRejected, "no payload"):
+            self.gate.claim(self.command(id="cmd-payload-rejected-0001", payload={"slug": "x"}), now=self.now)
+
+    def test_stale_long_future_and_state_drift_commands_fail(self):
+        cases = [
+            self.command(id="cmd-expired-command-0001", expires_at=(self.now - timedelta(seconds=1)).isoformat()),
+            self.command(id="cmd-too-long-command-0001", expires_at=(self.now + timedelta(minutes=11)).isoformat()),
+            self.command(id="cmd-future-command-0001", issued_at=(self.now + timedelta(minutes=3)).isoformat(), expires_at=(self.now + timedelta(minutes=4)).isoformat()),
+            self.command(id="cmd-state-drift-command-0001", expected={"external_publish": True}),
+        ]
+        for command in cases:
+            with self.subTest(command=command["id"]), self.assertRaises(CommandRejected):
+                self.gate.claim(command, now=self.now)
+
+    def test_contract_excludes_retired_remote_bridge(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        self.assertEqual(contract["allowed_actions"], ["safe_cycle"])
+        self.assertFalse(contract["transport"]["google_drive_mailbox"])
+        self.assertFalse(contract["transport"]["oauth"])
+        self.assertFalse(contract["transport"]["laptop_scheduled_task"])
+        self.assertFalse(contract["safe_cycle"]["external_publish"])
+        self.assertFalse(contract["safe_cycle"]["cloud_mutation"])
+        self.assertFalse(contract["safe_cycle"]["credential_access"])
+        self.assertFalse(contract["safe_cycle"]["permanent_deletion"])
+        self.assertIn("Babloo or retired-channel upload paths", contract["rejected_legacy_features"])
+
+
+if __name__ == "__main__":
+    unittest.main()

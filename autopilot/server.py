@@ -4,6 +4,7 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
+from .command_gate import CommandRejected, OperatorCommandGate
 from .controller import Controller
 from .toonbaazi import audit as toonbaazi_audit
 
@@ -12,6 +13,7 @@ class Dashboard:
         self.root = root
         self.controller = Controller(root)
         self.token = secrets.token_urlsafe(24)
+        self.command_gate = OperatorCommandGate()
 
     def local_security_status(self) -> dict:
         def read(relative: str) -> dict:
@@ -213,7 +215,22 @@ class Dashboard:
                 if self.headers.get("X-Control-Token") != app.token:
                     return self.send_json({"error": "forbidden"}, 403)
                 if urlparse(self.path).path == "/api/run":
-                    return self.send_json(app.controller.run_once())
+                    try:
+                        length = int(self.headers.get("Content-Length", "0"))
+                    except ValueError:
+                        return self.send_json({"error": "invalid content length"}, 400)
+                    if length <= 0 or length > 8192:
+                        return self.send_json({"error": "command envelope required"}, 400)
+                    try:
+                        envelope = json.loads(self.rfile.read(length).decode("utf-8"))
+                        command = app.command_gate.claim(envelope)
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        return self.send_json({"error": "invalid JSON"}, 400)
+                    except CommandRejected as exc:
+                        status = 409 if "replay" in str(exc) else 400
+                        return self.send_json({"error": str(exc)}, status)
+                    report = app.controller.run_once()
+                    return self.send_json({"command": command, "report": report})
                 self.send_error(404)
             def log_message(self, fmt, *args): print("dashboard:", fmt % args)
         server = ThreadingHTTPServer((host, port), Handler)

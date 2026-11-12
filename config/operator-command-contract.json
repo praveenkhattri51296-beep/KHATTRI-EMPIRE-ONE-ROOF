@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "name": "Repository-native operator command contract",
+  "purpose": "Apply the defensible bridge lessons to the current control plane without restoring legacy Drive, OAuth, laptop, Babloo or publishing automation.",
+  "transport": {
+    "surface": "process-local dashboard HTTP endpoint",
+    "authentication": "random per-process X-Control-Token",
+    "google_drive_mailbox": false,
+    "oauth": false,
+    "laptop_scheduled_task": false,
+    "persistent_remote_control": false
+  },
+  "envelope": {
+    "required_fields": [
+      "id",
+      "action",
+      "issued_at",
+      "expires_at",
+      "expected",
+      "payload"
+    ],
+    "maximum_lifetime_seconds": 600,
+    "maximum_future_clock_skew_seconds": 120,
+    "replay_protection": "atomic process-local claim ledger",
+    "compare_and_set": {
+      "external_publish": false
+    }
+  },
+  "allowed_actions": [
+    "safe_cycle"
+  ],
+  "safe_cycle": {
+    "payload": {},
+    "external_publish": false,
+    "cloud_mutation": false,
+    "credential_access": false,
+    "laptop_control": false,
+    "money_or_trading": false,
+    "permanent_deletion": false
+  },
+  "rejected_legacy_features": [
+    "Drive command mailbox",
+    "YouTube force-ssl metadata writes",
+    "multi-account OAuth collection",
+    "one-minute Windows scheduled polling",
+    "ExecutionPolicy Bypass launchers",
+    "Babloo or retired-channel upload paths",
+    "private signing keys or old token bundles"
+  ],
+  "truth": "This contract hardens the existing local safe-cycle endpoint. It does not create remote laptop control, authorize publishing, prove OAuth, or revive the retired bridge."
+}

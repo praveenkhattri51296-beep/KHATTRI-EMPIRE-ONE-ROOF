@@ -107,6 +107,18 @@ def verify() -> dict:
     if truth.get("freeze", {}).get("status") != "OPEN":
         failures.append("truth was frozen before proof and owner approval")
 
+    next_episode = truth.get("next_episode_system", {})
+    for key in ("pipeline_path", "reference_registry_path"):
+        rel = next_episode.get(key)
+        if not rel or not (ROOT / rel).is_file():
+            failures.append(f"missing next-episode authority: {key}")
+    if next_episode.get("automatic_routing") is not True or next_episode.get("automatic_fail_closed_gates") is not True:
+        failures.append("next-episode automation contract drift")
+    if next_episode.get("automatic_owner_approval") is not False or next_episode.get("automatic_publish_authority") is not False:
+        failures.append("automation exceeded owner authority")
+    if next_episode.get("youtube_analytics_connected") is not False:
+        failures.append("unverified YouTube analytics connection")
+
     for score in truth.get("scores", []):
         command = score.get("command", "")
         parts = shlex.split(command)

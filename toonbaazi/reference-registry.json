@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "purpose": "Complete, evidence-labelled reference memory. Names are never silently dropped, guessed as owner statements, or treated as permission to copy.",
+  "evidence_labels": {
+    "owner_named_repository_verified": "Exact name is preserved in repository/cloud evidence.",
+    "owner_reference_name_unrecovered": "Owner intent is preserved but the exact historical name is unavailable; do not guess.",
+    "team_discovery_seed_not_owner_named": "Team-added comparison candidate only; research and transformation review are required before use."
+  },
+  "owner_named_repository_verified": [
+    {
+      "name": "HardToonz",
+      "type": "Indian animation/comedy channel",
+      "evidence": "TOONBAAZI.zip / TOONBAAZI-DNA.md and 19 owner reference screenshots",
+      "lesson_scope": [
+        "long-form packaging",
+        "ensemble clarity",
+        "Indian relatability",
+        "visual premise"
+      ],
+      "copying_allowed": false
+    },
+    {
+      "name": "Hows Hardy",
+      "type": "Indian animation/comedy channel",
+      "evidence": "TOONBAAZI.zip and owner reference screenshots",
+      "lesson_scope": [
+        "recurring-character chemistry",
+        "accessible comedy setup"
+      ],
+      "copying_allowed": false
+    },
+    {
+      "name": "NOT YOUR TYPE",
+      "type": "Indian animation/comedy channel",
+      "evidence": "TOONBAAZI.zip, owner reference screenshots and historical reference links",
+      "specific_owner_links": [
+        {
+          "title": "Pani Puri",
+          "url": "https://youtube.com/shorts/9UUmtwy0Y3A"
+        },
+        {
+          "title": "Free Fire collaboration",
+          "url": "https://youtu.be/vT1XenDOszA"
+        }
+      ],
+      "lesson_scope": [
+        "voice-energy comparison",
+        "ensemble reactions",
+        "Indian conversational rhythm"
+      ],
+      "copying_allowed": false
+    },
+    {
+      "name": "Salman Khan",
+      "type": "screen-presence reference",
+      "evidence": "owner direction preserved in repository",
+      "lesson_scope": [
+        "effortless respect",
+        "warmth",
+        "crowd-readable presence"
+      ],
+      "copying_allowed": false
+    },
+    {
+      "name": "KGF",
+      "type": "concise status-turn reference",
+      "evidence": "owner direction preserved in repository",
+      "lesson_scope": [
+        "dialogue compression",
+        "setup-earned pause",
+        "status reversal"
+      ],
+      "copying_allowed": false
+    },
+    {
+      "name": "Pushpa",
+      "type": "rooted mass-impact reference",
+      "evidence": "owner direction preserved in repository",
+      "lesson_scope": [
+        "rooted self-respect",
+        "physical storytelling",
+        "underdog reversal"
+      ],
+      "copying_allowed": false
+    }
+  ],
+  "owner_reference_name_unrecovered": [
+    {
+      "label": "premium ensemble mystery / global streaming / Netflix-show reference",
+      "rule": "Preserve the lane, but do not invent the show name. Recover from owner evidence if it becomes available."
+    },
+    {
+      "label": "unpredictable Indian live-comedy reference",
+      "rule": "Preserve the lane, but do not invent the performer/show name. Recover from owner evidence if it becomes available."
+    }
+  ],
+  "team_discovery_seeds_not_owner_claims": [
+    {
+      "name": "Amitabh Bachchan",
+      "craft_problem": "commanding dialogue economy"
+    },
+    {
+      "name": "Shah Rukh Khan",
+      "craft_problem": "emotion and audience connection"
+    },
+    {
+      "name": "Rajinikanth",
+      "craft_problem": "economical status and physical punctuation"
+    },
+    {
+      "name": "Nana Patekar",
+      "craft_problem": "rhythmic intensity and tonal turns"
+    },
+    {
+      "name": "Paresh Rawal / Hera Pheri",
+      "craft_problem": "character-specific comic dialogue and reaction"
+    },
+    {
+      "name": "Irrfan Khan",
+      "craft_problem": "understatement, silence and emotional precision"
+    },
+    {
+      "name": "Manoj Bajpayee",
+      "craft_problem": "grounded authority and vulnerability"
+    },
+    {
+      "name": "Pankaj Tripathi",
+      "craft_problem": "conversational wit and pause control"
+    },
+    {
+      "name": "Gangs of Wasseypur",
+      "craft_problem": "ensemble voice distinction and consequence",
+      "high_risk": "profanity/violence/context cannot transfer by default"
+    },
+    {
+      "name": "Munna Bhai",
+      "craft_problem": "warmth-led comedy and emotional payoff"
+    },
+    {
+      "name": "3 Idiots",
+      "craft_problem": "ensemble setup-payoff and accessible social comedy"
+    },
+    {
+      "name": "Baahubali",
+      "craft_problem": "clear scale, loyalty and earned spectacle"
+    },
+    {
+      "name": "Panchayat",
+      "craft_problem": "grounded ensemble humour and local specificity"
+    },
+    {
+      "name": "Sacred Games / Mirzapur",
+      "craft_problem": "high-stakes character voice",
+      "high_risk": "adult language, violence and imitation risk require rejection-first review"
+    },
+    {
+      "name": "Sholay",
+      "craft_problem": "setup, callback and instantly clear character conflict"
+    },
+    {
+      "name": "Deewaar",
+      "craft_problem": "compressed emotional confrontation and opposing values"
+    },
+    {
+      "name": "Don",
+      "craft_problem": "confident misdirection and concise status control"
+    },
+    {
+      "name": "The Kapil Sharma Show",
+      "craft_problem": "live reaction, callback and ensemble comic timing",
+      "high_risk": "performer persona, insult pattern and delivery cannot be imitated"
+    },
+    {
+      "name": "Fukrey",
+      "craft_problem": "distinct ensemble comic engines and escalating misunderstanding"
+    },
+    {
+      "name": "Stranger Things",
+      "craft_problem": "ensemble mystery, clue planting and season anticipation",
+      "high_risk": "world rules, creatures, iconography, music and plot mechanics cannot transfer"
+    },
+    {
+      "name": "Money Heist",
+      "craft_problem": "ensemble pressure, reversals and episode-end questions",
+      "high_risk": "costume, iconography, plot, score and persona cannot transfer"
+    },
+    {
+      "name": "Squid Game",
+      "craft_problem": "simple visual stakes and escalating moral choices",
+      "high_risk": "games, costumes, symbols, violence design and premise cannot transfer"
+    },
+    {
+      "name": "Wednesday",
+      "craft_problem": "precise deadpan contrast and mystery propulsion",
+      "high_risk": "persona, cadence, costume, visual palette and world cannot transfer"
+    }
+  ],
+  "adoption_rule": "A discovery seed contributes zero episode DNA until lawful source/date notes, three contrasting references, abstraction, reference-removal test, originality review and episode-specific evidence all pass.",
+  "forbidden": [
+    "copied dialogue",
+    "catchphrase reuse",
+    "voice/cadence imitation",
+    "likeness imitation",
+    "signature gesture",
+    "costume replica",
+    "scene/shot recreation",
+    "music imitation",
+    "reference-name marketing dependence"
+  ],
+  "truth": "This registry distinguishes recovered owner references from team-added research seeds. It does not claim the unrecovered names or seeds were supplied by the owner."
+}

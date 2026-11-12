@@ -39,7 +39,12 @@
     {
       "id": "historical_ep01_page_comparison",
       "scope": "internal page comparison only",
-      "values": {"owner_original": 71, "repository_v1": 77, "version_a": 88, "version_b_historical_baseline": 89},
+      "values": {
+        "owner_original": 71,
+        "repository_v1": 77,
+        "version_a": 88,
+        "version_b_historical_baseline": 89
+      },
       "command": "python scripts/creative_lineage_preflight.py",
       "proves": "arithmetic and recorded dimension winners",
       "does_not_prove": "audience response, performance, rights, final quality or approval"
@@ -92,5 +97,15 @@
     "verify_command": "python scripts/toonbaazi_truth.py --verify",
     "target_seconds": 1.0
   },
-  "plain_truth": "One series canon, one selected Version B active script, archived comparisons only, and no final/proven claim without receipts."
+  "plain_truth": "One series canon, one selected Version B active script, archived comparisons only, and no final/proven claim without receipts.",
+  "next_episode_system": {
+    "pipeline_path": "toonbaazi/production/next-episode-autopilot.json",
+    "reference_registry_path": "toonbaazi/reference-registry.json",
+    "verify_command": "python scripts/next_episode_autopilot.py --verify",
+    "automatic_routing": true,
+    "automatic_fail_closed_gates": true,
+    "automatic_owner_approval": false,
+    "automatic_publish_authority": false,
+    "youtube_analytics_connected": false
+  }
 }

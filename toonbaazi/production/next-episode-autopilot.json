@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "name": "Toonbaazi evidence-gated next-episode autopilot",
+  "goal": {
+    "creative": "Original, repeatable Indian animated comedy led by Khattri and a capable ensemble.",
+    "channel": "Build the strongest sustainable YouTube channel possible from observed audience evidence.",
+    "ambition": "100M-class reach ambition, never a view/subscriber guarantee."
+  },
+  "mode": "automatic_routing_fail_closed_human_evidence_required",
+  "authority": {
+    "source": "repository",
+    "owner": "final creative and publishing authority",
+    "team": "22 AI specialist roles propose, score named layers and challenge evidence; they are not 22 live humans"
+  },
+  "candidate_contract": {
+    "required": [
+      "episode_id",
+      "candidate_sha256",
+      "created_at_utc",
+      "source_paths"
+    ],
+    "rule": "Every score and receipt is bound to the exact candidate hash. Any relevant change invalidates downstream scores."
+  },
+  "score_contract": {
+    "required": [
+      "scorecard_id",
+      "candidate_sha256",
+      "raw_score",
+      "evidence_cap",
+      "reported_score",
+      "scoring_command",
+      "evidence_paths",
+      "reviewer_id",
+      "reviewed_at_utc",
+      "hard_gates"
+    ],
+    "rules": [
+      "reported_score equals min(raw_score, evidence_cap)",
+      "missing evidence is null, never zero or guessed",
+      "hard-gate failure blocks advancement regardless of average",
+      "model confidence cannot stand in for table-read, animatic, rights, audience or owner evidence",
+      "scores do not predict CTR, retention, views or subscribers"
+    ]
+  },
+  "stages": [
+    {
+      "order": 1,
+      "id": "owner_direction_and_reference_intake",
+      "owners": [
+        "showrunner",
+        "originality_guard",
+        "production_coordinator"
+      ],
+      "scorecard": "reference_intake_100",
+      "minimum_reported_score": 60,
+      "required_evidence": [
+        "owner locks",
+        "reference registry",
+        "source/date/lesson records",
+        "three contrasting examples",
+        "reference-removal plan"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "idea_tournament",
+      "owners": [
+        "showrunner",
+        "story_architect",
+        "character_director",
+        "comedy_room",
+        "mystery_architect",
+        "red_team"
+      ],
+      "scorecard": "idea_treatment_100",
+      "minimum_reported_score": 80,
+      "required_evidence": [
+        "at least three original treatments",
+        "trade-offs",
+        "rejected directions",
+        "Khattri and ensemble agency ledger"
+      ]
+    },
+    {
+      "order": 3,
+      "id": "script_and_dialogue",
+      "owners": [
+        "story_architect",
+        "character_director",
+        "comedy_room",
+        "dark_comedy_editor",
+        "indian_authenticity_editor",
+        "continuity_editor"
+      ],
+      "scorecards": [
+        "script_100",
+        "dialogue_comedy_language_100",
+        "khattri_dignity_and_aura_100"
+      ],
+      "minimum_reported_score_each": 80,
+      "required_evidence": [
+        "exact script hash",
+        "causality map",
+        "joke-function pass",
+        "continuity pass",
+        "originality phrase search",
+        "policy preflight"
+      ]
+    },
+    {
+      "order": 4,
+      "id": "spoken_table_read",
+      "owners": [
+        "voice_performance",
+        "comedy_room",
+        "character_director",
+        "final_editor"
+      ],
+      "scorecards": [
+        "performance_100",
+        "dialogue_comedy_language_100"
+      ],
+      "minimum_reported_score_each": 80,
+      "required_evidence": [
+        "recorded table read",
+        "human listening notes",
+        "timing measurements",
+        "performer consent"
+      ]
+    },
+    {
+      "order": 5,
+      "id": "title_thumbnail_tournament",
+      "owners": [
+        "packaging_lab",
+        "retention_engineer",
+        "originality_guard",
+        "red_team"
+      ],
+      "scorecard": "packaging_100",
+      "minimum_reported_score": 80,
+      "required_evidence": [
+        "at least six title hypotheses",
+        "at least four thumbnail concepts",
+        "promise-match check",
+        "rendered thumbnails",
+        "mobile readability test"
+      ],
+      "truth": "Page scoring selects test candidates, not a proven CTR winner."
+    },
+    {
+      "order": 6,
+      "id": "animatic_and_retention",
+      "owners": [
+        "cinematic_director",
+        "animation_director",
+        "retention_engineer",
+        "sound_director",
+        "localization_accessibility_editor"
+      ],
+      "scorecards": [
+        "visual_animation_100",
+        "anticipation_and_return_100"
+      ],
+      "minimum_reported_score_each": 80,
+      "required_evidence": [
+        "rendered animatic",
+        "human visual review",
+        "retention question ladder",
+        "subtitle reading-speed review",
+        "sound plan"
+      ]
+    },
+    {
+      "order": 7,
+      "id": "asset_voice_music_rights",
+      "owners": [
+        "production_coordinator",
+        "costume_design",
+        "voice_performance",
+        "sound_director",
+        "policy_rights"
+      ],
+      "minimum_reported_score": 100,
+      "required_evidence": [
+        "asset provenance",
+        "voice consent",
+        "music and SFX licences",
+        "character/background approvals",
+        "rights manifest"
+      ],
+      "hard_gate": true,
+      "scorecard": "rights_and_provenance_100"
+    },
+    {
+      "order": 8,
+      "id": "final_render_qc",
+      "owners": [
+        "animation_director",
+        "cinematic_director",
+        "sound_director",
+        "continuity_editor",
+        "final_editor",
+        "red_team"
+      ],
+      "scorecards": [
+        "performance_100",
+        "visual_animation_100"
+      ],
+      "minimum_reported_score_each": 85,
+      "required_evidence": [
+        "final render",
+        "lip-sync review",
+        "continuity review",
+        "speaker/headphone mix review",
+        "mobile review",
+        "remaining-liabilities report"
+      ]
+    },
+    {
+      "order": 9,
+      "id": "policy_owner_release_gate",
+      "owners": [
+        "policy_rights",
+        "final_editor",
+        "production_coordinator"
+      ],
+      "scorecard": "final_readiness_100",
+      "minimum_reported_score": 100,
+      "required_evidence": [
+        "current platform-policy review",
+        "all hard gates passed",
+        "owner approval",
+        "publish authorization"
+      ],
+      "hard_gate": true,
+      "automation_boundary": "Automation cannot approve owner decisions or publish without explicit authorization."
+    },
+    {
+      "order": 10,
+      "id": "observed_youtube_learning",
+      "owners": [
+        "audience_calibration",
+        "packaging_lab",
+        "retention_engineer",
+        "showrunner"
+      ],
+      "scorecard": "youtube_observed_learning_100",
+      "minimum_reported_score": null,
+      "required_evidence": [
+        "authorized YouTube Analytics export/API receipt",
+        "impressions",
+        "CTR",
+        "watch time",
+        "first-30-second retention",
+        "average percentage viewed",
+        "returning viewers",
+        "subscriber conversion",
+        "traffic sources",
+        "title/thumbnail experiment result",
+        "sample size and date window"
+      ],
+      "truth": "No observed score exists before real data. Episode N+1 recommendations must cite sample size, date window and uncertainty."
+    }
+  ],
+  "automatic_loop": [
+    "create candidate and hash",
+    "route tasks to named roles",
+    "run deterministic preflights",
+    "collect exact-candidate receipts",
+    "calculate raw/capped/reported scores",
+    "block on missing evidence or failed hard gate",
+    "advance only when the current stage passes",
+    "invalidate downstream receipts after a relevant change",
+    "after publication ingest authorized analytics",
+    "compare prediction versus observation",
+    "write calibrated lessons for the next episode"
+  ],
+  "current_capabilities": {
+    "automatic_proposal_and_preflight": true,
+    "automatic_truthful_blocking": true,
+    "automatic_artistic_proof": false,
+    "automatic_human_review": false,
+    "automatic_rights_clearance": false,
+    "automatic_owner_approval": false,
+    "automatic_publish_authority": false,
+    "youtube_analytics_connected": false
+  },
+  "reference_registry": "../reference-registry.json",
+  "evaluation_system": "evaluation-system.json",
+  "team_registry": "../creative-agents.json",
+  "truth": "The system can automate routing, checks, scoring arithmetic and blocking. It cannot honestly manufacture artistic quality, rights, audience response, owner consent or a guaranteed YouTube outcome."
+}

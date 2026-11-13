@@ -1,6 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist "%~dp0verifier.py" (
+  echo BLOCKED=Package is incomplete. Extract the entire ZIP before running this launcher.
+  exit /b 1
+)
 if "%~1"=="" (
   echo Usage: RUN-READONLY.cmd "C:\path\to\installed-app-client.json"
   echo No credential file is bundled, copied, printed, or uploaded.

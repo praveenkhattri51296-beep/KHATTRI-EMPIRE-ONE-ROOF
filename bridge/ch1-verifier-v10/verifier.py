@@ -98,12 +98,31 @@ def receive_callback(server: http.server.HTTPServer, callback_path: str) -> dict
     return result
 
 
+def archive_existing_receipt(output: Path) -> Path | None:
+    if not output.exists():
+        return None
+    if not output.is_file():
+        raise ValueError("receipt output path exists and is not a file")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    archive = output.with_name(output.stem + ".previous-" + stamp + output.suffix)
+    if archive.exists():
+        archive = output.with_name(
+            output.stem + ".previous-" + stamp + "-" + secrets.token_hex(4) + output.suffix
+        )
+    output.replace(archive)
+    return archive
+
+
 def write_receipt(output: Path, receipt: dict) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
+    archive_existing_receipt(output)
     temporary = output.with_name(output.name + ".tmp-" + secrets.token_hex(8))
     try:
         temporary.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
         temporary.replace(output)
+        if json.loads(output.read_text(encoding="utf-8")) != receipt:
+            output.unlink(missing_ok=True)
+            raise ValueError("receipt readback verification failed")
     finally:
         temporary.unlink(missing_ok=True)
 

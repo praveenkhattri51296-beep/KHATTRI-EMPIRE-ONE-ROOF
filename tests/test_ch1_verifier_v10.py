@@ -66,6 +66,8 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn('self.send_header("Referrer-Policy", "no-referrer")', source)
         self.assertIn('self.send_header("X-Content-Type-Options", "nosniff")', source)
         self.assertIn("temporary.replace(output)", source)
+        self.assertIn("json.loads(output.read_text", source)
+        self.assertIn("archive_existing_receipt(output)", source)
         self.assertIn('if "web" in document', source)
         self.assertIn('revocation_target = refresh if isinstance(refresh, str) and refresh else access', source)
         self.assertLess(source.index("if granted != {SCOPE}"), source.index("revoked = revoke(revocation_target)"))
@@ -81,13 +83,31 @@ class Ch1VerifierV10Tests(unittest.TestCase):
     def test_cmd_launchers_preserve_verifier_exit_status(self):
         for name in ("APPROVE-READONLY.cmd", "RUN-READONLY.cmd", "START-HERE.cmd"):
             source = (APP / name).read_text()
+            self.assertIn('if not exist "%~dp0verifier.py"', source)
+            self.assertIn("Extract the entire ZIP", source)
             self.assertNotRegex(source, r"\([^\r\n]*verifier\.py[^\r\n]*%errorlevel%\)")
             self.assertIn("exit /b %errorlevel%", source if name != "APPROVE-READONLY.cmd" else source.replace("%result%", "%errorlevel%"))
 
-    def test_wrong_scope_token_is_revoked_before_failure(self):
+    def load_verifier(self):
         spec = importlib.util.spec_from_file_location("ch1_v10_verifier", APP / "verifier.py")
         verifier = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(verifier)
+        return verifier
+
+    def test_receipt_write_readback_preserves_prior_evidence(self):
+        verifier = self.load_verifier()
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "ch1-owner-control-receipt.json"
+            output.write_text('{"prior": true}\n')
+            verifier.write_receipt(output, {"current": True})
+            archives = list(Path(temp).glob("ch1-owner-control-receipt.previous-*.json"))
+            self.assertEqual(json.loads(output.read_text()), {"current": True})
+            self.assertEqual(len(archives), 1)
+            self.assertEqual(json.loads(archives[0].read_text()), {"prior": True})
+            self.assertFalse(list(Path(temp).glob("*.tmp-*")))
+
+    def test_wrong_scope_token_is_revoked_before_failure(self):
+        verifier = self.load_verifier()
         server = mock.Mock(server_port=49152)
         with (
             mock.patch.object(verifier, "load_installed_config", return_value=("client", None)),

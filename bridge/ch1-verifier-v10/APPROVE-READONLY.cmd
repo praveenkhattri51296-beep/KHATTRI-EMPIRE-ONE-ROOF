@@ -1,6 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist "%~dp0verifier.py" (
+  echo BLOCKED=Package is incomplete. Extract the entire ZIP before running this launcher.
+  exit /b 1
+)
 echo This opens a local file chooser, then the official Google read-only consent page.
 echo No PowerShell, installation, Administrator mode, token persistence, or channel write is used.
 where py >nul 2>nul

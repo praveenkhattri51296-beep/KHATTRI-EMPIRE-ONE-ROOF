@@ -12,14 +12,13 @@ REQUIRED_EVIDENCE_FLAGS=frozenset({'exact_handle_verified','exact_channel_id_pin
 MAX_RECEIPT_AGE_DAYS=90
 ALLOWED_FIELDS={'schema','observed_at','handle','channel_id','verified_scopes','exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked','verifier_build_id','channel_identity_evidence_reference','execution_evidence_reference'}
 FORBIDDEN={'token','access_token','refresh_token','credentials','passphrase','client_secret','oauth_code','authorization_header','cookie','private_conversation','personal_filename'}
-def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
 def unique_object(pairs):
  out={}
  for key,value in pairs:
   if key in out:raise ValueError('duplicate JSON object member')
   out[key]=value
  return out
-def load_receipt(path):
+def load(path):
  return json.loads(Path(path).read_text(encoding='utf-8'),object_pairs_hook=unique_object)
 def forbidden_keys(value:Any)->set[str]:
  out=set()
@@ -35,8 +34,14 @@ def parse_time(value):
   dt=datetime.fromisoformat(str(value).replace('Z','+00:00'));return dt if dt.tzinfo else None
  except (TypeError,ValueError):return None
 def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
- now=now or datetime.now(timezone.utc);contract=load(root/'config/ch1-control-contract.json');path=root/contract['optional_owner_receipt'];fail=[]
- base={'version':1,'generated_at':now.isoformat(),'channel':contract['channel'],'expected_handle':contract['expected_handle'],'proves_write_authority':False,'authorizes_branding_change':False,'authorizes_publish':False}
+ now=now or datetime.now(timezone.utc);fail=[]
+ base={'version':1,'generated_at':now.isoformat(),'channel':None,'expected_handle':None,'proves_write_authority':False,'authorizes_branding_change':False,'authorizes_publish':False}
+ try:contract=load(root/'config/ch1-control-contract.json')
+ except (OSError,ValueError):
+  fail.append('owner control contract is unreadable, invalid or has duplicate JSON object members');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
+ if not isinstance(contract,dict) or any(not isinstance(contract.get(key),str) or not contract[key] for key in ('optional_owner_receipt','channel','expected_handle','verifier_build_id')):
+  fail.append('owner control contract is incomplete or invalid');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
+ path=root/contract['optional_owner_receipt'];base.update(channel=contract['channel'],expected_handle=contract['expected_handle'])
  required=contract.get('receipt_required_true')
  if not isinstance(required,list) or not all(isinstance(field,str) for field in required) or len(required)!=len(REQUIRED_EVIDENCE_FLAGS) or set(required)!=REQUIRED_EVIDENCE_FLAGS:
   fail.append('owner receipt required evidence contract drift')
@@ -44,7 +49,7 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
   fail.append('owner receipt maximum age contract drift')
  if fail:return {**base,'ok':False,'state':'BLOCKED','present':path.is_file(),'failures':fail},fail
  if not path.is_file():return {**base,'ok':True,'state':'PENDING_OWNER_RECEIPT','present':False,'failures':[],'truth':'No owner-control receipt exists. Missing owner evidence remains pending and no OAuth or channel control is inferred.'},[]
- try:r=load_receipt(path)
+ try:r=load(path)
  except (OSError,ValueError):
   fail.append('owner receipt is invalid or has duplicate JSON object members');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
  if not isinstance(r,dict):

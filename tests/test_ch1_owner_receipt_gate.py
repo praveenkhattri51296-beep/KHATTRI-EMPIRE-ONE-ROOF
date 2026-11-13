@@ -22,6 +22,20 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
    self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_INDEPENDENT_CHANNEL_ID_PIN');self.assertFalse(report['channel_id_pinned'])
    c['expected_channel_id']='UCzyxwvutsrqponmlkjihgfe';cp.write_text(json.dumps(c));report,fail=evaluate(root,NOW)
    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
+ def test_ambiguous_contract_pin_blocks_in_either_order_without_changing_receipt(self):
+  for first,second in (('UCabcdefghijklmnopqrstuv','UCzyxwvutsrqponmlkjihgfe'),('UCzyxwvutsrqponmlkjihgfe','UCabcdefghijklmnopqrstuv')):
+   with self.subTest(first=first),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';raw=cp.read_text().replace('"expected_channel_id": "UCabcdefghijklmnopqrstuv"',f'"expected_channel_id": "{first}", "expected_channel_id": "{second}"');cp.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertIsNone(report['present']);self.assertTrue(any('duplicate' in item for item in fail));self.assertEqual(before,path.read_bytes())
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_nested_duplicate_or_unreadable_contract_blocks_cleanly(self):
+  for content in ('{"safety":{"x":1,"x":2}}','[]','{','{}'):
+   with self.subTest(content=content),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';cp.write_text(content);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertFalse(report['authorizes_publish']);self.assertEqual(path.read_bytes(),before)
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);(root/'config/ch1-control-contract.json').unlink();report,fail=evaluate(root,NOW)
+   self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
  def test_contract_drift_never_weakens_required_evidence_or_freshness(self):
   cases=[('receipt_required_true',[]),('receipt_required_true',['oauth_token_revoked']),('receipt_required_true',None),('receipt_required_true',[{}]),('owner_receipt_maximum_age_days',365),('owner_receipt_maximum_age_days',True)]
   for key,value in cases:

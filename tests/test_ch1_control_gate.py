@@ -104,6 +104,22 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
 
+    def test_duplicate_contract_pin_blocks_readiness(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for directory in ("config", "channel1-dark-v3", "bridge"):
+                shutil.copytree(ROOT/directory, root/directory)
+            (root/"state").mkdir()
+            shutil.copy2(ROOT/"state/laptop-installation-status.json", root/"state/laptop-installation-status.json")
+            cp=root/"config/ch1-control-contract.json"
+            text=cp.read_text(encoding="utf-8")
+            cp.write_text(text.replace('"version": 1,','"version": 1, "expected_channel_id": "UCzyxwvutsrqponmlkjihgfe", "expected_channel_id": "UCabcdefghijklmnopqrstuv",'),encoding="utf-8")
+            report,failures=evaluate(root)
+        self.assertTrue(any("duplicate" in item for item in failures))
+        self.assertEqual(report["overall"],"BLOCKED")
+        self.assertFalse(report["readonly_control_ready"])
+        self.assertFalse(report["activation_ready"])
+
     def test_private_or_incomplete_owner_receipt_blocks(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

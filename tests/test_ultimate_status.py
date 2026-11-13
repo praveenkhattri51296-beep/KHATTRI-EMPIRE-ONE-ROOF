@@ -30,6 +30,7 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertFalse(report["ch1"]["owner_control_verified"])
         self.assertFalse(report["ch1"]["external_publish_authorized"])
         self.assertEqual(report["toonbaazi"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
+        self.assertEqual(report["toonbaazi"]["public_brand_name"],"Toonbaazi")
         self.assertFalse(report["toonbaazi"]["release_ready"])
         self.assertTrue(report["toonbaazi"]["animatic_blueprint"]["preflight_ok"])
         self.assertEqual(report["toonbaazi"]["animatic_blueprint"]["shots"],30)

@@ -8,18 +8,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "config/toonbaazi-channel-lock.json"
-EXPECTED_NAME = "TOONBAAZI ULTIMATE EXTREME GOD TIER"
+EXPECTED_PUBLIC_NAME = "Toonbaazi"
+EXPECTED_SYSTEM_NAME = "TOONBAAZI ULTIMATE EXTREME GOD TIER"
 EXPECTED_FOLDER_ID = "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy"
 
 
 def verify() -> dict:
     data = json.loads(LOCK.read_text(encoding="utf-8"))
     failures: list[str] = []
-    if data.get("channel_identity") != EXPECTED_NAME or data.get("identity_locked") is not True:
+    if data.get("channel_identity") != EXPECTED_PUBLIC_NAME or data.get("production_system_name") != EXPECTED_SYSTEM_NAME or data.get("identity_locked") is not True:
         failures.append("Toonbaazi identity lock drift")
     if data.get("parent_project") != "ULTIMATE EXTREME GOD-TIER" or data.get("subproject") != "CH2" or data.get("subproject_status") != "ACTIVE_INTERNAL_PROJECT_LABEL":
         failures.append("ULTIMATE/CH2 project hierarchy drift")
-    if "public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER" not in data.get("public_identity_rule", ""):
+    if "public channel identity remains Toonbaazi" not in data.get("public_identity_rule", ""):
         failures.append("CH2/public identity boundary drift")
     if data.get("production_work_allowed") is not True:
         failures.append("identity lock incorrectly blocks production work")

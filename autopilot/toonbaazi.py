@@ -44,8 +44,8 @@ def validate_drive_manifest(manifest: dict[str, Any]) -> list[str]:
 def validate_named_canon(dna: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     exact_name = "TOONBAAZI ULTIMATE EXTREME GOD TIER"
-    if dna.get("system_name") != exact_name or dna.get("public_brand_name") != exact_name:
-        errors.append("owner-named canon identity drift")
+    if dna.get("system_name") != exact_name or dna.get("public_brand_name") != "Toonbaazi":
+        errors.append("owner-named internal/public identity boundary drift")
     if dna.get("status") != "owner_named_working_canon":
         errors.append("owner-named canon status missing")
     inherits = set(dna.get("inherits", []))
@@ -210,8 +210,8 @@ def validate_creative_system(constitution: dict[str, Any], agents: dict[str, Any
     if "trademark" not in " ".join(brand.get("clearance_before_final_lock", [])).lower():
         errors.append("Toonbaazi trademark clearance gate missing")
     exact_name="TOONBAAZI ULTIMATE EXTREME GOD TIER"
-    if brand.get("master_brand") != exact_name or brand.get("production_system_name") != exact_name or brand.get("public_brand_name") != exact_name:
-        errors.append("exact owner-selected TOONBAAZI ULTIMATE EXTREME GOD TIER naming lock missing")
+    if brand.get("master_brand") != exact_name or brand.get("production_system_name") != exact_name or brand.get("public_brand_name") != "Toonbaazi":
+        errors.append("internal production-system and public Toonbaazi naming boundary missing")
     naming_rule=brand.get("naming_rule","").lower()
     if "channel control" not in naming_rule or "clearance" not in naming_rule or "repository canon" not in naming_rule:
         errors.append("Toonbaazi live rename control/clearance truth gate missing")

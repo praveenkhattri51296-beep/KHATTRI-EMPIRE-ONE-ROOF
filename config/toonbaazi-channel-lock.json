@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "channel_identity": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "channel_identity": "Toonbaazi",
   "identity_locked": true,
   "production_work_allowed": true,
   "external_publish_authorized": false,
@@ -29,5 +29,6 @@
   "parent_project": "ULTIMATE EXTREME GOD-TIER",
   "subproject": "CH2",
   "subproject_status": "ACTIVE_INTERNAL_PROJECT_LABEL",
-  "public_identity_rule": "CH2 is the parent-project slot; public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER."
+  "public_identity_rule": "CH2 is the parent-project slot; public channel identity remains Toonbaazi. The full ULTIMATE EXTREME GOD TIER name is internal production-system identity.",
+  "production_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER"
 }

@@ -83,9 +83,9 @@ class ToonbaaziCanonTests(unittest.TestCase):
         exact="TOONBAAZI ULTIMATE EXTREME GOD TIER"
         self.assertEqual(brand["master_brand"],exact)
         self.assertEqual(brand["production_system_name"],exact)
-        self.assertEqual(brand["public_brand_name"],exact)
+        self.assertEqual(brand["public_brand_name"],"Toonbaazi")
         self.assertEqual(canon["system_name"],exact)
-        self.assertEqual(canon["public_brand_name"],exact)
+        self.assertEqual(canon["public_brand_name"],"Toonbaazi")
         self.assertEqual(canon["status"],"owner_named_working_canon")
         self.assertNotIn("hybrid_dna_v1",canon["inherits"])
         self.assertIn("historical measurement input only",canon["canon_basis"]["legacy_hybrid_status"])
@@ -93,7 +93,7 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertFalse((ROOT/"toonbaazi/hybrid-v2.json").exists())
         self.assertIn("channel control",brand["naming_rule"])
         self.assertIn("clearance",brand["naming_rule"])
-        self.assertIn("separate pending external facts",brand["truth"])
+        self.assertIn("pending external facts",brand["truth"])
 
     def test_owner_creative_lock_protects_khattri_without_copy_or_favoritism(self):
         lock=json.loads((ROOT/"toonbaazi/owner-creative-lock.json").read_text())

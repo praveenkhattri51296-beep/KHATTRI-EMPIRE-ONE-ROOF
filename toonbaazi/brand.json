@@ -2,8 +2,8 @@
   "version": 3,
   "master_brand": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
   "production_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "public_brand_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "naming_rule": "The exact owner-selected canonical name in plans, reports and future assets is TOONBAAZI ULTIMATE EXTREME GOD TIER. A live channel rename still requires verified channel control, reversible backup/read-back, handle availability and legal clearance; repository canon cannot prove external deployment.",
+  "public_brand_name": "Toonbaazi",
+  "naming_rule": "The owner-locked public identity is Toonbaazi. TOONBAAZI ULTIMATE EXTREME GOD TIER remains the internal production-system/canon name. Any live channel mutation still requires verified channel control, reversible backup/read-back, handle availability and legal clearance; repository canon cannot prove external deployment.",
   "decision": "owner_selected_exact_name_locked_repository_canon_external_deployment_pending",
   "rationale": [
     "short and memorable",
@@ -13,7 +13,7 @@
     "does not trap the brand inside one campus premise"
   ],
   "architecture": {
-    "channel_and_studio": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+    "channel_and_studio": "Toonbaazi",
     "flagship_show": "title pending tested development",
     "season_subtitle": "derived from the locked season conflict, never reference branding"
   },
@@ -25,7 +25,7 @@
     "spoken recall test",
     "international pronunciation test"
   ],
-  "truth": "The exact final creative name is locked in repository canon by owner direction. Trademark/handle clearance and a verified live-channel rename are separate pending external facts.",
-  "owner_selected_public_brand_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "legacy_short_name": "Toonbaazi"
+  "truth": "Public identity Toonbaazi and the internal production-system name are separately locked. Trademark/handle clearance and verified live-channel state remain pending external facts.",
+  "owner_selected_public_brand_name": "Toonbaazi",
+  "legacy_short_name": null
 }

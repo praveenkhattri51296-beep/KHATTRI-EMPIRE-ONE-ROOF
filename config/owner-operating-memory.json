@@ -216,7 +216,7 @@
         "python scripts/locked_work_ledger.py --verify",
         "python scripts/toonbaazi_truth.py --verify"
       ],
-      "identity_boundary": "CH2 is the active internal subproject label under ULTIMATE EXTREME GOD-TIER; public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER.",
+      "identity_boundary": "CH2 is the active internal subproject label under ULTIMATE EXTREME GOD-TIER; public channel identity remains Toonbaazi; TOONBAAZI ULTIMATE EXTREME GOD TIER is the internal production-system name.",
       "silent_removal_forbidden": true,
       "automatic_unlock_forbidden": true,
       "presentation_mutation_authorized": false

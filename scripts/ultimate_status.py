@@ -177,7 +177,7 @@ def main() -> int:
         },
         "toonbaazi": {
             "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-            "public_brand_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER",
+            "public_brand_name":"Toonbaazi",
             "structure_validated": toonbaazi_ok,
             "validator": toonbaazi_output.splitlines()[:2],
             "release_ready": toonbaazi_ready and production_gate.get("release_ready") is True,

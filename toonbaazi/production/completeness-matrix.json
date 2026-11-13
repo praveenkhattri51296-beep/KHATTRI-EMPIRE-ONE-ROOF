@@ -11,7 +11,7 @@
     {
       "id": "ep01_selected_version_b_single_active",
       "state": "implemented",
-      "evidence": "truth.json and active-selection.json name selected Version B as the one active script; script-v1 and Version A remain inactive comparison evidence; the duplicate script-v2 was removed; the deterministic active board, 42-shot plan, 46 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
+      "evidence": "truth.json and active-selection.json name selected Version B as the one active script; script-v1 and Version A remain inactive comparison evidence; the duplicate script-v2 was removed; the deterministic active board, 42-shot plan, 47 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
     },
     {
       "id": "owner_named_canon_separated_from_legacy_hybrid",

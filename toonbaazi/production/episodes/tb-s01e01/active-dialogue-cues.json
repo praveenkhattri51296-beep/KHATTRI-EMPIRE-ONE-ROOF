@@ -2,7 +2,7 @@
   "version": 2,
   "episode": "tb-s01e01",
   "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-  "source_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+  "source_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
   "status": "recording_not_started",
   "language_pass": "selective_original_hinglish",
   "audio_spec": {
@@ -11,11 +11,11 @@
     "preferred_format": "wav_lossless_master"
   },
   "naming": "{cue_id}_{speaker_lower}_active.wav",
-  "cue_count": 46,
+  "cue_count": 47,
   "scenes": 14,
   "speaker_counts": {
     "GOLU": 16,
-    "KHATTRI": 15,
+    "KHATTRI": 16,
     "PROFESSOR": 1,
     "ROCKY": 14
   },
@@ -345,7 +345,7 @@
       "cue_in_scene": 3,
       "speaker": "KHATTRI",
       "delivery": null,
-      "dialogue": "Attention maang leta. Auction kyun lagayi?",
+      "dialogue": "Attention maang leta—",
       "recording_state": "not_recorded",
       "rights_state": "unverified",
       "lip_sync_state": "not_started"
@@ -356,7 +356,7 @@
       "cue_in_scene": 4,
       "speaker": "GOLU",
       "delivery": null,
-      "dialogue": "Maangta toh joke bana dete.",
+      "dialogue": "Maangta toh tu diagnose karta. Ye joke banata.",
       "recording_state": "not_recorded",
       "rights_state": "unverified",
       "lip_sync_state": "not_started"
@@ -433,7 +433,7 @@
       "cue_in_scene": 5,
       "speaker": "KHATTRI",
       "delivery": null,
-      "dialogue": "Maine bill teen baar pay kiya. In dono ko abhi tak nahi bataya tha.",
+      "dialogue": "Kal Staff se bola—Golu ko aur footage mat dena. Isse poocha nahi.",
       "recording_state": "not_recorded",
       "rights_state": "unverified",
       "lip_sync_state": "not_started"
@@ -442,9 +442,9 @@
       "id": "S11-006",
       "scene": "S11",
       "cue_in_scene": 6,
-      "speaker": "ROCKY",
+      "speaker": "GOLU",
       "delivery": null,
-      "dialogue": "Teen?",
+      "dialogue": "Protection tha ya control?",
       "recording_state": "not_recorded",
       "rights_state": "unverified",
       "lip_sync_state": "not_started"
@@ -453,9 +453,20 @@
       "id": "S11-007",
       "scene": "S11",
       "cue_in_scene": 7,
-      "speaker": "GOLU",
+      "speaker": "KHATTRI",
       "delivery": null,
-      "dialogue": "Focus movement pe hai. Accounts baad mein.",
+      "dialogue": "Control. Protection bolke.",
+      "recording_state": "not_recorded",
+      "rights_state": "unverified",
+      "lip_sync_state": "not_started"
+    },
+    {
+      "id": "S11-008",
+      "scene": "S11",
+      "cue_in_scene": 8,
+      "speaker": "ROCKY",
+      "delivery": null,
+      "dialogue": "Aur bill teen baar isne diya. Accounts confirmed.",
       "recording_state": "not_recorded",
       "rights_state": "unverified",
       "lip_sync_state": "not_started"

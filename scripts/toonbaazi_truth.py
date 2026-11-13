@@ -119,7 +119,7 @@ def verify() -> dict:
         failures.append("owner recap/repeat protocol drift")
 
     next_episode = truth.get("next_episode_system", {})
-    for key in ("pipeline_path", "reference_registry_path", "channel_lock_path", "ep01_stage_score_path", "active_dashboard_review", "active_table_read_packet", "active_table_read_dashboard", "active_animatic_retention_packet", "active_animatic_retention_dashboard", "season_evolution_contract", "season1_upgrade_contract", "season2_treatment_lab", "series_blueprint_score"):
+    for key in ("pipeline_path", "reference_registry_path", "channel_lock_path", "ep01_stage_score_path", "active_dashboard_review", "active_table_read_packet", "active_table_read_dashboard", "active_animatic_retention_packet", "active_animatic_retention_dashboard", "season_evolution_contract", "season1_upgrade_contract", "season2_treatment_lab", "series_blueprint_score", "ep01_global_craft_dialogue_audit", "ep01_generated_concept_receipt"):
         rel = next_episode.get(key)
         if not rel or not (ROOT / rel).is_file():
             failures.append(f"missing next-episode authority: {key}")

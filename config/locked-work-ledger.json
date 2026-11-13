@@ -38,13 +38,13 @@
       "id": "ep01_active_candidate",
       "label": "EP01 Selected Version B is the sole active script",
       "state": "LOCKED_TO_HASH",
-      "candidate_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+      "candidate_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
       "receipt": "python scripts/toonbaazi_truth.py --verify"
     },
     {
       "emoji": "📦🔒✅",
       "id": "ep01_active_package",
-      "label": "EP01 planning package: 510s, 14 scenes, 42 shots, 46 cues",
+      "label": "EP01 planning package: 510s, 14 scenes, 42 shots, 47 cues",
       "state": "PLANNING_SCOPE_LOCKED",
       "receipt": "python scripts/ep01_active_preflight.py"
     },

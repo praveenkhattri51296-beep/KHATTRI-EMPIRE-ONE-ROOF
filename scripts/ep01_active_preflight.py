@@ -18,9 +18,9 @@ def main()->int:
  if board.get("runtime_seconds")!=510 or len(scenes)!=14 or scenes[0].get("start")!=0 or scenes[-1].get("end")!=510 or any(a.get("end")!=b.get("start") for a,b in zip(scenes,scenes[1:])):fail.append("scene timeline invalid")
  if plan.get("runtime_seconds")!=510 or plan.get("shot_count")!=42 or len(shots)!=42 or any(x.get("frames")!=(x.get("end")-x.get("start"))*30 for x in shots):fail.append("42-shot plan invalid")
  cue_ids=[x.get("id") for x in rows];assigned=[cid for x in shots for cid in x.get("cues",[])]
- if cues.get("cue_count")!=46 or len(cue_ids)!=46 or sorted(cue_ids)!=sorted(assigned) or len(set(assigned))!=46:fail.append("cue coverage invalid")
- if timing.get("cue_count")!=46 or len(timed)!=46 or timing.get("pressure_shots")!=[]:fail.append("scratch timing invalid")
- if subs.get("cue_count")!=46 or subs.get("event_count")!=48 or subs.get("maximum_characters_per_line")!=42 or subs.get("maximum_lines_per_event")!=2 or subs.get("minimum_event_duration_seconds",0)<1.2 or subs.get("maximum_estimated_characters_per_second",999)>22 or subs.get("output_srt_sha256")!=sha("active-subtitles.srt"):fail.append("subtitle package invalid")
+ if cues.get("cue_count")!=47 or len(cue_ids)!=47 or sorted(cue_ids)!=sorted(assigned) or len(set(assigned))!=47:fail.append("cue coverage invalid")
+ if timing.get("cue_count")!=47 or len(timed)!=47 or timing.get("pressure_shots")!=[]:fail.append("scratch timing invalid")
+ if subs.get("cue_count")!=47 or subs.get("event_count")!=49 or subs.get("maximum_characters_per_line")!=42 or subs.get("maximum_lines_per_event")!=2 or subs.get("minimum_event_duration_seconds",0)<1.2 or subs.get("maximum_estimated_characters_per_second",999)>22 or subs.get("output_srt_sha256")!=sha("active-subtitles.srt"):fail.append("subtitle package invalid")
  if manifest.get("required_assets")!=63 or len(manifest.get("assets",[]))!=63 or len(assets.get("assets",[]))!=63 or sum(assets.get("priority_counts",{}).values())!=63:fail.append("asset package invalid")
  if any(x.get("creation_state")!="not_created" or x.get("rights_state")!="unverified" for x in assets.get("assets",[])):fail.append("asset truth boundary drift")
  if len(lang.get("comparisons",[]))!=3 or {x.get("selected_on_page") for x in lang.get("comparisons",[])}!={"selective"} or lang.get("boundaries",{}).get("claims_table_read_winner") is not False:fail.append("language comparison invalid")

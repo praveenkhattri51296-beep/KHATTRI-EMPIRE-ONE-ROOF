@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "purpose": "Complete, evidence-labelled reference memory. Names are never silently dropped, guessed as owner statements, or treated as permission to copy.",
   "evidence_labels": {
     "owner_named_repository_verified": "Exact name is preserved in repository/cloud evidence.",
@@ -193,6 +193,86 @@
       "name": "Wednesday",
       "craft_problem": "precise deadpan contrast and mystery propulsion",
       "high_risk": "persona, cadence, costume, visual palette and world cannot transfer"
+    },
+    {
+      "name": "Reply 1988",
+      "craft_problem": "friendship history, neighbourhood ensemble warmth and earned emotional consequence",
+      "high_risk": "characters, setting, dialogue, music and relationship events cannot transfer"
+    },
+    {
+      "name": "Hospital Playlist",
+      "craft_problem": "natural friendship rhythm, professional competence and low-volume emotional payoff",
+      "high_risk": "characters, setting, plot, dialogue and music cannot transfer"
+    },
+    {
+      "name": "Parasite",
+      "craft_problem": "spatial storytelling, subtext and social power reversal",
+      "high_risk": "plot, house geography, imagery, tone construction and scenes cannot transfer"
+    },
+    {
+      "name": "Mob Psycho 100",
+      "craft_problem": "emotion-led visual escalation and dignity inside absurd comedy",
+      "high_risk": "art style, powers, character design and visual set pieces cannot transfer"
+    },
+    {
+      "name": "One Punch Man",
+      "craft_problem": "status contrast and expectation reversal",
+      "high_risk": "character premise, design, powers, gags and staging cannot transfer"
+    },
+    {
+      "name": "Spy x Family",
+      "craft_problem": "double-layer subtext and character knowledge gaps",
+      "high_risk": "premise, family roles, designs, plot mechanics and reaction grammar cannot transfer"
+    },
+    {
+      "name": "Haikyuu",
+      "craft_problem": "clear micro-goals, team competence and momentum",
+      "high_risk": "sport structure, characters, designs, shots and dialogue cannot transfer"
+    },
+    {
+      "name": "Gintama",
+      "craft_problem": "tonal elasticity and ensemble callback discipline",
+      "high_risk": "characters, parody targets, delivery, gags and adult content cannot transfer"
+    },
+    {
+      "name": "Gravity Falls",
+      "craft_problem": "fair clue planting, recurring symbols and payoff timing",
+      "high_risk": "world rules, symbols, character designs, mysteries and compositions cannot transfer"
+    },
+    {
+      "name": "Community",
+      "craft_problem": "concept-episode discipline and ensemble role collision",
+      "high_risk": "characters, premises, meta devices and dialogue cannot transfer"
+    },
+    {
+      "name": "The Office",
+      "craft_problem": "reaction-based comedy and status discomfort",
+      "high_risk": "mockumentary grammar, personas, cadence, scenes and looks cannot transfer"
+    },
+    {
+      "name": "Arcane",
+      "craft_problem": "character-caused stakes and visual emotion",
+      "high_risk": "visual style, palette, characters, world, shots and music cannot transfer"
+    },
+    {
+      "name": "Spider-Verse",
+      "craft_problem": "character-linked visual grammar and readable kinetic staging",
+      "high_risk": "art style, comic grammar, characters, shots and iconography cannot transfer"
+    },
+    {
+      "name": "The Simpsons",
+      "craft_problem": "visual premise clarity, setup/callback and ensemble readability",
+      "high_risk": "design language, characters, voices, gags and compositions cannot transfer"
+    },
+    {
+      "name": "BoJack Horseman",
+      "craft_problem": "consequences surviving comedy and flaw continuity",
+      "high_risk": "design, characters, adult tone, plot and dialogue cannot transfer"
+    },
+    {
+      "name": "Wallace & Gromit",
+      "craft_problem": "prop-led visual setup/payoff and silent reaction clarity",
+      "high_risk": "designs, inventions, staging, gags and stop-motion identity cannot transfer"
     }
   ],
   "adoption_rule": "A discovery seed contributes zero episode DNA until lawful source/date notes, three contrasting references, abstraction, reference-removal test, originality review and episode-specific evidence all pass.",

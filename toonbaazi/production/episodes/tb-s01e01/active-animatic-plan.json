@@ -5,9 +5,9 @@
   "fps": 30,
   "runtime_seconds": 510,
   "source_board": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
-  "source_board_sha256": "d3510888a0eb46db64fabf5fdb2023298940b3cdf95b6449ff0e444a83c8154a",
+  "source_board_sha256": "07ddfcfc02d19a66c5d9aa43442b4a1e14566efda1f9a85ccce855a7cbd4d413",
   "source_cues": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
-  "source_cues_sha256": "5d5b6c2a33c55c06513eb4140127805882f183b9c4ad87fb4d16184d7b02e915",
+  "source_cues_sha256": "4d56ed6829d02e3f4d9158ec75fb8c93295ef7b88c304592873f97996c97acc3",
   "shot_count": 42,
   "shots": [
     {
@@ -648,7 +648,8 @@
       "cues": [
         "S11-005",
         "S11-006",
-        "S11-007"
+        "S11-007",
+        "S11-008"
       ],
       "assets": [
         "BG_CAFE_PUBLIC_CLIMAX",

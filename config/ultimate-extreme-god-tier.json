@@ -99,5 +99,11 @@
         "scope": "animated channel development and production"
       }
     }
+  },
+  "ambition": {
+    "quality_target": "100/100 evidence-backed mission completion",
+    "audience_target": "100M-class reach",
+    "target_is_guarantee": false,
+    "measurement_rule": "Only observed platform analytics may count as audience outcome evidence; ambition, preparation and projections are not results."
   }
 }

@@ -1,8 +1,8 @@
 {
   "version": 1,
   "episode": "tb-s01e01",
-  "candidate_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
-  "plan_sha256": "8f148e12c500796c00d7d965e54f1da4cd66b817e417a7adbbfcbfb9baf21bf6",
+  "candidate_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
+  "plan_sha256": "5f80d0d6b9d193bf7fe3ff2a77589cf31fdec3b997066554307d9ad33644f3c5",
   "status": "review_packet_ready_render_and_human_observation_pending",
   "runtime_seconds": 510,
   "shot_count": 42,

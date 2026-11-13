@@ -8,7 +8,7 @@ class Ep01ActiveTests(unittest.TestCase):
   r=subprocess.run(["python3",str(ROOT/"scripts/ep01_active_preflight.py")],cwd=ROOT,capture_output=True,text=True)
   self.assertEqual(r.returncode,0,r.stdout+r.stderr)
   x=json.loads((ROOT/"reports/ep01-active-preflight.json").read_text())
-  self.assertTrue(x["ok"]);self.assertEqual((x["runtime_seconds"],x["scenes"],x["shots"],x["cues"]),(510,14,42,46));self.assertEqual(x["timing_pressure_shots"],0);self.assertTrue(x["prior_versions_preserved"]);self.assertFalse(x["final_story_approved"]);self.assertFalse(x["release_ready"])
+  self.assertTrue(x["ok"]);self.assertEqual((x["runtime_seconds"],x["scenes"],x["shots"],x["cues"]),(510,14,42,47));self.assertEqual(x["timing_pressure_shots"],0);self.assertTrue(x["prior_versions_preserved"]);self.assertFalse(x["final_story_approved"]);self.assertFalse(x["release_ready"])
   for p in ("script-v1.md","ultimate-battle/version-a-foundation-perfected.md"):self.assertTrue((EP/p).is_file())
   self.assertTrue((EP/"ultimate-battle/version-b-event-level.md").is_file());self.assertFalse((EP/"script-v2.md").exists())
  def test_latest_mix_and_language_direction_are_present_without_copy_authority(self):

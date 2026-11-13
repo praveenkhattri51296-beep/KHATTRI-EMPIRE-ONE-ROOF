@@ -1,4 +1,4 @@
-# SELECTED VERSION B — PRODUCTION REVISION 2
+# SELECTED VERSION B — PRODUCTION REVISION 3
 ## Pyaar, Wi-Fi aur Dhokha
 
 **Status:** Unique active script; final story approval pending
@@ -110,9 +110,9 @@ System talent pehchanta hai.
 **KHATTRI**
 System tumhe kaam de raha hai. Talent ka case pending hai.
 
-Golu performs a dramatic humble announcement. Rocky creates a runway, catches his shoelace and lands in a chair as if planned.
+Golu performs a dramatic humble announcement. Rocky clears two chairs into a runway before anyone asks. His shoelace catches; he turns the fall into a knee-slide and catches a server’s tilting tray. Useful save. Completely wrong battlefield.
 
-The café laughs. Golu sees the viewer counter rise.
+The café laughs with him. Golu sees the viewer counter rise.
 
 Khattri quietly covers the QR card with his empty saucer.
 
@@ -160,6 +160,8 @@ Prank hai toh bol de. Hurt main crowd ke baad ho jaunga.
 
 **KHATTRI**
 Kal tum dono ki chhe chai ka bill dispute kar raha tha.
+
+True—but not complete. Khattri looks at Golu, then lets the safer answer stand.
 
 **ROCKY**
 Privacy issue mein accounts mat la.
@@ -239,12 +241,12 @@ Tujhe pata tha?
 Doubt tha. Par pehli baar room meri wajah se ruk raha tha.
 
 **KHATTRI**
-Attention maang leta. Auction kyun lagayi?
+Attention maang leta—
 
 **GOLU**
-Maangta toh joke bana dete.
+Maangta toh tu diagnose karta. Ye joke banata.
 
-Rocky starts a joke, then stops. That stopped joke is the apology.
+Rocky opens his mouth, then closes it. Khattri does not defend himself.
 
 Rain, breathing, no SFX.
 
@@ -299,15 +301,24 @@ Laughter. Then more phones go down.
 Khattri speaks without looking at the board.
 
 **KHATTRI**
-Maine bill teen baar pay kiya. In dono ko abhi tak nahi bataya tha.
+Kal Staff se bola—Golu ko aur footage mat dena. Isse poocha nahi.
 
-**ROCKY**
-Teen?
+Golu studies him.
 
 **GOLU**
-Focus movement pe hai. Accounts baad mein.
+Protection tha ya control?
 
-The room’s laughter turns warm instead of predatory. Truth without shame gives the prompts less leverage.
+**KHATTRI**
+Control. Protection bolke.
+
+The admission lands without a joke. Khattri slides his phone farther away; Golu chooses to do the same.
+
+Rocky taps the borrowed-bike photo still glowing on his screen.
+
+**ROCKY**
+Aur bill teen baar isne diya. Accounts confirmed.
+
+The room’s laughter turns warm instead of predatory. Truth with accountability gives the prompts less leverage.
 
 ## S12 — THE SYSTEM PANICS (6:58–7:38)
 

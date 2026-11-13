@@ -4,11 +4,11 @@
   "status": "scratch_subtitles_not_human_reviewed",
   "language": "Hinglish-Latin",
   "source_timing": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
-  "source_timing_sha256": "7dead3133c866cbc7d68bf0fed621719d81165786c5374fbb7c0c740571633c1",
+  "source_timing_sha256": "5cc71a2550468e3197a6ea7559245eee82295badfc88f921702da4ca41fa9349",
   "output_srt": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
-  "output_srt_sha256": "9be349805f675fa2eef475b2ec71517b1b451cd6e090925763a97efb4c1a3490",
-  "cue_count": 46,
-  "event_count": 48,
+  "output_srt_sha256": "540de2ee3e29954de43e175913045dce6dc60a2bdb584e0d4d63b9923b6820fe",
+  "cue_count": 47,
+  "event_count": 49,
   "maximum_characters_per_line": 42,
   "maximum_lines_per_event": 2,
   "minimum_event_duration_seconds": 1.5,
@@ -352,10 +352,9 @@
       "parts": 1,
       "speaker": "KHATTRI",
       "start": 318.0,
-      "end": 320.889,
+      "end": 319.5,
       "lines": [
-        "Khattri: Attention maang leta. Auction",
-        "kyun lagayi?"
+        "Khattri: Attention maang leta—"
       ]
     },
     {
@@ -363,10 +362,11 @@
       "part": 1,
       "parts": 1,
       "speaker": "GOLU",
-      "start": 321.169,
-      "end": 323.43,
+      "start": 319.78,
+      "end": 323.485,
       "lines": [
-        "Golu: Maangta toh joke bana dete."
+        "Golu: Maangta toh tu diagnose karta. Ye",
+        "joke banata."
       ]
     },
     {
@@ -470,33 +470,44 @@
       "parts": 1,
       "speaker": "KHATTRI",
       "start": 402.0,
-      "end": 408.154,
+      "end": 407.966,
       "lines": [
-        "Khattri: Maine bill teen baar pay kiya. In",
-        "dono ko abhi tak nahi bataya tha."
+        "Khattri: Kal Staff se bola—Golu ko aur",
+        "footage mat dena. Isse poocha nahi."
       ]
     },
     {
       "cue_id": "S11-006",
       "part": 1,
       "parts": 1,
-      "speaker": "ROCKY",
-      "start": 408.434,
-      "end": 409.934,
+      "speaker": "GOLU",
+      "start": 408.246,
+      "end": 410.099,
       "lines": [
-        "Rocky: Teen?"
+        "Golu: Protection tha ya control?"
       ]
     },
     {
       "cue_id": "S11-007",
       "part": 1,
       "parts": 1,
-      "speaker": "GOLU",
-      "start": 410.214,
-      "end": 413.511,
+      "speaker": "KHATTRI",
+      "start": 410.379,
+      "end": 412.043,
       "lines": [
-        "Golu: Focus movement pe hai. Accounts baad",
-        "mein."
+        "Khattri: Control. Protection bolke."
+      ]
+    },
+    {
+      "cue_id": "S11-008",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 412.323,
+      "end": 416.029,
+      "lines": [
+        "Rocky: Aur bill teen baar isne diya.",
+        "Accounts confirmed."
       ]
     },
     {

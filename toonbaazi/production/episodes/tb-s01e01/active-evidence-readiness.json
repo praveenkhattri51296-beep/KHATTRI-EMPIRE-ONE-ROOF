@@ -5,65 +5,65 @@
   "sources": {
     "active_selection": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
-      "sha256": "7ae6d25a2d7c9db361f9c73bfe697d7cdda00728256d0e6b109d4fb8a89c9566"
+      "sha256": "91740f0df04f8606b01dbbb163aa0b71daa2a6e2d60d299443b907cd5fd36ea7"
     },
     "script": {
       "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-      "sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c"
+      "sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186"
     },
     "dialogue_cues": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
-      "sha256": "5d5b6c2a33c55c06513eb4140127805882f183b9c4ad87fb4d16184d7b02e915",
-      "cue_count": 46,
+      "sha256": "4d56ed6829d02e3f4d9158ec75fb8c93295ef7b88c304592873f97996c97acc3",
+      "cue_count": 47,
       "scene_count": 14,
       "speaker_counts": {
         "GOLU": 16,
-        "KHATTRI": 15,
+        "KHATTRI": 16,
         "PROFESSOR": 1,
         "ROCKY": 14
       }
     },
     "scene_board": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
-      "sha256": "d3510888a0eb46db64fabf5fdb2023298940b3cdf95b6449ff0e444a83c8154a",
+      "sha256": "07ddfcfc02d19a66c5d9aa43442b4a1e14566efda1f9a85ccce855a7cbd4d413",
       "runtime_seconds": 510,
       "scene_count": 14
     },
     "animatic_plan": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
-      "sha256": "8f148e12c500796c00d7d965e54f1da4cd66b817e417a7adbbfcbfb9baf21bf6",
+      "sha256": "5f80d0d6b9d193bf7fe3ff2a77589cf31fdec3b997066554307d9ad33644f3c5",
       "shot_count": 42,
-      "cue_count": 46
+      "cue_count": 47
     },
     "animatic_assets": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
-      "sha256": "9122c9da7b90971d1c68c5d1d1c904774485504d4835568a1dcbdaee673c9448",
+      "sha256": "cea446319306fedeec80a009f8a9abcc1a312374404d7e986b9d77a0789c9685",
       "asset_count": 63
     },
     "dialogue_timing": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
-      "sha256": "7dead3133c866cbc7d68bf0fed621719d81165786c5374fbb7c0c740571633c1",
-      "cue_count": 46,
+      "sha256": "5cc71a2550468e3197a6ea7559245eee82295badfc88f921702da4ca41fa9349",
+      "cue_count": 47,
       "pressure_shots": 0
     },
     "asset_production_board": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
-      "sha256": "30c1e38fdbfe1d2d5b4deab38c08c1c54a72adfa7f892863e4ead23f89143176",
+      "sha256": "37577627dd77dfd1cf3de19dd1c3631135e8ebcca7c8cbf11cd2bf3a46d69167",
       "asset_count": 63
     },
     "scratch_subtitles": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
-      "sha256": "2cb8fa189f44347b318c70c58a817c08ee0d78aabd08b61ebe7d52916c2360fa",
-      "cue_count": 46,
-      "event_count": 48
+      "sha256": "c1b64121372ae99ce4985efde1504421b02c9e1628df5e85f89aa259880648a5",
+      "cue_count": 47,
+      "event_count": 49
     },
     "scratch_subtitles_srt": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
-      "sha256": "9be349805f675fa2eef475b2ec71517b1b451cd6e090925763a97efb4c1a3490"
+      "sha256": "540de2ee3e29954de43e175913045dce6dc60a2bdb584e0d4d63b9923b6820fe"
     },
     "language_comparison": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json",
-      "sha256": "8179707259ca6ef19d0b67cd507e62bfaca7f2720099a78e6941c121c3f0ddc5",
+      "sha256": "20d8db7ec988e5961fb82e4f46c972bf02c916be966e8793803f32215431c376",
       "comparison_count": 3
     },
     "receipt_contract": {
@@ -86,7 +86,7 @@
       "packet_state": "prepared_waiting_performers",
       "external_receipt_state": "pending",
       "inputs": [
-        "46 ordered cues across 14 scenes",
+        "47 ordered cues across 14 scenes",
         "clean/selective/bleep comparison",
         "consent before recording",
         "unclear-line log"
@@ -99,7 +99,7 @@
       "inputs": [
         "510-second board",
         "14 scenes and 42 shots",
-        "46 cues exactly once",
+        "47 cues exactly once",
         "63 rights-unverified assets",
         "mobile text, pacing and story clarity"
       ],
@@ -124,7 +124,7 @@
       "inputs": [
         "decode checks",
         "510-second comparison",
-        "46-cue lip-sync review",
+        "47-cue lip-sync review",
         "technical QC"
       ],
       "cannot_be_self_attested": true

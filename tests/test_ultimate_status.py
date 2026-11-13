@@ -39,7 +39,7 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertEqual(report["toonbaazi"]["animatic_blueprint"]["asset_requirements"],52)
         self.assertTrue(report["toonbaazi"]["animatic_blueprint"]["asset_production_board_valid"])
         self.assertTrue(report["toonbaazi"]["selected_version_b_active"]["preflight_ok"])
-        self.assertEqual((report["toonbaazi"]["selected_version_b_active"]["runtime_seconds"],report["toonbaazi"]["selected_version_b_active"]["scenes"],report["toonbaazi"]["selected_version_b_active"]["shots"],report["toonbaazi"]["selected_version_b_active"]["dialogue_cues"]),(510,14,42,46))
+        self.assertEqual((report["toonbaazi"]["selected_version_b_active"]["runtime_seconds"],report["toonbaazi"]["selected_version_b_active"]["scenes"],report["toonbaazi"]["selected_version_b_active"]["shots"],report["toonbaazi"]["selected_version_b_active"]["dialogue_cues"]),(510,14,42,47))
         self.assertEqual(report["toonbaazi"]["selected_version_b_active"]["timing_pressure_shots"],0)
         self.assertTrue(report["toonbaazi"]["selected_version_b_active"]["prior_versions_preserved"])
         self.assertFalse(report["toonbaazi"]["selected_version_b_active"]["final_story_approved"])

@@ -145,7 +145,9 @@
     "season1_upgrade_contract": "toonbaazi/production/season1-upgrade-contract.json",
     "season1_upgrade_verify": "python scripts/season1_upgrade_lock.py",
     "series_blueprint_score": "toonbaazi/production/series-blueprint-score.json",
-    "series_blueprint_verify": "python scripts/series_blueprint_score.py"
+    "series_blueprint_verify": "python scripts/series_blueprint_score.py",
+    "ep01_global_craft_dialogue_audit": "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md",
+    "ep01_generated_concept_receipt": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/concept-receipt.json"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

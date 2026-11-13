@@ -46,7 +46,7 @@
   "promotion": "table_read_candidate_not_final_winner",
   "release_ready": false,
   "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
-  "active_production_revision_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+  "active_production_revision_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
   "active_production_revision_score": null,
   "score_transfer_to_active_revision": false,
   "truth": "The 89 raw / 84 capped historical comparison remains bound to its baseline hash. The active selected Version B now has a separate fresh 89 raw / 84 capped exact-candidate page review; final quality remains unscored and unproven until independent, spoken, visual, rights, policy and owner evidence exists.",

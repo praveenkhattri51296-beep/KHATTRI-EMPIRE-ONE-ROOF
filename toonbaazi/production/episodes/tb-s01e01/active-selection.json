@@ -4,15 +4,15 @@
   "status": "selected_version_b_unique_active_final_story_approval_pending",
   "exact_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
   "active_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
-  "active_script_sha256": "e66fcc22ff5cebad2fa1218225a7f0f47ccf8d10674f2d2022d0e441da99e41c",
+  "active_script_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
   "creative_identity": "selected_version_b",
-  "production_revision": 2,
+  "production_revision": 3,
   "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
   "preserved_predecessors": [
     "script-v1.md",
     "ultimate-battle/version-a-foundation-perfected.md"
   ],
-  "decision": "Keep one canonical selected Version B script, apply the 8:30 timing, selective-language and logic-clarity production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.",
+  "decision": "Keep one canonical selected Version B script, apply the 8:30 timing, global-craft dialogue, character-accountability and logic-clarity production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.",
   "non_negotiables": [
     "independent Toonbaazi authorship",
     "Khattri dignity, agency, warmth and fallibility without compulsory victory",

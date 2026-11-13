@@ -22,7 +22,7 @@ class ActiveAnimaticReviewTests(unittest.TestCase):
         actual = re.search(r'name="source-plan-sha256" content="([a-f0-9]{64})"', page)
         self.assertIsNotNone(actual)
         self.assertEqual(actual.group(1), expected)
-        self.assertIn("510 sec · 42 shots · 46 cues · 63 required assets", page)
+        self.assertIn("510 sec · 42 shots · 47 cues · 63 required assets", page)
         self.assertIn("/ 08:30", page)
         self.assertNotIn("http://", page)
         self.assertNotIn("https://", page)

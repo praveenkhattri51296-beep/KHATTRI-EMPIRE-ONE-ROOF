@@ -23,7 +23,7 @@ class ActiveTableReadTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         self.assertEqual(packet["candidate_sha256"], hashlib.sha256(script.read_bytes()).hexdigest())
         self.assertEqual(packet["scene_count"], 14)
-        self.assertEqual(packet["cue_count"], 46)
+        self.assertEqual(packet["cue_count"], 47)
         self.assertEqual(packet["language_comparison_count"], 3)
         self.assertTrue(all(value is False for value in packet["boundaries"].values()))
         self.assertTrue(all(cue["recording_state"] == "not_recorded" for scene in packet["scenes"] for cue in scene["cues"]))

@@ -38,6 +38,43 @@ class SnapshotBudgetTests(unittest.TestCase):
         self.assertTrue((self.root / 'ignored.bin').exists())
         self.assertFalse(report['paths_disclosed'])
 
+    def test_preflight_reports_scoped_residue_without_exposing_paths(self):
+        (self.root / 'ignored.bin').write_bytes(b'x' * 20)
+        (self.root / 'new.zip').write_bytes(b'z' * 8)
+        (self.root / 'google_drive').mkdir(); (self.root / 'google_drive' / 'download.zip').write_bytes(b'd' * 7)
+        (self.root / '__pycache__').mkdir(); (self.root / '__pycache__' / 'x.pyc').write_bytes(b'cache')
+        report, failures = evaluate(self.root, self.base)
+        self.assertFalse(failures); self.assertEqual(report['tracked_files_present'], 2)
+        self.assertEqual(report['ignored_snapshot_files'], 1); self.assertEqual(report['ignored_snapshot_bytes'], 20)
+        self.assertEqual(report['untracked_nonignored_files'], 2); self.assertEqual(report['untracked_nonignored_bytes'], 15)
+        self.assertEqual(report['candidate_archives'], 2); self.assertEqual(report['candidate_archive_bytes'], 15)
+        self.assertEqual(report['drive_staging_files'], 1); self.assertEqual(report['drive_staging_bytes'], 7)
+        self.assertEqual(report['excluded_cache_or_build_directories'], 1); self.assertFalse(report['clean_nonignored_worktree'])
+        self.assertFalse(report['paths_disclosed']); self.assertTrue((self.root / '__pycache__' / 'x.pyc').exists())
+        self.assertNotIn('download.zip', str(report))
+
+    def test_artifact_reservation_fails_before_artifact_exists(self):
+        artifact = self.root / 'future.zip'
+        with patch('scripts.snapshot_budget_gate.MAX_BYTES', 10), patch('scripts.snapshot_budget_gate.MAX_FILE_BYTES', 8):
+            report, failures = evaluate(self.root, self.base, reserve_bytes=11, reserve_files=1)
+            self.assertIn('snapshot budget exceeded', failures)
+            self.assertIn('reserved artifact exceeds single-file budget', failures)
+            self.assertFalse(artifact.exists())
+            report, failures = evaluate(self.root, self.base, reserve_bytes=8, reserve_files=1)
+            self.assertFalse(failures)
+            report, failures = evaluate(self.root, self.base, reserve_bytes=8, reserve_files=0)
+            self.assertIn('invalid artifact reservation', failures)
+            report, failures = evaluate(self.root, self.base, reserve_bytes=8, reserve_files=2, reserve_largest_file_bytes=9)
+            self.assertIn('invalid artifact reservation', failures)
+            self.assertFalse(artifact.exists())
+
+    def test_reservation_file_count_and_nonnegative_integer_validation(self):
+        with patch('scripts.snapshot_budget_gate.MAX_FILES', 1):
+            self.assertIn('snapshot budget exceeded', evaluate(self.root, self.base, reserve_bytes=2, reserve_files=2)[1])
+        for args in ({'reserve_bytes': -1}, {'reserve_files': True}, {'reserve_bytes': True, 'reserve_files': 1}):
+            with self.subTest(args=args):
+                self.assertIn('invalid artifact reservation', evaluate(self.root, self.base, **args)[1])
+
     def test_staged_unstaged_deletion_and_bad_base(self):
         (self.root / 'new').write_text('one'); git(self.root, 'add', 'new')
         (self.root / 'tracked').unlink()

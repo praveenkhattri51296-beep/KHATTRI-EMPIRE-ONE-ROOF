@@ -27,4 +27,7 @@ toonbaazi/output/*
 /state/ch1-owner-control-receipt.json
 /state/ch1-independent-channel-pin.json
 /state/laptop-wipe-readiness-evidence.json
+# Owner-provided analytics imports and interrupted staging are private local data.
+/state/analytics.json
+/state/.analytics-import-*
 /google_drive/

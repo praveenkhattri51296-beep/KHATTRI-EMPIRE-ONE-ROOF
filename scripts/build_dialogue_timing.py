@@ -11,14 +11,26 @@ import re
 from collections import Counter
 from pathlib import Path
 
+try:
+    from scripts.nonarchive_verification import read_bounded, verify_outputs
+except ModuleNotFoundError:
+    from nonarchive_verification import read_bounded, verify_outputs
+
 ROOT = Path(__file__).resolve().parents[1]
 EPISODE = ROOT / "toonbaazi/production/episodes/tb-s01e01"
 PLAN_PATH = EPISODE / "animatic-plan-v1.json"
 CUES_PATH = EPISODE / "dialogue-cues-v1.json"
 OUTPUT = EPISODE / "dialogue-timing-v1.json"
 
-plan = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
-cues_doc = json.loads(CUES_PATH.read_text(encoding="utf-8"))
+plan_bytes = read_bounded(PLAN_PATH)
+cues_bytes = read_bounded(CUES_PATH)
+plan = json.loads(plan_bytes)
+cues_doc = json.loads(cues_bytes)
+if (not isinstance(plan.get('shots'), list) or not isinstance(cues_doc.get('cues'), list)
+        or len(plan['shots']) > 1000 or len(cues_doc['cues']) > 1000
+        or any(not isinstance(shot.get('cues'), list) or len(shot['cues']) > 1000 for shot in plan['shots'])
+        or sum(len(shot['cues']) for shot in plan['shots']) > 2000):
+    raise ValueError('timing input exceeds structural limits')
 cues = {row["id"]: row for row in cues_doc["cues"]}
 rows = []
 pressure = []
@@ -80,9 +92,9 @@ document = {
     "fps": plan["fps"],
     "runtime_seconds": plan["runtime_seconds"],
     "source_plan": str(PLAN_PATH.relative_to(ROOT)),
-    "source_plan_sha256": hashlib.sha256(PLAN_PATH.read_bytes()).hexdigest(),
+    "source_plan_sha256": hashlib.sha256(plan_bytes).hexdigest(),
     "source_cues": str(CUES_PATH.relative_to(ROOT)),
-    "source_cues_sha256": hashlib.sha256(CUES_PATH.read_bytes()).hexdigest(),
+    "source_cues_sha256": hashlib.sha256(cues_bytes).hexdigest(),
     "cue_count": len(rows),
     "speaker_target_seconds": {speaker: round(value, 3) for speaker, value in sorted(speaker_seconds.items())},
     "pressure_shots": pressure,
@@ -105,5 +117,5 @@ document = {
     },
     "truth": "These timings are deterministic editorial estimates. Human table-read timing replaces them only through a verified receipt."
 }
-OUTPUT.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+verify_outputs({OUTPUT: (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode('utf-8')})
 print(json.dumps({"output": str(OUTPUT.relative_to(ROOT)), "cues": len(rows), "pressure_shots": len(pressure), "speaker_target_seconds": document["speaker_target_seconds"]}, indent=2))

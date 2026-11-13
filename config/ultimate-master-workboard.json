@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 33/33 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 34/34 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -182,6 +182,16 @@
       "automatic": "Six-hour exact-candidate routing, receipt and inventory drift checks; no permission mutation"
     },
     {
+      "emoji": "💻",
+      "name": "Laptop Owner-Approved Bridge",
+      "score_name": "live bridge readiness",
+      "score": 0,
+      "process_completion": 100,
+      "process_state": "CONTRACT_READY_NO_DEVICE_AGENT_NO_REMOTE_ACCESS",
+      "next": "After CH1 evidence, design and independently review an outbound, short-lived, owner-approved read-only device session; V4 and unattended access remain forbidden",
+      "automatic": "Contract drift checks only; no laptop connection, passphrase collection, installation, persistence, shell, move or delete capability"
+    },
+    {
       "emoji": "🎬",
       "name": "CH2 Toonbaazi — Pending Last",
       "score_name": "mission readiness",
@@ -226,11 +236,13 @@
     "must_read": [
       "config/ultimate-master-workboard.json",
       "config/owner-operating-memory.json",
+      "config/laptop-owner-approval-bridge-contract.json",
       "toonbaazi/truth.json",
       "toonbaazi/production/master-workboard.json"
     ],
     "must_verify": [
       "python scripts/ultimate_workboard_gate.py",
+      "python scripts/laptop_bridge_contract_gate.py",
       "python scripts/owner_memory_lock.py --verify",
       "python scripts/toonbaazi_truth.py --verify"
     ],
@@ -263,6 +275,7 @@
     "claims_toonbaazi_release_ready": false,
     "claims_full_disaster_recovery": false,
     "claims_arena_score_independent": false,
+    "claims_laptop_bridge_live": false,
     "authorizes_deletion": false,
     "authorizes_publish": false
   },

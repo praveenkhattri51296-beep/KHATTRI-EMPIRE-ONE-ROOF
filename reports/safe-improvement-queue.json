@@ -1,14 +1,14 @@
 {
   "version": 1,
-  "generated_at_utc": "2026-11-13T04:53:48.068466+00:00",
-  "config_sha256": "30714f29bda4354bde2b0e532f931d0caaced4463d10b648fa19e3464b21ae55",
+  "generated_at_utc": "2026-11-13T05:04:30.101232+00:00",
+  "config_sha256": "16fb651e34d00b4f5fb73339b64ddfb8301ecf4f2698f0ab5fb3ae2bcf1fc7ce",
   "score_name": "safe queue run score",
   "score_scope": "percentage of configured verification/report tasks passing in one exact run; not creative quality or mission completion",
   "run_score": 100,
   "maximum": 100,
-  "tasks_configured": 33,
-  "tasks_passed": 33,
-  "seconds": 2.231,
+  "tasks_configured": 34,
+  "tasks_passed": 34,
+  "seconds": 2.089,
   "ok": true,
   "results": [
     {
@@ -17,8 +17,8 @@
       "lane": "parent",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.025,
-      "output_tail": "{\n  \"ok\": true,\n  \"scores\": {\n    \"Overall mission completion\": 52,\n    \"CH1 Unfortunately Human readiness\": 47,\n    \"CH2 Toonbaazi mission readiness\": 36,\n    \"Backend integrity\": 100,\n    \"Recovery scoped readiness\": 100,\n    \"Arena improvement delivery\": 68,\n    \"Safe queue latest run\": 100\n  },\n  \"arena_dimensions\": 10,\n  \"work_lines\": 6,\n  \"toonbaazi_roles\": 22,\n  \"failures\": [],\n  \"truth\": \"The project name sets ambition and discipline, not permission to manufacture 100. Current work advances every safe lane while external and owner-only gates remain explicit.\"\n}"
+      "seconds": 0.023,
+      "output_tail": "{\n  \"ok\": true,\n  \"scores\": {\n    \"Overall mission completion\": 52,\n    \"CH1 Unfortunately Human readiness\": 47,\n    \"CH2 Toonbaazi mission readiness\": 36,\n    \"Backend integrity\": 100,\n    \"Recovery scoped readiness\": 100,\n    \"Arena improvement delivery\": 68,\n    \"Safe queue latest run\": 100\n  },\n  \"arena_dimensions\": 10,\n  \"work_lines\": 7,\n  \"toonbaazi_roles\": 22,\n  \"failures\": [],\n  \"truth\": \"The project name sets ambition and discipline, not permission to manufacture 100. Current work advances every safe lane while external and owner-only gates remain explicit.\"\n}"
     },
     {
       "order": 2,
@@ -26,7 +26,7 @@
       "lane": "backend",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.048,
+      "seconds": 0.045,
       "output_tail": "{\n        \"commit\": \"3d3c42e5aac5ba805825da76410c181273ba90b1\",\n        \"runtime\": \"node24\",\n        \"match\": true\n      },\n      \"actions/setup-python\": {\n        \"commit\": \"6d4fd22b20465ccc0f7354476588e8df7c9ca0e0\",\n        \"runtime\": \"node24\",\n        \"match\": true\n      },\n      \"actions/upload-artifact\": {\n        \"commit\": \"cf430e030ddbb5b0abf93d22962f4752f3646cd9\",\n        \"runtime\": \"node24\",\n        \"match\": true\n      }\n    },\n    \"current_workflows\": [\n      \"control-plane.yml\",\n      \"envcheck.yml\",\n      \"upload.yml\"\n    ],\n    \"agent_registry_safe\": true,\n    \"production_receipt_contract_safe\": true,\n    \"ch1_control_contract_safe\": true,\n    \"autonomy_engineering_safe\": true,\n    \"active_channels\": [\n      \"toonbaazi\"\n    ],\n    \"unfortunately_human_non_branding_files\": [],\n    \"toonbaazi_capability_states\": {\n      \"implemented\": 33,\n      \"specified\": 11,\n      \"waiting-evidence\": 6,\n      \"blocked\": 1\n    },\n    \"toonbaazi_release_ready\": false,\n    \"toonbaazi_rights_ready\": false,\n    \"toonbaazi_source_retirement_safe\": false\n  },\n  \"boundaries\": {\n    \"cloud_mutation\": false,\n    \"laptop_mutation\": false,\n    \"toonbaazi_source_retirement_authorized\": false\n  }\n}"
     },
     {
@@ -36,7 +36,7 @@
       "state": "PASS",
       "exit_code": 0,
       "seconds": 0.026,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T04:53:45.932098+00:00\",\n  \"ok\": true,\n  \"state\": \"CLEAN\",\n  \"counts\": {\n    \"cache_directories\": 0,\n    \"cache_files\": 0,\n    \"symlink_residue\": 0\n  },\n  \"residue_items\": 0,\n  \"paths_disclosed\": false,\n  \"automatic_deletion_performed\": false,\n  \"protected_data_touched\": false,\n  \"failures\": [],\n  \"truth\": \"This gate detects exact reproducible cache residue only. It neither deletes residue nor touches databases, reports, evidence, backups, archives, source or ambiguous files.\"\n}"
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T05:04:28.101621+00:00\",\n  \"ok\": true,\n  \"state\": \"CLEAN\",\n  \"counts\": {\n    \"cache_directories\": 0,\n    \"cache_files\": 0,\n    \"symlink_residue\": 0\n  },\n  \"residue_items\": 0,\n  \"paths_disclosed\": false,\n  \"automatic_deletion_performed\": false,\n  \"protected_data_touched\": false,\n  \"failures\": [],\n  \"truth\": \"This gate detects exact reproducible cache residue only. It neither deletes residue nor touches databases, reports, evidence, backups, archives, source or ambiguous files.\"\n}"
     },
     {
       "order": 4,
@@ -44,7 +44,7 @@
       "lane": "backend",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.057,
+      "seconds": 0.055,
       "output_tail": "_editor\",\n      \"localization_accessibility_editor\",\n      \"mystery_architect\",\n      \"originality_guard\",\n      \"packaging_lab\",\n      \"policy_rights\",\n      \"production_coordinator\",\n      \"red_team\",\n      \"retention_engineer\",\n      \"showrunner\",\n      \"sound_director\",\n      \"story_architect\",\n      \"voice_performance\"\n    ],\n    \"actual\": [\n      \"animation_director\",\n      \"audience_calibration\",\n      \"character_director\",\n      \"cinematic_director\",\n      \"comedy_room\",\n      \"continuity_editor\",\n      \"costume_design\",\n      \"dark_comedy_editor\",\n      \"final_editor\",\n      \"indian_authenticity_editor\",\n      \"localization_accessibility_editor\",\n      \"mystery_architect\",\n      \"originality_guard\",\n      \"packaging_lab\",\n      \"policy_rights\",\n      \"production_coordinator\",\n      \"red_team\",\n      \"retention_engineer\",\n      \"showrunner\",\n      \"sound_director\",\n      \"story_architect\",\n      \"voice_performance\"\n    ],\n    \"missing\": [],\n    \"unknown\": []\n  },\n  \"retired_family_hits\": {},\n  \"boundaries\": {\n    \"external_agent_control\": false,\n    \"publish\": false,\n    \"destructive_action\": false,\n    \"money_or_trading\": false,\n    \"self_modify_or_auto_merge\": false\n  }\n}"
     },
     {
@@ -53,8 +53,8 @@
       "lane": "backend",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.03,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T04:53:46.018493+00:00\",\n  \"ok\": true,\n  \"adopted\": [\n    \"bounded_sequential_verification_queue\",\n    \"github_scheduled_audit\",\n    \"kill_switch\",\n    \"multi_writer_audit_dag_v2\",\n    \"per_run_compute_budget\",\n    \"single_run_failure_quarantine\"\n  ],\n  \"deferred\": [\n    \"content_addressed_memo\",\n    \"daily_compute_budget\",\n    \"deadman_alert\",\n    \"level_9_self_healing\",\n    \"three_failure_quarantine\"\n  ],\n  \"queue_controls\": {\n    \"maximum_total_seconds\": 240,\n    \"maximum_seconds_per_task\": 35,\n    \"retries_per_task\": 0,\n    \"same_run_quarantine\": true,\n    \"cross_run_quarantine_claimed\": false\n  },\n  \"schedule\": \"17 */6 * * *\",\n  \"review_result\": \"KEEP_FIVE_CONTROLS_DEFERRED\",\n  \"failures\": [],\n  \"boundaries\": {\n    \"self_modification\": false,\n    \"auto_commit_or_merge\": false,\n    \"external_mutation\": false,\n    \"creative_or_final_quality_scored\": false\n  },\n  \"truth\": \"This gate proves configured backend controls and honest deferrals only. It does not provide durable cross-run quarantine, independent dead-man monitoring, creative judgment, owner approval or external evidence.\"\n}"
+      "seconds": 0.028,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T05:04:28.183682+00:00\",\n  \"ok\": true,\n  \"adopted\": [\n    \"bounded_sequential_verification_queue\",\n    \"github_scheduled_audit\",\n    \"kill_switch\",\n    \"multi_writer_audit_dag_v2\",\n    \"per_run_compute_budget\",\n    \"single_run_failure_quarantine\"\n  ],\n  \"deferred\": [\n    \"content_addressed_memo\",\n    \"daily_compute_budget\",\n    \"deadman_alert\",\n    \"level_9_self_healing\",\n    \"three_failure_quarantine\"\n  ],\n  \"queue_controls\": {\n    \"maximum_total_seconds\": 240,\n    \"maximum_seconds_per_task\": 35,\n    \"retries_per_task\": 0,\n    \"same_run_quarantine\": true,\n    \"cross_run_quarantine_claimed\": false\n  },\n  \"schedule\": \"17 */6 * * *\",\n  \"review_result\": \"KEEP_FIVE_CONTROLS_DEFERRED\",\n  \"failures\": [],\n  \"boundaries\": {\n    \"self_modification\": false,\n    \"auto_commit_or_merge\": false,\n    \"external_mutation\": false,\n    \"creative_or_final_quality_scored\": false\n  },\n  \"truth\": \"This gate proves configured backend controls and honest deferrals only. It does not provide durable cross-run quarantine, independent dead-man monitoring, creative judgment, owner approval or external evidence.\"\n}"
     },
     {
       "order": 6,
@@ -62,8 +62,8 @@
       "lane": "recovery",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.036,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T04:53:46.053942+00:00\",\n  \"ok\": true,\n  \"state\": \"PLAN_READY_OWNER_GATED\",\n  \"source_receipt_match\": true,\n  \"source_commit\": \"b0f8c4954070416ff0440ce25118644d8fc7beb5\",\n  \"current_head\": \"9315f4885e64fd414d28b43edff8fc8f1b17d312\",\n  \"backup_commit_is_current\": false,\n  \"steps\": 10,\n  \"owner_actions_required\": 10,\n  \"full_disaster_recovery_proven\": false,\n  \"execution_performed\": false,\n  \"failures\": [],\n  \"boundaries\": {\n    \"protected_folder_read_authorized_now\": false,\n    \"cloud_mutation\": false,\n    \"live_repository_overwrite\": false,\n    \"credential_access\": false,\n    \"script_execution_from_restore\": false,\n    \"automatic_deletion\": false,\n    \"external_publish\": false,\n    \"claims_full_disaster_recovery\": false\n  },\n  \"truth\": \"The plan is executable only after fresh exact owner permission to read the protected backup. This gate neither reads that folder nor performs a restore, and the older committed snapshot cannot prove current full disaster recovery.\"\n}"
+      "seconds": 0.032,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T05:04:28.215414+00:00\",\n  \"ok\": true,\n  \"state\": \"PLAN_READY_OWNER_GATED\",\n  \"source_receipt_match\": true,\n  \"source_commit\": \"b0f8c4954070416ff0440ce25118644d8fc7beb5\",\n  \"current_head\": \"0002531c1debc526d9556e073f1da71bc475cbde\",\n  \"backup_commit_is_current\": false,\n  \"steps\": 10,\n  \"owner_actions_required\": 10,\n  \"full_disaster_recovery_proven\": false,\n  \"execution_performed\": false,\n  \"failures\": [],\n  \"boundaries\": {\n    \"protected_folder_read_authorized_now\": false,\n    \"cloud_mutation\": false,\n    \"live_repository_overwrite\": false,\n    \"credential_access\": false,\n    \"script_execution_from_restore\": false,\n    \"automatic_deletion\": false,\n    \"external_publish\": false,\n    \"claims_full_disaster_recovery\": false\n  },\n  \"truth\": \"The plan is executable only after fresh exact owner permission to read the protected backup. This gate neither reads that folder nor performs a restore, and the older committed snapshot cannot prove current full disaster recovery.\"\n}"
     },
     {
       "order": 7,
@@ -71,8 +71,8 @@
       "lane": "recovery",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.255,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T04:53:46.307548+00:00\",\n  \"ok\": true,\n  \"state\": \"ATTENTION_BACKUP_REFRESH_OWNER_GATED\",\n  \"source_commit\": \"b0f8c4954070416ff0440ce25118644d8fc7beb5\",\n  \"current_head\": \"9315f4885e64fd414d28b43edff8fc8f1b17d312\",\n  \"backup_commit_is_current\": false,\n  \"source_is_ancestor\": true,\n  \"commits_after_backup\": 27,\n  \"changed_tracked_paths\": 114,\n  \"status_counts\": {\n    \"A\": 75,\n    \"M\": 39\n  },\n  \"delta_manifest_sha256\": \"d4c90136c7a0d9259f7053ce44692bd658c7b291f83e72d0fc49a80086fbdbb8\",\n  \"paths_or_contents_disclosed\": false,\n  \"protected_drive_read\": false,\n  \"cloud_mutation\": false,\n  \"backup_refresh_performed\": false,\n  \"full_disaster_recovery_proven\": false,\n  \"owner_attention_required\": true,\n  \"failures\": [],\n  \"truth\": \"The digest accounts for committed Git drift after the locked backup. It neither reads the protected Drive folder nor refreshes the backup; current full disaster recovery remains unproven.\"\n}"
+      "seconds": 0.233,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at_utc\": \"2026-11-13T05:04:28.446855+00:00\",\n  \"ok\": true,\n  \"state\": \"ATTENTION_BACKUP_REFRESH_OWNER_GATED\",\n  \"source_commit\": \"b0f8c4954070416ff0440ce25118644d8fc7beb5\",\n  \"current_head\": \"0002531c1debc526d9556e073f1da71bc475cbde\",\n  \"backup_commit_is_current\": false,\n  \"source_is_ancestor\": true,\n  \"commits_after_backup\": 28,\n  \"changed_tracked_paths\": 115,\n  \"status_counts\": {\n    \"A\": 76,\n    \"M\": 39\n  },\n  \"delta_manifest_sha256\": \"f42343d16785c26490454a2d3f8679e28ff02fc3ec5a59eaedaf3ad4118ae16a\",\n  \"paths_or_contents_disclosed\": false,\n  \"protected_drive_read\": false,\n  \"cloud_mutation\": false,\n  \"backup_refresh_performed\": false,\n  \"full_disaster_recovery_proven\": false,\n  \"owner_attention_required\": true,\n  \"failures\": [],\n  \"truth\": \"The digest accounts for committed Git drift after the locked backup. It neither reads the protected Drive folder nor refreshes the backup; current full disaster recovery remains unproven.\"\n}"
     },
     {
       "order": 8,
@@ -80,7 +80,7 @@
       "lane": "parent",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.033,
+      "seconds": 0.027,
       "output_tail": "{\n  \"ok\": true,\n  \"name\": \"TOONBAAZI ULTIMATE EXTREME GOD-TIER — Owner Operating Memory\",\n  \"goal\": \"Build an unmistakably original, sustainable, best-possible Indian animated comedy channel with Khattri as the flagship soul, a capable ensemble, 100M-class ambition without fake guarantees, and evidence-gated quality from idea through observed YouTube learning.\",\n  \"dangerous_actions\": \"PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION\",\n  \"permanent_locks\": 4,\n  \"repeat_emoji\": \"🔁\",\n  \"current_stage\": 3,\n  \"pending_items\": 8,\n  \"release_ready\": false,\n  \"failures\": []\n}"
     },
     {
@@ -89,7 +89,7 @@
       "lane": "parent",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.035,
+      "seconds": 0.03,
       "output_tail": "{\n  \"ok\": true,\n  \"locked_items\": 13,\n  \"pending_items\": 8,\n  \"recall_phrase\": \"locked work dikhao\",\n  \"active_candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"failures\": []\n}"
     },
     {
@@ -98,7 +98,7 @@
       "lane": "CH1",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.052,
+      "seconds": 0.043,
       "output_tail": "\n        \"unfortunately-human-branding-pack.zip\": {\n          \"present\": true,\n          \"hash_match\": true\n        }\n      }\n    },\n    \"verifier_package_integrity\": {\n      \"state\": \"PASS\",\n      \"hash_match\": true\n    },\n    \"policy_diagnostic_package\": {\n      \"state\": \"PASS\",\n      \"hash_match\": true,\n      \"scope\": \"CMD-only local policy signals; no OAuth or channel verification\"\n    },\n    \"policy_diagnostic_owner_result\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"proves_channel_control\": false\n    },\n    \"portable_verifier_v10\": {\n      \"state\": \"PACKAGE_READY_OWNER_RUN_PENDING\",\n      \"installation_required\": false,\n      \"powershell_required\": false,\n      \"owner_run_verified\": false,\n      \"superseded_v9_policy_block_preserved\": true\n    },\n    \"owner_identity_receipt\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"readonly_scope_only\": false,\n      \"authorizes_publish\": false\n    }\n  },\n  \"failures\": [],\n  \"boundaries\": {\n    \"oauth_bypassed\": false,\n    \"youtube_write_authorized\": false,\n    \"branding_changed\": false,\n    \"administrator_mode\": false,\n    \"endpoint_security_weakened\": false,\n    \"credentials_or_tokens_included\": false\n  }\n}"
     },
     {
@@ -107,7 +107,7 @@
       "lane": "CH1",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.102,
+      "seconds": 0.095,
       "output_tail": "{\n  \"ok\": true,\n  \"state\": \"PORTABLE_V10_PACKAGE_READY_OWNER_CONSENT_PENDING\",\n  \"package_sha256\": \"ea304f668f31801f5cc2bcb2e3f8286f0cdfe7e91d3bb242654778a02ee7ce6d\",\n  \"powershell_used\": false,\n  \"administrator_required\": false,\n  \"installation_required\": false,\n  \"token_persistence\": false,\n  \"youtube_write_authorized\": false,\n  \"owner_oauth_consent_completed\": false,\n  \"owner_receipt_present\": false,\n  \"failures\": [],\n  \"truth\": \"Package readiness removes the PowerShell installation blocker but cannot accept owner OAuth consent, prove channel control or authorize writes/publishing.\"\n}"
     },
     {
@@ -116,8 +116,8 @@
       "lane": "CH1",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.029,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:46.560191+00:00\",\n  \"channel\": \"Unfortunately Human\",\n  \"expected_handle\": \"@unfortunatelyhuman_\",\n  \"proves_write_authority\": false,\n  \"authorizes_branding_change\": false,\n  \"authorizes_publish\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_OWNER_RECEIPT\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"No owner-control receipt exists. Missing owner evidence remains pending and no OAuth or channel control is inferred.\"\n}"
+      "seconds": 0.027,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:28.670566+00:00\",\n  \"channel\": \"Unfortunately Human\",\n  \"expected_handle\": \"@unfortunatelyhuman_\",\n  \"proves_write_authority\": false,\n  \"authorizes_branding_change\": false,\n  \"authorizes_publish\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_OWNER_RECEIPT\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"No owner-control receipt exists. Missing owner evidence remains pending and no OAuth or channel control is inferred.\"\n}"
     },
     {
       "order": 13,
@@ -125,7 +125,7 @@
       "lane": "CH1",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.034,
+      "seconds": 0.032,
       "output_tail": "{\n  \"ok\": true,\n  \"state\": \"PENDING_OWNER_RUN\",\n  \"present\": false,\n  \"proves_channel_control\": false,\n  \"truth\": \"No owner diagnostic result is recorded. The pending state is not a failure and does not authorize Verifier V9 retry.\"\n}"
     },
     {
@@ -134,8 +134,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.045,
-      "output_tail": "{\n  \"ok\": true,\n  \"failures\": [],\n  \"source_of_truth\": \"repository\",\n  \"series_blueprint\": \"Series Canon\",\n  \"active_script\": \"Selected Version B\",\n  \"active_script_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"historical_version_b_score\": 89,\n  \"active_revision_score\": null,\n  \"active_revision_page_score\": 84,\n  \"planning_ready\": true,\n  \"proven\": false,\n  \"release_ready\": false,\n  \"freeze\": \"OPEN\",\n  \"elapsed_seconds\": 0.001187,\n  \"target_seconds\": 1.0\n}"
+      "seconds": 0.034,
+      "output_tail": "{\n  \"ok\": true,\n  \"failures\": [],\n  \"source_of_truth\": \"repository\",\n  \"series_blueprint\": \"Series Canon\",\n  \"active_script\": \"Selected Version B\",\n  \"active_script_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"historical_version_b_score\": 89,\n  \"active_revision_score\": null,\n  \"active_revision_page_score\": 84,\n  \"planning_ready\": true,\n  \"proven\": false,\n  \"release_ready\": false,\n  \"freeze\": \"OPEN\",\n  \"elapsed_seconds\": 0.001015,\n  \"target_seconds\": 1.0\n}"
     },
     {
       "order": 15,
@@ -143,7 +143,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.036,
+      "seconds": 0.033,
       "output_tail": "{\n  \"ok\": true,\n  \"channel_identity\": \"Toonbaazi\",\n  \"identity_locked\": true,\n  \"production_work_allowed\": true,\n  \"external_publish_authorized\": false,\n  \"protected_folder\": {\n    \"name\": \"🚫 DO NOT TOUCH — KHATTRI HERE 🧿\",\n    \"metadata_verified\": true,\n    \"contents_read\": false,\n    \"mutation_performed\": true\n  },\n  \"failures\": []\n}"
     },
     {
@@ -152,7 +152,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.03,
+      "seconds": 0.031,
       "output_tail": "{\n  \"version\": 1,\n  \"episode\": \"tb-s01e01\",\n  \"ok\": true,\n  \"failures\": [],\n  \"active_script_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"runtime_seconds\": 510,\n  \"scenes\": 14,\n  \"shots\": 42,\n  \"cues\": 47,\n  \"timing_pressure_shots\": 0,\n  \"subtitle_events\": 49,\n  \"assets\": 63,\n  \"asset_priority_counts\": {\n    \"P0\": 21,\n    \"P1\": 25,\n    \"P2\": 17\n  },\n  \"language_comparisons\": 3,\n  \"prior_versions_preserved\": true,\n  \"final_story_approved\": false,\n  \"artwork_exists\": false,\n  \"audio_exists\": false,\n  \"release_ready\": false,\n  \"truth\": \"Selected Version B is the unique active script, not final approval or completed production.\"\n}"
     },
     {
@@ -161,7 +161,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.032,
+      "seconds": 0.034,
       "output_tail": "{\n  \"ok\": true,\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"page_scores\": {\n    \"reference_intake_100\": 60,\n    \"idea_treatment_100\": 84,\n    \"script_100\": 84,\n    \"dialogue_comedy_language_100\": 84,\n    \"khattri_dignity_and_aura_100\": 84\n  },\n  \"current_stage\": 3,\n  \"current_stage_status\": \"BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW\",\n  \"release_ready\": false,\n  \"failures\": [],\n  \"truth\": \"Revision 4 closes the identified page-level world-specificity, local-session logic and planted-chit continuity gaps. Page stages remain evidence-capped and stage 3 remains blocked on current platform and independent originality evidence; spoken, visual, rights and owner proof are still absent.\"\n}"
     },
     {
@@ -170,7 +170,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.03,
+      "seconds": 0.031,
       "output_tail": "{\n  \"ok\": true,\n  \"scope\": \"exact-candidate pre-voice preparation readiness only\",\n  \"score\": 100,\n  \"maximum\": 100,\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"audio_state\": \"NOT_GENERATED_FOR_THIS_GATE\",\n  \"voice_selection_state\": \"PARTIAL_GOLU_IDENTITY_OWNER_LOCKED_KHATTRI_ROCKY_PENDING\",\n  \"failures\": [],\n  \"truth\": \"100/100 means only that all currently possible preparation before a scratch voice test is present and hash-bound. Voice is required to discover timing, pronunciation and performance defects; this score cannot transfer to script quality, performance, final readiness or audience outcome.\"\n}"
     },
     {
@@ -179,7 +179,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.029,
+      "seconds": 0.028,
       "output_tail": "{\n  \"ok\": true,\n  \"lines\": 19,\n  \"green_100_process_lines\": 19,\n  \"honest_non_100_quality_lines\": 10,\n  \"pre_voice_score\": 100,\n  \"voice_entry\": \"STARTED_OWNER_GATED\",\n  \"pending_last\": 6,\n  \"failures\": [],\n  \"truth\": \"Every completed blueprint-to-pre-voice process line is green 100/100 for process completion. Quality/evidence scores remain separate and honest: blueprint 87, reference 60 capped and four page lines 84. Pending external and owner-only evidence is listed last; process 100 never upgrades creative quality.\"\n}"
     },
     {
@@ -188,7 +188,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.025,
+      "seconds": 0.023,
       "output_tail": "{\n  \"ok\": true,\n  \"research_candidates\": 11,\n  \"score_dimensions\": 10,\n  \"score_maximum\": 100,\n  \"hard_gates\": 10,\n  \"golu_identity\": \"voice-05\",\n  \"golu_exact_take_locked\": false,\n  \"final_voice_score\": null,\n  \"failures\": [],\n  \"truth\": \"The system can make future voice work reproducible and evidence-gated; it cannot recover the lost Golu audition take or award 100 before exact performance, rights, chemistry and mix evidence exist.\"\n}"
     },
     {
@@ -197,7 +197,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.028,
+      "seconds": 0.026,
       "output_tail": "{\n  \"version\": 1,\n  \"ok\": true,\n  \"state\": \"READY_NO_AUDITIONS\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"roles\": {\n    \"GOLU\": \"OWNER_LOCKED_IDENTITY_ONLY\",\n    \"KHATTRI\": \"PENDING_OWNER_SELECTION\",\n    \"ROCKY\": \"PENDING_OWNER_SELECTION\"\n  },\n  \"takes_present\": 0,\n  \"takes_verified\": 0,\n  \"rejected_voice_ids\": [\n    \"voice-06\",\n    \"voice-07\",\n    \"voice-08\",\n    \"voice-09\",\n    \"voice-10\",\n    \"voice-11\"\n  ],\n  \"final_voice_score\": null,\n  \"failures\": [],\n  \"truth\": \"This gate proves preservation metadata and owner-selection boundaries only. It cannot select a speaker, recreate a lost take, establish performance quality or authorize cloning/publishing.\"\n}"
     },
     {
@@ -206,8 +206,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.054,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:46.899232+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"overall\": \"PENDING\",\n  \"release_ready\": false,\n  \"receipts\": {\n    \"originality-review.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"platform-policy-review.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"table-read.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"animatic-qc.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"rights-clearance.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"render-qc.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"owner-approval.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    }\n  },\n  \"failures\": [],\n  \"counts\": {\n    \"verified\": 0,\n    \"pending\": 7,\n    \"blocked\": 0\n  },\n  \"boundaries\": {\n    \"evidence_created\": false,\n    \"owner_approval_bypassed\": false,\n    \"rights_assumed\": false,\n    \"publish_authorized\": false\n  }\n}"
+      "seconds": 0.038,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:28.980369+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"overall\": \"PENDING\",\n  \"release_ready\": false,\n  \"receipts\": {\n    \"originality-review.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"platform-policy-review.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"table-read.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"animatic-qc.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"rights-clearance.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"render-qc.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    },\n    \"owner-approval.json\": {\n      \"state\": \"PENDING\",\n      \"present\": false,\n      \"passed\": false\n    }\n  },\n  \"failures\": [],\n  \"counts\": {\n    \"verified\": 0,\n    \"pending\": 7,\n    \"blocked\": 0\n  },\n  \"boundaries\": {\n    \"evidence_created\": false,\n    \"owner_approval_bypassed\": false,\n    \"rights_assumed\": false,\n    \"publish_authorized\": false\n  }\n}"
     },
     {
       "order": 23,
@@ -215,8 +215,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.036,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:46.938794+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"table_read_passed\": false,\n  \"publish_authorized\": false,\n  \"final_voice_quality_proven\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_RECORDED_HUMAN_TABLE_READ\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The exact-candidate table-read intake is ready, but no consented recording and human-listened receipt exists. Missing evidence remains pending.\"\n}"
+      "seconds": 0.03,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:29.011674+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"table_read_passed\": false,\n  \"publish_authorized\": false,\n  \"final_voice_quality_proven\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_RECORDED_HUMAN_TABLE_READ\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The exact-candidate table-read intake is ready, but no consented recording and human-listened receipt exists. Missing evidence remains pending.\"\n}"
     },
     {
       "order": 24,
@@ -224,8 +224,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.033,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:46.972197+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"animatic_qc_passed\": false,\n  \"final_render_qc_proven\": false,\n  \"audience_retention_proven\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_RENDERED_HUMAN_ANIMATIC_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The exact-candidate animatic QC intake is ready, but no rendered animatic and human-observation receipt exists. Missing evidence remains pending.\"\n}"
+      "seconds": 0.032,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:29.043281+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"animatic_qc_passed\": false,\n  \"final_render_qc_proven\": false,\n  \"audience_retention_proven\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_RENDERED_HUMAN_ANIMATIC_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The exact-candidate animatic QC intake is ready, but no rendered animatic and human-observation receipt exists. Missing evidence remains pending.\"\n}"
     },
     {
       "order": 25,
@@ -233,8 +233,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.031,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:47.003400+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"independent_originality_passed\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_INDEPENDENT_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The intake contract is ready, but no independent review receipt exists. Missing evidence is pending, not a pass.\"\n}"
+      "seconds": 0.028,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:29.072431+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"independent_originality_passed\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_INDEPENDENT_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The intake contract is ready, but no independent review receipt exists. Missing evidence is pending, not a pass.\"\n}"
     },
     {
       "order": 26,
@@ -243,7 +243,7 @@
       "state": "PASS",
       "exit_code": 0,
       "seconds": 0.028,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:47.031839+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"current_official_policy_passed\": false,\n  \"publish_authorized\": false,\n  \"monetization_guaranteed\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_OFFICIAL_POLICY_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The policy intake process is ready, but no dated official-source receipt exists. Missing evidence remains pending, never passed.\"\n}"
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:29.100220+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"current_official_policy_passed\": false,\n  \"publish_authorized\": false,\n  \"monetization_guaranteed\": false,\n  \"ok\": true,\n  \"state\": \"PENDING_OFFICIAL_POLICY_REVIEW\",\n  \"present\": false,\n  \"failures\": [],\n  \"truth\": \"The policy intake process is ready, but no dated official-source receipt exists. Missing evidence remains pending, never passed.\"\n}"
     },
     {
       "order": 27,
@@ -251,8 +251,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.032,
-      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T04:53:47.062963+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"full_rights_cleared\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING\",\n  \"present\": false,\n  \"items_verified\": 0,\n  \"failures\": [],\n  \"truth\": \"No exact-asset rights receipt exists. Missing evidence remains pending, not clearance.\"\n}"
+      "seconds": 0.039,
+      "output_tail": "{\n  \"version\": 1,\n  \"generated_at\": \"2026-11-13T05:04:29.135047+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"candidate_sha256\": \"b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd\",\n  \"full_rights_cleared\": false,\n  \"publish_authorized\": false,\n  \"ok\": true,\n  \"state\": \"PENDING\",\n  \"present\": false,\n  \"items_verified\": 0,\n  \"failures\": [],\n  \"truth\": \"No exact-asset rights receipt exists. Missing evidence remains pending, not clearance.\"\n}"
     },
     {
       "order": 28,
@@ -260,7 +260,7 @@
       "lane": "rights",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.027,
+      "seconds": 0.026,
       "output_tail": "{\n  \"ok\": true,\n  \"process_completion_score\": 100,\n  \"planned_visual_assets\": 63,\n  \"categories\": 6,\n  \"verified_rights_items\": 0,\n  \"final_clearance_score\": null,\n  \"failures\": [],\n  \"truth\": \"The rights-intake routing process is complete for all planned visuals and six final categories. Every exact asset hash, lawful basis, evidence reference, commercial scope, consent and final inventory remains pending; no clearance or team execution is claimed.\"\n}"
     },
     {
@@ -269,8 +269,8 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.034,
-      "output_tail": "{\n  \"version\": 2,\n  \"generated_at\": \"2026-11-13T04:53:47.124817+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"active_lane\": \"selected_version_b\",\n  \"ok\": true,\n  \"failures\": [],\n  \"prepared_packets\": 7,\n  \"verified_receipts\": 0,\n  \"owner_actionable_now\": false,\n  \"source_hashes_match\": true,\n  \"cue_manifest_match\": true,\n  \"scene_board_match\": true,\n  \"animatic_blueprint_match\": true,\n  \"language_pass_match\": true,\n  \"receipt_contract_match\": true,\n  \"boundaries_safe\": true,\n  \"runtime_seconds\": 510,\n  \"scene_count\": 14,\n  \"cue_count\": 47,\n  \"shot_count\": 42,\n  \"asset_count\": 63,\n  \"prior_versions_preserved\": true,\n  \"truth\": \"Preparation reduces future manual work but does not prove performance, rights, render quality or owner approval.\"\n}"
+      "seconds": 0.03,
+      "output_tail": "{\n  \"version\": 2,\n  \"generated_at\": \"2026-11-13T05:04:29.195330+00:00\",\n  \"episode\": \"tb-s01e01\",\n  \"active_lane\": \"selected_version_b\",\n  \"ok\": true,\n  \"failures\": [],\n  \"prepared_packets\": 7,\n  \"verified_receipts\": 0,\n  \"owner_actionable_now\": false,\n  \"source_hashes_match\": true,\n  \"cue_manifest_match\": true,\n  \"scene_board_match\": true,\n  \"animatic_blueprint_match\": true,\n  \"language_pass_match\": true,\n  \"receipt_contract_match\": true,\n  \"boundaries_safe\": true,\n  \"runtime_seconds\": 510,\n  \"scene_count\": 14,\n  \"cue_count\": 47,\n  \"shot_count\": 42,\n  \"asset_count\": 63,\n  \"prior_versions_preserved\": true,\n  \"truth\": \"Preparation reduces future manual work but does not prove performance, rights, render quality or owner approval.\"\n}"
     },
     {
       "order": 30,
@@ -278,7 +278,7 @@
       "lane": "CH2",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.025,
+      "seconds": 0.027,
       "output_tail": "only\"\n    },\n    {\n      \"id\": \"premium_ensemble_mystery\",\n      \"raw_score\": 87,\n      \"reported_score\": 60,\n      \"evidence_cap\": 60,\n      \"decision\": \"transform_only\"\n    },\n    {\n      \"id\": \"indian_live_comedy_energy\",\n      \"raw_score\": 78,\n      \"reported_score\": 60,\n      \"evidence_cap\": 60,\n      \"decision\": \"transform_only\"\n    },\n    {\n      \"id\": \"bhai_scale_presence\",\n      \"raw_score\": 76,\n      \"reported_score\": 60,\n      \"evidence_cap\": 60,\n      \"decision\": \"transform_only_high_distance_required\"\n    },\n    {\n      \"id\": \"kgf_concise_status_turn\",\n      \"raw_score\": 68,\n      \"reported_score\": 60,\n      \"evidence_cap\": 60,\n      \"decision\": \"single_lesson_only_no_fixation\"\n    },\n    {\n      \"id\": \"pushpa_rooted_defiance\",\n      \"raw_score\": 79,\n      \"reported_score\": 60,\n      \"evidence_cap\": 60,\n      \"decision\": \"transform_only_high_distance_required\"\n    }\n  ],\n  \"reference_discovery\": {\n    \"domains\": 14,\n    \"pending\": 14,\n    \"completed_external_research\": 0\n  },\n  \"truth\": \"Registry/governance scores measure control completeness only. No agent performance or creative quality score exists until exact-candidate task evidence and independent review exist.\"\n}"
     },
     {
@@ -287,7 +287,7 @@
       "lane": "backend",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.086,
+      "seconds": 0.082,
       "output_tail": "  \"guardian_installed\": false,\n    \"mutation_authorized\": false\n  },\n  \"toonbaazi\": {\n    \"capability_states\": {\n      \"implemented\": 33,\n      \"specified\": 11,\n      \"waiting-evidence\": 6,\n      \"blocked\": 1\n    },\n    \"release_ready\": false,\n    \"rights_ready\": false,\n    \"source_retirement_authorized\": false\n  },\n  \"cloud\": {\n    \"expected_current_packages\": [\n      \"UnfortunatelyHuman-ReadOnly-Verifier-v9.zip\",\n      \"Owner-Secure-Control-Center-v1.9.zip\",\n      \"Owner-Guardian-v4.zip\"\n    ],\n    \"live_connector_verification_in_ci\": false,\n    \"permanent_purge_authorized\": false\n  },\n  \"finance_and_trading\": {\n    \"protected_from_cleanup\": true,\n    \"automatic_trading_configured\": false,\n    \"money_movement_authorized\": false,\n    \"profit_or_loss_prevention_guaranteed\": false\n  },\n  \"privacy\": {\n    \"personal_filenames_in_report\": false,\n    \"credentials_in_report\": false,\n    \"tokens_in_report\": false,\n    \"file_contents_in_report\": false\n  },\n  \"automation_boundaries\": {\n    \"repository_audit_every_six_hours\": true,\n    \"offline_laptop_control_from_ci\": false,\n    \"cloud_or_laptop_mutation_from_this_report\": false,\n    \"human_rights_and_release_approval_bypassed\": false\n  }\n}"
     },
     {
@@ -296,7 +296,7 @@
       "lane": "backend",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.124,
+      "seconds": 0.121,
       "output_tail": "\n    \"github_actions_update_monitor\": true,\n    \"python_update_monitor\": true\n  },\n  \"restore_receipt\": {\n    \"state\": \"VERIFIED\",\n    \"tested_at\": \"2026-11-12T18:30:56.323532+00:00\",\n    \"hash_match\": true,\n    \"bytes_positive\": true,\n    \"restore_opened\": true,\n    \"archive_test_passed\": true,\n    \"source_provider\": \"google_drive\",\n    \"scope\": \"scoped-project-backup-restore-not-full-disaster-recovery\",\n    \"expected_entry_count\": 11,\n    \"opened_entry_count\": 1,\n    \"mutation_authorized\": false,\n    \"full_disaster_recovery_proven\": false\n  },\n  \"owner_status\": \"ATTENTION\",\n  \"recommendations\": [\n    \"Do not retry unchanged laptop packages, use Administrator mode, weaken endpoint security or relocate code; repository/cloud audits remain the active safe layer.\",\n    \"Keep Toonbaazi originals until render, rights, QC and owner approval all pass.\"\n  ],\n  \"safe_healing\": {\n    \"reports_regenerated\": true,\n    \"destructive_actions_attempted\": false,\n    \"self_modification_attempted\": false,\n    \"automatic_upgrade_or_merge\": false\n  },\n  \"boundaries\": {\n    \"cloud_mutation\": false,\n    \"laptop_mutation\": false,\n    \"money_or_trading_action\": false,\n    \"permanent_deletion\": false\n  }\n}"
     },
     {
@@ -305,8 +305,17 @@
       "lane": "parent",
       "state": "PASS",
       "exit_code": 0,
-      "seconds": 0.704,
+      "seconds": 0.648,
       "output_tail": "ns\": 16,\n      \"drive_deep_scan_duplicate_deletions\": 12,\n      \"drive_deep_scan_reclaimed_bytes\": 89869,\n      \"dropbox_used_bytes\": 0,\n      \"dropbox_active_recursive_items\": 0,\n      \"drive_permanent_deletion_owner_authorized\": true,\n      \"drive_unique_or_ambiguous_items_permanently_deleted\": false,\n      \"drive_new_multipart_toonbaazi_backup_parts_protected\": 6,\n      \"dashboard_cloud_mutation\": false,\n      \"dashboard_laptop_control\": false\n    },\n    \"legacy_data_disposition\": {\n      \"all_old_agent_data_permanently_deleted\": false,\n      \"active_retired_agent_hits\": 0,\n      \"protected_toonbaazi_backups_remain\": true,\n      \"permanent_purge_authorized\": false\n    }\n  },\n  \"blockers\": [\n    \"CH1 exact owner control is not verified; V9/Guardian remain blocked by Windows policy and OAuth was not started\",\n    \"Toonbaazi needs final render, rights, lip-sync/QC and owner approval\",\n    \"unsafe Drive bridge was recoverably trashed; whether any bundled credential was ever activated remains unverified\"\n  ],\n  \"privacy\": {\n    \"credentials_or_tokens_included\": false,\n    \"personal_filenames_included\": false,\n    \"money_or_trading_action\": false,\n    \"permanent_deletion\": false\n  }\n}"
+    },
+    {
+      "order": 34,
+      "id": "laptop_bridge_contract",
+      "lane": "security",
+      "state": "PASS",
+      "exit_code": 0,
+      "seconds": 0.022,
+      "output_tail": "{\n  \"ok\": true,\n  \"state\": \"CONTRACT_READY_NO_DEVICE_AGENT_NO_REMOTE_ACCESS\",\n  \"contract_process_completion\": 100,\n  \"live_bridge_readiness\": 0,\n  \"remote_laptop_access_available\": false,\n  \"failures\": [],\n  \"truth\": \"The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation.\"\n}"
     }
   ],
   "boundaries": {

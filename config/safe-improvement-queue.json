@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "name": "ULTIMATE EXTREME GOD-TIER — Bounded Sequential Improvement Queue",
+  "name": "ULTIMATE EXTREME GOD-TIER \u2014 Bounded Sequential Improvement Queue",
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 33,
+    "maximum_tasks_per_run": 34,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -313,6 +313,15 @@
       "command": [
         "python3",
         "scripts/ultimate_status.py"
+      ]
+    },
+    {
+      "order": 34,
+      "id": "laptop_bridge_contract",
+      "lane": "security",
+      "command": [
+        "python3",
+        "scripts/laptop_bridge_contract_gate.py"
       ]
     }
   ],

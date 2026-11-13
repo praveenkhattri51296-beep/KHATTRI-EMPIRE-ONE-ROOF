@@ -13,6 +13,14 @@ MAX_RECEIPT_AGE_DAYS=90
 ALLOWED_FIELDS={'schema','observed_at','handle','channel_id','verified_scopes','exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked','verifier_build_id','channel_identity_evidence_reference','execution_evidence_reference'}
 FORBIDDEN={'token','access_token','refresh_token','credentials','passphrase','client_secret','oauth_code','authorization_header','cookie','private_conversation','personal_filename'}
 def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
+def unique_object(pairs):
+ out={}
+ for key,value in pairs:
+  if key in out:raise ValueError('duplicate JSON object member')
+  out[key]=value
+ return out
+def load_receipt(path):
+ return json.loads(Path(path).read_text(encoding='utf-8'),object_pairs_hook=unique_object)
 def forbidden_keys(value:Any)->set[str]:
  out=set()
  if isinstance(value,dict):
@@ -36,9 +44,9 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
   fail.append('owner receipt maximum age contract drift')
  if fail:return {**base,'ok':False,'state':'BLOCKED','present':path.is_file(),'failures':fail},fail
  if not path.is_file():return {**base,'ok':True,'state':'PENDING_OWNER_RECEIPT','present':False,'failures':[],'truth':'No owner-control receipt exists. Missing owner evidence remains pending and no OAuth or channel control is inferred.'},[]
- try:r=load(path)
+ try:r=load_receipt(path)
  except (OSError,ValueError):
-  fail.append('owner receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
+  fail.append('owner receipt is invalid or has duplicate JSON object members');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
  if not isinstance(r,dict):
   fail.append('owner receipt must be a JSON object');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
  if set(r)!=ALLOWED_FIELDS:fail.append('owner receipt fields are incomplete or unexpected')

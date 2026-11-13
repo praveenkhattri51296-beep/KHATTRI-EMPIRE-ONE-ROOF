@@ -47,6 +47,15 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['verified_scopes'].append('https://www.googleapis.com/auth/youtube');r['observed_at']=(NOW-timedelta(days=91)).isoformat();path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
   self.assertTrue(any('only youtube.readonly' in item for item in fail));self.assertTrue(any('stale' in item for item in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_duplicate_receipt_members_block_in_either_order_without_mutation(self):
+  for first,second in (('false','true'),('true','false')):
+   with self.subTest(first=first),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);raw=path.read_text().replace('"oauth_token_revoked": true',f'"oauth_token_revoked": {first}, "oauth_token_revoked": {second}');path.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertTrue(any('duplicate' in item for item in fail));self.assertEqual(path.read_bytes(),before)
+ def test_duplicate_nested_receipt_members_block(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);raw=path.read_text().replace('"channel_identity_evidence_reference": "owner-vault-channel-readback"','"channel_identity_evidence_reference": {"x": 1, "x": 2}');path.write_text(raw);report,fail=evaluate(root,NOW)
+  self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('duplicate' in item for item in fail))
  def test_non_object_json_blocks_cleanly(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,_=self.fixture(temp);path.write_text('[]');report,fail=evaluate(root,NOW)

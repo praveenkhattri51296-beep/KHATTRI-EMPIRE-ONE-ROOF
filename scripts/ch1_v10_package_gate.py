@@ -60,6 +60,8 @@ def main():
         r'token_type\.casefold\(\)\s*!=\s*["\']bearer["\']',
         r'client_id\.endswith\(["\']\.apps\.googleusercontent\.com["\']\)',
         r"CHANNEL_ID_PATTERN\.fullmatch\(channel_id\)",
+        r"max_num_fields\s*=\s*16",
+        r'server_version\s*=\s*["\']LocalReadOnlyVerifier["\']',
         r'Cache-Control["\'],\s*["\']no-store',
         r"Content-Security-Policy",
         r"messagebox\.showerror",

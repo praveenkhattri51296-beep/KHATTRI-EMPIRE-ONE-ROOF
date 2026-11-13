@@ -131,19 +131,36 @@ def load_installed_config(config_path: Path) -> Tuple[str, Optional[str]]:
     return client_id, client_secret
 
 
+def parse_callback_query(query: str) -> dict:
+    if len(query) > 16 * 1024:
+        raise ValueError("OAuth callback query is too large")
+    parsed = urllib.parse.parse_qs(
+        query,
+        keep_blank_values=True,
+        strict_parsing=False,
+        max_num_fields=16,
+    )
+    selected = {}
+    limits = {"state": 512, "code": 4096, "error": 256}
+    for key, limit in limits.items():
+        values = parsed.get(key)
+        if values is None:
+            continue
+        if len(values) != 1 or not values[0] or len(values[0]) > limit:
+            raise ValueError("OAuth callback field is missing, duplicated, or oversized: " + key)
+        selected[key] = values[0]
+    return selected
+
+
 def receive_callback(server: http.server.HTTPServer, callback_path: str) -> dict:
     result: dict = {}
 
     class Callback(http.server.BaseHTTPRequestHandler):
-        def do_GET(self):
-            parsed = urllib.parse.urlparse(self.path)
-            if parsed.path != callback_path:
-                self.send_error(404)
-                return
-            values = urllib.parse.parse_qs(parsed.query)
-            result.update({key: value[0] for key, value in values.items()})
-            body = b"Authorization response received. Verification continues locally; you may close this tab."
-            self.send_response(200)
+        server_version = "LocalReadOnlyVerifier"
+        sys_version = ""
+
+        def reply(self, status: int, body: bytes) -> None:
+            self.send_response(status)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", "default-src 'none'")
@@ -152,6 +169,25 @@ def receive_callback(server: http.server.HTTPServer, callback_path: str) -> dict
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_GET(self):
+            parsed = urllib.parse.urlparse(self.path)
+            if parsed.path != callback_path:
+                self.reply(404, b"Not found.")
+                return
+            try:
+                values = parse_callback_query(parsed.query)
+            except ValueError:
+                self.reply(400, b"Invalid authorization response. Verification remains stopped.")
+                return
+            if not values:
+                self.reply(400, b"Authorization response missing. Verification remains stopped.")
+                return
+            result.update(values)
+            self.reply(
+                200,
+                b"Authorization response received. Verification continues locally; you may close this tab.",
+            )
 
         def log_message(self, *_):
             pass

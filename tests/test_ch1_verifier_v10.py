@@ -143,6 +143,15 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn("API_OPENER.open(request, timeout=30)", source)
         self.assertNotIn("urllib.request.urlopen", source)
 
+    def test_callback_query_is_bounded_minimized_and_rejects_duplicates(self):
+        verifier = self.load_verifier()
+        parsed = verifier.parse_callback_query("code=one&state=two&scope=ignored&authuser=ignored")
+        self.assertEqual(parsed, {"code": "one", "state": "two"})
+        with self.assertRaisesRegex(ValueError, "duplicated"):
+            verifier.parse_callback_query("state=one&state=two&code=three")
+        with self.assertRaisesRegex(ValueError, "too large"):
+            verifier.parse_callback_query("x=" + "a" * (16 * 1024))
+
     def test_callback_and_receipt_are_hardened(self):
         source = (APP / "verifier.py").read_text()
         self.assertIn('callback_path = "/oauth2callback/" + secrets.token_urlsafe', source)
@@ -150,6 +159,9 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn('self.send_header("Content-Security-Policy", "default-src \'none\'")', source)
         self.assertIn('self.send_header("Referrer-Policy", "no-referrer")', source)
         self.assertIn('self.send_header("X-Content-Type-Options", "nosniff")', source)
+        self.assertIn('server_version = "LocalReadOnlyVerifier"', source)
+        self.assertIn('max_num_fields=16', source)
+        self.assertNotIn("self.send_error", source)
         self.assertIn("temporary.replace(output)", source)
         self.assertIn("json.loads(output.read_text", source)
         self.assertIn("archive_existing_receipt(output)", source)

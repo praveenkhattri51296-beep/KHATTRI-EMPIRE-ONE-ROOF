@@ -10,6 +10,8 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         page = DASHBOARD.read_text(encoding="utf-8")
         self.assertIn('id="ch1QuickStart"', page)
         self.assertIn('id="downloadCh1V10"', page)
+        self.assertIn('id="floatingCh1Download"', page)
+        self.assertIn("ch1-float", page)
         self.assertIn("UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip", page)
         self.assertIn("966eb62a2023d7f6ee304ac85741a3e6a32a585f", page)
         self.assertIn("27de0bf9c83b6d72f2f3073781ada46140e4d9f78c6c13edb7ad611dfeea4860", page)

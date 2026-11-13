@@ -30,6 +30,7 @@ class RepositoryHygieneTests(unittest.TestCase):
             "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
             "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
             "owner-control-center/Owner-Secure-Control-Center-v1.9.zip",
+            "owner-safe-archive/Owner-Safe-Archive-v1.zip",
             "owner-guardian/Owner-Guardian-v4.zip",
             "personal-vault/Owner-Secure-Vault-v2.zip",
             "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
@@ -57,6 +58,7 @@ class RepositoryHygieneTests(unittest.TestCase):
             (ROOT/"bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",ROOT/"bridge/ch1-verifier-v10/PACKAGE-SHA256.txt"),
             (ROOT/"bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",ROOT/"bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt"),
             (ROOT/"owner-control-center/Owner-Secure-Control-Center-v1.9.zip",ROOT/"owner-control-center/PACKAGE-SHA256.txt"),
+            (ROOT/"owner-safe-archive/Owner-Safe-Archive-v1.zip",ROOT/"owner-safe-archive/PACKAGE-SHA256.txt"),
             (ROOT/"owner-guardian/Owner-Guardian-v4.zip",ROOT/"owner-guardian/PACKAGE-SHA256.txt"),
             (ROOT/"personal-vault/Owner-Secure-Vault-v2.zip",ROOT/"personal-vault/PACKAGE-SHA256.txt"),
         ]

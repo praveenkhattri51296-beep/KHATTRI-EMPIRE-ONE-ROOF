@@ -1,0 +1,26 @@
+{
+  "algorithm": "sha256",
+  "archive_type": "storage_only_no_launcher",
+  "contains_secrets": false,
+  "files": {
+    "Owner-Guardian-v4.zip": {
+      "bytes": 14494,
+      "sha256": "55ee459f9668544c46ed0a438ec72fa7552b5c7f63fefa6a47e1dfe92911f127"
+    },
+    "Owner-Secure-Vault-v2.zip": {
+      "bytes": 17276,
+      "sha256": "8f51ac4efb726108b5989b1913cc3d93604a4787c728e4610e2830d5e4eccaec"
+    },
+    "README.md": {
+      "bytes": 1501,
+      "sha256": "2cd1c089bd638fa8202b7fa0c6ae9bafc8e50ce0bac42c741d3dda5e5e1865d8"
+    },
+    "UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip": {
+      "bytes": 10165,
+      "sha256": "27de0bf9c83b6d72f2f3073781ada46140e4d9f78c6c13edb7ad611dfeea4860"
+    }
+  },
+  "name": "Owner Safe Archive V1",
+  "packages_remain_separate": true,
+  "schema": 1
+}

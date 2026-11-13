@@ -234,6 +234,17 @@ class Dashboard:
                         data["ep01_stage_score"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
+                safe_downloads = {
+                    "/downloads/ch1-verifier-v10.zip": app.root / "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
+                    "/downloads/owner-safe-archive-v1.zip": app.root / "owner-safe-archive/Owner-Safe-Archive-v1.zip",
+                }
+                if path in safe_downloads:
+                    package = safe_downloads[path]
+                    body = package.read_bytes()
+                    self.send_response(200); self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Disposition", f'attachment; filename="{package.name}"')
+                    self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff"); self.end_headers(); self.wfile.write(body); return
                 if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/retention-review.html", "/lock-screen.html"):
                     body = (app.root / "dashboard" / path.removeprefix("/")).read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")

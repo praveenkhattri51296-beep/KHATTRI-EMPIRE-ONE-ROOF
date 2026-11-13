@@ -16,12 +16,14 @@
     {
       "id": "CANON-ORDER",
       "category": "progression",
-      "statement": "CH1 Unfortunately Human first; CH1 Lines 1, 2, 3, 4 and 5 in exact order; required Laptop line before CH2 Toonbaazi last. The five CH1 sub-line definitions are pending owner mapping.",
+      "statement": "CH1 Unfortunately Human first; CH1 Lines 1, 2, 3, 4 and 5 in exact order; required Laptop line before CH2 Toonbaazi last. Line 1 is the repository receipt lock; Lines 2–5 and transition are pending owner canon.",
       "status": "LOCKED_CANON",
       "source": "config/strict-line-progression.json",
-      "version": "owner-addendum-2026-11-13",
+      "version": "owner-clarification-2026-11-13",
       "owner_approval_required_for_change": true,
-      "supersession_history": [],
+      "supersession_history": [
+        "Prior baseline 3ce00465d409a4e3b1ef9575c240a744f1548a1a23b304b83481fe39eef0a73f described all five sub-line definitions as pending; the owner clarified Line 1."
+      ],
       "affected_scope": "parent"
     },
     {

@@ -36,6 +36,8 @@ class StrictLineProgressionGateTests(unittest.TestCase):
         self.assertIn("not the complete CH1 Line 1 lock", evidence["scope"])
         self.assertEqual(report["ch1_subline_mapping"]["state"], "PENDING_OWNER_CANON")
         self.assertIs(report["ch1_subline_mapping"]["progression_permitted"], False)
+        self.assertEqual(json.loads((ROOT / 'config/ch1-subline-canon.json').read_text())['line_requirements'],
+                         ['REPOSITORY_RECEIPT_LOCK_READ_ONLY', None, None, None, None])
         self.assertNotRegex(result.stdout, r"UC[A-Za-z0-9_-]{22}")
 
     def test_sequence_drift_reports_blocker_without_crashing(self):

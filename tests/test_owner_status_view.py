@@ -19,10 +19,12 @@ class OwnerControlCenterTests(unittest.TestCase):
             'archive_provenance_gate.py': {'ok':True, 'state':'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'},
         }
 
-    def build(self, status='', head='a'*40):
+    def build(self, status='', head='a'*40, live=False, receipt_ready=False, pr=None):
         with patch.object(center, 'gate', side_effect=lambda name: self.results.get(name)), \
+             patch.object(center, 'evaluate_ch1_control', return_value=({'readonly_control_ready': receipt_ready, 'activation_ready': False}, [])), \
+             patch.object(center, 'live_pr', return_value=pr), \
              patch.object(center, 'command', side_effect=lambda args: status if 'status' in args else '' if 'ls-files' in args else head):
-            return center.build()
+            return center.build(live=live)
 
     def test_stale_ci_is_not_a_tick_for_current_source(self):
         report = self.build()
@@ -50,16 +52,43 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertFalse(self.build()['ok'])
 
     def test_live_ci_requires_exact_open_pr_head_and_success(self):
-        value = {'url':'https://github.com/example/project/pull/12', 'state':'OPEN', 'isDraft':True,
-                 'headRefOid':'a'*40, 'statusCheckRollup':[{'status':'COMPLETED','conclusion':'SUCCESS','completedAt':'2026-11-13T00:00:00Z'}]}
+        value = {'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/pull/12', 'state':'OPEN', 'isDraft':True,
+                 'headRefOid':'a'*40, 'statusCheckRollup':[{'name':'audit','workflowName':'Creator Control Plane','status':'COMPLETED','conclusion':'SUCCESS','completedAt':'2026-11-13T00:00:00Z'}]}
         with patch.object(center, 'command', return_value=json.dumps(value)):
             self.assertEqual(center.live_pr('a'*40)['state'], 'SUCCESS')
             self.assertEqual(center.live_pr('b'*40)['state'], 'HEAD_OR_PR_MISMATCH')
+        value['statusCheckRollup'][0]['name'] = 'unrelated'
+        with patch.object(center, 'command', return_value=json.dumps(value)):
+            self.assertEqual(center.live_pr('a'*40)['state'], 'REQUIRED_AUDIT_NOT_OBSERVED')
+        value['statusCheckRollup'][0]['name'] = 'audit'
+        value['statusCheckRollup'][0]['workflowName'] = 'unrelated'
+        with patch.object(center, 'command', return_value=json.dumps(value)):
+            self.assertEqual(center.live_pr('a'*40)['state'], 'REQUIRED_AUDIT_NOT_OBSERVED')
+        value['statusCheckRollup'][0]['workflowName'] = 'Creator Control Plane'
         value['statusCheckRollup'][0]['conclusion'] = 'FAILURE'
         with patch.object(center, 'command', return_value=json.dumps(value)):
             self.assertEqual(center.live_pr('a'*40)['state'], 'BLOCKED')
         with patch.object(center, 'command', return_value=None):
             self.assertEqual(center.live_pr('a'*40)['state'], 'UNAVAILABLE')
+
+    def test_line1_requires_receipt_control_clean_source_and_exact_ci(self):
+        self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':'a'*40, 'tracked_worktree':'CLEAN_TRACKED'}]
+        pr = {'state':'SUCCESS', 'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/pull/12', 'head':'a'*40}
+        report = self.build(live=True, receipt_ready=True, pr=pr)
+        self.assertEqual(report['ch1_line_1']['state'], 'VERIFIED_READ_ONLY_OWNER_CONTROL')
+        self.assertEqual(report['transition_to_line_2']['state'], 'PENDING_OWNER_CANON')
+        self.assertIs(report['transition_to_line_2']['progression_permitted'], False)
+        self.assertIs(report['ch1_line_1']['proves_publishing_authority'], False)
+        self.assertEqual(self.build(receipt_ready=True)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.assertEqual(self.build(live=True, receipt_ready=True, pr={'state':'PENDING'})['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.assertEqual(self.build(live=True, receipt_ready=True, pr={**pr, 'head':'b'*40})['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.results['strict_line_progression_gate.py']['derived_evidence'][0]['source_commit'] = 'b'*40
+        self.assertEqual(self.build(live=True, receipt_ready=True, pr=pr)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.results['strict_line_progression_gate.py']['derived_evidence'][0]['source_commit'] = 'a'*40
+        self.assertEqual(self.build(status=' M file', live=True, receipt_ready=True, pr=pr)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.assertEqual(self.build(live=True, receipt_ready=False, pr=pr)['ch1_line_1']['state'], 'PENDING_LOCAL_RECEIPT_OR_CONTROL')
+        self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'PENDING_EXTERNAL_EVIDENCE'}]
+        self.assertEqual(self.build(live=True, receipt_ready=True, pr=pr)['ch1_line_1']['state'], 'PENDING_LOCAL_RECEIPT_OR_CONTROL')
 
     def test_export_is_bounded_and_fails_if_inputs_blocked(self):
         report = self.build(); exported = center.continuity_export(report)
@@ -71,7 +100,7 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'scope':'read-only owner assertion'}]
         report = self.build(); self.assertEqual(len(report['verified_scoped_evidence']), 1)
         self.assertIn('publishing', report['unauthorized']); self.assertIn('wipe', ' '.join(report['blocked']))
-        self.assertIn('Confirm', report['current_owner_action'])
+        self.assertIn('Line 2', report['current_owner_action'])
 
 
 if __name__ == '__main__': unittest.main()

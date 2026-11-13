@@ -10,6 +10,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+try:
+    from scripts.ch1_control_gate import evaluate as evaluate_ch1_control
+except ModuleNotFoundError:
+    from ch1_control_gate import evaluate as evaluate_ch1_control
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -36,7 +41,7 @@ def live_pr(head):
     output = command(['gh', 'pr', 'view', '--json', 'url,state,isDraft,headRefOid,statusCheckRollup'])
     try:
         value = json.loads(output) if output is not None else None
-        if not isinstance(value, dict) or not re.fullmatch(r'https://github\.com/[^/]+/[^/]+/pull/[0-9]+', value.get('url', '')):
+        if not isinstance(value, dict) or not re.fullmatch(r'https://github\.com/praveenkhattri51296-beep/youtube-uploader/pull/[0-9]+', value.get('url', '')):
             raise ValueError('invalid PR')
         checks = value.get('statusCheckRollup')
         if not isinstance(checks, list) or not checks or any(not isinstance(item, dict) for item in checks):
@@ -45,6 +50,9 @@ def live_pr(head):
             state = 'PENDING'
         elif any(item.get('conclusion') != 'SUCCESS' for item in checks):
             state = 'BLOCKED'
+        elif not any(item.get('name') == 'audit' and item.get('workflowName') == 'Creator Control Plane'
+                     and isinstance(item.get('completedAt'), str) and item['completedAt'].endswith('Z') for item in checks):
+            state = 'REQUIRED_AUDIT_NOT_OBSERVED'
         else:
             state = 'SUCCESS'
         if value.get('state') != 'OPEN' or value.get('headRefOid') != head:
@@ -62,13 +70,20 @@ def build(live=False):
     wipe = gate('laptop_wipe_readiness_gate.py')
     budget = gate('snapshot_budget_gate.py')
     archive = gate('archive_provenance_gate.py')
+    try:
+        control, control_failures = evaluate_ch1_control()
+        if (not isinstance(control, dict) or not isinstance(control_failures, list) or control_failures
+                or type(control.get('readonly_control_ready')) is not bool or control.get('activation_ready') is not False):
+            control = None
+    except (OSError, ValueError, TypeError, KeyError):
+        control = None
     head = command(['git', 'rev-parse', '--verify', 'HEAD'])
     branch = command(['git', 'branch', '--show-current'])
     status = command(['git', 'status', '--porcelain', '--untracked-files=normal'])
     private_paths = command(['git', 'ls-files', '--', 'state/ch1-independent-channel-pin.json',
                              'state/ch1-owner-control-receipt.json', 'state/laptop-wipe-readiness-evidence.json',
                              'google_drive/ch1-owner-control-receipt-backup.txt'])
-    inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, head, branch, status, private_paths)) and private_paths == ''
+    inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, control, head, branch, status, private_paths)) and private_paths == ''
     mapping = progression.get('ch1_subline_mapping') if progression else None
     if (not head or not re.fullmatch(r'[0-9a-f]{40}', head) or not progression or progression.get('active_line') != 1
             or progression.get('line_2_active') is not False or not isinstance(mapping, dict) or mapping.get('state') != 'PENDING_OWNER_CANON' or mapping.get('progression_permitted') is not False
@@ -81,19 +96,40 @@ def build(live=False):
         receipt_state = 'BLOCKED'; inputs_ok = False
     recorded = ledger.get('latest_recorded_commit') if ledger else None
     observed_pr = live_pr(head) if live else None
-    next_action = ('Confirm the exact owner-approved requirements and order for CH1 Lines 1–5; do not advance until mapped.'
+    ci_current = bool(observed_pr and observed_pr.get('state') == 'SUCCESS' and observed_pr.get('head') == head and status == '')
+    # Recheck source after the evidence and live CI reads, rather than treating a moving worktree as covered.
+    end_head = command(['git', 'rev-parse', '--verify', 'HEAD'])
+    end_status = command(['git', 'status', '--porcelain', '--untracked-files=normal'])
+    stable = bool(head and head == end_head and status == '' and end_status == ''
+                  and isinstance(evidence, list) and len(evidence) == 1 and isinstance(evidence[0], dict)
+                  and evidence[0].get('source_commit') == head and evidence[0].get('tracked_worktree') == 'CLEAN_TRACKED')
+    if not inputs_ok:
+        line1_state = 'BLOCKED_LOCAL_GATES'
+    elif receipt_state != 'VERIFIED' or not control['readonly_control_ready']:
+        line1_state = 'PENDING_LOCAL_RECEIPT_OR_CONTROL'
+    elif not stable or not ci_current:
+        line1_state = 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE'
+    else:
+        line1_state = 'VERIFIED_READ_ONLY_OWNER_CONTROL'
+    next_action = ('Confirm the owner-approved requirements and order for CH1 Lines 2–5; the transition to Line 2 remains pending.'
                    if inputs_ok else 'Repair the failed or unavailable local gates; do not advance progression.')
-    if receipt_state == 'PENDING_EXTERNAL_EVIDENCE' and inputs_ok:
-        next_action = 'Validate existing private CH1 read-only evidence separately if available; do not repeat OAuth. Then confirm the exact CH1 Lines 1–5 mapping.'
+    if line1_state == 'PENDING_LOCAL_RECEIPT_OR_CONTROL':
+        next_action = 'Validate existing private CH1 read-only evidence separately if available; do not repeat OAuth. Line 2 remains pending owner canon.'
+    elif line1_state == 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE':
+        next_action = 'Recheck the clean source and exact-head CI with --live. Line 2 remains pending owner canon.'
     return {
         'ok': inputs_ok, 'parent_project': 'ULTIMATE EXTREME GOD-TIER',
-        'active': {'project': 'CH1 Unfortunately Human', 'line': 'CH1 Line 1', 'requirement': 'CH1 sub-line mapping and read-only evidence',
+        'active': {'project': 'CH1 Unfortunately Human', 'line': 'CH1 Line 1', 'requirement': 'repository receipt lock (read-only)',
                    'season': None, 'episode': None, 'preserved_later_candidate': 'CH2 Toonbaazi S01 EP01 Revision 4 (not active)'},
+        'ch1_line_1': {'requirement': 'repository receipt lock', 'state': line1_state,
+                       'scope': 'Local owner-attested read-only receipt and control gates combined with exact-head CI; private receipt is ignored, not committed or checked by CI.',
+                       'proves_publishing_authority': False},
+        'transition_to_line_2': {'state': 'PENDING_OWNER_CANON', 'progression_permitted': False},
         'strict_order': ['CH1 Lines 1–5 in exact order', 'required Laptop line after prior gates', 'CH2 Toonbaazi last', 'Instagram reserved pending owner concept'],
         'current_owner_action': next_action,
         'automatic_resume': 'Re-run this read-only view and applicable gates; complete authorized repository-local work on the first unmet strict-order requirement. Do not infer missing sub-lines or repeat completed work.',
         'verified_scoped_evidence': evidence if receipt_state == 'VERIFIED' else [],
-        'pending_external_evidence': ['CH1 Lines 1–5 owner mapping', 'independent backup/restore and exact disk evidence before any wipe consideration', 'CH2 rights, human QC and owner approvals'],
+        'pending_external_evidence': ['CH1 Lines 2–5 owner mapping', 'independent backup/restore and exact disk evidence before any wipe consideration', 'CH2 rights, human QC and owner approvals'],
         'blocked': ['CH1 progression beyond mapped proof', 'laptop wipe: BLOCKED_EVIDENCE_INCOMPLETE', 'CH2 execution before prior lines'],
         'unauthorized': ['publishing', 'deletion', 'laptop access', 'remote shell', 'persistence', 'external mutation', 'trading or finance access'],
         'designed_not_deployed': ['VAJRA'], 'reserved': ['Instagram'], 'rejected': ['voice-06 through voice-11'],
@@ -107,7 +143,7 @@ def build(live=False):
                'recorded_isolated_checks_total': ledger.get('latest_recorded_isolated_checks_total') if ledger else None,
                'applies_to_current_commit': bool(head and head == recorded and status == ''),
                'live_github_ci': observed_pr['state'] if observed_pr else 'NOT_OBSERVED',
-               'live_ci_applies_to_worktree': bool(observed_pr and observed_pr['state'] == 'SUCCESS' and status == '')},
+               'live_ci_applies_to_worktree': bool(ci_current and stable)},
         'audit': {'canon_gate': 'PASS' if canon else 'BLOCKED', 'progression_gate': 'PASS' if progression else 'BLOCKED',
                   'snapshot_budget': 'PASS' if budget else 'BLOCKED', 'wipe_gate': 'BLOCKED_EVIDENCE_INCOMPLETE' if wipe and wipe.get('state') == 'BLOCKED_EVIDENCE_INCOMPLETE' else 'BLOCKED',
                   'private_receipt': receipt_state, 'private_paths_tracked': 'NO_KNOWN_PRIVATE_PATHS' if private_paths == '' else 'BLOCKED_OR_UNAVAILABLE',
@@ -116,7 +152,7 @@ def build(live=False):
         'archive_provenance': archive if archive else {'state': 'BLOCKED'},
         'limitations': ['Live PR/CI is queried only with --live. Historical ledger claims are not authentication; this view never mutates external state.',
                         'CI cannot observe private receipts. Green tests never authorize publication or wipe.',
-                        'CH1 sub-line definitions are not present in the seven-parent-line contract.',
+                        'Line 1 is the repository receipt lock; Lines 2–5 definitions remain pending owner canon. The seven-parent-line contract is not that mapping.',
                         'No score, platform UI control, cloud mutation or proof of restored backup is implied.'],
     }
 
@@ -131,7 +167,7 @@ def continuity_export(report):
         registry = json.loads(registry_path.read_text(encoding='utf-8'))
         baseline = registry['entries']
         encoded = json.dumps(baseline, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
-        if hashlib.sha256(encoded).hexdigest() != '3ce00465d409a4e3b1ef9575c240a744f1548a1a23b304b83481fe39eef0a73f':
+        if hashlib.sha256(encoded).hexdigest() != 'f47d8d013f95291bdbb55d914f228fc3ee3929403f134de3abf1b3db2d0f4960':
             raise ValueError('baseline changed')
         # Future proposals are summarized without free-text or owner-private content.
         future = [{key: row[key] for key in ('id', 'category', 'status')} for row in registry['future_intake']]
@@ -159,12 +195,13 @@ def main():
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print('ULTIMATE EXTREME GOD-TIER — Owner control (read-only)')
-        print('Active: CH1 Unfortunately Human / Line 1; sub-line mapping PENDING_OWNER_CANON')
+        print('Active: CH1 Unfortunately Human / Line 1: ' + report['ch1_line_1']['state'])
+        print('Line 2 transition: PENDING_OWNER_CANON; progression is paused.')
         print('Owner action: ' + report['current_owner_action'])
         print('Next automatic step: ' + report['automatic_resume'])
         print('Source:', report['source_commit'], '| worktree:', report['nonignored_worktree'])
         print('CI:', report['ci']['recorded_result'], '| live CI:', report['ci']['live_github_ci'])
-        print('Pending: CH1 mapping and scoped evidence. Blocked: wipe and downstream progression.')
+        print('Pending: Lines 2–5 owner mapping. Blocked: wipe and downstream progression.')
         print('Unauthorized: publishing, deletion, laptop access, persistence, external mutation and finance access.')
         print('\nEvidence and limitations:')
         print(json.dumps({k: report[k] for k in ('audit', 'ci', 'verified_scoped_evidence', 'archive_provenance', 'limitations')}, indent=2, ensure_ascii=False))

@@ -57,12 +57,12 @@ def main():
     review = canon.get("source_review")
     if (set(canon) != {"version", "state", "line_requirements", "owner_confirmed_mapping", "advance_authorized", "source_review"}
             or type(canon.get("version")) is not int or canon.get("version") != 1
-            or canon.get("state") != "PENDING_OWNER_CANON" or canon.get("line_requirements") != [None] * 5
+            or canon.get("state") != "PENDING_OWNER_CANON" or canon.get("line_requirements") != ["REPOSITORY_RECEIPT_LOCK_READ_ONLY", None, None, None, None]
             or canon.get("owner_confirmed_mapping") is not False or canon.get("advance_authorized") is not False
-            or not isinstance(review, dict) or set(review) != {"reviewed_at_utc", "scope", "historical_source_checksums", "finding", "limitations"}
+            or not isinstance(review, dict) or set(review) != {"reviewed_at_utc", "scope", "historical_source_checksums", "finding", "limitations", "owner_clarification"}
             or review.get("historical_source_checksums") != EXPECTED_SOURCE_HASHES
             or review.get("reviewed_at_utc") != "2026-11-13T12:01:07Z"
-            or canon_hash != "1c58c70df535dba2271a0ce613b48f21f314ea3f9f6f9b9e815059d70e84fb68"
+            or canon_hash != "62e7358eaadc9bbcc6e5cad317ae512717bf10c8dfa7506f6b8569da18ac93bb"
             or any(not isinstance(review.get(key), str) or not review[key] or len(review[key]) > 1000 for key in ("scope", "finding", "limitations"))):
         failures.append("CH1 sub-line canon is ambiguous, unsupported or permits advancement")
 
@@ -150,7 +150,7 @@ def main():
         "golu_exact_take_locked": golu_registry.get("exact_take_id") is not None,
         "instagram": instagram.get("state"),
         "derived_evidence": [evidence_view],
-        "ch1_subline_mapping": {"state": "PENDING_OWNER_CANON", "reason": "A complete owner-confirmed CH1 Lines 1–5 mapping was not found in the reviewed sources; the parent workboard is not that mapping.", "progression_permitted": False, "record": "config/ch1-subline-canon.json", "record_sha256": canon_hash},
+        "ch1_subline_mapping": {"state": "PENDING_OWNER_CANON", "reason": "Line 1 is the repository receipt lock; the owner-confirmed requirements for Lines 2–5 remain pending and the parent workboard is not that mapping.", "progression_permitted": False, "record": "config/ch1-subline-canon.json", "record_sha256": canon_hash},
         "failures": failures,
         "truth": contract.get("truth")
     }

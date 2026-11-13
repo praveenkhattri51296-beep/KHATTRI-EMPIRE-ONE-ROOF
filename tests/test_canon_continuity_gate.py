@@ -38,6 +38,14 @@ class CanonContinuityTests(unittest.TestCase):
         report, failures = gate.evaluate(self.root)
         self.assertFalse(failures); self.assertFalse(report['future_activation_authorized']); self.assertEqual(report['future_records'], 1)
 
+    def test_line1_owner_clarification_is_traceable_and_later_lines_pending(self):
+        order = next(row for row in self.data['entries'] if row['id'] == 'CANON-ORDER')
+        self.assertIn('Line 1 is the repository receipt lock', order['statement'])
+        self.assertIn('Lines 2–5', order['statement'])
+        self.assertEqual(len(order['supersession_history']), 1)
+        self.assertIn('3ce00465d409a4e3b1ef9575c240a744f1548a1a23b304b83481fe39eef0a73f', order['supersession_history'][0])
+        self.assertFalse(gate.evaluate(self.root)[1])
+
     def test_missing_duplicate_or_overwritten_baseline_fails(self):
         for mutate in ('missing', 'duplicate', 'statement'):
             with self.subTest(mutate=mutate):

@@ -1,7 +1,13 @@
 {
   "version": 1,
   "state": "PENDING_OWNER_CANON",
-  "line_requirements": [null, null, null, null, null],
+  "line_requirements": [
+    "REPOSITORY_RECEIPT_LOCK_READ_ONLY",
+    null,
+    null,
+    null,
+    null
+  ],
   "owner_confirmed_mapping": false,
   "advance_authorized": false,
   "source_review": {
@@ -14,7 +20,8 @@
       "continuity_protocol": "6315c326cda2f052b8b6a52e8cb3c0edf821933580e1f893a268962497afc1d4",
       "master_handoff": "531821e77c21f196389d145f29d03ced6d7e59bfb40d024318ac410719386f3b"
     },
-    "finding": "A historical directive associates Line 1 with receipt work. The master handoff separately lists an upload-automation sequence, but does not identify it as the owner's five CH1 lines. A complete owner-confirmed Lines 1–5 mapping was not found in the reviewed sources.",
-    "limitations": "Historical source checksums are recorded observations, not a live Drive check, proof of completeness of all possible sources, or authority to advance."
+    "finding": "The owner clarified that CH1 Line 1 is the repository receipt lock. The reviewed sources do not establish a complete owner-confirmed Lines 2–5 mapping; the separate upload sequence is not identified as that mapping.",
+    "limitations": "Historical source checksums are recorded observations, not a live Drive check, proof of completeness of all possible sources, or authority to advance.",
+    "owner_clarification": "2026-11-13 current owner instruction: Line 1 is the repository receipt lock; transition to Line 2 remains pending owner canon."
   }
 }

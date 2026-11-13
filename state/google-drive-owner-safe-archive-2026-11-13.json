@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "Owner Safe Archive V1 Google Drive receipt",
+  "verified_at": "2026-11-13T06:22:51.879Z",
+  "file": {
+    "id": "1cmzWgzy87hegIbGrIhfiO7vp7pv5DlTq",
+    "name": "Owner-Safe-Archive-v1.zip",
+    "size_bytes": 41635,
+    "sha256": "1bdfcf8ebd465dbf6a737783fa90fbab244970a2af5d3e270a84e8a599fdc1c7",
+    "web_view_link": "https://drive.google.com/file/d/1cmzWgzy87hegIbGrIhfiO7vp7pv5DlTq/view?usp=drivesdk"
+  },
+  "security": {
+    "owner_only": true,
+    "permission_count": 1,
+    "public_permission": false,
+    "shared_permission": false,
+    "content_read_by_audit": false,
+    "passphrase_included": false
+  },
+  "boundaries": {
+    "installs_any_package": false,
+    "merges_security_identities": false,
+    "grants_remote_access": false,
+    "authorizes_publish": false,
+    "authorizes_delete": false
+  },
+  "truth": "The Drive upload is an owner-only storage copy whose reported SHA-256 matches the deterministic repository archive. It contains three separately hashed packages and no passphrase. It does not prove installation or live laptop readiness."
+}

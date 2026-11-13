@@ -43,6 +43,17 @@ class OwnerSafeArchiveTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(ARCHIVE.read_bytes()).hexdigest(), before)
         self.assertEqual((HERE / "PACKAGE-SHA256.txt").read_text().split()[0], before)
 
+    def test_owner_only_drive_receipt_matches_local_archive(self):
+        receipt = json.loads((ROOT / "state/google-drive-owner-safe-archive-2026-11-13.json").read_text(encoding="utf-8"))
+        digest = hashlib.sha256(ARCHIVE.read_bytes()).hexdigest()
+        self.assertEqual(receipt["file"]["sha256"], digest)
+        self.assertEqual(receipt["file"]["size_bytes"], ARCHIVE.stat().st_size)
+        self.assertTrue(receipt["security"]["owner_only"])
+        self.assertEqual(receipt["security"]["permission_count"], 1)
+        self.assertFalse(receipt["security"]["public_permission"])
+        self.assertFalse(receipt["security"]["passphrase_included"])
+        self.assertTrue(all(value is False for value in receipt["boundaries"].values()))
+
     def test_readme_rejects_stale_combined_installer_and_secret_storage(self):
         readme = (HERE / "README.md").read_text(encoding="utf-8")
         self.assertIn("not an installer", readme)

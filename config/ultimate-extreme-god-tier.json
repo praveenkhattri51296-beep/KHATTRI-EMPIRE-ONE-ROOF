@@ -24,7 +24,8 @@
         "exact owner OAuth consent",
         "verified channel identity",
         "Windows policy-compatible verifier evidence"
-      ]
+      ],
+      "subproject": "CH1"
     },
     {
       "id": "toonbaazi_production",
@@ -37,7 +38,8 @@
         "rights clearance",
         "lip-sync and QC receipts",
         "owner approval"
-      ]
+      ],
+      "subproject": "CH2"
     },
     {
       "id": "backend_safety",
@@ -84,5 +86,18 @@
     "personal_files": true,
     "toonbaazi_originals_until_replacement_proven": true,
     "recovery_passphrase_stays_offline": true
+  },
+  "project_hierarchy": {
+    "parent_project": "ULTIMATE EXTREME GOD-TIER",
+    "subprojects": {
+      "CH1": {
+        "name": "Unfortunately Human",
+        "scope": "owner-control and channel evidence"
+      },
+      "CH2": {
+        "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+        "scope": "animated channel development and production"
+      }
+    }
   }
 }

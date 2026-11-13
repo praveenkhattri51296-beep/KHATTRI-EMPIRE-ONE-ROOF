@@ -1,8 +1,6 @@
 {
   "version": 1,
   "channel_identity": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-  "legacy_internal_alias": "CH2",
-  "legacy_alias_status": "deprecated_internal_compatibility_only",
   "identity_locked": true,
   "production_work_allowed": true,
   "external_publish_authorized": false,
@@ -27,5 +25,9 @@
     "authorizes_cloud_folder_mutation": false,
     "authorizes_permanent_deletion": false,
     "authorizes_credential_access": false
-  }
+  },
+  "parent_project": "ULTIMATE EXTREME GOD-TIER",
+  "subproject": "CH2",
+  "subproject_status": "ACTIVE_INTERNAL_PROJECT_LABEL",
+  "public_identity_rule": "CH2 is the parent-project slot; public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER."
 }

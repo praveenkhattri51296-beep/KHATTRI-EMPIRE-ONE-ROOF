@@ -73,7 +73,7 @@
     {
       "id": "toonbaazi_identity",
       "state": "LOCKED",
-      "scope": "TOONBAAZI ULTIMATE EXTREME GOD TIER identity; CH2 is deprecated compatibility wording only.",
+      "scope": "ULTIMATE EXTREME GOD-TIER is the parent project; CH1 is Unfortunately Human; CH2 is TOONBAAZI ULTIMATE EXTREME GOD TIER. Public identity remains Toonbaazi.",
       "verify": "python scripts/toonbaazi_channel_lock.py --verify"
     },
     {
@@ -204,7 +204,7 @@
   "recall_triggers": {
     "CH2": {
       "state": "PERMANENT_CURRENT_PROJECT_RECALL_LOCKED",
-      "meaning": "CH2 is the owner command for the complete current ongoing TOONBAAZI ULTIMATE EXTREME GOD TIER project: active work, locked work, team, changes, mission and numbered pending chain.",
+      "meaning": "CH2 is the active parent-project subproject for TOONBAAZI ULTIMATE EXTREME GOD TIER and recalls its complete current work, team, changes, mission and pending chain.",
       "response_style": "Use the already-locked permanent chat presentation unchanged.",
       "must_read": [
         "config/locked-work-ledger.json",
@@ -216,7 +216,7 @@
         "python scripts/locked_work_ledger.py --verify",
         "python scripts/toonbaazi_truth.py --verify"
       ],
-      "identity_boundary": "CH2 is a private owner recall label locked to the current Toonbaazi project; it remains deprecated as a public channel/project identity. The active identity is TOONBAAZI ULTIMATE EXTREME GOD TIER.",
+      "identity_boundary": "CH2 is the active internal subproject label under ULTIMATE EXTREME GOD-TIER; public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER.",
       "silent_removal_forbidden": true,
       "automatic_unlock_forbidden": true,
       "presentation_mutation_authorized": false

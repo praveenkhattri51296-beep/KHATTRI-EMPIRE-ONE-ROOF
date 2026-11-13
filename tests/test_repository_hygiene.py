@@ -188,6 +188,10 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_ultimate_extreme_god_tier_contract_is_safe_and_honest(self):
         config=json.loads((ROOT/"config/ultimate-extreme-god-tier.json").read_text(encoding="utf-8"))
         self.assertEqual(config["name"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(config["project_hierarchy"]["parent_project"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(set(config["project_hierarchy"]["subprojects"]),{"CH1","CH2"})
+        self.assertEqual(config["project_hierarchy"]["subprojects"]["CH1"]["name"],"Unfortunately Human")
+        self.assertEqual(config["project_hierarchy"]["subprojects"]["CH2"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
         self.assertEqual(set(config["owner_commands"]),{"Status","Recap"})
         self.assertTrue(config["response_contract"]["include_backend_improvement_footer"])
         self.assertTrue(config["response_contract"]["never_hide_failures"])

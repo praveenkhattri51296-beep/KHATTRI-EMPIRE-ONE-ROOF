@@ -44,8 +44,8 @@ def main() -> int:
         if marker not in dashboard:
             failures.append(f"dashboard marker missing: {marker}")
     lock = json.loads((ROOT / "config/toonbaazi-channel-lock.json").read_text(encoding="utf-8"))
-    if lock.get("legacy_internal_alias") != "CH2" or lock.get("legacy_alias_status") != "deprecated_internal_compatibility_only":
-        failures.append("CH2 compatibility lock drift")
+    if lock.get("parent_project") != "ULTIMATE EXTREME GOD-TIER" or lock.get("subproject") != "CH2" or lock.get("subproject_status") != "ACTIVE_INTERNAL_PROJECT_LABEL":
+        failures.append("ULTIMATE/CH2 hierarchy lock drift")
     protected = lock.get("protected_google_drive_folder", {})
     if protected.get("contents_read") is not False or protected.get("mutation_performed") is not False:
         failures.append("protected folder boundary drift")
@@ -60,7 +60,7 @@ def main() -> int:
         "protected_folder_contents_read": protected.get("contents_read"),
         "protected_folder_mutation_performed": protected.get("mutation_performed"),
         "failures": failures,
-        "truth": "Historical CH2 receipts may remain as provenance; active owner-facing surfaces must not present CH2 as a current identity.",
+        "truth": "CH2 is the active internal Toonbaazi subproject under ULTIMATE EXTREME GOD-TIER; owner-facing public-brand surfaces must still present Toonbaazi, not CH2, as the channel identity.",
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if not failures else 1

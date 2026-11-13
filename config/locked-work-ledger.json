@@ -15,7 +15,7 @@
     {
       "emoji": "🏆🔒✅",
       "id": "toonbaazi_identity",
-      "label": "TOONBAAZI ULTIMATE EXTREME GOD TIER identity; CH2 deprecated only",
+      "label": "Parent ULTIMATE EXTREME GOD-TIER hierarchy locked: CH1 Unfortunately Human; CH2 Toonbaazi; Toonbaazi remains public identity",
       "state": "LOCKED",
       "receipt": "python scripts/toonbaazi_channel_lock.py --verify"
     },
@@ -107,6 +107,6 @@
     "new_receipt_required": true
   },
   "recall_aliases": {
-    "CH2": "Complete current ongoing TOONBAAZI ULTIMATE EXTREME GOD TIER project recall; private owner label only, not public identity."
+    "CH2": "Active internal subproject under ULTIMATE EXTREME GOD-TIER: TOONBAAZI ULTIMATE EXTREME GOD TIER; public identity remains Toonbaazi."
   }
 }

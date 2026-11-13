@@ -25,7 +25,7 @@ def verify():
  expected_order=["🏆 ULTIMATE EXTREME GOD-TIER","🔁 repeat verification when applicable","❌ honest not-all-100 truth","🔒✅ LOCKED WORK","⏳ PENDING WORK","🎯 CURRENT MISSION","🧾 FRESH PROOF"]
  if presentation.get("status")!="PERMANENT_DEFAULT" or presentation.get("surface")!="Arena chat response text, not an image and not a screenshot" or presentation.get("order")!=expected_order:fail.append("permanent chat presentation drift")
  ch2=x.get("recall_triggers",{}).get("CH2",{})
- if ch2.get("state")!="PERMANENT_CURRENT_PROJECT_RECALL_LOCKED" or ch2.get("silent_removal_forbidden") is not True or ch2.get("automatic_unlock_forbidden") is not True or ch2.get("presentation_mutation_authorized") is not False or "TOONBAAZI ULTIMATE EXTREME GOD TIER" not in ch2.get("meaning","") or "deprecated as a public" not in ch2.get("identity_boundary",""):fail.append("CH2 current-project recall drift")
+ if ch2.get("state")!="PERMANENT_CURRENT_PROJECT_RECALL_LOCKED" or ch2.get("silent_removal_forbidden") is not True or ch2.get("automatic_unlock_forbidden") is not True or ch2.get("presentation_mutation_authorized") is not False or "active parent-project subproject" not in ch2.get("meaning","") or "active internal subproject label" not in ch2.get("identity_boundary","") or "TOONBAAZI ULTIMATE EXTREME GOD TIER" not in ch2.get("identity_boundary",""):fail.append("CH2 current-project hierarchy drift")
  vault=x.get("cloud_vault_request",{})
  if vault.get("contents_read") is not False or vault.get("mutation_performed") is not False or vault.get("current_action")!="STATUS_ONLY_NO_CONSOLIDATION":fail.append("protected cloud vault boundary drift")
  state=x.get("current_state",{})

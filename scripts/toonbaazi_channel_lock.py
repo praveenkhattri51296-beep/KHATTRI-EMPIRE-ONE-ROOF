@@ -17,8 +17,10 @@ def verify() -> dict:
     failures: list[str] = []
     if data.get("channel_identity") != EXPECTED_NAME or data.get("identity_locked") is not True:
         failures.append("Toonbaazi identity lock drift")
-    if data.get("legacy_alias_status") != "deprecated_internal_compatibility_only":
-        failures.append("CH2 alias is not explicitly deprecated")
+    if data.get("parent_project") != "ULTIMATE EXTREME GOD-TIER" or data.get("subproject") != "CH2" or data.get("subproject_status") != "ACTIVE_INTERNAL_PROJECT_LABEL":
+        failures.append("ULTIMATE/CH2 project hierarchy drift")
+    if "public channel identity remains TOONBAAZI ULTIMATE EXTREME GOD TIER" not in data.get("public_identity_rule", ""):
+        failures.append("CH2/public identity boundary drift")
     if data.get("production_work_allowed") is not True:
         failures.append("identity lock incorrectly blocks production work")
     for key in (

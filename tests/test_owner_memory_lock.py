@@ -52,7 +52,7 @@ class OwnerMemoryLockTests(unittest.TestCase):
         ch2 = memory["recall_triggers"]["CH2"]
         self.assertEqual(ch2["state"], "PERMANENT_CURRENT_PROJECT_RECALL_LOCKED")
         self.assertIn("TOONBAAZI ULTIMATE EXTREME GOD TIER", ch2["meaning"])
-        self.assertIn("private owner recall label", ch2["identity_boundary"])
+        self.assertIn("active internal subproject label", ch2["identity_boundary"])
         self.assertFalse(ch2["presentation_mutation_authorized"])
         self.assertTrue(ch2["silent_removal_forbidden"])
 

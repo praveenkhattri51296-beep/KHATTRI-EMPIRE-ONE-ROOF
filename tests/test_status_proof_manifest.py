@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -30,7 +31,7 @@ class StatusProofManifestTests(unittest.TestCase):
             saved = json.loads(output.read_text(encoding="utf-8"))
             self.assertTrue(saved["ok"])
             self.assertIn("Status Proof Manifest", saved["name"])
-            self.assertIsNone(saved["commit"])
+            self.assertEqual(saved["commit"], os.environ.get("GITHUB_SHA") or None)
 
 
 if __name__ == "__main__":

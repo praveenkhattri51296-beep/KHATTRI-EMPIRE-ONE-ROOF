@@ -156,7 +156,8 @@
     "voice_system_verify": "python scripts/voice_system_gate.py",
     "voice_lab_dashboard": "dashboard/voice-lab.html",
     "team_work_dashboard": "dashboard/team-work.html",
-    "score_proof_dashboard": "dashboard/score-proof.html"
+    "score_proof_dashboard": "dashboard/score-proof.html",
+    "ep01_rough_timing_player": "dashboard/rough-timing-player.html"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

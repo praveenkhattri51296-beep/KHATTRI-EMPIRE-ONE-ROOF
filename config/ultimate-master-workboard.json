@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 34/34 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 35/35 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -279,5 +279,13 @@
     "authorizes_deletion": false,
     "authorizes_publish": false
   },
-  "truth": "The project name sets ambition and discipline, not permission to manufacture 100. Current work advances every safe lane while external and owner-only gates remain explicit."
+  "truth": "The project name sets ambition and discipline, not permission to manufacture 100. Current work advances every safe lane while external and owner-only gates remain explicit.",
+  "execution_policy": {
+    "pre_ch2_process_lines_required_100": true,
+    "repeated_owner_prompting": false,
+    "stop_at_ch2_boundary": true,
+    "no_skip_owner_evidence": true,
+    "process_100_does_not_raise_readiness_scores": true,
+    "truth": "Complete every safe pre-CH2 process without repeated prompts, keep missing owner/external evidence honest, and stop at the CH2 boundary for the owner’s next direction."
+  }
 }

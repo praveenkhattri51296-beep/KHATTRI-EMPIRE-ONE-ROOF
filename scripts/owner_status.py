@@ -51,9 +51,9 @@ def guardian_summary(path: Path | None, previous_path: Path | None = None) -> tu
                 return ({
                     "state":"BLOCKED_BY_WINDOWS_POLICY",
                     "reported_at":installation.get("observed_at"),
-                    "reason":"V9 and Guardian V4 stopped safely; portable V10 is package-ready without PowerShell/install, with owner run still pending.",
+                    "reason":"Historical V9 and Guardian V4 attempts stopped safely; V10 package readiness is historical and current receipt status is evaluated separately.",
                     "verifier_installed":False,"portable_v10_package_ready":installation.get("verifier_v10",{}).get("package_ready") is True,
-                    "portable_v10_owner_run_verified":installation.get("verifier_v10",{}).get("owner_run_verified") is True,
+                    "portable_v10_owner_run_verified":None,
                     "guardian_installed":False,"mutation_authorized":False,
                 },[])
         return ({
@@ -111,6 +111,31 @@ def guardian_summary(path: Path | None, previous_path: Path | None = None) -> tu
     }, failures)
 
 
+def ch1_readonly_receipt_summary() -> tuple[dict, list[str]]:
+    """Use only the existing gate's aggregate state, never its private inputs or identifiers."""
+    try:
+        result = subprocess.run([sys.executable, str(ROOT / 'scripts/ch1_owner_receipt_gate.py')], cwd=ROOT,
+                                capture_output=True, text=True, timeout=15)
+        if len(result.stdout) > 20_000:
+            raise ValueError('oversized receipt gate output')
+        data = json.loads(result.stdout)
+        if not isinstance(data, dict) or result.returncode != 0 or data.get('ok') is not True:
+            raise ValueError('receipt gate failed')
+        state = data.get('state')
+        if state == 'VERIFIED_READ_ONLY_OWNER_CONTROL' and data.get('present') is True and data.get('channel_id_pinned') is True and data.get('readonly_scope_only') is True:
+            state = 'VERIFIED_LOCAL_OWNER_ASSERTIONS'
+        elif state == 'PENDING_OWNER_RECEIPT' and data.get('present') is False:
+            state = 'PENDING_EXTERNAL_EVIDENCE'
+        elif state == 'PENDING_INDEPENDENT_CHANNEL_ID_PIN' and data.get('present') is True:
+            state = 'PENDING_INDEPENDENT_CHANNEL_ID_PIN'
+        else:
+            raise ValueError('receipt state inconsistent')
+        return ({'state': state, 'scope': 'Read-only owner-provided assertions; not independent authentication, laptop access or publishing authorization.',
+                 'private_evidence_in_report': False, 'authorizes_publish': False}, [])
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ({'state': 'BLOCKED', 'private_evidence_in_report': False, 'authorizes_publish': False}, ['CH1 read-only receipt gate failed or returned inconsistent state'])
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--guardian-status", type=Path, help="Optional local/private aggregate OWNER-GUARDIAN-LATEST.json")
@@ -126,6 +151,11 @@ def main() -> int:
 
     guardian, guardian_failures = guardian_summary(args.guardian_status,args.previous_guardian_status)
     failures.extend(guardian_failures)
+    receipt, receipt_failures = ch1_readonly_receipt_summary()
+    failures.extend(receipt_failures)
+    if guardian.get('state') == 'BLOCKED_BY_WINDOWS_POLICY':
+        guardian['portable_v10_owner_run_verified'] = receipt['state'] == 'VERIFIED_LOCAL_OWNER_ASSERTIONS'
+        guardian['portable_v10_evidence_scope'] = 'Owner-asserted read-only receipt gate only; not an independently observed device run.'
     evidence = hygiene.get("evidence", {})
     states = evidence.get("toonbaazi_capability_states", {})
     toonbaazi_ready = bool(evidence.get("toonbaazi_release_ready") and evidence.get("toonbaazi_rights_ready") and evidence.get("toonbaazi_source_retirement_safe"))
@@ -134,7 +164,7 @@ def main() -> int:
     if guardian.get("state") == "UNVERIFIED":
         attention.append("owner-laptop Guardian V4 has not supplied current aggregate evidence")
     elif guardian.get("state") == "BLOCKED_BY_WINDOWS_POLICY":
-        attention.append("portable V10 is package-ready without PowerShell/install; owner read-only OAuth consent and one-time run remain pending, while V9 retry/security bypass stays forbidden")
+        attention.append("Historical V9 and Guardian attempts remain blocked; do not retry or bypass policy. Check the separate V10 read-only receipt state; do not repeat OAuth solely because private evidence is absent.")
     elif guardian.get("state") not in ("HEALTHY",):
         attention.append("owner-laptop Guardian reports attention or action required")
     if not toonbaazi_ready:
@@ -160,6 +190,7 @@ def main() -> int:
             "unknown_packages": len(evidence.get("unknown_zip_packages", [])),
         },
         "laptop": guardian,
+        "ch1_readonly_owner_receipt": receipt,
         "toonbaazi": {
             "capability_states": states,
             "release_ready": evidence.get("toonbaazi_release_ready") is True,

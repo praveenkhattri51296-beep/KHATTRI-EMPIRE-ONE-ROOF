@@ -4,6 +4,9 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
+
+from scripts import owner_status
 
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/"scripts/owner_status.py"
@@ -17,7 +20,11 @@ class OwnerStatusTests(unittest.TestCase):
         self.assertEqual(report["laptop"]["state"],"BLOCKED_BY_WINDOWS_POLICY")
         self.assertFalse(report["laptop"]["verifier_installed"])
         self.assertTrue(report["laptop"]["portable_v10_package_ready"])
-        self.assertFalse(report["laptop"]["portable_v10_owner_run_verified"])
+        receipt_state = report['ch1_readonly_owner_receipt']['state']
+        self.assertIn(receipt_state, ('VERIFIED_LOCAL_OWNER_ASSERTIONS', 'PENDING_EXTERNAL_EVIDENCE', 'PENDING_INDEPENDENT_CHANNEL_ID_PIN'))
+        self.assertEqual(report['laptop']['portable_v10_owner_run_verified'], receipt_state == 'VERIFIED_LOCAL_OWNER_ASSERTIONS')
+        self.assertFalse(report['ch1_readonly_owner_receipt']['authorizes_publish'])
+        self.assertIn('do not repeat OAuth', ' '.join(report['attention']))
         self.assertFalse(report["laptop"]["guardian_installed"])
         self.assertFalse(report["toonbaazi"]["source_retirement_authorized"])
         self.assertFalse(report["finance_and_trading"]["automatic_trading_configured"])
@@ -25,6 +32,19 @@ class OwnerStatusTests(unittest.TestCase):
         self.assertFalse(report["cloud"]["permanent_purge_authorized"])
         self.assertFalse(report["privacy"]["personal_filenames_in_report"])
         self.assertFalse(report["automation_boundaries"]["offline_laptop_control_from_ci"])
+
+    def test_receipt_summary_distinguishes_local_pending_and_invalid_without_disclosure(self):
+        cases = [
+            ({'ok': True, 'state': 'VERIFIED_READ_ONLY_OWNER_CONTROL', 'present': True, 'channel_id_pinned': True, 'readonly_scope_only': True, 'private': 'DO_NOT_EXPOSE'}, 'VERIFIED_LOCAL_OWNER_ASSERTIONS'),
+            ({'ok': True, 'state': 'PENDING_OWNER_RECEIPT', 'present': False}, 'PENDING_EXTERNAL_EVIDENCE'),
+            ({'ok': True, 'state': 'PENDING_INDEPENDENT_CHANNEL_ID_PIN', 'present': True}, 'PENDING_INDEPENDENT_CHANNEL_ID_PIN'),
+            ({'ok': True, 'state': 'VERIFIED_READ_ONLY_OWNER_CONTROL', 'present': True, 'channel_id_pinned': False, 'readonly_scope_only': True}, 'BLOCKED'),
+        ]
+        for raw, expected in cases:
+            with self.subTest(expected=expected), patch.object(owner_status.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout=json.dumps(raw), stderr='')):
+                summary, failures = owner_status.ch1_readonly_receipt_summary()
+                self.assertEqual(summary['state'], expected); self.assertEqual(bool(failures), expected == 'BLOCKED')
+                self.assertFalse(summary['authorizes_publish']); self.assertNotIn('DO_NOT_EXPOSE', json.dumps(summary))
 
     def test_private_guardian_aggregate_can_be_verified_without_names(self):
         guardian={

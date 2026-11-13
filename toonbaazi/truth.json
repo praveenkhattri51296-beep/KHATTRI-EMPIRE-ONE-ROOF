@@ -143,7 +143,9 @@
     "season2_treatment_verify": "python scripts/season2_treatment_lock.py",
     "season2_state": "DEFERRED_NOT_ACTIVE_OWNER_SEASON1_PRIORITY",
     "season1_upgrade_contract": "toonbaazi/production/season1-upgrade-contract.json",
-    "season1_upgrade_verify": "python scripts/season1_upgrade_lock.py"
+    "season1_upgrade_verify": "python scripts/season1_upgrade_lock.py",
+    "series_blueprint_score": "toonbaazi/production/series-blueprint-score.json",
+    "series_blueprint_verify": "python scripts/series_blueprint_score.py"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

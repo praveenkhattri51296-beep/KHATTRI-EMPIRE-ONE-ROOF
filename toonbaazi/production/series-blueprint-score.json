@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "scope": "TOONBAAZI ULTIMATE EXTREME GOD TIER — blueprint ambition alignment",
+  "score_type": "design-document evidence score, not channel outcome or audience proof",
+  "rubric": {
+    "identity_clarity": {"maximum": 20, "score": 19, "evidence": "toonbaazi/series-canon.json", "reason": "Exact identity, format and boundaries are clear; public recognition is not yet observed."},
+    "original_character_engine": {"maximum": 20, "score": 17, "evidence": "toonbaazi/characters.json", "reason": "Core trio have distinct motives, flaws and comic engines; performance and long-run separation remain untested."},
+    "comedy_mystery_story_engine": {"maximum": 20, "score": 17, "evidence": "toonbaazi/series-canon.json", "reason": "Required beats, relationship cost and fair-question logic exist; repeated episode execution is not yet proven."},
+    "production_architecture": {"maximum": 15, "score": 14, "evidence": "toonbaazi/production/next-episode-autopilot.json", "reason": "Evidence-gated title-to-video pipeline exists; final rendered operation has not completed."},
+    "reference_independence": {"maximum": 15, "score": 12, "evidence": "toonbaazi/production/reference-discovery-policy.json", "reason": "Strong removal and anti-imitation rules exist; independent external originality review is pending."},
+    "long_term_scalability": {"maximum": 10, "score": 8, "evidence": "toonbaazi/production/season1-upgrade-contract.json", "reason": "Rolling ensemble and season growth rules exist; real audience and production learning are absent."}
+  },
+  "raw_score": 87,
+  "reported_score": 87,
+  "evidence_cap": 90,
+  "cap_reason": "No independent originality verdict, completed production cycle or observed audience evidence exists.",
+  "status": "STRONG_BLUEPRINT_NOT_YET_NAME_LEVEL_PROVEN",
+  "missing_for_100": [
+    "independent originality review of exact expression",
+    "completed table read and rendered animatic evidence",
+    "one rights-cleared final episode through QC",
+    "owner approval of exact final candidate",
+    "observed audience learning showing the identity is recognizable and sustainable"
+  ],
+  "truth": "87 measures blueprint ambition alignment from repository evidence. It does not prove final entertainment quality, CTR, views, 100M potential or release readiness."
+}

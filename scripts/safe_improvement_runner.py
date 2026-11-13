@@ -9,17 +9,41 @@ try:
 except ModuleNotFoundError:
  from snapshot_budget_gate import evaluate as snapshot_evaluate
 ROOT=Path(__file__).resolve().parents[1];CONFIG=ROOT/'config/safe-improvement-queue.json';REPORT=ROOT/'reports/safe-improvement-queue.json'
-def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+# Review and update this independently maintained pin whenever the queue contract changes.
+# It detects configuration drift, not malicious changes to the runner itself or task contents.
+QUEUE_CONFIG_SHA256='23187cf116b7deba66903e73d03589015f9e7bd297e1df4e385e12ef2cda141d'
+def unique_object(pairs):
+ out={}
+ for key,value in pairs:
+  if key in out:raise ValueError('duplicate JSON object member')
+  out[key]=value
+ return out
+def load_queue():
+ if CONFIG.is_symlink() or not CONFIG.is_file():raise ValueError('queue contract missing or unsafe')
+ data=CONFIG.read_bytes();digest=hashlib.sha256(data).hexdigest()
+ # Parse before checking the digest so duplicate members are always rejected.
+ q=json.loads(data,object_pairs_hook=unique_object)
+ if digest!=QUEUE_CONFIG_SHA256:raise ValueError('queue contract checksum differs from reviewed pin')
+ return q,digest
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');a=ap.parse_args();q=json.loads(CONFIG.read_text());tasks=q['tasks'];fail=[]
- if [x['order'] for x in tasks]!=list(range(1,len(tasks)+1)):fail.append('task order drift')
- lim=q['limits'];
- if len(tasks)>lim['maximum_tasks_per_run'] or lim['retries_per_task']!=0:fail.append('queue budget/retry drift')
- allowed={tuple(x['command']) for x in tasks}
+ ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');a=ap.parse_args();fail=[]
+ try:q,config_digest=load_queue();tasks=q['tasks'];lim=q['limits']
+ except (OSError,ValueError,KeyError,TypeError):
+  print(json.dumps({'ok':False,'failures':['queue contract is missing, invalid, ambiguous, unsafe or differs from reviewed pin']},indent=2));return 1
+ if not isinstance(tasks,list) or not tasks or not isinstance(lim,dict) or not isinstance(q.get('boundaries'),dict):
+  print(json.dumps({'ok':False,'failures':['queue contract has invalid structure']},indent=2));return 1
+ if not all(isinstance(x,dict) for x in tasks) or [x.get('order') for x in tasks]!=list(range(1,len(tasks)+1)):fail.append('task order drift')
+ if (type(lim.get('maximum_tasks_per_run')) is not int or len(tasks)!=lim['maximum_tasks_per_run'] or
+     type(lim.get('maximum_total_seconds')) is not int or not 0<lim['maximum_total_seconds']<=240 or
+     type(lim.get('maximum_seconds_per_task')) is not int or not 0<lim['maximum_seconds_per_task']<=35 or
+     type(lim.get('retries_per_task')) is not int or lim['retries_per_task']!=0):fail.append('queue budget/retry drift')
  for x in tasks:
-  c=x['command']
-  if tuple(c) not in allowed or len(c)<2 or c[0]!='python3' or not c[1].startswith('scripts/') or not (ROOT/c[1]).is_file():fail.append('unsafe command: '+x.get('id','unknown'))
- if any(v is not False for v in q['boundaries'].values()):fail.append('unsafe queue boundary')
+  c=x.get('command') if isinstance(x,dict) else None
+  if not isinstance(c,list) or len(c)<2 or not all(isinstance(v,str) for v in c) or c[0]!='python3':
+   fail.append('unsafe task command');continue
+  target=Path(c[1]);full=ROOT/target
+  if len(target.parts)!=2 or target.parts[0]!='scripts' or target.suffix!='.py' or target.name in ('.','..') or (ROOT/'scripts').is_symlink() or full.is_symlink() or not full.is_file() or full.resolve().parent!=(ROOT/'scripts').resolve():fail.append('unsafe or missing task target')
+ if not q['boundaries'] or any(v is not False for v in q['boundaries'].values()):fail.append('unsafe queue boundary')
  budget,budget_fail=snapshot_evaluate(ROOT,os.environ.get('SNAPSHOT_BASE') or None)
  if budget_fail:fail.append('snapshot budget preflight blocked queue')
  if fail:
@@ -36,12 +60,14 @@ def main():
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'total run budget reached'});continue
   t=time.monotonic()
   try:
-   r=subprocess.run(task['command'],cwd=ROOT,text=True,capture_output=True,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
+   r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,text=True,capture_output=True,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
    output=(r.stdout+'\n'+r.stderr).strip();state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':output[-1200:]})
-  except subprocess.TimeoutExpired as e:
-   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_TIMEOUT_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':str(e)[-1200:]})
+  except subprocess.TimeoutExpired:
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_TIMEOUT_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':'task exceeded its time budget'})
+  except OSError:
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_FAILED_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':'task could not be started'})
  passed=sum(x['state']=='PASS' for x in rows);run_score=round(100*passed/len(tasks));ok=passed==len(tasks)
- report={'version':1,'generated_at_utc':datetime.now(timezone.utc).isoformat(),'config_sha256':digest(CONFIG),'score_name':q['score_name'],'score_scope':q['score_scope'],'run_score':run_score,'maximum':100,'tasks_configured':len(tasks),'tasks_passed':passed,'seconds':round(time.monotonic()-start,3),'ok':ok,'results':rows,'boundaries':q['boundaries'],'truth':q['truth']}
+ report={'version':1,'generated_at_utc':datetime.now(timezone.utc).isoformat(),'config_sha256':config_digest,'score_name':q['score_name'],'score_scope':q['score_scope'],'run_score':run_score,'maximum':100,'tasks_configured':len(tasks),'tasks_passed':passed,'seconds':round(time.monotonic()-start,3),'ok':ok,'results':rows,'boundaries':q['boundaries'],'truth':q['truth']}
  REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n');print(json.dumps({'ok':ok,'score_name':report['score_name'],'run_score':run_score,'tasks_passed':passed,'tasks_configured':len(tasks),'seconds':report['seconds'],'report':str(REPORT.relative_to(ROOT))},indent=2));return 0 if ok else 1
 if __name__=='__main__':sys.exit(main())

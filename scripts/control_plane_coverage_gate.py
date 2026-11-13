@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Meta-audit the scheduled workflow and bounded verifier queue."""
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+try:
+    from scripts.safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
+except ModuleNotFoundError:
+    from safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
@@ -14,7 +19,16 @@ def main():
     workflow_path = ROOT / contract["workflow"]["path"]
     queue_path = ROOT / contract["queue"]["path"]
     workflow = workflow_path.read_text(encoding="utf-8")
-    queue = json.loads(queue_path.read_text(encoding="utf-8"))
+    try:
+        if queue_path.is_symlink() or not queue_path.is_file():
+            raise ValueError("unsafe queue contract")
+        queue_bytes = queue_path.read_bytes()
+        queue = json.loads(queue_bytes, object_pairs_hook=unique_object)
+        if hashlib.sha256(queue_bytes).hexdigest() != QUEUE_CONFIG_SHA256 or not isinstance(queue, dict):
+            raise ValueError("queue contract differs from reviewed pin")
+    except (OSError, ValueError):
+        print(json.dumps({"ok": False, "failures": ["queue contract is missing, invalid, ambiguous, unsafe or differs from reviewed pin"]}, indent=2))
+        return 1
     failures = []
 
     workflow_rules = contract["workflow"]

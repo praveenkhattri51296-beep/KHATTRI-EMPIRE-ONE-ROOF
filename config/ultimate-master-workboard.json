@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 26/26 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 27/27 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -136,8 +136,10 @@
       "name": "CH1 Owner Control",
       "score_name": "owner-control readiness",
       "score": 47,
-      "next": "Owner runs CMD diagnostic once; strictly ingest exact lines, then design next verifier without retrying V9",
-      "automatic": "Safe integrity checks only"
+      "process_completion": 100,
+      "process_state": "OWNER_RECEIPT_INTAKE_READY",
+      "next": "Owner runs CMD diagnostic once and later supplies fresh privacy-minimal read-only channel evidence; never retry V9 unchanged",
+      "automatic": "Package, receipt-schema, freshness, scope and privacy drift checks"
     },
     {
       "emoji": "⚙️",

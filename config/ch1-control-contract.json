@@ -10,6 +10,8 @@
   "policy_diagnostic_hash_manifest": "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt",
   "policy_diagnostic_owner_result": "state/ch1-policy-diagnostic-result.json",
   "optional_owner_receipt": "state/ch1-owner-control-receipt.json",
+  "owner_receipt_gate": "scripts/ch1_owner_receipt_gate.py",
+  "owner_receipt_maximum_age_days": 90,
   "receipt_required_true": [
     "exact_handle_verified",
     "exact_channel_id_pinned",

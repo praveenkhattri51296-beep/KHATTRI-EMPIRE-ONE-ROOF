@@ -1,0 +1,26 @@
+import json,shutil,tempfile,unittest
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from scripts.ch1_owner_receipt_gate import evaluate,REQUIRED_SCOPE
+ROOT=Path(__file__).resolve().parents[1];NOW=datetime(2026,11,11,tzinfo=timezone.utc)
+class Ch1OwnerReceiptGateTests(unittest.TestCase):
+ def fixture(self,temp):
+  root=Path(temp);contract_path=root/'config/ch1-control-contract.json';contract_path.parent.mkdir(parents=True);shutil.copy2(ROOT/'config/ch1-control-contract.json',contract_path);contract=json.loads(contract_path.read_text());path=root/contract['optional_owner_receipt'];path.parent.mkdir(parents=True)
+  receipt={'schema':1,'observed_at':'2026-11-11T00:00:00Z','handle':'@unfortunatelyhuman_','channel_id':'UCabcdefghijklmnopqrstuv','verified_scopes':[REQUIRED_SCOPE],'exact_handle_verified':True,'exact_channel_id_pinned':True,'youtube_readonly_scope_verified':True,'youtube_write_scope_absent':True,'verifier_installed':True,'channel_identity_evidence_reference':'owner-vault-channel-readback','installation_evidence_reference':'owner-vault-install-check'};path.write_text(json.dumps(receipt));return root,path,receipt
+ def test_missing_receipt_is_pending_without_control_claim(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp);p=root/'config/ch1-control-contract.json';p.parent.mkdir(parents=True);shutil.copy2(ROOT/'config/ch1-control-contract.json',p);report,fail=evaluate(root,NOW)
+  self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OWNER_RECEIPT');self.assertFalse(report['proves_write_authority']);self.assertFalse(report['authorizes_publish'])
+ def test_exact_fresh_readonly_receipt_can_verify(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,_,_=self.fixture(temp);report,fail=evaluate(root,NOW)
+  self.assertFalse(fail);self.assertEqual(report['state'],'VERIFIED_READ_ONLY_OWNER_CONTROL');self.assertTrue(report['readonly_scope_only']);self.assertFalse(report['authorizes_branding_change'])
+ def test_write_scope_stale_or_future_receipt_blocks(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);r['verified_scopes'].append('https://www.googleapis.com/auth/youtube');r['observed_at']=(NOW-timedelta(days=91)).isoformat();path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+  self.assertTrue(any('only youtube.readonly' in item for item in fail));self.assertTrue(any('stale' in item for item in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_nested_private_field_and_channel_id_drift_block(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);r['channel_id']='not-a-channel';r['credentials']={'access_token':'secret'};path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+  self.assertTrue(any('channel ID' in item for item in fail));self.assertTrue(any('forbidden private fields' in item for item in fail));self.assertFalse(report['ok'])
+if __name__=='__main__':unittest.main()

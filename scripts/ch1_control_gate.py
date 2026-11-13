@@ -8,6 +8,10 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+try:
+    from scripts.ch1_owner_receipt_gate import evaluate as evaluate_owner_receipt
+except ModuleNotFoundError:  # direct `python scripts/ch1_control_gate.py`
+    from ch1_owner_receipt_gate import evaluate as evaluate_owner_receipt
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/ch1-control-gate.json"
@@ -95,17 +99,15 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     checks["windows_installation"]={"state":"BLOCKED_BY_WINDOWS_POLICY" if policy_blocked else "PENDING",
         "verifier_installed":laptop.get("verifier_v9",{}).get("installed") is True}
 
-    receipt_path=root/contract["optional_owner_receipt"]
-    receipt_pass=False
-    if receipt_path.is_file():
-        raw=load(receipt_path)
-        missing=[key for key in contract.get("receipt_required_true",[]) if raw.get(key) is not True]
-        forbidden=[key for key in ("token","credentials","passphrase","client_secret","oauth_code") if key in raw]
-        receipt_pass=raw.get("schema")==1 and raw.get("handle")==contract.get("expected_handle") and not missing and not forbidden
-        if not receipt_pass:failures.append("CH1 owner receipt malformed, incomplete or private")
-        checks["owner_identity_receipt"]={"state":"PASS" if receipt_pass else "BLOCKED","present":True}
-    else:
-        checks["owner_identity_receipt"]={"state":"PENDING","present":False}
+    owner_report,owner_failures=evaluate_owner_receipt(root)
+    receipt_pass=owner_report.get("state")=="VERIFIED_READ_ONLY_OWNER_CONTROL" and not owner_failures
+    checks["owner_identity_receipt"]={
+        "state":"PASS" if receipt_pass else "BLOCKED" if owner_failures else "PENDING",
+        "present":owner_report.get("present",False),
+        "readonly_scope_only":owner_report.get("readonly_scope_only",False),
+        "authorizes_publish":False,
+    }
+    failures.extend(f"CH1 owner receipt: {reason}" for reason in owner_failures)
 
     activation_ready=package_ok and checks["handle_config"]["state"]=="PASS" and checks["branding_integrity"]["state"]=="PASS" and receipt_pass and not failures
     report={

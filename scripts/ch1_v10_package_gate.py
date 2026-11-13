@@ -62,6 +62,8 @@ def main():
         r"CHANNEL_ID_PATTERN\.fullmatch\(channel_id\)",
         r"max_num_fields\s*=\s*16",
         r'server_version\s*=\s*["\']LocalReadOnlyVerifier["\']',
+        r'response\.headers\.get\(["\']Date["\']\)',
+        r'["\']observed_at["\']:\s*official_observed_at\.isoformat\(\)',
         r'Cache-Control["\'],\s*["\']no-store',
         r"Content-Security-Policy",
         r"messagebox\.showerror",

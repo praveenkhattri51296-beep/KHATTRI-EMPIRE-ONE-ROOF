@@ -19,6 +19,7 @@ A materially different replacement path for the PowerShell-only V9 package. It d
 - Token, revocation and channel API calls reject unexpected redirects, cap responses at 1 MiB and require a Bearer token before the owned-channel read; credentials are never forwarded to a redirected destination.
 - The selected JSON must be an installed-app configuration with an official `*.apps.googleusercontent.com` client ID and official Google authorization/token endpoints. The official channel ID must match YouTube's exact `UC` identifier format.
 - The loopback callback bounds query size and field count, rejects duplicated/empty/oversized security fields, retains only `state`, `code` or `error`, and suppresses Python runtime disclosure in local HTTP responses.
+- Receipt freshness uses the official authenticated YouTube API response `Date`, normalized to UTC, rather than trusting the laptop clock. A missing, malformed or timezone-free official timestamp withholds the receipt.
 - No OAuth client configuration is bundled, copied, printed or included in the receipt.
 - Owner consent remains mandatory; automation cannot click or accept it.
 - A valid receipt proves read-only channel control only. It does not authorize branding changes or publishing.

@@ -143,6 +143,18 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn("API_OPENER.open(request, timeout=30)", source)
         self.assertNotIn("urllib.request.urlopen", source)
 
+    def test_receipt_time_comes_from_official_api_header_not_laptop_clock(self):
+        verifier = self.load_verifier()
+        observed = verifier.parse_official_response_time("Wed, 11 Nov 2026 12:34:56 GMT")
+        self.assertEqual(observed.isoformat(), "2026-11-11T12:34:56+00:00")
+        with self.assertRaisesRegex(ValueError, "missing"):
+            verifier.parse_official_response_time(None)
+        with self.assertRaisesRegex(ValueError, "invalid"):
+            verifier.parse_official_response_time("not-a-date")
+        source = (APP / "verifier.py").read_text()
+        self.assertIn('response.headers.get("Date")', source)
+        self.assertIn('"observed_at": official_observed_at.isoformat()', source)
+
     def test_callback_query_is_bounded_minimized_and_rejects_duplicates(self):
         verifier = self.load_verifier()
         parsed = verifier.parse_callback_query("code=one&state=two&scope=ignored&authuser=ignored")

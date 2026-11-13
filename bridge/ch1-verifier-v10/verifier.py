@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -57,6 +58,18 @@ def read_limited(response) -> bytes:
     if len(payload) > MAX_RESPONSE_BYTES:
         raise ValueError("official API response exceeded the safe size limit")
     return payload
+
+
+def parse_official_response_time(value: str) -> datetime:
+    if not isinstance(value, str) or not value:
+        raise ValueError("official API response time is missing")
+    try:
+        observed = parsedate_to_datetime(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("official API response time is invalid") from exc
+    if observed.tzinfo is None:
+        raise ValueError("official API response time lacks a timezone")
+    return observed.astimezone(timezone.utc)
 
 
 def verify_package_integrity() -> None:
@@ -288,6 +301,7 @@ def run(config_path: Path, output: Path) -> int:
         url = CHANNELS + "?" + urllib.parse.urlencode({"part": "id,snippet", "mine": "true"})
         request = urllib.request.Request(url, headers={"Authorization": "Bearer " + access})
         with API_OPENER.open(request, timeout=30) as response:
+            official_observed_at = parse_official_response_time(response.headers.get("Date"))
             data = json.loads(read_limited(response))
         items = data.get("items", [])
         if len(items) != 1:
@@ -301,7 +315,7 @@ def run(config_path: Path, output: Path) -> int:
             raise ValueError("official channel ID missing or malformed")
         receipt = {
             "schema": 2,
-            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "observed_at": official_observed_at.isoformat(),
             "handle": EXPECTED_HANDLE,
             "channel_id": channel_id,
             "verified_scopes": [SCOPE],

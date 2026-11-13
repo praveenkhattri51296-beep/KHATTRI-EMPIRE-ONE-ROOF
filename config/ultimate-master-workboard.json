@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 21/21 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 22/22 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -176,7 +176,7 @@
       "name": "Rights and Security",
       "score_name": "final clearance",
       "score": null,
-      "next": "Exact licenses, consent, provenance and current policy receipts",
+      "next": "Bind every final asset hash to exact license/consent evidence; category booleans alone cannot clear rights",
       "automatic": "Fail closed; no permission mutation"
     }
   ],
@@ -229,7 +229,7 @@
   "reference_rule": "Use broad craft references only as abstract diagnosis. Final expression must remain independently authored Toonbaazi; no likeness, persona, cadence, dialogue, joke, costume, shot, plot, score or branding transfer.",
   "storage": {
     "backup_receipt": "state/google-drive-owner-vault-backup-2026-11-13.json",
-    "local_cleanup_receipt": "state/local-storage-hygiene-2026-11-13.json",
+    "local_cleanup_receipt": "state/local-storage-hygiene-2026-11-13-round-2.json",
     "backup_owner_only": true,
     "package_sha256": "da20a1bbfb19b19b660c3ddf27482702c500db4507700f92ba72a8827a1c4708",
     "protected": [

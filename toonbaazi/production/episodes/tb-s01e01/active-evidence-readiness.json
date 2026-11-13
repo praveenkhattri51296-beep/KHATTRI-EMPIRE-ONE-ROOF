@@ -68,7 +68,7 @@
     },
     "receipt_contract": {
       "path": "toonbaazi/production/receipt-contract.json",
-      "sha256": "b4f6e6f1e465ec08460603845ae117d990d5375a49150266e749dc1c830adde5"
+      "sha256": "b6e292b402bcc1699e9b8b632e6ec2da8888ba81b66a8859de3bfc4408ade0de"
     }
   },
   "receipt_readiness": {

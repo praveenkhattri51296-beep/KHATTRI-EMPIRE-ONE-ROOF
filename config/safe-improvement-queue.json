@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 21,
+    "maximum_tasks_per_run": 22,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -164,6 +164,15 @@
     },
     {
       "order": 17,
+      "id": "rights_clearance",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/rights_clearance_gate.py"
+      ]
+    },
+    {
+      "order": 18,
       "id": "evidence_readiness",
       "lane": "CH2",
       "command": [
@@ -172,7 +181,7 @@
       ]
     },
     {
-      "order": 18,
+      "order": 19,
       "id": "team_scorecard",
       "lane": "CH2",
       "command": [
@@ -181,7 +190,7 @@
       ]
     },
     {
-      "order": 19,
+      "order": 20,
       "id": "owner_status",
       "lane": "backend",
       "command": [
@@ -190,7 +199,7 @@
       ]
     },
     {
-      "order": 20,
+      "order": 21,
       "id": "owner_doctor",
       "lane": "backend",
       "command": [
@@ -199,7 +208,7 @@
       ]
     },
     {
-      "order": 21,
+      "order": 22,
       "id": "ultimate_status",
       "lane": "parent",
       "command": [

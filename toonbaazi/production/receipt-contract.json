@@ -14,7 +14,9 @@
       "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"]
     },
     "rights-clearance.json": {
-      "required_true": ["script_cleared", "visuals_cleared", "voices_cleared", "music_cleared", "sfx_cleared", "thumbnail_cleared"]
+      "required_true": ["script_cleared", "visuals_cleared", "voices_cleared", "music_cleared", "sfx_cleared", "thumbnail_cleared"],
+      "detail_contract": "toonbaazi/production/rights-clearance-contract.json",
+      "category_booleans_alone_sufficient": false
     },
     "render-qc.json": {
       "required_true": ["video_decodes", "audio_decodes", "runtime_matches", "lip_sync_reviewed", "technical_qc_passed"]

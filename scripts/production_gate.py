@@ -8,6 +8,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts.rights_clearance_gate import evaluate as evaluate_rights
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from rights_clearance_gate import evaluate as evaluate_rights
+
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
 
@@ -37,6 +42,11 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
         if missing:failures.append(f"{filename}: required evidence not true: {','.join(missing)}")
         if forbidden:failures.append(f"{filename}: forbidden private fields present")
         passed=not missing and not forbidden and raw.get("schema") == 1 and raw.get("episode") == contract.get("episode")
+        if filename=="rights-clearance.json":
+            rights_report,rights_failures=evaluate_rights(root)
+            if rights_failures or rights_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in rights_failures or ["exact-asset rights evidence is not verified"])
+                passed=False
         rows[filename]={"state":"VERIFIED" if passed else "BLOCKED","present":True,"passed":passed}
     release_ready=bool(rows) and all(row["passed"] for row in rows.values()) and not failures
     report={

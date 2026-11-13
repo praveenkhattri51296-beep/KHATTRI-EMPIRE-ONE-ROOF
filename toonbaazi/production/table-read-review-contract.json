@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "packet_path": "toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json",
+  "receipt_path": "toonbaazi/output/tb-s01e01/evidence/table-read.json",
+  "recording_path_prefix": "toonbaazi/output/tb-s01e01/evidence/table-read/",
+  "required_speakers": ["GOLU", "KHATTRI", "PROFESSOR", "ROCKY"],
+  "required_cue_count": 47,
+  "allowed_cue_results": ["PASS", "REVISE", "BLOCK"],
+  "allowed_revision_decisions": ["LOCK_CURRENT", "REVISE_SCRIPT", "BLOCK"],
+  "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"],
+  "privacy_forbidden_fields": ["performer_legal_name", "performer_address", "performer_phone", "performer_email", "listener_legal_name", "listener_email", "token", "credentials", "private_conversation", "personal_filename"],
+  "pass_rule": "Exact Revision 4 packet, hash-and-byte verified recording, consent reference for every speaker, all 47 cues human-listened PASS, and revision decision LOCK_CURRENT.",
+  "boundaries": {
+    "packet_preparation_counts_as_spoken_review": false,
+    "synthetic_generation_counts_as_human_listening": false,
+    "missing_consent_counts_as_pass": false,
+    "identity_lock_counts_as_exact_take": false,
+    "table_read_pass_authorizes_publish": false,
+    "table_read_pass_proves_final_voice_quality": false,
+    "table_read_pass_replaces_rights_clearance": false
+  }
+}

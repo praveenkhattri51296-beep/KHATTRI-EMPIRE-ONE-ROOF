@@ -20,6 +20,10 @@ try:
     from scripts.platform_policy_review_gate import evaluate as evaluate_platform_policy
 except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
     from platform_policy_review_gate import evaluate as evaluate_platform_policy
+try:
+    from scripts.table_read_review_gate import evaluate as evaluate_table_read
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from table_read_review_gate import evaluate as evaluate_table_read
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
@@ -54,6 +58,11 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
             originality_report,originality_failures=evaluate_originality(root)
             if originality_failures or originality_report.get("state")!="VERIFIED":
                 failures.extend(f"{filename}: {reason}" for reason in originality_failures or ["independent exact-expression review is not verified"])
+                passed=False
+        if filename=="table-read.json":
+            table_report,table_failures=evaluate_table_read(root)
+            if table_failures or table_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in table_failures or ["consented recorded human-listened table read is not verified"])
                 passed=False
         if filename=="platform-policy-review.json":
             policy_report,policy_failures=evaluate_platform_policy(root)

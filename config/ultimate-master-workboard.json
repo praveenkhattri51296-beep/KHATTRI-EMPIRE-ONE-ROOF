@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 29/29 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 31/31 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -176,8 +176,10 @@
       "name": "Rights and Security",
       "score_name": "final clearance",
       "score": null,
-      "next": "Bind every final asset hash to exact license/consent evidence; category booleans alone cannot clear rights",
-      "automatic": "Fail closed; no permission mutation"
+      "process_completion": 100,
+      "process_state": "SIX_CATEGORY_63_VISUAL_RIGHTS_INTAKE_ROUTED",
+      "next": "Bind every final asset hash to exact license/consent evidence; routing readiness is not clearance",
+      "automatic": "Six-hour exact-candidate routing, receipt and inventory drift checks; no permission mutation"
     },
     {
       "emoji": "🎬",

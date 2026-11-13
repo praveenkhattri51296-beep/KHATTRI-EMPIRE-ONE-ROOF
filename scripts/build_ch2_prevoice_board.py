@@ -25,6 +25,7 @@ lines=[
  {'order':15,'emoji':'🟢','name':'Pre-voice preparation','score':pre['score'],'state':'GREEN','scope':pre['scope'],'evidence':'toonbaazi/production/episodes/tb-s01e01/pre-voice-readiness.json'},
  {'order':16,'emoji':'🔎','name':'Independent originality intake process','score':None,'state':'PROCESS_READY_EVIDENCE_PENDING','scope':'exact Revision 4 independent-review intake contract only','evidence':'toonbaazi/production/originality-review-contract.json'},
  {'order':17,'emoji':'📜','name':'Official platform-policy intake process','score':None,'state':'PROCESS_READY_EVIDENCE_PENDING','scope':'dated official-source exact-candidate review intake only','evidence':'toonbaazi/production/platform-policy-review-contract.json'},
+ {'order':18,'emoji':'👂','name':'Recorded human table-read intake process','score':None,'state':'PROCESS_READY_EVIDENCE_PENDING','scope':'consent, exact recording hash, 47 listened cues and revision decision intake only','evidence':'toonbaazi/production/table-read-review-contract.json'},
 ]
 for row in lines:
  row['quality_evidence_score']=row.pop('score');row['process_completion_score']=100;row['process_state']='GREEN_100_COMPLETED_PROCESS'

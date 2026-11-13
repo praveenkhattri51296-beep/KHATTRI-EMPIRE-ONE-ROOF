@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 29,
+    "maximum_tasks_per_run": 31,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -209,6 +209,15 @@
     },
     {
       "order": 22,
+      "id": "table_read_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/table_read_review_gate.py"
+      ]
+    },
+    {
+      "order": 23,
       "id": "originality_review",
       "lane": "CH2",
       "command": [
@@ -217,7 +226,7 @@
       ]
     },
     {
-      "order": 23,
+      "order": 24,
       "id": "platform_policy_review",
       "lane": "CH2",
       "command": [
@@ -226,7 +235,7 @@
       ]
     },
     {
-      "order": 24,
+      "order": 25,
       "id": "rights_clearance",
       "lane": "CH2",
       "command": [
@@ -235,7 +244,16 @@
       ]
     },
     {
-      "order": 25,
+      "order": 26,
+      "id": "rights_intake_routing",
+      "lane": "rights",
+      "command": [
+        "python3",
+        "scripts/rights_intake_board_gate.py"
+      ]
+    },
+    {
+      "order": 27,
       "id": "evidence_readiness",
       "lane": "CH2",
       "command": [
@@ -244,7 +262,7 @@
       ]
     },
     {
-      "order": 26,
+      "order": 28,
       "id": "team_scorecard",
       "lane": "CH2",
       "command": [
@@ -253,7 +271,7 @@
       ]
     },
     {
-      "order": 27,
+      "order": 29,
       "id": "owner_status",
       "lane": "backend",
       "command": [
@@ -262,7 +280,7 @@
       ]
     },
     {
-      "order": 28,
+      "order": 30,
       "id": "owner_doctor",
       "lane": "backend",
       "command": [
@@ -271,7 +289,7 @@
       ]
     },
     {
-      "order": 29,
+      "order": 31,
       "id": "ultimate_status",
       "lane": "parent",
       "command": [

@@ -38,12 +38,16 @@ jobs:
         run: python scripts/agent_guard.py
       - name: EP01 production receipt gate
         run: python scripts/production_gate.py
+      - name: Consented recorded human-listened table-read gate
+        run: python scripts/table_read_review_gate.py
       - name: Independent originality review gate
         run: python scripts/originality_review_gate.py
       - name: Current official platform-policy review gate
         run: python scripts/platform_policy_review_gate.py
       - name: Exact-asset rights clearance gate
         run: python scripts/rights_clearance_gate.py
+      - name: Exact-candidate rights intake routing gate
+        run: python scripts/rights_intake_board_gate.py
       - name: EP01 evidence readiness gate
         run: python scripts/evidence_readiness.py
       - name: EP01 active selected-Version-B production revision build and preflight

@@ -15,7 +15,9 @@
       "official_sources_only": true
     },
     "table-read.json": {
-      "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"]
+      "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"],
+      "detail_contract": "toonbaazi/production/table-read-review-contract.json",
+      "packet_preparation_alone_sufficient": false
     },
     "animatic-qc.json": {
       "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"]

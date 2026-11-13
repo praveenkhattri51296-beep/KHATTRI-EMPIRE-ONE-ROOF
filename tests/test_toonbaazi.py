@@ -174,6 +174,10 @@ class ToonbaaziCanonTests(unittest.TestCase):
         self.assertIn("not maximum quantity",language["intent"])
         self.assertIn("broad intensity",language["owner_shorthand_interpretation"])
         self.assertIn("literal quota",language["owner_shorthand_interpretation"])
+        self.assertIn("Japanese",language["language_identity"]["foreign_language"])
+        self.assertTrue(language["original_slang_protocol"]["allowed"])
+        self.assertIn("not a claim of independent human judges",evaluation["scoring_panel"]["type"])
+        self.assertIn("changed candidate requires rescore",evaluation["scoring_panel"]["rules"])
 
     def test_anticipation_resolves_current_episode_and_never_guarantees_return(self):
         production=ROOT/"toonbaazi/production"

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "scope": "exact-candidate pre-voice preparation readiness only",
+  "candidate_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
+  "status": "READY_FOR_SCRATCH_VOICE_TEST_NOT_FINAL_DIALOGUE_PROOF",
+  "checks": [
+    {"id":"unique_active_script","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/active-selection.json"},
+    {"id":"exact_hash_bound","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json"},
+    {"id":"all_dialogue_extracted","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json"},
+    {"id":"scratch_timing_has_no_pressure_shot","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json"},
+    {"id":"character_registers_defined","points":10,"passed":true,"evidence":"toonbaazi/production/language-bible.json"},
+    {"id":"original_slang_protocol_defined","points":10,"passed":true,"evidence":"toonbaazi/production/language-bible.json"},
+    {"id":"foreign_language_motivation_rule_defined","points":10,"passed":true,"evidence":"toonbaazi/production/language-bible.json"},
+    {"id":"clean_selective_bleep_comparisons_ready","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/active-language-pass.json"},
+    {"id":"global_craft_without_copying_audited","points":10,"passed":true,"evidence":"toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md"},
+    {"id":"score_and_rights_boundaries_fail_closed","points":10,"passed":true,"evidence":"toonbaazi/production/evaluation-system.json"}
+  ],
+  "score": 100,
+  "maximum": 100,
+  "audio_state": "NOT_GENERATED_FOR_THIS_GATE",
+  "voice_selection_state": "NOT_OWNER_APPROVED",
+  "boundaries": {
+    "claims_script_100": false,
+    "claims_dialogue_performance_100": false,
+    "claims_voice_approved": false,
+    "claims_table_read_passed": false,
+    "claims_rights_cleared": false,
+    "claims_owner_approval": false,
+    "claims_release_ready": false,
+    "authorizes_external_publish": false
+  },
+  "next_gate": "scratch multi-voice table read, human listening and candidate-specific revision",
+  "truth": "100/100 means only that all currently possible preparation before a scratch voice test is present and hash-bound. Voice is required to discover timing, pronunciation and performance defects; this score cannot transfer to script quality, performance, final readiness or audience outcome."
+}

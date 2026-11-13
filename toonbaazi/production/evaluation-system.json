@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Layered Evaluation System",
   "purpose": "Score each creative layer separately so a high total cannot hide copying, Khattri disrespect, weak performance, rights risk or unfinished production.",
   "score_scale": {
@@ -228,5 +228,31 @@
     "Never rerun an unchanged check repeatedly to manufacture confidence.",
     "Re-score after any script, audio, visual, rights, policy or candidate-hash change.",
     "Show raw score, evidence cap, final reported score and pending evidence separately."
-  ]
+  ],
+  "scoring_panel": {
+    "type": "repository-defined internal role panel with external evidence gates; not a claim of independent human judges",
+    "roles": {
+      "layer_owner": "Produces the named-layer scorecard and cites exact candidate evidence.",
+      "evidence_verifier": "Checks hashes, receipts, arithmetic, caps and missing evidence fail-closed.",
+      "mandatory_dissent": [
+        "red_team",
+        "originality_guard",
+        "policy_rights",
+        "character_director",
+        "final_editor"
+      ],
+      "owner": "Final creative and release authority; owner preference cannot manufacture missing evidence."
+    },
+    "rules": [
+      "exact candidate hash required",
+      "scope and date required",
+      "author confidence is not evidence",
+      "hard-gate failure blocks promotion",
+      "internal/model review cannot impersonate independent human or audience evidence",
+      "changed candidate requires rescore",
+      "dissent stays visible",
+      "100 requires every defined gate for that exact layer"
+    ],
+    "current_limit": "Current EP01 page scores are internal/model-assisted and capped. Performance, visual, rights, audience and final-readiness scores remain unavailable until their receipts exist."
+  }
 }

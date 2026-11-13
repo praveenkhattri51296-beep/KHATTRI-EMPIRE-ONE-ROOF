@@ -140,7 +140,8 @@
       "process_state": "PORTABLE_V10_SECURE_REPLACEMENT_READY",
       "next": "Owner runs one-time portable V10 read-only verification and reviews the privacy-minimal receipt; V9 remains superseded",
       "automatic": "V10 package hash, exact scope, receipt freshness, token-revocation and privacy drift checks",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PENDING EVIDENCE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "⚙️",
@@ -151,7 +152,8 @@
       "process_state": "NODE24_ACTION_PIN_MIGRATION_COMPLETE",
       "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
       "automatic": "Six-hour GitHub audit plus exact Node 24 action-pin drift checks",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ VERIFIED NAMED SCOPE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
     },
     {
       "emoji": "💾",
@@ -162,7 +164,8 @@
       "process_state": "COMMITTED_BACKUP_DELTA_ACCOUNTING_READY",
       "next": "Owner-gated backup refresh is attention-required; protected Drive remains locked and full DR unproven",
       "automatic": "Hash/package checks plus privacy-minimal commit/path-count delta digest",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ VERIFIED NAMED SCOPE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
     },
     {
       "emoji": "🧹",
@@ -173,7 +176,8 @@
       "process_state": "BYTECODE_PREVENTION_AND_RESIDUE_GATE_ACTIVE",
       "next": "Prevent exact reproducible caches; protect databases, backups, reports, evidence and ambiguous files",
       "automatic": "Six-hour residue gate plus PYTHONDONTWRITEBYTECODE for scheduled Python tasks",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ VERIFIED NAMED SCOPE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
     },
     {
       "emoji": "🛡️",
@@ -184,7 +188,8 @@
       "process_state": "SIX_CATEGORY_63_VISUAL_RIGHTS_INTAKE_ROUTED",
       "next": "Bind every final asset hash to exact license/consent evidence; routing readiness is not clearance",
       "automatic": "Six-hour exact-candidate routing, receipt and inventory drift checks; no permission mutation",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PENDING EVIDENCE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "💻",
@@ -195,7 +200,8 @@
       "process_state": "CONTRACT_READY_NO_DEVICE_AGENT_NO_REMOTE_ACCESS",
       "next": "After CH1 evidence, design and independently review an outbound, short-lived, owner-approved read-only device session; V4 and unattended access remain forbidden",
       "automatic": "Contract drift checks only; no laptop connection, passphrase collection, installation, persistence, shell, move or delete capability",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PENDING EVIDENCE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "🎬",
@@ -204,7 +210,8 @@
       "score": 36,
       "next": "Pending external and owner-only evidence: originality, voices, table read, animatic, rights, render/QC",
       "automatic": "Package drift and gate checks only",
-      "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PENDING EVIDENCE"
+      "discipline_label": "ULTIMATE EXTREME GOD-TIER ⏳ PROCESS PENDING",
+      "evidence_label": "⏳ EVIDENCE PENDING"
     }
   ],
   "scheduled": [

@@ -30,6 +30,13 @@ def main():
     for row in pre:
         if row.get("process_completion") != 100:
             failures.append("pre-CH2 process is not 100: " + str(row.get("name")))
+        if row.get("discipline_label") != "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED":
+            failures.append("verified process lacks exact project-name tick: " + str(row.get("name")))
+        expected_evidence = "✅ EVIDENCE VERIFIED IN NAMED SCOPE" if row.get("score") == 100 else "⏳ EVIDENCE PENDING"
+        if row.get("evidence_label") != expected_evidence:
+            failures.append("process/evidence label conflation: " + str(row.get("name")))
+    if lines and (lines[-1].get("discipline_label") != "ULTIMATE EXTREME GOD-TIER ⏳ PROCESS PENDING" or lines[-1].get("evidence_label") != "⏳ EVIDENCE PENDING"):
+        failures.append("CH2 pending labels drift")
     by_name = {row.get("name"): row for row in pre}
     if by_name.get("CH1 Owner Control", {}).get("score") != 47:
         failures.append("CH1 readiness was inflated")

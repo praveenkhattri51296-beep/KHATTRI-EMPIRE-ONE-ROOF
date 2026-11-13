@@ -153,7 +153,10 @@
     "ep01_voice_casting_lock": "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json",
     "voice_engine_research": "toonbaazi/production/voice-engine-research.json",
     "voice_production_system": "toonbaazi/production/voice-production-system.json",
-    "voice_system_verify": "python scripts/voice_system_gate.py"
+    "voice_system_verify": "python scripts/voice_system_gate.py",
+    "voice_lab_dashboard": "dashboard/voice-lab.html",
+    "team_work_dashboard": "dashboard/team-work.html",
+    "score_proof_dashboard": "dashboard/score-proof.html"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

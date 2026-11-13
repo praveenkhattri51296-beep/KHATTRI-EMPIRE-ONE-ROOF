@@ -75,9 +75,10 @@ for name in ("Khattri", "Rocky", "Golu"):
     }
 
 packet = {
-    "version": 1,
+    "version": 2,
     "episode": "tb-s01e01",
-    "candidate": "Selected Version B — Production Revision 2",
+    "candidate": "Selected Version B — Production Revision 4",
+    "production_revision": 4,
     "candidate_sha256": script_hash,
     "source_script": str(SCRIPT.relative_to(ROOT)),
     "status": "packet_ready_recording_and_consent_not_started",

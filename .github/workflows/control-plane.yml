@@ -41,6 +41,7 @@ jobs:
           python scripts/build_ep01_active_package.py
           python scripts/ep01_active_preflight.py
           python scripts/pre_voice_readiness.py
+          python scripts/voice_system_gate.py
           python scripts/build_active_animatic_review.py
           python scripts/build_active_table_read.py
           python scripts/build_animatic_retention_packet.py

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import re
+import shlex
 import subprocess
 import unittest
 from pathlib import Path
@@ -17,15 +18,17 @@ class ProjectValidationTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/control-plane.yml').read_text()
         expected = []
         for line in workflow.splitlines():
-            match = re.match(r'^\s*(?:run:\s*)?python\s+(scripts/[^\s]+\.py|main\.py)(?:\s+(--verify|run))?', line)
+            match = re.match(r'^\s*(?:run:\s*)?python\s+(.+)$', line)
             if match:
-                args = [match.group(1)]
-                if match.group(2):
-                    args.append(match.group(2))
-                if args[0] == 'scripts/status_proof_manifest.py':
-                    args.append('--verify')  # locally verify instead of writing CI artifact
+                args = shlex.split(match.group(1))
+                if args[:2] == ['-m', 'unittest']:
+                    self.assertEqual(args[2:], ['discover', '-s', 'tests', '-v', '>', '$test_log', '2>&1'])
+                    args = args[:6]  # CI captures the log; the local runner hashes output.
+                elif args[0] == 'scripts/status_proof_manifest.py':
+                    self.assertEqual(args[1:], ['--output', '${RUNNER_TEMP}/status-proof-manifest.json'])
+                    args = [args[0], '--verify']  # do not write a CI artifact locally
                 expected.append(args)
-        actual = [args for _, args in validate_project.STEPS if args[:2] != ['-m', 'unittest']]
+        actual = [args for _, args in validate_project.STEPS]
         self.assertEqual(actual, expected)
         self.assertEqual(len({name for name, _ in validate_project.STEPS}), len(validate_project.STEPS))
 

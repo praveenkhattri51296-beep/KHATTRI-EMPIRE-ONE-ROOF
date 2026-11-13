@@ -12,6 +12,7 @@
     "exact_action_sha_pins_required": true,
     "required_direct_steps": [
       "Control-plane coverage meta-gate",
+      "Strict progression and scoped evidence view",
       "Bounded sequential safe improvement queue",
       "Status proof",
       "Unattended read-only safety gate",

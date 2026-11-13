@@ -26,7 +26,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 
 ## Fail-closed truth
 
-- `scripts/strict_line_progression_gate.py` checks the exact existing seven-line parent sequence independently of both the contract and saved workboard; matching drift in both is still blocked. Its CH1 parent line is not a definition of the owner's five CH1 sub-lines. Keep CH1 active until those sub-line requirements and progression evidence are explicitly mapped; do not infer a later line from the parent sequence.
+- `scripts/strict_line_progression_gate.py` checks the exact existing seven-line parent sequence independently of both the contract and saved workboard; matching drift in both is still blocked. Its CH1 parent line is not a definition of the owner's five CH1 sub-lines. Keep CH1 active until those sub-line requirements and progression evidence are explicitly mapped; do not infer a later line from the parent sequence. The same gate emits a machine-readable, privacy-minimal receipt-requirement evidence view with contract hash, validator/tests, current Git HEAD, tracked-worktree state and evaluation time. Its `VERIFIED` is scoped to the local read-only receipt gate, not the whole line; CI result is explicitly not observed by that invocation. CI has no private evidence and can only report pending. This view does not change progression or authenticate the owner's assertions.
 
 - Never claim overall 100/100 without all required current evidence. A reconstructed CH1 receipt and owner-attested independent pin do not authorize customization or publishing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.

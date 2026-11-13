@@ -24,6 +24,18 @@ class StrictLineProgressionGateTests(unittest.TestCase):
         self.assertIn(report["ch1_receipt_state"], ("PENDING_OWNER_RECEIPT", "PENDING_INDEPENDENT_CHANNEL_ID_PIN", "VERIFIED_READ_ONLY_OWNER_CONTROL"))
         self.assertFalse(report["line_2_active"])
         self.assertTrue(report["laptop_before_ch2"])
+        evidence = report["derived_evidence"][0]
+        expected = "VERIFIED" if report["ch1_receipt_state"] == "VERIFIED_READ_ONLY_OWNER_CONTROL" else "PENDING_EXTERNAL_EVIDENCE"
+        self.assertEqual(evidence["state"], expected)
+        self.assertEqual(evidence["requirement_id"], "CH1-L1-READ-ONLY-RECEIPT")
+        self.assertEqual(evidence["ci_result"], "NOT_OBSERVED_BY_THIS_GATE")
+        self.assertRegex(evidence["progression_contract_sha256"], r"^[a-f0-9]{64}$")
+        self.assertRegex(evidence["receipt_contract_sha256"], r"^[a-f0-9]{64}$")
+        self.assertRegex(evidence["source_commit"], r"^[a-f0-9]{40}$")
+        self.assertTrue(evidence["evaluated_at_utc"])
+        self.assertIn("not the complete CH1 Line 1 lock", evidence["scope"])
+        self.assertEqual(report["ch1_subline_mapping"]["state"], "BLOCKED")
+        self.assertNotRegex(result.stdout, r"UC[A-Za-z0-9_-]{22}")
 
     def test_sequence_drift_reports_blocker_without_crashing(self):
         board = json.loads((ROOT / "config/ultimate-master-workboard.json").read_text(encoding="utf-8"))
@@ -42,6 +54,26 @@ class StrictLineProgressionGateTests(unittest.TestCase):
                 self.assertIn("parent line sequence drift", report["failures"])
                 self.assertIn("laptop line is missing, duplicated, or not before CH2", report["failures"])
                 self.assertFalse(report["line_2_active"])
+
+    def test_evidence_view_handles_pending_and_invalid_receipt_without_claiming_verification(self):
+        actual_run = subprocess.run
+        for receipt_output, exit_code, expected in [
+            ('{"state":"PENDING_OWNER_RECEIPT","present":false}', 0, 'PENDING_EXTERNAL_EVIDENCE'),
+            ('{"state":"VERIFIED_READ_ONLY_OWNER_CONTROL","state":"PENDING_OWNER_RECEIPT","present":true}', 0, 'BLOCKED'),
+            ('{"state":"BLOCKED","present":true}', 1, 'BLOCKED'),
+        ]:
+            with self.subTest(expected=expected):
+                def run(args, **kwargs):
+                    if any(str(arg).endswith('ch1_owner_receipt_gate.py') for arg in args):
+                        return subprocess.CompletedProcess(args, exit_code, stdout=receipt_output, stderr='')
+                    return actual_run(args, **kwargs)
+                output = io.StringIO()
+                with patch.object(strict_line_progression_gate.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(output):
+                    result = strict_line_progression_gate.main()
+                report = json.loads(output.getvalue())
+                self.assertEqual(report['derived_evidence'][0]['state'], expected)
+                self.assertEqual(result, 0 if expected == 'PENDING_EXTERNAL_EVIDENCE' else 1)
+                self.assertFalse(report['line_2_active'])
 
     def test_matching_contract_and_board_sequence_drift_still_blocks(self):
         contract = json.loads(CONTRACT.read_text())

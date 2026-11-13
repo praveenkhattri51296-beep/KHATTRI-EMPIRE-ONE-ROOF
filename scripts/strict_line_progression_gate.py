@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Lock active execution to CH1, preserve downstream work, laptop ordering and CH2 voice state."""
+import hashlib
 import json
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +88,33 @@ def main():
     if set(boundaries) != REQUIRED_BOUNDARIES or any(value is not False for value in boundaries.values()):
         failures.append("strict progression boundary drift")
 
+    # This is a derived, narrow evidence view, not a progression mutation or CI attestation.
+    try:
+        commit_result = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True)
+        source_commit = commit_result.stdout.strip()
+        dirty_result = subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=ROOT, capture_output=True)
+        worktree = "CLEAN_TRACKED" if dirty_result.returncode == 0 else "DIRTY_TRACKED" if dirty_result.returncode == 1 else "UNKNOWN"
+        contract_hash = hashlib.sha256(CONTRACT.read_bytes()).hexdigest()
+        receipt_contract_hash = hashlib.sha256((ROOT / "config/ch1-control-contract.json").read_bytes()).hexdigest()
+    except (OSError, subprocess.CalledProcessError):
+        source_commit, worktree, contract_hash, receipt_contract_hash = None, "UNKNOWN", None, None
+    receipt_state = receipt.get("state")
+    evidence_state = ("BLOCKED" if failures else "VERIFIED" if receipt_state == "VERIFIED_READ_ONLY_OWNER_CONTROL" else "PENDING_EXTERNAL_EVIDENCE")
+    evidence_view = {
+        "requirement_id": "CH1-L1-READ-ONLY-RECEIPT",
+        "state": evidence_state,
+        "evidence_source": "private owner receipt and separately owner-attested private pin (not included in report)",
+        "progression_contract_sha256": contract_hash,
+        "receipt_contract_sha256": receipt_contract_hash,
+        "validator": "scripts/ch1_owner_receipt_gate.py; scripts/strict_line_progression_gate.py",
+        "regression_tests": ["tests/test_ch1_owner_receipt_gate.py", "tests/test_strict_line_progression_gate.py"],
+        "source_commit": source_commit,
+        "tracked_worktree": worktree,
+        "ci_result": "NOT_OBSERVED_BY_THIS_GATE",
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "scope": "Local receipt contract and read-only owner assertions only; not the complete CH1 Line 1 lock.",
+        "limitations": "Owner attestation and original timestamp provenance are not independently authenticated; CI and private evidence are separate. No publishing or channel write authority.",
+    }
     report = {
         "ok": not failures,
         "project": "ULTIMATE EXTREME GOD-TIER",
@@ -97,6 +126,8 @@ def main():
         "golu_identity": golu_registry.get("identity_voice_id"),
         "golu_exact_take_locked": golu_registry.get("exact_take_id") is not None,
         "instagram": instagram.get("state"),
+        "derived_evidence": [evidence_view],
+        "ch1_subline_mapping": {"state": "BLOCKED", "reason": "The five CH1 sub-line requirements are not defined by the existing seven-line parent contract; do not infer or advance them."},
         "failures": failures,
         "truth": contract.get("truth")
     }

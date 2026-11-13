@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 24,
+    "maximum_tasks_per_run": 25,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -182,6 +182,15 @@
     },
     {
       "order": 19,
+      "id": "originality_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/originality_review_gate.py"
+      ]
+    },
+    {
+      "order": 20,
       "id": "rights_clearance",
       "lane": "CH2",
       "command": [
@@ -190,7 +199,7 @@
       ]
     },
     {
-      "order": 20,
+      "order": 21,
       "id": "evidence_readiness",
       "lane": "CH2",
       "command": [
@@ -199,7 +208,7 @@
       ]
     },
     {
-      "order": 21,
+      "order": 22,
       "id": "team_scorecard",
       "lane": "CH2",
       "command": [
@@ -208,7 +217,7 @@
       ]
     },
     {
-      "order": 22,
+      "order": 23,
       "id": "owner_status",
       "lane": "backend",
       "command": [
@@ -217,7 +226,7 @@
       ]
     },
     {
-      "order": 23,
+      "order": 24,
       "id": "owner_doctor",
       "lane": "backend",
       "command": [
@@ -226,7 +235,7 @@
       ]
     },
     {
-      "order": 24,
+      "order": 25,
       "id": "ultimate_status",
       "lane": "parent",
       "command": [

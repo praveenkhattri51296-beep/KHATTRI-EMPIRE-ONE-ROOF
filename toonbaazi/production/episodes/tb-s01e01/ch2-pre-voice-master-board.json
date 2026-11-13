@@ -169,10 +169,21 @@
       "quality_evidence_score": 100,
       "process_completion_score": 100,
       "process_state": "GREEN_100_COMPLETED_PROCESS"
+    },
+    {
+      "order": 16,
+      "emoji": "🔎",
+      "name": "Independent originality intake process",
+      "state": "PROCESS_READY_EVIDENCE_PENDING",
+      "scope": "exact Revision 4 independent-review intake contract only",
+      "evidence": "toonbaazi/production/originality-review-contract.json",
+      "quality_evidence_score": null,
+      "process_completion_score": 100,
+      "process_state": "GREEN_100_COMPLETED_PROCESS"
     }
   ],
-  "green_100_process_lines": 15,
-  "honest_non_100_quality_lines": 6,
+  "green_100_process_lines": 16,
+  "honest_non_100_quality_lines": 7,
   "voice_entry": {
     "state": "STARTED_OWNER_GATED",
     "preservation_state": "READY_TO_PRESERVE_OWNER_AUDITIONS_NO_AUDIO_RECORDED",

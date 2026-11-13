@@ -26,10 +26,12 @@ class ProductionGateTests(unittest.TestCase):
             contract_path.parent.mkdir(parents=True);contract_path.write_text(json.dumps(contract),encoding="utf-8")
             evidence=root/contract["evidence_directory"];evidence.mkdir(parents=True)
             rights_contract=root/"toonbaazi/production/rights-clearance-contract.json";rights_contract.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/"toonbaazi/production/rights-clearance-contract.json",rights_contract)
+            originality_contract=root/"toonbaazi/production/originality-review-contract.json";shutil.copy2(ROOT/"toonbaazi/production/originality-review-contract.json",originality_contract)
             selection=root/"toonbaazi/production/episodes/tb-s01e01/active-selection.json";selection.parent.mkdir(parents=True);shutil.copy2(ROOT/"toonbaazi/production/episodes/tb-s01e01/active-selection.json",selection)
             for filename,spec in contract["receipts"].items():
                 receipt={"schema":1,"episode":"tb-s01e01",**{key:True for key in spec["required_true"]}}
                 (evidence/filename).write_text(json.dumps(receipt),encoding="utf-8")
+            originality=json.loads((evidence/"originality-review.json").read_text());originality.update({"candidate_sha256":json.loads(selection.read_text())["active_script_sha256"],"reviewer":{"human_independent":True,"is_owner":False,"is_author":False,"conflict_disclosed":True,"reviewer_role":"independent_originality_reviewer","evidence_reference":"owner-vault-review-ref"},"methods":{key:"PASS" for key in json.loads(originality_contract.read_text())["required_methods"]},"findings":[],"conclusion":"PASS"});(evidence/"originality-review.json").write_text(json.dumps(originality),encoding="utf-8")
             categories=["script","visuals","voices","music","sfx","thumbnail"];assets=[];items=[]
             for category in categories:
                 asset_id=category+"-01";asset_hash=hashlib.sha256(asset_id.encode()).hexdigest();assets.append({"asset_id":asset_id,"category":category,"sha256":asset_hash})

@@ -12,6 +12,10 @@ try:
     from scripts.rights_clearance_gate import evaluate as evaluate_rights
 except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
     from rights_clearance_gate import evaluate as evaluate_rights
+try:
+    from scripts.originality_review_gate import evaluate as evaluate_originality
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from originality_review_gate import evaluate as evaluate_originality
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
@@ -42,6 +46,11 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
         if missing:failures.append(f"{filename}: required evidence not true: {','.join(missing)}")
         if forbidden:failures.append(f"{filename}: forbidden private fields present")
         passed=not missing and not forbidden and raw.get("schema") == 1 and raw.get("episode") == contract.get("episode")
+        if filename=="originality-review.json":
+            originality_report,originality_failures=evaluate_originality(root)
+            if originality_failures or originality_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in originality_failures or ["independent exact-expression review is not verified"])
+                passed=False
         if filename=="rights-clearance.json":
             rights_report,rights_failures=evaluate_rights(root)
             if rights_failures or rights_report.get("state")!="VERIFIED":

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "receipt_path": "toonbaazi/output/tb-s01e01/evidence/originality-review.json",
+  "required_boolean_fields": [
+    "independent_reviewer",
+    "script_reviewed",
+    "reference_distance_passed",
+    "dialogue_search_completed"
+  ],
+  "required_methods": [
+    "exact_expression_phrase_search",
+    "character_likeness_review",
+    "dialogue_cadence_review",
+    "joke_mechanics_review",
+    "plot_mechanics_review",
+    "visual_identity_on_page_review",
+    "music_score_identity_on_page_review"
+  ],
+  "allowed_method_states": ["PASS", "REVISE", "BLOCK"],
+  "allowed_finding_severity": ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+  "allowed_finding_state": ["OPEN", "RESOLVED", "ACCEPTED_WITH_REASON"],
+  "privacy_forbidden_fields": [
+    "reviewer_legal_name",
+    "reviewer_address",
+    "reviewer_phone",
+    "reviewer_email",
+    "token",
+    "credentials",
+    "passphrase",
+    "private_conversation"
+  ],
+  "pass_rule": "Exact Revision 4 candidate, independent human reviewer, all methods PASS, conclusion PASS, and zero unresolved HIGH or CRITICAL findings.",
+  "boundaries": {
+    "arena_self_review_counts_as_independent": false,
+    "owner_or_author_counts_as_independent": false,
+    "missing_search_counts_as_pass": false,
+    "abstract_reference_use_counts_as_copying": false,
+    "pass_authorizes_publish": false,
+    "pass_proves_audience_outcome": false
+  }
+}

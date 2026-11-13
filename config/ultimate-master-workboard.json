@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 28/28 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 29/29 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -166,8 +166,10 @@
       "name": "Storage Hygiene",
       "score_name": "tracked-package hygiene",
       "score": 100,
-      "next": "Remove only reproducible caches; protect databases, backups and evidence",
-      "automatic": "Unknown-package scan"
+      "process_completion": 100,
+      "process_state": "BYTECODE_PREVENTION_AND_RESIDUE_GATE_ACTIVE",
+      "next": "Prevent exact reproducible caches; protect databases, backups, reports, evidence and ambiguous files",
+      "automatic": "Six-hour residue gate plus PYTHONDONTWRITEBYTECODE for scheduled Python tasks"
     },
     {
       "emoji": "🛡️",

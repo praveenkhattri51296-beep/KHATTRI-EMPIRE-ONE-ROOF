@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the bounded allowlisted safe improvement queue sequentially."""
 from __future__ import annotations
-import argparse,hashlib,json,subprocess,sys,time
+import argparse,hashlib,json,os,subprocess,sys,time
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];CONFIG=ROOT/'config/safe-improvement-queue.json';REPORT=ROOT/'reports/safe-improvement-queue.json'
@@ -27,7 +27,7 @@ def main():
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'total run budget reached'});continue
   t=time.monotonic()
   try:
-   r=subprocess.run(task['command'],cwd=ROOT,text=True,capture_output=True,timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
+   r=subprocess.run(task['command'],cwd=ROOT,text=True,capture_output=True,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
    output=(r.stdout+'\n'+r.stderr).strip();state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':output[-1200:]})
   except subprocess.TimeoutExpired as e:

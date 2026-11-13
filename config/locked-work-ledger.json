@@ -79,9 +79,16 @@
     {
       "emoji": "🌱🔒✅",
       "id": "season2_treatment_preparation",
-      "label": "Six-episode Season 2 treatment runway prepared with separate title handoff; non-canon, unscored and scripts not claimed",
-      "state": "PREPARATION_SCOPE_LOCKED",
+      "label": "Deferred Season 2 treatment evidence preserved but non-active; Season 1 owner priority controls current work",
+      "state": "DEFERRED_NON_ACTIVE_PREPARATION_SCOPE_LOCKED",
       "receipt": "python scripts/season2_treatment_lock.py"
+    },
+    {
+      "emoji": "1️⃣🔒✅",
+      "id": "season1_upgrade_governance",
+      "label": "Season 1 EP01-first upgrade, title-bot, CTR-truth and character-growth governance complete",
+      "state": "GOVERNANCE_SCOPE_100_LOCKED",
+      "receipt": "python scripts/season1_upgrade_lock.py"
     },
     {
       "emoji": "📱🔒✅",

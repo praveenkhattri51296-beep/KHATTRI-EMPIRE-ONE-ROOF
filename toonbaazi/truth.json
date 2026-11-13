@@ -141,7 +141,9 @@
     "future_full_season_scripts_allowed_now": false,
     "season2_treatment_lab": "toonbaazi/development/season-2-treatment-lab.json",
     "season2_treatment_verify": "python scripts/season2_treatment_lock.py",
-    "season2_state": "NON_CANON_TREATMENTS_ONLY"
+    "season2_state": "DEFERRED_NOT_ACTIVE_OWNER_SEASON1_PRIORITY",
+    "season1_upgrade_contract": "toonbaazi/production/season1-upgrade-contract.json",
+    "season1_upgrade_verify": "python scripts/season1_upgrade_lock.py"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

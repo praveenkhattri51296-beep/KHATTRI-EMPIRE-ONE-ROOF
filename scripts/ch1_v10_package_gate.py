@@ -21,13 +21,27 @@ def main():
         fail.append("V10 package hash drift")
     with zipfile.ZipFile(ZIP) as archive:
         names = archive.namelist()
-        payload = "\n".join(archive.read(name).decode(errors="ignore") for name in names)
+        content = {name: archive.read(name) for name in names}
+        payload = "\n".join(value.decode(errors="ignore") for value in content.values())
+    manifest_names = [name for name in names if name.endswith("/PACKAGE-CONTENTS-SHA256.json")]
     if (
-        len(names) != 5
+        len(names) != 6
+        or len(manifest_names) != 1
         or not any(name.endswith("/APPROVE-READONLY.cmd") for name in names)
         or any(name.lower().endswith((".ps1", ".pfx", ".pem", ".key")) for name in names)
     ):
         fail.append("V10 package content drift")
+    else:
+        manifest_name = manifest_names[0]
+        prefix = manifest_name.rsplit("/", 1)[0] + "/"
+        manifest = json.loads(content[manifest_name])
+        observed = {
+            name.removeprefix(prefix): hashlib.sha256(value).hexdigest()
+            for name, value in content.items()
+            if name != manifest_name
+        }
+        if manifest.get("schema") != 1 or manifest.get("algorithm") != "sha256" or manifest.get("files") != observed:
+            fail.append("V10 extracted-content manifest drift")
     required_patterns = (
         r"https://www\.googleapis\.com/auth/youtube\.readonly",
         r'["\']code_challenge_method["\']:\s*["\']S256["\']',
@@ -38,6 +52,8 @@ def main():
         r"archive_existing_receipt\(output\)",
         r"json\.loads\(output\.read_text",
         r"Extract the entire ZIP",
+        r"PACKAGE-CONTENTS-SHA256\.json",
+        r"secrets\.compare_digest\(actual, expected\)",
         r'Cache-Control["\'],\s*["\']no-store',
         r"Content-Security-Policy",
         r"messagebox\.showerror",

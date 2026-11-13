@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -21,8 +22,19 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         with zipfile.ZipFile(ZIP) as archive:
             names = archive.namelist()
             self.assertFalse(any(name.lower().endswith((".ps1", ".pfx", ".pem", ".key")) for name in names))
-            self.assertEqual(len(names), 5)
+            self.assertEqual(len(names), 6)
             payload = "\n".join(archive.read(name).decode(errors="ignore") for name in names)
+            manifest_name = next(name for name in names if name.endswith("/PACKAGE-CONTENTS-SHA256.json"))
+            manifest = json.loads(archive.read(manifest_name))
+            prefix = manifest_name.rsplit("/", 1)[0] + "/"
+            self.assertEqual(
+                manifest["files"],
+                {
+                    name.removeprefix(prefix): hashlib.sha256(archive.read(name)).hexdigest()
+                    for name in names
+                    if name != manifest_name
+                },
+            )
         self.assertNotRegex(payload, re.compile(r"client_secret\s*[=:]\s*[\"'][^\"']+", re.I))
         self.assertNotIn("ExecutionPolicy Bypass", payload)
 
@@ -44,6 +56,30 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn("INSTALLATION_REQUIRED=NO", result.stdout)
         self.assertIn("OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.readonly", result.stdout)
         self.assertIn("TOKEN_PERSISTENCE=NO", result.stdout)
+
+    def test_preflight_fails_closed_when_extracted_content_is_modified(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp = Path(temp)
+            for name in (
+                "APPROVE-READONLY.cmd",
+                "README.md",
+                "RUN-READONLY.cmd",
+                "START-HERE.cmd",
+                "verifier.py",
+                "PACKAGE-CONTENTS-SHA256.json",
+            ):
+                shutil.copy2(APP / name, temp / name)
+            (temp / "README.md").write_text("modified\n")
+            result = subprocess.run(
+                ["python3", str(temp / "verifier.py"), "--preflight"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+                env={"PYTHONDONTWRITEBYTECODE": "1"},
+            )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("BLOCKED=ValueError: package integrity check failed: README.md", result.stdout)
+        self.assertNotIn("POWERSHELL_USED=NO", result.stdout)
 
     def test_verifier_has_pkce_state_exact_handle_readback_and_revocation(self):
         source = (APP / "verifier.py").read_text()

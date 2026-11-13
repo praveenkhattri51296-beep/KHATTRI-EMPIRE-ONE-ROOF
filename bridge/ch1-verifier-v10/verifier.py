@@ -24,6 +24,35 @@ REVOKE = "https://oauth2.googleapis.com/revoke"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 CALLBACK_SECONDS = 180
 MAX_CONFIG_BYTES = 256 * 1024
+MANIFEST_NAME = "PACKAGE-CONTENTS-SHA256.json"
+PACKAGE_FILES = {
+    "APPROVE-READONLY.cmd",
+    "README.md",
+    "RUN-READONLY.cmd",
+    "START-HERE.cmd",
+    "verifier.py",
+}
+
+
+def verify_package_integrity() -> None:
+    root = Path(__file__).resolve().parent
+    manifest_path = root / MANIFEST_NAME
+    if not manifest_path.is_file():
+        raise ValueError("package integrity manifest missing; extract the complete ZIP")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = manifest.get("files")
+    if manifest.get("schema") != 1 or manifest.get("algorithm") != "sha256":
+        raise ValueError("package integrity manifest format invalid")
+    if not isinstance(files, dict) or set(files) != PACKAGE_FILES:
+        raise ValueError("package integrity manifest file set invalid")
+    for name in sorted(PACKAGE_FILES):
+        candidate = root / name
+        if not candidate.is_file():
+            raise ValueError("package file missing: " + name)
+        actual = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        expected = files.get(name)
+        if not isinstance(expected, str) or not secrets.compare_digest(actual, expected):
+            raise ValueError("package integrity check failed: " + name)
 
 
 def post(url: str, data: dict) -> dict:
@@ -274,6 +303,14 @@ def main() -> int:
     parser.add_argument("--client-config", type=Path)
     parser.add_argument("--output", type=Path, default=Path("ch1-owner-control-receipt.json"))
     args = parser.parse_args()
+    try:
+        verify_package_integrity()
+    except Exception as exc:
+        message = type(exc).__name__ + ": " + str(exc)
+        print("BLOCKED=" + message)
+        if args.guided:
+            show_guided_error(message)
+        return 1
     if args.preflight:
         print(
             "POWERSHELL_USED=NO\n"

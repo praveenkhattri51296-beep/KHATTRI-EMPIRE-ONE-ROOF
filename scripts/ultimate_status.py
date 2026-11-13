@@ -91,6 +91,7 @@ def main() -> int:
     integrity_score = round(100 * sum(checks.values()) / len(checks))
 
     ch1_ready = ch1_gate.get("activation_ready") is True
+    ch1_readonly = ch1_gate.get("readonly_control_ready") is True
     toonbaazi_ready = status.get("toonbaazi", {}).get("release_ready") is True and production_gate.get("release_ready") is True
     restore_ready = doctor.get("restore_receipt", {}).get("state") == "VERIFIED"
 
@@ -138,14 +139,16 @@ def main() -> int:
     mission_score=sum(group["earned"] for group in mission_breakdown.values())
     mission_checks = {
         "repository_and_backend": integrity_score == 100,
-        "ch1_verified_owner_control": ch1_ready,
+        "ch1_verified_owner_control": ch1_readonly,
         "toonbaazi_release_ready": toonbaazi_ready,
         "real_restore_proven": restore_ready,
     }
 
     blockers = []
+    if not ch1_readonly:
+        blockers.append("CH1 read-only owner control is not verified in this checkout; V9/Guardian remain blocked by Windows policy")
     if not ch1_ready:
-        blockers.append("CH1 exact owner control is not verified; V9/Guardian remain blocked by Windows policy and OAuth was not started")
+        blockers.append("CH1 customization activation is not authorized or proven; read-only evidence grants no write access")
     if not toonbaazi_ready:
         blockers.append("Toonbaazi needs final render, rights, lip-sync/QC and owner approval")
     if not restore_ready:
@@ -169,7 +172,8 @@ def main() -> int:
         "mission_checks": mission_checks,
         "ch1": {
             "name": "Unfortunately Human",
-            "owner_control_verified": ch1_ready,
+            "owner_control_verified": ch1_readonly,
+            "activation_ready": ch1_ready,
             "branding_retained": not hygiene.get("evidence", {}).get("unfortunately_human_non_branding_files"),
             "control_gate":ch1_gate.get("overall"),
             "control_checks":ch1_gate.get("checks",{}),
@@ -318,7 +322,7 @@ def main() -> int:
         f"🏆 {config['name']}",
         f"🛡️ System integrity: {integrity_score}/100",
         f"🎯 Mission completion: {mission_score}/100",
-        f"🎭 CH1 owner control verified: {'YES' if ch1_ready else 'NO'}",
+        f"🎭 CH1 owner control verified: {'YES' if ch1_readonly else 'NO'}",
         f"🎬 Toonbaazi release ready: {'YES' if toonbaazi_ready else 'NO'}",
         f"⚙️ Backend sudhar: audits active; legacy paths {len(report['backend']['legacy_paths_present'])}; unknown packages {len(report['backend']['unknown_packages'])}",
     ]

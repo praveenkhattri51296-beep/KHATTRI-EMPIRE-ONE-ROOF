@@ -19,6 +19,10 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['verified_scopes'].append('https://www.googleapis.com/auth/youtube');r['observed_at']=(NOW-timedelta(days=91)).isoformat();path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
   self.assertTrue(any('only youtube.readonly' in item for item in fail));self.assertTrue(any('stale' in item for item in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_non_object_json_blocks_cleanly(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,_=self.fixture(temp);path.write_text('[]');report,fail=evaluate(root,NOW)
+  self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
  def test_nested_private_field_and_channel_id_drift_block(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['channel_id']='not-a-channel';r['credentials']={'access_token':'secret'};path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)

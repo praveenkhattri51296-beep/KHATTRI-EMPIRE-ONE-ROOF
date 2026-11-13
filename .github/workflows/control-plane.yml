@@ -43,6 +43,10 @@ jobs:
             echo "::error title=Unit test diagnostics::$message"
           fi
           exit "$rc"
+      - name: Workspace snapshot budget estimate
+        env:
+          SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/snapshot_budget_gate.py
       - name: Fail-closed hygiene gate
         run: python scripts/hygiene_gate.py
       - name: Reproducible cache prevention and residue gate

@@ -38,7 +38,13 @@ def main():
     if lines and (lines[-1].get("discipline_label") != "ULTIMATE EXTREME GOD-TIER ⏳ PROCESS PENDING" or lines[-1].get("evidence_label") != "⏳ EVIDENCE PENDING"):
         failures.append("CH2 pending labels drift")
     by_name = {row.get("name"): row for row in pre}
-    if by_name.get("CH1 Owner Control", {}).get("score") != 47:
+    try:
+        from scripts.ch1_owner_receipt_gate import evaluate as receipt_evaluate
+    except ModuleNotFoundError:
+        from ch1_owner_receipt_gate import evaluate as receipt_evaluate
+    receipt, receipt_fail = receipt_evaluate(ROOT)
+    ch1_score = by_name.get("CH1 Owner Control", {}).get("score")
+    if ch1_score != 47 and not (ch1_score == 83 and not receipt_fail and receipt.get("state") == "VERIFIED_READ_ONLY_OWNER_CONTROL"):
         failures.append("CH1 readiness was inflated")
     if by_name.get("Rights and Security", {}).get("score") is not None:
         failures.append("rights clearance was fabricated")

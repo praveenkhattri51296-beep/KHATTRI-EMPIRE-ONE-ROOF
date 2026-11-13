@@ -2,6 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts.ch1_control_gate import evaluate
@@ -19,10 +20,12 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertEqual(report["checks"]["policy_diagnostic_package"]["state"],"PASS")
         self.assertEqual(report["checks"]["policy_diagnostic_owner_result"]["state"],"PENDING")
         self.assertFalse(report["checks"]["policy_diagnostic_owner_result"]["proves_channel_control"])
-        self.assertEqual(report["checks"]["portable_verifier_v10"]["state"],"PACKAGE_READY_OWNER_RUN_PENDING")
+        receipt_present=report["checks"]["owner_identity_receipt"]["present"]
+        self.assertEqual(report["checks"]["portable_verifier_v10"]["state"],"OWNER_RUN_RECORDED_IN_RECEIPT" if receipt_present else "PACKAGE_READY_OWNER_RUN_PENDING")
         self.assertFalse(report["checks"]["portable_verifier_v10"]["installation_required"])
         self.assertTrue(report["checks"]["portable_verifier_v10"]["superseded_v9_policy_block_preserved"])
-        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PENDING")
+        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PASS" if receipt_present else "PENDING")
+        self.assertEqual(report["readonly_control_ready"],receipt_present)
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
 
@@ -52,6 +55,31 @@ class Ch1ControlGateTests(unittest.TestCase):
             report,failures=evaluate(root)
             self.assertTrue(failures)
             self.assertEqual(report["checks"]["policy_diagnostic_owner_result"]["state"],"BLOCKED")
+
+    def test_valid_receipt_proves_only_readonly_control(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for directory in ("config", "channel1-dark-v3", "bridge"):
+                shutil.copytree(ROOT/directory, root/directory)
+            (root/"state").mkdir()
+            shutil.copy2(ROOT/"state/laptop-installation-status.json", root/"state/laptop-installation-status.json")
+            receipt={"schema":2,"observed_at":datetime.now(timezone.utc).isoformat(),
+                     "handle":"@unfortunatelyhuman_","channel_id":"UCabcdefghijklmnopqrstuv",
+                     "verified_scopes":["https://www.googleapis.com/auth/youtube.readonly"],
+                     "exact_handle_verified":True,"exact_channel_id_pinned":True,
+                     "youtube_readonly_scope_verified":True,"youtube_write_scope_absent":True,
+                     "portable_verifier_v10_executed":True,"oauth_token_revoked":True,
+                     "verifier_build_id":"ch1-portable-v10-stdlib-pkce-ephemeral-token",
+                     "channel_identity_evidence_reference":"test-identity",
+                     "execution_evidence_reference":"test-run"}
+            (root/"state/ch1-owner-control-receipt.json").write_text(json.dumps(receipt))
+            report,failures=evaluate(root)
+        self.assertFalse(failures)
+        self.assertEqual(report["overall"],"READ_ONLY_VERIFIED")
+        self.assertTrue(report["readonly_control_ready"])
+        self.assertTrue(report["checks"]["portable_verifier_v10"]["owner_run_verified"])
+        self.assertFalse(report["activation_ready"])
+        self.assertFalse(any(report["boundaries"].values()))
 
     def test_private_or_incomplete_owner_receipt_blocks(self):
         with tempfile.TemporaryDirectory() as temp:

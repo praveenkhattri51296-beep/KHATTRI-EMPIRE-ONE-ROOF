@@ -31,6 +31,8 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  try:r=load(path)
  except (OSError,ValueError):
   fail.append('owner receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
+ if not isinstance(r,dict):
+  fail.append('owner receipt must be a JSON object');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
  if set(r)!=ALLOWED_FIELDS:fail.append('owner receipt fields are incomplete or unexpected')
  if r.get('schema')!=2 or r.get('handle')!=contract['expected_handle'] or r.get('verifier_build_id')!=contract['verifier_build_id']:fail.append('schema, verifier build or exact handle mismatch')
  if not CHANNEL_ID.fullmatch(str(r.get('channel_id',''))):fail.append('exact YouTube channel ID format is invalid')

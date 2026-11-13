@@ -19,3 +19,7 @@ toonbaazi/output/*
 # Local encrypted owner vault and transient secret intake; never commit or artifact.
 .secure/
 *_secret_input.*
+
+# Owner-only CH1 evidence; never commit the source or reconstructed receipt.
+/state/ch1-owner-control-receipt.json
+/google_drive/

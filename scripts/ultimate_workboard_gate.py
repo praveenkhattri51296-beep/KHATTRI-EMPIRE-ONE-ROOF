@@ -6,7 +6,15 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
 def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- expected={'Overall mission completion':52,'CH1 Unfortunately Human readiness':47,'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':68,'Safe queue latest run':100}
+ expected={'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':68,'Safe queue latest run':100}
+ try:
+  from scripts.ch1_owner_receipt_gate import evaluate as receipt_evaluate
+ except ModuleNotFoundError:
+  from ch1_owner_receipt_gate import evaluate as receipt_evaluate
+ receipt, receipt_fail = receipt_evaluate(ROOT)
+ pair=(lines.get('Overall mission completion',{}).get('earned'),lines.get('CH1 Unfortunately Human readiness',{}).get('earned'))
+ if pair != (52,47) and not (pair == (63,83) and not receipt_fail and receipt.get('state') == 'VERIFIED_READ_ONLY_OWNER_CONTROL'):
+  fail.append('CH1/mission score unsupported by current receipt')
  for name,val in expected.items():
   if lines.get(name,{}).get('earned')!=val:fail.append(name+' score drift')
  dims=x.get('arena_improvement',{}).get('dimensions',[])

@@ -110,11 +110,16 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     }
     failures.extend(f"CH1 owner receipt: {reason}" for reason in owner_failures)
 
-    activation_ready=package_ok and checks["handle_config"]["state"]=="PASS" and checks["branding_integrity"]["state"]=="PASS" and receipt_pass and not failures
+    if receipt_pass and package_ok:
+        checks["portable_verifier_v10"]["state"]="OWNER_RUN_RECORDED_IN_RECEIPT"
+        checks["portable_verifier_v10"]["owner_run_verified"]=True
+    readonly_ready=package_ok and checks["handle_config"]["state"]=="PASS" and checks["branding_integrity"]["state"]=="PASS" and receipt_pass and not failures
+    # Read-only proof cannot satisfy the separate branding backup, authorization and read-back requirements.
+    activation_ready=False
     report={
         "version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"channel":contract.get("channel"),
-        "expected_handle":contract.get("expected_handle"),"overall":"READY" if activation_ready else "BLOCKED" if failures else "ATTENTION",
-        "activation_ready":activation_ready,"checks":checks,"failures":failures,
+        "expected_handle":contract.get("expected_handle"),"overall":"BLOCKED" if failures else "READ_ONLY_VERIFIED" if readonly_ready else "ATTENTION",
+        "readonly_control_ready":readonly_ready,"activation_ready":activation_ready,"checks":checks,"failures":failures,
         "boundaries":{"oauth_bypassed":False,"youtube_write_authorized":False,"branding_changed":False,
                       "administrator_mode":False,"endpoint_security_weakened":False,"credentials_or_tokens_included":False},
     }

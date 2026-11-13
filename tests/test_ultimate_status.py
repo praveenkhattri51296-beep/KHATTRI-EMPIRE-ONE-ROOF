@@ -18,16 +18,18 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertEqual(report["system_integrity_score"],100)
         self.assertEqual(report["mission_score_version"],2)
         self.assertEqual(sum(group["possible"] for group in report["mission_breakdown"].values()),100)
-        self.assertEqual(report["mission_completion_score"],52)
+        verified = report["ch1"]["control_checks"]["owner_identity_receipt"]["state"] == "PASS"
+        self.assertEqual(report["mission_completion_score"],63 if verified else 52)
         self.assertEqual(report["mission_breakdown"],{
-            "backend":{"earned":10,"possible":10},"ch1":{"earned":14,"possible":30},
+            "backend":{"earned":10,"possible":10},"ch1":{"earned":25 if verified else 14,"possible":30},
             "toonbaazi":{"earned":18,"possible":50},"recovery":{"earned":10,"possible":10},
         })
         self.assertTrue(report["recovery"]["scoped_restore_verified"])
         self.assertTrue(report["recovery"]["archive_test_passed"])
         self.assertFalse(report["recovery"]["full_disaster_recovery_proven"])
         self.assertLess(report["mission_completion_score"],100)
-        self.assertFalse(report["ch1"]["owner_control_verified"])
+        self.assertEqual(report["ch1"]["owner_control_verified"],verified)
+        self.assertFalse(report["ch1"]["activation_ready"])
         self.assertFalse(report["ch1"]["external_publish_authorized"])
         self.assertEqual(report["toonbaazi"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
         self.assertEqual(report["toonbaazi"]["public_brand_name"],"Toonbaazi")

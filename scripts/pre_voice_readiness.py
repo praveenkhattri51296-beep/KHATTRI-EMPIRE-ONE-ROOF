@@ -18,7 +18,7 @@ def main():
  if not lang.get('original_slang_protocol',{}).get('allowed') or 'foreign_language' not in lang.get('language_identity',{}):fail.append('language rules incomplete')
  if len(variants.get('comparisons',[]))!=3:fail.append('language variants incomplete')
  if 'scoring_panel' not in evaluation:fail.append('score panel missing')
- if x.get('audio_state')!='NOT_GENERATED_FOR_THIS_GATE' or x.get('voice_selection_state')!='NOT_OWNER_APPROVED':fail.append('voice state overstated')
+ if x.get('audio_state')!='NOT_GENERATED_FOR_THIS_GATE' or x.get('voice_selection_state')!='PARTIAL_GOLU_IDENTITY_OWNER_LOCKED_KHATTRI_ROCKY_PENDING':fail.append('voice state overstated')
  if any(v is not False for v in x.get('boundaries',{}).values()):fail.append('truth boundary drift')
  score=100 if not fail else 0
  if x.get('score')!=score or x.get('maximum')!=100:fail.append('reported score drift')

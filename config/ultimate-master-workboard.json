@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY"
+      "state": "VERIFY_REPORT_RUN_ONLY · 19/19 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -152,7 +152,7 @@
       "name": "Backend Safety",
       "score_name": "system integrity",
       "score": 100,
-      "next": "Evaluate deferred memo/budget/deadman/quarantine controls without self-modification",
+      "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
       "automatic": "Six-hour GitHub audit"
     },
     {

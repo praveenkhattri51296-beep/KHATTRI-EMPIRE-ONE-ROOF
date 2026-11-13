@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 18,
+    "maximum_tasks_per_run": 19,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -12,24 +12,182 @@
   "score_name": "safe queue run score",
   "score_scope": "percentage of configured verification/report tasks passing in one exact run; not creative quality or mission completion",
   "tasks": [
-    {"order": 1, "id": "parent_workboard", "lane": "parent", "command": ["python3", "scripts/ultimate_workboard_gate.py"]},
-    {"order": 2, "id": "repository_hygiene", "lane": "backend", "command": ["python3", "scripts/hygiene_gate.py"]},
-    {"order": 3, "id": "agent_guard", "lane": "backend", "command": ["python3", "scripts/agent_guard.py"]},
-    {"order": 4, "id": "owner_memory", "lane": "parent", "command": ["python3", "scripts/owner_memory_lock.py", "--verify"]},
-    {"order": 5, "id": "locked_work", "lane": "parent", "command": ["python3", "scripts/locked_work_ledger.py", "--verify"]},
-    {"order": 6, "id": "ch1_control", "lane": "CH1", "command": ["python3", "scripts/ch1_control_gate.py"]},
-    {"order": 7, "id": "toonbaazi_truth", "lane": "CH2", "command": ["python3", "scripts/toonbaazi_truth.py", "--verify"]},
-    {"order": 8, "id": "toonbaazi_channel_lock", "lane": "CH2", "command": ["python3", "scripts/toonbaazi_channel_lock.py", "--verify"]},
-    {"order": 9, "id": "ep01_active_preflight", "lane": "CH2", "command": ["python3", "scripts/ep01_active_preflight.py"]},
-    {"order": 10, "id": "ep01_stage_score", "lane": "CH2", "command": ["python3", "scripts/ep01_stage_score.py", "--verify"]},
-    {"order": 11, "id": "pre_voice_readiness", "lane": "CH2", "command": ["python3", "scripts/pre_voice_readiness.py"]},
-    {"order": 12, "id": "voice_system", "lane": "CH2", "command": ["python3", "scripts/voice_system_gate.py"]},
-    {"order": 13, "id": "production_receipts", "lane": "CH2", "command": ["python3", "scripts/production_gate.py"]},
-    {"order": 14, "id": "evidence_readiness", "lane": "CH2", "command": ["python3", "scripts/evidence_readiness.py"]},
-    {"order": 15, "id": "team_scorecard", "lane": "CH2", "command": ["python3", "scripts/team_scorecard.py"]},
-    {"order": 16, "id": "owner_status", "lane": "backend", "command": ["python3", "scripts/owner_status.py"]},
-    {"order": 17, "id": "owner_doctor", "lane": "backend", "command": ["python3", "scripts/owner_doctor.py"]},
-    {"order": 18, "id": "ultimate_status", "lane": "parent", "command": ["python3", "scripts/ultimate_status.py"]}
+    {
+      "order": 1,
+      "id": "parent_workboard",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/ultimate_workboard_gate.py"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "repository_hygiene",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/hygiene_gate.py"
+      ]
+    },
+    {
+      "order": 3,
+      "id": "agent_guard",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/agent_guard.py"
+      ]
+    },
+    {
+      "order": 4,
+      "id": "autonomy_controls",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/autonomy_control_gate.py"
+      ]
+    },
+    {
+      "order": 5,
+      "id": "owner_memory",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/owner_memory_lock.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 6,
+      "id": "locked_work",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/locked_work_ledger.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 7,
+      "id": "ch1_control",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_control_gate.py"
+      ]
+    },
+    {
+      "order": 8,
+      "id": "toonbaazi_truth",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/toonbaazi_truth.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 9,
+      "id": "toonbaazi_channel_lock",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/toonbaazi_channel_lock.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 10,
+      "id": "ep01_active_preflight",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/ep01_active_preflight.py"
+      ]
+    },
+    {
+      "order": 11,
+      "id": "ep01_stage_score",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/ep01_stage_score.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 12,
+      "id": "pre_voice_readiness",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/pre_voice_readiness.py"
+      ]
+    },
+    {
+      "order": 13,
+      "id": "voice_system",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/voice_system_gate.py"
+      ]
+    },
+    {
+      "order": 14,
+      "id": "production_receipts",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/production_gate.py"
+      ]
+    },
+    {
+      "order": 15,
+      "id": "evidence_readiness",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/evidence_readiness.py"
+      ]
+    },
+    {
+      "order": 16,
+      "id": "team_scorecard",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/team_scorecard.py"
+      ]
+    },
+    {
+      "order": 17,
+      "id": "owner_status",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/owner_status.py"
+      ]
+    },
+    {
+      "order": 18,
+      "id": "owner_doctor",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/owner_doctor.py"
+      ]
+    },
+    {
+      "order": 19,
+      "id": "ultimate_status",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/ultimate_status.py"
+      ]
+    }
   ],
   "failure_policy": {
     "retry_failed_task": false,

@@ -223,9 +223,15 @@ class RepositoryHygieneTests(unittest.TestCase):
 
     def test_autonomy_engineering_adopts_only_proven_needed_controls(self):
         engineering=json.loads((ROOT/"config/autonomy-engineering.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(engineering["adopted"]),{"multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit"})
-        self.assertIn("content_addressed_memo",engineering["deferred_until_measured_need"])
-        self.assertIn("level_9_self_healing",engineering["deferred_until_measured_need"])
+        self.assertEqual(set(engineering["adopted"]),{
+            "multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit",
+            "bounded_sequential_verification_queue","per_run_compute_budget","single_run_failure_quarantine",
+        })
+        self.assertEqual(set(engineering["deferred_until_measured_need"]),{
+            "content_addressed_memo","three_failure_quarantine","deadman_alert",
+            "daily_compute_budget","level_9_self_healing",
+        })
+        self.assertEqual(engineering["measurement_review"]["result"],"KEEP_FIVE_CONTROLS_DEFERRED")
         self.assertTrue(all(value is False for value in engineering["rejected_claims"].values()))
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
         self.assertIn("CONTROL_PLANE_STOP",workflow)

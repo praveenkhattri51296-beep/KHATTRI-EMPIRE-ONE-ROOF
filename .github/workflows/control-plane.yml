@@ -40,7 +40,7 @@ jobs:
         run: |
           set +e
           test_log="${RUNNER_TEMP}/unit-tests.log"
-          python -m unittest discover -s tests -v > "$test_log" 2>&1
+          python scripts/run_bounded_tests.py --log "$test_log"
           rc=$?
           cat "$test_log"
           if [ "$rc" -ne 0 ]; then

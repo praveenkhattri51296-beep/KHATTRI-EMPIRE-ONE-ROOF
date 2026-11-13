@@ -22,9 +22,10 @@ class ProjectValidationTests(unittest.TestCase):
             match = re.match(r'^\s*(?:run:\s*)?python\s+(.+)$', line)
             if match:
                 args = shlex.split(match.group(1))
-                if args[:2] == ['-m', 'unittest']:
-                    self.assertEqual(args[2:], ['discover', '-s', 'tests', '-v', '>', '$test_log', '2>&1'])
-                    args = args[:6]  # CI captures the log; the local runner hashes output.
+                if args[0] == 'scripts/run_bounded_tests.py':
+                    self.assertEqual(args[1:], ['--log', '$test_log'])
+                    from scripts.run_bounded_tests import TEST_ARGS
+                    args = list(TEST_ARGS)  # CI bounds its log; local runner bounds and hashes output.
                 elif args[0] == 'scripts/status_proof_manifest.py':
                     self.assertEqual(args[1:], ['--output', '${RUNNER_TEMP}/status-proof-manifest.json'])
                     args = [args[0], '--verify']  # do not write a CI artifact locally

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "operation": "owner_authorized_secure_project_backup",
+  "completed_at_utc": "2026-11-13T02:42:33Z",
+  "target_folder": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+  "authorization": "Explicit owner request in current conversation to keep all project data safe together",
+  "scope": "complete committed Git-tracked repository snapshot",
+  "source_commit": "b0f8c4954070416ff0440ce25118644d8fc7beb5",
+  "tracked_file_count": 319,
+  "package": {
+    "name": "ULTIMATE-EXTREME-GOD-TIER-full-tracked-b0f8c49-2026-11-13.zip",
+    "bytes": 14858253,
+    "sha256": "da20a1bbfb19b19b660c3ddf27482702c500db4507700f92ba72a8827a1c4708",
+    "zip_integrity_test": "PASS"
+  },
+  "manifest": "ULTIMATE-EXTREME-GOD-TIER-full-tracked-b0f8c49-2026-11-13.manifest.json",
+  "security": {
+    "high_confidence_secret_scan": "PASS_ZERO_MATCHES",
+    "risky_credential_filename_scan": "PASS_ZERO_MATCHES",
+    "folder_permission_count": 1,
+    "folder_owner_only": true,
+    "package_owner_only": true,
+    "manifest_owner_only": true,
+    "public_permission": false,
+    "domain_permission": false,
+    "group_permission": false
+  },
+  "excluded": [
+    ".git directory",
+    "untracked files",
+    "ignored files",
+    "environment files",
+    "caches",
+    "temporary files"
+  ],
+  "mutations": {
+    "new_files_uploaded": 2,
+    "existing_files_moved": 0,
+    "existing_files_renamed": 0,
+    "existing_files_deleted": 0,
+    "permissions_changed": 0,
+    "future_mutation_authorized": false
+  },
+  "rollback": "Move exactly the two newly uploaded files to Google Drive Trash; do not alter any other folder item.",
+  "truth": "This receipt proves one owner-only backup of the committed tracked repository at the named commit. It does not include untracked laptop files, ignored files, external cloud data or credentials. The protected folder is relocked against future mutation without fresh exact owner permission."
+}

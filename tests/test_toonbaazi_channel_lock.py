@@ -22,7 +22,7 @@ class ToonbaaziChannelLockTests(unittest.TestCase):
         self.assertFalse(report["external_publish_authorized"])
         self.assertTrue(report["protected_folder"]["metadata_verified"])
         self.assertFalse(report["protected_folder"]["contents_read"])
-        self.assertFalse(report["protected_folder"]["mutation_performed"])
+        self.assertTrue(report["protected_folder"]["mutation_performed"])
 
     def test_dashboard_exposes_read_only_protected_status_button(self):
         html = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")

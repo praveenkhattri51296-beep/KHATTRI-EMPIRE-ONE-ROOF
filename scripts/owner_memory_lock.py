@@ -27,7 +27,7 @@ def verify():
  ch2=x.get("recall_triggers",{}).get("CH2",{})
  if ch2.get("state")!="PERMANENT_CURRENT_PROJECT_RECALL_LOCKED" or ch2.get("silent_removal_forbidden") is not True or ch2.get("automatic_unlock_forbidden") is not True or ch2.get("presentation_mutation_authorized") is not False or "active parent-project subproject" not in ch2.get("meaning","") or "active internal subproject label" not in ch2.get("identity_boundary","") or "public channel identity remains Toonbaazi" not in ch2.get("identity_boundary","") or "TOONBAAZI ULTIMATE EXTREME GOD TIER" not in ch2.get("identity_boundary",""):fail.append("CH2 current-project hierarchy drift")
  vault=x.get("cloud_vault_request",{})
- if vault.get("contents_read") is not False or vault.get("mutation_performed") is not False or vault.get("current_action")!="STATUS_ONLY_NO_CONSOLIDATION":fail.append("protected cloud vault boundary drift")
+ if vault.get("contents_read") is not False or vault.get("mutation_performed") is not True or vault.get("current_action")!="OWNER_AUTHORIZED_BACKUP_COMPLETED_RELOCKED" or vault.get("future_mutation_authorized") is not False or not (ROOT/vault.get("receipt","")).is_file():fail.append("protected cloud vault receipt/relock drift")
  state=x.get("current_state",{})
  if state.get("release_ready") is not False or state.get("freeze")!="OPEN":fail.append("pending EP01 mislabeled final")
  return {"ok":not fail,"name":x.get("name"),"goal":x.get("owner_goal"),"dangerous_actions":d.get("status"),"permanent_locks":len(locks),"repeat_emoji":r.get("repeat_emoji"),"current_stage":state.get("current_pipeline_stage"),"pending_items":len(pending),"release_ready":state.get("release_ready"),"failures":fail}

@@ -163,11 +163,13 @@
   ],
   "cloud_vault_request": {
     "folder": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
-    "request_understood": "Owner wants protected Drive material visible in one secure place.",
-    "current_action": "STATUS_ONLY_NO_CONSOLIDATION",
-    "why": "Moving all Drive data is destructive/ambiguous and conflicts with the permanent dangerous-action lock. Exact source set, destination action and owner permission are required before a dry run.",
+    "request_understood": "Owner requested a secure complete committed project backup in the protected Drive folder.",
+    "current_action": "OWNER_AUTHORIZED_BACKUP_COMPLETED_RELOCKED",
+    "why": "A secret-scanned Git-tracked snapshot and SHA-256 manifest were uploaded owner-only. Existing items and permissions were not changed. Fresh exact owner permission is required for any future mutation.",
     "contents_read": false,
-    "mutation_performed": false
+    "mutation_performed": true,
+    "future_mutation_authorized": false,
+    "receipt": "state/google-drive-owner-vault-backup-2026-11-13.json"
   },
   "truth": "This repository memory contract persists the operating rules for future agents. It cannot control Arena chat UI, guarantee provider-side chat memory, work while no runner is available, or bypass external evidence and owner authority.",
   "chat_ui_boundary": {

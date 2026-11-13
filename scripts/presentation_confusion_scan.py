@@ -47,8 +47,8 @@ def main() -> int:
     if lock.get("parent_project") != "ULTIMATE EXTREME GOD-TIER" or lock.get("subproject") != "CH2" or lock.get("subproject_status") != "ACTIVE_INTERNAL_PROJECT_LABEL":
         failures.append("ULTIMATE/CH2 hierarchy lock drift")
     protected = lock.get("protected_google_drive_folder", {})
-    if protected.get("contents_read") is not False or protected.get("mutation_performed") is not False:
-        failures.append("protected folder boundary drift")
+    if protected.get("contents_read") is not False or protected.get("mutation_performed") is not True or protected.get("current_mutation_authorized") is not False or not (ROOT / protected.get("receipt", "")).is_file():
+        failures.append("protected folder backup receipt/relock drift")
     memory = json.loads((ROOT / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
     if memory.get("dangerous_action_lock", {}).get("status") != "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION":
         failures.append("dangerous-action lock drift")

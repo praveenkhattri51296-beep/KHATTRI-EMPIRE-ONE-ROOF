@@ -35,9 +35,11 @@ def verify() -> dict:
     folder = data.get("protected_google_drive_folder", {})
     if folder.get("id") != EXPECTED_FOLDER_ID or folder.get("metadata_verified") is not True:
         failures.append("protected Khattri folder identity drift")
-    for key in ("contents_read", "mutation_performed", "permissions_changed", "sharing_changed"):
-        if folder.get(key) is not False:
-            failures.append(f"protected folder boundary violated: {key}")
+    if folder.get("contents_read") is not False or folder.get("permissions_changed") is not False or folder.get("sharing_changed") is not False:
+        failures.append("protected folder read/sharing boundary violated")
+    receipt = ROOT / folder.get("receipt", "")
+    if folder.get("mutation_performed") is not True or folder.get("current_mutation_authorized") is not False or not receipt.is_file():
+        failures.append("owner-authorized backup receipt/relock drift")
     boundaries = data.get("boundaries", {})
     if not boundaries or any(value is not False for value in boundaries.values()):
         failures.append("channel lock boundary authorizes unsafe action")

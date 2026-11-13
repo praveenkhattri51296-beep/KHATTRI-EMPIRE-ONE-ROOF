@@ -65,7 +65,15 @@
     "can_send_unsolicited_chat_messages": false,
     "can_control_powered_off_laptop": false,
     "can_bypass_google_consent": false,
-    "self_modify_or_auto_merge": false
+    "self_modify_or_auto_merge": false,
+    "controls_adopted": [
+      "bounded_sequential_improvement_queue",
+      "per_run_compute_budget",
+      "single_run_failure_quarantine"
+    ],
+    "safe_queue": "config/safe-improvement-queue.json",
+    "safe_queue_report": "reports/safe-improvement-queue.json",
+    "safe_queue_score_scope": "one exact verification/report run only"
   },
   "score_policy": {
     "version": 2,

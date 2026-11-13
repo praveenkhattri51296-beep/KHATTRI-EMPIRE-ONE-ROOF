@@ -54,6 +54,13 @@
       "earned": 66,
       "possible": 100,
       "state": "NON_INDEPENDENT_DELIVERY_SCORE"
+    },
+    {
+      "emoji": "🌙",
+      "name": "Safe queue latest run",
+      "earned": 100,
+      "possible": 100,
+      "state": "VERIFY_REPORT_RUN_ONLY"
     }
   ],
   "arena_improvement": {

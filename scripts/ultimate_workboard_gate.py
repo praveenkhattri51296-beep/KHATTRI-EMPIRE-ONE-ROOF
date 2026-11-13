@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
 def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- expected={'Overall mission completion':52,'CH1 Unfortunately Human readiness':47,'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':66}
+ expected={'Overall mission completion':52,'CH1 Unfortunately Human readiness':47,'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':66,'Safe queue latest run':100}
  for name,val in expected.items():
   if lines.get(name,{}).get('earned')!=val:fail.append(name+' score drift')
  dims=x.get('arena_improvement',{}).get('dimensions',[])

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Bounded Sequential Improvement Queue",
+  "schedule": "17 */6 * * *",
+  "mode": "SAFE_VERIFY_REPORT_ONLY",
+  "limits": {
+    "maximum_tasks_per_run": 18,
+    "maximum_total_seconds": 240,
+    "maximum_seconds_per_task": 35,
+    "retries_per_task": 0
+  },
+  "score_name": "safe queue run score",
+  "score_scope": "percentage of configured verification/report tasks passing in one exact run; not creative quality or mission completion",
+  "tasks": [
+    {"order": 1, "id": "parent_workboard", "lane": "parent", "command": ["python3", "scripts/ultimate_workboard_gate.py"]},
+    {"order": 2, "id": "repository_hygiene", "lane": "backend", "command": ["python3", "scripts/hygiene_gate.py"]},
+    {"order": 3, "id": "agent_guard", "lane": "backend", "command": ["python3", "scripts/agent_guard.py"]},
+    {"order": 4, "id": "owner_memory", "lane": "parent", "command": ["python3", "scripts/owner_memory_lock.py", "--verify"]},
+    {"order": 5, "id": "locked_work", "lane": "parent", "command": ["python3", "scripts/locked_work_ledger.py", "--verify"]},
+    {"order": 6, "id": "ch1_control", "lane": "CH1", "command": ["python3", "scripts/ch1_control_gate.py"]},
+    {"order": 7, "id": "toonbaazi_truth", "lane": "CH2", "command": ["python3", "scripts/toonbaazi_truth.py", "--verify"]},
+    {"order": 8, "id": "toonbaazi_channel_lock", "lane": "CH2", "command": ["python3", "scripts/toonbaazi_channel_lock.py", "--verify"]},
+    {"order": 9, "id": "ep01_active_preflight", "lane": "CH2", "command": ["python3", "scripts/ep01_active_preflight.py"]},
+    {"order": 10, "id": "ep01_stage_score", "lane": "CH2", "command": ["python3", "scripts/ep01_stage_score.py", "--verify"]},
+    {"order": 11, "id": "pre_voice_readiness", "lane": "CH2", "command": ["python3", "scripts/pre_voice_readiness.py"]},
+    {"order": 12, "id": "voice_system", "lane": "CH2", "command": ["python3", "scripts/voice_system_gate.py"]},
+    {"order": 13, "id": "production_receipts", "lane": "CH2", "command": ["python3", "scripts/production_gate.py"]},
+    {"order": 14, "id": "evidence_readiness", "lane": "CH2", "command": ["python3", "scripts/evidence_readiness.py"]},
+    {"order": 15, "id": "team_scorecard", "lane": "CH2", "command": ["python3", "scripts/team_scorecard.py"]},
+    {"order": 16, "id": "owner_status", "lane": "backend", "command": ["python3", "scripts/owner_status.py"]},
+    {"order": 17, "id": "owner_doctor", "lane": "backend", "command": ["python3", "scripts/owner_doctor.py"]},
+    {"order": 18, "id": "ultimate_status", "lane": "parent", "command": ["python3", "scripts/ultimate_status.py"]}
+  ],
+  "failure_policy": {
+    "retry_failed_task": false,
+    "quarantine_for_remainder_of_run": true,
+    "continue_independent_tasks": true,
+    "queue_exit_fails_when_any_task_fails": true,
+    "hide_failure": false
+  },
+  "boundaries": {
+    "self_modify": false,
+    "git_commit_or_push": false,
+    "auto_merge": false,
+    "cloud_mutation": false,
+    "laptop_mutation": false,
+    "credential_access": false,
+    "external_publish": false,
+    "owner_approval": false,
+    "finance_or_trading": false,
+    "permanent_deletion": false
+  },
+  "truth": "The scheduled queue keeps verified work healthy and exposes drift. It cannot continue creative judgment, manufacture missing evidence, modify external accounts, merge code or publish while the owner and Arena session are inactive."
+}

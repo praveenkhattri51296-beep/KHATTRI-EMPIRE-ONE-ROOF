@@ -43,6 +43,38 @@ class StrictLineProgressionGateTests(unittest.TestCase):
                 self.assertIn("laptop line is missing, duplicated, or not before CH2", report["failures"])
                 self.assertFalse(report["line_2_active"])
 
+    def test_matching_contract_and_board_sequence_drift_still_blocks(self):
+        contract = json.loads(CONTRACT.read_text())
+        board = json.loads((ROOT / 'config/ultimate-master-workboard.json').read_text())
+        contract['sequence'][1:3] = reversed(contract['sequence'][1:3])
+        board['work_lines'][1:3] = reversed(board['work_lines'][1:3])
+        with tempfile.TemporaryDirectory() as temp:
+            cp, bp = Path(temp)/'contract.json', Path(temp)/'board.json'
+            cp.write_text(json.dumps(contract)); bp.write_text(json.dumps(board))
+            output = io.StringIO()
+            with patch.object(strict_line_progression_gate, 'CONTRACT', cp), patch.object(strict_line_progression_gate, 'BOARD', bp), contextlib.redirect_stdout(output):
+                result = strict_line_progression_gate.main()
+            self.assertEqual(result, 1)
+            self.assertIn('parent line sequence drift', json.loads(output.getvalue())['failures'])
+
+    def test_missing_boundaries_duplicate_keys_and_boolean_active_line_block(self):
+        original = json.loads(CONTRACT.read_text())
+        with tempfile.TemporaryDirectory() as temp:
+            cp = Path(temp)/'contract.json'
+            missing = json.loads(json.dumps(original)); missing['boundaries'].pop('publish')
+            boolean = json.loads(json.dumps(original)); boolean['active_line'] = True
+            variants = [(json.dumps(missing), 'strict progression boundary drift'),
+                        (json.dumps(boolean), 'active line skipped CH1'),
+                        ('{"active_line": 1, "active_line": 2}', 'progression input unreadable, invalid or has duplicate JSON object members'),
+                        ('[]', 'progression input unreadable, invalid or has duplicate JSON object members')]
+            for raw, expected in variants:
+                with self.subTest(expected=expected):
+                    cp.write_text(raw); output = io.StringIO()
+                    with patch.object(strict_line_progression_gate, 'CONTRACT', cp), contextlib.redirect_stdout(output):
+                        result = strict_line_progression_gate.main()
+                    report = json.loads(output.getvalue())
+                    self.assertEqual(result, 1); self.assertFalse(report['ok']); self.assertIn(expected, report['failures']); self.assertFalse(report['line_2_active'])
+
     def test_golu_and_future_instagram_are_preserved_not_activated(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         self.assertEqual(contract["ch2_preservation"]["golu_identity_voice_id"], "voice-05")

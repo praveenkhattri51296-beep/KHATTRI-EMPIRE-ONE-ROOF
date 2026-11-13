@@ -26,6 +26,8 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 
 ## Fail-closed truth
 
+- `scripts/strict_line_progression_gate.py` checks the exact existing seven-line parent sequence independently of both the contract and saved workboard; matching drift in both is still blocked. Its CH1 parent line is not a definition of the owner's five CH1 sub-lines. Keep CH1 active until those sub-line requirements and progression evidence are explicitly mapped; do not infer a later line from the parent sequence.
+
 - Never claim overall 100/100 without all required current evidence. A reconstructed CH1 receipt and owner-attested independent pin do not authorize customization or publishing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
 - Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. V9 must not be retried, Administrator mode/security weakening/relocation bypass remain forbidden. Portable V10 avoids PowerShell and installation. The owner validated a one-time V10 receipt; the owner-only Drive backup was checksum verified on 2026-11-13 and reconstructed in Git-ignored local state. The owner separately confirmed the ID via YouTube Studio settings; the private pin matched the receipt and the local read-only gate passed. This is owner-attested, not an agent-observed UI check. Fresh checkouts/CI lack the private receipt and pin; never repeat OAuth merely because they are absent there. Original response-header timestamp provenance was not retained.

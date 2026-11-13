@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "receipt_path": "toonbaazi/output/tb-s01e01/evidence/platform-policy-review.json",
+  "maximum_source_age_days": 45,
+  "official_https_hosts": [
+    "support.google.com",
+    "www.youtube.com",
+    "policies.google.com"
+  ],
+  "required_source_topics": [
+    "youtube_community_guidelines",
+    "youtube_monetization_originality",
+    "youtube_altered_or_synthetic_content",
+    "youtube_child_safety",
+    "youtube_copyright"
+  ],
+  "required_assessments": [
+    "candidate_content_review",
+    "originality_and_reuse_review",
+    "synthetic_content_disclosure_review",
+    "child_safety_review",
+    "copyright_risk_review",
+    "title_thumbnail_metadata_review"
+  ],
+  "allowed_assessment_states": ["PASS", "REVISE", "BLOCK"],
+  "required_true": [
+    "official_sources_opened",
+    "source_dates_recorded",
+    "exact_candidate_reviewed",
+    "conflicts_logged"
+  ],
+  "privacy_forbidden_fields": [
+    "reviewer_legal_name",
+    "reviewer_address",
+    "reviewer_phone",
+    "reviewer_email",
+    "token",
+    "credentials",
+    "passphrase",
+    "private_conversation"
+  ],
+  "pass_rule": "Exact Revision 4 candidate, all required current official HTTPS source topics, all named assessments PASS, conclusion PASS, and no unresolved conflict.",
+  "boundaries": {
+    "search_snippet_counts_as_official_source": false,
+    "third_party_summary_counts_as_official_source": false,
+    "stale_source_counts_as_current": false,
+    "missing_policy_counts_as_pass": false,
+    "policy_pass_authorizes_publish": false,
+    "policy_pass_proves_monetization": false,
+    "policy_pass_replaces_rights_clearance": false,
+    "policy_pass_replaces_owner_approval": false
+  }
+}

@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 25/25 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 26/26 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -140,14 +140,6 @@
       "automatic": "Safe integrity checks only"
     },
     {
-      "emoji": "🎬",
-      "name": "CH2 Toonbaazi",
-      "score_name": "mission readiness",
-      "score": 36,
-      "next": "Independent review, voices, table read, animatic, rights, render/QC",
-      "automatic": "Package drift and gate checks only"
-    },
-    {
       "emoji": "⚙️",
       "name": "Backend Safety",
       "score_name": "system integrity",
@@ -178,6 +170,14 @@
       "score": null,
       "next": "Bind every final asset hash to exact license/consent evidence; category booleans alone cannot clear rights",
       "automatic": "Fail closed; no permission mutation"
+    },
+    {
+      "emoji": "🎬",
+      "name": "CH2 Toonbaazi — Pending Last",
+      "score_name": "mission readiness",
+      "score": 36,
+      "next": "Pending external and owner-only evidence: originality, voices, table read, animatic, rights, render/QC",
+      "automatic": "Package drift and gate checks only"
     }
   ],
   "scheduled": [

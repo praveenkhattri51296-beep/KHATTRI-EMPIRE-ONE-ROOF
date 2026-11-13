@@ -16,6 +16,10 @@ try:
     from scripts.originality_review_gate import evaluate as evaluate_originality
 except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
     from originality_review_gate import evaluate as evaluate_originality
+try:
+    from scripts.platform_policy_review_gate import evaluate as evaluate_platform_policy
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from platform_policy_review_gate import evaluate as evaluate_platform_policy
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
@@ -50,6 +54,11 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
             originality_report,originality_failures=evaluate_originality(root)
             if originality_failures or originality_report.get("state")!="VERIFIED":
                 failures.extend(f"{filename}: {reason}" for reason in originality_failures or ["independent exact-expression review is not verified"])
+                passed=False
+        if filename=="platform-policy-review.json":
+            policy_report,policy_failures=evaluate_platform_policy(root)
+            if policy_failures or policy_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in policy_failures or ["current official platform-policy review is not verified"])
                 passed=False
         if filename=="rights-clearance.json":
             rights_report,rights_failures=evaluate_rights(root)

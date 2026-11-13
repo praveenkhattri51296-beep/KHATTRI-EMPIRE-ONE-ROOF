@@ -68,7 +68,7 @@
     },
     "receipt_contract": {
       "path": "toonbaazi/production/receipt-contract.json",
-      "sha256": "6c0694cfb620227077d66f44a623b9f4ce4d130b50434822774d8023d552ba4d"
+      "sha256": "5abebda7f75986539c47b428fc33d5434931d76e4c54f5dedc29eac502dc5749"
     }
   },
   "receipt_readiness": {
@@ -79,6 +79,17 @@
         "exact active script hash",
         "reference-removal test",
         "anti-copy transformation rules"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "platform-policy-review.json": {
+      "packet_state": "prepared_waiting_current_official_sources",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "exact active script hash",
+        "five official policy topics",
+        "45-day source freshness",
+        "six exact-candidate assessments"
       ],
       "cannot_be_self_attested": true
     },
@@ -130,7 +141,7 @@
       "cannot_be_self_attested": true
     },
     "owner-approval.json": {
-      "packet_state": "not_actionable_until_other_five_receipts_verify",
+      "packet_state": "not_actionable_until_other_six_receipts_verify",
       "external_receipt_state": "pending",
       "owner_actionable_now": false,
       "cannot_be_self_attested": true

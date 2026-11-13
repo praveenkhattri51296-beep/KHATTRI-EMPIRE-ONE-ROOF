@@ -180,10 +180,21 @@
       "quality_evidence_score": null,
       "process_completion_score": 100,
       "process_state": "GREEN_100_COMPLETED_PROCESS"
+    },
+    {
+      "order": 17,
+      "emoji": "📜",
+      "name": "Official platform-policy intake process",
+      "state": "PROCESS_READY_EVIDENCE_PENDING",
+      "scope": "dated official-source exact-candidate review intake only",
+      "evidence": "toonbaazi/production/platform-policy-review-contract.json",
+      "quality_evidence_score": null,
+      "process_completion_score": 100,
+      "process_state": "GREEN_100_COMPLETED_PROCESS"
     }
   ],
-  "green_100_process_lines": 16,
-  "honest_non_100_quality_lines": 7,
+  "green_100_process_lines": 17,
+  "honest_non_100_quality_lines": 8,
   "voice_entry": {
     "state": "STARTED_OWNER_GATED",
     "preservation_state": "READY_TO_PRESERVE_OWNER_AUDITIONS_NO_AUDIO_RECORDED",

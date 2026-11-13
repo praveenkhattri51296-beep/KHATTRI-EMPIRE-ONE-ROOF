@@ -343,7 +343,7 @@ def main() -> int:
     receipt_privacy=receipts.get("privacy",{})
     receipt_contract_safe=(
         receipts.get("version") == 1 and receipts.get("episode") == "tb-s01e01"
-        and receipts.get("release_requires_all") is True and len(receipts.get("receipts",{})) == 6
+        and receipts.get("release_requires_all") is True and len(receipts.get("receipts",{})) == 7
         and all(spec.get("required_true") for spec in receipts.get("receipts",{}).values())
         and all(receipt_privacy.get(key) is False for key in ("tokens","credentials","passphrases","private_conversations","personal_filenames"))
     )

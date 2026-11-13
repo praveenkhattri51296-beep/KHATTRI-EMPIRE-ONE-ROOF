@@ -16,7 +16,7 @@ class ProductionGateTests(unittest.TestCase):
         self.assertFalse(failures)
         self.assertEqual(report["overall"],"PENDING")
         self.assertFalse(report["release_ready"])
-        self.assertEqual(report["counts"],{"verified":0,"pending":6,"blocked":0})
+        self.assertEqual(report["counts"],{"verified":0,"pending":7,"blocked":0})
         self.assertFalse(any(report["boundaries"].values()))
 
     def test_complete_privacy_minimal_receipts_can_pass(self):
@@ -27,11 +27,13 @@ class ProductionGateTests(unittest.TestCase):
             evidence=root/contract["evidence_directory"];evidence.mkdir(parents=True)
             rights_contract=root/"toonbaazi/production/rights-clearance-contract.json";rights_contract.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/"toonbaazi/production/rights-clearance-contract.json",rights_contract)
             originality_contract=root/"toonbaazi/production/originality-review-contract.json";shutil.copy2(ROOT/"toonbaazi/production/originality-review-contract.json",originality_contract)
+            policy_contract=root/"toonbaazi/production/platform-policy-review-contract.json";shutil.copy2(ROOT/"toonbaazi/production/platform-policy-review-contract.json",policy_contract)
             selection=root/"toonbaazi/production/episodes/tb-s01e01/active-selection.json";selection.parent.mkdir(parents=True);shutil.copy2(ROOT/"toonbaazi/production/episodes/tb-s01e01/active-selection.json",selection)
             for filename,spec in contract["receipts"].items():
                 receipt={"schema":1,"episode":"tb-s01e01",**{key:True for key in spec["required_true"]}}
                 (evidence/filename).write_text(json.dumps(receipt),encoding="utf-8")
             originality=json.loads((evidence/"originality-review.json").read_text());originality.update({"candidate_sha256":json.loads(selection.read_text())["active_script_sha256"],"reviewer":{"human_independent":True,"is_owner":False,"is_author":False,"conflict_disclosed":True,"reviewer_role":"independent_originality_reviewer","evidence_reference":"owner-vault-review-ref"},"methods":{key:"PASS" for key in json.loads(originality_contract.read_text())["required_methods"]},"findings":[],"conclusion":"PASS"});(evidence/"originality-review.json").write_text(json.dumps(originality),encoding="utf-8")
+            policy=json.loads((evidence/"platform-policy-review.json").read_text());pc=json.loads(policy_contract.read_text());policy.update({"candidate_sha256":json.loads(selection.read_text())["active_script_sha256"],"sources":[{"topic":topic,"url":"https://support.google.com/youtube/answer/"+str(1000+i),"title":topic,"checked_at":"2026-11-13T00:00:00Z","evidence_reference":"policy-ref-"+str(i)} for i,topic in enumerate(pc["required_source_topics"])],"assessments":{key:"PASS" for key in pc["required_assessments"]},"conflicts":[],"conclusion":"PASS"});(evidence/"platform-policy-review.json").write_text(json.dumps(policy),encoding="utf-8")
             categories=["script","visuals","voices","music","sfx","thumbnail"];assets=[];items=[]
             for category in categories:
                 asset_id=category+"-01";asset_hash=hashlib.sha256(asset_id.encode()).hexdigest();assets.append({"asset_id":asset_id,"category":category,"sha256":asset_hash})
@@ -45,7 +47,7 @@ class ProductionGateTests(unittest.TestCase):
             report,failures=evaluate(root)
         self.assertFalse(failures)
         self.assertTrue(report["release_ready"])
-        self.assertEqual(report["counts"]["verified"],6)
+        self.assertEqual(report["counts"]["verified"],7)
 
     def test_false_or_private_receipt_blocks(self):
         contract=json.loads((ROOT/"toonbaazi/production/receipt-contract.json").read_text(encoding="utf-8"))

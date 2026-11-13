@@ -9,8 +9,8 @@ class UltimateWorkboardTests(unittest.TestCase):
   x=json.loads(DATA.read_text());scores={r['name']:r['earned'] for r in x['score_lines']}
   self.assertEqual(scores['Overall mission completion'],52);self.assertEqual(scores['CH1 Unfortunately Human readiness'],47);self.assertEqual(scores['CH2 Toonbaazi mission readiness'],36);self.assertEqual(scores['Backend integrity'],100);self.assertEqual(scores['Recovery scoped readiness'],100);self.assertEqual(scores['Arena improvement delivery'],68)
   self.assertEqual(sum(r['maximum'] for r in x['arena_improvement']['dimensions']),100);self.assertEqual(sum(r['earned'] for r in x['arena_improvement']['dimensions']),68);self.assertFalse(x['boundaries']['claims_overall_100'])
-  self.assertEqual(scores['Safe queue latest run'],100);self.assertIn('25/25 CHECKS',next(r for r in x['score_lines'] if r['name']=='Safe queue latest run')['state'])
+  self.assertEqual(scores['Safe queue latest run'],100);self.assertIn('26/26 CHECKS',next(r for r in x['score_lines'] if r['name']=='Safe queue latest run')['state'])
  def test_continuity_storage_and_dashboard(self):
-  x=json.loads(DATA.read_text());self.assertEqual(x['toonbaazi_role_count'],22);self.assertIn('__pycache__ directories',x['storage']['safe_junk']);self.assertIn('CH1 Unfortunately Human',json.dumps(x))
+  x=json.loads(DATA.read_text());self.assertEqual(x['toonbaazi_role_count'],22);self.assertIn('__pycache__ directories',x['storage']['safe_junk']);self.assertIn('CH1 Unfortunately Human',json.dumps(x));self.assertEqual(x['work_lines'][-1]['name'],'CH2 Toonbaazi — Pending Last')
   self.assertTrue(PAGE.is_file());self.assertIn('/ultimate-workboard.html',(ROOT/'dashboard/index.html').read_text())
 if __name__=='__main__':unittest.main()

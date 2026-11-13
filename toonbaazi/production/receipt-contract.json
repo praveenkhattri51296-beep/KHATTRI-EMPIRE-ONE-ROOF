@@ -9,6 +9,11 @@
       "detail_contract": "toonbaazi/production/originality-review-contract.json",
       "self_review_sufficient": false
     },
+    "platform-policy-review.json": {
+      "required_true": ["official_sources_opened", "source_dates_recorded", "exact_candidate_reviewed", "conflicts_logged"],
+      "detail_contract": "toonbaazi/production/platform-policy-review-contract.json",
+      "official_sources_only": true
+    },
     "table-read.json": {
       "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"]
     },

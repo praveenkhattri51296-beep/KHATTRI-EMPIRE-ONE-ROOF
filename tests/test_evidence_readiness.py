@@ -14,7 +14,7 @@ class EvidenceReadinessTests(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         report=json.loads((ROOT/"reports/evidence-readiness.json").read_text(encoding="utf-8"))
         self.assertTrue(report["ok"])
-        self.assertEqual(report["prepared_packets"],6)
+        self.assertEqual(report["prepared_packets"],7)
         self.assertEqual(report["verified_receipts"],0)
         self.assertFalse(report["owner_actionable_now"])
         self.assertTrue(report["source_hashes_match"])

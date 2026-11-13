@@ -27,6 +27,7 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_only_current_generated_packages_are_tracked(self):
         allowed={
             "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+            "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
             "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
             "owner-control-center/Owner-Secure-Control-Center-v1.9.zip",
             "owner-guardian/Owner-Guardian-v4.zip",
@@ -53,6 +54,7 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_latest_package_manifests_match(self):
         pairs=[
             (ROOT/"bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",ROOT/"bridge/ch1-verifier/PACKAGE-SHA256.txt"),
+            (ROOT/"bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",ROOT/"bridge/ch1-verifier-v10/PACKAGE-SHA256.txt"),
             (ROOT/"bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",ROOT/"bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt"),
             (ROOT/"owner-control-center/Owner-Secure-Control-Center-v1.9.zip",ROOT/"owner-control-center/PACKAGE-SHA256.txt"),
             (ROOT/"owner-guardian/Owner-Guardian-v4.zip",ROOT/"owner-guardian/PACKAGE-SHA256.txt"),

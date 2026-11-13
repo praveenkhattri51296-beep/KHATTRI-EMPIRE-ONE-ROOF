@@ -19,7 +19,9 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertEqual(report["checks"]["policy_diagnostic_package"]["state"],"PASS")
         self.assertEqual(report["checks"]["policy_diagnostic_owner_result"]["state"],"PENDING")
         self.assertFalse(report["checks"]["policy_diagnostic_owner_result"]["proves_channel_control"])
-        self.assertEqual(report["checks"]["windows_installation"]["state"],"BLOCKED_BY_WINDOWS_POLICY")
+        self.assertEqual(report["checks"]["portable_verifier_v10"]["state"],"PACKAGE_READY_OWNER_RUN_PENDING")
+        self.assertFalse(report["checks"]["portable_verifier_v10"]["installation_required"])
+        self.assertTrue(report["checks"]["portable_verifier_v10"]["superseded_v9_policy_block_preserved"])
         self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PENDING")
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
@@ -55,8 +57,8 @@ class Ch1ControlGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
             for relative in ("config/ch1-control-contract.json","channel1-dark-v3/branding/channel-branding.json",
-                             "channel1-dark-v3/branding/SHA256SUMS.txt","bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
-                             "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+                             "channel1-dark-v3/branding/SHA256SUMS.txt","bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
+                             "bridge/ch1-verifier-v10/PACKAGE-SHA256.txt",
                              "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
                              "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt","state/laptop-installation-status.json"):
                 target=root/relative;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/relative,target)

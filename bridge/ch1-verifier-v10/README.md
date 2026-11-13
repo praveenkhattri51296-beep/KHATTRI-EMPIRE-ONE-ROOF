@@ -1,0 +1,21 @@
+# Unfortunately Human Portable Read-Only Verifier V10
+
+A materially different replacement path for the PowerShell-only V9 package. It does not bypass Windows policy: it uses CMD plus an existing Python 3 installation, requires no Administrator rights, installs nothing, creates no scheduled task and never weakens endpoint security.
+
+## Safe flow
+
+1. Run `START-HERE.cmd`. This is an offline preflight; it makes no network request and writes nothing.
+2. In Google Cloud, the owner must use an installed-app OAuth client authorized for the YouTube Data API. Do not place that JSON in this repository or package.
+3. Run `RUN-READONLY.cmd "C:\path\to\installed-app-client.json"`.
+4. Review the Google consent screen. The requested scope must be exactly `youtube.readonly`.
+5. The verifier uses PKCE and a loopback callback, performs one official `channels.list(mine=true)` read, checks the exact handle, revokes the access token and writes a privacy-minimal receipt to Downloads.
+6. Inspect the receipt before providing it to the repository intake gate.
+
+## Hard boundaries
+
+- No PowerShell, Administrator mode, policy bypass or installation.
+- No upload/update/delete YouTube endpoint and no write scope.
+- No token persistence. A receipt is withheld if revocation cannot be verified.
+- No OAuth client configuration is bundled, copied, printed or included in the receipt.
+- Owner consent remains mandatory; automation cannot click or accept it.
+- A valid receipt proves read-only channel control only. It does not authorize branding changes or publishing.

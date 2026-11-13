@@ -4,8 +4,10 @@
   "expected_handle": "@unfortunatelyhuman_",
   "branding_manifest": "channel1-dark-v3/branding/SHA256SUMS.txt",
   "branding_config": "channel1-dark-v3/branding/channel-branding.json",
-  "verifier_package": "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
-  "verifier_hash_manifest": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+  "verifier_package": "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
+  "verifier_hash_manifest": "bridge/ch1-verifier-v10/PACKAGE-SHA256.txt",
+  "verifier_build_id": "ch1-portable-v10-stdlib-pkce-ephemeral-token",
+  "superseded_verifier_package": "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
   "policy_diagnostic_package": "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
   "policy_diagnostic_hash_manifest": "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt",
   "policy_diagnostic_owner_result": "state/ch1-policy-diagnostic-result.json",
@@ -17,10 +19,11 @@
     "exact_channel_id_pinned",
     "youtube_readonly_scope_verified",
     "youtube_write_scope_absent",
-    "verifier_installed"
+    "portable_verifier_v10_executed",
+    "oauth_token_revoked"
   ],
   "activation_requires": [
-    "valid owner receipt",
+    "valid schema-2 portable V10 owner receipt",
     "current branding backup receipt",
     "explicit owner-authorized customization scope",
     "post-change official API read-back"

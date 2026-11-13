@@ -16,6 +16,8 @@ class OwnerStatusTests(unittest.TestCase):
         self.assertEqual(report["overall"],"ATTENTION")
         self.assertEqual(report["laptop"]["state"],"BLOCKED_BY_WINDOWS_POLICY")
         self.assertFalse(report["laptop"]["verifier_installed"])
+        self.assertTrue(report["laptop"]["portable_v10_package_ready"])
+        self.assertFalse(report["laptop"]["portable_v10_owner_run_verified"])
         self.assertFalse(report["laptop"]["guardian_installed"])
         self.assertFalse(report["toonbaazi"]["source_retirement_authorized"])
         self.assertFalse(report["finance_and_trading"]["automatic_trading_configured"])

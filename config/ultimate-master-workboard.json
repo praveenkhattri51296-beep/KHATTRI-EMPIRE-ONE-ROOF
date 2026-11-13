@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 32/32 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 33/33 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -137,9 +137,9 @@
       "score_name": "owner-control readiness",
       "score": 47,
       "process_completion": 100,
-      "process_state": "OWNER_RECEIPT_INTAKE_READY",
-      "next": "Owner runs CMD diagnostic once and later supplies fresh privacy-minimal read-only channel evidence; never retry V9 unchanged",
-      "automatic": "Package, receipt-schema, freshness, scope and privacy drift checks"
+      "process_state": "PORTABLE_V10_SECURE_REPLACEMENT_READY",
+      "next": "Owner runs one-time portable V10 read-only verification and reviews the privacy-minimal receipt; V9 remains superseded",
+      "automatic": "V10 package hash, exact scope, receipt freshness, token-revocation and privacy drift checks"
     },
     {
       "emoji": "⚙️",

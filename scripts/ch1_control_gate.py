@@ -96,8 +96,9 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
 
     laptop=load(root/"state/laptop-installation-status.json")
     policy_blocked=laptop.get("overall")=="BLOCKED_BY_WINDOWS_POLICY"
-    checks["windows_installation"]={"state":"BLOCKED_BY_WINDOWS_POLICY" if policy_blocked else "PENDING",
-        "verifier_installed":laptop.get("verifier_v9",{}).get("installed") is True}
+    checks["portable_verifier_v10"]={"state":"PACKAGE_READY_OWNER_RUN_PENDING" if package_ok else "BLOCKED",
+        "installation_required":False,"powershell_required":False,"owner_run_verified":laptop.get("verifier_v10",{}).get("owner_run_verified") is True,
+        "superseded_v9_policy_block_preserved":policy_blocked}
 
     owner_report,owner_failures=evaluate_owner_receipt(root)
     receipt_pass=owner_report.get("state")=="VERIFIED_READ_ONLY_OWNER_CONTROL" and not owner_failures

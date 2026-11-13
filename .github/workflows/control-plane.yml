@@ -101,6 +101,8 @@ jobs:
         run: python scripts/team_scorecard.py
       - name: CH1 owner-control readiness gate
         run: python scripts/ch1_control_gate.py
+      - name: CH1 portable V10 package safety gate
+        run: python scripts/ch1_v10_package_gate.py
       - name: CH1 privacy-minimal read-only owner receipt gate
         run: python scripts/ch1_owner_receipt_gate.py
       - name: CH1 privacy-minimal diagnostic result gate

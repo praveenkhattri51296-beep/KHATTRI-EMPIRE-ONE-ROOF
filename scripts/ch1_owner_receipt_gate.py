@@ -8,7 +8,7 @@ from typing import Any
 ROOT=Path(__file__).resolve().parents[1]
 CHANNEL_ID=re.compile(r'^UC[A-Za-z0-9_-]{22}$')
 REQUIRED_SCOPE='https://www.googleapis.com/auth/youtube.readonly'
-ALLOWED_FIELDS={'schema','observed_at','handle','channel_id','verified_scopes','exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','verifier_installed','channel_identity_evidence_reference','installation_evidence_reference'}
+ALLOWED_FIELDS={'schema','observed_at','handle','channel_id','verified_scopes','exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked','verifier_build_id','channel_identity_evidence_reference','execution_evidence_reference'}
 FORBIDDEN={'token','access_token','refresh_token','credentials','passphrase','client_secret','oauth_code','authorization_header','cookie','private_conversation','personal_filename'}
 def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
 def forbidden_keys(value:Any)->set[str]:
@@ -32,7 +32,7 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  except (OSError,ValueError):
   fail.append('owner receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
  if set(r)!=ALLOWED_FIELDS:fail.append('owner receipt fields are incomplete or unexpected')
- if r.get('schema')!=1 or r.get('handle')!=contract['expected_handle']:fail.append('schema or exact handle mismatch')
+ if r.get('schema')!=2 or r.get('handle')!=contract['expected_handle'] or r.get('verifier_build_id')!=contract['verifier_build_id']:fail.append('schema, verifier build or exact handle mismatch')
  if not CHANNEL_ID.fullmatch(str(r.get('channel_id',''))):fail.append('exact YouTube channel ID format is invalid')
  scopes=r.get('verified_scopes')
  if scopes!=[REQUIRED_SCOPE]:fail.append('verified scopes must contain only youtube.readonly')
@@ -43,12 +43,12 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  else:
   age=(now-observed.astimezone(timezone.utc)).total_seconds()/86400
   if age<0 or age>contract['owner_receipt_maximum_age_days']:fail.append('owner receipt is future-dated or stale')
- for field in ('channel_identity_evidence_reference','installation_evidence_reference'):
+ for field in ('channel_identity_evidence_reference','execution_evidence_reference'):
   if not isinstance(r.get(field),str) or not r.get(field) or len(r[field])>200:fail.append(f'{field} is missing or invalid')
  private=forbidden_keys(r)
  if private:fail.append('forbidden private fields present: '+','.join(sorted(private)))
  ok=not fail
- return {**base,'ok':ok,'state':'VERIFIED_READ_ONLY_OWNER_CONTROL' if ok else 'BLOCKED','present':True,'channel_id_pinned':ok,'readonly_scope_only':ok,'failures':fail,'truth':'VERIFIED proves only the exact channel identity, read-only scope evidence and verifier installation recorded in this fresh receipt. It grants no write, branding-change or publishing authority.'},fail
+ return {**base,'ok':ok,'state':'VERIFIED_READ_ONLY_OWNER_CONTROL' if ok else 'BLOCKED','present':True,'channel_id_pinned':ok,'readonly_scope_only':ok,'failures':fail,'truth':'VERIFIED proves only the exact channel identity, read-only scope evidence, portable V10 execution and token revocation recorded in this fresh receipt. It grants no write, branding-change or publishing authority.'},fail
 def main():
  report,fail=evaluate();print(json.dumps(report,indent=2,ensure_ascii=False));return 1 if fail else 0
 if __name__=='__main__':sys.exit(main())

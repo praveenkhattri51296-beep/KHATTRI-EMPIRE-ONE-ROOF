@@ -32,6 +32,7 @@ RETIRED_PATHS = {
 }
 ALLOWED_ZIPS = {
     "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+    "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
     "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
     "owner-control-center/Owner-Secure-Control-Center-v1.9.zip",
     "owner-guardian/Owner-Guardian-v4.zip",
@@ -40,6 +41,7 @@ ALLOWED_ZIPS = {
 }
 HASH_MANIFESTS = {
     "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+    "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip": "bridge/ch1-verifier-v10/PACKAGE-SHA256.txt",
     "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip": "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt",
     "owner-control-center/Owner-Secure-Control-Center-v1.9.zip": "owner-control-center/PACKAGE-SHA256.txt",
     "owner-guardian/Owner-Guardian-v4.zip": "owner-guardian/PACKAGE-SHA256.txt",

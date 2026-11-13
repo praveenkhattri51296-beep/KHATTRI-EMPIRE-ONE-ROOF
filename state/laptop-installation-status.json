@@ -11,6 +11,16 @@
     "scheduled_task_enabled": false,
     "reason": "Windows denied the PowerShell-only preflight in all private locations before OAuth"
   },
+  "verifier_v10": {
+    "package_ready": true,
+    "owner_run_verified": false,
+    "powershell_required": false,
+    "administrator_required": false,
+    "installation_required": false,
+    "oauth_scope": "https://www.googleapis.com/auth/youtube.readonly",
+    "token_persistence": false,
+    "reason": "Portable CMD plus existing Python replacement is prepared; owner consent and one-time run remain pending"
+  },
   "guardian_v4": {
     "installed": false,
     "scheduled_task_enabled": false,

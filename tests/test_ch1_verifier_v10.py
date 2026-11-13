@@ -103,12 +103,23 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertRegex(source, r'result\.get\(["\']state["\']\)\s*!=\s*state')
         self.assertRegex(source, r'["\']mine["\']:\s*["\']true["\']')
         self.assertRegex(source, r'granted\s*!=\s*\{SCOPE\}')
+        self.assertIn('token_type.casefold() != "bearer"', source)
         self.assertIn("revoked = revoke(revocation_target)", source)
         self.assertRegex(source, r"if not revoked:\s*\n\s*raise ValueError")
         self.assertIn("filedialog.askopenfilename", source)
         self.assertRegex(source, r"args\.client_config,\s*args\.output\s*=\s*guided_paths\(\)")
         self.assertNotIn("videos.insert", source)
         self.assertNotIn("channels.update", source)
+
+    def test_api_redirects_and_oversized_responses_fail_closed(self):
+        verifier = self.load_verifier()
+        handler = verifier.NoRedirectHandler()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://unexpected.example"))
+        with self.assertRaisesRegex(ValueError, "safe size limit"):
+            verifier.read_limited(io.BytesIO(b"x" * (verifier.MAX_RESPONSE_BYTES + 1)))
+        source = (APP / "verifier.py").read_text()
+        self.assertIn("API_OPENER.open(request, timeout=30)", source)
+        self.assertNotIn("urllib.request.urlopen", source)
 
     def test_callback_and_receipt_are_hardened(self):
         source = (APP / "verifier.py").read_text()
@@ -167,7 +178,7 @@ class Ch1VerifierV10Tests(unittest.TestCase):
             mock.patch.object(verifier.webbrowser, "open"),
             mock.patch.object(verifier, "receive_callback", return_value={"state": "replaced", "code": "code"}),
             mock.patch.object(verifier.secrets, "token_urlsafe", side_effect=["replaced", "path-token"]),
-            mock.patch.object(verifier, "post", return_value={"access_token": "ephemeral", "scope": "unexpected.scope"}),
+            mock.patch.object(verifier, "post", return_value={"access_token": "ephemeral", "token_type": "Bearer", "scope": "unexpected.scope"}),
             mock.patch.object(verifier, "revoke", return_value=True) as revoke,
         ):
             with self.assertRaisesRegex(ValueError, "granted scope"):

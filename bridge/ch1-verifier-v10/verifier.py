@@ -24,6 +24,7 @@ REVOKE = "https://oauth2.googleapis.com/revoke"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 CALLBACK_SECONDS = 180
 MAX_CONFIG_BYTES = 256 * 1024
+MAX_RESPONSE_BYTES = 1024 * 1024
 MINIMUM_PYTHON = (3, 11)
 MANIFEST_NAME = "PACKAGE-CONTENTS-SHA256.json"
 PACKAGE_FILES = {
@@ -33,6 +34,23 @@ PACKAGE_FILES = {
     "START-HERE.cmd",
     "verifier.py",
 }
+
+
+class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """API redirects are unexpected and must not receive OAuth credentials."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+API_OPENER = urllib.request.build_opener(NoRedirectHandler())
+
+
+def read_limited(response) -> bytes:
+    payload = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(payload) > MAX_RESPONSE_BYTES:
+        raise ValueError("official API response exceeded the safe size limit")
+    return payload
 
 
 def verify_package_integrity() -> None:
@@ -62,8 +80,8 @@ def post(url: str, data: dict) -> dict:
         data=urllib.parse.urlencode(data).encode(),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read())
+    with API_OPENER.open(request, timeout=30) as response:
+        return json.loads(read_limited(response))
 
 
 def revoke(token: str) -> bool:
@@ -72,8 +90,8 @@ def revoke(token: str) -> bool:
         data=urllib.parse.urlencode({"token": token}).encode(),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        response.read()
+    with API_OPENER.open(request, timeout=30) as response:
+        read_limited(response)
         return 200 <= response.status < 300
 
 
@@ -200,6 +218,7 @@ def run(config_path: Path, output: Path) -> int:
     token = post(TOKEN, payload)
     access = token.get("access_token")
     granted = set(str(token.get("scope", "")).split())
+    token_type = token.get("token_type")
     if not isinstance(access, str) or not access:
         raise ValueError("OAuth access token missing")
     refresh = token.get("refresh_token")
@@ -208,12 +227,14 @@ def run(config_path: Path, output: Path) -> int:
     receipt = None
     verification_error = None
     try:
+        if not isinstance(token_type, str) or token_type.casefold() != "bearer":
+            raise ValueError("OAuth token type is not Bearer")
         if granted != {SCOPE}:
             raise ValueError("granted scope is not exactly youtube.readonly")
         url = CHANNELS + "?" + urllib.parse.urlencode({"part": "id,snippet", "mine": "true"})
         request = urllib.request.Request(url, headers={"Authorization": "Bearer " + access})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            data = json.loads(response.read())
+        with API_OPENER.open(request, timeout=30) as response:
+            data = json.loads(read_limited(response))
         items = data.get("items", [])
         if len(items) != 1:
             raise ValueError("expected exactly one owned channel")

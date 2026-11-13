@@ -66,6 +66,23 @@ class LaptopWipeReadinessGateTests(unittest.TestCase):
                 path.write_text(raw); before = path.read_bytes(); result, report = self.evaluate_temp(root)
                 self.assertEqual(result, 1); self.assertEqual(report['state'], 'BLOCKED_EVIDENCE_INCOMPLETE'); self.assertEqual(before, path.read_bytes())
 
+    def test_symlinked_evidence_or_parent_is_rejected_without_reading_target(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'repo'; root.mkdir(); (root / 'config').mkdir(); (root / 'state').mkdir()
+            shutil.copy2(CONTRACT, root / 'config/laptop-wipe-readiness-contract.json')
+            target = Path(temp) / 'outside.json'; target.write_text('{"private":true}'); before = target.read_bytes()
+            (root / gate.EVIDENCE_PATH).symlink_to(target)
+            result, report = self.evaluate_temp(root)
+            self.assertEqual(result, 1); self.assertEqual(report['state'], 'BLOCKED_EVIDENCE_INCOMPLETE'); self.assertFalse(report['evidence_present'])
+            (root / gate.EVIDENCE_PATH).unlink(); (root / 'state').rmdir()
+            outside = Path(temp) / 'outside'; outside.mkdir()
+            (outside / 'laptop-wipe-readiness-evidence.json').write_text('{"private":true}')
+            (root / 'state').symlink_to(outside, target_is_directory=True)
+            result, report = self.evaluate_temp(root)
+            self.assertEqual(result, 1); self.assertFalse(report['evidence_present']); self.assertFalse(report['wipe_authorized'])
+            self.assertEqual(target.read_bytes(), before)
+            self.assertEqual((outside / 'laptop-wipe-readiness-evidence.json').read_text(), '{"private":true}')
+
     def test_contract_requires_two_independent_encrypted_backups_and_restore(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         self.assertEqual(contract["required_drives"], ["C:", "E:", "F:", "G:"])

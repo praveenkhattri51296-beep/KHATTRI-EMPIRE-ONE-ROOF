@@ -65,7 +65,9 @@ def main():
 
     evidence = None
     asserted = 0
-    if evidence_path.exists() or evidence_path.is_symlink():
+    if evidence_path.parent.is_symlink():
+        failures.append("wipe evidence parent is a symlink")
+    elif evidence_path.exists() or evidence_path.is_symlink():
         try:
             if evidence_path.is_symlink() or not evidence_path.is_file():
                 raise ValueError("unsafe evidence file")

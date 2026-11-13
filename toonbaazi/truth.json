@@ -149,7 +149,10 @@
     "ep01_global_craft_dialogue_audit": "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md",
     "ep01_generated_concept_receipt": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/concept-receipt.json",
     "ep01_pre_voice_readiness": "toonbaazi/production/episodes/tb-s01e01/pre-voice-readiness.json",
-    "ep01_pre_voice_verify": "python scripts/pre_voice_readiness.py"
+    "ep01_pre_voice_verify": "python scripts/pre_voice_readiness.py",
+    "ep01_scratch_voice_receipt": "toonbaazi/production/episodes/tb-s01e01/scratch-table-read/receipt.json",
+    "ep01_scratch_voice_review": "toonbaazi/production/episodes/tb-s01e01/scratch-table-read/review.html",
+    "ep01_scratch_voice_verify": "python scripts/scratch_voice_gate.py"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

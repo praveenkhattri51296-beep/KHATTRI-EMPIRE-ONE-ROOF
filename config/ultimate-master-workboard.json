@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 39/39 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 40/40 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -315,5 +315,14 @@
     ],
     "lines_covered": 7,
     "truth": "Automation can prepare and verify systems, but it cannot manufacture consent, device presence, legal evidence, human judgment or authority for irreversible external actions."
+  },
+  "strict_progression": {
+    "active_line": 1,
+    "active_name": "CH1 Owner Control",
+    "line_2_active": false,
+    "laptop_before_ch2": true,
+    "golu_identity": "voice-05",
+    "instagram": "RESERVED_PENDING_OWNER_CONCEPT",
+    "truth": "Repository foundations remain preserved, but active progression stays on CH1 until genuine owner-control evidence passes. Laptop remains a required pre-CH2 line. CH2 voice state and future Instagram intake cannot be silently changed."
   }
 }

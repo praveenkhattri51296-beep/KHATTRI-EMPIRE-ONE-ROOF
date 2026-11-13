@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Strict Line Progression",
+  "active_line": 1,
+  "active_name": "CH1 Owner Control",
+  "advance_rule": "Do not activate line 2 until a valid privacy-minimal CH1 owner receipt passes its gate.",
+  "completed_foundations_preserved": true,
+  "downstream_execution_paused": true,
+  "sequence": [
+    "CH1 Owner Control",
+    "Backend Safety",
+    "Recovery",
+    "Storage Hygiene",
+    "Rights and Security",
+    "Laptop Owner-Approved Bridge",
+    "CH2 Toonbaazi — Pending Last"
+  ],
+  "laptop_line_required_before_ch2": true,
+  "ch2_preservation": {
+    "active_script_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+    "production_revision": 4,
+    "golu_identity_voice_id": "voice-05",
+    "golu_exact_take_locked": false,
+    "automatic_voice_selection": false,
+    "preserve_completed_prevoice_work": true
+  },
+  "future_intake": {
+    "instagram": {
+      "state": "RESERVED_PENDING_OWNER_CONCEPT",
+      "active_work_line": false,
+      "position_rule": "Do not insert into the active parent sequence before CH2 or before the owner provides the concept.",
+      "automatic_action_allowed": false
+    }
+  },
+  "boundaries": {
+    "skip_ch1": false,
+    "activate_line_2_without_ch1_receipt": false,
+    "claim_laptop_live": false,
+    "change_golu_identity": false,
+    "select_golu_exact_take": false,
+    "start_instagram_without_concept": false,
+    "publish": false
+  },
+  "truth": "Repository foundations remain preserved, but active progression stays on CH1 until genuine owner-control evidence passes. Laptop remains a required pre-CH2 line. CH2 voice state and future Instagram intake cannot be silently changed."
+}

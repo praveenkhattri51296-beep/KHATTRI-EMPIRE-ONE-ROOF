@@ -20,7 +20,7 @@
   },
   "queue": {
     "path": "config/safe-improvement-queue.json",
-    "minimum_tasks": 39,
+    "minimum_tasks": 40,
     "retries": 0,
     "allowed_interpreters": [
       "python3"
@@ -35,7 +35,8 @@
       "control_plane_coverage",
       "owner_intervention_budget",
       "unattended_safety",
-      "status_proof_manifest"
+      "status_proof_manifest",
+      "strict_line_progression"
     ]
   },
   "forbidden_command_fragments": [

@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 39,
+    "maximum_tasks_per_run": 40,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -368,6 +368,15 @@
         "python3",
         "scripts/status_proof_manifest.py",
         "--verify"
+      ]
+    },
+    {
+      "order": 40,
+      "id": "strict_line_progression",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/strict_line_progression_gate.py"
       ]
     }
   ],

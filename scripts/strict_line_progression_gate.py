@@ -12,6 +12,14 @@ CONTRACT = ROOT / "config/strict-line-progression.json"
 BOARD = ROOT / "config/ultimate-master-workboard.json"
 VOICE = ROOT / "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json"
 CASTING = ROOT / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
+CH1_CANON = ROOT / "config/ch1-subline-canon.json"
+EXPECTED_SOURCE_HASHES = {
+    "owner_directive": "ecde1d3969fbfe78c6daf5586c92dc98a237d1833550912b0ae983e7fe5345c2",
+    "lock_matrix": "23a4c10b98a6f650b3277dc9afac0e3418cfc23fa793ffed045651071111f1a4",
+    "handover_map": "aa6069b1ef51d2fc01b2b5e446e2efdd71c000f44b2f1daad0955f9a049cf47a",
+    "continuity_protocol": "6315c326cda2f052b8b6a52e8cb3c0edf821933580e1f893a268962497afc1d4",
+    "master_handoff": "531821e77c21f196389d145f29d03ced6d7e59bfb40d024318ac410719386f3b",
+}
 EXPECTED_SEQUENCE = ["CH1 Owner Control", "Backend Safety", "Recovery", "Storage Hygiene", "Rights and Security", "Laptop Owner-Approved Bridge", "CH2 Toonbaazi — Pending Last"]
 REQUIRED_BOUNDARIES = {"skip_ch1", "activate_line_2_without_ch1_receipt", "claim_laptop_live", "change_golu_identity", "select_golu_exact_take", "start_instagram_without_concept", "publish"}
 
@@ -27,9 +35,12 @@ def unique_object(pairs):
 
 def main():
     try:
-        contract, board, voice, casting = [json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object) for path in (CONTRACT, BOARD, VOICE, CASTING)]
-        if not all(isinstance(value, dict) for value in (contract, board, voice, casting)):
+        if CH1_CANON.is_symlink() or CH1_CANON.parent.is_symlink() or CH1_CANON.stat().st_size > 20_000:
+            raise ValueError("unsafe CH1 canon record")
+        contract, board, voice, casting, canon = [json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object) for path in (CONTRACT, BOARD, VOICE, CASTING, CH1_CANON)]
+        if not all(isinstance(value, dict) for value in (contract, board, voice, casting, canon)):
             raise ValueError("expected JSON objects")
+        canon_hash = hashlib.sha256(CH1_CANON.read_bytes()).hexdigest()
     except (OSError, ValueError):
         print(json.dumps({"ok": False, "failures": ["progression input unreadable, invalid or has duplicate JSON object members"], "line_2_active": False}, indent=2))
         return 1
@@ -42,6 +53,18 @@ def main():
     except ValueError:
         receipt = {}
         failures.append("CH1 receipt gate did not return unambiguous JSON")
+
+    review = canon.get("source_review")
+    if (set(canon) != {"version", "state", "line_requirements", "owner_confirmed_mapping", "advance_authorized", "source_review"}
+            or type(canon.get("version")) is not int or canon.get("version") != 1
+            or canon.get("state") != "PENDING_OWNER_CANON" or canon.get("line_requirements") != [None] * 5
+            or canon.get("owner_confirmed_mapping") is not False or canon.get("advance_authorized") is not False
+            or not isinstance(review, dict) or set(review) != {"reviewed_at_utc", "scope", "historical_source_checksums", "finding", "limitations"}
+            or review.get("historical_source_checksums") != EXPECTED_SOURCE_HASHES
+            or review.get("reviewed_at_utc") != "2026-11-13T12:01:07Z"
+            or canon_hash != "1c58c70df535dba2271a0ce613b48f21f314ea3f9f6f9b9e815059d70e84fb68"
+            or any(not isinstance(review.get(key), str) or not review[key] or len(review[key]) > 1000 for key in ("scope", "finding", "limitations"))):
+        failures.append("CH1 sub-line canon is ambiguous, unsupported or permits advancement")
 
     lines = board.get("work_lines")
     if not isinstance(lines, list) or not all(isinstance(row, dict) for row in lines):
@@ -127,7 +150,7 @@ def main():
         "golu_exact_take_locked": golu_registry.get("exact_take_id") is not None,
         "instagram": instagram.get("state"),
         "derived_evidence": [evidence_view],
-        "ch1_subline_mapping": {"state": "BLOCKED", "reason": "The five CH1 sub-line requirements are not defined by the existing seven-line parent contract; do not infer or advance them."},
+        "ch1_subline_mapping": {"state": "PENDING_OWNER_CANON", "reason": "A complete owner-confirmed CH1 Lines 1–5 mapping was not found in the reviewed sources; the parent workboard is not that mapping.", "progression_permitted": False, "record": "config/ch1-subline-canon.json", "record_sha256": canon_hash},
         "failures": failures,
         "truth": contract.get("truth")
     }

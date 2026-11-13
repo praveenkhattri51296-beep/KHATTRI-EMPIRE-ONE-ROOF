@@ -34,7 +34,8 @@ class StrictLineProgressionGateTests(unittest.TestCase):
         self.assertRegex(evidence["source_commit"], r"^[a-f0-9]{40}$")
         self.assertTrue(evidence["evaluated_at_utc"])
         self.assertIn("not the complete CH1 Line 1 lock", evidence["scope"])
-        self.assertEqual(report["ch1_subline_mapping"]["state"], "BLOCKED")
+        self.assertEqual(report["ch1_subline_mapping"]["state"], "PENDING_OWNER_CANON")
+        self.assertIs(report["ch1_subline_mapping"]["progression_permitted"], False)
         self.assertNotRegex(result.stdout, r"UC[A-Za-z0-9_-]{22}")
 
     def test_sequence_drift_reports_blocker_without_crashing(self):
@@ -106,6 +107,23 @@ class StrictLineProgressionGateTests(unittest.TestCase):
                         result = strict_line_progression_gate.main()
                     report = json.loads(output.getvalue())
                     self.assertEqual(result, 1); self.assertFalse(report['ok']); self.assertIn(expected, report['failures']); self.assertFalse(report['line_2_active'])
+
+    def test_subline_canon_drift_and_invalid_inputs_fail_closed(self):
+        original = (ROOT / 'config/ch1-subline-canon.json').read_text(encoding='utf-8')
+        for kind in ('forged', 'mapping', 'extra', 'duplicate', 'missing'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp) / 'canon.json'
+                data = json.loads(original)
+                if kind == 'forged': data['state'] = 'OWNER_CONFIRMED'
+                if kind == 'mapping': data['line_requirements'][1] = 'assumed audit'
+                if kind == 'extra': data['unreviewed'] = True
+                if kind != 'missing':
+                    path.write_text('{"state":"a","state":"b"}' if kind == 'duplicate' else json.dumps(data), encoding='utf-8')
+                output = io.StringIO()
+                with patch.object(strict_line_progression_gate, 'CH1_CANON', path), contextlib.redirect_stdout(output):
+                    result = strict_line_progression_gate.main()
+                self.assertEqual(result, 1)
+                self.assertFalse(json.loads(output.getvalue())['ok'])
 
     def test_golu_and_future_instagram_are_preserved_not_activated(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))

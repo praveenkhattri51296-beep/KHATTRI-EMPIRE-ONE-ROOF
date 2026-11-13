@@ -71,7 +71,7 @@ def build(live=False):
     inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, head, branch, status, private_paths)) and private_paths == ''
     mapping = progression.get('ch1_subline_mapping') if progression else None
     if (not head or not re.fullmatch(r'[0-9a-f]{40}', head) or not progression or progression.get('active_line') != 1
-            or progression.get('line_2_active') is not False or not isinstance(mapping, dict) or mapping.get('state') != 'BLOCKED'
+            or progression.get('line_2_active') is not False or not isinstance(mapping, dict) or mapping.get('state') != 'PENDING_OWNER_CANON' or mapping.get('progression_permitted') is not False
             or not wipe or wipe.get('state') != 'BLOCKED_EVIDENCE_INCOMPLETE'
             or wipe.get('wipe_authorized') is not False or wipe.get('wipe_capability_present') is not False):
         inputs_ok = False
@@ -81,7 +81,7 @@ def build(live=False):
         receipt_state = 'BLOCKED'; inputs_ok = False
     recorded = ledger.get('latest_recorded_commit') if ledger else None
     observed_pr = live_pr(head) if live else None
-    next_action = ('Confirm the exact requirements for CH1 Lines 1–5, including whether Line 2 means the old-agent conflict/shutdown audit; do not advance until mapped.'
+    next_action = ('Confirm the exact owner-approved requirements and order for CH1 Lines 1–5; do not advance until mapped.'
                    if inputs_ok else 'Repair the failed or unavailable local gates; do not advance progression.')
     if receipt_state == 'PENDING_EXTERNAL_EVIDENCE' and inputs_ok:
         next_action = 'Validate existing private CH1 read-only evidence separately if available; do not repeat OAuth. Then confirm the exact CH1 Lines 1–5 mapping.'
@@ -159,7 +159,7 @@ def main():
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print('ULTIMATE EXTREME GOD-TIER — Owner control (read-only)')
-        print('Active: CH1 Unfortunately Human / Line 1; sub-line mapping BLOCKED')
+        print('Active: CH1 Unfortunately Human / Line 1; sub-line mapping PENDING_OWNER_CANON')
         print('Owner action: ' + report['current_owner_action'])
         print('Next automatic step: ' + report['automatic_resume'])
         print('Source:', report['source_commit'], '| worktree:', report['nonignored_worktree'])

@@ -10,7 +10,7 @@ class OwnerControlCenterTests(unittest.TestCase):
     def setUp(self):
         self.results = {
             'strict_line_progression_gate.py': {'ok': True, 'active_line': 1, 'line_2_active': False,
-                'ch1_subline_mapping': {'state':'BLOCKED'}, 'derived_evidence':[{'state':'PENDING_EXTERNAL_EVIDENCE'}]},
+                'ch1_subline_mapping': {'state':'PENDING_OWNER_CANON', 'progression_permitted':False}, 'derived_evidence':[{'state':'PENDING_EXTERNAL_EVIDENCE'}]},
             'canon_continuity_gate.py': {'ok': True},
             'resume_ledger_gate.py': {'ok':True, 'latest_recorded_commit':'b'*40, 'latest_recorded_ci_run_id':12,
                                       'latest_recorded_ci_result':'RECORDED_SUCCESS_NOT_LIVE_VERIFIED'},

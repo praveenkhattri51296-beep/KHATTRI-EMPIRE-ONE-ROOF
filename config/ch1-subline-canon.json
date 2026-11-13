@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "state": "PENDING_OWNER_CANON",
+  "line_requirements": [null, null, null, null, null],
+  "owner_confirmed_mapping": false,
+  "advance_authorized": false,
+  "source_review": {
+    "reviewed_at_utc": "2026-11-13T12:01:07Z",
+    "scope": "Repository strict progression, workboard and canon index; checksum-matching local copies of the owner Drive directive, lock matrix, handover map and continuity protocol; and Drive master handoff content and separately observed metadata checksum.",
+    "historical_source_checksums": {
+      "owner_directive": "ecde1d3969fbfe78c6daf5586c92dc98a237d1833550912b0ae983e7fe5345c2",
+      "lock_matrix": "23a4c10b98a6f650b3277dc9afac0e3418cfc23fa793ffed045651071111f1a4",
+      "handover_map": "aa6069b1ef51d2fc01b2b5e446e2efdd71c000f44b2f1daad0955f9a049cf47a",
+      "continuity_protocol": "6315c326cda2f052b8b6a52e8cb3c0edf821933580e1f893a268962497afc1d4",
+      "master_handoff": "531821e77c21f196389d145f29d03ced6d7e59bfb40d024318ac410719386f3b"
+    },
+    "finding": "A historical directive associates Line 1 with receipt work. The master handoff separately lists an upload-automation sequence, but does not identify it as the owner's five CH1 lines. A complete owner-confirmed Lines 1–5 mapping was not found in the reviewed sources.",
+    "limitations": "Historical source checksums are recorded observations, not a live Drive check, proof of completeness of all possible sources, or authority to advance."
+  }
+}

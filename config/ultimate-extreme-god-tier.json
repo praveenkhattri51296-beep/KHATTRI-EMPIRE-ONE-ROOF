@@ -106,5 +106,11 @@
     "audience_target": "100M-class reach",
     "target_is_guarantee": false,
     "measurement_rule": "Only observed platform analytics may count as audience outcome evidence; ambition, preparation and projections are not results."
+  },
+  "master_workboard": {
+    "data": "config/ultimate-master-workboard.json",
+    "dashboard": "dashboard/ultimate-workboard.html",
+    "build": "python scripts/build_ultimate_workboard.py",
+    "verify": "python scripts/ultimate_workboard_gate.py"
   }
 }

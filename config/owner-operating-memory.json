@@ -222,6 +222,24 @@
       "silent_removal_forbidden": true,
       "automatic_unlock_forbidden": true,
       "presentation_mutation_authorized": false
+    },
+    "ULTIMATE": {
+      "state": "PERMANENT_PARENT_PROJECT_RECALL_LOCKED",
+      "meaning": "Recall CH1 Unfortunately Human, CH2 Toonbaazi, backend, recovery, storage, Arena improvement delivery, goal, vision, references, scores and the complete pending chain together.",
+      "must_read": [
+        "config/ultimate-master-workboard.json",
+        "config/owner-operating-memory.json",
+        "toonbaazi/truth.json",
+        "toonbaazi/production/master-workboard.json"
+      ],
+      "must_verify": [
+        "python scripts/ultimate_workboard_gate.py",
+        "python scripts/owner_memory_lock.py --verify",
+        "python scripts/toonbaazi_truth.py --verify"
+      ],
+      "next_session_rule": "Resume highest safe unblocked task; preserve completed locks; never forget CH1/backend while CH2 is active; never convert scoped 100 into overall 100.",
+      "silent_removal_forbidden": true,
+      "automatic_unlock_forbidden": true
     }
   }
 }

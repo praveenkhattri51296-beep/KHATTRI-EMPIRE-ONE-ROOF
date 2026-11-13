@@ -26,6 +26,8 @@ def verify():
  if presentation.get("status")!="PERMANENT_DEFAULT" or presentation.get("surface")!="Arena chat response text, not an image and not a screenshot" or presentation.get("order")!=expected_order:fail.append("permanent chat presentation drift")
  ch2=x.get("recall_triggers",{}).get("CH2",{})
  if ch2.get("state")!="PERMANENT_CURRENT_PROJECT_RECALL_LOCKED" or ch2.get("silent_removal_forbidden") is not True or ch2.get("automatic_unlock_forbidden") is not True or ch2.get("presentation_mutation_authorized") is not False or "active parent-project subproject" not in ch2.get("meaning","") or "active internal subproject label" not in ch2.get("identity_boundary","") or "public channel identity remains Toonbaazi" not in ch2.get("identity_boundary","") or "TOONBAAZI ULTIMATE EXTREME GOD TIER" not in ch2.get("identity_boundary",""):fail.append("CH2 current-project hierarchy drift")
+ ultimate=x.get("recall_triggers",{}).get("ULTIMATE",{})
+ if ultimate.get("state")!="PERMANENT_PARENT_PROJECT_RECALL_LOCKED" or ultimate.get("silent_removal_forbidden") is not True or ultimate.get("automatic_unlock_forbidden") is not True or "CH1 Unfortunately Human" not in ultimate.get("meaning","") or "backend" not in ultimate.get("meaning","") or not (ROOT/"config/ultimate-master-workboard.json").is_file():fail.append("ULTIMATE parent recall drift")
  vault=x.get("cloud_vault_request",{})
  if vault.get("contents_read") is not False or vault.get("mutation_performed") is not True or vault.get("current_action")!="OWNER_AUTHORIZED_BACKUP_COMPLETED_RELOCKED" or vault.get("future_mutation_authorized") is not False or not (ROOT/vault.get("receipt","")).is_file():fail.append("protected cloud vault receipt/relock drift")
  state=x.get("current_state",{})

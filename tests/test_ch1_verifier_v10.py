@@ -189,13 +189,23 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn("messagebox.showerror", source)
         self.assertNotIn("messagebox.showinfo", source)
 
+    def test_start_here_keeps_diagnostic_visible_and_names_next_launcher(self):
+        source = (APP / "START-HERE.cmd").read_text()
+        self.assertIn("pause >nul", source)
+        self.assertIn("READY=Offline safety diagnostic passed", source)
+        self.assertIn("APPROVE-READONLY.cmd", source)
+        self.assertIn("Python 3.11 or newer", source)
+
     def test_cmd_launchers_preserve_verifier_exit_status(self):
         for name in ("APPROVE-READONLY.cmd", "RUN-READONLY.cmd", "START-HERE.cmd"):
             source = (APP / name).read_text()
             self.assertIn('if not exist "%~dp0verifier.py"', source)
             self.assertIn("Extract the entire ZIP", source)
             self.assertNotRegex(source, r"\([^\r\n]*verifier\.py[^\r\n]*%errorlevel%\)")
-            self.assertIn("exit /b %errorlevel%", source if name != "APPROVE-READONLY.cmd" else source.replace("%result%", "%errorlevel%"))
+            if name == "RUN-READONLY.cmd":
+                self.assertIn("exit /b %errorlevel%", source)
+            else:
+                self.assertIn("exit /b %result%", source)
 
     def load_verifier(self):
         spec = importlib.util.spec_from_file_location("ch1_v10_verifier", APP / "verifier.py")

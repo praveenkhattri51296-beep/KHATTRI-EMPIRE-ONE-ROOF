@@ -5,7 +5,7 @@ A materially different replacement path for the PowerShell-only V9 package. It d
 ## Safe flow
 
 1. In Google Cloud, the owner must use an installed-app OAuth client authorized for the YouTube Data API. Do not place that JSON in this repository or package.
-2. Double-click `APPROVE-READONLY.cmd` and select that local JSON in the secure file chooser. No separate preflight is required.
+2. Download and fully extract the ZIP first; do not launch files from inside the compressed-folder view. `START-HERE.cmd` is an optional offline diagnostic that now keeps its result visible and points to the next launcher. Double-click `APPROVE-READONLY.cmd` to begin the real read-only verification and select the local JSON in the secure file chooser. No separate preflight is required.
 3. Review the official Google consent screen. The requested scope must be exactly `youtube.readonly`; approval is always the owner's decision.
 4. After approval, everything else is automatic: a nonce-bound PKCE loopback callback, one official `channels.list(mine=true)` read, exact-handle and channel-ID checks, token revocation, and atomic privacy-minimal receipt creation in Downloads. The receipt is read back and verified before success. Windows Explorer selects the completed receipt for the owner.
 5. Before any OAuth action, the verifier checks every packaged file against `PACKAGE-CONTENTS-SHA256.json`; missing, incomplete or accidentally modified package contents fail closed. This is deterministic corruption/tamper detection, not a substitute for publisher code signing.

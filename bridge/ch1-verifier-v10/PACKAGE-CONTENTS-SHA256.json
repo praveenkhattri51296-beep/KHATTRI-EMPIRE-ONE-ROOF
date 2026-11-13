@@ -1,10 +1,10 @@
 {
   "algorithm": "sha256",
   "files": {
-    "APPROVE-READONLY.cmd": "f9e724a5ae1d3c378cb9bdfd75e352db1d848fce7530001eed6f60652ff2dc7a",
-    "README.md": "1e61b8fd1a6d387b276d832b7f62deb788475ed4db1f2e98dcc6c0436b4d0b3b",
+    "APPROVE-READONLY.cmd": "e14b065785e3dc3493bd18a9468db83f0d5d4b0d1fc29101660abbacf9fa20a0",
+    "README.md": "bd078d2c76b97ace7126e901e83af3e944cc894b90b9d55c070c383088baa459",
     "RUN-READONLY.cmd": "b566c69bb1d5ceebdd0cce87495c36fabb3f49dc5b71c8f3f9b25c0ddbcfbbb1",
-    "START-HERE.cmd": "952cb2d1af2617d7c3037bbe1ec9e261fce886e11cf0ccb435005adbf2d5757a",
+    "START-HERE.cmd": "da8b999d345de60bbdfa704a89f3f6d19936a2972c742a83caf7f5212150bb37",
     "verifier.py": "10592fbe165c32881ca688ec92036ce362acd495ceb2b87ab056198a640d713e"
   },
   "schema": 1

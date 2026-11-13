@@ -58,6 +58,8 @@ def main():
         r"NoRedirectHandler",
         r"MAX_RESPONSE_BYTES\s*=\s*1024\s*\*\s*1024",
         r'token_type\.casefold\(\)\s*!=\s*["\']bearer["\']',
+        r'client_id\.endswith\(["\']\.apps\.googleusercontent\.com["\']\)',
+        r"CHANNEL_ID_PATTERN\.fullmatch\(channel_id\)",
         r'Cache-Control["\'],\s*["\']no-store',
         r"Content-Security-Policy",
         r"messagebox\.showerror",

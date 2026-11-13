@@ -5,6 +5,7 @@ import base64
 import hashlib
 import http.server
 import json
+import re
 import secrets
 import sys
 import time
@@ -22,6 +23,11 @@ AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 REVOKE = "https://oauth2.googleapis.com/revoke"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
+OFFICIAL_AUTH_URIS = {
+    "https://accounts.google.com/o/oauth2/auth",
+    "https://accounts.google.com/o/oauth2/v2/auth",
+}
+CHANNEL_ID_PATTERN = re.compile(r"UC[A-Za-z0-9_-]{22}")
 CALLBACK_SECONDS = 180
 MAX_CONFIG_BYTES = 256 * 1024
 MAX_RESPONSE_BYTES = 1024 * 1024
@@ -107,8 +113,20 @@ def load_installed_config(config_path: Path) -> Tuple[str, Optional[str]]:
     client_id = config.get("client_id")
     if not isinstance(client_id, str) or not client_id.strip():
         raise ValueError("installed-app client_id missing")
+    if len(client_id) > 512 or not client_id.endswith(".apps.googleusercontent.com") or any(ch.isspace() for ch in client_id):
+        raise ValueError("installed-app client_id is not an official Google client ID")
+    auth_uri = config.get("auth_uri")
+    token_uri = config.get("token_uri")
+    if auth_uri is not None and auth_uri not in OFFICIAL_AUTH_URIS:
+        raise ValueError("installed-app auth_uri is not an official Google endpoint")
+    if token_uri is not None and token_uri != TOKEN:
+        raise ValueError("installed-app token_uri is not the official Google endpoint")
     client_secret = config.get("client_secret")
-    if client_secret is not None and not isinstance(client_secret, str):
+    if client_secret is not None and (
+        not isinstance(client_secret, str)
+        or len(client_secret) > 1024
+        or any(ch in client_secret for ch in "\r\n")
+    ):
         raise ValueError("installed-app client_secret is invalid")
     return client_id, client_secret
 
@@ -243,8 +261,8 @@ def run(config_path: Path, output: Path) -> int:
         channel_id = channel.get("id")
         if str(handle).casefold() != EXPECTED_HANDLE.casefold():
             raise ValueError("exact channel handle mismatch")
-        if not isinstance(channel_id, str) or not channel_id:
-            raise ValueError("official channel ID missing")
+        if not isinstance(channel_id, str) or CHANNEL_ID_PATTERN.fullmatch(channel_id) is None:
+            raise ValueError("official channel ID missing or malformed")
         receipt = {
             "schema": 2,
             "observed_at": datetime.now(timezone.utc).isoformat(),

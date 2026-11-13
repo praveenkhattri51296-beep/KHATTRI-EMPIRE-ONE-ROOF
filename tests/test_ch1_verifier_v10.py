@@ -111,6 +111,28 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertNotIn("videos.insert", source)
         self.assertNotIn("channels.update", source)
 
+    def test_installed_app_config_requires_official_google_identity_and_endpoints(self):
+        verifier = self.load_verifier()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "client.json"
+            valid = {
+                "installed": {
+                    "client_id": "123-example.apps.googleusercontent.com",
+                    "client_secret": "public-installed-app-secret",
+                    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+                    "token_uri": verifier.TOKEN,
+                }
+            }
+            path.write_text(json.dumps(valid))
+            self.assertEqual(
+                verifier.load_installed_config(path),
+                (valid["installed"]["client_id"], valid["installed"]["client_secret"]),
+            )
+            valid["installed"]["client_id"] = "attacker.example"
+            path.write_text(json.dumps(valid))
+            with self.assertRaisesRegex(ValueError, "official Google client ID"):
+                verifier.load_installed_config(path)
+
     def test_api_redirects_and_oversized_responses_fail_closed(self):
         verifier = self.load_verifier()
         handler = verifier.NoRedirectHandler()
@@ -135,7 +157,7 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn('revocation_target = refresh if isinstance(refresh, str) and refresh else access', source)
         self.assertLess(source.index("if granted != {SCOPE}"), source.index("revoked = revoke(revocation_target)"))
         self.assertLess(source.index("revoked = revoke(revocation_target)"), source.index("if verification_error is not None"))
-        self.assertIn("if not isinstance(channel_id, str) or not channel_id", source)
+        self.assertIn("CHANNEL_ID_PATTERN.fullmatch(channel_id) is None", source)
 
     def test_guided_failures_are_visible_without_success_confirmation(self):
         source = (APP / "verifier.py").read_text()

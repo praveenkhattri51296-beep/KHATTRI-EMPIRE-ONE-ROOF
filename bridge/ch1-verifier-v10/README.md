@@ -17,6 +17,7 @@ A materially different replacement path for the PowerShell-only V9 package. It d
 - No upload/update/delete YouTube endpoint and no write scope.
 - No token persistence. A receipt is withheld if revocation cannot be verified.
 - Token, revocation and channel API calls reject unexpected redirects, cap responses at 1 MiB and require a Bearer token before the owned-channel read; credentials are never forwarded to a redirected destination.
+- The selected JSON must be an installed-app configuration with an official `*.apps.googleusercontent.com` client ID and official Google authorization/token endpoints. The official channel ID must match YouTube's exact `UC` identifier format.
 - No OAuth client configuration is bundled, copied, printed or included in the receipt.
 - Owner consent remains mandatory; automation cannot click or accept it.
 - A valid receipt proves read-only channel control only. It does not authorize branding changes or publishing.

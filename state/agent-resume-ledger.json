@@ -12,6 +12,18 @@
       "next_requirement": "CH1_SUBLINE_MAPPING_PENDING",
       "previous_digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "digest": "77393698ce19d9292f87e181bb6f4f28a1064c61c446215a8126649498bc0ff1"
+    },
+    {
+      "source_commit": "c918e3a3b248c9261a313369781b039159b49a99",
+      "ci_run_id": 43415233980,
+      "ci_result": "success",
+      "ci_observed_at_utc": "2026-11-13T11:13:32+00:00",
+      "unit_tests_passed": 354,
+      "isolated_checks_passed": 66,
+      "isolated_checks_total": 66,
+      "next_requirement": "CH1_SUBLINE_MAPPING_PENDING",
+      "previous_digest": "77393698ce19d9292f87e181bb6f4f28a1064c61c446215a8126649498bc0ff1",
+      "digest": "ab5c0488ad180c0aef68b4a452fc4063fc266f7960b76061255be083c53bfcca"
     }
   ]
 }

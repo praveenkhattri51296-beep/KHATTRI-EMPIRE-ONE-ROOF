@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STEPS = [
     ('snapshot_budget', ['scripts/snapshot_budget_gate.py']),
     ('resume_ledger', ['scripts/resume_ledger_gate.py']),
+    ('canon_continuity', ['scripts/canon_continuity_gate.py']),
     ('unit_tests', ['-m', 'unittest', 'discover', '-s', 'tests', '-v']),
     *[(name.removesuffix('.py'), ['scripts/' + name]) for name in [
         'hygiene_gate.py', 'storage_hygiene_gate.py', 'agent_guard.py',
@@ -45,6 +46,7 @@ STEPS = [
         'packaging_preflight', 'design_brief_preflight', 'team_scorecard',
         'ch1_control_gate', 'ch1_v10_package_gate', 'ch1_owner_receipt_gate',
         'strict_line_progression_gate']],
+    ('owner_control_center', ['scripts/owner_control_center.py', '--json']),
     ('ch1_policy_result', ['scripts/ch1_policy_result.py', '--verify']),
     *[(name, ['scripts/' + name + '.py']) for name in [
         'autonomy_control_gate', 'disaster_recovery_gate', 'recovery_delta_gate',

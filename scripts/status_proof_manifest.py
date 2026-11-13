@@ -13,6 +13,8 @@ FIXED = [
     ROOT / "state/rights-manifest.json",
     ROOT / "state/toonbaazi-development.json",
 ]
+CONTINUITY_INPUTS = [ROOT / "state/agent-resume-ledger.json", ROOT / "config/canon-continuity-registry.json"]
+MAX_CONTINUITY_BYTES = 200_000
 
 
 def candidates():
@@ -36,6 +38,13 @@ def build():
             "bytes": len(data),
             "sha256": hashlib.sha256(data).hexdigest(),
         })
+    continuity_inputs = []
+    for path in CONTINUITY_INPUTS:
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_size > MAX_CONTINUITY_BYTES:
+            failures.append("missing, unsafe or oversized continuity input: " + path.relative_to(ROOT).as_posix())
+            continue
+        data = path.read_bytes()
+        continuity_inputs.append({"path": path.relative_to(ROOT).as_posix(), "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
     return {
         "version": 1,
         "name": "ULTIMATE EXTREME GOD-TIER — Status Proof Manifest",
@@ -44,8 +53,9 @@ def build():
         "run_id": os.environ.get("GITHUB_RUN_ID") or None,
         "algorithm": "sha256",
         "files": files,
+        "continuity_input_digests": continuity_inputs,
         "failures": failures,
-        "truth": "This manifest binds the exact bounded status files uploaded by CI. It does not authenticate owner/external evidence or grant mutation authority."
+        "truth": "This manifest binds the bounded status files uploaded by CI and hashes continuity inputs without uploading their contents. It does not authenticate owner/external evidence or grant mutation authority."
     }
 
 

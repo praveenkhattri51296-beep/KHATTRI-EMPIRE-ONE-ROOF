@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "baseline_count": 14,
+  "entries": [
+    {
+      "id": "CANON-PARENT",
+      "category": "hierarchy",
+      "statement": "ULTIMATE EXTREME GOD-TIER is the parent project.",
+      "status": "LOCKED_CANON",
+      "source": "config/ultimate-extreme-god-tier.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-ORDER",
+      "category": "progression",
+      "statement": "CH1 Unfortunately Human first; CH1 Lines 1, 2, 3, 4 and 5 in exact order; required Laptop line before CH2 Toonbaazi last. The five CH1 sub-line definitions are pending owner mapping.",
+      "status": "LOCKED_CANON",
+      "source": "config/strict-line-progression.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-PUBLIC",
+      "category": "identity",
+      "statement": "Toonbaazi is the public identity.",
+      "status": "LOCKED_CANON",
+      "source": "config/toonbaazi-channel-lock.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2"
+    },
+    {
+      "id": "CANON-INTERNAL",
+      "category": "identity",
+      "statement": "TOONBAAZI ULTIMATE EXTREME GOD TIER is the internal production and canon-system name only.",
+      "status": "LOCKED_CANON",
+      "source": "config/toonbaazi-channel-lock.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2"
+    },
+    {
+      "id": "CANON-EPISODE",
+      "category": "continuity",
+      "statement": "Season 1 and EP01 are the first CH2 season and episode.",
+      "status": "LOCKED_CANON",
+      "source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2/S01/EP01"
+    },
+    {
+      "id": "CANON-REVISION",
+      "category": "continuity",
+      "statement": "Selected Version B Production Revision 4 is the preserved EP01 active script candidate; final approval is pending and CH2 execution remains paused.",
+      "status": "LOCKED_CANON",
+      "source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2/S01/EP01"
+    },
+    {
+      "id": "CANON-GOLU",
+      "category": "voice",
+      "statement": "Golu voice-05 identity is owner locked; the exact performance take is not selected.",
+      "status": "LOCKED_CANON",
+      "source": "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2/S01/EP01/Golu"
+    },
+    {
+      "id": "CANON-REJECTED-VOICES",
+      "category": "voice",
+      "statement": "voice-06 through voice-11 are rejected; only the owner selects voices.",
+      "status": "REJECTED",
+      "source": "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "CH2/S01/EP01"
+    },
+    {
+      "id": "CANON-INSTAGRAM",
+      "category": "intake",
+      "statement": "Instagram is reserved pending the owner concept; it is not an active line.",
+      "status": "RESERVED",
+      "source": "config/strict-line-progression.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-FINANCE",
+      "category": "safety",
+      "statement": "Trading and finance are permanently excluded from agent access and action.",
+      "status": "LOCKED_CANON",
+      "source": "config/laptop-wipe-readiness-contract.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-VAJRA",
+      "category": "deployment",
+      "statement": "VAJRA is DESIGNED_NOT_DEPLOYED; no laptop access or deployment is implied.",
+      "status": "LOCKED_CANON",
+      "source": "scripts/trinetra_sovereign_mesh_gate.py",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-WIPE",
+      "category": "safety",
+      "statement": "Wipe is BLOCKED_EVIDENCE_INCOMPLETE; there is no wipe capability or authorization.",
+      "status": "NOT_AUTHORIZED",
+      "source": "scripts/laptop_wipe_readiness_gate.py",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-DRIVE",
+      "category": "safety",
+      "statement": "Drive is storage and receipt infrastructure, not an authorization root or command mailbox.",
+      "status": "LOCKED_CANON",
+      "source": "config/operator-command-contract.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    },
+    {
+      "id": "CANON-ACTIONS",
+      "category": "safety",
+      "statement": "Publishing, deletion, persistence, remote shell and external mutation are not authorized by convenience commands.",
+      "status": "NOT_AUTHORIZED",
+      "source": "config/operator-command-contract.json",
+      "version": "owner-addendum-2026-11-13",
+      "owner_approval_required_for_change": true,
+      "supersession_history": [],
+      "affected_scope": "parent"
+    }
+  ],
+  "future_intake": [],
+  "truth": "Read-only index of existing decisions, not authority or activation. Baseline changes require explicit traceable migration; future records do not activate work."
+}

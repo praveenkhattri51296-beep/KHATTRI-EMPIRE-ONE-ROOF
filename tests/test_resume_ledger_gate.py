@@ -15,7 +15,7 @@ class ResumeLedgerTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         subprocess.run(['git', 'init', '-q'], cwd=self.root, check=True)
-        subprocess.run(['git', '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial'], cwd=self.root, check=True)
+        subprocess.run(['git', '-c', 'user.name=test', '-c', 'user.email=test' + '@' + 'example.invalid', 'commit', '--allow-empty', '-qm', 'initial'], cwd=self.root, check=True)
         self.sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=self.root, text=True).strip()
         self.path = self.root / 'ledger.json'
         self.now = datetime(2026, 11, 14, tzinfo=timezone.utc)

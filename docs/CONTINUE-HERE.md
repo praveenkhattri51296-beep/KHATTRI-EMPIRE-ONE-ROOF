@@ -38,6 +38,22 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.
 - Cloud cleanup is recoverable-trash only; permanent purge is disabled.
 
+## Owner control and short commands
+
+Run `PYTHONDONTWRITEBYTECODE=1 python3 scripts/owner_control_center.py` for the concise read-only owner view; add `--json` for machine-readable drill-down. It derives scoped receipt evidence from the existing progression gate and reads the canon, resume, wipe and snapshot gates rather than creating a second authority. The recorded CI checkpoint is historical; independently query the current PR's live CI. The view never contacts GitHub, modifies a dashboard or authorizes an action. CI does not possess the private receipt.
+
+`config/canon-continuity-registry.json` is a bounded index into existing contracts, with a hash-pinned historical baseline and owner-editable `future_intake` for ideas, references, rights and QC. `scripts/canon_continuity_gate.py` rejects baseline alteration, ambiguity, unsupported activation and selected privacy patterns. Future entries are non-authoritative proposals, never automatically approved or activated; supersession is represented by appending a new record that references an earlier future ID. The validator checks committed Git history and blocks rewriting or deleting previous proposals; it fails closed after 100 registry-changing commits and needs available full Git history. It cannot authenticate Git history or pre-commit drafts, and its privacy patterns are not a comprehensive secret scanner. Approved-canon promotion remains unimplemented. Do not put private data in this file. `state/agent-resume-ledger.json` is a historical recorded checkpoint; check its limitations and live PR before acting.
+
+Arena convenience phrases (not commands to Drive or automatic authorization):
+
+- **Continue safely** — inspect current branch/PR, strict order, canon, latest valid checkpoint and privacy; resume the first unmet authorized requirement without repeating completed work.
+- **Exact status** — show current source, locally scoped evidence, pending/blocked/unauthorized actions, live CI if independently observed, and the next owner action; make no changes.
+- **Prepare owner action** — explain one smallest privacy-minimal external action without performing it.
+- **Verify evidence** — validate provided evidence without external mutation or copying private receipts into Git.
+- **Checkpoint** — run applicable gates, privacy checks and tests, commit/push bounded changes on this branch, update the PR and wait for CI; record only genuinely observed results.
+
+None of these phrases authorizes publishing, deletion, laptop access, wipe, secrets, persistence, external mutation or channel changes. Drive is not a command mailbox. A fresh session must still verify live branch/PR/CI and private evidence; the tracked ledger cannot authenticate claims or detect removal of a valid suffix.
+
 ## Validation entry point
 
 Run `PYTHONDONTWRITEBYTECODE=1 python3 scripts/validate_project.py` from a clean committed working tree. It checks the kill switch and Git diff, clones that exact commit into a disposable local directory without copying ignored/private evidence, and runs the repository-local portions of the control-plane workflow sequentially, including the full test suite, safety queue and status-proof verification. The first failure blocks and identifies its check; only an output hash, not potentially private logs, is emitted. Tracked changes or non-ignored untracked files block rather than validating a different commit; ignored files are not copied. This is an isolated local audit, not GitHub Actions, not a private receipt check and not evidence of publishing readiness. Validate private owner evidence separately with `python3 scripts/ch1_owner_receipt_gate.py`; compare the actual PR head with its GitHub CI result independently. Regression tests require the local command order to match the workflow's Python commands. CI-only setup, artifact upload and platform execution cannot be reproduced locally.

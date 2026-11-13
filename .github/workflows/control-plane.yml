@@ -34,6 +34,8 @@ jobs:
         run: python scripts/snapshot_budget_gate.py
       - name: Historical resume ledger integrity
         run: python scripts/resume_ledger_gate.py
+      - name: Canon and continuity integrity
+        run: python scripts/canon_continuity_gate.py
       - name: Tests
         run: |
           set +e
@@ -126,6 +128,8 @@ jobs:
         run: python scripts/ch1_owner_receipt_gate.py
       - name: Strict progression and scoped evidence view
         run: python scripts/strict_line_progression_gate.py
+      - name: Read-only owner control center
+        run: python scripts/owner_control_center.py --json
       - name: CH1 privacy-minimal diagnostic result gate
         run: python scripts/ch1_policy_result.py --verify
       - name: Evidence-based autonomy control gate

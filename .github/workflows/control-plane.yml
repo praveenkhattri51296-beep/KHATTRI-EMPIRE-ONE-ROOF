@@ -1,6 +1,8 @@
 name: Creator Control Plane
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 */6 * * *"

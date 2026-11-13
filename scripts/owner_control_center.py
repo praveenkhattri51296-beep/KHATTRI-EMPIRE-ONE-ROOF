@@ -63,6 +63,61 @@ def live_pr(head):
         return {'state': 'UNAVAILABLE', 'url': None, 'head': None}
 
 
+def live_main(head):
+    """Read-only exact-main push audit; no inference from an earlier PR or merge base."""
+    unavailable = {'state': 'UNAVAILABLE', 'head': head, 'url': None, 'source': 'MAIN_PUSH_AUDIT'}
+    if not isinstance(head, str) or not re.fullmatch(r'[0-9a-f]{40}', head):
+        return unavailable
+    ref_args = ['gh', 'api', 'repos/praveenkhattri51296-beep/youtube-uploader/git/ref/heads/main']
+    try:
+        ref = json.loads(command(ref_args) or 'null')
+        if not isinstance(ref, dict) or not isinstance(ref.get('object'), dict) or ref['object'].get('sha') != head:
+            return {**unavailable, 'state': 'MAIN_HEAD_MISMATCH'}
+        args = ['gh', 'api', '-X', 'GET', 'repos/praveenkhattri51296-beep/youtube-uploader/actions/workflows/control-plane.yml/runs',
+                '-f', 'head_sha=' + head, '-f', 'event=push', '-f', 'branch=main', '-f', 'per_page=1']
+        result = json.loads(command(args) or 'null')
+        runs = result.get('workflow_runs') if isinstance(result, dict) else None
+        if not isinstance(runs, list):
+            return unavailable
+        if not runs:
+            return {**unavailable, 'state': 'PENDING_MAIN_AUDIT'}
+        run = runs[0]
+        if (not isinstance(run, dict) or type(run.get('id')) is not int or run['id'] <= 0
+                or run.get('head_sha') != head or run.get('head_branch') != 'main' or run.get('event') != 'push'
+                or run.get('path') != '.github/workflows/control-plane.yml'
+                or not isinstance(run.get('repository'), dict) or run['repository'].get('full_name') != 'praveenkhattri51296-beep/youtube-uploader'
+                or not isinstance(run.get('head_repository'), dict) or run['head_repository'].get('full_name') != 'praveenkhattri51296-beep/youtube-uploader'
+                or run.get('html_url') != 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/' + str(run['id'])):
+            return unavailable
+        base = {**unavailable, 'url': run['html_url'], 'run_id': run['id']}
+        if run.get('status') != 'completed':
+            return {**base, 'state': 'PENDING_MAIN_AUDIT'}
+        if run.get('conclusion') != 'success':
+            return {**base, 'state': 'BLOCKED_MAIN_AUDIT'}
+        detail = json.loads(command(['gh', 'run', 'view', str(run['id']), '--repo',
+                                     'praveenkhattri51296-beep/youtube-uploader', '--json',
+                                     'databaseId,headSha,status,conclusion,event,url,jobs']) or 'null')
+        if (not isinstance(detail, dict) or detail.get('databaseId') != run['id'] or detail.get('headSha') != head
+                or detail.get('event') != 'push' or detail.get('status') != 'completed'
+                or detail.get('conclusion') != 'success' or detail.get('url') != run['html_url']):
+            return unavailable
+        jobs = detail.get('jobs')
+        if not isinstance(jobs, list) or not jobs or any(not isinstance(j, dict) or j.get('status') != 'completed' or j.get('conclusion') != 'success' for j in jobs):
+            return {**base, 'state': 'BLOCKED_MAIN_AUDIT'}
+        audit = [j for j in jobs if j.get('name') == 'audit']
+        steps = audit[0].get('steps') if len(audit) == 1 else None
+        required = {'Tests', 'Strict progression and scoped evidence view'}
+        if (not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps)
+                or any(sum(step.get('name') == name and step.get('status') == 'completed' and step.get('conclusion') == 'success' for step in steps) != 1 for name in required)):
+            return {**base, 'state': 'REQUIRED_AUDIT_NOT_OBSERVED'}
+        ref_again = json.loads(command(ref_args) or 'null')
+        if not isinstance(ref_again, dict) or not isinstance(ref_again.get('object'), dict) or ref_again['object'].get('sha') != head:
+            return {**base, 'state': 'MAIN_HEAD_MISMATCH'}
+        return {**base, 'state': 'SUCCESS'}
+    except (ValueError, TypeError, KeyError):
+        return unavailable
+
+
 def build(live=False):
     progression = gate('strict_line_progression_gate.py')
     canon = gate('canon_continuity_gate.py')
@@ -95,12 +150,15 @@ def build(live=False):
     if receipt_state not in ('VERIFIED', 'PENDING_EXTERNAL_EVIDENCE'):
         receipt_state = 'BLOCKED'; inputs_ok = False
     recorded = ledger.get('latest_recorded_commit') if ledger else None
-    observed_pr = live_pr(head) if live else None
-    ci_current = bool(observed_pr and observed_pr.get('state') == 'SUCCESS' and observed_pr.get('head') == head and status == '')
+    observed_pr = live_pr(head) if live and branch != 'main' else None
+    main_audit = live_main(head) if live and branch == 'main' else None
+    observed_ci = main_audit if branch == 'main' else observed_pr
+    ci_current = bool(observed_ci and observed_ci.get('state') == 'SUCCESS' and observed_ci.get('head') == head and status == '')
     # Recheck source after the evidence and live CI reads, rather than treating a moving worktree as covered.
     end_head = command(['git', 'rev-parse', '--verify', 'HEAD'])
+    end_branch = command(['git', 'branch', '--show-current'])
     end_status = command(['git', 'status', '--porcelain', '--untracked-files=normal'])
-    stable = bool(head and head == end_head and status == '' and end_status == ''
+    stable = bool(head and head == end_head and branch == end_branch and status == '' and end_status == ''
                   and isinstance(evidence, list) and len(evidence) == 1 and isinstance(evidence[0], dict)
                   and evidence[0].get('source_commit') == head and evidence[0].get('tracked_worktree') == 'CLEAN_TRACKED')
     if not inputs_ok:
@@ -142,15 +200,17 @@ def build(live=False):
                'recorded_isolated_checks_passed': ledger.get('latest_recorded_isolated_checks_passed') if ledger else None,
                'recorded_isolated_checks_total': ledger.get('latest_recorded_isolated_checks_total') if ledger else None,
                'applies_to_current_commit': bool(head and head == recorded and status == ''),
-               'live_github_ci': observed_pr['state'] if observed_pr else 'NOT_OBSERVED',
+               'live_github_ci': observed_ci['state'] if observed_ci else 'NOT_OBSERVED',
+               'live_ci_source': ('MAIN_PUSH_AUDIT' if main_audit else 'OPEN_PR_CHECKS' if observed_pr else 'NOT_OBSERVED'),
+               'live_ci_run': main_audit if main_audit else None,
                'live_ci_applies_to_worktree': bool(ci_current and stable)},
         'audit': {'canon_gate': 'PASS' if canon else 'BLOCKED', 'progression_gate': 'PASS' if progression else 'BLOCKED',
                   'snapshot_budget': 'PASS' if budget else 'BLOCKED', 'wipe_gate': 'BLOCKED_EVIDENCE_INCOMPLETE' if wipe and wipe.get('state') == 'BLOCKED_EVIDENCE_INCOMPLETE' else 'BLOCKED',
                   'private_receipt': receipt_state, 'private_paths_tracked': 'NO_KNOWN_PRIVATE_PATHS' if private_paths == '' else 'BLOCKED_OR_UNAVAILABLE',
                   'full_test_suite': 'NOT_RUN_BY_THIS_VIEW', 'ci_private_evidence': 'PENDING_PRIVATE_EVIDENCE'},
-        'pull_request': observed_pr if observed_pr else {'state': 'NOT_OBSERVED', 'url': None},
+        'pull_request': observed_pr if observed_pr else {'state': 'NOT_APPLICABLE_ON_MAIN' if branch == 'main' and live else 'NOT_OBSERVED', 'url': None},
         'archive_provenance': archive if archive else {'state': 'BLOCKED'},
-        'limitations': ['Live PR/CI is queried only with --live. Historical ledger claims are not authentication; this view never mutates external state.',
+        'limitations': ['Live PR/CI is queried only with --live. Main requires a successful exact-current-main push audit; a merged PR result is not substituted for it. Historical ledger claims are not authentication; this view never mutates external state.',
                         'CI cannot observe private receipts. Green tests never authorize publication or wipe.',
                         'Line 1 is the repository receipt lock; Lines 2–5 definitions remain pending owner canon. The seven-parent-line contract is not that mapping.',
                         'No score, platform UI control, cloud mutation or proof of restored backup is implied.'],

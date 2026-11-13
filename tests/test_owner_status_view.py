@@ -19,11 +19,11 @@ class OwnerControlCenterTests(unittest.TestCase):
             'archive_provenance_gate.py': {'ok':True, 'state':'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'},
         }
 
-    def build(self, status='', head='a'*40, live=False, receipt_ready=False, pr=None):
+    def build(self, status='', head='a'*40, live=False, receipt_ready=False, pr=None, branch='feature', main_audit=None):
         with patch.object(center, 'gate', side_effect=lambda name: self.results.get(name)), \
              patch.object(center, 'evaluate_ch1_control', return_value=({'readonly_control_ready': receipt_ready, 'activation_ready': False}, [])), \
-             patch.object(center, 'live_pr', return_value=pr), \
-             patch.object(center, 'command', side_effect=lambda args: status if 'status' in args else '' if 'ls-files' in args else head):
+             patch.object(center, 'live_pr', return_value=pr), patch.object(center, 'live_main', return_value=main_audit), \
+             patch.object(center, 'command', side_effect=lambda args: status if 'status' in args else '' if 'ls-files' in args else branch if 'branch' in args else head):
             return center.build(live=live)
 
     def test_stale_ci_is_not_a_tick_for_current_source(self):
@@ -89,6 +89,57 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertEqual(self.build(live=True, receipt_ready=False, pr=pr)['ch1_line_1']['state'], 'PENDING_LOCAL_RECEIPT_OR_CONTROL')
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'PENDING_EXTERNAL_EVIDENCE'}]
         self.assertEqual(self.build(live=True, receipt_ready=True, pr=pr)['ch1_line_1']['state'], 'PENDING_LOCAL_RECEIPT_OR_CONTROL')
+
+    def test_post_merge_main_requires_exact_successful_push_audit(self):
+        sha = 'a'*40; url = 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'
+        ref = {'object': {'sha': sha}}
+        repo = {'full_name': 'praveenkhattri51296-beep/youtube-uploader'}
+        run = {'id': 12, 'head_sha': sha, 'head_branch': 'main', 'event': 'push', 'status': 'completed', 'conclusion': 'success', 'html_url': url,
+               'path': '.github/workflows/control-plane.yml', 'repository': repo, 'head_repository': repo}
+        steps = [{'name': n, 'status':'completed', 'conclusion':'success'} for n in ('Tests', 'Strict progression and scoped evidence view')]
+        detail = {'databaseId':12, 'headSha':sha, 'event':'push', 'status':'completed', 'conclusion':'success', 'url':url,
+                  'jobs':[{'name':'audit','status':'completed','conclusion':'success','steps':steps}]}
+        def execute(run_value=run, detail_value=detail, ref_values=None):
+            refs = iter(ref_values or [ref, ref])
+            def command(args):
+                if 'git/ref/heads/main' in ' '.join(args): return json.dumps(next(refs))
+                if 'actions/workflows/' in ' '.join(args): return json.dumps({'workflow_runs': [] if run_value is None else [run_value]})
+                if args[:3] == ['gh', 'run', 'view']: return json.dumps(detail_value)
+                return None
+            with patch.object(center, 'command', side_effect=command): return center.live_main(sha)
+        self.assertEqual(execute()['state'], 'SUCCESS')
+        self.assertEqual(execute(run_value=None)['state'], 'PENDING_MAIN_AUDIT')
+        self.assertEqual(execute(run_value={**run, 'status':'in_progress', 'conclusion':None})['state'], 'PENDING_MAIN_AUDIT')
+        self.assertEqual(execute(run_value={**run, 'conclusion':'failure'})['state'], 'BLOCKED_MAIN_AUDIT')
+        for change in ({'event':'pull_request'}, {'head_branch':'other'}, {'head_sha':'b'*40}, {'html_url':'https://example.invalid/run'}, {'id':True},
+                       {'path':'.github/workflows/other.yml'}, {'repository':{'full_name':'other/repo'}}, {'head_repository':None}):
+            with self.subTest(change=change): self.assertEqual(execute(run_value={**run, **change})['state'], 'UNAVAILABLE')
+        self.assertEqual(execute(detail_value={**detail, 'headSha':'b'*40})['state'], 'UNAVAILABLE')
+        missing = copy.deepcopy(detail); missing['jobs'][0]['steps'].pop()
+        self.assertEqual(execute(detail_value=missing)['state'], 'REQUIRED_AUDIT_NOT_OBSERVED')
+        failed = copy.deepcopy(detail); failed['jobs'][0]['conclusion'] = 'failure'
+        self.assertEqual(execute(detail_value=failed)['state'], 'BLOCKED_MAIN_AUDIT')
+        self.assertEqual(execute(ref_values=[ref, {'object':{'sha':'b'*40}}])['state'], 'MAIN_HEAD_MISMATCH')
+        self.assertEqual(execute(ref_values=[{'object':{'sha':'b'*40}}])['state'], 'MAIN_HEAD_MISMATCH')
+
+    def test_workflow_runs_same_audit_on_main_push(self):
+        workflow = (center.ROOT / '.github/workflows/control-plane.yml').read_text()
+        self.assertIn('  push:\n    branches: [main]\n', workflow)
+        self.assertIn('  pull_request:\n', workflow)
+        self.assertIn('      - name: Tests\n', workflow)
+        self.assertIn('      - name: Strict progression and scoped evidence view\n', workflow)
+
+    def test_main_and_pr_ci_cannot_substitute_for_each_other(self):
+        sha = 'a'*40
+        self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':sha, 'tracked_worktree':'CLEAN_TRACKED'}]
+        result = {'state':'SUCCESS', 'head':sha, 'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'}
+        report = self.build(branch='main', live=True, receipt_ready=True, main_audit=result)
+        self.assertEqual(report['ch1_line_1']['state'], 'VERIFIED_READ_ONLY_OWNER_CONTROL')
+        self.assertEqual(report['ci']['live_ci_source'], 'MAIN_PUSH_AUDIT')
+        self.assertEqual(report['transition_to_line_2']['state'], 'PENDING_OWNER_CANON')
+        self.assertEqual(self.build(branch='main', live=True, receipt_ready=True, pr=result, main_audit=None)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.assertEqual(self.build(branch='feature', live=True, receipt_ready=True, main_audit=result, pr=None)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.assertEqual(self.build(branch='main', status=' M f', live=True, receipt_ready=True, main_audit=result)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
 
     def test_export_is_bounded_and_fails_if_inputs_blocked(self):
         report = self.build(); exported = center.continuity_export(report)

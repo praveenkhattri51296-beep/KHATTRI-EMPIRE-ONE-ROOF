@@ -10,6 +10,7 @@ CHANNEL_ID=re.compile(r'^UC[A-Za-z0-9_-]{22}$')
 REQUIRED_SCOPE='https://www.googleapis.com/auth/youtube.readonly'
 REQUIRED_EVIDENCE_FLAGS=frozenset({'exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked'})
 MAX_RECEIPT_AGE_DAYS=90
+PRIVATE_PIN=Path('state/ch1-independent-channel-pin.json')
 ALLOWED_FIELDS={'schema','observed_at','handle','channel_id','verified_scopes','exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked','verifier_build_id','channel_identity_evidence_reference','execution_evidence_reference'}
 FORBIDDEN={'token','access_token','refresh_token','credentials','passphrase','client_secret','oauth_code','authorization_header','cookie','private_conversation','personal_filename'}
 def unique_object(pairs):
@@ -48,6 +49,18 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  if type(contract.get('owner_receipt_maximum_age_days')) is not int or contract['owner_receipt_maximum_age_days']!=MAX_RECEIPT_AGE_DAYS:
   fail.append('owner receipt maximum age contract drift')
  if fail:return {**base,'ok':False,'state':'BLOCKED','present':path.is_file(),'failures':fail},fail
+ expected_id=contract.get('expected_channel_id')
+ pin_path=root/PRIVATE_PIN
+ if pin_path.exists() or pin_path.is_symlink():
+  try:
+   if pin_path.is_symlink() or not pin_path.is_file():raise ValueError('invalid pin file')
+   pin=load(pin_path)
+   if not isinstance(pin,dict) or set(pin)!={'schema','handle','channel_id','source'} or type(pin['schema']) is not int or pin['schema']!=1 or pin['handle']!=contract['expected_handle'] or pin['source']!='owner-confirmed-youtube-studio-advanced-settings' or not isinstance(pin['channel_id'],str) or not CHANNEL_ID.fullmatch(pin['channel_id']):raise ValueError('invalid pin')
+   if expected_id is not None and expected_id!=pin['channel_id']:raise ValueError('conflicting pins')
+   expected_id=pin['channel_id']
+  except (OSError,ValueError):fail.append('independent owner pin is unreadable, invalid, ambiguous or conflicts with contract')
+ if expected_id is not None and (not isinstance(expected_id,str) or not CHANNEL_ID.fullmatch(expected_id)):fail.append('expected channel ID pin is malformed')
+ if fail:return {**base,'ok':False,'state':'BLOCKED','present':path.is_file(),'failures':fail},fail
  if not path.is_file():return {**base,'ok':True,'state':'PENDING_OWNER_RECEIPT','present':False,'failures':[],'truth':'No owner-control receipt exists. Missing owner evidence remains pending and no OAuth or channel control is inferred.'},[]
  try:r=load(path)
  except (OSError,ValueError):
@@ -57,9 +70,7 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  if set(r)!=ALLOWED_FIELDS:fail.append('owner receipt fields are incomplete or unexpected')
  if type(r.get('schema')) is not int or r.get('schema')!=2 or r.get('handle')!=contract['expected_handle'] or r.get('verifier_build_id')!=contract['verifier_build_id']:fail.append('schema, verifier build or exact handle mismatch')
  if not CHANNEL_ID.fullmatch(str(r.get('channel_id',''))):fail.append('exact YouTube channel ID format is invalid')
- expected_id=contract.get('expected_channel_id')
- if expected_id is not None and not CHANNEL_ID.fullmatch(str(expected_id)):fail.append('expected channel ID pin is malformed')
- elif expected_id is not None and r.get('channel_id')!=expected_id:fail.append('channel ID does not match independently configured pin')
+ if expected_id is not None and r.get('channel_id')!=expected_id:fail.append('channel ID does not match independently configured pin')
  scopes=r.get('verified_scopes')
  if scopes!=[REQUIRED_SCOPE]:fail.append('verified scopes must contain only youtube.readonly')
  for field in contract['receipt_required_true']:

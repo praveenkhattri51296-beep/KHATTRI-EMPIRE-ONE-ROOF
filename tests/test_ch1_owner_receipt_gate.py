@@ -22,6 +22,27 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
    self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_INDEPENDENT_CHANNEL_ID_PIN');self.assertFalse(report['channel_id_pinned'])
    c['expected_channel_id']='UCzyxwvutsrqponmlkjihgfe';cp.write_text(json.dumps(c));report,fail=evaluate(root,NOW)
    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
+ def test_private_independent_pin_verifies_without_publishing_authority(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';c=json.loads(cp.read_text());c.pop('expected_channel_id');cp.write_text(json.dumps(c))
+   pin=root/'state/ch1-independent-channel-pin.json';pin.write_text(json.dumps({'schema':1,'handle':r['handle'],'channel_id':'UCabcdefghijklmnopqrstuv','source':'owner-confirmed-youtube-studio-advanced-settings'}))
+   before=path.read_bytes();report,fail=evaluate(root,NOW)
+   self.assertFalse(fail);self.assertEqual(report['state'],'VERIFIED_READ_ONLY_OWNER_CONTROL');self.assertFalse(report['authorizes_publish']);self.assertFalse(report['authorizes_branding_change']);self.assertEqual(before,path.read_bytes())
+   r['channel_id']='UCzyxwvutsrqponmlkjihgfe';path.write_text(json.dumps(r));report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('does not match' in x for x in fail))
+   path.unlink();report,fail=evaluate(root,NOW);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OWNER_RECEIPT')
+ def test_private_pin_symlink_is_rejected(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);pin=root/'state/ch1-independent-channel-pin.json';pin.symlink_to(path)
+   before=path.read_bytes();report,fail=evaluate(root,NOW)
+   self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertEqual(path.read_bytes(),before)
+ def test_invalid_ambiguous_and_conflicting_private_pins_block_even_without_receipt(self):
+  valid={'schema':1,'handle':'@unfortunatelyhuman_','channel_id':'UCabcdefghijklmnopqrstuv','source':'owner-confirmed-youtube-studio-advanced-settings'}
+  variants=['{','[]',json.dumps({**valid,'schema':True}),json.dumps({**valid,'handle':'@wrong'}),json.dumps({**valid,'source':'receipt'}),json.dumps({**valid,'extra':'x'}),json.dumps({**valid,'channel_id':'UCzyxwvutsrqponmlkjihgfe'}),'{"schema":1,"schema":1}']
+  for raw in variants:
+   with self.subTest(raw=raw),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);pin=root/'state/ch1-independent-channel-pin.json';pin.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertEqual(path.read_bytes(),before)
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
  def test_ambiguous_contract_pin_blocks_in_either_order_without_changing_receipt(self):
   for first,second in (('UCabcdefghijklmnopqrstuv','UCzyxwvutsrqponmlkjihgfe'),('UCzyxwvutsrqponmlkjihgfe','UCabcdefghijklmnopqrstuv')):
    with self.subTest(first=first),tempfile.TemporaryDirectory() as temp:

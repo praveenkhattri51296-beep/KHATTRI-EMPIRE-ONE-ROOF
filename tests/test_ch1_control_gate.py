@@ -24,8 +24,12 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertEqual(report["checks"]["portable_verifier_v10"]["state"],"OWNER_RUN_RECORDED_IN_RECEIPT" if receipt_present else "PACKAGE_READY_OWNER_RUN_PENDING")
         self.assertFalse(report["checks"]["portable_verifier_v10"]["installation_required"])
         self.assertTrue(report["checks"]["portable_verifier_v10"]["superseded_v9_policy_block_preserved"])
-        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PENDING")
-        self.assertFalse(report["readonly_control_ready"])
+        from scripts.ch1_owner_receipt_gate import evaluate as evaluate_receipt
+        receipt,receipt_failures=evaluate_receipt(ROOT)
+        self.assertFalse(receipt_failures)
+        verified=receipt["state"]=="VERIFIED_READ_ONLY_OWNER_CONTROL"
+        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PASS" if verified else "PENDING")
+        self.assertEqual(report["readonly_control_ready"],verified)
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
 

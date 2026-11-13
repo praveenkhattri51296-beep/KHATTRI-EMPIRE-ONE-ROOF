@@ -2,7 +2,7 @@
 
 ## CH1 update — 13 Nov 2026
 
-The owner-validated V10 receipt backup in owner-only Drive was SHA-256 verified and reconstructed as schema-2 JSON in Git-ignored local state. The reconstructed local receipt matches the backup, but the merged contract does not contain an independently pinned expected channel ID; identity verification remains pending until such a pin is provided and compared. A fresh checkout or CI has no private receipt and honestly reports pending until it is privately provisioned. No OAuth was repeated; no channel write, branding change or publish was authorized. CH1 remains the active line. The historical entries below describe earlier states.
+The owner-validated V10 receipt backup in owner-only Drive was SHA-256 verified and reconstructed as schema-2 JSON in Git-ignored local state. On 13 Nov 2026 the owner independently confirmed the ID from official YouTube Studio channel settings; that attestation matched the receipt and was stored separately in Git-ignored local state. The local receipt and readiness gates pass for read-only control assertions, not write authority. The unchanged receipt timestamp passes the 90-day check, but its original official response header was not retained for independent corroboration. Fresh checkout or CI has no private receipt or pin and reports pending unless privately provisioned. No OAuth was repeated; no channel write, branding change or publish was authorized. CH1 remains active until a separate progression update. The historical entries below describe earlier states.
 
 ## Retained systems
 

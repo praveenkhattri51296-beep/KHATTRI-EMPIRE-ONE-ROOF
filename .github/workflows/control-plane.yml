@@ -32,6 +32,8 @@ jobs:
         env:
           SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha }}
         run: python scripts/snapshot_budget_gate.py
+      - name: Historical resume ledger integrity
+        run: python scripts/resume_ledger_gate.py
       - name: Tests
         run: |
           set +e

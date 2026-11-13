@@ -4,6 +4,7 @@ import json
 import re
 import shlex
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,12 +56,18 @@ class ProjectValidationTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_failure_diagnostics_do_not_disclose_command_output(self):
-        with patch.object(validate_project.subprocess, 'run', return_value=subprocess.CompletedProcess([], 2, b'private output', b'error')):
-            result = validate_project.run_command(['unused'], ROOT, {}, 1)
+        result = validate_project.run_command([sys.executable, '-c', "import sys; print('private output'); sys.exit(2)"], ROOT, {}, 2)
         self.assertEqual(result['exit_code'], 2)
-        self.assertEqual(result['output_bytes'], len(b'private output\nerror'))
+        self.assertEqual(result['output_bytes'], len(b'private output\n'))
         self.assertNotIn('private output', json.dumps(result))
         self.assertEqual(len(result['output_sha256']), 64)
+
+    def test_output_and_time_limits_stop_commands_without_leaking(self):
+        with patch.object(validate_project, 'MAX_OUTPUT_BYTES', 100):
+            result = validate_project.run_command([sys.executable, '-c', "print('secret' * 100)"], ROOT, {}, 3)
+        self.assertEqual(result, {'exit_code': None, 'error': 'output budget exceeded'})
+        result = validate_project.run_command([sys.executable, '-c', 'import time; time.sleep(2)'], ROOT, {}, 0.1)
+        self.assertEqual(result, {'exit_code': None, 'error': 'timeout'})
 
 
 if __name__ == '__main__':

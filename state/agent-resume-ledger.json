@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "checkpoints": [
+    {
+      "source_commit": "d79b37b0943a96559404c4335dce0825a7223fea",
+      "ci_run_id": 43414380355,
+      "ci_result": "success",
+      "ci_observed_at_utc": "2026-11-13T11:07:23+00:00",
+      "unit_tests_passed": 348,
+      "isolated_checks_passed": 65,
+      "isolated_checks_total": 65,
+      "next_requirement": "CH1_SUBLINE_MAPPING_PENDING",
+      "previous_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "digest": "77393698ce19d9292f87e181bb6f4f28a1064c61c446215a8126649498bc0ff1"
+    }
+  ]
+}

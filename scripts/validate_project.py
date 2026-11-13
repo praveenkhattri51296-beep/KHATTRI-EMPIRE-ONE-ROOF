@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import selectors
+import signal
 import subprocess
 import sys
 import tempfile
@@ -16,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Explicit reviewed commands, in the same order as the local portions of control-plane.yml.
 STEPS = [
     ('snapshot_budget', ['scripts/snapshot_budget_gate.py']),
+    ('resume_ledger', ['scripts/resume_ledger_gate.py']),
     ('unit_tests', ['-m', 'unittest', 'discover', '-s', 'tests', '-v']),
     *[(name.removesuffix('.py'), ['scripts/' + name]) for name in [
         'hygiene_gate.py', 'storage_hygiene_gate.py', 'agent_guard.py',
@@ -52,17 +55,55 @@ STEPS = [
 ]
 MAX_TOTAL_SECONDS = 600
 MAX_STEP_SECONDS = 240
+MAX_OUTPUT_BYTES = 2_000_000
 
 
 def run_command(command, cwd, env, timeout):
+    """Hash merged output while enforcing a byte and time limit, without storing it."""
+    process = None
+    error = None
+    digest = hashlib.sha256()
+    size = 0
+    deadline = time.monotonic() + timeout
     try:
-        completed = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=timeout)
-        output = completed.stdout + b'\n' + completed.stderr
-        return {'exit_code': completed.returncode, 'output_sha256': hashlib.sha256(output).hexdigest(), 'output_bytes': len(output)}
-    except subprocess.TimeoutExpired:
-        return {'exit_code': None, 'error': 'timeout'}
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, start_new_session=True)
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    error = 'timeout'; break
+                events = selector.select(remaining)
+                if not events:
+                    error = 'timeout'; break
+                chunk = os.read(process.stdout.fileno(), min(65536, MAX_OUTPUT_BYTES - size + 1))
+                if not chunk:
+                    selector.unregister(process.stdout); break
+                size += len(chunk)
+                if size > MAX_OUTPUT_BYTES:
+                    error = 'output budget exceeded'; break
+                digest.update(chunk)
+            if not error:
+                try:
+                    process.wait(timeout=max(0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    error = 'timeout'
     except OSError:
-        return {'exit_code': None, 'error': 'could not start command'}
+        error = 'could not start or read command'
+    finally:
+        if process is not None:
+            if error:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            process.wait()
+            if process.stdout:
+                process.stdout.close()
+    if error:
+        return {'exit_code': None, 'error': error}
+    return {'exit_code': process.returncode, 'output_sha256': digest.hexdigest(), 'output_bytes': size}
 
 
 def main():

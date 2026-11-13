@@ -81,6 +81,11 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(all(not (ROOT/".github/workflows"/name).exists() for name in registry["retired_workflows"]))
         self.assertTrue(all(not (ROOT/path).exists() for path in registry["retired_agents"]))
 
+    def test_control_plane_fetches_full_history_for_recovery_delta_gate(self):
+        workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
+        self.assertIn("fetch-depth: 0",workflow)
+        self.assertIn("python scripts/recovery_delta_gate.py",workflow)
+
     def test_github_actions_are_commit_pinned_to_registered_node24_releases(self):
         registry=json.loads((ROOT/"config/pipeline-registry.json").read_text(encoding="utf-8"));pins=registry["action_pins"]
         action_pattern=re.compile(r"uses:\s*([^\s@]+)@([^\s#]+)");found={}

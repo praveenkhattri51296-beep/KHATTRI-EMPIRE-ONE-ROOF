@@ -30,6 +30,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
 - Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
 - A materially different CMD-only CH1 Policy Diagnostic V1 is hash-bound at `bridge/ch1-policy-diagnostic/`. It performs no PowerShell/OAuth/network/install/task/write action. Owner-run result is pending, and the package alone does not prove channel control.
+- `config/disaster-recovery-plan.json` defines a ten-step isolated repository-restore rehearsal tied to the locked Drive backup receipt. It remains plan-only: protected source read and execution require fresh exact owner permission, and the older snapshot cannot prove current full disaster recovery.
 - Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.
 - Cloud cleanup is recoverable-trash only; permanent purge is disabled.

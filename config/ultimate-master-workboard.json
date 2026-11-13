@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 19/19 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 20/20 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -160,7 +160,7 @@
       "name": "Recovery",
       "score_name": "scoped recovery readiness",
       "score": 100,
-      "next": "Full-disaster restore drill only with safe isolated plan",
+      "next": "Execute isolated repository restore rehearsal only after fresh owner permission; full DR remains unproven",
       "automatic": "Hash/package checks only"
     },
     {

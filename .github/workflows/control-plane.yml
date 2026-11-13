@@ -84,6 +84,8 @@ jobs:
         run: python scripts/ch1_control_gate.py
       - name: Evidence-based autonomy control gate
         run: python scripts/autonomy_control_gate.py
+      - name: Owner-gated disaster-recovery plan
+        run: python scripts/disaster_recovery_gate.py
       - name: Privacy-minimal owner status
         run: python scripts/owner_status.py
       - name: Read-only owner auto-doctor

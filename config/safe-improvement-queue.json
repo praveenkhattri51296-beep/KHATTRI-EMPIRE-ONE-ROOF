@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 19,
+    "maximum_tasks_per_run": 20,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -50,6 +50,15 @@
     },
     {
       "order": 5,
+      "id": "disaster_recovery_plan",
+      "lane": "recovery",
+      "command": [
+        "python3",
+        "scripts/disaster_recovery_gate.py"
+      ]
+    },
+    {
+      "order": 6,
       "id": "owner_memory",
       "lane": "parent",
       "command": [
@@ -59,7 +68,7 @@
       ]
     },
     {
-      "order": 6,
+      "order": 7,
       "id": "locked_work",
       "lane": "parent",
       "command": [
@@ -69,7 +78,7 @@
       ]
     },
     {
-      "order": 7,
+      "order": 8,
       "id": "ch1_control",
       "lane": "CH1",
       "command": [
@@ -78,7 +87,7 @@
       ]
     },
     {
-      "order": 8,
+      "order": 9,
       "id": "toonbaazi_truth",
       "lane": "CH2",
       "command": [
@@ -88,7 +97,7 @@
       ]
     },
     {
-      "order": 9,
+      "order": 10,
       "id": "toonbaazi_channel_lock",
       "lane": "CH2",
       "command": [
@@ -98,7 +107,7 @@
       ]
     },
     {
-      "order": 10,
+      "order": 11,
       "id": "ep01_active_preflight",
       "lane": "CH2",
       "command": [
@@ -107,7 +116,7 @@
       ]
     },
     {
-      "order": 11,
+      "order": 12,
       "id": "ep01_stage_score",
       "lane": "CH2",
       "command": [
@@ -117,7 +126,7 @@
       ]
     },
     {
-      "order": 12,
+      "order": 13,
       "id": "pre_voice_readiness",
       "lane": "CH2",
       "command": [
@@ -126,7 +135,7 @@
       ]
     },
     {
-      "order": 13,
+      "order": 14,
       "id": "voice_system",
       "lane": "CH2",
       "command": [
@@ -135,7 +144,7 @@
       ]
     },
     {
-      "order": 14,
+      "order": 15,
       "id": "production_receipts",
       "lane": "CH2",
       "command": [
@@ -144,7 +153,7 @@
       ]
     },
     {
-      "order": 15,
+      "order": 16,
       "id": "evidence_readiness",
       "lane": "CH2",
       "command": [
@@ -153,7 +162,7 @@
       ]
     },
     {
-      "order": 16,
+      "order": 17,
       "id": "team_scorecard",
       "lane": "CH2",
       "command": [
@@ -162,7 +171,7 @@
       ]
     },
     {
-      "order": 17,
+      "order": 18,
       "id": "owner_status",
       "lane": "backend",
       "command": [
@@ -171,7 +180,7 @@
       ]
     },
     {
-      "order": 18,
+      "order": 19,
       "id": "owner_doctor",
       "lane": "backend",
       "command": [
@@ -180,7 +189,7 @@
       ]
     },
     {
-      "order": 19,
+      "order": 20,
       "id": "ultimate_status",
       "lane": "parent",
       "command": [

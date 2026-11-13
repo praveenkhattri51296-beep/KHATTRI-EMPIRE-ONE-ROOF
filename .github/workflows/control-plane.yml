@@ -34,6 +34,13 @@ jobs:
           python -m unittest discover -s tests -v > reports/unit-tests.log 2>&1
           rc=$?
           cat reports/unit-tests.log
+          if [ "$rc" -ne 0 ]; then
+            message="$(tail -n 80 reports/unit-tests.log)"
+            message="${message//'%'/'%25'}"
+            message="${message//$'\r'/'%0D'}"
+            message="${message//$'\n'/'%0A'}"
+            echo "::error title=Unit test diagnostics::$message"
+          fi
           exit "$rc"
       - name: Fail-closed hygiene gate
         run: python scripts/hygiene_gate.py

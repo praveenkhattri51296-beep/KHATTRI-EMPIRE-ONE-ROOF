@@ -15,6 +15,8 @@ def main():
  if r.get('runtime_preflight',{}).get('local_decision')!='BLOCKED_NOT_SAFE_TO_INSTALL':fail.append('unsafe local engine adoption')
  if sum(s.get('voice_score_100',{}).values())!=100 or len(s.get('voice_score_100',{}))!=10:fail.append('voice score arithmetic drift')
  if len(s.get('hard_gates',[]))!=10:fail.append('voice hard gates incomplete')
+ policy=s.get('owner_selection_policy',{})
+ if policy.get('owner_is_only_voice_identity_selector') is not True or policy.get('auto_assigned_on_skip')!='REJECT_IMMEDIATELY' or policy.get('auto_assigned_may_enter_candidate_registry') is not False or policy.get('auto_assigned_may_generate_character_audio') is not False or policy.get('assistant_may_lock_without_owner_selection') is not False:fail.append('owner-only voice selection drift')
  if s.get('current_state',{}).get('final_voice_score') is not None:fail.append('final voice score manufactured')
  if any(v is not False for v in s.get('boundaries',{}).values()):fail.append('voice system boundary drift')
  golu=c.get('cast',{}).get('GOLU',{})

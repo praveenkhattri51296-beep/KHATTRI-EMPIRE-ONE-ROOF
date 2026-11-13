@@ -3,13 +3,13 @@
   "name": "TOONBAAZI reproducible character voice system",
   "purpose": "Separate speaker identity, exact performance take, rights and final mix so an attractive audition can never be lost or falsely called locked.",
   "team": {
-    "voice_performance":"acting brief, character separation, pace and emotional truth",
-    "indian_authenticity_editor":"Hindi/Hinglish pronunciation, code-switching and accent dignity",
-    "sound_director":"recording quality, edit continuity and mix translation",
-    "originality_guard":"no actor or creator cadence imitation",
-    "policy_rights":"performer consent, model/checkpoint terms and final-use grant",
-    "red_team":"attempt to disprove voice fit and expose generic or unstable delivery",
-    "owner":"locks identity and exact takes; final authority without power to manufacture missing rights evidence"
+    "voice_performance": "acting brief, character separation, pace and emotional truth",
+    "indian_authenticity_editor": "Hindi/Hinglish pronunciation, code-switching and accent dignity",
+    "sound_director": "recording quality, edit continuity and mix translation",
+    "originality_guard": "no actor or creator cadence imitation",
+    "policy_rights": "performer consent, model/checkpoint terms and final-use grant",
+    "red_team": "attempt to disprove voice fit and expose generic or unstable delivery",
+    "owner": "locks identity and exact takes; final authority without power to manufacture missing rights evidence"
   },
   "workflow": [
     "write character-specific performance brief",
@@ -50,12 +50,12 @@
   ],
   "score_policy": "No averaging bypass. Missing any hard gate keeps final voice score null, regardless of how attractive one audition sounds.",
   "current_state": {
-    "GOLU_identity":"voice-05 owner-locked in current conversation",
-    "GOLU_exact_take":"not locked; liked audition performance was not preserved",
-    "KHATTRI_identity":"pending",
-    "ROCKY_identity":"pending",
-    "engine_selected":false,
-    "final_voice_score":null
+    "GOLU_identity": "voice-05 owner-locked in current conversation",
+    "GOLU_exact_take": "not locked; liked audition performance was not preserved",
+    "KHATTRI_identity": "pending",
+    "ROCKY_identity": "pending",
+    "engine_selected": false,
+    "final_voice_score": null
   },
   "boundaries": {
     "authorizes_voice_cloning": false,
@@ -65,5 +65,13 @@
     "claims_performance_100": false,
     "authorizes_external_publish": false
   },
-  "truth": "The system can make future voice work reproducible and evidence-gated; it cannot recover the lost Golu audition take or award 100 before exact performance, rights, chemistry and mix evidence exist."
+  "truth": "The system can make future voice work reproducible and evidence-gated; it cannot recover the lost Golu audition take or award 100 before exact performance, rights, chemistry and mix evidence exist.",
+  "owner_selection_policy": {
+    "owner_is_only_voice_identity_selector": true,
+    "explicit_tool_result_required": "user selected a voice",
+    "auto_assigned_on_skip": "REJECT_IMMEDIATELY",
+    "auto_assigned_may_enter_candidate_registry": false,
+    "auto_assigned_may_generate_character_audio": false,
+    "assistant_may_lock_without_owner_selection": false
+  }
 }

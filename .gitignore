@@ -26,4 +26,5 @@ toonbaazi/output/*
 # Owner-only CH1 evidence; never commit the source or reconstructed receipt.
 /state/ch1-owner-control-receipt.json
 /state/ch1-independent-channel-pin.json
+/state/laptop-wipe-readiness-evidence.json
 /google_drive/

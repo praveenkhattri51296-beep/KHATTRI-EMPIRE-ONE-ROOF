@@ -65,5 +65,5 @@
     "claims_backup_complete": false,
     "claims_restore_passed": false
   },
-  "truth": "The gate can prove only whether evidence prerequisites exist. It has no wipe capability. Missing, stale, changed or ambiguous evidence keeps every disk blocked."
+  "truth": "Boolean claims alone do not prove backup, restore, identity, approval, impact, rollback or physical-device evidence. Until those proofs have independent validators, every disk remains blocked. The gate has no wipe capability."
 }

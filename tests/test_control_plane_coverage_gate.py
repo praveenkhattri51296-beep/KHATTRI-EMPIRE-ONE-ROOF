@@ -13,7 +13,7 @@ class ControlPlaneCoverageGateTests(unittest.TestCase):
         result = subprocess.run(["python3", str(GATE)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
-        self.assertEqual(report["queue_tasks_verified"], 41)
+        self.assertEqual(report["queue_tasks_verified"], 42)
         self.assertEqual(report["queue_retries"], 0)
         self.assertGreaterEqual(report["workflow_action_pins"], 3)
 

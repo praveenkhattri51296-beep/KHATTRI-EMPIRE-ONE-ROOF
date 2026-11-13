@@ -20,7 +20,7 @@
   },
   "queue": {
     "path": "config/safe-improvement-queue.json",
-    "minimum_tasks": 41,
+    "minimum_tasks": 42,
     "retries": 0,
     "allowed_interpreters": [
       "python3"
@@ -37,7 +37,8 @@
       "unattended_safety",
       "status_proof_manifest",
       "strict_line_progression",
-      "laptop_wipe_readiness"
+      "laptop_wipe_readiness",
+      "trinetra_sovereign_mesh"
     ]
   },
   "forbidden_command_fragments": [

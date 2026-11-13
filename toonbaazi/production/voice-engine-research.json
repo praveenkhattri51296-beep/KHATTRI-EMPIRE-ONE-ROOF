@@ -130,6 +130,55 @@
         "model weights are externally hosted and terms require separate verification"
       ],
       "disposition": "WATCHLIST_NOT_PRODUCTION_READY"
+    },
+    {
+      "name": "Vakyansh TTS",
+      "repository": "https://github.com/Open-Speech-EkStep/vakyansh-tts",
+      "repo_license_claim": "MIT code",
+      "observed_strengths": [
+        "Indic-language focus",
+        "CPU inference option",
+        "speed length_scale control",
+        "transliteration support"
+      ],
+      "risks": [
+        "pretrained acoustic and vocoder weights are not shipped in GitHub release",
+        "linked model storage is outside current allowed runtime",
+        "Glow-TTS baseline lacks required character emotion and exact prosody controls",
+        "model and dataset rights require separate capture"
+      ],
+      "disposition": "REJECT_CURRENT_RUNTIME_AND_FINAL_ACTING"
+    },
+    {
+      "name": "Urdu TTS South-Asian accent fork",
+      "repository": "https://github.com/ahmedHanzala/urdu-tts",
+      "repo_license_claim": "MIT code; weights separately hosted",
+      "observed_strengths": [
+        "South-Asian accent and Urdu focus",
+        "voice cloning research"
+      ],
+      "risks": [
+        "weights are hosted externally and unavailable here",
+        "Hindi character quality is not proven",
+        "reference-speaker consent required",
+        "checkpoint and dataset commercial terms need separate review"
+      ],
+      "disposition": "REJECT_UNVERIFIED_WEIGHTS_AND_HINDI_QUALITY"
+    },
+    {
+      "name": "Coqui XTTS Hindi wrappers",
+      "repository": "multiple community wrappers; no single approved upstream Hindi character package",
+      "repo_license_claim": "wrapper licenses do not clear underlying model terms",
+      "observed_strengths": [
+        "Hindi demonstrations and voice cloning wrappers exist"
+      ],
+      "risks": [
+        "community wrappers do not include cleared voice rights",
+        "underlying model license and checkpoint terms require separate review",
+        "large runtime and external model downloads",
+        "no evidence of exact Toonbaazi prosody control"
+      ],
+      "disposition": "REJECT_WRAPPER_AS_RIGHTS_PROOF"
     }
   ],
   "current_recommendation": {
@@ -167,6 +216,14 @@
       "decision": "REJECT_FINAL_CHARACTER_ACTING"
     },
     "local_decision": "BLOCKED_NOT_SAFE_TO_INSTALL",
-    "reason": "Installing a large or incompatible engine would consume resources without producing evidence that it can meet Toonbaazi Hindi/Hinglish acting, rights and reproducibility gates."
+    "reason": "Installing a large or incompatible engine would consume resources without producing evidence that it can meet Toonbaazi Hindi/Hinglish acting, rights and reproducibility gates.",
+    "Vakyansh": {
+      "code_access": "GitHub available",
+      "checkpoint_access": "linked external object storage; not shipped as GitHub release assets",
+      "hardware": "CPU option exists",
+      "acting": "length scale but no proven emotion or reproducible character-performance control",
+      "decision": "REJECT_FINAL_CHARACTER_ACTING"
+    },
+    "deep_scan_result": "No GitHub-only candidate found that simultaneously passes Hindi/Hinglish acting, exact prosody control, model and voice commercial rights, CPU-only 3.8 GiB operation, downloadable weights and reproducible approved-take preservation."
   }
 }

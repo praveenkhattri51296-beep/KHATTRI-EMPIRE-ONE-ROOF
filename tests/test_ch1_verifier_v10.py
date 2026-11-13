@@ -62,12 +62,21 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         source = (APP / "verifier.py").read_text()
         self.assertIn('callback_path = "/oauth2callback/" + secrets.token_urlsafe', source)
         self.assertIn('self.send_header("Cache-Control", "no-store")', source)
+        self.assertIn('self.send_header("Content-Security-Policy", "default-src \'none\'")', source)
+        self.assertIn('self.send_header("Referrer-Policy", "no-referrer")', source)
+        self.assertIn('self.send_header("X-Content-Type-Options", "nosniff")', source)
         self.assertIn("temporary.replace(output)", source)
         self.assertIn('if "web" in document', source)
         self.assertIn('revocation_target = refresh if isinstance(refresh, str) and refresh else access', source)
         self.assertLess(source.index("if granted != {SCOPE}"), source.index("revoked = revoke(revocation_target)"))
         self.assertLess(source.index("revoked = revoke(revocation_target)"), source.index("if verification_error is not None"))
         self.assertIn("if not isinstance(channel_id, str) or not channel_id", source)
+
+    def test_guided_failures_are_visible_without_success_confirmation(self):
+        source = (APP / "verifier.py").read_text()
+        self.assertIn("show_guided_error(message)", source)
+        self.assertIn("messagebox.showerror", source)
+        self.assertNotIn("messagebox.showinfo", source)
 
     def test_cmd_launchers_preserve_verifier_exit_status(self):
         for name in ("APPROVE-READONLY.cmd", "RUN-READONLY.cmd", "START-HERE.cmd"):

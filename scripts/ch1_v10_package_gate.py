@@ -36,6 +36,8 @@ def main():
         r"filedialog\.askopenfilename",
         r"temporary\.replace\(output\)",
         r'Cache-Control["\'],\s*["\']no-store',
+        r"Content-Security-Policy",
+        r"messagebox\.showerror",
         r"TOKEN_PERSISTENCE=NO",
     )
     for required in required_patterns:

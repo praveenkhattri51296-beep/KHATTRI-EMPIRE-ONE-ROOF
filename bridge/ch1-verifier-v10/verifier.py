@@ -80,6 +80,9 @@ def receive_callback(server: http.server.HTTPServer, callback_path: str) -> dict
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -230,6 +233,21 @@ def guided_paths() -> tuple[Path, Path]:
     return Path(selected), downloads / "ch1-owner-control-receipt.json"
 
 
+def show_guided_error(message: str) -> None:
+    """Keep double-click failures visible without adding a success confirmation click."""
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        window = tk.Tk()
+        window.withdraw()
+        window.attributes("-topmost", True)
+        messagebox.showerror("Read-only verification stopped safely", message, parent=window)
+        window.destroy()
+    except Exception:
+        pass
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--preflight", action="store_true")
@@ -251,14 +269,19 @@ def main() -> int:
         try:
             args.client_config, args.output = guided_paths()
         except Exception as exc:
-            print("BLOCKED=" + type(exc).__name__ + ": " + str(exc))
+            message = type(exc).__name__ + ": " + str(exc)
+            print("BLOCKED=" + message)
+            show_guided_error(message)
             return 1
     if not args.client_config:
         parser.error("--guided or --client-config is required for owner-authorized verification")
     try:
         return run(args.client_config, args.output)
     except Exception as exc:
-        print("BLOCKED=" + type(exc).__name__ + ": " + str(exc))
+        message = type(exc).__name__ + ": " + str(exc)
+        print("BLOCKED=" + message)
+        if args.guided:
+            show_guided_error(message)
         return 1
 
 

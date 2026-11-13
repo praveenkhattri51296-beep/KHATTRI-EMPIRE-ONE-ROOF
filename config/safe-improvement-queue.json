@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 35,
+    "maximum_tasks_per_run": 36,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -331,6 +331,15 @@
       "command": [
         "python3",
         "scripts/pre_ch2_line_gate.py"
+      ]
+    },
+    {
+      "order": 36,
+      "id": "control_plane_coverage",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/control_plane_coverage_gate.py"
       ]
     }
   ],

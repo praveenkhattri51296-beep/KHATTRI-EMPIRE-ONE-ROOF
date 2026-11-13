@@ -132,6 +132,8 @@ jobs:
         run: python scripts/owner_doctor.py
       - name: ULTIMATE EXTREME GOD-TIER zero-to-current status
         run: python scripts/ultimate_status.py
+      - name: Control-plane coverage meta-gate
+        run: python scripts/control_plane_coverage_gate.py
       - name: Bounded sequential safe improvement queue
         run: python scripts/safe_improvement_runner.py
       - name: Safe agent cycle

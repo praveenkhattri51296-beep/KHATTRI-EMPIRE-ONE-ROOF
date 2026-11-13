@@ -1,0 +1,382 @@
+{
+  "version": 1,
+  "name": "Toonbaazi Master Workboard",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "production_revision": 4,
+  "score_rule": "Every number names its scope. Readiness/page evidence is not team execution; all role execution scores remain null until task-ID, exact-hash, evidence links and independent reviewer receipts exist.",
+  "project_scores": [
+    {
+      "name": "repository system integrity",
+      "score": 100,
+      "scope": "technical checks and fail-closed controls"
+    },
+    {
+      "name": "team registry integrity",
+      "score": 100,
+      "scope": "22-role registry"
+    },
+    {
+      "name": "team governance readiness",
+      "score": 100,
+      "scope": "defined accountability controls"
+    },
+    {
+      "name": "overall mission completion",
+      "score": 52,
+      "scope": "weighted backend, CH1, Toonbaazi and recovery milestones"
+    },
+    {
+      "name": "series blueprint alignment",
+      "score": 87,
+      "scope": "design-document evidence"
+    },
+    {
+      "name": "EP01 script editorial raw",
+      "score": 93,
+      "scope": "non-independent model-assisted page judgment"
+    },
+    {
+      "name": "EP01 script reported",
+      "score": 84,
+      "scope": "exact-candidate evidence-capped page review"
+    },
+    {
+      "name": "dialogue/comedy/language",
+      "score": 84,
+      "scope": "page evidence; table-read response absent"
+    },
+    {
+      "name": "pre-voice preparation",
+      "score": 100,
+      "scope": "exact-candidate pre-voice preparation readiness only"
+    },
+    {
+      "name": "team execution",
+      "score": null,
+      "scope": "signed exact-candidate role receipts"
+    },
+    {
+      "name": "final voice performance",
+      "score": null,
+      "scope": "identity, take, rights, acting, chemistry and mix"
+    },
+    {
+      "name": "final episode",
+      "score": null,
+      "scope": "final render, rights, human QC and owner approval"
+    }
+  ],
+  "automation": [
+    {
+      "name": "scheduled control-plane audit",
+      "state": "ACTIVE",
+      "detail": "GitHub runner every six hours"
+    },
+    {
+      "name": "tests and fail-closed gates",
+      "state": "ACTIVE",
+      "detail": "safe verification only"
+    },
+    {
+      "name": "status and doctor reports",
+      "state": "ACTIVE",
+      "detail": "read-only regeneration"
+    },
+    {
+      "name": "self-modification or auto-merge",
+      "state": "DISABLED",
+      "detail": "owner authority protected"
+    },
+    {
+      "name": "external publishing",
+      "state": "DISABLED",
+      "detail": "separate owner authorization required"
+    }
+  ],
+  "team_governance_score": 100,
+  "team_execution_score": null,
+  "roles": [
+    {
+      "role": "showrunner",
+      "owns": "single episode promise and series tone",
+      "task_id": "EP01-R4-PROMISE",
+      "current_task": "Lock one honest episode promise",
+      "score_name": "script page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Independent review + owner story decision"
+    },
+    {
+      "role": "story_architect",
+      "owns": "causality, setup, reversal and payoff",
+      "task_id": "EP01-R4-CAUSALITY",
+      "current_task": "Stress-test setup, reversal and payoff",
+      "score_name": "script page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Table read and animatic observation"
+    },
+    {
+      "role": "character_director",
+      "owns": "motive, flaw, agency and relationship change",
+      "task_id": "EP01-R4-CHARACTER",
+      "current_task": "Protect trio agency and relationship change",
+      "score_name": "Khattri dignity page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Human performance review"
+    },
+    {
+      "role": "comedy_room",
+      "owns": "comic engines and escalation",
+      "task_id": "EP01-R4-COMEDY",
+      "current_task": "Test distinct comic engines aloud",
+      "score_name": "dialogue/comedy page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Recorded table-read response"
+    },
+    {
+      "role": "dark_comedy_editor",
+      "owns": "irony without cruelty substitution",
+      "task_id": "EP01-R4-TARGET",
+      "current_task": "Keep irony aimed at choices, not dignity",
+      "score_name": "dialogue safety page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Current policy + performed context"
+    },
+    {
+      "role": "mystery_architect",
+      "owns": "fair clues and changed interpretation",
+      "task_id": "EP01-R4-MYSTERY",
+      "current_task": "Verify QR/session/chit clue fairness",
+      "score_name": "script page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Muted animatic comprehension test"
+    },
+    {
+      "role": "cinematic_director",
+      "owns": "blocking, shot intention, light and visual rhythm",
+      "task_id": "EP01-ACTIVE-ANIMATIC",
+      "current_task": "Convert 42-shot plan into readable staging",
+      "score_name": "animatic-input preparation",
+      "readiness_or_page_score": 100,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "prepared_not_observed",
+      "blocker_or_next_evidence": "Rendered 510s animatic + human review"
+    },
+    {
+      "role": "indian_authenticity_editor",
+      "owns": "specific social texture without stereotype",
+      "task_id": "EP01-R4-INDIAN-TEXTURE",
+      "current_task": "Review Chai Circuit language and social texture",
+      "score_name": "dialogue/language page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Authentic human language review"
+    },
+    {
+      "role": "costume_design",
+      "owns": "outfit storytelling and silhouette continuity",
+      "task_id": "EP01-COSTUME-ASSETS",
+      "current_task": "Produce rights-clean recognition assets",
+      "score_name": "costume execution",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Final art + provenance"
+    },
+    {
+      "role": "voice_performance",
+      "owns": "original performance, emotional modes and intelligibility",
+      "task_id": "EP01-VOICE-CAST",
+      "current_task": "Cast and direct exact character takes",
+      "score_name": "voice performance",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Khattri/Rocky owner picks; Golu exact take"
+    },
+    {
+      "role": "retention_engineer",
+      "owns": "attention hypotheses, information flow and scene compression",
+      "task_id": "EP01-RETENTION-REVIEW",
+      "current_task": "Observe dead zones and mobile clarity",
+      "score_name": "retention observation",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "packet_ready",
+      "blocker_or_next_evidence": "Rendered animatic + timestamped human notes"
+    },
+    {
+      "role": "packaging_lab",
+      "owns": "honest titles and thumbnails",
+      "task_id": "EP01-PACKAGING",
+      "current_task": "Render/test honest T1/H1 challengers",
+      "score_name": "packaging page recommendation",
+      "readiness_or_page_score": 80,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Rendered mobile test + owner decision + impressions"
+    },
+    {
+      "role": "originality_guard",
+      "owns": "similarity and independent authorship",
+      "task_id": "EP01-ORIGINALITY",
+      "current_task": "Independently test exact expression distance",
+      "score_name": "reference intake evidence",
+      "readiness_or_page_score": 60,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "internally_prepared",
+      "blocker_or_next_evidence": "Independent reviewer receipt"
+    },
+    {
+      "role": "policy_rights",
+      "owns": "platform safety and evidence",
+      "task_id": "EP01-RIGHTS",
+      "current_task": "Clear script, visual, voice, music, SFX and thumbnail",
+      "score_name": "rights clearance",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Current policy and license/consent receipts"
+    },
+    {
+      "role": "audience_calibration",
+      "owns": "comparison of predictions with owner analytics",
+      "task_id": "EP01-ANALYTICS",
+      "current_task": "Compare preregistered hypotheses with outcomes",
+      "score_name": "audience calibration",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "blocked_prepublication",
+      "blocker_or_next_evidence": "Authorized publication + eligible analytics"
+    },
+    {
+      "role": "animation_director",
+      "owns": "pose-to-pose acting, motion grammar, timing feasibility and final animation clarity",
+      "task_id": "EP01-ANIMATION",
+      "current_task": "Produce acting, movement and final clarity",
+      "score_name": "animation execution",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Approved voices/assets + animatic"
+    },
+    {
+      "role": "sound_director",
+      "owns": "original score, ambience, SFX storytelling, dialogue priority and mix translation",
+      "task_id": "EP01-SOUND",
+      "current_task": "Build dialogue-first rights-clean sound package",
+      "score_name": "sound/mix execution",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Approved recordings, music/SFX rights"
+    },
+    {
+      "role": "continuity_editor",
+      "owns": "episode facts, props, geography, relationship state and season plant-payoff continuity",
+      "task_id": "EP01-CONTINUITY",
+      "current_task": "Guard exact Revision 4 package and planted chit",
+      "score_name": "exact-package preparation",
+      "readiness_or_page_score": 100,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "prepared_not_final",
+      "blocker_or_next_evidence": "Rendered continuity review"
+    },
+    {
+      "role": "localization_accessibility_editor",
+      "owns": "subtitle readability, Hinglish meaning, accessibility and future dubbing intent",
+      "task_id": "EP01-SUBTITLES",
+      "current_task": "Human-review 49 scratch subtitle events",
+      "score_name": "subtitle preparation",
+      "readiness_or_page_score": 100,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "prepared_not_final",
+      "blocker_or_next_evidence": "Final-audio alignment + accessibility review"
+    },
+    {
+      "role": "production_coordinator",
+      "owns": "dependencies, asset state, provenance, review routing and truthful schedule risk",
+      "task_id": "EP01-HANDOFF",
+      "current_task": "Route 63 assets, 47 cues and receipts",
+      "score_name": "pre-voice preparation",
+      "readiness_or_page_score": 100,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "prepared_not_final",
+      "blocker_or_next_evidence": "External receipts and production outputs"
+    },
+    {
+      "role": "red_team",
+      "owns": "attempting to disprove creative confidence",
+      "task_id": "EP01-RED-TEAM",
+      "current_task": "Attempt to disprove exact candidate readiness",
+      "score_name": "independent challenge execution",
+      "readiness_or_page_score": null,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "pending",
+      "blocker_or_next_evidence": "Independent signed challenge receipt"
+    },
+    {
+      "role": "final_editor",
+      "owns": "removal of weak or incompatible material",
+      "task_id": "EP01-FINAL-EDIT",
+      "current_task": "Remove weak material after observed reviews",
+      "score_name": "script page evidence",
+      "readiness_or_page_score": 84,
+      "maximum": 100,
+      "task_execution_score": null,
+      "state": "provisional",
+      "blocker_or_next_evidence": "Table read + animatic + final QC evidence"
+    }
+  ],
+  "next_order": [
+    "independent originality and current policy",
+    "Khattri/Rocky identity auditions and Golu exact take",
+    "full 47-cue table read",
+    "rendered 510-second animatic",
+    "rights-cleared final assets and sound",
+    "animation, lip-sync, mix and QC",
+    "owner approval then separate publish authorization",
+    "post-publication analytics learning"
+  ],
+  "boundaries": {
+    "claims_all_scores_100": false,
+    "claims_team_execution_scored": false,
+    "claims_final_voice_scored": false,
+    "claims_release_ready": false,
+    "authorizes_publish": false
+  },
+  "truth": "Technical and preparation scopes can be 100 while creative execution stays provisional or null. The workboard prevents a narrow 100 from being presented as final show quality."
+}

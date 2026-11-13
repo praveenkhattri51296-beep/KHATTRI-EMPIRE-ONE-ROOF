@@ -158,7 +158,9 @@
     "team_work_dashboard": "dashboard/team-work.html",
     "score_proof_dashboard": "dashboard/score-proof.html",
     "ep01_rough_timing_player": "dashboard/rough-timing-player.html",
-    "ep01_step_by_step_master_status": "toonbaazi/production/episodes/tb-s01e01/step-by-step-master-status.md"
+    "ep01_step_by_step_master_status": "toonbaazi/production/episodes/tb-s01e01/step-by-step-master-status.md",
+    "master_workboard": "toonbaazi/production/master-workboard.json",
+    "master_workboard_dashboard": "dashboard/master-workboard.html"
   },
   "owner_operating_memory": {
     "path": "config/owner-operating-memory.json",

@@ -12,6 +12,7 @@ def main():
  if names.get('F5-TTS',{}).get('disposition')!='REJECT_PRETRAINED_FOR_COMMERCIAL_PRODUCTION':fail.append('F5 non-commercial checkpoint risk hidden')
  if names.get('Chatterbox Multilingual V3 plus Hindi language pack',{}).get('disposition')!='PRIMARY_RESEARCH_CANDIDATE_NOT_INSTALLED':fail.append('Chatterbox state overstated')
  if any(v is not False for v in r.get('boundaries',{}).values()):fail.append('engine research claims adoption')
+ if r.get('runtime_preflight',{}).get('local_decision')!='BLOCKED_NOT_SAFE_TO_INSTALL':fail.append('unsafe local engine adoption')
  if sum(s.get('voice_score_100',{}).values())!=100 or len(s.get('voice_score_100',{}))!=10:fail.append('voice score arithmetic drift')
  if len(s.get('hard_gates',[]))!=10:fail.append('voice hard gates incomplete')
  if s.get('current_state',{}).get('final_voice_score') is not None:fail.append('final voice score manufactured')

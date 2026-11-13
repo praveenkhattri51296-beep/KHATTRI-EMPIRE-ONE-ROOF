@@ -20,7 +20,9 @@
       "packet_preparation_alone_sufficient": false
     },
     "animatic-qc.json": {
-      "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"]
+      "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"],
+      "detail_contract": "toonbaazi/production/animatic-qc-review-contract.json",
+      "blueprint_or_packet_alone_sufficient": false
     },
     "rights-clearance.json": {
       "required_true": ["script_cleared", "visuals_cleared", "voices_cleared", "music_cleared", "sfx_cleared", "thumbnail_cleared"],

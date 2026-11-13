@@ -24,6 +24,10 @@ try:
     from scripts.table_read_review_gate import evaluate as evaluate_table_read
 except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
     from table_read_review_gate import evaluate as evaluate_table_read
+try:
+    from scripts.animatic_qc_review_gate import evaluate as evaluate_animatic_qc
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from animatic_qc_review_gate import evaluate as evaluate_animatic_qc
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
@@ -58,6 +62,11 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
             originality_report,originality_failures=evaluate_originality(root)
             if originality_failures or originality_report.get("state")!="VERIFIED":
                 failures.extend(f"{filename}: {reason}" for reason in originality_failures or ["independent exact-expression review is not verified"])
+                passed=False
+        if filename=="animatic-qc.json":
+            animatic_report,animatic_failures=evaluate_animatic_qc(root)
+            if animatic_failures or animatic_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in animatic_failures or ["rendered human-observed animatic QC is not verified"])
                 passed=False
         if filename=="table-read.json":
             table_report,table_failures=evaluate_table_read(root)

@@ -40,6 +40,8 @@ jobs:
         run: python scripts/production_gate.py
       - name: Consented recorded human-listened table-read gate
         run: python scripts/table_read_review_gate.py
+      - name: Rendered human-observed animatic QC gate
+        run: python scripts/animatic_qc_review_gate.py
       - name: Independent originality review gate
         run: python scripts/originality_review_gate.py
       - name: Current official platform-policy review gate

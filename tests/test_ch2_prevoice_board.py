@@ -1,0 +1,14 @@
+import json,subprocess,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];DATA=ROOT/'toonbaazi/production/episodes/tb-s01e01/ch2-pre-voice-master-board.json';PAGE=ROOT/'dashboard/ch2-pre-voice.html'
+class Ch2PreVoiceBoardTests(unittest.TestCase):
+ def test_builder_and_gate(self):
+  for cmd in (['python3',str(ROOT/'scripts/build_ch2_prevoice_board.py')],['python3',str(ROOT/'scripts/ch2_prevoice_board_gate.py')]):
+   r=subprocess.run(cmd,cwd=ROOT,capture_output=True,text=True);self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+ def test_every_line_is_named_and_scores_remain_scoped(self):
+  x=json.loads(DATA.read_text());self.assertEqual(len(x['lines']),15);self.assertEqual(x['green_100_lines'],9);self.assertEqual(x['honest_non_100_lines'],6)
+  self.assertEqual([r['score'] for r in x['lines'] if r['score']!=100],[87,60,84,84,84,84]);self.assertTrue(all(r['emoji'] and r['name'] and r['scope'] and r['evidence'] for r in x['lines']))
+  self.assertEqual(next(r for r in x['lines'] if r['name']=='Pre-voice preparation')['score'],100);self.assertFalse(x['boundaries']['claims_script_100'])
+ def test_voice_entry_is_owner_gated_and_dashboard_is_phone_readable(self):
+  x=json.loads(DATA.read_text());self.assertEqual(x['voice_entry']['state'],'STARTED_OWNER_GATED');self.assertEqual(x['voice_entry']['golu_identity'],'voice-05');self.assertFalse(x['voice_entry']['auto_selection']);self.assertIsNone(x['voice_entry']['final_voice_score']);self.assertTrue(PAGE.is_file());self.assertIn('Blueprint se Voice Entry tak',PAGE.read_text())
+if __name__=='__main__':unittest.main()

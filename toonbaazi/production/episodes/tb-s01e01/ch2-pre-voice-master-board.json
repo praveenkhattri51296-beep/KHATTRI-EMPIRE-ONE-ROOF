@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "name": "CH2 Toonbaazi — Blueprint to Voice Entry Line Board",
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "production_revision": 4,
+  "lines": [
+    {
+      "order": 1,
+      "emoji": "🏆",
+      "name": "ULTIMATE parent + CH2 identity lock",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "hierarchy and public/internal identity contract",
+      "evidence": "config/owner-operating-memory.json"
+    },
+    {
+      "order": 2,
+      "emoji": "📘",
+      "name": "Series blueprint",
+      "score": 87,
+      "state": "STRONG_AMBER",
+      "scope": "design-document evidence score, not channel outcome or audience proof",
+      "evidence": "toonbaazi/production/series-blueprint-score.json"
+    },
+    {
+      "order": 3,
+      "emoji": "🧿",
+      "name": "Canon/source lock",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "repository canon and source-authority integrity",
+      "evidence": "toonbaazi/truth.json"
+    },
+    {
+      "order": 4,
+      "emoji": "🌍",
+      "name": "Reference intake",
+      "score": 60,
+      "state": "CAPPED_AMBER",
+      "scope": "internal transformed-reference evidence cap",
+      "evidence": "toonbaazi/production/reference-intake-ledger.json"
+    },
+    {
+      "order": 5,
+      "emoji": "⚔️",
+      "name": "Creative battle coverage",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "200 generated options and 10-item diverse shortlist completion",
+      "evidence": "toonbaazi/development/tb-s01e01-battle.json"
+    },
+    {
+      "order": 6,
+      "emoji": "💡",
+      "name": "Idea and treatment",
+      "score": 84,
+      "state": "CAPPED_AMBER",
+      "scope": "exact selected treatment page evidence",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json"
+    },
+    {
+      "order": 7,
+      "emoji": "🎯",
+      "name": "Version B room selection",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "unique active-candidate selection and rollback preservation",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-selection.json"
+    },
+    {
+      "order": 8,
+      "emoji": "✍️",
+      "name": "Revision 4 script page",
+      "score": 84,
+      "state": "CAPPED_AMBER",
+      "scope": "model-assisted exact-candidate page evidence",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md"
+    },
+    {
+      "order": 9,
+      "emoji": "😂",
+      "name": "Dialogue/comedy/language page",
+      "score": 84,
+      "state": "CAPPED_AMBER",
+      "scope": "page evidence before spoken response",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json"
+    },
+    {
+      "order": 10,
+      "emoji": "🧿",
+      "name": "Khattri dignity and aura page",
+      "score": 84,
+      "state": "CAPPED_AMBER",
+      "scope": "page evidence before human performance review",
+      "evidence": "toonbaazi/owner-creative-lock.json"
+    },
+    {
+      "order": 11,
+      "emoji": "🔐",
+      "name": "Exact script hash lock",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "Revision 4 file/hash integrity",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-selection.json"
+    },
+    {
+      "order": 12,
+      "emoji": "🗣️",
+      "name": "47-cue dialogue extraction",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "all exact-candidate spoken cues extracted",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json"
+    },
+    {
+      "order": 13,
+      "emoji": "⏱️",
+      "name": "Scratch timing and pressure safety",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "scratch timing preparation with zero pressure shots",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json"
+    },
+    {
+      "order": 14,
+      "emoji": "🎙️",
+      "name": "Table-read packet preparation",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "Revision 4 / 47-cue consent-gated rehearsal packet only",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json"
+    },
+    {
+      "order": 15,
+      "emoji": "🟢",
+      "name": "Pre-voice preparation",
+      "score": 100,
+      "state": "GREEN",
+      "scope": "exact-candidate pre-voice preparation readiness only",
+      "evidence": "toonbaazi/production/episodes/tb-s01e01/pre-voice-readiness.json"
+    }
+  ],
+  "green_100_lines": 9,
+  "honest_non_100_lines": 6,
+  "voice_entry": {
+    "state": "STARTED_OWNER_GATED",
+    "golu_identity": "voice-05",
+    "golu_exact_take": "PENDING",
+    "khattri_identity": "PENDING_OWNER_SELECTION",
+    "rocky_identity": "PENDING_OWNER_SELECTION",
+    "auto_selection": false,
+    "final_voice_score": null
+  },
+  "external_evidence_blocks": [
+    {
+      "emoji": "🔎",
+      "name": "Independent originality review",
+      "score": null,
+      "state": "PENDING_EXTERNAL_EVIDENCE"
+    },
+    {
+      "emoji": "📜",
+      "name": "Current official platform-policy review",
+      "score": null,
+      "state": "PENDING_EXTERNAL_EVIDENCE"
+    },
+    {
+      "emoji": "👂",
+      "name": "Human spoken-performance response",
+      "score": null,
+      "state": "PENDING_VOICE_STAGE"
+    }
+  ],
+  "boundaries": {
+    "claims_blueprint_100": false,
+    "claims_script_100": false,
+    "claims_voice_selected": false,
+    "claims_table_read_passed": false,
+    "claims_final_quality": false,
+    "authorizes_publish": false
+  },
+  "truth": "Completed process lines and evidence-capped creative scores are shown separately. Pre-voice preparation is 100/100 in its exact scope; blueprint, references, treatment and script cannot be promoted to 100 without their missing independent, performed and audience evidence."
+}

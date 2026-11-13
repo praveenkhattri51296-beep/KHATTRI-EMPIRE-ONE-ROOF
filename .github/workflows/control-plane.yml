@@ -43,6 +43,8 @@ jobs:
           python scripts/build_ep01_active_package.py
           python scripts/ep01_active_preflight.py
           python scripts/pre_voice_readiness.py
+          python scripts/build_ch2_prevoice_board.py
+          python scripts/ch2_prevoice_board_gate.py
           python scripts/voice_system_gate.py
           python scripts/build_owner_control_pages.py
           python scripts/build_master_workboard.py

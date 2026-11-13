@@ -22,6 +22,23 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
    self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_INDEPENDENT_CHANNEL_ID_PIN');self.assertFalse(report['channel_id_pinned'])
    c['expected_channel_id']='UCzyxwvutsrqponmlkjihgfe';cp.write_text(json.dumps(c));report,fail=evaluate(root,NOW)
    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
+ def test_contract_drift_never_weakens_required_evidence_or_freshness(self):
+  cases=[('receipt_required_true',[]),('receipt_required_true',['oauth_token_revoked']),('receipt_required_true',None),('receipt_required_true',[{}]),('owner_receipt_maximum_age_days',365),('owner_receipt_maximum_age_days',True)]
+  for key,value in cases:
+   with self.subTest(key=key,value=value),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';c=json.loads(cp.read_text());c[key]=value;cp.write_text(json.dumps(c))
+    r['oauth_token_revoked']=False;path.write_text(json.dumps(r));before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertEqual(before,path.read_bytes())
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_each_required_evidence_flag_must_be_true(self):
+  for key in ('exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked'):
+   with self.subTest(key=key),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);r[key]=False;path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertIn(f'required owner evidence is not true: {key}',fail)
+ def test_schema_requires_integer_not_equivalent_float(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);r['schema']=2.0;path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+  self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('schema' in item for item in fail))
  def test_future_timestamp_is_never_fixed(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['observed_at']=(NOW+timedelta(seconds=1)).isoformat();path.write_text(json.dumps(r));before=path.read_bytes();report,fail=evaluate(root,NOW)

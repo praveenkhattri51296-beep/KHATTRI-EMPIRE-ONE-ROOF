@@ -8,8 +8,8 @@ def main():
  if hashlib.sha256(ZIP.read_bytes()).hexdigest()!=expected:fail.append('V10 package hash drift')
  with zipfile.ZipFile(ZIP) as archive:
   names=archive.namelist();payload='\n'.join(archive.read(name).decode(errors='ignore') for name in names)
- if len(names)!=4 or any(name.lower().endswith(('.ps1','.pfx','.pem','.key')) for name in names):fail.append('V10 package content drift')
- for required in ('https://www.googleapis.com/auth/youtube.readonly',"code_challenge_method':'S256'","result.get('state')!=state","revoked=revoke(access)",'TOKEN_PERSISTENCE=NO'):
+ if len(names)!=5 or not any(name.endswith('/APPROVE-READONLY.cmd') for name in names) or any(name.lower().endswith(('.ps1','.pfx','.pem','.key')) for name in names):fail.append('V10 package content drift')
+ for required in ('https://www.googleapis.com/auth/youtube.readonly',"code_challenge_method':'S256'","result.get('state')!=state","revoked=revoke(access)","filedialog.askopenfilename",'TOKEN_PERSISTENCE=NO'):
   if required not in payload:fail.append('V10 safety control missing: '+required)
  for forbidden in ('ExecutionPolicy Bypass','videos.insert','channels.update','youtube.upload'):
   if forbidden in payload:fail.append('V10 forbidden capability present: '+forbidden)

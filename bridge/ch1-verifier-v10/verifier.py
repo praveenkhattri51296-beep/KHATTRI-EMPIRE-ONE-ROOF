@@ -39,11 +39,22 @@ def run(config_path:Path,output:Path):
    except Exception:revoked=False
  if not revoked:raise ValueError('access token revocation could not be verified; no receipt written')
  receipt['oauth_token_revoked']=True;output.parent.mkdir(parents=True,exist_ok=True);output.write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8');print('PASS_READONLY_OWNER_CONTROL');print('RECEIPT='+str(output));return 0
+def guided_paths():
+ try:
+  import tkinter as tk
+  from tkinter import filedialog
+  window=tk.Tk();window.withdraw();selected=filedialog.askopenfilename(title='Select the owner-controlled Google installed-app OAuth JSON',filetypes=[('JSON files','*.json')]);window.destroy()
+ except Exception as exc:raise ValueError('secure file chooser unavailable: '+type(exc).__name__)
+ if not selected:raise ValueError('owner cancelled OAuth client selection')
+ downloads=Path.home()/'Downloads';return Path(selected),downloads/'ch1-owner-control-receipt.json'
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--preflight',action='store_true');parser.add_argument('--client-config',type=Path);parser.add_argument('--output',type=Path,default=Path('ch1-owner-control-receipt.json'));args=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--preflight',action='store_true');parser.add_argument('--guided',action='store_true');parser.add_argument('--client-config',type=Path);parser.add_argument('--output',type=Path,default=Path('ch1-owner-control-receipt.json'));args=parser.parse_args()
  if args.preflight:
   print('POWERSHELL_USED=NO\nADMIN_REQUIRED=NO\nINSTALLATION_REQUIRED=NO\nOAUTH_SCOPE='+SCOPE+'\nTOKEN_PERSISTENCE=NO\nAUTOMATIC_CHANNEL_WRITE=NO');return 0
- if not args.client_config:parser.error('--client-config is required for owner-authorized verification')
+ if args.guided:
+  try:args.client_config,args.output=guided_paths()
+  except Exception as exc:print('BLOCKED='+type(exc).__name__+': '+str(exc));return 1
+ if not args.client_config:parser.error('--guided or --client-config is required for owner-authorized verification')
  try:return run(args.client_config,args.output)
  except Exception as exc:print('BLOCKED='+type(exc).__name__+': '+str(exc));return 1
 if __name__=='__main__':raise SystemExit(main())

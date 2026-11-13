@@ -6,10 +6,10 @@ A materially different replacement path for the PowerShell-only V9 package. It d
 
 1. Run `START-HERE.cmd`. This is an offline preflight; it makes no network request and writes nothing.
 2. In Google Cloud, the owner must use an installed-app OAuth client authorized for the YouTube Data API. Do not place that JSON in this repository or package.
-3. Run `RUN-READONLY.cmd "C:\path\to\installed-app-client.json"`.
-4. Review the Google consent screen. The requested scope must be exactly `youtube.readonly`.
-5. The verifier uses PKCE and a loopback callback, performs one official `channels.list(mine=true)` read, checks the exact handle, revokes the access token and writes a privacy-minimal receipt to Downloads.
-6. Inspect the receipt before providing it to the repository intake gate.
+3. Double-click `APPROVE-READONLY.cmd`. Select that local JSON in the secure file chooser.
+4. Review the official Google consent screen. The requested scope must be exactly `youtube.readonly`; approval is always the owner's decision.
+5. After approval, everything else is automatic: PKCE loopback, one official `channels.list(mine=true)` read, exact-handle check, token revocation and privacy-minimal receipt creation in Downloads.
+6. `RUN-READONLY.cmd` remains an explicit command-line alternative. Inspect the receipt before providing it to the repository intake gate.
 
 ## Hard boundaries
 

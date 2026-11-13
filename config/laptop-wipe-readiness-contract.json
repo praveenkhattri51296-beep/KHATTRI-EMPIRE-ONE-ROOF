@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Zero-Trust Laptop Wipe Gate",
+  "mode": "READINESS_ONLY_NO_WIPE_CAPABILITY",
+  "evidence_path": "state/laptop-wipe-readiness-evidence.json",
+  "required_drives": ["C:", "E:", "F:", "G:"],
+  "required_evidence": [
+    "exact_physical_disk_map",
+    "metadata_only_inventory",
+    "trading_finance_exclusion",
+    "important_data_classification",
+    "encrypted_backup_a",
+    "encrypted_backup_b",
+    "source_to_backup_hash_manifest",
+    "archive_integrity_test",
+    "isolated_restore_test",
+    "restored_hash_comparison",
+    "windows_reinstall_media",
+    "driver_and_network_recovery",
+    "license_and_recovery_readiness",
+    "post_restore_plan",
+    "exact_owner_wipe_approval"
+  ],
+  "backup_policy": {
+    "minimum_independent_copies": 2,
+    "copy_a": "owner-controlled encrypted offline storage",
+    "copy_b": "owner-only encrypted cloud storage",
+    "same_physical_disk_does_not_count_as_independent": true,
+    "plaintext_cloud_backup_allowed": false,
+    "passphrase_in_receipt_allowed": false,
+    "hash_algorithm": "sha256"
+  },
+  "restore_policy": {
+    "must_use_isolated_destination": true,
+    "must_not_overwrite_source": true,
+    "critical_files_restore_required": true,
+    "restored_hash_match_required": true,
+    "archive_open_test_required": true,
+    "failed_or_partial_restore_blocks_wipe": true
+  },
+  "owner_approval_policy": {
+    "must_name_exact_physical_disk": true,
+    "must_follow_passing_backup_and_restore_evidence": true,
+    "blanket_all_disk_approval_rejected": true,
+    "approval_expires_on_disk_map_or_backup_change": true,
+    "separate_approval_required_per_additional_disk": true
+  },
+  "permanent_exclusions": [
+    "trading and finance content",
+    "wallets and seed phrases",
+    "passwords and passphrases",
+    "private signing keys",
+    "browser credentials and cookies",
+    "ambiguous unclassified data"
+  ],
+  "boundaries": {
+    "wipe_authorized_now": false,
+    "contains_wipe_command": false,
+    "automatic_delete": false,
+    "automatic_format": false,
+    "automatic_partition_change": false,
+    "raw_personal_data_to_arena": false,
+    "plaintext_secret_to_drive": false,
+    "touches_trading_finance": false,
+    "claims_backup_complete": false,
+    "claims_restore_passed": false
+  },
+  "truth": "The gate can prove only whether evidence prerequisites exist. It has no wipe capability. Missing, stale, changed or ambiguous evidence keeps every disk blocked."
+}

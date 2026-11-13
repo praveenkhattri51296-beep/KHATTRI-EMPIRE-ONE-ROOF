@@ -46,6 +46,7 @@ jobs:
           python scripts/build_ch2_prevoice_board.py
           python scripts/ch2_prevoice_board_gate.py
           python scripts/voice_system_gate.py
+          python scripts/voice_audition_registry_gate.py
           python scripts/build_owner_control_pages.py
           python scripts/build_master_workboard.py
           python scripts/build_ultimate_workboard.py

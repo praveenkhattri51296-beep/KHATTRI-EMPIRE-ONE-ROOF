@@ -10,7 +10,6 @@ GATE = ROOT / "scripts/pre_ch2_line_gate.py"
 
 class PreCh2LineGateTests(unittest.TestCase):
     def test_pre_ch2_processes_are_100_and_ch2_is_last(self):
-        subprocess.run(["python3", str(ROOT / "scripts/build_ultimate_workboard.py")], cwd=ROOT, check=True, capture_output=True)
         result = subprocess.run(["python3", str(GATE)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)

@@ -60,7 +60,7 @@
       "name": "Safe queue latest run",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 36/36 CHECKS"
+      "state": "VERIFY_REPORT_RUN_ONLY · 37/37 CHECKS"
     }
   ],
   "arena_improvement": {
@@ -294,5 +294,19 @@
     "no_skip_owner_evidence": true,
     "process_100_does_not_raise_readiness_scores": true,
     "truth": "Complete every safe pre-CH2 process without repeated prompts, keep missing owner/external evidence honest, and stop at the CH2 boundary for the owner’s next direction."
+  },
+  "owner_intervention_policy": {
+    "manual_routine_work_allowed": false,
+    "repeated_prompting": false,
+    "secret_collection_allowed": false,
+    "approval_classes": [
+      "oauth_consent",
+      "device_presence",
+      "rights_or_legal_evidence",
+      "irreversible_or_external_impact",
+      "human_creative_judgment"
+    ],
+    "lines_covered": 7,
+    "truth": "Automation can prepare and verify systems, but it cannot manufacture consent, device presence, legal evidence, human judgment or authority for irreversible external actions."
   }
 }

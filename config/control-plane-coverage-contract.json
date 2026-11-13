@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "ULTIMATE EXTREME GOD-TIER — Control-Plane Coverage Contract",
+  "name": "ULTIMATE EXTREME GOD-TIER \u2014 Control-Plane Coverage Contract",
   "purpose": "Verify that the automatic auditors, their schedule, their executable allowlist and their own coverage cannot silently drift.",
   "workflow": {
     "path": ".github/workflows/control-plane.yml",
@@ -18,7 +18,7 @@
   },
   "queue": {
     "path": "config/safe-improvement-queue.json",
-    "minimum_tasks": 36,
+    "minimum_tasks": 37,
     "retries": 0,
     "allowed_interpreters": [
       "python3"
@@ -30,7 +30,8 @@
       "ch1_owner_receipt",
       "laptop_bridge_contract",
       "pre_ch2_lines",
-      "control_plane_coverage"
+      "control_plane_coverage",
+      "owner_intervention_budget"
     ]
   },
   "forbidden_command_fragments": [

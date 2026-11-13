@@ -29,7 +29,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          set +e
+          python -m unittest discover -s tests -v > reports/unit-tests.log 2>&1
+          rc=$?
+          cat reports/unit-tests.log
+          exit "$rc"
       - name: Fail-closed hygiene gate
         run: python scripts/hygiene_gate.py
       - name: Reproducible cache prevention and residue gate
@@ -130,6 +135,7 @@ jobs:
           name: control-plane-status-${{ github.run_id }}
           path: |
             reports/*.json
+            reports/unit-tests.log
             config/retention-policy.json
             state/rights-manifest.json
             state/toonbaazi-development.json

@@ -2,7 +2,7 @@
 
 ## CH1 update — 13 Nov 2026
 
-The owner-validated V10 receipt backup in owner-only Drive was SHA-256 verified and reconstructed as schema-2 JSON in Git-ignored local state. The local receipt and CH1 control gates pass for read-only control only. A fresh checkout or CI has no private receipt and honestly reports pending until it is privately provisioned. No OAuth was repeated; no channel write, branding change or publish was authorized. CH1 remains the active line. The historical entries below describe earlier states.
+The owner-validated V10 receipt backup in owner-only Drive was SHA-256 verified and reconstructed as schema-2 JSON in Git-ignored local state. The reconstructed local receipt matches the backup, but the merged contract does not contain an independently pinned expected channel ID; identity verification remains pending until such a pin is provided and compared. A fresh checkout or CI has no private receipt and honestly reports pending until it is privately provisioned. No OAuth was repeated; no channel write, branding change or publish was authorized. CH1 remains the active line. The historical entries below describe earlier states.
 
 ## Retained systems
 

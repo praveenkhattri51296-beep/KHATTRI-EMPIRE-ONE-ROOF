@@ -4,6 +4,10 @@ from __future__ import annotations
 import argparse,hashlib,json,os,subprocess,sys,time
 from datetime import datetime,timezone
 from pathlib import Path
+try:
+ from scripts.snapshot_budget_gate import evaluate as snapshot_evaluate
+except ModuleNotFoundError:
+ from snapshot_budget_gate import evaluate as snapshot_evaluate
 ROOT=Path(__file__).resolve().parents[1];CONFIG=ROOT/'config/safe-improvement-queue.json';REPORT=ROOT/'reports/safe-improvement-queue.json'
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
@@ -16,13 +20,18 @@ def main():
   c=x['command']
   if tuple(c) not in allowed or len(c)<2 or c[0]!='python3' or not c[1].startswith('scripts/') or not (ROOT/c[1]).is_file():fail.append('unsafe command: '+x.get('id','unknown'))
  if any(v is not False for v in q['boundaries'].values()):fail.append('unsafe queue boundary')
+ budget,budget_fail=snapshot_evaluate(ROOT,os.environ.get('SNAPSHOT_BASE') or None)
+ if budget_fail:fail.append('snapshot budget preflight blocked queue')
  if fail:
-  print(json.dumps({'ok':False,'failures':fail},indent=2));return 1
+  print(json.dumps({'ok':False,'failures':fail,'snapshot_budget':budget},indent=2));return 1
  if a.dry_run:
   print(json.dumps({'ok':True,'dry_run':True,'tasks':len(tasks),'maximum_total_seconds':lim['maximum_total_seconds'],'retries':0,'commands':[' '.join(x['command']) for x in tasks]},indent=2));return 0
  start=time.monotonic();rows=[]
  for task in tasks:
   elapsed=time.monotonic()-start
+  _,budget_fail=snapshot_evaluate(ROOT,os.environ.get('SNAPSHOT_BASE') or None)
+  if budget_fail:
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'snapshot budget exceeded; task not started'});continue
   if elapsed>=lim['maximum_total_seconds']:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'total run budget reached'});continue
   t=time.monotonic()

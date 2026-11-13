@@ -24,8 +24,8 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertEqual(report["checks"]["portable_verifier_v10"]["state"],"OWNER_RUN_RECORDED_IN_RECEIPT" if receipt_present else "PACKAGE_READY_OWNER_RUN_PENDING")
         self.assertFalse(report["checks"]["portable_verifier_v10"]["installation_required"])
         self.assertTrue(report["checks"]["portable_verifier_v10"]["superseded_v9_policy_block_preserved"])
-        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PASS" if receipt_present else "PENDING")
-        self.assertEqual(report["readonly_control_ready"],receipt_present)
+        self.assertEqual(report["checks"]["owner_identity_receipt"]["state"],"PENDING")
+        self.assertFalse(report["readonly_control_ready"])
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
 
@@ -73,6 +73,7 @@ class Ch1ControlGateTests(unittest.TestCase):
                      "channel_identity_evidence_reference":"test-identity",
                      "execution_evidence_reference":"test-run"}
             (root/"state/ch1-owner-control-receipt.json").write_text(json.dumps(receipt))
+            cp=root/"config/ch1-control-contract.json"; contract=json.loads(cp.read_text()); contract["expected_channel_id"]=receipt["channel_id"]; cp.write_text(json.dumps(contract))
             report,failures=evaluate(root)
         self.assertFalse(failures)
         self.assertEqual(report["overall"],"READ_ONLY_VERIFIED")

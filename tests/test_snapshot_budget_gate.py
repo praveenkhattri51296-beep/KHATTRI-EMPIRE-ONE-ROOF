@@ -55,6 +55,37 @@ class SnapshotBudgetTests(unittest.TestCase):
         self.assertEqual(report['estimated_files'], 2)
         self.assertTrue(failures)
 
+    def test_bounded_reports_and_single_files_fail_without_deletion(self):
+        reports = self.root / 'reports'
+        reports.mkdir()
+        item = reports / 'generated.json'
+        item.write_bytes(b'123456')
+        with patch('scripts.snapshot_budget_gate.MAX_REPORT_BYTES', 5):
+            report, failures = evaluate(self.root, self.base)
+        self.assertIn('generated file or report budget exceeded', failures)
+        self.assertEqual(report['report_files'], 1)
+        self.assertTrue(item.exists())
+        with patch('scripts.snapshot_budget_gate.MAX_FILE_BYTES', 5):
+            self.assertTrue(evaluate(self.root, self.base)[1])
+
+    def test_report_count_and_total_limits(self):
+        reports = self.root / 'reports'; reports.mkdir()
+        (reports / 'one.json').write_text('123')
+        (reports / 'two.json').write_text('456')
+        with patch('scripts.snapshot_budget_gate.MAX_REPORT_FILES', 1):
+            self.assertTrue(evaluate(self.root, self.base)[1])
+        with patch('scripts.snapshot_budget_gate.MAX_REPORT_TOTAL_BYTES', 5):
+            self.assertTrue(evaluate(self.root, self.base)[1])
+
+    def test_queue_checks_budget_before_starting_tasks(self):
+        from scripts import safe_improvement_runner
+        import sys
+        with patch.object(safe_improvement_runner, 'snapshot_evaluate', return_value=({'ok': False}, ['over budget'])), \
+             patch.object(sys, 'argv', ['runner']), \
+             patch.object(safe_improvement_runner.subprocess, 'run') as run:
+            self.assertEqual(safe_improvement_runner.main(), 1)
+            run.assert_not_called()
+
     def test_workflow_runs_budget_gate(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/control-plane.yml').read_text()
         self.assertIn('scripts/snapshot_budget_gate.py', workflow)

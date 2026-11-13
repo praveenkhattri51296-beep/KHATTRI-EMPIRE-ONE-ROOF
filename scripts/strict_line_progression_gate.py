@@ -30,7 +30,7 @@ def main():
         failures.append("parent line sequence drift")
     if contract.get("active_line") != 1 or contract.get("active_name") != "CH1 Owner Control":
         failures.append("active line skipped CH1")
-    if receipt_run.returncode != 0 or not ((receipt.get("state") == "PENDING_OWNER_RECEIPT" and receipt.get("present") is False) or (receipt.get("state") == "VERIFIED_READ_ONLY_OWNER_CONTROL" and receipt.get("present") is True)):
+    if receipt_run.returncode != 0 or not ((receipt.get("state") == "PENDING_OWNER_RECEIPT" and receipt.get("present") is False) or (receipt.get("state") in ("PENDING_INDEPENDENT_CHANNEL_ID_PIN", "VERIFIED_READ_ONLY_OWNER_CONTROL") and receipt.get("present") is True)):
         failures.append("CH1 owner receipt is invalid or gate output is inconsistent")
     if contract.get("downstream_execution_paused") is not True or contract.get("completed_foundations_preserved") is not True:
         failures.append("downstream pause/preservation drift")

@@ -110,9 +110,9 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     }
     failures.extend(f"CH1 owner receipt: {reason}" for reason in owner_failures)
 
-    if receipt_pass and package_ok:
+    if owner_report.get("state") in ("PENDING_INDEPENDENT_CHANNEL_ID_PIN", "VERIFIED_READ_ONLY_OWNER_CONTROL") and package_ok:
         checks["portable_verifier_v10"]["state"]="OWNER_RUN_RECORDED_IN_RECEIPT"
-        checks["portable_verifier_v10"]["owner_run_verified"]=True
+        checks["portable_verifier_v10"]["owner_run_verified"]=receipt_pass
     readonly_ready=package_ok and checks["handle_config"]["state"]=="PASS" and checks["branding_integrity"]["state"]=="PASS" and receipt_pass and not failures
     # Read-only proof cannot satisfy the separate branding backup, authorization and read-back requirements.
     activation_ready=False

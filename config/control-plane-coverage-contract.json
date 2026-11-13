@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "name": "ULTIMATE EXTREME GOD-TIER \u2014 Control-Plane Coverage Contract",
+  "name": "ULTIMATE EXTREME GOD-TIER — Control-Plane Coverage Contract",
   "purpose": "Verify that the automatic auditors, their schedule, their executable allowlist and their own coverage cannot silently drift.",
   "workflow": {
     "path": ".github/workflows/control-plane.yml",
@@ -15,7 +15,8 @@
       "Bounded sequential safe improvement queue",
       "Status proof",
       "Unattended read-only safety gate",
-      "Build tamper-evident status proof manifest"
+      "Build tamper-evident status proof manifest",
+      "Workspace snapshot budget estimate"
     ]
   },
   "queue": {

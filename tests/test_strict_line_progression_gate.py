@@ -15,7 +15,7 @@ class StrictLineProgressionGateTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertEqual(report["active_line"], 1)
         self.assertEqual(report["active_name"], "CH1 Owner Control")
-        self.assertIn(report["ch1_receipt_state"], ("PENDING_OWNER_RECEIPT", "VERIFIED_READ_ONLY_OWNER_CONTROL"))
+        self.assertIn(report["ch1_receipt_state"], ("PENDING_OWNER_RECEIPT", "PENDING_INDEPENDENT_CHANNEL_ID_PIN", "VERIFIED_READ_ONLY_OWNER_CONTROL"))
         self.assertFalse(report["line_2_active"])
         self.assertTrue(report["laptop_before_ch2"])
 

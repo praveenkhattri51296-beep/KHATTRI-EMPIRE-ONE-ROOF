@@ -36,6 +36,9 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  if set(r)!=ALLOWED_FIELDS:fail.append('owner receipt fields are incomplete or unexpected')
  if r.get('schema')!=2 or r.get('handle')!=contract['expected_handle'] or r.get('verifier_build_id')!=contract['verifier_build_id']:fail.append('schema, verifier build or exact handle mismatch')
  if not CHANNEL_ID.fullmatch(str(r.get('channel_id',''))):fail.append('exact YouTube channel ID format is invalid')
+ expected_id=contract.get('expected_channel_id')
+ if expected_id is not None and not CHANNEL_ID.fullmatch(str(expected_id)):fail.append('expected channel ID pin is malformed')
+ elif expected_id is not None and r.get('channel_id')!=expected_id:fail.append('channel ID does not match independently configured pin')
  scopes=r.get('verified_scopes')
  if scopes!=[REQUIRED_SCOPE]:fail.append('verified scopes must contain only youtube.readonly')
  for field in contract['receipt_required_true']:
@@ -49,8 +52,9 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
   if not isinstance(r.get(field),str) or not r.get(field) or len(r[field])>200:fail.append(f'{field} is missing or invalid')
  private=forbidden_keys(r)
  if private:fail.append('forbidden private fields present: '+','.join(sorted(private)))
- ok=not fail
- return {**base,'ok':ok,'state':'VERIFIED_READ_ONLY_OWNER_CONTROL' if ok else 'BLOCKED','present':True,'channel_id_pinned':ok,'readonly_scope_only':ok,'failures':fail,'truth':'VERIFIED proves only the exact channel identity, read-only scope evidence, portable V10 execution and token revocation recorded in this fresh receipt. It grants no write, branding-change or publishing authority.'},fail
+ ok=not fail; pinned=expected_id is not None and ok
+ state='BLOCKED' if fail else 'VERIFIED_READ_ONLY_OWNER_CONTROL' if pinned else 'PENDING_INDEPENDENT_CHANNEL_ID_PIN'
+ return {**base,'ok':ok,'state':state,'present':True,'channel_id_pinned':pinned,'readonly_scope_only':ok,'failures':fail,'truth':'Receipt assertions are not independently authenticated. Verification requires a separately configured exact channel ID pin. A pending pin never permits progression, write, branding change or publishing.'},fail
 def main():
  report,fail=evaluate();print(json.dumps(report,indent=2,ensure_ascii=False));return 1 if fail else 0
 if __name__=='__main__':sys.exit(main())

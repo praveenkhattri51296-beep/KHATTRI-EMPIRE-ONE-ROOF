@@ -140,6 +140,9 @@ jobs:
         run: python scripts/safe_improvement_runner.py
       - name: Safe agent cycle
         run: python main.py run
+      - name: Build tamper-evident status proof manifest
+        if: always()
+        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json"
       - name: Status proof
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -148,6 +151,7 @@ jobs:
           path: |
             reports/*.json
             ${{ runner.temp }}/unit-tests.log
+            ${{ runner.temp }}/status-proof-manifest.json
             config/retention-policy.json
             state/rights-manifest.json
             state/toonbaazi-development.json

@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 38,
+    "maximum_tasks_per_run": 39,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -358,6 +358,16 @@
       "command": [
         "python3",
         "scripts/unattended_safety_gate.py"
+      ]
+    },
+    {
+      "order": 39,
+      "id": "status_proof_manifest",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/status_proof_manifest.py",
+        "--verify"
       ]
     }
   ],

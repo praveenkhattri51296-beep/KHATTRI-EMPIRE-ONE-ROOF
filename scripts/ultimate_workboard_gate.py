@@ -20,6 +20,7 @@ def main():
  dims=x.get('arena_improvement',{}).get('dimensions',[])
  if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=68:fail.append('Arena improvement arithmetic drift')
  work_lines=x.get('work_lines',[])
+ if lines.get('CH2 Toonbaazi mission readiness',{}).get('state')!='PENDING_LAST_PRESERVED_PLANNING':fail.append('CH2 score presentation conflicts with strict progression')
  if len(work_lines)!=7 or len(x.get('scheduled',[]))!=6:fail.append('parent work line coverage drift')
  bridge=next((row for row in work_lines if row.get('name')=='Laptop Owner-Approved Bridge'),{})
  if bridge.get('score')!=0 or bridge.get('process_completion')!=100 or bridge.get('process_state')!='CONTRACT_READY_NO_DEVICE_AGENT_NO_REMOTE_ACCESS':fail.append('laptop bridge truth drift')

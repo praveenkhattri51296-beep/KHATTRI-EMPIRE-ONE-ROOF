@@ -53,6 +53,7 @@ def main():
         r"json\.loads\(output\.read_text",
         r"Extract the entire ZIP",
         r"PACKAGE-CONTENTS-SHA256\.json",
+        r"MINIMUM_PYTHON\s*=\s*\(3,\s*11\)",
         r"secrets\.compare_digest\(actual, expected\)",
         r'Cache-Control["\'],\s*["\']no-store',
         r"Content-Security-Policy",

@@ -1,6 +1,6 @@
 # Unfortunately Human Portable Read-Only Verifier V10
 
-A materially different replacement path for the PowerShell-only V9 package. It does not bypass Windows policy: it uses CMD plus an existing Python 3 installation, requires no Administrator rights, installs nothing, creates no scheduled task and never weakens endpoint security.
+A materially different replacement path for the PowerShell-only V9 package. It does not bypass Windows policy: it uses CMD plus an existing supported Python 3.11-or-newer installation, requires no Administrator rights, installs nothing, creates no scheduled task and never weakens endpoint security. Older Python versions fail visibly before integrity checks, OAuth or network activity; the package never installs or upgrades Python.
 
 ## Safe flow
 

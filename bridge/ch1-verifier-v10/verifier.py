@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Portable one-time CH1 read-only verifier: stdlib, PKCE, no token persistence."""
-from __future__ import annotations
-
 import argparse
 import base64
 import hashlib
 import http.server
 import json
 import secrets
+import sys
 import time
 import urllib.parse
 import urllib.request
 import webbrowser
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional, Tuple
 
 SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 EXPECTED_HANDLE = "@unfortunatelyhuman_"
@@ -24,6 +24,7 @@ REVOKE = "https://oauth2.googleapis.com/revoke"
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 CALLBACK_SECONDS = 180
 MAX_CONFIG_BYTES = 256 * 1024
+MINIMUM_PYTHON = (3, 11)
 MANIFEST_NAME = "PACKAGE-CONTENTS-SHA256.json"
 PACKAGE_FILES = {
     "APPROVE-READONLY.cmd",
@@ -76,7 +77,7 @@ def revoke(token: str) -> bool:
         return 200 <= response.status < 300
 
 
-def load_installed_config(config_path: Path) -> tuple[str, str | None]:
+def load_installed_config(config_path: Path) -> Tuple[str, Optional[str]]:
     if not config_path.is_file():
         raise ValueError("selected OAuth client JSON is not a file")
     if config_path.stat().st_size > MAX_CONFIG_BYTES:
@@ -127,7 +128,7 @@ def receive_callback(server: http.server.HTTPServer, callback_path: str) -> dict
     return result
 
 
-def archive_existing_receipt(output: Path) -> Path | None:
+def archive_existing_receipt(output: Path) -> Optional[Path]:
     if not output.exists():
         return None
     if not output.is_file():
@@ -259,7 +260,7 @@ def run(config_path: Path, output: Path) -> int:
     return 0
 
 
-def guided_paths() -> tuple[Path, Path]:
+def guided_paths() -> Tuple[Path, Path]:
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -303,6 +304,12 @@ def main() -> int:
     parser.add_argument("--client-config", type=Path)
     parser.add_argument("--output", type=Path, default=Path("ch1-owner-control-receipt.json"))
     args = parser.parse_args()
+    if sys.version_info < MINIMUM_PYTHON:
+        message = "Python 3.11 or newer is required; nothing was installed or changed"
+        print("BLOCKED=RuntimeError: " + message)
+        if args.guided:
+            show_guided_error(message)
+        return 1
     try:
         verify_package_integrity()
     except Exception as exc:

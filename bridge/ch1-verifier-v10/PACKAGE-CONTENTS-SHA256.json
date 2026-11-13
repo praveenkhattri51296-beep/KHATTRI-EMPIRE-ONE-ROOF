@@ -2,10 +2,10 @@
   "algorithm": "sha256",
   "files": {
     "APPROVE-READONLY.cmd": "f9e724a5ae1d3c378cb9bdfd75e352db1d848fce7530001eed6f60652ff2dc7a",
-    "README.md": "dc2dc53d596eb95dd790e0b4aa531bc956961b8b124aded858ebbd76af48f9c2",
+    "README.md": "270b108bf71d166c22a5f7415e976c09f9d7bd3481b6316a5e79a5327f278d98",
     "RUN-READONLY.cmd": "b566c69bb1d5ceebdd0cce87495c36fabb3f49dc5b71c8f3f9b25c0ddbcfbbb1",
     "START-HERE.cmd": "952cb2d1af2617d7c3037bbe1ec9e261fce886e11cf0ccb435005adbf2d5757a",
-    "verifier.py": "f3985f836fec11b73c8e97dd6fe383e5c2f0a474b15795eec5a565343734975c"
+    "verifier.py": "28962259ecf245e55973422e4713d0ebf42e219f5aa75f0b0f66bf388cac9ee0"
   },
   "schema": 1
 }

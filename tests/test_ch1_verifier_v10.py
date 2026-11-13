@@ -1,5 +1,7 @@
+import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import shutil
@@ -56,6 +58,20 @@ class Ch1VerifierV10Tests(unittest.TestCase):
         self.assertIn("INSTALLATION_REQUIRED=NO", result.stdout)
         self.assertIn("OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.readonly", result.stdout)
         self.assertIn("TOKEN_PERSISTENCE=NO", result.stdout)
+
+    def test_unsupported_python_fails_before_package_or_network_activity(self):
+        verifier = self.load_verifier()
+        output = io.StringIO()
+        with (
+            mock.patch.object(verifier.sys, "version_info", (3, 10, 0)),
+            mock.patch.object(verifier.sys, "argv", ["verifier.py", "--preflight"]),
+            mock.patch.object(verifier, "verify_package_integrity") as integrity,
+            contextlib.redirect_stdout(output),
+        ):
+            result = verifier.main()
+        self.assertEqual(result, 1)
+        self.assertIn("Python 3.11 or newer is required", output.getvalue())
+        integrity.assert_not_called()
 
     def test_preflight_fails_closed_when_extracted_content_is_modified(self):
         with tempfile.TemporaryDirectory() as temp:

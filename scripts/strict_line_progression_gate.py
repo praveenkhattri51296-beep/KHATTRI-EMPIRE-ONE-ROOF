@@ -34,8 +34,15 @@ def main():
         failures.append("CH1 owner receipt is invalid or gate output is inconsistent")
     if contract.get("downstream_execution_paused") is not True or contract.get("completed_foundations_preserved") is not True:
         failures.append("downstream pause/preservation drift")
-    if names.index("Laptop Owner-Approved Bridge") >= names.index("CH2 Toonbaazi — Pending Last"):
-        failures.append("laptop line is not before CH2")
+    laptop_name = "Laptop Owner-Approved Bridge"
+    ch2_name = "CH2 Toonbaazi — Pending Last"
+    laptop_before_ch2 = (
+        names.count(laptop_name) == 1
+        and names.count(ch2_name) == 1
+        and names.index(laptop_name) < names.index(ch2_name)
+    )
+    if not laptop_before_ch2:
+        failures.append("laptop line is missing, duplicated, or not before CH2")
 
     preserved = contract.get("ch2_preservation", {})
     roles = voice.get("roles", {})
@@ -64,7 +71,7 @@ def main():
         "active_name": contract.get("active_name"),
         "ch1_receipt_state": receipt.get("state"),
         "line_2_active": False,
-        "laptop_before_ch2": bool(names and names.index("Laptop Owner-Approved Bridge") < names.index("CH2 Toonbaazi — Pending Last")),
+        "laptop_before_ch2": laptop_before_ch2,
         "golu_identity": golu_registry.get("identity_voice_id"),
         "golu_exact_take_locked": golu_registry.get("exact_take_id") is not None,
         "instagram": instagram.get("state"),

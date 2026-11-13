@@ -146,8 +146,10 @@
       "name": "Backend Safety",
       "score_name": "system integrity",
       "score": 100,
+      "process_completion": 100,
+      "process_state": "NODE24_ACTION_PIN_MIGRATION_COMPLETE",
       "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
-      "automatic": "Six-hour GitHub audit"
+      "automatic": "Six-hour GitHub audit plus exact Node 24 action-pin drift checks"
     },
     {
       "emoji": "💾",

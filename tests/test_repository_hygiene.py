@@ -81,11 +81,15 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(all(not (ROOT/".github/workflows"/name).exists() for name in registry["retired_workflows"]))
         self.assertTrue(all(not (ROOT/path).exists() for path in registry["retired_agents"]))
 
-    def test_github_actions_are_commit_pinned(self):
-        action_pattern=re.compile(r"uses:\s*[^\s@]+@([^\s#]+)")
+    def test_github_actions_are_commit_pinned_to_registered_node24_releases(self):
+        registry=json.loads((ROOT/"config/pipeline-registry.json").read_text(encoding="utf-8"));pins=registry["action_pins"]
+        action_pattern=re.compile(r"uses:\s*([^\s@]+)@([^\s#]+)");found={}
         for workflow in (ROOT/".github/workflows").glob("*.yml"):
-            for ref in action_pattern.findall(workflow.read_text(encoding="utf-8")):
-                self.assertRegex(ref,r"^[a-f0-9]{40}$",workflow)
+            for action,ref in action_pattern.findall(workflow.read_text(encoding="utf-8")):
+                self.assertRegex(ref,r"^[a-f0-9]{40}$",workflow);found.setdefault(action,set()).add(ref)
+        self.assertEqual(set(found),set(pins))
+        for action,spec in pins.items():
+            self.assertEqual(spec["runtime"],"node24");self.assertRegex(spec["release"],r"^v\d+\.\d+\.\d+$");self.assertEqual(found[action],{spec["commit"]})
 
     def test_machine_readable_retention_policy_is_fail_closed(self):
         policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))

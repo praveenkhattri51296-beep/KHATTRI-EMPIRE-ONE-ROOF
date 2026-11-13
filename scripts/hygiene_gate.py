@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -304,10 +305,27 @@ def main() -> int:
     pipeline=load("config/pipeline-registry.json")
     actual_workflows={path.name for path in (ROOT/".github/workflows").glob("*.yml")}
     expected_workflows=set(pipeline.get("current_workflows",{}))
+    configured_pins=pipeline.get("action_pins",{})
+    action_pattern=re.compile(r"uses:\s*([^\s@]+)@([a-f0-9]{40})")
+    actual_pins: dict[str,set[str]]={}
+    for workflow in (ROOT/".github/workflows").glob("*.yml"):
+        for action,commit in action_pattern.findall(workflow.read_text(encoding="utf-8")):
+            actual_pins.setdefault(action,set()).add(commit)
+    action_pins_safe=(
+        set(configured_pins)==set(actual_pins)
+        and all(
+            spec.get("runtime")=="node24"
+            and re.fullmatch(r"v\d+\.\d+\.\d+",str(spec.get("release",""))) is not None
+            and re.fullmatch(r"[a-f0-9]{40}",str(spec.get("commit",""))) is not None
+            and actual_pins.get(action)=={spec.get("commit")}
+            for action,spec in configured_pins.items()
+        )
+    )
     pipeline_safe=(
         pipeline.get("version") == 1
         and pipeline.get("mode") == "fail-closed"
         and actual_workflows == expected_workflows
+        and action_pins_safe
         and all(item.get("external_publish") is False and item.get("destructive_actions") is False for item in pipeline.get("current_workflows",{}).values())
         and pipeline.get("current_workflows",{}).get("upload.yml",{}).get("dry_run_only") is True
         and all(pipeline.get("rules",{}).get(key) is expected for key,expected in (
@@ -316,6 +334,7 @@ def main() -> int:
         ))
     )
     evidence["pipeline_registry_safe"] = pipeline_safe
+    evidence["github_action_pins"]={action:{"commit":next(iter(commits)),"runtime":configured_pins.get(action,{}).get("runtime"),"match":commits=={configured_pins.get(action,{}).get("commit")}} for action,commits in sorted(actual_pins.items())}
     evidence["current_workflows"] = sorted(actual_workflows)
     if not pipeline_safe:
         failures.append("current/retired pipeline registry drift")

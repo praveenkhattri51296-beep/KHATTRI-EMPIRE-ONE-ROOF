@@ -29,7 +29,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - Never claim overall 100/100 while CH1 owner proof, Toonbaazi release evidence or real restore evidence is missing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
 - Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
-- A materially different CMD-only CH1 Policy Diagnostic V1 is hash-bound at `bridge/ch1-policy-diagnostic/`. It performs no PowerShell/OAuth/network/install/task/write action. Owner-run result is pending, and the package alone does not prove channel control.
+- A materially different CMD-only CH1 Policy Diagnostic V1 is hash-bound at `bridge/ch1-policy-diagnostic/`. It performs no PowerShell/OAuth/network/install/task/write action. Owner-run result is pending. `scripts/ch1_policy_result.py` strictly ingests only the exact complete `KEY=VALUE` set after real owner confirmation; package or receipt alone does not prove channel control.
 - `config/disaster-recovery-plan.json` defines a ten-step isolated repository-restore rehearsal tied to the locked Drive backup receipt. It remains plan-only: protected source read and execution require fresh exact owner permission, and the older snapshot cannot prove current full disaster recovery.
 - Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.

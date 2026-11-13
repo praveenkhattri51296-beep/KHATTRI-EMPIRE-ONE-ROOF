@@ -4,7 +4,7 @@
   "schedule": "17 */6 * * *",
   "mode": "SAFE_VERIFY_REPORT_ONLY",
   "limits": {
-    "maximum_tasks_per_run": 20,
+    "maximum_tasks_per_run": 21,
     "maximum_total_seconds": 240,
     "maximum_seconds_per_task": 35,
     "retries_per_task": 0
@@ -88,6 +88,16 @@
     },
     {
       "order": 9,
+      "id": "ch1_policy_result",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_policy_result.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 10,
       "id": "toonbaazi_truth",
       "lane": "CH2",
       "command": [
@@ -97,7 +107,7 @@
       ]
     },
     {
-      "order": 10,
+      "order": 11,
       "id": "toonbaazi_channel_lock",
       "lane": "CH2",
       "command": [
@@ -107,7 +117,7 @@
       ]
     },
     {
-      "order": 11,
+      "order": 12,
       "id": "ep01_active_preflight",
       "lane": "CH2",
       "command": [
@@ -116,7 +126,7 @@
       ]
     },
     {
-      "order": 12,
+      "order": 13,
       "id": "ep01_stage_score",
       "lane": "CH2",
       "command": [
@@ -126,7 +136,7 @@
       ]
     },
     {
-      "order": 13,
+      "order": 14,
       "id": "pre_voice_readiness",
       "lane": "CH2",
       "command": [
@@ -135,7 +145,7 @@
       ]
     },
     {
-      "order": 14,
+      "order": 15,
       "id": "voice_system",
       "lane": "CH2",
       "command": [
@@ -144,7 +154,7 @@
       ]
     },
     {
-      "order": 15,
+      "order": 16,
       "id": "production_receipts",
       "lane": "CH2",
       "command": [
@@ -153,7 +163,7 @@
       ]
     },
     {
-      "order": 16,
+      "order": 17,
       "id": "evidence_readiness",
       "lane": "CH2",
       "command": [
@@ -162,7 +172,7 @@
       ]
     },
     {
-      "order": 17,
+      "order": 18,
       "id": "team_scorecard",
       "lane": "CH2",
       "command": [
@@ -171,7 +181,7 @@
       ]
     },
     {
-      "order": 18,
+      "order": 19,
       "id": "owner_status",
       "lane": "backend",
       "command": [
@@ -180,7 +190,7 @@
       ]
     },
     {
-      "order": 19,
+      "order": 20,
       "id": "owner_doctor",
       "lane": "backend",
       "command": [
@@ -189,7 +199,7 @@
       ]
     },
     {
-      "order": 20,
+      "order": 21,
       "id": "ultimate_status",
       "lane": "parent",
       "command": [

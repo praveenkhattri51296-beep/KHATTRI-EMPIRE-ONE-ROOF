@@ -6,11 +6,11 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
 def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- expected={'Overall mission completion':52,'CH1 Unfortunately Human readiness':47,'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':66,'Safe queue latest run':100}
+ expected={'Overall mission completion':52,'CH1 Unfortunately Human readiness':47,'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':67,'Safe queue latest run':100}
  for name,val in expected.items():
   if lines.get(name,{}).get('earned')!=val:fail.append(name+' score drift')
  dims=x.get('arena_improvement',{}).get('dimensions',[])
- if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=66:fail.append('Arena improvement arithmetic drift')
+ if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=67:fail.append('Arena improvement arithmetic drift')
  if len(x.get('work_lines',[]))!=6 or len(x.get('scheduled',[]))!=6:fail.append('parent work line coverage drift')
  for p in x.get('continuity',{}).get('must_read',[]):
   if not (ROOT/p).is_file():fail.append('missing continuity authority: '+p)

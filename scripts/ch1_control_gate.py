@@ -47,6 +47,49 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     checks["verifier_package_integrity"]={"state":"PASS" if package_ok else "BLOCKED","hash_match":package_ok}
     if not package_ok:failures.append("CH1 verifier package integrity drift")
 
+    diagnostic=root/contract["policy_diagnostic_package"]
+    diagnostic_expected=(root/contract["policy_diagnostic_hash_manifest"]).read_text(encoding="utf-8").split()[0]
+    diagnostic_ok=(
+        diagnostic.is_file()
+        and SHA256.fullmatch(diagnostic_expected) is not None
+        and digest(diagnostic)==diagnostic_expected
+    )
+    checks["policy_diagnostic_package"]={
+        "state":"PASS" if diagnostic_ok else "BLOCKED",
+        "hash_match":diagnostic_ok,
+        "scope":"CMD-only local policy signals; no OAuth or channel verification",
+    }
+    if not diagnostic_ok:failures.append("CH1 policy diagnostic package integrity drift")
+
+    diagnostic_result_path=root/contract["policy_diagnostic_owner_result"]
+    if diagnostic_result_path.is_file():
+        result=load(diagnostic_result_path)
+        allowed_keys={
+            "schema","observed_at","cmd_diagnostic_launched","powershell_present",
+            "machine_powershell_policy","user_powershell_policy",
+            "applocker_service_query","wdac_policy_file","owner_statement",
+        }
+        diagnostic_result_ok=(
+            result.get("schema")==1
+            and set(result)==allowed_keys
+            and isinstance(result.get("observed_at"),str)
+            and result.get("cmd_diagnostic_launched") is True
+            and isinstance(result.get("powershell_present"),bool)
+            and result.get("machine_powershell_policy") in {"SET_AND_VISIBLE","NOT_SET_OR_NOT_VISIBLE"}
+            and result.get("user_powershell_policy") in {"SET_AND_VISIBLE","NOT_SET_OR_NOT_VISIBLE"}
+            and result.get("applocker_service_query") in {"AVAILABLE","NOT_AVAILABLE"}
+            and result.get("wdac_policy_file") in {"OBSERVED","NOT_OBSERVED"}
+            and result.get("owner_statement")=="I ran Policy Diagnostic V1 once without Administrator mode or security changes."
+        )
+        checks["policy_diagnostic_owner_result"]={
+            "state":"PASS" if diagnostic_result_ok else "BLOCKED",
+            "present":True,
+            "proves_channel_control":False,
+        }
+        if not diagnostic_result_ok:failures.append("CH1 policy diagnostic result malformed or contains unexpected fields")
+    else:
+        checks["policy_diagnostic_owner_result"]={"state":"PENDING","present":False,"proves_channel_control":False}
+
     laptop=load(root/"state/laptop-installation-status.json")
     policy_blocked=laptop.get("overall")=="BLOCKED_BY_WINDOWS_POLICY"
     checks["windows_installation"]={"state":"BLOCKED_BY_WINDOWS_POLICY" if policy_blocked else "PENDING",

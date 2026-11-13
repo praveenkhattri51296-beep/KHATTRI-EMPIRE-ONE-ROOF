@@ -6,6 +6,9 @@
   "branding_config": "channel1-dark-v3/branding/channel-branding.json",
   "verifier_package": "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
   "verifier_hash_manifest": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+  "policy_diagnostic_package": "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
+  "policy_diagnostic_hash_manifest": "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt",
+  "policy_diagnostic_owner_result": "state/ch1-policy-diagnostic-result.json",
   "optional_owner_receipt": "state/ch1-owner-control-receipt.json",
   "receipt_required_true": [
     "exact_handle_verified",
@@ -24,6 +27,9 @@
     "administrator_mode": false,
     "endpoint_security_weakening": false,
     "unchanged_package_retry_after_policy_block": false,
+    "policy_diagnostic_invokes_powershell": false,
+    "policy_diagnostic_writes_local_state": false,
+    "policy_diagnostic_starts_oauth": false,
     "youtube_write_authorized": false,
     "credential_or_token_reporting": false,
     "automatic_branding_change": false

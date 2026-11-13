@@ -38,6 +38,7 @@
 
 - Owner-visible V1.9 setup attempts proved Verifier V9 and Guardian V4 both stopped safely before installation. No OAuth started, token/task/write/cleanup occurred, and no personal data was touched.
 - `state/laptop-installation-status.json` durably records `BLOCKED_BY_WINDOWS_POLICY` without screenshots, secrets or personal filenames. Central status and Auto-Doctor now prevent repeated unchanged-package attempts and prohibit Administrator mode, endpoint-security weakening or code relocation as a bypass.
+- CH1 Policy Diagnostic V1 is now a separate deterministic CMD-only fallback package. It never invokes PowerShell, OAuth, network access, installers, tasks or writes; it exposes only coarse non-secret policy signals. Its package integrity passes, but no owner-run result exists yet, so it does not clear installation, identity or channel-control gates and does not authorize retrying Verifier V9.
 - Repository/cloud audits remain active; laptop antivirus/storage automation is not installed and is not claimed healthy.
 
 ## Toonbaazi naming and owner-direction truth

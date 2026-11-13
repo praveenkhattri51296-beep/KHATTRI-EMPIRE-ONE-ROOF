@@ -51,7 +51,7 @@
     {
       "emoji": "🤖",
       "name": "Arena improvement delivery",
-      "earned": 66,
+      "earned": 67,
       "possible": 100,
       "state": "NON_INDEPENDENT_DELIVERY_SCORE"
     },
@@ -64,7 +64,7 @@
     }
   ],
   "arena_improvement": {
-    "score": 66,
+    "score": 67,
     "maximum": 100,
     "scope": "non-independent repository/operator delivery; not final creative quality",
     "dimensions": [
@@ -107,8 +107,8 @@
       {
         "name": "ch1_advancement",
         "maximum": 10,
-        "earned": 4,
-        "evidence": "Brand/package integrity pass; owner control still blocked"
+        "earned": 5,
+        "evidence": "CMD-only policy diagnostic hash-bound; owner run/control still blocked"
       },
       {
         "name": "voice_and_production_advancement",
@@ -136,7 +136,7 @@
       "name": "CH1 Owner Control",
       "score_name": "owner-control readiness",
       "score": 47,
-      "next": "Owner OAuth/identity receipt and Windows-policy-compatible verifier evidence",
+      "next": "Run CMD-only policy diagnostic once; use result to design next verifier without retrying V9",
       "automatic": "Safe integrity checks only"
     },
     {

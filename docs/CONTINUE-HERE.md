@@ -29,6 +29,7 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - Never claim overall 100/100 while CH1 owner proof, Toonbaazi release evidence or real restore evidence is missing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
 - Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
+- A materially different CMD-only CH1 Policy Diagnostic V1 is hash-bound at `bridge/ch1-policy-diagnostic/`. It performs no PowerShell/OAuth/network/install/task/write action. Owner-run result is pending, and the package alone does not prove channel control.
 - Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.
 - Cloud cleanup is recoverable-trash only; permanent purge is disabled.

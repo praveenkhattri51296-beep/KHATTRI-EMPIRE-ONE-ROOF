@@ -29,6 +29,28 @@ class Ch1ControlGateTests(unittest.TestCase):
         self.assertFalse(report["activation_ready"])
         self.assertFalse(any(report["boundaries"].values()))
 
+    def test_branding_manifest_drift_blocks_instead_of_passing_or_crashing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            for directory in ("config", "channel1-dark-v3", "bridge"):
+                shutil.copytree(ROOT/directory, root/directory)
+            (root/"state").mkdir()
+            shutil.copy2(ROOT/"state/laptop-installation-status.json", root/"state/laptop-installation-status.json")
+            manifest=root/"channel1-dark-v3/branding/SHA256SUMS.txt"
+            lines=manifest.read_text(encoding="utf-8").splitlines()
+            variants={"empty":"", "missing":"\n".join(lines[:-1]),
+                      "duplicate":"\n".join(lines+[lines[0]]),
+                      "malformed":"\n".join(lines+["not-a-hash"]),
+                      "unexpected_path":"\n".join(lines+["a"*64+"  ../../outside"])}
+            for label,contents in variants.items():
+                with self.subTest(label=label):
+                    manifest.write_text(contents,encoding="utf-8")
+                    report,failures=evaluate(root)
+                    self.assertTrue(failures)
+                    self.assertEqual(report["checks"]["branding_integrity"]["state"],"BLOCKED")
+                    self.assertFalse(report["readonly_control_ready"])
+                    self.assertFalse(report["activation_ready"])
+
     def test_policy_diagnostic_result_is_strict_and_never_proves_channel_control(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

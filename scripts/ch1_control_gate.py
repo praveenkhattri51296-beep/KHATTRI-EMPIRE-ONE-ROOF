@@ -16,6 +16,11 @@ except ModuleNotFoundError:  # direct `python scripts/ch1_control_gate.py`
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/ch1-control-gate.json"
 SHA256=re.compile(r"^[a-f0-9]{64}$")
+REQUIRED_BRANDING_ASSETS=frozenset({
+    "unfortunately-human-profile-800.png",
+    "unfortunately-human-banner-youtube-2560x1440.png",
+    "unfortunately-human-branding-pack.zip",
+})
 
 
 def load(path: Path) -> dict[str,Any]:
@@ -34,16 +39,26 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     if checks["handle_config"]["state"]!="PASS":failures.append("CH1 expected handle drift")
 
     manifest=root/contract["branding_manifest"]
-    branding_rows={}
+    branding_rows={}; branding_failures=[]
     for line in manifest.read_text(encoding="utf-8").splitlines():
         if not line.strip():continue
-        expected,name=line.split(maxsplit=1);name=name.strip().lstrip("*")
+        parts=line.split(maxsplit=1)
+        if len(parts)!=2:
+            branding_failures.append("CH1 branding manifest row malformed")
+            continue
+        expected,name=parts;name=name.strip().lstrip("*")
+        if name not in REQUIRED_BRANDING_ASSETS or name in branding_rows:
+            branding_failures.append("CH1 branding manifest has unexpected or duplicate asset")
+            continue
         path=manifest.parent/name
         actual=digest(path) if path.is_file() else None
-        branding_rows[name]={"present":path.is_file(),"hash_match":actual==expected}
-        if not path.is_file() or not SHA256.fullmatch(expected) or actual!=expected:
-            failures.append(f"CH1 branding integrity drift: {name}")
-    checks["branding_integrity"]={"state":"PASS" if all(row["hash_match"] for row in branding_rows.values()) else "BLOCKED","files":branding_rows}
+        branding_rows[name]={"present":path.is_file(),"hash_match":actual==expected and SHA256.fullmatch(expected) is not None}
+        if not branding_rows[name]["hash_match"]:
+            branding_failures.append(f"CH1 branding integrity drift: {name}")
+    if set(branding_rows)!=REQUIRED_BRANDING_ASSETS:
+        branding_failures.append("CH1 branding manifest missing required assets")
+    failures.extend(branding_failures)
+    checks["branding_integrity"]={"state":"BLOCKED" if branding_failures else "PASS","files":branding_rows}
 
     package=root/contract["verifier_package"]
     expected=(root/contract["verifier_hash_manifest"]).read_text(encoding="utf-8").split()[0]

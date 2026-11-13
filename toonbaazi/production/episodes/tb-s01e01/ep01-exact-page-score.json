@@ -1,11 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "episode": "tb-s01e01",
-  "candidate_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
   "candidate_path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
   "evidence_level": "model_assisted_exact_candidate_page_review_not_human_performance_or_audience_evidence",
-  "reviewed_at_utc": "2026-11-11T23:45:00Z",
-  "reviewer_id": "arena_editorial_room_non_independent",
+  "reviewed_at_utc": "2026-11-13T03:00:00Z",
+  "reviewer_id": "arena_editorial_room_revision4_non_independent",
   "scoring_command": "python scripts/ep01_stage_score.py --verify",
   "scorecards": [
     {
@@ -39,16 +39,16 @@
       "dimensions": {
         "original_premise": 9,
         "character_desire": 9,
-        "causality": 9,
+        "causality": 10,
         "escalation": 9,
         "midpoint_reversal": 9,
         "relationship_cost": 9,
-        "earned_payoff": 9,
-        "comedy_variety": 8,
-        "cinematic_potential": 9,
+        "earned_payoff": 10,
+        "comedy_variety": 9,
+        "cinematic_potential": 10,
         "feasibility": 9
       },
-      "raw_score": 89,
+      "raw_score": 93,
       "evidence_cap": 84,
       "reported_score": 84,
       "hard_gates": {
@@ -70,16 +70,16 @@
       "dimensions": {
         "hook": 10,
         "character_agency": 9,
-        "story_causality": 9,
+        "story_causality": 10,
         "scene_progression": 9,
         "comedy": 8,
         "emotion": 9,
-        "mystery_fairness": 9,
+        "mystery_fairness": 10,
         "visual_storytelling": 9,
-        "ending_payoff": 9,
-        "originality": 8
+        "ending_payoff": 10,
+        "originality": 9
       },
-      "raw_score": 89,
+      "raw_score": 93,
       "evidence_cap": 84,
       "reported_score": 84,
       "hard_gates": {
@@ -103,8 +103,8 @@
       "dimensions": {
         "character_voice": 14,
         "comic_function": 13,
-        "precision": 9,
-        "performance_rhythm": 8,
+        "precision": 10,
+        "performance_rhythm": 9,
         "originality": 9,
         "target_safety": 10,
         "profanity_purpose": 9,
@@ -112,9 +112,9 @@
         "subtitle_localization": 5,
         "table_read_response": 0
       },
-      "raw_score": 82,
+      "raw_score": 84,
       "evidence_cap": 84,
-      "reported_score": 82,
+      "reported_score": 84,
       "hard_gates": {
         "no_protected_trait_slur": true,
         "no_owner_humiliation": true,
@@ -187,7 +187,7 @@
       "status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
       "reported_scores": [
         84,
-        82,
+        84,
         84
       ]
     },
@@ -202,5 +202,5 @@
   "release_ready": false,
   "quality_proven": false,
   "owner_approved": false,
-  "truth": "EP01 now starts at the same evidence-gated pipeline. Page stages 1-2 pass only at explicit evidence caps. Stage 3 has fresh exact-candidate page scores but remains blocked on current platform and independent originality evidence; every downstream stage remains blocked. The 84 is a capped page score, not final quality, CTR, retention, rights or release proof."
+  "truth": "Revision 4 closes the identified page-level world-specificity, local-session logic and planted-chit continuity gaps. Page stages remain evidence-capped and stage 3 remains blocked on current platform and independent originality evidence; spoken, visual, rights and owner proof are still absent."
 }

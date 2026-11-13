@@ -1,8 +1,8 @@
 {
   "version": 1,
   "episode": "tb-s01e01",
-  "candidate_sha256": "be9a2134a0850309be6c5b5711b67a38770f7b73d30f806eff6f1bbaace9e186",
-  "plan_sha256": "5f80d0d6b9d193bf7fe3ff2a77589cf31fdec3b997066554307d9ad33644f3c5",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "plan_sha256": "cafd1dbce01fe5a1e5820b8baacb1813cc7b6018b62bf2341245da88753154a4",
   "status": "review_packet_ready_render_and_human_observation_pending",
   "runtime_seconds": 510,
   "shot_count": 42,
@@ -122,7 +122,7 @@
       "start": 56,
       "end": 68,
       "duration": 12,
-      "intent": "Table 7 network reveal",
+      "intent": "Table 7 network and planted-chit reveal",
       "watchpoints": [],
       "render_observed": false,
       "mobile_legibility": null,
@@ -171,7 +171,7 @@
       "start": 92,
       "end": 104,
       "duration": 12,
-      "intent": "empty-raincoat reveal",
+      "intent": "empty-raincoat and planted-chit reveal",
       "watchpoints": [
         "mobile_composition_density_check"
       ],
@@ -270,7 +270,7 @@
       "start": 164,
       "end": 176,
       "duration": 12,
-      "intent": "Khattri social-listening discovery",
+      "intent": "Khattri submission-and-reaction discovery",
       "watchpoints": [
         "dialogue_free_visual_clarity_check"
       ],
@@ -709,7 +709,7 @@
       "start": 504,
       "end": 510,
       "duration": 6,
-      "intent": "exam/chit hook",
+      "intent": "planted Table 7 chit payoff",
       "watchpoints": [
         "mobile_composition_density_check"
       ],

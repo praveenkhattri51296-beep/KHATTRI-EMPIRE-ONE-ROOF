@@ -5,9 +5,9 @@
   "fps": 30,
   "runtime_seconds": 510,
   "source_board": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
-  "source_board_sha256": "07ddfcfc02d19a66c5d9aa43442b4a1e14566efda1f9a85ccce855a7cbd4d413",
+  "source_board_sha256": "5feafaced1650376c728f300f3c76a873d6c649430e2a5dcdf2325eebc71e3ea",
   "source_cues": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
-  "source_cues_sha256": "4d56ed6829d02e3f4d9158ec75fb8c93295ef7b88c304592873f97996c97acc3",
+  "source_cues_sha256": "a6197fef86a9966fa1db257cb785800b8b4c28eb80ed513ad679feebd63bf6aa",
   "shot_count": 42,
   "shots": [
     {
@@ -115,8 +115,8 @@
       "start": 56,
       "end": 68,
       "frames": 360,
-      "intent": "Table 7 network reveal",
-      "description": "Before The Rain: Table 7 network reveal; preserve readable acting, geography and independent composition.",
+      "intent": "Table 7 network and planted-chit reveal",
+      "description": "Before The Rain: Table 7 network and planted-chit reveal; preserve readable acting, geography and independent composition.",
       "cues": [
         "S02-004",
         "S02-005"
@@ -178,8 +178,8 @@
       "start": 92,
       "end": 104,
       "frames": 360,
-      "intent": "empty-raincoat reveal",
-      "description": "The First True Answer: empty-raincoat reveal; preserve readable acting, geography and independent composition.",
+      "intent": "empty-raincoat and planted-chit reveal",
+      "description": "The First True Answer: empty-raincoat and planted-chit reveal; preserve readable acting, geography and independent composition.",
       "cues": [
         "S03-004",
         "S03-005"
@@ -296,8 +296,8 @@
       "start": 164,
       "end": 176,
       "frames": 360,
-      "intent": "Khattri social-listening discovery",
-      "description": "The Monsoon Closes The Door: Khattri social-listening discovery; preserve readable acting, geography and independent composition.",
+      "intent": "Khattri submission-and-reaction discovery",
+      "description": "The Monsoon Closes The Door: Khattri submission-and-reaction discovery; preserve readable acting, geography and independent composition.",
       "cues": [],
       "assets": [
         "BG_CAFE_SHUTTER_RAIN",
@@ -817,8 +817,8 @@
       "start": 504,
       "end": 510,
       "frames": 180,
-      "intent": "exam/chit hook",
-      "description": "The Broken Bars: exam/chit hook; preserve readable acting, geography and independent composition.",
+      "intent": "planted Table 7 chit payoff",
+      "description": "The Broken Bars: planted Table 7 chit payoff; preserve readable acting, geography and independent composition.",
       "cues": [
         "S14-003"
       ],

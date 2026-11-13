@@ -18,7 +18,7 @@ class EP01StageScoreTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertTrue(report["ok"])
         self.assertEqual(report["page_scores"]["script_100"], 84)
-        self.assertEqual(report["page_scores"]["dialogue_comedy_language_100"], 82)
+        self.assertEqual(report["page_scores"]["dialogue_comedy_language_100"], 84)
         self.assertEqual(report["page_scores"]["khattri_dignity_and_aura_100"], 84)
         self.assertEqual(report["current_stage"], 3)
         self.assertTrue(report["current_stage_status"].startswith("BLOCKED_"))

@@ -1,4 +1,4 @@
-# SELECTED VERSION B — PRODUCTION REVISION 3
+# SELECTED VERSION B — PRODUCTION REVISION 4
 ## Pyaar, Wi-Fi aur Dhokha
 
 **Status:** Unique active script; final story approval pending
@@ -7,7 +7,7 @@
 
 ## S01 — EVERY PHONE SAYS GOLU (0:00–0:32)
 
-Night. Monsoon rain attacks the windows of DilSe Café. Power is gone. Thirty phone screens light the room.
+Night. Monsoon rain attacks the windows of Chai Circuit. Power is gone. Thirty phone screens light the room.
 
 Every screen shows the same local network:
 
@@ -36,9 +36,9 @@ Lightning. For one frame, Khattri’s large glasses reflect three broken signal 
 
 ## S02 — BEFORE THE RAIN (0:32–1:08)
 
-One hour earlier. Warm late-afternoon café.
+One hour earlier. Warm late-afternoon café beside a fictional North-Indian college lane. Rain drums on the corrugated awning; a bun-tikki griddle hisses near the chai counter; damp Hindi-English society notices overlap on the board. The details feel lived-in, never like a tourist postcard.
 
-Golu sees **DilSe_Cafe** blink three times.
+Golu sees **Chai_Circuit** blink three times.
 
 **GOLU**
 Bhai… usne teen baar signal diya.
@@ -88,6 +88,8 @@ The page replies:
 
 Golu looks at a hooded silhouette across the café. A lightning flash reveals only an empty raincoat on a chair.
 
+Under it lies a damp exam-prep chit marked with three broken signal bars forming a zero. Golu pockets it as possible admirer evidence; Khattri notices the mark, not the paper.
+
 Khattri checks the official notice.
 
 **KHATTRI**
@@ -114,11 +116,11 @@ Golu performs a dramatic humble announcement. Rocky clears two chairs into a run
 
 The café laughs with him. Golu sees the viewer counter rise.
 
-Khattri quietly covers the QR card with his empty saucer.
+Khattri quietly covers the QR card with his empty saucer. A student points a camera at the table and gets nothing.
 
-The **JOINED** counter stops rising; phones already inside keep reacting.
+The **JOINED** counter stops rising; phones already inside keep reacting. The QR is only the local-session doorway, not the intelligence behind it.
 
-When he removes the saucer, new joins begin again.
+When he removes the saucer, a fresh scan succeeds and one new join appears.
 
 ## S05 — THE MONSOON CLOSES THE DOOR (2:20–2:56)
 
@@ -126,7 +128,7 @@ Rain becomes violent. Staff lowers the shutter halfway; nobody can leave without
 
 The local page announces:
 
-**DILSE NIGHT — FIND YOUR PERFECT SIGNAL.**
+**CHAI CIRCUIT NIGHT — FIND YOUR PERFECT SIGNAL.**
 
 Every table receives a personalized romantic challenge.
 
@@ -138,9 +140,9 @@ Network unstable hai.
 **KHATTRI**
 Network stable hai. Log unstable ho rahe hain.
 
-The line gets a laugh—then Khattri notices each challenge exploits something the person just said aloud.
+The line gets a laugh—then Khattri notices each challenge recombines something a person typed into the page, selected in a poll, or confirmed by reacting to someone else. A student who spoke but never touched the page receives only a generic prompt.
 
-No supernatural knowledge. The café is listening socially through people’s own submissions and reactions.
+No hidden microphone and no supernatural knowledge: the local session learns from submissions, taps and the crowd publicly correcting its guesses. The people are doing most of the surveillance for it.
 
 ## S06 — KHATTRI BECOMES THE VILLAIN (2:56–3:36)
 
@@ -254,7 +256,7 @@ Rain, breathing, no SFX.
 
 Khattri studies the room—not code, people.
 
-Every vote triggers brighter screens. Every hesitation darkens them. The page has no force of its own; the room keeps enforcing its prompts.
+Every vote triggers brighter screens. Every hesitation darkens them. A student suppresses a laugh; her phone dims. Rocky turns his phone face-down, reflexively straightens it for a better angle, then catches himself and flips it down again. The page has no force of its own; the room keeps enforcing its prompts.
 
 **KHATTRI**
 Isko password nahi chahiye. Performance chahiye.
@@ -377,7 +379,7 @@ Staff awards one snack platter for “most honest wrong answer.” Golu breaks t
 
 The official Wi-Fi returns.
 
-Network name: **DILSE_CAFE_OFFICIAL.**
+Network name: **CHAI_CIRCUIT_OFFICIAL.**
 
 Golu almost connects, then reads the notice first.
 
@@ -396,7 +398,9 @@ Kal exam hai.
 
 A final local notification appears on his locked phone:
 
-**ROUND TWO REQUIRES A CHIT.**
+**ROUND TWO REQUIRES A CHIT — THE ONE FROM TABLE 7.**
+
+Golu slowly removes the damp exam-prep chit from his pocket. The same broken-bars zero darkens as rainwater reaches it.
 
 The trio stare at it.
 

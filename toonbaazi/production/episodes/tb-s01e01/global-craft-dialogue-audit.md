@@ -59,3 +59,12 @@ These names are comparison lenses, not ingredients. Toonbaazi must still pass th
 - Owner approval of the exact revision
 - Rights-cleared final production and QC
 - Real packaging and audience analytics
+
+## Production Revision 4 closure
+
+1. Replaced generic café naming with the established **Chai Circuit** setting and added restrained fictional North-Indian college-lane texture without using owner-private location facts or caricature.
+2. Clarified that the QR is only a local-session doorway and that prompts learn from submitted answers, taps and public corrections—not an unexplained hidden microphone.
+3. Added silent cause/effect actions in S10 so the solution is visually demonstrated rather than explained only through dialogue.
+4. Planted the damp Table 7 exam-prep chit and broken-bars-zero mark in S03, then paid off the exact object in S14; the continuation hook is no longer unseeded.
+5. Added a Rocky self-correction visual beat in the serious second half without undercutting Golu or Khattri's emotional admissions.
+6. These are page-level closures only. Spoken pace, humour, visual clarity, originality distance, rights and owner approval remain evidence-gated.

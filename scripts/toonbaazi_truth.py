@@ -80,7 +80,7 @@ def verify() -> dict:
     if truth["active_episode"].get("active_revision_quality_score") is not None:
         failures.append("unearned active final quality score")
     page_score = truth["active_episode"].get("active_revision_page_score", {})
-    if page_score.get("reported") != 84 or page_score.get("raw") != 89 or page_score.get("evidence_cap") != 84:
+    if page_score.get("reported") != 84 or page_score.get("raw") != 93 or page_score.get("evidence_cap") != 84:
         failures.append("exact active page score drift")
 
     comparison = load(ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/comparison.json")

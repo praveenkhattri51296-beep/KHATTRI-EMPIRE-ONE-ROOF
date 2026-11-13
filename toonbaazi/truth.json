@@ -19,7 +19,7 @@
     "episode": "tb-s01e01",
     "title": "Pyaar, Wi-Fi aur Dhokha",
     "creative_identity": "Selected Version B",
-    "production_revision": 2,
+    "production_revision": 4,
     "script_path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
     "selection_path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
     "historical_scored_baseline": {
@@ -28,9 +28,9 @@
       "sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
     },
     "active_revision_quality_score": null,
-    "why_null": "A fresh exact-candidate page score now exists, but final creative quality remains null until independent originality, current policy, spoken table-read and visual evidence pass.",
+    "why_null": "Production Revision 4 has a fresh exact-candidate page review, but final creative quality remains null until independent originality, current policy, spoken table-read and visual evidence pass.",
     "active_revision_page_score": {
-      "raw": 89,
+      "raw": 93,
       "evidence_cap": 84,
       "reported": 84,
       "command": "python scripts/ep01_stage_score.py --verify"

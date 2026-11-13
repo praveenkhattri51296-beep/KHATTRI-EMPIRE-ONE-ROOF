@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +16,7 @@ class OwnerControlCenterTests(unittest.TestCase):
                                       'latest_recorded_ci_result':'RECORDED_SUCCESS_NOT_LIVE_VERIFIED'},
             'laptop_wipe_readiness_gate.py': {'ok':True, 'state':'BLOCKED_EVIDENCE_INCOMPLETE', 'wipe_authorized':False, 'wipe_capability_present':False},
             'snapshot_budget_gate.py': {'ok':True},
+            'archive_provenance_gate.py': {'ok':True, 'state':'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'},
         }
 
     def build(self, status='', head='a'*40):
@@ -46,6 +48,24 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.results['strict_line_progression_gate.py'] = original
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'UNSUPPORTED'}]
         self.assertFalse(self.build()['ok'])
+
+    def test_live_ci_requires_exact_open_pr_head_and_success(self):
+        value = {'url':'https://github.com/example/project/pull/12', 'state':'OPEN', 'isDraft':True,
+                 'headRefOid':'a'*40, 'statusCheckRollup':[{'status':'COMPLETED','conclusion':'SUCCESS','completedAt':'2026-11-13T00:00:00Z'}]}
+        with patch.object(center, 'command', return_value=json.dumps(value)):
+            self.assertEqual(center.live_pr('a'*40)['state'], 'SUCCESS')
+            self.assertEqual(center.live_pr('b'*40)['state'], 'HEAD_OR_PR_MISMATCH')
+        value['statusCheckRollup'][0]['conclusion'] = 'FAILURE'
+        with patch.object(center, 'command', return_value=json.dumps(value)):
+            self.assertEqual(center.live_pr('a'*40)['state'], 'BLOCKED')
+        with patch.object(center, 'command', return_value=None):
+            self.assertEqual(center.live_pr('a'*40)['state'], 'UNAVAILABLE')
+
+    def test_export_is_bounded_and_fails_if_inputs_blocked(self):
+        report = self.build(); exported = center.continuity_export(report)
+        self.assertTrue(exported['ok']); self.assertEqual(len(exported['canon_baseline']), 14)
+        self.assertNotIn('private receipt content', json.dumps(exported))
+        report['ok'] = False; self.assertFalse(center.continuity_export(report)['ok'])
 
     def test_scoped_receipt_does_not_authorize_action(self):
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'scope':'read-only owner assertion'}]

@@ -46,6 +46,7 @@ STEPS = [
         'packaging_preflight', 'design_brief_preflight', 'team_scorecard',
         'ch1_control_gate', 'ch1_v10_package_gate', 'ch1_owner_receipt_gate',
         'strict_line_progression_gate']],
+    ('archive_provenance', ['scripts/archive_provenance_gate.py']),
     ('owner_control_center', ['scripts/owner_control_center.py', '--json']),
     ('ch1_policy_result', ['scripts/ch1_policy_result.py', '--verify']),
     *[(name, ['scripts/' + name + '.py']) for name in [

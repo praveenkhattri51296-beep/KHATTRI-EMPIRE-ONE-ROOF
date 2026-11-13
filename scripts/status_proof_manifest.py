@@ -13,7 +13,7 @@ FIXED = [
     ROOT / "state/rights-manifest.json",
     ROOT / "state/toonbaazi-development.json",
 ]
-CONTINUITY_INPUTS = [ROOT / "state/agent-resume-ledger.json", ROOT / "config/canon-continuity-registry.json"]
+CONTINUITY_INPUTS = [ROOT / "state/agent-resume-ledger.json", ROOT / "config/canon-continuity-registry.json", ROOT / "state/tracked-archive-provenance-2026-11-13.json"]
 MAX_CONTINUITY_BYTES = 200_000
 
 

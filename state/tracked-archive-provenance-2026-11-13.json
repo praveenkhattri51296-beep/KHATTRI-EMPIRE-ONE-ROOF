@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "state": "HISTORICAL_RECORDED_NOT_LIVE_VERIFIED",
+  "source_commit": "d419535788676ddc40608d18de9eb55330549738",
+  "tracked_files": 430,
+  "archive": {
+    "drive_file_id": "1FchsV7KS1dQFkmmqDO8OTsKqtRQmlCQg",
+    "bytes": 16581360,
+    "sha256": "3f4944bbb87fbe73edec054e8643db4abd15f4ee6ec01ab951d4ae23813e6ec4"
+  },
+  "manifest": {
+    "drive_file_id": "1IIjQ6mXUozV7KwwyO4zpzGXakcleFCtb",
+    "bytes": 113011,
+    "sha256": "0522741e646c38b86fdb86f70b4dd2f64e4032f02b62799b26d96307d55e4bbb"
+  },
+  "recorded_date_utc": "2026-11-13",
+  "scope": "Committed Git tree files only; excludes Git history, ignored and untracked files.",
+  "limitations": "Historical session recorded owner-only permissions and matching downloads; permissions are not live checked. Does not include later commits or prove a restore. Drive is not an authorization root. Index addendum was not applied."
+}

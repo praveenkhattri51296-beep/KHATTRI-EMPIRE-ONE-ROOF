@@ -18,7 +18,7 @@ class StatusProofManifestTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         self.assertEqual(report["algorithm"], "sha256")
         self.assertGreater(len(report["files"]), 10)
-        self.assertEqual({row['path'] for row in report['continuity_input_digests']}, {'state/agent-resume-ledger.json', 'config/canon-continuity-registry.json'})
+        self.assertEqual({row['path'] for row in report['continuity_input_digests']}, {'state/agent-resume-ledger.json', 'config/canon-continuity-registry.json', 'state/tracked-archive-provenance-2026-11-13.json'})
         for row in report['continuity_input_digests']:
             data = (ROOT / row['path']).read_bytes()
             self.assertEqual(row['sha256'], hashlib.sha256(data).hexdigest())

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -31,18 +32,43 @@ def gate(name):
         return None
 
 
-def build():
+def live_pr(head):
+    output = command(['gh', 'pr', 'view', '--json', 'url,state,isDraft,headRefOid,statusCheckRollup'])
+    try:
+        value = json.loads(output) if output is not None else None
+        if not isinstance(value, dict) or not re.fullmatch(r'https://github\.com/[^/]+/[^/]+/pull/[0-9]+', value.get('url', '')):
+            raise ValueError('invalid PR')
+        checks = value.get('statusCheckRollup')
+        if not isinstance(checks, list) or not checks or any(not isinstance(item, dict) for item in checks):
+            state = 'PENDING'
+        elif any(item.get('status') != 'COMPLETED' for item in checks):
+            state = 'PENDING'
+        elif any(item.get('conclusion') != 'SUCCESS' for item in checks):
+            state = 'BLOCKED'
+        else:
+            state = 'SUCCESS'
+        if value.get('state') != 'OPEN' or value.get('headRefOid') != head:
+            state = 'HEAD_OR_PR_MISMATCH'
+        return {'state': state, 'url': value['url'], 'head': value.get('headRefOid'), 'draft': value.get('isDraft'),
+                'check_completed_at_utc': [item.get('completedAt') for item in checks if isinstance(item, dict)] if isinstance(checks, list) else []}
+    except (TypeError, ValueError):
+        return {'state': 'UNAVAILABLE', 'url': None, 'head': None}
+
+
+def build(live=False):
     progression = gate('strict_line_progression_gate.py')
     canon = gate('canon_continuity_gate.py')
     ledger = gate('resume_ledger_gate.py')
     wipe = gate('laptop_wipe_readiness_gate.py')
     budget = gate('snapshot_budget_gate.py')
+    archive = gate('archive_provenance_gate.py')
     head = command(['git', 'rev-parse', '--verify', 'HEAD'])
+    branch = command(['git', 'branch', '--show-current'])
     status = command(['git', 'status', '--porcelain', '--untracked-files=normal'])
     private_paths = command(['git', 'ls-files', '--', 'state/ch1-independent-channel-pin.json',
                              'state/ch1-owner-control-receipt.json', 'state/laptop-wipe-readiness-evidence.json',
                              'google_drive/ch1-owner-control-receipt-backup.txt'])
-    inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, head, status, private_paths)) and private_paths == ''
+    inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, head, branch, status, private_paths)) and private_paths == ''
     mapping = progression.get('ch1_subline_mapping') if progression else None
     if (not head or not re.fullmatch(r'[0-9a-f]{40}', head) or not progression or progression.get('active_line') != 1
             or progression.get('line_2_active') is not False or not isinstance(mapping, dict) or mapping.get('state') != 'BLOCKED'
@@ -54,6 +80,7 @@ def build():
     if receipt_state not in ('VERIFIED', 'PENDING_EXTERNAL_EVIDENCE'):
         receipt_state = 'BLOCKED'; inputs_ok = False
     recorded = ledger.get('latest_recorded_commit') if ledger else None
+    observed_pr = live_pr(head) if live else None
     next_action = ('Confirm the exact requirements for CH1 Lines 1–5, including whether Line 2 means the old-agent conflict/shutdown audit; do not advance until mapped.'
                    if inputs_ok else 'Repair the failed or unavailable local gates; do not advance progression.')
     if receipt_state == 'PENDING_EXTERNAL_EVIDENCE' and inputs_ok:
@@ -70,30 +97,64 @@ def build():
         'blocked': ['CH1 progression beyond mapped proof', 'laptop wipe: BLOCKED_EVIDENCE_INCOMPLETE', 'CH2 execution before prior lines'],
         'unauthorized': ['publishing', 'deletion', 'laptop access', 'remote shell', 'persistence', 'external mutation', 'trading or finance access'],
         'designed_not_deployed': ['VAJRA'], 'reserved': ['Instagram'], 'rejected': ['voice-06 through voice-11'],
-        'source_commit': head, 'nonignored_worktree': ('CLEAN' if status == '' else 'DIRTY' if status is not None else 'UNKNOWN'),
+        'source_commit': head, 'branch': branch if branch else 'DETACHED_OR_UNKNOWN',
+        'nonignored_worktree': ('CLEAN' if status == '' else 'DIRTY' if status is not None else 'UNKNOWN'),
         'ci': {'latest_recorded_commit': recorded, 'latest_recorded_run': ledger.get('latest_recorded_ci_run_id') if ledger else None,
                'recorded_result': ledger.get('latest_recorded_ci_result') if ledger else None,
                'observed_at_utc': ledger.get('latest_recorded_ci_observed_at_utc') if ledger else None,
                'recorded_unit_tests_passed': ledger.get('latest_recorded_unit_tests_passed') if ledger else None,
                'recorded_isolated_checks_passed': ledger.get('latest_recorded_isolated_checks_passed') if ledger else None,
                'recorded_isolated_checks_total': ledger.get('latest_recorded_isolated_checks_total') if ledger else None,
-               'applies_to_current_commit': bool(head and head == recorded and status == ''), 'live_github_ci': 'NOT_OBSERVED'},
+               'applies_to_current_commit': bool(head and head == recorded and status == ''),
+               'live_github_ci': observed_pr['state'] if observed_pr else 'NOT_OBSERVED',
+               'live_ci_applies_to_worktree': bool(observed_pr and observed_pr['state'] == 'SUCCESS' and status == '')},
         'audit': {'canon_gate': 'PASS' if canon else 'BLOCKED', 'progression_gate': 'PASS' if progression else 'BLOCKED',
                   'snapshot_budget': 'PASS' if budget else 'BLOCKED', 'wipe_gate': 'BLOCKED_EVIDENCE_INCOMPLETE' if wipe and wipe.get('state') == 'BLOCKED_EVIDENCE_INCOMPLETE' else 'BLOCKED',
                   'private_receipt': receipt_state, 'private_paths_tracked': 'NO_KNOWN_PRIVATE_PATHS' if private_paths == '' else 'BLOCKED_OR_UNAVAILABLE',
                   'full_test_suite': 'NOT_RUN_BY_THIS_VIEW', 'ci_private_evidence': 'PENDING_PRIVATE_EVIDENCE'},
-        'pull_request': 'NOT_OBSERVED_BY_THIS_VIEW; query the current branch PR independently',
-        'archive_provenance': {'source': 'state/google-drive-owner-vault-backup-2026-11-13.json', 'scope': 'historical tracked repository snapshot; read the receipt for its commit, package hash and manifest name; not a current backup proof'},
-        'limitations': ['This view does not query live CI or mutate state. Historical ledger claims are not authentication.',
+        'pull_request': observed_pr if observed_pr else {'state': 'NOT_OBSERVED', 'url': None},
+        'archive_provenance': archive if archive else {'state': 'BLOCKED'},
+        'limitations': ['Live PR/CI is queried only with --live. Historical ledger claims are not authentication; this view never mutates external state.',
                         'CI cannot observe private receipts. Green tests never authorize publication or wipe.',
                         'CH1 sub-line definitions are not present in the seven-parent-line contract.',
                         'No score, platform UI control, cloud mutation or proof of restored backup is implied.'],
     }
 
 
+def continuity_export(report):
+    if not report['ok']:
+        return {'ok': False, 'failure': 'local gate blocked; do not export unsupported continuity'}
+    try:
+        registry_path = ROOT / 'config/canon-continuity-registry.json'
+        if registry_path.is_symlink() or registry_path.stat().st_size > 200_000:
+            raise ValueError('unsafe registry')
+        registry = json.loads(registry_path.read_text(encoding='utf-8'))
+        baseline = registry['entries']
+        encoded = json.dumps(baseline, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
+        if hashlib.sha256(encoded).hexdigest() != '3ce00465d409a4e3b1ef9575c240a744f1548a1a23b304b83481fe39eef0a73f':
+            raise ValueError('baseline changed')
+        # Future proposals are summarized without free-text or owner-private content.
+        future = [{key: row[key] for key in ('id', 'category', 'status')} for row in registry['future_intake']]
+        if len(future) > 500 or any(not all(isinstance(row[key], str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', row[key]) for key in row) for row in future):
+            raise ValueError('unsafe future metadata')
+        return {'ok': True, 'format': 'OWNER_CONTINUITY_EXPORT_V1', 'status': report,
+                'canon_baseline': registry['entries'], 'future_proposals': future,
+                'owner_rules': ['Follow strict order; do not repeat completed work.', 'Owner alone selects voices.',
+                                'No trading/finance access, credentials, device access, publishing, deletion or external mutation.',
+                                'Drive is storage, not an authority or command mailbox.'],
+                'truth': 'Bounded derived export, not authorization. Verify current branch, PR, CI and private evidence on resume.'}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {'ok': False, 'failure': 'continuity input unavailable'}
+
+
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument('--json', action='store_true'); args = parser.parse_args()
-    report = build()
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(); mode.add_argument('--json', action='store_true'); mode.add_argument('--continuity-export', action='store_true')
+    parser.add_argument('--live', action='store_true', help='read-only GitHub PR/CI lookup for the current branch')
+    args = parser.parse_args()
+    report = build(live=args.live)
+    if args.continuity_export:
+        export = continuity_export(report); print(json.dumps(export, indent=2, ensure_ascii=False)); return 0 if export['ok'] else 1
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
@@ -102,7 +163,7 @@ def main():
         print('Owner action: ' + report['current_owner_action'])
         print('Next automatic step: ' + report['automatic_resume'])
         print('Source:', report['source_commit'], '| worktree:', report['nonignored_worktree'])
-        print('CI:', report['ci']['recorded_result'], '| live CI not observed')
+        print('CI:', report['ci']['recorded_result'], '| live CI:', report['ci']['live_github_ci'])
         print('Pending: CH1 mapping and scoped evidence. Blocked: wipe and downstream progression.')
         print('Unauthorized: publishing, deletion, laptop access, persistence, external mutation and finance access.')
         print('\nEvidence and limitations:')

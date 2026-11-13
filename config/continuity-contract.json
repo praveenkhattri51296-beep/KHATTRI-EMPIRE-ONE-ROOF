@@ -11,6 +11,7 @@
     "config/canon-continuity-registry.json",
     "config/strict-line-progression.json",
     "state/agent-resume-ledger.json",
+    "state/tracked-archive-provenance-2026-11-13.json",
     "config/locked-work-ledger.json",
     "docs/CONTINUE-HERE.md",
     "docs/IMPLEMENTATION-STATUS.md",

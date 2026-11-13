@@ -2,11 +2,12 @@
 """Verify parent workboard score arithmetic, continuity and fail-closed boundaries."""
 from __future__ import annotations
 import json,sys
+from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
 def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- expected={'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':68,'Safe queue latest run':100}
+ expected={'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':68}
  try:
   from scripts.ch1_owner_receipt_gate import evaluate as receipt_evaluate
  except ModuleNotFoundError:
@@ -17,6 +18,17 @@ def main():
   fail.append('CH1/mission score unsupported by current receipt')
  for name,val in expected.items():
   if lines.get(name,{}).get('earned')!=val:fail.append(name+' score drift')
+ queue=lines.get('Safe queue recorded snapshot',{})
+ passed=queue.get('tasks_passed'); configured=queue.get('tasks_configured'); earned=queue.get('earned')
+ try:
+  timestamp=datetime.fromisoformat(queue.get('recorded_at_utc','').replace('Z','+00:00'))
+  timestamp_valid=timestamp.utcoffset() is not None
+ except (TypeError,ValueError,AttributeError):
+  timestamp_valid=False
+ counts_valid=type(passed) is int and type(configured) is int and 0<=passed<=configured and configured>0
+ if (not counts_valid or type(earned) is not int or queue.get('possible')!=100 or not timestamp_valid
+     or (counts_valid and (earned!=round(100*passed/configured) or queue.get('state')!=f'SNAPSHOT NOT LIVE · {passed}/{configured} CHECKS'))):
+  fail.append('safe queue snapshot must have consistent counts, a timestamp and a not-live label')
  dims=x.get('arena_improvement',{}).get('dimensions',[])
  if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=68:fail.append('Arena improvement arithmetic drift')
  work_lines=x.get('work_lines',[])

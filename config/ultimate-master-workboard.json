@@ -57,10 +57,13 @@
     },
     {
       "emoji": "🌙",
-      "name": "Safe queue latest run",
+      "name": "Safe queue recorded snapshot",
       "earned": 100,
       "possible": 100,
-      "state": "VERIFY_REPORT_RUN_ONLY · 42/42 CHECKS"
+      "state": "SNAPSHOT NOT LIVE · 42/42 CHECKS",
+      "recorded_at_utc": "2026-11-13T06:52:14.020252+00:00",
+      "tasks_passed": 42,
+      "tasks_configured": 42
     }
   ],
   "arena_improvement": {

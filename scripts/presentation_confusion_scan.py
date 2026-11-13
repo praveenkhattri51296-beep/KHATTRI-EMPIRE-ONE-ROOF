@@ -60,7 +60,7 @@ def main() -> int:
         "protected_folder_contents_read": protected.get("contents_read"),
         "protected_folder_mutation_performed": protected.get("mutation_performed"),
         "failures": failures,
-        "truth": "CH2 is the active internal Toonbaazi subproject under ULTIMATE EXTREME GOD-TIER; owner-facing public-brand surfaces must still present Toonbaazi, not CH2, as the channel identity.",
+        "truth": "CH2 is the internal Toonbaazi identity, not the active execution line. CH1 Line 1 is active; CH2 is preserved and pending last. Public-brand surfaces present Toonbaazi.",
     }
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if not failures else 1

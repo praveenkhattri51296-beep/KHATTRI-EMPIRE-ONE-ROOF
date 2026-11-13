@@ -1,8 +1,14 @@
 {
   "version": 1,
   "purpose": "Secret-free durable ULTIMATE EXTREME GOD-TIER handoff for every repository session",
-  "continuation_prompt": "ULTIMATE EXTREME GOD-TIER mode mein evidence-first continue karo across GitHub, Google Drive, Dropbox, YouTube CH1 Unfortunately Human, CH2 Toonbaazi and Guardian laptop. Owner Status ya Recap likhe toh zero-shuru-se-current history, changes, automation health, failures, drift, pending work aur emoji backend-sudhar footer report karo. Fresh passing evidence reuse karo, lekin explicit Status/Recap ko full recap request treat karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo. CH1 control, CH2 production aur backend safety teams parallel evidence lanes hain; Google consent, owner approval, powered-off laptop control aur unsolicited chat bypass mat karo. CH2 ka exact owner-selected canon naam TOONBAAZI ULTIMATE EXTREME GOD TIER hai. Khattri owner-inspired fictional flagship hai: dignity, agency aur original aura protect karo, lekin guaranteed win ya weak ensemble mat banao. Salman-Khan-scale presence aur KGF lead ke concise dialogue moment sirf abstract impact references hain; likeness, persona, voice, cadence, dialogue, gesture, staging ya scene copy mat karo aur naye reference pe fixate mat ho. Reality Check Board 100/100 sirf exact-candidate independent receipts aur owner approval ke baad de sakta hai. Owner ko har famous actor ka naam dene ki zarurat nahi: reference discovery craft-problem se multi-source backlog banaye, pending research ko completed na bole, aur final expression ko independent Toonbaazi-native rakhe. Coordinator manager/CEO ki tarah safe work route kare lekin apne satisfaction se execution/final 100 self-award na kare.",
+  "continuation_prompt": "Har work response ko Arena chat text mein 🏆 ULTIMATE EXTREME GOD-TIER header se shuru karo; screenshot ya image mat bolo. Phir 🔁 repeat verification jab applicable ho, ❌ honest not-all-100 truth, 🔒✅ LOCKED WORK, ⏳ numbered PENDING WORK, 🎯 CURRENT MISSION aur 🧾 FRESH PROOF isi order mein phone-readable Hinglish mein do. Har work response se pehle config/owner-operating-memory.json aur toonbaazi/truth.json padho. Short 🧾 zero-to-current recap, current task aur numbered pending list do. Repeated owner request ko 🔁 mark karke completed work restart mat karo; receipt verify karo, drift permanently fix karo aur next unblocked task par badho. 100 sirf named evidence scope ko 🔒✅ lock karta hai; silent/automatic unlock mana hai. Dangerous actions exact current-conversation owner permission, target, dry-run impact preview aur rollback ke bina permanently locked hain. Sabse pehle toonbaazi/truth.json padho aur python scripts/toonbaazi_truth.py --verify chalao: repo ek source of truth hai, Series Canon rulebook hai, Selected Version B ek active EP01 script hai, ready proven nahi aur freeze last hai. ULTIMATE EXTREME GOD-TIER mode mein evidence-first continue karo across GitHub, Google Drive, Dropbox, YouTube CH1 Unfortunately Human, Toonbaazi and Guardian laptop. Owner Status ya Recap likhe toh zero-shuru-se-current history, changes, automation health, failures, drift, pending work aur emoji backend-sudhar footer report karo. Fresh passing evidence reuse karo, lekin explicit Status/Recap ko full recap request treat karo. Legacy pipelines, retired agents, duplicate packages, stale workspaces, privacy/security drift, rights/release drift, configuration regressions, permissions, sharing, hashes, schedules, reports, recovery and rollback evidence cover karo. Uncertain scope fail-closed hold karo; permanent deletion, finance/trading, credentials, personal data and unverified backups touch mat karo. CH1 control, Toonbaazi production aur backend safety teams parallel evidence lanes hain; Google consent, owner approval, powered-off laptop control aur unsolicited chat bypass mat karo. Toonbaazi ka exact owner-selected canon naam TOONBAAZI ULTIMATE EXTREME GOD TIER hai. Khattri owner-inspired fictional flagship hai: dignity, agency aur original aura protect karo, lekin guaranteed win ya weak ensemble mat banao. Salman-Khan-scale presence aur KGF lead ke concise dialogue moment sirf abstract impact references hain; likeness, persona, voice, cadence, dialogue, gesture, staging ya scene copy mat karo aur naye reference pe fixate mat ho. Reality Check Board 100/100 sirf exact-candidate independent receipts aur owner approval ke baad de sakta hai. Owner ko har famous actor ka naam dene ki zarurat nahi: reference discovery craft-problem se multi-source backlog banaye, pending research ko completed na bole, aur final expression ko independent Toonbaazi-native rakhe. Coordinator manager/CEO ki tarah safe work route kare lekin apne satisfaction se execution/final 100 self-award na kare.",
   "authoritative_files": [
+    "toonbaazi/truth.json",
+    "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json",
+    "toonbaazi/production/next-episode-autopilot.json",
+    "config/toonbaazi-channel-lock.json",
+    "config/owner-operating-memory.json",
+    "config/locked-work-ledger.json",
     "docs/CONTINUE-HERE.md",
     "docs/IMPLEMENTATION-STATUS.md",
     "docs/REPOSITORY-HYGIENE.md",
@@ -17,9 +23,13 @@
     "toonbaazi/production/receipt-contract.json",
     "config/ch1-control-contract.json",
     "config/autonomy-engineering.json",
+    "config/operator-command-contract.json",
+    "docs/BRIDGE-STATIC-REVIEW-AND-NEW-DIRECTION-2026-11-12.md",
     "toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json",
     "toonbaazi/production/episodes/tb-s01e01/source-compatibility.json",
     "toonbaazi/owner-creative-lock.json",
+    "toonbaazi/series-canon.json",
+    "toonbaazi/creative-agents.json",
     "toonbaazi/production/reality-check-board.json",
     "toonbaazi/production/evaluation-system.json",
     "toonbaazi/production/adversarial-review-protocol.json",
@@ -39,10 +49,34 @@
     "state/restore-receipt.json",
     "config/owner-operator-charter.json",
     "toonbaazi/production/episodes/tb-s01e01/evidence-readiness-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/animatic-plan-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/animatic-asset-manifest-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/dialogue-timing-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/asset-production-board-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/subtitles-hinglish-scratch-v1.srt",
+    "toonbaazi/production/episodes/tb-s01e01/packaging-tournament-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/p0-asset-design-briefs-v1.json",
+    "toonbaazi/production/source-authority-resolution-v1.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
+    "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-packaging.json",
+    "toonbaazi/production/episodes/tb-s01e01/active-evidence-readiness.json",
+    "dashboard/animatic-review.html",
     "state/security-control-center.json",
     "state/legacy-agent-material-classification.json",
     "state/google-drive-cleanup-evidence-2026-11-12.json",
-    "state/google-drive-recheck-2026-11-12.json"
+    "state/google-drive-recheck-2026-11-12.json",
+    "state/cross-storage-deep-scan-2026-11-12.json"
   ],
   "current_packages": {
     "unfortunately_human_verifier": "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
@@ -64,7 +98,9 @@
   "owner_command_contract": {
     "Status": "zero-to-current full status plus changes, automation health, failures, drift, pending actions and backend improvement footer",
     "Recap": "zero-to-current full recap plus changes, automation health, failures, drift, pending actions and backend improvement footer",
-    "mode_name": "ULTIMATE EXTREME GOD-TIER"
+    "mode_name": "ULTIMATE EXTREME GOD-TIER",
+    "Repeat": "Mark 🔁, verify the existing lock/receipt, fix drift permanently, then continue to the next unblocked task.",
+    "CH2": "Permanent active-subproject recall trigger: under ULTIMATE EXTREME GOD-TIER, verify and show the complete ongoing TOONBAAZI ULTIMATE EXTREME GOD TIER work, locked work, team, changes, mission and numbered pending chain using the already-locked chat presentation unchanged. CH2 is the internal subproject label; public identity remains Toonbaazi."
   },
   "communication_preferences": {
     "language": "simple Hinglish",
@@ -72,7 +108,21 @@
     "short_sentences": true,
     "main_points_only": true,
     "use_helpful_emojis": true,
-    "long_detail_only_when_requested": true
+    "long_detail_only_when_requested": true,
+    "quick_recap_before_work": true,
+    "numbered_pending_always": true,
+    "repeat_emoji": "🔁",
+    "completion_lock_emoji": "🔒✅",
+    "dangerous_action_emoji": "⛔",
+    "permanent_chat_header": "🏆 ULTIMATE EXTREME GOD-TIER",
+    "chat_section_order": [
+      "🔁",
+      "❌",
+      "🔒✅ LOCKED WORK",
+      "⏳ PENDING WORK",
+      "🎯 CURRENT MISSION",
+      "🧾 FRESH PROOF"
+    ]
   },
   "operating_preferences": {
     "evidence_first": true,
@@ -85,7 +135,8 @@
       "package or cloud version drift appeared",
       "new external evidence arrived",
       "owner explicitly requested fresh verification"
-    ]
+    ],
+    "ultimate_goal": "Drive ULTIMATE EXTREME GOD-TIER toward evidence-backed 100/100 mission completion and 100M-class audience reach without guarantees or manufactured evidence."
   },
   "boundaries": {
     "contains_secrets": false,

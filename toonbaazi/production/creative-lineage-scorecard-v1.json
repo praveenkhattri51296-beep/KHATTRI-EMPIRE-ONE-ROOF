@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "status": "evidence_scoped_comparison_not_final_quality",
+  "purpose": "Prevent future confusion by separating historical system, character, page-comparison, governance, execution and final-readiness scores.",
+  "active_candidate": {
+    "id": "ep01_selected_version_b_production_revision",
+    "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+    "score": null,
+    "reason": "The selected Version B production revision changed timing and three language beats after the historical baseline was scored. The old 89/84 cannot transfer to a changed hash; fresh exact-candidate evidence is required.",
+    "production_lane": "unique_active",
+    "final_story_approved": false
+  },
+  "historical_reported_scores": [
+    {
+      "id": "legacy_hybrid_system",
+      "reported": 48,
+      "maximum": 100,
+      "scope": "historical hybrid-system readiness",
+      "evidence": "Google Drive TOONBAAZI.zip / TOONBAAZI-HYBRID-REALITY.md",
+      "comparable_to_script_quality": false,
+      "authority": "historical_only"
+    },
+    {
+      "id": "legacy_khattri_masterpiece",
+      "reported": 89,
+      "maximum": 100,
+      "scope": "historical character planning document",
+      "evidence": "Google Drive TOONBAAZI.zip / TOONBAAZI-KHATTRI-MASTERPIECE.md",
+      "comparable_to_script_quality": false,
+      "authority": "historical_only",
+      "warning": "Contained compulsory-win tendencies later superseded by the owner dignity plus anti-favoritism lock."
+    }
+  ],
+  "ep01_page_comparison": {
+    "source": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/comparison.json",
+    "dimensions": 10,
+    "scores": {
+      "owner_original": 71,
+      "repository_v1": 77,
+      "version_a": 88,
+      "version_b": 89
+    },
+    "evidence_cap_before_table_read_and_animatic": 84,
+    "version_b_reported_after_cap": 84,
+    "winner_on_paper": "version_b",
+    "winner_final": null,
+    "truth": "These are internal page judgments, not audience measurements or final approval."
+  },
+  "best_by_page_dimension": {
+    "owner_dna_fidelity": {
+      "best": [
+        "owner_original",
+        "version_a"
+      ],
+      "score": 10
+    },
+    "cold_open_question": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "character_agency": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "comedy_variety_on_page": {
+      "best": [
+        "version_a"
+      ],
+      "score": 9
+    },
+    "relationship_cost": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "earned_twist": {
+      "best": [
+        "version_b"
+      ],
+      "score": 9
+    },
+    "cinematic_visual_potential": {
+      "best": [
+        "version_b"
+      ],
+      "score": 10
+    },
+    "episode_payoff_before_thread": {
+      "best": [
+        "version_a",
+        "version_b"
+      ],
+      "score": 9
+    },
+    "production_feasibility": {
+      "best": [
+        "version_a"
+      ],
+      "score": 10
+    },
+    "originality_distance": {
+      "best": [
+        "version_a",
+        "version_b"
+      ],
+      "score": 9
+    }
+  },
+  "current_system_scores": {
+    "reality_board_governance": {
+      "score": 100,
+      "maximum": 100,
+      "scope": "defined structural governance controls only",
+      "source": "toonbaazi/production/reality-board-structure-audit.json"
+    },
+    "team_registry_integrity": {
+      "score": 100,
+      "maximum": 100,
+      "scope": "22-role exact allowlist and non-mutation boundaries",
+      "source": "reports/team-scorecard.json"
+    },
+    "team_creative_execution": {
+      "score": null,
+      "reason": "No exact-candidate independent task receipts for table read, animatic, originality, rights and final edit."
+    },
+    "final_release_readiness": {
+      "score": null,
+      "release_ready": false,
+      "reason": "No final render, rights package, human QC and owner publish approval."
+    }
+  },
+  "practical_winners": {
+    "best_historical_system_lesson": "legacy Hybrid only for measured facts and workflow lessons, never identity authority",
+    "best_owner_fidelity_and_feasibility": "version_a",
+    "best_page_creative_ambition": "version_b",
+    "best_active_direction": "Selected Version B production revision: one active script retaining the event strengths, owner-name canon, selective-language intent, Khattri dignity and comparison evidence; exact-candidate quality score remains pending.",
+    "best_final_episode": null
+  },
+  "fixed_team": {
+    "specialized_roles": 22,
+    "mandatory_independent_dissent": [
+      "character_director",
+      "originality_guard",
+      "policy_rights",
+      "red_team",
+      "final_editor"
+    ],
+    "coordinator_cannot_self_approve": true,
+    "owner_approval_cannot_be_manufactured": true
+  },
+  "score_rules": [
+    "Never compare scores with different scopes as if they measure the same thing.",
+    "Never transfer a score to a changed candidate hash.",
+    "A page score cannot prove performed humour, audience retention, rights, render quality or release readiness.",
+    "Governance 100 means controls exist; it does not mean the episode is perfect.",
+    "Final winner remains null until exact-candidate independent evidence and owner approval exist."
+  ]
+}

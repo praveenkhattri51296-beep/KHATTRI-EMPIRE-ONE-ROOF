@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "status": "page_tournament_not_audience_tested",
+  "score_dimensions": {
+    "honest_promise": 20,
+    "specific_conflict": 15,
+    "curiosity": 15,
+    "spoken_recall": 15,
+    "mobile_clarity": 10,
+    "originality_distance": 10,
+    "ensemble_dignity": 10,
+    "episode_identity": 5
+  },
+  "evidence_cap": 80,
+  "evidence_cap_reason": "No rendered thumbnail mobile test, owner analytics sample, impressions or CTR evidence exists.",
+  "title_candidates": [
+    {"id":"T1","text":"Pyaar, Wi-Fi aur Dhokha","promise_scenes":["S02","S03","S06"],"scores":{"honest_promise":20,"specific_conflict":13,"curiosity":14,"spoken_recall":15,"mobile_clarity":10,"originality_distance":10,"ensemble_dignity":10,"episode_identity":5},"raw_score":97,"reported_score":80,"decision":"page_winner"},
+    {"id":"T2","text":"Free Wi-Fi Ne Sabka Raaz Khol Diya","promise_scenes":["S03","S04","S09"],"scores":{"honest_promise":20,"specific_conflict":15,"curiosity":12,"spoken_recall":13,"mobile_clarity":9,"originality_distance":9,"ensemble_dignity":10,"episode_identity":4},"raw_score":92,"reported_score":80,"decision":"challenger"},
+    {"id":"T3","text":"Golu Ka Confession Live Ho Gaya","promise_scenes":["S01","S09"],"scores":{"honest_promise":18,"specific_conflict":14,"curiosity":13,"spoken_recall":13,"mobile_clarity":10,"originality_distance":9,"ensemble_dignity":9,"episode_identity":4},"raw_score":90,"reported_score":80,"decision":"challenger"},
+    {"id":"T4","text":"Table 7 Ka Secret Trap","promise_scenes":["S03","S08"],"scores":{"honest_promise":18,"specific_conflict":14,"curiosity":14,"spoken_recall":12,"mobile_clarity":10,"originality_distance":10,"ensemble_dignity":10,"episode_identity":4},"raw_score":92,"reported_score":80,"decision":"reserve"},
+    {"id":"T5","text":"Password Strong Tha, Hum Kamzor Nikle","promise_scenes":["S09"],"scores":{"honest_promise":17,"specific_conflict":10,"curiosity":15,"spoken_recall":15,"mobile_clarity":8,"originality_distance":10,"ensemble_dignity":10,"episode_identity":5},"raw_score":90,"reported_score":80,"decision":"reserve_line_reveals_payoff_tone"},
+    {"id":"T6","text":"Wi-Fi Free Tha, Privacy Nahi","promise_scenes":["S03","S04","S09"],"scores":{"honest_promise":19,"specific_conflict":14,"curiosity":13,"spoken_recall":14,"mobile_clarity":10,"originality_distance":10,"ensemble_dignity":10,"episode_identity":4},"raw_score":94,"reported_score":80,"decision":"challenger"}
+  ],
+  "thumbnail_candidates": [
+    {"id":"H1","concept":"Golu holds the phone with an original heart-shaped Wi-Fi symbol; the cafe board behind him counts down his confession; Khattri has a concerned side reaction.","text":"SECRET LIVE?","focal_elements":3,"promise_scenes":["S01","S09"],"scores":{"honest_promise":20,"specific_conflict":15,"curiosity":15,"spoken_recall":12,"mobile_clarity":9,"originality_distance":10,"ensemble_dignity":10,"episode_identity":5},"raw_score":96,"reported_score":80,"decision":"page_winner_pending_rendered_mobile_test"},
+    {"id":"H2","concept":"Golu and Khattri stand on opposite sides of the red countdown board; Rocky is a smaller caught-between reaction.","text":"RAAZ KISKA?","focal_elements":3,"promise_scenes":["S07","S08"],"scores":{"honest_promise":18,"specific_conflict":14,"curiosity":14,"spoken_recall":11,"mobile_clarity":8,"originality_distance":10,"ensemble_dignity":10,"episode_identity":5},"raw_score":90,"reported_score":80,"decision":"relationship_challenger"},
+    {"id":"H3","concept":"Golu stands honestly on Table 7 at crowd eye level while lowered phones frame a clear path to him.","text":"","focal_elements":3,"promise_scenes":["S09"],"scores":{"honest_promise":18,"specific_conflict":11,"curiosity":12,"spoken_recall":9,"mobile_clarity":8,"originality_distance":10,"ensemble_dignity":10,"episode_identity":5},"raw_score":83,"reported_score":80,"decision":"payoff_spoiler_risk"},
+    {"id":"H4","concept":"An original QR card dominates the foreground; the trio show distinct reactions behind it; no hacker imagery or copied interface.","text":"FREE?","focal_elements":3,"promise_scenes":["S03","S04"],"scores":{"honest_promise":18,"specific_conflict":12,"curiosity":14,"spoken_recall":9,"mobile_clarity":8,"originality_distance":10,"ensemble_dignity":10,"episode_identity":4},"raw_score":85,"reported_score":80,"decision":"device_curiosity_reserve"}
+  ],
+  "recommended_pair":{"title_id":"T1","thumbnail_id":"H1","state":"page_recommendation_not_owner_approved","reason":"Strongest episode identity and honest cold-open promise without inventing a romantic face, hacker, explosion or Khattri glamour dominance."},
+  "preregistered_future_tests":[
+    {"id":"EXP-TITLE-01","variable":"title_only","variant_a":"T1","variant_b":"T2","constant_thumbnail":"H1","hypothesis":"T2 improves immediate conflict comprehension while T1 improves spoken recall.","stop_rule":"owner-selected valid impression threshold before publish","result":"pending_no_sample"},
+    {"id":"EXP-THUMB-01","variable":"thumbnail_only","variant_a":"H1","variant_b":"H2","constant_title":"T1","hypothesis":"H1 improves device/confession curiosity while H2 improves relationship-conflict clarity.","stop_rule":"owner-selected valid impression threshold before publish","result":"pending_no_sample"}
+  ],
+  "hard_rejects":["romantic girl face absent from episode","hacker hoodie stereotype","fake explosion","copied creator composition","viral or 100M claim","diagnosis or humiliation bait","more than three focal elements"],
+  "boundaries":{"claims_rendered_thumbnail_exists":false,"claims_mobile_test_passed":false,"claims_impression_sample_exists":false,"claims_ctr_result":false,"claims_owner_approval":false,"authorizes_external_publish":false},
+  "truth":"Page scoring prioritizes honest packaging craft. The 80 cap prevents paper confidence from becoming a claim of mobile performance or audience response."
+}

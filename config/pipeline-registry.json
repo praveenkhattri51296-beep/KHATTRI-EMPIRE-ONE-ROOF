@@ -53,5 +53,23 @@
     "actions_commit_pinned": true,
     "auto_merge": false,
     "self_modification": false
+  },
+  "verified_against_github_releases_at": "2026-11-11",
+  "action_pins": {
+    "actions/checkout": {
+      "release": "v7.0.1",
+      "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "runtime": "node24"
+    },
+    "actions/setup-python": {
+      "release": "v7.1.0",
+      "commit": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "runtime": "node24"
+    },
+    "actions/upload-artifact": {
+      "release": "v7.0.2",
+      "commit": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "runtime": "node24"
+    }
   }
 }

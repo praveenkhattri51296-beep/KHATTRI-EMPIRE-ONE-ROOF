@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "audio_root": "toonbaazi/output/tb-s01e01/voice-auditions",
+  "status": "READY_TO_PRESERVE_OWNER_AUDITIONS_NO_AUDIO_RECORDED",
+  "roles": {
+    "GOLU": {
+      "identity_voice_id": "voice-05",
+      "identity_state": "OWNER_LOCKED_IDENTITY_ONLY",
+      "exact_take_id": null,
+      "exact_take_state": "PENDING"
+    },
+    "KHATTRI": {
+      "identity_voice_id": null,
+      "identity_state": "PENDING_OWNER_SELECTION",
+      "exact_take_id": null,
+      "exact_take_state": "PENDING"
+    },
+    "ROCKY": {
+      "identity_voice_id": null,
+      "identity_state": "PENDING_OWNER_SELECTION",
+      "exact_take_id": null,
+      "exact_take_state": "PENDING"
+    }
+  },
+  "rejected_voice_ids": ["voice-06", "voice-07", "voice-08", "voice-09", "voice-10", "voice-11"],
+  "rejection_rule": "Auto/skipped assignments are rejected and cannot enter candidates, generate character audio or be selected.",
+  "takes": [],
+  "required_take_fields": [
+    "take_id",
+    "role",
+    "voice_id",
+    "audio_path",
+    "audio_sha256",
+    "audio_bytes",
+    "audition_text_sha256",
+    "language",
+    "engine",
+    "model_or_checkpoint",
+    "settings",
+    "consent_state",
+    "commercial_rights_state",
+    "owner_decision"
+  ],
+  "owner_decisions": ["PENDING", "SHORTLISTED", "REJECTED", "IDENTITY_SELECTED", "EXACT_TAKE_SELECTED"],
+  "boundaries": {
+    "auto_select_voice": false,
+    "auto_promote_skipped_voice": false,
+    "claims_audio_exists": false,
+    "claims_full_cast": false,
+    "claims_exact_take_locked": false,
+    "claims_voice_rights": false,
+    "claims_final_voice_score": false,
+    "authorizes_publish": false
+  },
+  "truth": "The empty registry is ready to preserve future owner auditions without losing files or conflating identity with an exact take. It does not recreate the lost Golu audition, select Khattri/Rocky, prove rights or score performance."
+}

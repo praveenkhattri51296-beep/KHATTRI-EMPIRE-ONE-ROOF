@@ -27,7 +27,10 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_only_current_generated_packages_are_tracked(self):
         allowed={
             "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+            "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
+            "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
             "owner-control-center/Owner-Secure-Control-Center-v1.9.zip",
+            "owner-safe-archive/Owner-Safe-Archive-v1.zip",
             "owner-guardian/Owner-Guardian-v4.zip",
             "personal-vault/Owner-Secure-Vault-v2.zip",
             "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
@@ -52,7 +55,10 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_latest_package_manifests_match(self):
         pairs=[
             (ROOT/"bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",ROOT/"bridge/ch1-verifier/PACKAGE-SHA256.txt"),
+            (ROOT/"bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",ROOT/"bridge/ch1-verifier-v10/PACKAGE-SHA256.txt"),
+            (ROOT/"bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",ROOT/"bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt"),
             (ROOT/"owner-control-center/Owner-Secure-Control-Center-v1.9.zip",ROOT/"owner-control-center/PACKAGE-SHA256.txt"),
+            (ROOT/"owner-safe-archive/Owner-Safe-Archive-v1.zip",ROOT/"owner-safe-archive/PACKAGE-SHA256.txt"),
             (ROOT/"owner-guardian/Owner-Guardian-v4.zip",ROOT/"owner-guardian/PACKAGE-SHA256.txt"),
             (ROOT/"personal-vault/Owner-Secure-Vault-v2.zip",ROOT/"personal-vault/PACKAGE-SHA256.txt"),
         ]
@@ -79,11 +85,20 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertTrue(all(not (ROOT/".github/workflows"/name).exists() for name in registry["retired_workflows"]))
         self.assertTrue(all(not (ROOT/path).exists() for path in registry["retired_agents"]))
 
-    def test_github_actions_are_commit_pinned(self):
-        action_pattern=re.compile(r"uses:\s*[^\s@]+@([^\s#]+)")
+    def test_control_plane_fetches_full_history_for_recovery_delta_gate(self):
+        workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
+        self.assertIn("fetch-depth: 0",workflow)
+        self.assertIn("python scripts/recovery_delta_gate.py",workflow)
+
+    def test_github_actions_are_commit_pinned_to_registered_node24_releases(self):
+        registry=json.loads((ROOT/"config/pipeline-registry.json").read_text(encoding="utf-8"));pins=registry["action_pins"]
+        action_pattern=re.compile(r"uses:\s*([^\s@]+)@([^\s#]+)");found={}
         for workflow in (ROOT/".github/workflows").glob("*.yml"):
-            for ref in action_pattern.findall(workflow.read_text(encoding="utf-8")):
-                self.assertRegex(ref,r"^[a-f0-9]{40}$",workflow)
+            for action,ref in action_pattern.findall(workflow.read_text(encoding="utf-8")):
+                self.assertRegex(ref,r"^[a-f0-9]{40}$",workflow);found.setdefault(action,set()).add(ref)
+        self.assertEqual(set(found),set(pins))
+        for action,spec in pins.items():
+            self.assertEqual(spec["runtime"],"node24");self.assertRegex(spec["release"],r"^v\d+\.\d+\.\d+$");self.assertEqual(found[action],{spec["commit"]})
 
     def test_machine_readable_retention_policy_is_fail_closed(self):
         policy=json.loads((ROOT/"config/retention-policy.json").read_text(encoding="utf-8"))
@@ -188,12 +203,19 @@ class RepositoryHygieneTests(unittest.TestCase):
     def test_ultimate_extreme_god_tier_contract_is_safe_and_honest(self):
         config=json.loads((ROOT/"config/ultimate-extreme-god-tier.json").read_text(encoding="utf-8"))
         self.assertEqual(config["name"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(config["project_hierarchy"]["parent_project"],"ULTIMATE EXTREME GOD-TIER")
+        self.assertEqual(set(config["project_hierarchy"]["subprojects"]),{"CH1","CH2"})
+        self.assertEqual(config["project_hierarchy"]["subprojects"]["CH1"]["name"],"Unfortunately Human")
+        self.assertEqual(config["project_hierarchy"]["subprojects"]["CH2"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
         self.assertEqual(set(config["owner_commands"]),{"Status","Recap"})
+        self.assertEqual(config["ambition"]["quality_target"],"100/100 evidence-backed mission completion")
+        self.assertEqual(config["ambition"]["audience_target"],"100M-class reach")
+        self.assertFalse(config["ambition"]["target_is_guarantee"])
         self.assertTrue(config["response_contract"]["include_backend_improvement_footer"])
         self.assertTrue(config["response_contract"]["never_hide_failures"])
         self.assertTrue(config["score_policy"]["never_claim_overall_100_until_all_external_evidence_passes"])
         self.assertEqual(config["score_policy"]["version"],2)
-        self.assertEqual(config["score_policy"]["weights"],{"backend":10,"ch1":30,"ch2":50,"recovery":10})
+        self.assertEqual(config["score_policy"]["weights"],{"backend":10,"ch1":30,"toonbaazi":50,"recovery":10})
         self.assertEqual(sum(config["score_policy"]["weights"].values()),100)
         self.assertFalse(config["automation"]["self_modify_or_auto_merge"])
         self.assertFalse(config["automation"]["can_send_unsolicited_chat_messages"])
@@ -201,7 +223,7 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(config["automation"]["can_bypass_google_consent"])
         self.assertTrue(config["protected_boundaries"]["finance_or_trading"])
         ids={item["id"] for item in config["control_team"]}
-        self.assertEqual(ids,{"ch1_owner_control","ch2_toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
+        self.assertEqual(ids,{"ch1_owner_control","toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
 
     def test_ultimate_status_is_scheduled_and_read_only(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
@@ -214,9 +236,15 @@ class RepositoryHygieneTests(unittest.TestCase):
 
     def test_autonomy_engineering_adopts_only_proven_needed_controls(self):
         engineering=json.loads((ROOT/"config/autonomy-engineering.json").read_text(encoding="utf-8"))
-        self.assertEqual(set(engineering["adopted"]),{"multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit"})
-        self.assertIn("content_addressed_memo",engineering["deferred_until_measured_need"])
-        self.assertIn("level_9_self_healing",engineering["deferred_until_measured_need"])
+        self.assertEqual(set(engineering["adopted"]),{
+            "multi_writer_audit_dag_v2","kill_switch","github_scheduled_audit",
+            "bounded_sequential_verification_queue","per_run_compute_budget","single_run_failure_quarantine",
+        })
+        self.assertEqual(set(engineering["deferred_until_measured_need"]),{
+            "content_addressed_memo","three_failure_quarantine","deadman_alert",
+            "daily_compute_budget","level_9_self_healing",
+        })
+        self.assertEqual(engineering["measurement_review"]["result"],"KEEP_FIVE_CONTROLS_DEFERRED")
         self.assertTrue(all(value is False for value in engineering["rejected_claims"].values()))
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
         self.assertIn("CONTROL_PLANE_STOP",workflow)
@@ -271,6 +299,28 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(evidence["safety"]["toonbaazi_production_assets_deleted"])
         self.assertFalse(evidence["safety"]["sharing_changed"])
 
+    def test_cross_storage_deep_scan_is_complete_exact_and_fail_closed(self):
+        evidence=json.loads((ROOT/"state/cross-storage-deep-scan-2026-11-12.json").read_text(encoding="utf-8"))
+        drive=evidence["google_drive"]
+        purge=drive["permanent_duplicate_deletions"]
+        self.assertEqual(drive["active_owned_inventory"]["items"],231)
+        self.assertTrue(drive["active_owned_inventory"]["pagination_complete"])
+        self.assertEqual(drive["trashed_owned_inventory_before_cleanup"]["items"],357)
+        self.assertTrue(drive["trashed_owned_inventory_before_cleanup"]["pagination_complete"])
+        self.assertEqual(purge["count"],12)
+        self.assertEqual(len(purge["items"]),12)
+        self.assertEqual(purge["reclaimed_bytes"],sum(row["size"] for row in purge["items"]))
+        self.assertTrue(all(row["md5"] and row["retained_id"] for row in purge["items"]))
+        self.assertEqual(evidence["dropbox"]["used_bytes"],0)
+        self.assertEqual(evidence["dropbox"]["active_recursive_items"],0)
+        self.assertTrue(evidence["dropbox"]["active_inventory_complete"])
+        self.assertTrue(evidence["dropbox"]["deleted_recursive_listing_complete"])
+        self.assertFalse(evidence["dropbox"]["deleted_detail_count_available"])
+        self.assertFalse(evidence["dropbox"]["mutation_performed"])
+        self.assertFalse(evidence["safety"]["unique_or_ambiguous_items_permanently_deleted"])
+        self.assertFalse(evidence["safety"]["toonbaazi_production_assets_deleted"])
+        self.assertFalse(evidence["safety"]["sharing_changed"])
+
     def test_security_control_center_is_privacy_minimal_read_only_and_complete(self):
         center=json.loads((ROOT/"state/security-control-center.json").read_text(encoding="utf-8"))
         self.assertEqual(set(center["services"]),{"laptop","google_drive","dropbox"})
@@ -279,8 +329,12 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertEqual(center["services"]["google_drive"]["credential_validation"],"PASS")
         self.assertEqual(center["services"]["google_drive"]["active_bridge_laptop_matches"],0)
         self.assertEqual(center["services"]["google_drive"]["cleanup_mode"],"OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH")
-        self.assertEqual(center["services"]["google_drive"]["active_owner_items_reviewed"],241)
-        self.assertEqual(center["services"]["google_drive"]["permanent_duplicate_deletions"],4)
+        self.assertEqual(center["services"]["google_drive"]["active_owner_items_reviewed"],231)
+        self.assertEqual(center["services"]["google_drive"]["trashed_owner_items_reviewed_before_cleanup"],357)
+        self.assertTrue(center["services"]["google_drive"]["trash_inventory_pagination_complete"])
+        self.assertEqual(center["services"]["google_drive"]["permanent_duplicate_deletions"],16)
+        self.assertEqual(center["services"]["google_drive"]["permanent_duplicate_deletions_this_round"],12)
+        self.assertEqual(center["services"]["google_drive"]["confirmed_reclaimed_bytes_this_round"],89869)
         self.assertTrue(center["services"]["google_drive"]["permanent_deletion_performed"])
         self.assertTrue(center["services"]["google_drive"]["permanent_deletion_owner_authorized"])
         self.assertEqual(center["services"]["google_drive"]["permanent_deletion_scope"],"VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY")
@@ -290,7 +344,13 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertFalse(center["services"]["google_drive"]["sharing_or_permissions_changed"])
         self.assertTrue(center["services"]["google_drive"]["protected_mixed_recovery_hold_found"])
         self.assertEqual(center["services"]["dropbox"]["credential_validation"],"PASS")
-        self.assertTrue(center["services"]["dropbox"]["toonbaazi_backup_found"])
+        self.assertEqual(center["services"]["dropbox"]["used_bytes"],0)
+        self.assertEqual(center["services"]["dropbox"]["active_recursive_items"],0)
+        self.assertTrue(center["services"]["dropbox"]["active_inventory_complete"])
+        self.assertTrue(center["services"]["dropbox"]["deleted_inventory_complete"])
+        self.assertFalse(center["services"]["dropbox"]["deleted_detail_count_available"])
+        self.assertFalse(center["services"]["dropbox"]["toonbaazi_backup_found"])
+        self.assertTrue(center["services"]["dropbox"]["deleted_toonbaazi_material_observed"])
         self.assertEqual(center["services"]["dropbox"]["toonbaazi_backup_active_shared_links"],0)
         self.assertEqual(center["legacy_agent_material"]["current_authority_files"],0)
         self.assertEqual(center["legacy_agent_material"]["recoverably_trashed_superseded_handoffs"],6)

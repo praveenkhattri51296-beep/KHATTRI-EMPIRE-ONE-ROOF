@@ -1,0 +1,1438 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "production_revision": 4,
+  "source_asset_board": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
+  "source_asset_board_sha256": "c77ebaa03b82a343bb9a64bf3442de548c42d66153c77659bd1929b50f4e33d7",
+  "rights_contract": "toonbaazi/production/rights-clearance-contract.json",
+  "rights_contract_sha256": "da0d7fde9ba6d0380a462471f008cf418f0403e1b43783c04a5d7fcb949cafc9",
+  "process_completion_score": 100,
+  "process_state": "GREEN_100_RIGHTS_INTAKE_ROUTING_READY",
+  "final_clearance_score": null,
+  "categories": [
+    {
+      "category": "script",
+      "responsible_roles": [
+        "policy_rights",
+        "originality_guard"
+      ],
+      "allowed_basis": [
+        "owner_original"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    },
+    {
+      "category": "visuals",
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "allowed_basis": [
+        "owner_original",
+        "commissioned_with_commercial_rights",
+        "licensed_commercial"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    },
+    {
+      "category": "voices",
+      "responsible_roles": [
+        "policy_rights",
+        "voice_performance",
+        "sound_director"
+      ],
+      "allowed_basis": [
+        "performer_consent",
+        "licensed_synthesis_with_reference_consent"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    },
+    {
+      "category": "music",
+      "responsible_roles": [
+        "policy_rights",
+        "sound_director"
+      ],
+      "allowed_basis": [
+        "owner_original",
+        "commissioned_with_commercial_rights",
+        "licensed_commercial"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    },
+    {
+      "category": "sfx",
+      "responsible_roles": [
+        "policy_rights",
+        "sound_director"
+      ],
+      "allowed_basis": [
+        "owner_original",
+        "recorded_original",
+        "licensed_commercial"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    },
+    {
+      "category": "thumbnail",
+      "responsible_roles": [
+        "policy_rights",
+        "packaging_lab"
+      ],
+      "allowed_basis": [
+        "owner_original",
+        "commissioned_with_commercial_rights",
+        "licensed_commercial"
+      ],
+      "state": "PENDING_EXACT_FINAL_ASSET_EVIDENCE"
+    }
+  ],
+  "planned_visual_assets": [
+    {
+      "planned_asset_id": "BG_CAFE_MONSOON_BLACKOUT",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_PERFORMANCE",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_PORTRAIT_BOARD",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_PUBLIC_CLIMAX",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_QUIET_RAIN",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_REACTION_MAP",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_SHUTTER_RAIN",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_SYSTEM_PANIC",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_TABLE_MONTAGE",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_VOTE",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_WARM_RESTORED",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_CAFE_WARM_WIDE",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_TABLE7_AFTER_RAIN",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "BG_TABLE7_V2",
+      "category": "visuals",
+      "kind": "background",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_CROWD_CAFE",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_CROWD_PHONES_DOWN",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_GOLU_CHOICE",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_GOLU_CLOSE_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_GOLU_CONFESSION",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_GOLU_HURT_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_GOLU_TABLE7",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_KHATTRI_CAFE_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_KHATTRI_COMPOSED",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_KHATTRI_CONFESSION",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_KHATTRI_DEDUCTION",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_KHATTRI_HURT",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_ROCKY_CAFE_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_ROCKY_CONFESSION",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_ROCKY_PROTECT",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_ROCKY_SOFTEN",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_CAFE_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_CONFLICT",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_FINAL_V2",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_NIGHT",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_PERFORMANCE",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "CHAR_TRIO_RELEASE",
+      "category": "visuals",
+      "kind": "character_pose_or_performance",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "FX_EMERGENCY_BOARD",
+      "category": "visuals",
+      "kind": "effect",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "FX_LIGHTNING_BROKEN_BARS",
+      "category": "visuals",
+      "kind": "effect",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "FX_MONSOON_WINDOWS",
+      "category": "visuals",
+      "kind": "effect",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "FX_REACTION_COUNTER",
+      "category": "visuals",
+      "kind": "effect",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "FX_SCREEN_COLOR_DRAIN",
+      "category": "visuals",
+      "kind": "effect",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_BILL_PHOTO_EVIDENCE",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_BROKEN_BARS_STICKER",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_CHAI_SAUCER",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_CHALLENGE_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_COUNTER_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_EMPTY_RAINCOAT",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_GOLU_PHONE_V2",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_MULTI_PHONE_MESSAGES",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_OFFICIAL_NETWORK_NOTICE",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PANIC_BOARD_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PHONE_FACE_DOWN",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PHONE_QUESTION_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PHONE_SYSTEM",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PRIVATE_DEAL_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_PUBLIC_BOARD_V2",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_REACTION_BOARD",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_REAL_QUIZ_BOARD",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_ROCKY_PHONE_V2",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_SAMOSA_PLATTER",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_TABLE7_RAINCOAT",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_TRIPLE_RECEIPT",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    },
+    {
+      "planned_asset_id": "PROP_VOTE_UI",
+      "category": "visuals",
+      "kind": "prop_or_interface",
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "final_asset_sha256": null,
+      "lawful_basis": null,
+      "evidence_reference": null,
+      "commercial_youtube": null,
+      "intended_territory_covered": null,
+      "derivative_use_allowed": null,
+      "responsible_roles": [
+        "policy_rights",
+        "cinematic_director",
+        "costume_design"
+      ],
+      "state": "PENDING_ASSET_CREATION_AND_PROVENANCE"
+    }
+  ],
+  "planned_visual_count": 63,
+  "required_final_categories": [
+    "script",
+    "visuals",
+    "voices",
+    "music",
+    "sfx",
+    "thumbnail"
+  ],
+  "final_inventory_state": "NOT_CREATED",
+  "verified_rights_items": 0,
+  "team_execution_score": null,
+  "boundaries": {
+    "claims_assets_created": false,
+    "claims_provenance_verified": false,
+    "claims_rights_cleared": false,
+    "claims_consent_verified": false,
+    "claims_team_execution": false,
+    "authorizes_publish": false
+  },
+  "truth": "The rights-intake routing process is complete for all planned visuals and six final categories. Every exact asset hash, lawful basis, evidence reference, commercial scope, consent and final inventory remains pending; no clearance or team execution is claimed."
+}

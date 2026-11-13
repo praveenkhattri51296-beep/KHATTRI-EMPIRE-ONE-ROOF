@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Season 1 Upgrade Contract",
+  "status": "ACTIVE_SEASON_PRIORITY_EP01_FIRST",
+  "goal": "Make Season 1 increasingly strong, original and sustainable through exact evidence while preserving Khattri as flagship soul without forcing him into every title, thumbnail, victory or payoff.",
+  "roadmap": {
+    "episodes_registered": 12,
+    "active_episode": "tb-s01e01",
+    "sole_active_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "later_episode_state": "concept_or_unverified_until_ep01_evidence",
+    "season2_state": "DEFERRED_NOT_ACTIVE",
+    "full_later_scripts_allowed_now": false,
+    "treatments_and_test_briefs_allowed": true
+  },
+  "character_strategy": {
+    "Khattri": "Improve emotional presence, direct communication, earned competence, warmth and meaningful failure; no compulsory title name, thumbnail lead, final victory or humiliation.",
+    "Rocky": "Protect practical competence and give promises real costs; never reduce him to noise.",
+    "Golu": "Protect emotional intelligence and consequence ownership; never lock him as permanent fool.",
+    "Rahul": "Existing Season 1 roadmap entry: over-prepared reinvention, intellect plus physical confidence, no borrowed jock persona.",
+    "Simran": "Working recurring character: public narrative competence versus genuine participation; introduction requires episode-specific agency and consent consequences.",
+    "Bunty": "Working recurring character: observant restraint versus accountable action; introduction requires a choice that changes the outcome.",
+    "new_name_rule": "Do not add more named characters merely for scale. First prove a missing story function, independent relationships and voice separation."
+  },
+  "title_bot": {
+    "separate_role": "packaging_lab",
+    "candidates_per_exact_script": 12,
+    "shortlist": 3,
+    "khattri_name_required": false,
+    "character_name_required": false,
+    "hashtags_separate": true,
+    "score_before_exact_script": null,
+    "winner_before_mobile_render": false,
+    "winner_before_authorized_test": false,
+    "page_evidence_cap": 80
+  },
+  "ctr_prepublication": {
+    "can_prepare": ["honest promise matrix", "title-only variants", "thumbnail-only variants", "mobile readability renders", "one-variable test plan", "metadata truth check"],
+    "cannot_know_before_publication": ["CTR", "impressions", "viewer intent", "returning viewers", "retention curve", "100M outcome"],
+    "prediction_score": null,
+    "rule": "Never convert craft confidence into a CTR or view guarantee."
+  },
+  "automatic_team_lanes": [
+    "showrunner promise and trade-off",
+    "story causality and payoff",
+    "character agency and rolling ensemble balance",
+    "comedy target and cruelty audit",
+    "Indian authenticity and stereotype audit",
+    "originality and reference-removal test",
+    "title and thumbnail tournament",
+    "table-read timing and voice separation",
+    "animatic mobile clarity and pacing",
+    "rights, policy, final QC and owner approval"
+  ],
+  "advancement_gates": [
+    "EP01 current policy and independent originality evidence",
+    "table-read recording, performer consent and human notes",
+    "rendered animatic and mobile review",
+    "rights-cleared final assets and voices",
+    "final QC and exact-candidate owner approval",
+    "authorized publication and observed analytics before claiming audience proof"
+  ],
+  "score_scope": {
+    "contract_completeness": 100,
+    "season1_creative_quality": null,
+    "ctr": null,
+    "audience_potential": null,
+    "release_readiness": null
+  },
+  "truth": "The 100 is only this governance contract's completeness. Season 1 quality, CTR, audience potential and release readiness remain unscored until their distinct evidence exists."
+}

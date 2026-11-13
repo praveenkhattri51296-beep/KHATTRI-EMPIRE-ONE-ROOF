@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Layered Evaluation System",
   "purpose": "Score each creative layer separately so a high total cannot hide copying, Khattri disrespect, weak performance, rights risk or unfinished production.",
   "score_scale": {
@@ -176,6 +176,49 @@
       "id": "final_readiness_100",
       "source": "reality-check-board.json",
       "hard_rule": "No averaging bypass: every receipt and every hard gate must pass."
+    },
+    {
+      "id": "rights_and_provenance_100",
+      "dimensions": {
+        "asset_provenance": 20,
+        "voice_consent": 15,
+        "music_licence": 15,
+        "sfx_licence": 10,
+        "visual_rights": 15,
+        "privacy": 10,
+        "platform_policy_currency": 10,
+        "manifest_completeness": 5
+      },
+      "hard_gates": [
+        "no_unknown_asset_origin",
+        "voice_consent_verified",
+        "music_and_sfx_rights_verified",
+        "privacy_passed",
+        "current_platform_policy_reviewed"
+      ],
+      "evidence_rule": "Only documentary receipts for the exact candidate earn points; plans and model confidence earn none."
+    },
+    {
+      "id": "youtube_observed_learning_100",
+      "dimensions": {
+        "sample_reliability": 10,
+        "ctr_vs_channel_baseline": 15,
+        "first_30_second_retention_vs_cohort": 15,
+        "average_percentage_viewed_vs_duration_cohort": 15,
+        "watch_time_per_impression": 15,
+        "returning_viewers": 10,
+        "subscriber_conversion": 10,
+        "experiment_confidence": 10
+      },
+      "requires": [
+        "authorized_youtube_analytics_receipt",
+        "sample_size",
+        "date_window",
+        "channel_baseline",
+        "duration_cohort",
+        "uncertainty_note"
+      ],
+      "hard_rule": "No universal benchmark, forecast or cross-channel estimate may replace the owner channel baseline. Before observed data this score is null."
     }
   ],
   "anti_gaming": [
@@ -185,5 +228,31 @@
     "Never rerun an unchanged check repeatedly to manufacture confidence.",
     "Re-score after any script, audio, visual, rights, policy or candidate-hash change.",
     "Show raw score, evidence cap, final reported score and pending evidence separately."
-  ]
+  ],
+  "scoring_panel": {
+    "type": "repository-defined internal role panel with external evidence gates; not a claim of independent human judges",
+    "roles": {
+      "layer_owner": "Produces the named-layer scorecard and cites exact candidate evidence.",
+      "evidence_verifier": "Checks hashes, receipts, arithmetic, caps and missing evidence fail-closed.",
+      "mandatory_dissent": [
+        "red_team",
+        "originality_guard",
+        "policy_rights",
+        "character_director",
+        "final_editor"
+      ],
+      "owner": "Final creative and release authority; owner preference cannot manufacture missing evidence."
+    },
+    "rules": [
+      "exact candidate hash required",
+      "scope and date required",
+      "author confidence is not evidence",
+      "hard-gate failure blocks promotion",
+      "internal/model review cannot impersonate independent human or audience evidence",
+      "changed candidate requires rescore",
+      "dissent stays visible",
+      "100 requires every defined gate for that exact layer"
+    ],
+    "current_limit": "Current EP01 page scores are internal/model-assisted and capped. Performance, visual, rights, audience and final-readiness scores remain unavailable until their receipts exist."
+  }
 }

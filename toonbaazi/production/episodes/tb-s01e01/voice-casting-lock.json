@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "status": "PARTIAL_CAST_IDENTITY_LOCK",
+  "cast": {
+    "GOLU": {
+      "voice_id": "voice-05",
+      "identity_state": "OWNER_LOCKED_CURRENT_CONVERSATION",
+      "approval_scope": "speaker identity only",
+      "exact_performance_take_locked": false,
+      "final_voice_rights_verified": false
+    },
+    "KHATTRI": {"identity_state": "PENDING"},
+    "ROCKY": {"identity_state": "PENDING"}
+  },
+  "workflow_rule": "After identity selection, generate a canonical character line, preserve its exact file and hash, and obtain owner take approval before calling delivery locked.",
+  "boundaries": {
+    "claims_full_cast_locked": false,
+    "claims_golu_performance_take_locked": false,
+    "claims_table_read_passed": false,
+    "claims_final_voice_rights": false,
+    "claims_release_ready": false,
+    "authorizes_external_publish": false
+  },
+  "truth": "The owner locked voice-05 as Golu's speaker identity in the current conversation. The lost audition performance is not recovered, no exact delivery take is locked, and Khattri and Rocky remain pending."
+}

@@ -5,16 +5,29 @@
   "release_requires_all": true,
   "receipts": {
     "originality-review.json": {
-      "required_true": ["independent_reviewer", "script_reviewed", "reference_distance_passed", "dialogue_search_completed"]
+      "required_true": ["independent_reviewer", "script_reviewed", "reference_distance_passed", "dialogue_search_completed"],
+      "detail_contract": "toonbaazi/production/originality-review-contract.json",
+      "self_review_sufficient": false
+    },
+    "platform-policy-review.json": {
+      "required_true": ["official_sources_opened", "source_dates_recorded", "exact_candidate_reviewed", "conflicts_logged"],
+      "detail_contract": "toonbaazi/production/platform-policy-review-contract.json",
+      "official_sources_only": true
     },
     "table-read.json": {
-      "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"]
+      "required_true": ["performer_consent_recorded", "full_script_read", "unclear_lines_logged", "revision_decision_recorded"],
+      "detail_contract": "toonbaazi/production/table-read-review-contract.json",
+      "packet_preparation_alone_sufficient": false
     },
     "animatic-qc.json": {
-      "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"]
+      "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"],
+      "detail_contract": "toonbaazi/production/animatic-qc-review-contract.json",
+      "blueprint_or_packet_alone_sufficient": false
     },
     "rights-clearance.json": {
-      "required_true": ["script_cleared", "visuals_cleared", "voices_cleared", "music_cleared", "sfx_cleared", "thumbnail_cleared"]
+      "required_true": ["script_cleared", "visuals_cleared", "voices_cleared", "music_cleared", "sfx_cleared", "thumbnail_cleared"],
+      "detail_contract": "toonbaazi/production/rights-clearance-contract.json",
+      "category_booleans_alone_sufficient": false
     },
     "render-qc.json": {
       "required_true": ["video_decodes", "audio_decodes", "runtime_matches", "lip_sync_reviewed", "technical_qc_passed"]

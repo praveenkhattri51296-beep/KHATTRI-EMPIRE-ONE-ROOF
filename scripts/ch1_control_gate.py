@@ -8,6 +8,10 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+try:
+    from scripts.ch1_owner_receipt_gate import evaluate as evaluate_owner_receipt
+except ModuleNotFoundError:  # direct `python scripts/ch1_control_gate.py`
+    from ch1_owner_receipt_gate import evaluate as evaluate_owner_receipt
 
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/ch1-control-gate.json"
@@ -47,22 +51,64 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
     checks["verifier_package_integrity"]={"state":"PASS" if package_ok else "BLOCKED","hash_match":package_ok}
     if not package_ok:failures.append("CH1 verifier package integrity drift")
 
+    diagnostic=root/contract["policy_diagnostic_package"]
+    diagnostic_expected=(root/contract["policy_diagnostic_hash_manifest"]).read_text(encoding="utf-8").split()[0]
+    diagnostic_ok=(
+        diagnostic.is_file()
+        and SHA256.fullmatch(diagnostic_expected) is not None
+        and digest(diagnostic)==diagnostic_expected
+    )
+    checks["policy_diagnostic_package"]={
+        "state":"PASS" if diagnostic_ok else "BLOCKED",
+        "hash_match":diagnostic_ok,
+        "scope":"CMD-only local policy signals; no OAuth or channel verification",
+    }
+    if not diagnostic_ok:failures.append("CH1 policy diagnostic package integrity drift")
+
+    diagnostic_result_path=root/contract["policy_diagnostic_owner_result"]
+    if diagnostic_result_path.is_file():
+        result=load(diagnostic_result_path)
+        allowed_keys={
+            "schema","observed_at","cmd_diagnostic_launched","powershell_present",
+            "machine_powershell_policy","user_powershell_policy",
+            "applocker_service_query","wdac_policy_file","owner_statement",
+        }
+        diagnostic_result_ok=(
+            result.get("schema")==1
+            and set(result)==allowed_keys
+            and isinstance(result.get("observed_at"),str)
+            and result.get("cmd_diagnostic_launched") is True
+            and isinstance(result.get("powershell_present"),bool)
+            and result.get("machine_powershell_policy") in {"SET_AND_VISIBLE","NOT_SET_OR_NOT_VISIBLE"}
+            and result.get("user_powershell_policy") in {"SET_AND_VISIBLE","NOT_SET_OR_NOT_VISIBLE"}
+            and result.get("applocker_service_query") in {"AVAILABLE","NOT_AVAILABLE"}
+            and result.get("wdac_policy_file") in {"OBSERVED","NOT_OBSERVED"}
+            and result.get("owner_statement")=="I ran Policy Diagnostic V1 once without Administrator mode or security changes."
+        )
+        checks["policy_diagnostic_owner_result"]={
+            "state":"PASS" if diagnostic_result_ok else "BLOCKED",
+            "present":True,
+            "proves_channel_control":False,
+        }
+        if not diagnostic_result_ok:failures.append("CH1 policy diagnostic result malformed or contains unexpected fields")
+    else:
+        checks["policy_diagnostic_owner_result"]={"state":"PENDING","present":False,"proves_channel_control":False}
+
     laptop=load(root/"state/laptop-installation-status.json")
     policy_blocked=laptop.get("overall")=="BLOCKED_BY_WINDOWS_POLICY"
-    checks["windows_installation"]={"state":"BLOCKED_BY_WINDOWS_POLICY" if policy_blocked else "PENDING",
-        "verifier_installed":laptop.get("verifier_v9",{}).get("installed") is True}
+    checks["portable_verifier_v10"]={"state":"PACKAGE_READY_OWNER_RUN_PENDING" if package_ok else "BLOCKED",
+        "installation_required":False,"powershell_required":False,"owner_run_verified":laptop.get("verifier_v10",{}).get("owner_run_verified") is True,
+        "superseded_v9_policy_block_preserved":policy_blocked}
 
-    receipt_path=root/contract["optional_owner_receipt"]
-    receipt_pass=False
-    if receipt_path.is_file():
-        raw=load(receipt_path)
-        missing=[key for key in contract.get("receipt_required_true",[]) if raw.get(key) is not True]
-        forbidden=[key for key in ("token","credentials","passphrase","client_secret","oauth_code") if key in raw]
-        receipt_pass=raw.get("schema")==1 and raw.get("handle")==contract.get("expected_handle") and not missing and not forbidden
-        if not receipt_pass:failures.append("CH1 owner receipt malformed, incomplete or private")
-        checks["owner_identity_receipt"]={"state":"PASS" if receipt_pass else "BLOCKED","present":True}
-    else:
-        checks["owner_identity_receipt"]={"state":"PENDING","present":False}
+    owner_report,owner_failures=evaluate_owner_receipt(root)
+    receipt_pass=owner_report.get("state")=="VERIFIED_READ_ONLY_OWNER_CONTROL" and not owner_failures
+    checks["owner_identity_receipt"]={
+        "state":"PASS" if receipt_pass else "BLOCKED" if owner_failures else "PENDING",
+        "present":owner_report.get("present",False),
+        "readonly_scope_only":owner_report.get("readonly_scope_only",False),
+        "authorizes_publish":False,
+    }
+    failures.extend(f"CH1 owner receipt: {reason}" for reason in owner_failures)
 
     activation_ready=package_ok and checks["handle_config"]["state"]=="PASS" and checks["branding_integrity"]["state"]=="PASS" and receipt_pass and not failures
     report={

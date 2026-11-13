@@ -15,7 +15,7 @@ class AgentGuardTests(unittest.TestCase):
         self.assertEqual({agent.__name__ for agent in AGENTS},set(registry["runtime_agents"]))
         self.assertEqual({item["id"] for item in creative["agents"]},set(registry["creative_agents"]))
         self.assertEqual(len(registry["runtime_agents"]),12)
-        self.assertEqual(len(registry["creative_agents"]),17)
+        self.assertEqual(len(registry["creative_agents"]),22)
 
     def test_guard_passes_and_has_no_mutation_authority(self):
         result=subprocess.run(["python3",str(ROOT/"scripts/agent_guard.py")],cwd=ROOT,capture_output=True,text=True,check=False)

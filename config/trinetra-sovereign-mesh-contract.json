@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — TRINETRA SOVEREIGN MESH · VAJRA MODE",
+  "state": "DESIGNED_NOT_DEPLOYED",
+  "purpose": "A zero-standing-privilege, hardware-rooted owner control architecture for future phone-to-laptop approvals without passwords, backdoors or Drive command mailboxes.",
+  "activation_prerequisites": {
+    "ch1_owner_receipt_verified": false,
+    "lines_2_to_5_evidence_complete": false,
+    "independent_security_review_passed": false,
+    "exact_owner_installation_approval": false,
+    "laptop_device_present": false
+  },
+  "trust_roots": {
+    "eye_1_phone": {
+      "role": "daily owner approval",
+      "mechanism": "device-bound WebAuthn passkey with biometric or device unlock",
+      "exports_private_key": false
+    },
+    "eye_2_laptop": {
+      "role": "independent command verification and execution boundary",
+      "mechanism": "TPM-bound device identity plus Windows Hello for sensitive local confirmation",
+      "exports_private_key": false
+    },
+    "eye_3_recovery": {
+      "role": "break-glass recovery only",
+      "mechanism": "offline FIDO2 hardware key or separately encrypted offline recovery material",
+      "daily_use": false
+    }
+  },
+  "authorization_matrix": {
+    "status_and_read_only_inventory": "fresh phone signature plus laptop TPM verification",
+    "backup_creation": "fresh phone signature plus laptop TPM verification; destination must be pre-approved and encrypted",
+    "external_or_irreversible_mutation": "fresh phone signature plus laptop TPM verification plus local Windows Hello confirmation",
+    "wipe": "separate zero-trust wipe gate 15/15 plus exact physical disk approval; no remote-only wipe",
+    "recovery": "two independent owner trust roots; cloud storage is never an authorization root"
+  },
+  "command_envelope": {
+    "exact_action": true,
+    "exact_target": true,
+    "one_time_nonce": true,
+    "short_expiry": true,
+    "device_binding": true,
+    "scope_binding": true,
+    "rollback_or_hold_state": true,
+    "replay_rejected": true,
+    "dangerous_offline_queueing": false
+  },
+  "availability": {
+    "cloud_control_plane_continues_when_laptop_off": true,
+    "local_laptop_actions_when_off": false,
+    "power_failure_can_be_solved_by_software": false,
+    "optional_router_or_laptop_ups": true,
+    "optional_wake_gateway_requires_separate_review": true,
+    "wake_gateway_can_unlock_windows": false
+  },
+  "backup_standard": {
+    "formula": "3-2-1-1-0",
+    "three_copies": true,
+    "two_media_types": true,
+    "one_offsite": true,
+    "one_offline_or_immutable": true,
+    "zero_unverified_restore_errors": true
+  },
+  "audit": {
+    "append_only_hash_chain": true,
+    "privacy_minimal_receipts": true,
+    "signed_software_manifest": true,
+    "periodic_restore_rehearsal": true,
+    "crypto_agility_without_unreviewed_algorithm_switch": true
+  },
+  "forbidden": [
+    "password or passphrase in chat",
+    "password or private key in Drive",
+    "Drive command mailbox",
+    "public inbound listener",
+    "open router port",
+    "arbitrary remote shell",
+    "hidden persistence",
+    "remote Windows unlock",
+    "remote-only wipe",
+    "trading or finance access",
+    "silent dangerous action after reconnect"
+  ],
+  "boundaries": {
+    "agent_built": false,
+    "agent_installed": false,
+    "phone_paired": false,
+    "laptop_paired": false,
+    "wake_gateway_deployed": false,
+    "remote_access_live": false,
+    "password_collection": false,
+    "drive_command_channel": false,
+    "wipe_capability": false,
+    "publish_capability": false,
+    "trading_finance_access": false
+  },
+  "truth": "VAJRA mode improves resilience by removing single-device authority and standing privilege. This file is an architecture contract only; no phone, laptop, cloud relay, wake gateway or remote access is deployed."
+}

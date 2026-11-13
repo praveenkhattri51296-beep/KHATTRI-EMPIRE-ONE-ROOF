@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "operation": "reproducible_python_cache_cleanup",
+  "observed_date_utc": "2026-11-13",
+  "before": {
+    "cache_directories": 4,
+    "bytecode_files": 77,
+    "bytecode_bytes": 726857
+  },
+  "after": {
+    "cache_directories": 0,
+    "bytecode_files": 0,
+    "bytecode_bytes": 0
+  },
+  "removed_scope": ["__pycache__ directories", "*.pyc and *.pyo reproducible bytecode"],
+  "preserved": ["source files", "tracked reports", "state databases", "backups", "personal data", "CH1 branding and packages", "Toonbaazi originals and production evidence"],
+  "boundaries": {
+    "ambiguous_files_deleted": false,
+    "unique_files_deleted": false,
+    "cloud_mutation": false,
+    "protected_folder_touched": false,
+    "database_deleted": false,
+    "permanent_external_deletion": false
+  }
+}

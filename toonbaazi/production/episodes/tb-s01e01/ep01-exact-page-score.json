@@ -1,0 +1,206 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "candidate_path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "evidence_level": "model_assisted_exact_candidate_page_review_not_human_performance_or_audience_evidence",
+  "reviewed_at_utc": "2026-11-13T03:00:00Z",
+  "reviewer_id": "arena_editorial_room_revision4_non_independent",
+  "scoring_command": "python scripts/ep01_stage_score.py --verify",
+  "scorecards": [
+    {
+      "scorecard_id": "reference_intake_100",
+      "dimensions": {
+        "craft_usefulness": 18,
+        "transformability": 18,
+        "toonbaazi_relevance": 19,
+        "originality_distance": 16,
+        "long_term_value": 15
+      },
+      "raw_score": 86,
+      "evidence_cap": 60,
+      "reported_score": 60,
+      "hard_gates": {
+        "specific_expression_rejected": true,
+        "anti_fixation_passed": true,
+        "owner_and_team_seed_labels_separated": true
+      },
+      "evidence_paths": [
+        "toonbaazi/reference-registry.json",
+        "toonbaazi/reference-lessons.json",
+        "toonbaazi/production/reference-intake-ledger.json"
+      ],
+      "open_evidence": [
+        "independent_final_expression_review"
+      ]
+    },
+    {
+      "scorecard_id": "idea_treatment_100",
+      "dimensions": {
+        "original_premise": 9,
+        "character_desire": 9,
+        "causality": 10,
+        "escalation": 9,
+        "midpoint_reversal": 9,
+        "relationship_cost": 9,
+        "earned_payoff": 10,
+        "comedy_variety": 9,
+        "cinematic_potential": 10,
+        "feasibility": 9
+      },
+      "raw_score": 93,
+      "evidence_cap": 84,
+      "reported_score": 84,
+      "hard_gates": {
+        "owner_direction_respected": true,
+        "three_or_more_treatments_compared": true,
+        "reference_specific_expression_absent": true
+      },
+      "evidence_paths": [
+        "toonbaazi/development/tb-s01e01-battle.json",
+        "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/comparison.json",
+        "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md"
+      ],
+      "open_evidence": [
+        "table_read_and_animatic_complete"
+      ]
+    },
+    {
+      "scorecard_id": "script_100",
+      "dimensions": {
+        "hook": 10,
+        "character_agency": 9,
+        "story_causality": 10,
+        "scene_progression": 9,
+        "comedy": 8,
+        "emotion": 9,
+        "mystery_fairness": 10,
+        "visual_storytelling": 9,
+        "ending_payoff": 10,
+        "originality": 9
+      },
+      "raw_score": 93,
+      "evidence_cap": 84,
+      "reported_score": 84,
+      "hard_gates": {
+        "exact_candidate_hash_bound": true,
+        "current_episode_resolves": true,
+        "privacy_mechanism_clarified": true
+      },
+      "evidence_paths": [
+        "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+        "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+        "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+        "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md"
+      ],
+      "open_evidence": [
+        "independent_originality_review",
+        "spoken_and_visual_testing"
+      ]
+    },
+    {
+      "scorecard_id": "dialogue_comedy_language_100",
+      "dimensions": {
+        "character_voice": 14,
+        "comic_function": 13,
+        "precision": 10,
+        "performance_rhythm": 9,
+        "originality": 9,
+        "target_safety": 10,
+        "profanity_purpose": 9,
+        "intensity_control": 5,
+        "subtitle_localization": 5,
+        "table_read_response": 0
+      },
+      "raw_score": 84,
+      "evidence_cap": 84,
+      "reported_score": 84,
+      "hard_gates": {
+        "no_protected_trait_slur": true,
+        "no_owner_humiliation": true,
+        "no_copied_catchphrase": true,
+        "current_platform_review": false
+      },
+      "evidence_paths": [
+        "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+        "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json",
+        "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
+        "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md"
+      ],
+      "open_evidence": [
+        "current_platform_review",
+        "table_read_response_available"
+      ]
+    },
+    {
+      "scorecard_id": "khattri_dignity_and_aura_100",
+      "dimensions": {
+        "dignity": 20,
+        "agency": 13,
+        "competence": 14,
+        "original_aura": 13,
+        "emotional_truth": 9,
+        "privacy": 10,
+        "anti_favoritism": 10,
+        "ensemble_strength": 5
+      },
+      "raw_score": 94,
+      "evidence_cap": 84,
+      "reported_score": 84,
+      "hard_gates": {
+        "no_owner_humiliation": true,
+        "no_private_owner_fact": true,
+        "no_celebrity_imitation": true,
+        "no_punching_bag_loop": true
+      },
+      "evidence_paths": [
+        "toonbaazi/characters.json",
+        "toonbaazi/owner-creative-lock.json",
+        "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+        "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md"
+      ],
+      "open_evidence": [
+        "human_performance_review"
+      ]
+    }
+  ],
+  "pipeline_stages": [
+    {
+      "order": 1,
+      "id": "owner_direction_and_reference_intake",
+      "status": "PASS_AT_CAPPED_PAGE_EVIDENCE",
+      "reported_scores": [
+        60
+      ]
+    },
+    {
+      "order": 2,
+      "id": "idea_tournament",
+      "status": "PASS_AT_CAPPED_PAGE_EVIDENCE",
+      "reported_scores": [
+        84
+      ]
+    },
+    {
+      "order": 3,
+      "id": "script_and_dialogue",
+      "status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
+      "reported_scores": [
+        84,
+        84,
+        84
+      ]
+    },
+    {
+      "order": 4,
+      "id": "spoken_table_read",
+      "status": "BLOCKED_MISSING_RECORDED_TABLE_READ_HUMAN_LISTENING_AND_CONSENT",
+      "reported_scores": []
+    }
+  ],
+  "current_stage": 3,
+  "release_ready": false,
+  "quality_proven": false,
+  "owner_approved": false,
+  "truth": "Revision 4 closes the identified page-level world-specificity, local-session logic and planted-chit continuity gaps. Page stages remain evidence-capped and stage 3 remains blocked on current platform and independent originality evidence; spoken, visual, rights and owner proof are still absent."
+}

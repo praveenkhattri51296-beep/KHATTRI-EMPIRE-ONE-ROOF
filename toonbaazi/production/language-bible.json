@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 3,
   "status": "owner_direction_working_canon",
   "intent": "Allow sharp, funny, character-specific Hinglish profanity when it improves truth, rhythm or escalation. 'Mast gaali' means memorable and perfectly placed—not maximum quantity or cruelty.",
   "levels": {
@@ -23,6 +23,45 @@
     "Does repetition weaken impact? Keep the strongest placement and cut the rest.",
     "Have table-read performance, subtitles, age context, monetization risk and current platform policy been reviewed?"
   ],
-  "hard_rejects": ["protected-trait slur","owner-directed humiliation","real-person harassment","celebrity/film dialogue imitation","profanity used to replace a joke","constant abuse that flattens character voice"],
-  "release_truth": "No profanity level is permanently platform-safe. The exact final cut requires current policy, age/context, monetization, subtitle and owner review."
+  "hard_rejects": [
+    "protected-trait slur",
+    "owner-directed humiliation",
+    "real-person harassment",
+    "celebrity/film dialogue imitation",
+    "profanity used to replace a joke",
+    "constant abuse that flattens character voice"
+  ],
+  "release_truth": "No profanity level is permanently platform-safe. The exact final cut requires current policy, age/context, monetization, subtitle and owner review.",
+  "owner_shorthand_interpretation": "Owner ka 'gaaliyan/mota-mota bol raha hoon' broad intensity aur clarity direction hai, literal quota ya har scene mein gaali bharne ka order nahi. Team character truth, comic impact, dignity, rights/policy and final owner review ke hisaab se exact wording choose karegi.",
+  "language_identity": {
+    "core": "Natural character-specific Indian Hinglish; Indian social truth remains the default even when global craft informs rhythm.",
+    "code_switching": "Characters switch language because of relationship, emotion, status, profession or comic intent—not to sound globally impressive.",
+    "pure_hindi": "Use selectively for sincerity, mock formality, authority, poetry or contrast when it sounds speakable; avoid textbook stiffness unless that stiffness is the joke.",
+    "english": "Use for contemporary college, technology and status behaviour when natural; avoid generic streaming-show voice.",
+    "regional_texture": "May add responsibly verified local words or rhythms without caricature, false geography or forced accent.",
+    "foreign_language": "Japanese, Korean or any other language appears only when story/character genuinely motivates it; meaning, pronunciation, subtitle and cultural context require review. Decorative insertion and translated reference dialogue are rejected."
+  },
+  "original_slang_protocol": {
+    "allowed": true,
+    "goal": "Create context-readable Toonbaazi-native micro-phrases, insults, euphemisms and reactions that emerge from character choices.",
+    "requirements": [
+      "understandable from scene context",
+      "fits one character relationship or pressure mode",
+      "independently authored",
+      "not a translated or disguised reference catchphrase",
+      "stronger aloud than the plain alternative",
+      "clean and bleep alternatives retained when policy-sensitive",
+      "table-read and subtitle review before lock"
+    ],
+    "reject": [
+      "random invented word with no context",
+      "forced catchphrase quota",
+      "same slang for every character",
+      "identity-targeted abuse",
+      "celebrity cadence imitation",
+      "foreign word used only as decoration"
+    ],
+    "recurrence_rule": "A phrase may recur only after it works organically in performance; no phrase is declared iconic before observed audience learning."
+  },
+  "episode1_register_decision": "EP01 remains natural Hinglish. No decorative Japanese/Korean/foreign line is currently story-motivated. Selective profanity and mock-formal contrast may be tested in the table read, not presumed final."
 }

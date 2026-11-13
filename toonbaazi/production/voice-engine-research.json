@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "checked_date": "2026-11-11",
+  "scope": "GitHub-hosted open-source TTS candidates for original Hindi/Hinglish character performance",
+  "environment": {
+    "cpu_cores": 2,
+    "ram_gib": 3.8,
+    "gpu": "none",
+    "free_disk_gib": 20
+  },
+  "candidates": [
+    {
+      "name": "Chatterbox Multilingual V3 plus Hindi language pack",
+      "repository": "https://github.com/resemble-ai/chatterbox",
+      "repo_license_claim": "MIT",
+      "observed_strengths": [
+        "Hindi listed among supported languages",
+        "dedicated Hindi language pack listed",
+        "multilingual voice cloning",
+        "exaggeration and cfg controls affect pacing and expressiveness",
+        "generated-audio watermarking"
+      ],
+      "risks": [
+        "500M model and current CPU-only 3.8 GiB environment may be impractical",
+        "reference voice requires explicit lawful consent and final-use rights",
+        "model/checkpoint terms must be captured separately before adoption"
+      ],
+      "disposition": "PRIMARY_RESEARCH_CANDIDATE_NOT_INSTALLED"
+    },
+    {
+      "name": "AI4Bharat Indic-TTS",
+      "repository": "https://github.com/AI4Bharat/Indic-TTS",
+      "repo_license_claim": "MIT",
+      "observed_strengths": [
+        "Hindi is one of thirteen listed Indian languages",
+        "Hindi-native baseline",
+        "checkpoint release is linked from GitHub"
+      ],
+      "risks": [
+        "pipeline is training/inference oriented rather than character-acting oriented",
+        "expressive pace and emotion controls not proven for Toonbaazi",
+        "older GPU-focused setup requires compatibility test"
+      ],
+      "disposition": "HINDI_PRONUNCIATION_BASELINE_NOT_INSTALLED"
+    },
+    {
+      "name": "OpenVoice V2",
+      "repository": "https://github.com/myshell-ai/OpenVoice",
+      "repo_license_claim": "MIT free for commercial and research use",
+      "observed_strengths": [
+        "style controls described for emotion, accent, rhythm, pauses and intonation",
+        "cross-lingual tone-color cloning",
+        "commercial use claim is explicit"
+      ],
+      "risks": [
+        "V2 native-language list does not include Hindi",
+        "Hindi/Hinglish quality requires a lawful base voice and exact listening test",
+        "voice cloning prohibited without reference-speaker consent and usage grant"
+      ],
+      "disposition": "SECONDARY_STYLE_CONTROL_CANDIDATE_NOT_INSTALLED"
+    },
+    {
+      "name": "MeloTTS",
+      "repository": "https://github.com/myshell-ai/MeloTTS",
+      "repo_license_claim": "MIT free for commercial and non-commercial use",
+      "observed_strengths": [
+        "Indian English listed",
+        "lightweight baseline potential"
+      ],
+      "risks": [
+        "Hindi is not listed as a supported language",
+        "character acting and Hinglish code-mix quality unproven"
+      ],
+      "disposition": "TEMP_REFERENCE_BASELINE_ONLY"
+    },
+    {
+      "name": "F5-TTS",
+      "repository": "https://github.com/SWivid/F5-TTS",
+      "repo_license_claim": "MIT code; repository states pretrained models are CC-BY-NC",
+      "observed_strengths": [
+        "high-quality flow-matching TTS research",
+        "custom multilingual inference documented"
+      ],
+      "risks": [
+        "pretrained-model non-commercial restriction conflicts with intended commercial channel runway",
+        "Hindi/Hinglish and rights suitability unproven"
+      ],
+      "disposition": "REJECT_PRETRAINED_FOR_COMMERCIAL_PRODUCTION"
+    },
+    {
+      "name": "StyleTTS2",
+      "repository": "https://github.com/yl4579/StyleTTS2",
+      "repo_license_claim": "MIT code with separate pretrained-model disclosure/permission conditions",
+      "observed_strengths": [
+        "style diffusion",
+        "zero-shot speaker adaptation research"
+      ],
+      "risks": [
+        "Hindi is not a native pretrained target in the documented setup",
+        "pretrained-model voice disclosure/permission obligations",
+        "dependency licensing and training complexity"
+      ],
+      "disposition": "RESEARCH_ONLY_NOT_ADOPTED"
+    },
+    {
+      "name": "Piper",
+      "repository": "https://github.com/OHF-Voice/piper1-gpl",
+      "repo_license_claim": "GPL repository; model licenses vary",
+      "observed_strengths": [
+        "fast local inference",
+        "commercial-use documentation exists"
+      ],
+      "risks": [
+        "not selected for expressive character acting",
+        "each voice model needs separate license review"
+      ],
+      "disposition": "UTILITY_TTS_ONLY_NOT_CHARACTER_FINAL"
+    },
+    {
+      "name": "Praxy Voice",
+      "repository": "https://github.com/praxelhq/praxy",
+      "repo_license_claim": "mixed dependency/model terms; repository license is not a simple permissive grant",
+      "observed_strengths": [
+        "Hindi and code-mix focus",
+        "voice cloning and routing research"
+      ],
+      "risks": [
+        "very new and low-maturity repository",
+        "depends on separately licensed Chatterbox and IndicF5 assets",
+        "model weights are externally hosted and terms require separate verification"
+      ],
+      "disposition": "WATCHLIST_NOT_PRODUCTION_READY"
+    },
+    {
+      "name": "Vakyansh TTS",
+      "repository": "https://github.com/Open-Speech-EkStep/vakyansh-tts",
+      "repo_license_claim": "MIT code",
+      "observed_strengths": [
+        "Indic-language focus",
+        "CPU inference option",
+        "speed length_scale control",
+        "transliteration support"
+      ],
+      "risks": [
+        "pretrained acoustic and vocoder weights are not shipped in GitHub release",
+        "linked model storage is outside current allowed runtime",
+        "Glow-TTS baseline lacks required character emotion and exact prosody controls",
+        "model and dataset rights require separate capture"
+      ],
+      "disposition": "REJECT_CURRENT_RUNTIME_AND_FINAL_ACTING"
+    },
+    {
+      "name": "Urdu TTS South-Asian accent fork",
+      "repository": "https://github.com/ahmedHanzala/urdu-tts",
+      "repo_license_claim": "MIT code; weights separately hosted",
+      "observed_strengths": [
+        "South-Asian accent and Urdu focus",
+        "voice cloning research"
+      ],
+      "risks": [
+        "weights are hosted externally and unavailable here",
+        "Hindi character quality is not proven",
+        "reference-speaker consent required",
+        "checkpoint and dataset commercial terms need separate review"
+      ],
+      "disposition": "REJECT_UNVERIFIED_WEIGHTS_AND_HINDI_QUALITY"
+    },
+    {
+      "name": "Coqui XTTS Hindi wrappers",
+      "repository": "multiple community wrappers; no single approved upstream Hindi character package",
+      "repo_license_claim": "wrapper licenses do not clear underlying model terms",
+      "observed_strengths": [
+        "Hindi demonstrations and voice cloning wrappers exist"
+      ],
+      "risks": [
+        "community wrappers do not include cleared voice rights",
+        "underlying model license and checkpoint terms require separate review",
+        "large runtime and external model downloads",
+        "no evidence of exact Toonbaazi prosody control"
+      ],
+      "disposition": "REJECT_WRAPPER_AS_RIGHTS_PROOF"
+    }
+  ],
+  "current_recommendation": {
+    "identity_and_acting_candidate": "Chatterbox Hindi, only in a capable GPU environment after model-license and reference-consent verification",
+    "pronunciation_baseline": "AI4Bharat Indic-TTS",
+    "style_control_experiment": "OpenVoice V2 only after Hindi quality and consent pass",
+    "fallback": "human performers or owner-authorized actors remain the highest-control route for exact acting"
+  },
+  "boundaries": {
+    "claims_any_engine_installed": false,
+    "claims_any_model_downloaded": false,
+    "claims_hindi_quality_tested": false,
+    "claims_commercial_clearance_complete": false,
+    "claims_voice_cloning_consent": false,
+    "claims_final_engine_selected": false
+  },
+  "truth": "Repository popularity or a permissive code license does not prove model rights, Hindi acting quality, hardware feasibility or production suitability. No engine is adopted until exact checkpoint terms, consent, reproducibility and listening evidence pass.",
+  "runtime_preflight": {
+    "Chatterbox": {
+      "code_access": "GitHub available",
+      "checkpoint_access": "external model host not available in current sandbox",
+      "hardware": "500M model; no GPU and 3.8 GiB RAM",
+      "decision": "BLOCKED_CURRENT_RUNTIME"
+    },
+    "AI4Bharat_Indic_TTS": {
+      "checkpoint": "Hindi GitHub release asset approximately 1.52 GB",
+      "inference_stack": "NVIDIA Triton Docker and use_cuda=True in sample",
+      "compatibility": "old pinned numba 0.56.2 conflicts with current Python 3.11 class of environment; expressive acting controls absent",
+      "decision": "REJECT_CURRENT_RUNTIME_AND_FINAL_ACTING"
+    },
+    "Piper": {
+      "code_access": "GitHub available",
+      "hindi_model_access": "voice weights hosted externally, not in repository release",
+      "acting": "utility TTS without required character prosody control",
+      "decision": "REJECT_FINAL_CHARACTER_ACTING"
+    },
+    "local_decision": "BLOCKED_NOT_SAFE_TO_INSTALL",
+    "reason": "Installing a large or incompatible engine would consume resources without producing evidence that it can meet Toonbaazi Hindi/Hinglish acting, rights and reproducibility gates.",
+    "Vakyansh": {
+      "code_access": "GitHub available",
+      "checkpoint_access": "linked external object storage; not shipped as GitHub release assets",
+      "hardware": "CPU option exists",
+      "acting": "length scale but no proven emotion or reproducible character-performance control",
+      "decision": "REJECT_FINAL_CHARACTER_ACTING"
+    },
+    "deep_scan_result": "No GitHub-only candidate found that simultaneously passes Hindi/Hinglish acting, exact prosody control, model and voice commercial rights, CPU-only 3.8 GiB operation, downloadable weights and reproducible approved-take preservation."
+  }
+}

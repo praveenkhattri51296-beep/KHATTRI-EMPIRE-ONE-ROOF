@@ -15,13 +15,21 @@
     ]
   },
   "supporting_sources": [
-    {"role":"hybrid_dna_v1","drive_id":"1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA","sha256":"a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e"},
-    {"role":"god_tier_json","drive_id":"1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep","sha256":"3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c"}
+    {
+      "role": "hybrid_dna_v1",
+      "drive_id": "1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA",
+      "sha256": "a08558fc763f4f838637f35f9a70e96eb928fcf41c72a24ea46f936283d7873e"
+    },
+    {
+      "role": "god_tier_json",
+      "drive_id": "1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep",
+      "sha256": "3e98f8b17084177d3fa64609a2514ad50b9958d99d4d89cc756d009a6e69b30c"
+    }
   ],
   "conflict_resolution": [
     "The long-form master overrides the older 60-second batch section in the god-tier JSON.",
-    "Measured Hybrid V1 voice centers override the older guessed pitch values.",
-    "Hybrid V2 removes compulsory Khattri victory/smirk and repetitive SFX while preserving recognizable foundations."
+    "Verified original voice measurements override older guessed pitch values; the legacy Hybrid label has no active creative authority.",
+    "Owner-named canon removes compulsory Khattri victory/smirk and repetitive SFX while preserving only independently usable original foundations."
   ],
   "immutability": "No Drive source was edited. This package is a versioned original derivative."
 }

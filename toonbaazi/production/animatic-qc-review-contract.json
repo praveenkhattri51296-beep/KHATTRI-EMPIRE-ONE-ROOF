@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "plan_path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+  "review_packet_path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json",
+  "receipt_path": "toonbaazi/output/tb-s01e01/evidence/animatic-qc.json",
+  "render_path_prefix": "toonbaazi/output/tb-s01e01/evidence/animatic/",
+  "required_runtime_seconds": 510,
+  "required_shot_count": 42,
+  "required_mobile_viewport_width": 360,
+  "required_review_passes": ["normal_speed_story", "muted_visual_clarity", "mobile_360px", "pacing_dead_zone", "dignity_originality"],
+  "required_true": ["full_runtime_reviewed", "mobile_text_legible", "pacing_reviewed", "story_clarity_passed"],
+  "allowed_shot_results": ["PASS", "REVISE", "BLOCK"],
+  "privacy_forbidden_fields": ["reviewer_legal_name", "reviewer_email", "reviewer_phone", "token", "credentials", "private_conversation", "personal_filename"],
+  "pass_rule": "Exact candidate, plan and review packet; byte/hash verified 510-second rendered animatic; all five human review passes PASS; all 42 shots observed PASS; zero unresolved dead zones or mobile failures.",
+  "boundaries": {
+    "blueprint_counts_as_render": false,
+    "deterministic_watchpoint_counts_as_human_observation": false,
+    "missing_shot_review_counts_as_pass": false,
+    "animatic_pass_counts_as_final_render_qc": false,
+    "animatic_pass_proves_audience_retention": false,
+    "animatic_pass_authorizes_publish": false,
+    "animatic_pass_replaces_rights_clearance": false
+  }
+}

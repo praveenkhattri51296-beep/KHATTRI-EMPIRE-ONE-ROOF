@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "selected_version_b_board_not_final_approval",
+  "runtime_seconds": 510,
+  "source_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "source_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "scenes": [
+    {
+      "id": "S01",
+      "title": "EVERY PHONE SAYS GOLU",
+      "start": 0,
+      "end": 32,
+      "beat": "cold_open_contradiction",
+      "location": "Chai Circuit blackout",
+      "question": "Why must the room choose a secret?",
+      "change": "romantic comedy becomes a public moral threat"
+    },
+    {
+      "id": "S02",
+      "title": "BEFORE THE RAIN",
+      "start": 32,
+      "end": 68,
+      "beat": "character_desire",
+      "location": "Chai Circuit beside fictional North-Indian college lane",
+      "question": "Why does being named matter to Golu?",
+      "change": "Golu's need to be noticed becomes emotionally legible"
+    },
+    {
+      "id": "S03",
+      "title": "THE FIRST TRUE ANSWER",
+      "start": 68,
+      "end": 104,
+      "beat": "inciting_mistake",
+      "location": "Table 7",
+      "question": "Will Golu trade privacy for recognition?",
+      "change": "one true answer gives the trap emotional leverage"
+    },
+    {
+      "id": "S04",
+      "title": "THREE ROLES",
+      "start": 104,
+      "end": 140,
+      "beat": "escalation_1",
+      "location": "Chai Circuit floor",
+      "question": "What is the system rewarding?",
+      "change": "the trio performs and Khattri discovers reaction dependence"
+    },
+    {
+      "id": "S05",
+      "title": "THE MONSOON CLOSES THE DOOR",
+      "start": 140,
+      "end": 176,
+      "beat": "escalation_2",
+      "location": "Chai Circuit shutter",
+      "question": "How far will the room perform?",
+      "change": "monsoon traps the crowd and personalised challenges spread"
+    },
+    {
+      "id": "S06",
+      "title": "KHATTRI BECOMES THE VILLAIN",
+      "start": 176,
+      "end": 216,
+      "beat": "relationship_cost",
+      "location": "Chai Circuit vote floor",
+      "question": "Will the trio believe the frame against Khattri?",
+      "change": "public certainty turns Khattri into the convenient villain"
+    },
+    {
+      "id": "S07",
+      "title": "MIDPOINT: EVERYONE GOT THE SAME LOVE STORY",
+      "start": 216,
+      "end": 252,
+      "beat": "midpoint_reversal",
+      "location": "Chai Circuit tables",
+      "question": "Was Golu ever uniquely chosen?",
+      "change": "the same romance script is exposed across the room"
+    },
+    {
+      "id": "S08",
+      "title": "THE CROWD NEEDS A VILLAIN",
+      "start": 252,
+      "end": 292,
+      "beat": "escalation_3",
+      "location": "Chai Circuit portrait board",
+      "question": "Will Golu sacrifice Khattri for validation?",
+      "change": "Rocky protects Khattri and Golu rejects the private deal"
+    },
+    {
+      "id": "S09",
+      "title": "GOLU’S SECOND TRUTH",
+      "start": 292,
+      "end": 330,
+      "beat": "emotional_reversal",
+      "location": "Chai Circuit quiet pocket",
+      "question": "Why did Golu continue after doubt?",
+      "change": "Golu admits attention need and Rocky stops a reflex joke"
+    },
+    {
+      "id": "S10",
+      "title": "KHATTRI FINDS THE HUMAN PATTERN",
+      "start": 330,
+      "end": 368,
+      "beat": "solution_discovery",
+      "location": "Chai Circuit reaction floor",
+      "question": "What actually powers the system?",
+      "change": "Khattri identifies reaction as the fuel and proposes script refusal"
+    },
+    {
+      "id": "S11",
+      "title": "BREAK THE SCRIPT",
+      "start": 368,
+      "end": 418,
+      "beat": "earned_payoff",
+      "location": "Table 7 and cafe floor",
+      "question": "Can honest truths deny the trap its weapon?",
+      "change": "Golu, Rocky and Khattri choose accountable truth together"
+    },
+    {
+      "id": "S12",
+      "title": "THE SYSTEM PANICS",
+      "start": 418,
+      "end": 458,
+      "beat": "false_resolution_broken",
+      "location": "Chai Circuit system board",
+      "question": "Will the crowd stop feeding the panic?",
+      "change": "the entire room turns phones down and the system dies"
+    },
+    {
+      "id": "S13",
+      "title": "POWER RETURNS",
+      "start": 458,
+      "end": 492,
+      "beat": "resolution",
+      "location": "Chai Circuit restored",
+      "question": "What survives without signal?",
+      "change": "warmth, friendship and bill comedy restore the room"
+    },
+    {
+      "id": "S14",
+      "title": "THE BROKEN BARS",
+      "start": 492,
+      "end": 510,
+      "beat": "callback_or_season_thread",
+      "location": "Table 7 aftermath",
+      "question": "What does round two want in the exam world?",
+      "change": "Golu chooses verification and a specific chit hook carries forward"
+    }
+  ],
+  "truth": "This board is generated from the one active selected Version B script. Timing remains a page plan until table read and animatic review."
+}

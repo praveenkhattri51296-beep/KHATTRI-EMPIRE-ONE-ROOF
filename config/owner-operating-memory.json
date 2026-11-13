@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD-TIER — Owner Operating Memory",
+  "owner_goal": "Build an unmistakably original, sustainable, best-possible Indian animated comedy channel with Khattri as the flagship soul, a capable ensemble, 100M-class ambition without fake guarantees, and evidence-gated quality from idea through observed YouTube learning.",
+  "source_of_truth": "repository",
+  "response_protocol": {
+    "before_each_work_response": [
+      "read toonbaazi/truth.json",
+      "run or reuse fresh passing truth evidence",
+      "show a short zero-to-current recap",
+      "show the current task",
+      "show numbered pending items",
+      "mark repeated requests with the permanent repeat emoji"
+    ],
+    "repeat_emoji": "🔁",
+    "repeat_rule": "Do not restart or relabel completed work when the owner repeats it. Verify the existing receipt, mark it 🔁, fix any drift permanently, then advance to the next unblocked task.",
+    "completion_emoji": "🔒✅",
+    "blocked_emoji": "⛔",
+    "pending_emoji": "⏳",
+    "truth_emoji": "🧾",
+    "language": "short direct Hinglish",
+    "number_pending_items": true,
+    "never_hide_failures": true,
+    "locked_work_recall_phrase": "locked work dikhao",
+    "locked_work_recall_rule": "Show every item from config/locked-work-ledger.json and the complete numbered pending chain; never silently omit or invent a universal score."
+  },
+  "completion_lock_protocol": {
+    "rule": "A 100 score locks only its explicitly named scope after every required receipt and hard gate passes. It never means universal artistic perfection, predicted views or release readiness.",
+    "lock_requires": [
+      "exact scope",
+      "exact candidate hash when applicable",
+      "command-backed score",
+      "all required evidence",
+      "all hard gates passed",
+      "lock receipt",
+      "owner approval when the scope reserves it"
+    ],
+    "unlock_requires": [
+      "explicit owner request in the current conversation",
+      "exact lock id",
+      "reason for unlock",
+      "impact preview",
+      "new receipt after change"
+    ],
+    "silent_unlock_forbidden": true,
+    "automatic_unlock_forbidden": true,
+    "completed_work_stays_visible": true
+  },
+  "dangerous_action_lock": {
+    "status": "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION",
+    "actions": [
+      "external publishing",
+      "channel rename or deletion",
+      "cloud move, rename, share, permission change, trash or permanent deletion",
+      "protected-folder read or mutation",
+      "credential, token or passphrase access",
+      "OAuth/account authorization",
+      "money, trading, deposit or financial action",
+      "rights or consent self-approval",
+      "owner approval impersonation"
+    ],
+    "unlock_contract": "Explicit current-conversation owner permission must name the exact action and target. The operator must show a dry-run impact preview and keep rollback evidence before acting.",
+    "blanket_permission_invalid": true,
+    "background_unlock_forbidden": true
+  },
+  "permanent_locks": [
+    {
+      "id": "repository_truth_authority",
+      "state": "LOCKED",
+      "scope": "Repository is the single Toonbaazi authority; cloud and legacy archives are evidence only.",
+      "verify": "python scripts/toonbaazi_truth.py --verify"
+    },
+    {
+      "id": "toonbaazi_identity",
+      "state": "LOCKED",
+      "scope": "ULTIMATE EXTREME GOD-TIER is the parent project; CH1 is Unfortunately Human; CH2 is TOONBAAZI ULTIMATE EXTREME GOD TIER. Public identity remains Toonbaazi.",
+      "verify": "python scripts/toonbaazi_channel_lock.py --verify"
+    },
+    {
+      "id": "khattri_drive_vault",
+      "state": "LOCKED_DO_NOT_TOUCH",
+      "scope": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿; metadata status only, no descendant reads or mutation.",
+      "verify": "python scripts/toonbaazi_channel_lock.py --verify"
+    },
+    {
+      "id": "dangerous_actions",
+      "state": "LOCKED_OWNER_PERMISSION_REQUIRED",
+      "scope": "Every action listed in dangerous_action_lock.",
+      "verify": "python scripts/owner_memory_lock.py --verify"
+    }
+  ],
+  "automatic_work": {
+    "safe_automation_enabled": true,
+    "schedule": "GitHub control-plane audit every six hours and on pull requests",
+    "may_do_without_interrupting_owner": [
+      "read-only audits",
+      "deterministic builds",
+      "tests and score arithmetic",
+      "drift detection",
+      "safe repository edits on the active branch",
+      "fail-closed blocking",
+      "status and evidence reports"
+    ],
+    "may_not_do_automatically": [
+      "any dangerous_action_lock action",
+      "manufacture human review",
+      "manufacture rights, consent or analytics",
+      "self-approve artistic perfection",
+      "merge or publish without authority",
+      "send unsolicited chat messages"
+    ]
+  },
+  "current_state": {
+    "active_episode": "tb-s01e01 Selected Version B",
+    "active_script_page_score": 84,
+    "active_script_final_quality_score": null,
+    "current_pipeline_stage": 3,
+    "current_blocker": "current platform-policy evidence and independent originality review",
+    "release_ready": false,
+    "freeze": "OPEN"
+  },
+  "numbered_pending": [
+    {
+      "number": 1,
+      "item": "Current platform-policy evidence for the exact EP01 candidate",
+      "state": "INTERNAL_POLICY_RISK_PREFLIGHT_PASS_EXTERNAL_CURRENT_EVIDENCE_BLOCKED"
+    },
+    {
+      "number": 2,
+      "item": "Independent originality and reference-distance review",
+      "state": "INTERNAL_PHRASE_SCAN_PASS_INDEPENDENT_REVIEW_PENDING"
+    },
+    {
+      "number": 3,
+      "item": "Recorded table read, human listening notes and performer consent",
+      "state": "PACKET_READY_RECORDING_HUMAN_LISTENING_AND_CONSENT_PENDING"
+    },
+    {
+      "number": 4,
+      "item": "Rendered active animatic and retention/mobile review",
+      "state": "EXACT_REVIEW_PACKET_READY_RENDER_AND_HUMAN_MOBILE_REVIEW_PENDING"
+    },
+    {
+      "number": 5,
+      "item": "Final images, voices, music and SFX with provenance and rights",
+      "state": "PENDING"
+    },
+    {
+      "number": 6,
+      "item": "Final render, lip-sync, continuity, sound and mobile QC",
+      "state": "PENDING"
+    },
+    {
+      "number": 7,
+      "item": "Exact-candidate owner approval and separate publish authorization",
+      "state": "PENDING_LAST"
+    },
+    {
+      "number": 8,
+      "item": "Authorized real YouTube analytics learning after publication",
+      "state": "PENDING_POST_PUBLICATION"
+    }
+  ],
+  "cloud_vault_request": {
+    "folder": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+    "request_understood": "Owner requested a secure complete committed project backup in the protected Drive folder.",
+    "current_action": "OWNER_AUTHORIZED_BACKUP_COMPLETED_RELOCKED",
+    "why": "A secret-scanned Git-tracked snapshot and SHA-256 manifest were uploaded owner-only. Existing items and permissions were not changed. Fresh exact owner permission is required for any future mutation.",
+    "contents_read": false,
+    "mutation_performed": true,
+    "future_mutation_authorized": false,
+    "receipt": "state/google-drive-owner-vault-backup-2026-11-13.json"
+  },
+  "truth": "This repository memory contract persists the operating rules for future agents. It cannot control Arena chat UI, guarantee provider-side chat memory, work while no runner is available, or bypass external evidence and owner authority.",
+  "chat_ui_boundary": {
+    "arena_chat_buttons_controlled_by_repository": false,
+    "arena_chat_pinned_banner_guaranteed": false,
+    "dashboard_permanent_lock_panel": true,
+    "rule": "Never claim the repository can restore or permanently pin Arena chat UI buttons. Keep the emoji lock panel in the live Toonbaazi dashboard and repeat the short lock recap in responses.",
+    "permanent_lock_screen_path": "dashboard/lock-screen.html"
+  },
+  "chat_presentation_template": {
+    "status": "PERMANENT_DEFAULT",
+    "surface": "Arena chat response text, not an image and not a screenshot",
+    "header": "🏆 ULTIMATE EXTREME GOD-TIER",
+    "order": [
+      "🏆 ULTIMATE EXTREME GOD-TIER",
+      "🔁 repeat verification when applicable",
+      "❌ honest not-all-100 truth",
+      "🔒✅ LOCKED WORK",
+      "⏳ PENDING WORK",
+      "🎯 CURRENT MISSION",
+      "🧾 FRESH PROOF"
+    ],
+    "style": [
+      "large markdown headings",
+      "emoji-led short lines",
+      "phone-readable Hinglish",
+      "locked work before pending work",
+      "no fake universal score",
+      "do not describe the response as a screenshot"
+    ],
+    "locked_recall": "When owner says locked work dikhao, render every ledger item in this chat format plus the complete numbered pending chain.",
+    "cannot_control": "Arena provider UI buttons or pinning; this contract controls response formatting only."
+  },
+  "recall_triggers": {
+    "CH2": {
+      "state": "PERMANENT_CURRENT_PROJECT_RECALL_LOCKED",
+      "meaning": "CH2 is the active parent-project subproject for TOONBAAZI ULTIMATE EXTREME GOD TIER and recalls its complete current work, team, changes, mission and pending chain.",
+      "response_style": "Use the already-locked permanent chat presentation unchanged.",
+      "must_read": [
+        "config/locked-work-ledger.json",
+        "toonbaazi/truth.json",
+        "config/owner-operating-memory.json"
+      ],
+      "must_verify": [
+        "python scripts/owner_memory_lock.py --verify",
+        "python scripts/locked_work_ledger.py --verify",
+        "python scripts/toonbaazi_truth.py --verify"
+      ],
+      "identity_boundary": "CH2 is the active internal subproject label under ULTIMATE EXTREME GOD-TIER; public channel identity remains Toonbaazi; TOONBAAZI ULTIMATE EXTREME GOD TIER is the internal production-system name.",
+      "silent_removal_forbidden": true,
+      "automatic_unlock_forbidden": true,
+      "presentation_mutation_authorized": false
+    },
+    "ULTIMATE": {
+      "state": "PERMANENT_PARENT_PROJECT_RECALL_LOCKED",
+      "meaning": "Recall CH1 Unfortunately Human, CH2 Toonbaazi, backend, recovery, storage, Arena improvement delivery, goal, vision, references, scores and the complete pending chain together.",
+      "must_read": [
+        "config/ultimate-master-workboard.json",
+        "config/owner-operating-memory.json",
+        "toonbaazi/truth.json",
+        "toonbaazi/production/master-workboard.json"
+      ],
+      "must_verify": [
+        "python scripts/ultimate_workboard_gate.py",
+        "python scripts/owner_memory_lock.py --verify",
+        "python scripts/toonbaazi_truth.py --verify"
+      ],
+      "next_session_rule": "Resume highest safe unblocked task; preserve completed locks; never forget CH1/backend while CH2 is active; never convert scoped 100 into overall 100.",
+      "silent_removal_forbidden": true,
+      "automatic_unlock_forbidden": true
+    }
+  }
+}

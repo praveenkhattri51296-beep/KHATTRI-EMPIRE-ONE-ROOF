@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI reproducible character voice system",
+  "purpose": "Separate speaker identity, exact performance take, rights and final mix so an attractive audition can never be lost or falsely called locked.",
+  "team": {
+    "voice_performance": "acting brief, character separation, pace and emotional truth",
+    "indian_authenticity_editor": "Hindi/Hinglish pronunciation, code-switching and accent dignity",
+    "sound_director": "recording quality, edit continuity and mix translation",
+    "originality_guard": "no actor or creator cadence imitation",
+    "policy_rights": "performer consent, model/checkpoint terms and final-use grant",
+    "red_team": "attempt to disprove voice fit and expose generic or unstable delivery",
+    "owner": "locks identity and exact takes; final authority without power to manufacture missing rights evidence"
+  },
+  "workflow": [
+    "write character-specific performance brief",
+    "audition identity candidates without role lock",
+    "immediately preserve every shortlisted audition file and SHA-256",
+    "record owner identity decision separately from performance-take decision",
+    "generate or record one canonical lock line with three directed deliveries",
+    "preserve exact approved take, settings, seed if exposed, engine and model/checkpoint identity",
+    "run pure Hindi, natural Hinglish, emotional truth, comic acceleration and quiet-line tests",
+    "run trio chemistry test before full episode generation",
+    "complete full exact-hash table read and human listening notes",
+    "verify performer/reference consent and engine/model commercial terms",
+    "lock final takes only after edit continuity, lip-sync and mix review"
+  ],
+  "voice_score_100": {
+    "identity_fit": 10,
+    "character_distinction": 10,
+    "natural_hinglish": 10,
+    "hindi_pronunciation": 10,
+    "acting_truth": 10,
+    "comic_timing_and_pace_control": 10,
+    "emotional_range": 10,
+    "take_reproducibility_and_preservation": 10,
+    "rights_consent_and_model_clearance": 10,
+    "trio_chemistry_and_mix_translation": 10
+  },
+  "hard_gates": [
+    "exact audio file and SHA-256 preserved",
+    "owner identity decision recorded",
+    "exact take decision recorded",
+    "engine and checkpoint identified",
+    "reference speaker or performer consent verified",
+    "commercial model and voice rights verified",
+    "human listening notes exist",
+    "no celebrity or creator cadence imitation",
+    "trio chemistry pass exists",
+    "final mix and lip-sync review exist"
+  ],
+  "score_policy": "No averaging bypass. Missing any hard gate keeps final voice score null, regardless of how attractive one audition sounds.",
+  "current_state": {
+    "GOLU_identity": "voice-05 owner-locked in current conversation",
+    "GOLU_exact_take": "not locked; liked audition performance was not preserved",
+    "KHATTRI_identity": "pending",
+    "ROCKY_identity": "pending",
+    "engine_selected": false,
+    "final_voice_score": null
+  },
+  "boundaries": {
+    "authorizes_voice_cloning": false,
+    "authorizes_unconsented_reference_audio": false,
+    "claims_final_cast": false,
+    "claims_rights_clearance": false,
+    "claims_performance_100": false,
+    "authorizes_external_publish": false
+  },
+  "truth": "The system can make future voice work reproducible and evidence-gated; it cannot recover the lost Golu audition take or award 100 before exact performance, rights, chemistry and mix evidence exist.",
+  "owner_selection_policy": {
+    "owner_is_only_voice_identity_selector": true,
+    "explicit_tool_result_required": "user selected a voice",
+    "auto_assigned_on_skip": "REJECT_IMMEDIATELY",
+    "auto_assigned_may_enter_candidate_registry": false,
+    "auto_assigned_may_generate_character_audio": false,
+    "assistant_may_lock_without_owner_selection": false
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "purpose": "One confusion-proof repository index. This file names authority; referenced files hold detail.",
+  "source_of_truth": {
+    "type": "git_repository",
+    "repository_only": true,
+    "cloud_files_are_authority": false,
+    "jarvis_is_toonbaazi_authority": false,
+    "legacy_hybrid_is_toonbaazi_authority": false
+  },
+  "series": {
+    "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+    "blueprint_label": "Series Canon",
+    "blueprint_path": "toonbaazi/series-canon.json",
+    "note": "The JSON schema has an internal version number; it is not a competing creative candidate or episode version.",
+    "creative_quality_score": null
+  },
+  "active_episode": {
+    "episode": "tb-s01e01",
+    "title": "Pyaar, Wi-Fi aur Dhokha",
+    "creative_identity": "Selected Version B",
+    "production_revision": 4,
+    "script_path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+    "selection_path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+    "historical_scored_baseline": {
+      "raw_page_score": 89,
+      "evidence_capped_score": 84,
+      "sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4"
+    },
+    "active_revision_quality_score": null,
+    "why_null": "Production Revision 4 has a fresh exact-candidate page review, but final creative quality remains null until independent originality, current policy, spoken table-read and visual evidence pass.",
+    "active_revision_page_score": {
+      "raw": 93,
+      "evidence_cap": 84,
+      "reported": 84,
+      "command": "python scripts/ep01_stage_score.py --verify"
+    }
+  },
+  "inactive_comparison_only": [
+    "toonbaazi/production/episodes/tb-s01e01/script-v1.md",
+    "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-a-foundation-perfected.md"
+  ],
+  "forbidden_duplicate_active_script": "toonbaazi/production/episodes/tb-s01e01/script-v2.md",
+  "scores": [
+    {
+      "id": "historical_ep01_page_comparison",
+      "scope": "internal page comparison only",
+      "values": {
+        "owner_original": 71,
+        "repository_v1": 77,
+        "version_a": 88,
+        "version_b_historical_baseline": 89
+      },
+      "command": "python scripts/creative_lineage_preflight.py",
+      "proves": "arithmetic and recorded dimension winners",
+      "does_not_prove": "audience response, performance, rights, final quality or approval"
+    },
+    {
+      "id": "reality_board_structure",
+      "scope": "defined governance controls only",
+      "value": 100,
+      "command": "python scripts/toonbaazi_truth.py --verify",
+      "does_not_prove": "episode quality or team execution"
+    },
+    {
+      "id": "active_script_exact_page_review",
+      "scope": "exact active script hash; model-assisted page evidence only",
+      "value": 84,
+      "raw_value": 89,
+      "evidence_cap": 84,
+      "command": "python scripts/ep01_stage_score.py --verify",
+      "proves": "recorded page rubric arithmetic for the exact active hash",
+      "does_not_prove": "independent originality, performed humour, current policy, audience response, rights, final quality or approval"
+    },
+    {
+      "id": "active_script_creative_quality",
+      "scope": "exact active script hash",
+      "value": null,
+      "command": "python scripts/toonbaazi_truth.py --verify",
+      "reason": "fresh exact-candidate review receipts do not exist"
+    },
+    {
+      "id": "team_creative_execution",
+      "scope": "exact-candidate role execution",
+      "value": null,
+      "command": "python scripts/team_scorecard.py",
+      "reason": "independent signed role receipts do not exist"
+    },
+    {
+      "id": "release_readiness",
+      "scope": "external evidence and owner approval",
+      "value": null,
+      "command": "python scripts/evidence_readiness.py",
+      "reason": "verified external receipts are zero"
+    }
+  ],
+  "state": {
+    "planning_ready": true,
+    "creative_quality_proven": false,
+    "final_story_approved": false,
+    "artwork_proven": false,
+    "audio_proven": false,
+    "rights_proven": false,
+    "human_qc_proven": false,
+    "owner_publish_approval": false,
+    "release_ready": false,
+    "verified_external_receipts": 0,
+    "required_external_receipts": 6
+  },
+  "freeze": {
+    "status": "OPEN",
+    "rule": "Freeze is last, after exact-candidate reviews and explicit owner approval; never freeze planning as proven output.",
+    "verify_command": "python scripts/toonbaazi_truth.py --verify",
+    "target_seconds": 1.0
+  },
+  "plain_truth": "One series canon, one selected Version B active script, archived comparisons only, and no final/proven claim without receipts.",
+  "next_episode_system": {
+    "pipeline_path": "toonbaazi/production/next-episode-autopilot.json",
+    "reference_registry_path": "toonbaazi/reference-registry.json",
+    "verify_command": "python scripts/next_episode_autopilot.py --verify",
+    "automatic_routing": true,
+    "automatic_fail_closed_gates": true,
+    "automatic_owner_approval": false,
+    "automatic_publish_authority": false,
+    "youtube_analytics_connected": false,
+    "channel_lock_path": "config/toonbaazi-channel-lock.json",
+    "ep01_stage_score_path": "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json",
+    "ep01_current_stage": 3,
+    "ep01_stage_status": "BLOCKED_MISSING_CURRENT_PLATFORM_AND_INDEPENDENT_ORIGINALITY_REVIEW",
+    "active_dashboard_review": "dashboard/animatic-review.html",
+    "stage3_internal_preflight_command": "python scripts/ep01_stage3_preflight.py",
+    "stage3_internal_preflight": "PASS_EXTERNAL_EVIDENCE_STILL_BLOCKED",
+    "active_table_read_packet": "toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json",
+    "active_table_read_dashboard": "dashboard/table-read.html",
+    "table_read_state": "PACKET_READY_RECORDING_AND_CONSENT_PENDING",
+    "active_animatic_retention_packet": "toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json",
+    "active_animatic_retention_dashboard": "dashboard/retention-review.html",
+    "animatic_retention_state": "PACKET_READY_RENDER_AND_HUMAN_REVIEW_PENDING",
+    "season_evolution_contract": "toonbaazi/production/season-evolution-contract.json",
+    "season_evolution_verify": "python scripts/season_evolution_lock.py",
+    "future_full_season_scripts_allowed_now": false,
+    "season2_treatment_lab": "toonbaazi/development/season-2-treatment-lab.json",
+    "season2_treatment_verify": "python scripts/season2_treatment_lock.py",
+    "season2_state": "DEFERRED_NOT_ACTIVE_OWNER_SEASON1_PRIORITY",
+    "season1_upgrade_contract": "toonbaazi/production/season1-upgrade-contract.json",
+    "season1_upgrade_verify": "python scripts/season1_upgrade_lock.py",
+    "series_blueprint_score": "toonbaazi/production/series-blueprint-score.json",
+    "series_blueprint_verify": "python scripts/series_blueprint_score.py",
+    "ep01_global_craft_dialogue_audit": "toonbaazi/production/episodes/tb-s01e01/global-craft-dialogue-audit.md",
+    "ep01_generated_concept_receipt": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/concept-receipt.json",
+    "ep01_pre_voice_readiness": "toonbaazi/production/episodes/tb-s01e01/pre-voice-readiness.json",
+    "ep01_pre_voice_verify": "python scripts/pre_voice_readiness.py",
+    "ep01_voice_casting_lock": "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json",
+    "voice_engine_research": "toonbaazi/production/voice-engine-research.json",
+    "voice_production_system": "toonbaazi/production/voice-production-system.json",
+    "voice_system_verify": "python scripts/voice_system_gate.py",
+    "voice_lab_dashboard": "dashboard/voice-lab.html",
+    "team_work_dashboard": "dashboard/team-work.html",
+    "score_proof_dashboard": "dashboard/score-proof.html",
+    "ep01_rough_timing_player": "dashboard/rough-timing-player.html",
+    "ep01_step_by_step_master_status": "toonbaazi/production/episodes/tb-s01e01/step-by-step-master-status.md",
+    "master_workboard": "toonbaazi/production/master-workboard.json",
+    "master_workboard_dashboard": "dashboard/master-workboard.html"
+  },
+  "owner_operating_memory": {
+    "path": "config/owner-operating-memory.json",
+    "verify_command": "python scripts/owner_memory_lock.py --verify",
+    "dangerous_actions": "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION",
+    "repeat_emoji": "🔁",
+    "completion_lock_emoji": "🔒✅",
+    "numbered_pending": true
+  }
+}

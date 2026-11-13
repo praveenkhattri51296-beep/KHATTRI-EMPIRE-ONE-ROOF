@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "verified_at": "2026-11-12T19:09:09Z",
+  "verified_at": "2026-11-12T19:27:04Z",
   "mode": "consolidated-read-only-dashboard-with-external-cleanup-evidence",
   "services": {
     "laptop": {
@@ -16,10 +16,10 @@
       "active_bridge_laptop_matches": 0,
       "active_bridge_search_complete": true,
       "scoped_restore_evidence": "VERIFIED",
-      "cleanup_evidence": "state/google-drive-recheck-2026-11-12.json",
+      "cleanup_evidence": "state/cross-storage-deep-scan-2026-11-12.json",
       "cleanup_mode": "OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH",
-      "active_owner_items_reviewed": 241,
-      "permanent_duplicate_deletions": 4,
+      "active_owner_items_reviewed": 231,
+      "permanent_duplicate_deletions": 16,
       "permanent_deletion_performed": true,
       "permanent_deletion_owner_authorized": true,
       "permanent_deletion_scope": "VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY",
@@ -28,17 +28,26 @@
       "new_multipart_toonbaazi_backup_parts_protected": 6,
       "sharing_or_permissions_changed": false,
       "protected_mixed_recovery_hold_found": true,
-      "mutation_performed_in_refresh": true
+      "mutation_performed_in_refresh": true,
+      "trashed_owner_items_reviewed_before_cleanup": 357,
+      "trash_inventory_pagination_complete": true,
+      "permanent_duplicate_deletions_this_round": 12,
+      "confirmed_reclaimed_bytes_this_round": 89869
     },
     "dropbox": {
       "connector_enabled": true,
       "credential_validation": "PASS",
-      "used_bytes": 418809389,
+      "used_bytes": 0,
       "allocated_bytes": 2147483648,
-      "used_percent": 19.5,
-      "toonbaazi_backup_found": true,
+      "used_percent": 0.0,
+      "toonbaazi_backup_found": false,
       "toonbaazi_backup_active_shared_links": 0,
-      "mutation_performed_in_refresh": false
+      "mutation_performed_in_refresh": false,
+      "active_recursive_items": 0,
+      "active_inventory_complete": true,
+      "deleted_inventory_complete": true,
+      "deleted_detail_count_available": false,
+      "deleted_toonbaazi_material_observed": true
     }
   },
   "legacy_agent_material": {
@@ -61,5 +70,5 @@
     "dashboard_can_accept_oauth_consent": false,
     "dashboard_can_move_money_or_trade": false
   },
-  "truth": "The dashboard remains read-only. External connector actions permanently deleted four verified byte-identical duplicates under explicit Owner authorization, recoverably re-trashed six recurring legacy execution items, protected six new Toonbaazi multipart backup parts, and made no sharing, permission, finance or laptop changes."
+  "truth": "The dashboard remains read-only. External connector actions have now permanently deleted sixteen verified byte-identical duplicate copies across the two authorized cleanup rounds, including twelve redundant Trash copies reclaiming 89,869 bytes in the deep scan. Drive has 231 active owned items; Dropbox reports zero used bytes and zero active recursive items. Important Toonbaazi, multipart, revision, recovery and continuity material remains protected. No sharing, permission, finance or laptop change occurred."
 }

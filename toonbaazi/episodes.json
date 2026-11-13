@@ -51,13 +51,13 @@
           "end_ratio": 1.0
         }
       ],
-      "status": "script_v1_showrunner_recommendation",
+      "status": "selected_version_b_active_stage3_blocked",
       "drive_script_id": null,
-      "canon": "candidate",
-      "rights_status": "unverified",
-      "render_status": "not_rendered",
+      "canon": "selected_active_candidate",
+      "rights_status": "pending_exact_asset_receipts",
+      "render_status": "animatic_blueprint_not_rendered",
       "approval": "not_approved",
-      "source_note": "Authoritative long-form roadmap fact verified from locked Drive source; V1 script is a versioned original derivative and remains unapproved.",
+      "source_note": "Legacy roadmap target remains 480 seconds for historical V1 audit compatibility. Sole active Selected Version B production revision is explicitly 510 seconds and stage 3 blocked; no owner approval or release readiness is claimed.",
       "packaging": {
         "title_hypothesis": "Romance, Wi-Fi and betrayal create a clear honest three-part conflict without exposing the privacy reversal.",
         "curiosity_gap": "Why does a fake romantic Wi-Fi signal know the trio’s private truths, and why does Golu keep responding?",
@@ -66,7 +66,10 @@
         "focal_elements": 3,
         "experiment_status": "hypotheses_not_experimented"
       },
-      "foundation_source_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7"
+      "foundation_source_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7",
+      "active_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+      "active_script_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+      "active_runtime_sec": 510
     },
     {
       "slug": "tb-s01e02",

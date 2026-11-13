@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "parent_project": "ULTIMATE EXTREME GOD-TIER",
+  "subproject": "CH2",
+  "status": "SIX_DIRECTION_CONCEPTS_CREATED_NONE_APPROVED",
+  "purpose": "Early visual exploration for the active Selected Version B package; these files are not final production assets.",
+  "generation": {
+    "method": "Arena generate_image text-to-image followed by lossless-source JPEG delivery conversion",
+    "source_images_used": false,
+    "owner_or_third_party_reference_images_used": false,
+    "session_date": "2026-11-11"
+  },
+  "concepts": [
+    {
+      "brief_id": "BG_CAFE_WIDE",
+      "active_asset_direction": "BG_CAFE_WARM_WIDE",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/BG_CAFE_WIDE.jpg",
+      "sha256": "327a028e221a4f10f93a0c28e87739083fe1b21be7f6b2acf198be624897ed09",
+      "review": "Useful cafe geography, Table 7, counter, board and router relationships. Concept-sheet labels and embedded text mean it is not a clean background master and must be rebuilt or cleaned before animation."
+    },
+    {
+      "brief_id": "CHAR_TRIO_CAFE",
+      "active_asset_direction": "CHAR_TRIO_CAFE_V2",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_CAFE.jpg",
+      "sha256": "ebe2b8574ace4794cdc6281003e9289590a7e0354eba984bbc4bb6153f70d63a",
+      "review": "Costume coding, silhouette separation and shared eyeline read clearly. It is one key pose only, not a turnaround, expression set, approved character model or animation-ready layered file."
+    },
+    {
+      "brief_id": "PROP_PUBLIC_BOARD",
+      "active_asset_direction": "PROP_PUBLIC_BOARD_V2",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/PROP_PUBLIC_BOARD.jpg",
+      "sha256": "c7337a33caf35359e439beb4fdfbd83195ad103a136dd746fc181ca7a998f1a5",
+      "review": "Mobile hierarchy and countdown focal read are useful. Menu and countdown are combined, so separate blank, warm, cyan and red editable states still need deliberate production design."
+    },
+    {
+      "brief_id": "BG_CAFE_WIDE_DNA_V2",
+      "active_asset_direction": "BG_CAFE_WARM_WIDE",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/BG_CAFE_WIDE_DNA_V2.jpg",
+      "sha256": "76961debf70dc3b9489906b8aae4e037fb9e8b7c0da01a988380f90bbf9538ea",
+      "review": "Cleaner animation frame and stronger lived-in geography than V1, but local specificity and distinctive Toonbaazi production design still require owner-reviewed development."
+    },
+    {
+      "brief_id": "CHAR_TRIO_CAFE_DNA_V2",
+      "active_asset_direction": "CHAR_TRIO_CAFE_V2",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_CAFE_DNA_V2.jpg",
+      "sha256": "f828b3c29943e19445fdafe8a0fc825f81197eabf6bb459741abcb6ae93dbb5f",
+      "review": "Relationship acting and role differentiation improved, but the graphic character language remains too generic to lock as unmistakable Toonbaazi DNA."
+    },
+    {
+      "brief_id": "PROP_PUBLIC_BOARD_DNA_V2",
+      "active_asset_direction": "PROP_PUBLIC_BOARD_V2",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/PROP_PUBLIC_BOARD_DNA_V2.jpg",
+      "sha256": "dc650fe443709f879c8a24fde6fe6de8e146aee6433864a07b350563ff478fc0",
+      "review": "Physical repair texture and saucer/signal motifs improve specificity; pseudo-lettering and lack of editable state layers prevent production use."
+    }
+  ],
+  "review_summary": {
+    "concepts_created": 6,
+    "concepts_approved": 0,
+    "production_ready_assets": 0,
+    "rights_cleared_assets": 0,
+    "independent_originality_reviews": 0,
+    "v3_option_pairs_rejected_by_owner": 1
+  },
+  "boundaries": {
+    "final_art_claimed": false,
+    "animation_ready_claimed": false,
+    "rights_cleared_claimed": false,
+    "originality_independently_verified": false,
+    "owner_approved": false,
+    "external_publish_authorized": false
+  },
+  "truth": "Six actual concept images are hash-pinned. The owner rejected the subsequent V3 option pair and has not approved these concepts as final DNA. They advance diagnosis only and do not prove final quality, rights, originality, release readiness, CTR, views or the 100M target."
+}

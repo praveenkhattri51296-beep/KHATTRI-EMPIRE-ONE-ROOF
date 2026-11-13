@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER — Season Evolution Contract",
+  "ambition": "Build an unmistakably original Indian animated comedy-mystery universe capable of earning very large long-term audience love; 100M is an ambition, never a guaranteed metric or a paper score.",
+  "current_priority": "Finish and learn from Season 1 Episode 1 before promoting later-season scripts.",
+  "creative_growth": {
+    "khattri": "Improve depth, agency, warmth, fallibility, relationships and earned presence across episodes; never require victory, title billing or thumbnail dominance.",
+    "ensemble": "Rocky and Golu remain capable independent engines. New characters must create new relationship geometry rather than act as props for Khattri.",
+    "season_rule": "Every season must add a new social arena, a changed relationship, a new comic engine and a fair mystery layer while retaining recognizable Toonbaazi DNA.",
+    "better_than_previous": "A later season advances only with stronger exact-candidate evidence, not because its version number is higher."
+  },
+  "title_agent": {
+    "owner": "packaging_lab",
+    "separate_from_script_writer": true,
+    "khattri_name_default": "omit unless his exact episode conflict makes the title clearer and more honest",
+    "no_compulsory_character_name": true,
+    "hashtag_policy": "Hashtags are optional metadata hypotheses after title selection; they never compensate for a weak title and never misrepresent the episode.",
+    "candidate_count": 12,
+    "shortlist_count": 3,
+    "scorecard_100": {
+      "honest_episode_promise": 20,
+      "specific_conflict": 15,
+      "curiosity_without_deception": 15,
+      "spoken_recall": 10,
+      "mobile_readability": 10,
+      "originality_distance": 10,
+      "ensemble_dignity": 10,
+      "series_identity": 5,
+      "testability": 5
+    },
+    "page_evidence_cap": 80,
+    "hard_gates": [
+      "title promise exists in the exact script",
+      "no reference or celebrity name dependence",
+      "no fake event, fake relationship, fake danger or hidden payoff substitution",
+      "title and thumbnail do not repeat the same sentence",
+      "no final winner without rendered mobile packaging and real authorized experiment evidence"
+    ]
+  },
+  "new_character_lab": {
+    "status": "non_canon_candidates_for_future_testing",
+    "entry_requirements": [
+      "distinct silhouette, motive, flaw, competence, vulnerability and dialogue rhythm",
+      "at least two independent relationships not mediated by Khattri",
+      "new comic engine not already owned by the trio",
+      "privacy, dignity, stereotype and reference-removal audit",
+      "table-read voice separation",
+      "three-episode runway with one earned cost and one changed relationship",
+      "owner review before canon promotion"
+    ],
+    "candidates": [
+      {
+        "name": "Ira Rana",
+        "function": "campus-radio producer who can control a room but not the story people tell about themselves",
+        "motive": "make messy campus life legible",
+        "flaw": "edits people before hearing the full sentence",
+        "competence": "live production, interviewing and crisis framing",
+        "vulnerability": "silence feels like losing control",
+        "dialogue_rhythm": "clean setup, sharp follow-up, one revealing pause",
+        "comic_engine": "perfect broadcast structure collides with uneditable human chaos",
+        "khattri_relationship": "mutual pattern-recognition with disagreement about privacy",
+        "independent_relationships": ["Rocky challenges her public confidence", "Golu becomes an unexpectedly honest live caller"]
+      },
+      {
+        "name": "Kabir Batra",
+        "function": "repair-minded engineering student who solves physical problems and accidentally exposes social ones",
+        "motive": "prove every broken system has a practical fix",
+        "flaw": "treats emotional consent like a technical checkbox",
+        "competence": "repair, fabrication and spatial improvisation",
+        "vulnerability": "cannot admit when a human problem has no clean fix",
+        "dialogue_rhythm": "literal diagnosis followed by escalating practical detail",
+        "comic_engine": "a working solution creates a worse relationship problem",
+        "khattri_relationship": "respects Khattri's diagnosis but rejects waiting",
+        "independent_relationships": ["Rocky turns prototypes into promises", "Ira questions who authorized the fix"]
+      },
+      {
+        "name": "Mitali Chauhan",
+        "function": "hostel mediator and debate captain whose memory makes every casual promise consequential",
+        "motive": "make people mean what they say",
+        "flaw": "turns care into cross-examination",
+        "competence": "argument, negotiation and exact recall",
+        "vulnerability": "being wrong feels like betraying everyone who trusted her",
+        "dialogue_rhythm": "calm quotation, precise contradiction, reluctant softening",
+        "comic_engine": "old throwaway lines return as binding evidence",
+        "khattri_relationship": "intellectual parity without compulsory romance",
+        "independent_relationships": ["Golu tries to renegotiate his own words", "Rocky discovers confidence is not a contract"]
+      },
+      {
+        "name": "Zoya Mir",
+        "function": "student filmmaker who sees emotional truth quickly but frames it before asking permission",
+        "motive": "capture the moment before it disappears",
+        "flaw": "confuses observation with consent",
+        "competence": "visual storytelling, blocking and reading reactions",
+        "vulnerability": "fears that unrecorded moments will not matter",
+        "dialogue_rhythm": "visual metaphor, direct note, defensive joke",
+        "comic_engine": "cinematic framing makes ordinary campus problems look falsely monumental",
+        "khattri_relationship": "he resists being interpreted; she notices what he avoids",
+        "independent_relationships": ["Ira fights her over narrative ownership", "Golu loves the camera until the edit becomes honest"]
+      }
+    ],
+    "canon_promoted": []
+  },
+  "script_generation_gate": {
+    "future_episode_treatments_allowed": true,
+    "full_later_season_scripts_allowed_now": false,
+    "why": "Writing a full next season before EP01 table-read, animatic and audience learning would multiply unverified assumptions and create stale canon.",
+    "unlock_requires": [
+      "Season 1 relationship and continuity ledger",
+      "observed lessons from completed episodes",
+      "new-character candidate review",
+      "season promise and ending architecture",
+      "originality and feasibility preflight"
+    ]
+  },
+  "score_truth": "The contract may score 100/100 for governance completeness only after its verifier passes. Characters, titles, scripts, seasons and audience potential remain unscored until their own evidence exists."
+}

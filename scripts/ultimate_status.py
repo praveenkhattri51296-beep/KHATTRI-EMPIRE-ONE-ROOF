@@ -34,6 +34,10 @@ def main() -> int:
     agent_guard_ok, _ = run([sys.executable, str(ROOT / "scripts/agent_guard.py")])
     production_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/production_gate.py")])
     evidence_readiness_ok, _ = run([sys.executable, str(ROOT / "scripts/evidence_readiness.py")])
+    animatic_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/animatic_preflight.py")])
+    packaging_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/packaging_preflight.py")])
+    design_brief_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/design_brief_preflight.py")])
+    ep01_active_preflight_ok, _ = run([sys.executable, str(ROOT / "scripts/ep01_active_preflight.py")])
     team_scorecard_ok, _ = run([sys.executable, str(ROOT / "scripts/team_scorecard.py")])
     ch1_gate_ok, _ = run([sys.executable, str(ROOT / "scripts/ch1_control_gate.py")])
     status_ok, _ = run([sys.executable, str(ROOT / "scripts/owner_status.py")])
@@ -44,6 +48,10 @@ def main() -> int:
     agent_guard = load(ROOT / "reports/agent-guard.json")
     production_gate = load(ROOT / "reports/production-gate.json")
     evidence_readiness = load(ROOT / "reports/evidence-readiness.json")
+    animatic_preflight = load(ROOT / "reports/animatic-preflight.json")
+    packaging_preflight = load(ROOT / "reports/packaging-preflight.json")
+    design_brief_preflight = load(ROOT / "reports/design-brief-preflight.json")
+    ep01_active_preflight = load(ROOT / "reports/ep01-active-preflight.json")
     team_scorecard = load(ROOT / "reports/team-scorecard.json")
     ch1_gate = load(ROOT / "reports/ch1-control-gate.json")
     status = load(ROOT / "reports/owner-status.json")
@@ -62,6 +70,10 @@ def main() -> int:
         "agent_guard": agent_guard_ok and agent_guard.get("ok") is True,
         "production_receipt_gate": production_gate_ok and not production_gate.get("failures"),
         "evidence_readiness_gate": evidence_readiness_ok and evidence_readiness.get("ok") is True and evidence_readiness.get("verified_receipts")==0,
+        "animatic_blueprint_preflight": animatic_preflight_ok and animatic_preflight.get("ok") is True and animatic_preflight.get("animatic_exists") is False,
+        "packaging_tournament_preflight": packaging_preflight_ok and packaging_preflight.get("ok") is True and packaging_preflight.get("audience_sample_exists") is False,
+        "p0_design_brief_preflight": design_brief_preflight_ok and design_brief_preflight.get("ok") is True and design_brief_preflight.get("assets_created") is False,
+        "ep01_selected_version_b_active": ep01_active_preflight_ok and ep01_active_preflight.get("ok") is True and ep01_active_preflight.get("prior_versions_preserved") is True and ep01_active_preflight.get("release_ready") is False,
         "team_scorecard": team_scorecard_ok and team_scorecard.get("ok") is True,
         "ch1_control_gate": ch1_gate_ok and not ch1_gate.get("failures"),
         "owner_status_generated": status_ok and not status.get("failures"),
@@ -82,7 +94,7 @@ def main() -> int:
     toonbaazi_ready = status.get("toonbaazi", {}).get("release_ready") is True and production_gate.get("release_ready") is True
     restore_ready = doctor.get("restore_receipt", {}).get("state") == "VERIFIED"
 
-    # Granular V2 score: visible progress without turning pending evidence into success.
+    # Granular active-revision score: visible progress without turning pending evidence into success.
     ch1_checks=ch1_gate.get("checks",{})
     matrix=load(ROOT/"toonbaazi/production/completeness-matrix.json")
     ep01_package=any(row.get("id")=="ep01_long_form_production_package" and row.get("state")=="implemented" for row in matrix.get("capabilities",[]))
@@ -103,11 +115,11 @@ def main() -> int:
             "expected_handle": {"earned":4 if ch1_checks.get("handle_config",{}).get("state")=="PASS" else 0,"possible":4,"passed":ch1_checks.get("handle_config",{}).get("state")=="PASS"},
             "branding_integrity": {"earned":5 if ch1_checks.get("branding_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("branding_integrity",{}).get("state")=="PASS"},
             "verifier_package_integrity": {"earned":5 if ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS"},
-            "verifier_installed": {"earned":5 if ch1_checks.get("windows_installation",{}).get("verifier_installed") is True else 0,"possible":5,"passed":ch1_checks.get("windows_installation",{}).get("verifier_installed") is True},
+            "portable_verifier_owner_run": {"earned":5 if ch1_checks.get("portable_verifier_v10",{}).get("owner_run_verified") is True else 0,"possible":5,"passed":ch1_checks.get("portable_verifier_v10",{}).get("owner_run_verified") is True},
             "owner_identity_receipt": {"earned":6 if ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS" else 0,"possible":6,"passed":ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS"},
             "activation_ready": {"earned":5 if ch1_ready else 0,"possible":5,"passed":ch1_ready},
         },
-        "ch2": {
+        "toonbaazi": {
             "structure_validated": {"earned":5 if toonbaazi_ok else 0,"possible":5,"passed":toonbaazi_ok},
             "ep01_package": {"earned":4 if ep01_package else 0,"possible":4,"passed":ep01_package},
             "current_dialogue_cues": {"earned":4 if cue_manifest_valid else 0,"possible":4,"passed":cue_manifest_valid},
@@ -127,7 +139,7 @@ def main() -> int:
     mission_checks = {
         "repository_and_backend": integrity_score == 100,
         "ch1_verified_owner_control": ch1_ready,
-        "ch2_release_ready": toonbaazi_ready,
+        "toonbaazi_release_ready": toonbaazi_ready,
         "real_restore_proven": restore_ready,
     }
 
@@ -135,7 +147,7 @@ def main() -> int:
     if not ch1_ready:
         blockers.append("CH1 exact owner control is not verified; V9/Guardian remain blocked by Windows policy and OAuth was not started")
     if not toonbaazi_ready:
-        blockers.append("CH2 needs final render, rights, lip-sync/QC and owner approval")
+        blockers.append("Toonbaazi needs final render, rights, lip-sync/QC and owner approval")
     if not restore_ready:
         blockers.append("real owner-data restore proof is unavailable")
     if bridge_incident.get("credential_activation") == "UNVERIFIED":
@@ -163,9 +175,9 @@ def main() -> int:
             "control_checks":ch1_gate.get("checks",{}),
             "external_publish_authorized": False,
         },
-        "ch2": {
+        "toonbaazi": {
             "name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
-            "public_brand_name":"TOONBAAZI ULTIMATE EXTREME GOD TIER",
+            "public_brand_name":"Toonbaazi",
             "structure_validated": toonbaazi_ok,
             "validator": toonbaazi_output.splitlines()[:2],
             "release_ready": toonbaazi_ready and production_gate.get("release_ready") is True,
@@ -177,6 +189,52 @@ def main() -> int:
                 "verified_receipts":evidence_readiness.get("verified_receipts"),
                 "owner_actionable_now":evidence_readiness.get("owner_actionable_now"),
                 "truth":evidence_readiness.get("truth"),
+            },
+            "selected_version_b_active": {
+                "preflight_ok":ep01_active_preflight.get("ok"),
+                "runtime_seconds":ep01_active_preflight.get("runtime_seconds"),
+                "scenes":ep01_active_preflight.get("scenes"),
+                "shots":ep01_active_preflight.get("shots"),
+                "dialogue_cues":ep01_active_preflight.get("cues"),
+                "timing_pressure_shots":ep01_active_preflight.get("timing_pressure_shots"),
+                "scratch_subtitle_events":ep01_active_preflight.get("subtitle_events"),
+                "asset_requirements":ep01_active_preflight.get("assets"),
+                "asset_priority_counts":ep01_active_preflight.get("asset_priority_counts"),
+                "language_comparisons":ep01_active_preflight.get("language_comparisons"),
+                "prior_versions_preserved":ep01_active_preflight.get("prior_versions_preserved"),
+                "final_story_approved":ep01_active_preflight.get("final_story_approved"),
+                "artwork_exists":ep01_active_preflight.get("artwork_exists"),
+                "audio_exists":ep01_active_preflight.get("audio_exists"),
+                "release_ready":ep01_active_preflight.get("release_ready"),
+                "truth":ep01_active_preflight.get("truth"),
+            },
+            "animatic_blueprint": {
+                "preflight_ok":animatic_preflight.get("ok"),
+                "runtime_seconds":animatic_preflight.get("runtime_seconds"),
+                "shots":animatic_preflight.get("shots"),
+                "dialogue_cues":animatic_preflight.get("dialogue_cues"),
+                "scratch_dialogue_timing_valid":animatic_preflight.get("scratch_dialogue_timing_valid"),
+                "timing_pressure_shots":animatic_preflight.get("timing_pressure_shots"),
+                "asset_requirements":animatic_preflight.get("asset_requirements"),
+                "asset_production_board_valid":animatic_preflight.get("asset_production_board_valid"),
+                "asset_priority_counts":animatic_preflight.get("asset_priority_counts"),
+                "p0_design_briefs_valid":design_brief_preflight.get("ok"),
+                "p0_design_briefs":design_brief_preflight.get("briefs"),
+                "p0_assets_created":design_brief_preflight.get("assets_created"),
+                "scratch_subtitles_valid":animatic_preflight.get("scratch_subtitles_valid"),
+                "scratch_subtitle_events":animatic_preflight.get("scratch_subtitle_events"),
+                "animatic_exists":animatic_preflight.get("animatic_exists"),
+                "truth":animatic_preflight.get("truth"),
+            },
+            "packaging_tournament": {
+                "preflight_ok":packaging_preflight.get("ok"),
+                "title_candidates":packaging_preflight.get("title_candidates"),
+                "thumbnail_candidates":packaging_preflight.get("thumbnail_candidates"),
+                "evidence_cap":packaging_preflight.get("evidence_cap"),
+                "recommended_pair":packaging_preflight.get("recommended_pair"),
+                "rendered_thumbnail_exists":packaging_preflight.get("rendered_thumbnail_exists"),
+                "audience_sample_exists":packaging_preflight.get("audience_sample_exists"),
+                "owner_approved":packaging_preflight.get("owner_approved"),
             },
             "reality_check_board": {
                 "status":reality_board.get("status"),
@@ -229,6 +287,10 @@ def main() -> int:
                 "legacy_agent_remaining_active_execution_junk_items":security_center.get("legacy_agent_material",{}).get("remaining_active_execution_junk_items"),
                 "drive_cleanup_mode":security_center.get("services",{}).get("google_drive",{}).get("cleanup_mode"),
                 "drive_permanent_duplicate_deletions":security_center.get("services",{}).get("google_drive",{}).get("permanent_duplicate_deletions"),
+                "drive_deep_scan_duplicate_deletions":security_center.get("services",{}).get("google_drive",{}).get("permanent_duplicate_deletions_this_round"),
+                "drive_deep_scan_reclaimed_bytes":security_center.get("services",{}).get("google_drive",{}).get("confirmed_reclaimed_bytes_this_round"),
+                "dropbox_used_bytes":security_center.get("services",{}).get("dropbox",{}).get("used_bytes"),
+                "dropbox_active_recursive_items":security_center.get("services",{}).get("dropbox",{}).get("active_recursive_items"),
                 "drive_permanent_deletion_owner_authorized":security_center.get("services",{}).get("google_drive",{}).get("permanent_deletion_owner_authorized"),
                 "drive_unique_or_ambiguous_items_permanently_deleted":security_center.get("services",{}).get("google_drive",{}).get("unique_or_ambiguous_items_permanently_deleted"),
                 "drive_new_multipart_toonbaazi_backup_parts_protected":security_center.get("services",{}).get("google_drive",{}).get("new_multipart_toonbaazi_backup_parts_protected"),
@@ -257,7 +319,7 @@ def main() -> int:
         f"🛡️ System integrity: {integrity_score}/100",
         f"🎯 Mission completion: {mission_score}/100",
         f"🎭 CH1 owner control verified: {'YES' if ch1_ready else 'NO'}",
-        f"🎬 CH2 release ready: {'YES' if toonbaazi_ready else 'NO'}",
+        f"🎬 Toonbaazi release ready: {'YES' if toonbaazi_ready else 'NO'}",
         f"⚙️ Backend sudhar: audits active; legacy paths {len(report['backend']['legacy_paths_present'])}; unknown packages {len(report['backend']['unknown_packages'])}",
     ]
     if blockers:

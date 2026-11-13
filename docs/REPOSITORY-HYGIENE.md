@@ -12,7 +12,7 @@ The machine-readable enforcement contract is `config/retention-policy.json`. It 
   - `Owner-Secure-Vault-v2.zip`
   - approved Unfortunately Human branding pack
 - Toonbaazi source/canon/development assets until a complete rights-cleared render and replacement are independently verified.
-- Unfortunately Human approved branding plus read-only Verifier V9 only; old render banks, publishers, queues and recovery agents are retired.
+- Unfortunately Human approved branding plus active portable read-only Verifier V10; superseded V9 remains rollback evidence, while old render banks, publishers, queues and recovery agents are retired.
 - Money, trading, finance, personal data, vault snapshots, keys and passphrases are outside automated repository cleanup scope.
 
 ## Remove from active tree

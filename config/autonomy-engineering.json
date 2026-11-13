@@ -21,6 +21,18 @@
       "reason": "safe repository checks continue while chat is idle",
       "schedule": "17 */6 * * *",
       "truth": "scheduled best-effort audit, not guaranteed 24/7 compute and not laptop control"
+    },
+    "bounded_sequential_verification_queue": {
+      "reason": "ordered repository checks need one bounded fail-closed line without creative or external mutation",
+      "proof": "config/safe-improvement-queue.json plus reports/safe-improvement-queue.json; exact-run score only"
+    },
+    "per_run_compute_budget": {
+      "reason": "a scheduled verification run must have a hard wall-clock and per-task ceiling",
+      "proof": "maximum 240 seconds per run and 35 seconds per task; enforced by safe_improvement_runner.py"
+    },
+    "single_run_failure_quarantine": {
+      "reason": "one failed check must stay failed without retries while independent checks continue",
+      "proof": "zero retries, failed-task same-run quarantine and nonzero queue exit when any task fails"
     }
   },
   "deferred_until_measured_need": {
@@ -28,7 +40,7 @@
     "three_failure_quarantine": "Useful for a persistent runner, but GitHub-hosted jobs are ephemeral; do not claim cross-run quarantine without durable trusted state.",
     "deadman_alert": "A job cannot reliably alert that it did not run; requires an independent external monitor.",
     "daily_compute_budget": "Current six-hour schedule and ten-minute timeout already bound runs; add cost routing only when real paid workloads exist.",
-    "level_9_self_healing": "Not justified while external CH1/CH2 evidence gates, not orchestration scale, are the actual blockers."
+    "level_9_self_healing": "Not justified while external CH1/Toonbaazi evidence gates, not orchestration scale, are the actual blockers."
   },
   "rejected_claims": {
     "github_actions_guarantees_24_7": false,
@@ -36,5 +48,19 @@
     "auto_commit_or_auto_merge_is_safe_by_default": false,
     "git_push_is_complete_offsite_backup_or_restore_proof": false,
     "cache_hit_is_production_correctness": false
+  },
+  "measurement_review": {
+    "reviewed_at": "2026-11-13",
+    "result": "KEEP_FIVE_CONTROLS_DEFERRED",
+    "reason": "No measured expensive repeated job, durable trusted cross-run store, independent external monitor, paid workload, or orchestration-scale blocker exists.",
+    "next_review_trigger": "Re-evaluate only when profiling, paid workload receipts, durable infrastructure, or an independently observed missed-run incident supplies new evidence.",
+    "does_not_authorize": [
+      "self-modification",
+      "auto-commit",
+      "auto-merge",
+      "cloud or laptop mutation",
+      "external publish",
+      "owner approval"
+    ]
   }
 }

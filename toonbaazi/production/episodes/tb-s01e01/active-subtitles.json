@@ -1,0 +1,588 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "scratch_subtitles_not_human_reviewed",
+  "language": "Hinglish-Latin",
+  "source_timing": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
+  "source_timing_sha256": "f89545c9b401d85a325a702f446e2345ef42d026599a2af7e35d1ced9a7ba787",
+  "output_srt": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
+  "output_srt_sha256": "540de2ee3e29954de43e175913045dce6dc60a2bdb584e0d4d63b9923b6820fe",
+  "cue_count": 47,
+  "event_count": 49,
+  "maximum_characters_per_line": 42,
+  "maximum_lines_per_event": 2,
+  "minimum_event_duration_seconds": 1.5,
+  "maximum_estimated_characters_per_second": 21.333,
+  "events": [
+    {
+      "cue_id": "S01-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 0.88,
+      "end": 7.254,
+      "lines": [
+        "Rocky: Bhai, pehle ladki tujhe choose kar",
+        "rahi thi. Ab tu poori café choose karega?"
+      ]
+    },
+    {
+      "cue_id": "S01-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 11.8,
+      "end": 15.913,
+      "lines": [
+        "Golu: Maine pyaar maanga tha. Democracy",
+        "kisne on kar di?"
+      ]
+    },
+    {
+      "cue_id": "S01-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 21.88,
+      "end": 24.141,
+      "lines": [
+        "Khattri: Kisi ka naam mat dabana."
+      ]
+    },
+    {
+      "cue_id": "S02-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 32.96,
+      "end": 35.849,
+      "lines": [
+        "Golu: Bhai… usne teen baar signal diya."
+      ]
+    },
+    {
+      "cue_id": "S02-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 44.96,
+      "end": 47.849,
+      "lines": [
+        "Rocky: Kaun? Left wali ya right wali?"
+      ]
+    },
+    {
+      "cue_id": "S02-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 48.129,
+      "end": 49.629,
+      "lines": [
+        "Golu: Upar wali."
+      ]
+    },
+    {
+      "cue_id": "S02-004",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 56.96,
+      "end": 58.46,
+      "lines": [
+        "Rocky: Ceiling fan?"
+      ]
+    },
+    {
+      "cue_id": "S02-005",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 58.74,
+      "end": 62.445,
+      "lines": [
+        "Khattri: Fan band hai. Iska bharam full",
+        "speed pe."
+      ]
+    },
+    {
+      "cue_id": "S03-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 68.96,
+      "end": 70.46,
+      "lines": [
+        "Rocky: Physique."
+      ]
+    },
+    {
+      "cue_id": "S03-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 70.74,
+      "end": 72.24,
+      "lines": [
+        "Golu: Meri?"
+      ]
+    },
+    {
+      "cue_id": "S03-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 80.96,
+      "end": 82.46,
+      "lines": [
+        "Rocky: General suggestion tha."
+      ]
+    },
+    {
+      "cue_id": "S03-004",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 92.96,
+      "end": 95.221,
+      "lines": [
+        "Khattri: Café ka login alag hai."
+      ]
+    },
+    {
+      "cue_id": "S03-005",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 95.501,
+      "end": 97.982,
+      "lines": [
+        "Golu: Admirer independent hai. Green flag."
+      ]
+    },
+    {
+      "cue_id": "S04-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 104.96,
+      "end": 106.813,
+      "lines": [
+        "Rocky: System talent pehchanta hai."
+      ]
+    },
+    {
+      "cue_id": "S04-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 116.96,
+      "end": 121.89,
+      "lines": [
+        "Khattri: System tumhe kaam de raha hai.",
+        "Talent ka case pending hai."
+      ]
+    },
+    {
+      "cue_id": "S05-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "PROFESSOR",
+      "start": 140.96,
+      "end": 142.46,
+      "lines": [
+        "Professor: Network unstable hai."
+      ]
+    },
+    {
+      "cue_id": "S05-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 152.96,
+      "end": 156.665,
+      "lines": [
+        "Khattri: Network stable hai. Log unstable",
+        "ho rahe hain."
+      ]
+    },
+    {
+      "cue_id": "S06-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 177.0,
+      "end": 180.485,
+      "lines": [
+        "Rocky: Pastel hoodie ke andar kya chal",
+        "raha hai?"
+      ]
+    },
+    {
+      "cue_id": "S06-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 190.0,
+      "end": 195.338,
+      "lines": [
+        "Golu: Prank hai toh bol de. Hurt main",
+        "crowd ke baad ho jaunga."
+      ]
+    },
+    {
+      "cue_id": "S06-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 204.0,
+      "end": 209.118,
+      "lines": [
+        "Khattri: Kal tum dono ki chhe chai ka bill",
+        "dispute kar raha tha."
+      ]
+    },
+    {
+      "cue_id": "S06-004",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 209.398,
+      "end": 212.067,
+      "lines": [
+        "Rocky: Privacy issue mein accounts mat la."
+      ]
+    },
+    {
+      "cue_id": "S07-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 216.96,
+      "end": 218.813,
+      "lines": [
+        "Golu: Main special nahi tha."
+      ]
+    },
+    {
+      "cue_id": "S07-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 228.96,
+      "end": 232.257,
+      "lines": [
+        "Khattri: Message special nahi tha. Tera",
+        "answer tha."
+      ]
+    },
+    {
+      "cue_id": "S07-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 240.96,
+      "end": 244.445,
+      "lines": [
+        "Golu: Difference abhi motivational poster",
+        "jaisa lag raha hai."
+      ]
+    },
+    {
+      "cue_id": "S08-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 253.0,
+      "end": 257.113,
+      "lines": [
+        "Rocky: Ye bakchodi band kar. Villain",
+        "chahiye toh mujhe banao."
+      ]
+    },
+    {
+      "cue_id": "S08-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 266.0,
+      "end": 267.853,
+      "lines": [
+        "Khattri: Ye audition nahi hai."
+      ]
+    },
+    {
+      "cue_id": "S08-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 280.0,
+      "end": 283.297,
+      "lines": [
+        "Khattri: Daba de. Crowd ko ending mil",
+        "jayegi."
+      ]
+    },
+    {
+      "cue_id": "S09-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 293.0,
+      "end": 294.5,
+      "lines": [
+        "Rocky: Tujhe pata tha?"
+      ]
+    },
+    {
+      "cue_id": "S09-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 305.96,
+      "end": 311.298,
+      "lines": [
+        "Golu: Doubt tha. Par pehli baar room meri",
+        "wajah se ruk raha tha."
+      ]
+    },
+    {
+      "cue_id": "S09-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 318.0,
+      "end": 319.5,
+      "lines": [
+        "Khattri: Attention maang leta—"
+      ]
+    },
+    {
+      "cue_id": "S09-004",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 319.78,
+      "end": 323.485,
+      "lines": [
+        "Golu: Maangta toh tu diagnose karta. Ye",
+        "joke banata."
+      ]
+    },
+    {
+      "cue_id": "S10-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 331.0,
+      "end": 333.889,
+      "lines": [
+        "Khattri: Isko password nahi chahiye.",
+        "Performance chahiye."
+      ]
+    },
+    {
+      "cue_id": "S10-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 343.96,
+      "end": 348.482,
+      "lines": [
+        "Khattri: Phone todne ki zarurat nahi. Iski",
+        "bakwaas script todni hai."
+      ]
+    },
+    {
+      "cue_id": "S11-001",
+      "part": 1,
+      "parts": 2,
+      "speaker": "GOLU",
+      "start": 369.0,
+      "end": 375.002,
+      "lines": [
+        "Golu: Haan, mujhe laga koi mujhe choose",
+        "kar raha hai. Phir pata chala sabko same"
+      ]
+    },
+    {
+      "cue_id": "S11-001",
+      "part": 2,
+      "parts": 2,
+      "speaker": "GOLU",
+      "start": 375.002,
+      "end": 378.451,
+      "lines": [
+        "line mili. Phir bhi main chalta raha."
+      ]
+    },
+    {
+      "cue_id": "S11-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 378.731,
+      "end": 382.845,
+      "lines": [
+        "Golu: Sach bhi tere liye content hai?",
+        "Bhaad mein ja."
+      ]
+    },
+    {
+      "cue_id": "S11-003",
+      "part": 1,
+      "parts": 2,
+      "speaker": "GOLU",
+      "start": 386.0,
+      "end": 391.48,
+      "lines": [
+        "Golu: Tum log mujhe dekhne nahi aaye.",
+        "Check karne aaye ki kisi aur ka secret"
+      ]
+    },
+    {
+      "cue_id": "S11-003",
+      "part": 2,
+      "parts": 2,
+      "speaker": "GOLU",
+      "start": 391.48,
+      "end": 395.42,
+      "lines": [
+        "tumhare secret se zyada embarrassing hai",
+        "ya nahi."
+      ]
+    },
+    {
+      "cue_id": "S11-004",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 395.7,
+      "end": 399.405,
+      "lines": [
+        "Rocky: Meri bike nahi hai. Photo cousin ki",
+        "hai."
+      ]
+    },
+    {
+      "cue_id": "S11-005",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 402.0,
+      "end": 407.966,
+      "lines": [
+        "Khattri: Kal Staff se bola—Golu ko aur",
+        "footage mat dena. Isse poocha nahi."
+      ]
+    },
+    {
+      "cue_id": "S11-006",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 408.246,
+      "end": 410.099,
+      "lines": [
+        "Golu: Protection tha ya control?"
+      ]
+    },
+    {
+      "cue_id": "S11-007",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 410.379,
+      "end": 412.043,
+      "lines": [
+        "Khattri: Control. Protection bolke."
+      ]
+    },
+    {
+      "cue_id": "S11-008",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 412.323,
+      "end": 416.029,
+      "lines": [
+        "Rocky: Aur bill teen baar isne diya.",
+        "Accounts confirmed."
+      ]
+    },
+    {
+      "cue_id": "S12-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 419.0,
+      "end": 422.893,
+      "lines": [
+        "Rocky: Ek second ke liye system recover",
+        "kar raha tha."
+      ]
+    },
+    {
+      "cue_id": "S13-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 458.88,
+      "end": 460.38,
+      "lines": [
+        "Golu: Bill."
+      ]
+    },
+    {
+      "cue_id": "S13-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 469.96,
+      "end": 471.46,
+      "lines": [
+        "Khattri: Correct answer."
+      ]
+    },
+    {
+      "cue_id": "S14-001",
+      "part": 1,
+      "parts": 1,
+      "speaker": "GOLU",
+      "start": 492.48,
+      "end": 493.98,
+      "lines": [
+        "Golu: Progress?"
+      ]
+    },
+    {
+      "cue_id": "S14-002",
+      "part": 1,
+      "parts": 1,
+      "speaker": "KHATTRI",
+      "start": 498.48,
+      "end": 499.98,
+      "lines": [
+        "Khattri: Loading."
+      ]
+    },
+    {
+      "cue_id": "S14-003",
+      "part": 1,
+      "parts": 1,
+      "speaker": "ROCKY",
+      "start": 504.48,
+      "end": 505.98,
+      "lines": [
+        "Rocky: Kal exam hai."
+      ]
+    }
+  ],
+  "boundaries": {
+    "claims_human_review": false,
+    "claims_final_audio_alignment": false,
+    "claims_accessibility_complete": false,
+    "claims_release_ready": false
+  },
+  "truth": "Generated from active scratch timing, not final audio."
+}

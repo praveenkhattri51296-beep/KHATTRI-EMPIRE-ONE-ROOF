@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "operation": "safe_reproducible_cache_cleanup",
+  "completed_at_utc": "2026-11-13T03:00:00Z",
+  "removed_cache_directories": 4,
+  "removed_files": 107,
+  "reclaimed_bytes": 1106454,
+  "allowed_targets": [
+    "__pycache__ directories",
+    "*.pyc bytecode outside .git"
+  ],
+  "protected_untouched": [
+    "state/control-plane.db",
+    "Git tracked files",
+    ".git",
+    "backups",
+    "reports",
+    "personal-vault",
+    "CH1 branding",
+    "Toonbaazi originals"
+  ],
+  "permanent_user_data_deleted": false,
+  "truth": "Only reproducible Python bytecode caches were removed. Tests may recreate them; source, operational state and evidence were not deleted."
+}

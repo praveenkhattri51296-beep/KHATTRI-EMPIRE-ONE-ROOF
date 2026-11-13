@@ -8,6 +8,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts.rights_clearance_gate import evaluate as evaluate_rights
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from rights_clearance_gate import evaluate as evaluate_rights
+try:
+    from scripts.originality_review_gate import evaluate as evaluate_originality
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from originality_review_gate import evaluate as evaluate_originality
+try:
+    from scripts.platform_policy_review_gate import evaluate as evaluate_platform_policy
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from platform_policy_review_gate import evaluate as evaluate_platform_policy
+try:
+    from scripts.table_read_review_gate import evaluate as evaluate_table_read
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from table_read_review_gate import evaluate as evaluate_table_read
+try:
+    from scripts.animatic_qc_review_gate import evaluate as evaluate_animatic_qc
+except ModuleNotFoundError:  # direct `python scripts/production_gate.py`
+    from animatic_qc_review_gate import evaluate as evaluate_animatic_qc
+
 ROOT=Path(__file__).resolve().parents[1]
 REPORT=ROOT/"reports/production-gate.json"
 
@@ -37,6 +58,31 @@ def evaluate(root: Path=ROOT) -> tuple[dict[str,Any],list[str]]:
         if missing:failures.append(f"{filename}: required evidence not true: {','.join(missing)}")
         if forbidden:failures.append(f"{filename}: forbidden private fields present")
         passed=not missing and not forbidden and raw.get("schema") == 1 and raw.get("episode") == contract.get("episode")
+        if filename=="originality-review.json":
+            originality_report,originality_failures=evaluate_originality(root)
+            if originality_failures or originality_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in originality_failures or ["independent exact-expression review is not verified"])
+                passed=False
+        if filename=="animatic-qc.json":
+            animatic_report,animatic_failures=evaluate_animatic_qc(root)
+            if animatic_failures or animatic_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in animatic_failures or ["rendered human-observed animatic QC is not verified"])
+                passed=False
+        if filename=="table-read.json":
+            table_report,table_failures=evaluate_table_read(root)
+            if table_failures or table_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in table_failures or ["consented recorded human-listened table read is not verified"])
+                passed=False
+        if filename=="platform-policy-review.json":
+            policy_report,policy_failures=evaluate_platform_policy(root)
+            if policy_failures or policy_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in policy_failures or ["current official platform-policy review is not verified"])
+                passed=False
+        if filename=="rights-clearance.json":
+            rights_report,rights_failures=evaluate_rights(root)
+            if rights_failures or rights_report.get("state")!="VERIFIED":
+                failures.extend(f"{filename}: {reason}" for reason in rights_failures or ["exact-asset rights evidence is not verified"])
+                passed=False
         rows[filename]={"state":"VERIFIED" if passed else "BLOCKED","present":True,"passed":passed}
     release_ready=bool(rows) and all(row["passed"] for row in rows.values()) and not failures
     report={

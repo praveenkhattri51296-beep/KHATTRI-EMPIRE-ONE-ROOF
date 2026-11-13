@@ -1,0 +1,843 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "active_blueprint_not_rendered",
+  "fps": 30,
+  "runtime_seconds": 510,
+  "source_board": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+  "source_board_sha256": "5feafaced1650376c728f300f3c76a873d6c649430e2a5dcdf2325eebc71e3ea",
+  "source_cues": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
+  "source_cues_sha256": "a6197fef86a9966fa1db257cb785800b8b4c28eb80ed513ad679feebd63bf6aa",
+  "shot_count": 42,
+  "shots": [
+    {
+      "id": "S01-A",
+      "scene": "S01",
+      "start": 0,
+      "end": 11,
+      "frames": 330,
+      "intent": "thirty-phone reveal",
+      "description": "Every Phone Says Golu: thirty-phone reveal; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S01-001"
+      ],
+      "assets": [
+        "BG_CAFE_MONSOON_BLACKOUT",
+        "CHAR_TRIO_NIGHT",
+        "PROP_PHONE_SYSTEM",
+        "PROP_PUBLIC_BOARD_V2",
+        "FX_LIGHTNING_BROKEN_BARS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S01-B",
+      "scene": "S01",
+      "start": 11,
+      "end": 21,
+      "frames": 300,
+      "intent": "trio threat reaction",
+      "description": "Every Phone Says Golu: trio threat reaction; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S01-002"
+      ],
+      "assets": [
+        "BG_CAFE_MONSOON_BLACKOUT",
+        "CHAR_TRIO_NIGHT",
+        "PROP_PHONE_SYSTEM",
+        "PROP_PUBLIC_BOARD_V2",
+        "FX_LIGHTNING_BROKEN_BARS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S01-C",
+      "scene": "S01",
+      "start": 21,
+      "end": 32,
+      "frames": 330,
+      "intent": "Khattri deadline/title",
+      "description": "Every Phone Says Golu: Khattri deadline/title; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S01-003"
+      ],
+      "assets": [
+        "BG_CAFE_MONSOON_BLACKOUT",
+        "CHAR_TRIO_NIGHT",
+        "PROP_PHONE_SYSTEM",
+        "PROP_PUBLIC_BOARD_V2",
+        "FX_LIGHTNING_BROKEN_BARS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S02-A",
+      "scene": "S02",
+      "start": 32,
+      "end": 44,
+      "frames": 360,
+      "intent": "warm cafe reset",
+      "description": "Before The Rain: warm cafe reset; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S02-001"
+      ],
+      "assets": [
+        "BG_CAFE_WARM_WIDE",
+        "CHAR_TRIO_CAFE_V2",
+        "PROP_GOLU_PHONE_V2",
+        "PROP_TABLE7_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S02-B",
+      "scene": "S02",
+      "start": 44,
+      "end": 56,
+      "frames": 360,
+      "intent": "trio signal banter",
+      "description": "Before The Rain: trio signal banter; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S02-002",
+        "S02-003"
+      ],
+      "assets": [
+        "BG_CAFE_WARM_WIDE",
+        "CHAR_TRIO_CAFE_V2",
+        "PROP_GOLU_PHONE_V2",
+        "PROP_TABLE7_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S02-C",
+      "scene": "S02",
+      "start": 56,
+      "end": 68,
+      "frames": 360,
+      "intent": "Table 7 network and planted-chit reveal",
+      "description": "Before The Rain: Table 7 network and planted-chit reveal; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S02-004",
+        "S02-005"
+      ],
+      "assets": [
+        "BG_CAFE_WARM_WIDE",
+        "CHAR_TRIO_CAFE_V2",
+        "PROP_GOLU_PHONE_V2",
+        "PROP_TABLE7_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S03-A",
+      "scene": "S03",
+      "start": 68,
+      "end": 80,
+      "frames": 360,
+      "intent": "question insert",
+      "description": "The First True Answer: question insert; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S03-001",
+        "S03-002"
+      ],
+      "assets": [
+        "BG_TABLE7_V2",
+        "CHAR_GOLU_CLOSE_V2",
+        "CHAR_ROCKY_CAFE_V2",
+        "CHAR_KHATTRI_CAFE_V2",
+        "PROP_PHONE_QUESTION_UI",
+        "PROP_EMPTY_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S03-B",
+      "scene": "S03",
+      "start": 80,
+      "end": 92,
+      "frames": 360,
+      "intent": "Rocky/Golu answer",
+      "description": "The First True Answer: Rocky/Golu answer; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S03-003"
+      ],
+      "assets": [
+        "BG_TABLE7_V2",
+        "CHAR_GOLU_CLOSE_V2",
+        "CHAR_ROCKY_CAFE_V2",
+        "CHAR_KHATTRI_CAFE_V2",
+        "PROP_PHONE_QUESTION_UI",
+        "PROP_EMPTY_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S03-C",
+      "scene": "S03",
+      "start": 92,
+      "end": 104,
+      "frames": 360,
+      "intent": "empty-raincoat and planted-chit reveal",
+      "description": "The First True Answer: empty-raincoat and planted-chit reveal; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S03-004",
+        "S03-005"
+      ],
+      "assets": [
+        "BG_TABLE7_V2",
+        "CHAR_GOLU_CLOSE_V2",
+        "CHAR_ROCKY_CAFE_V2",
+        "CHAR_KHATTRI_CAFE_V2",
+        "PROP_PHONE_QUESTION_UI",
+        "PROP_EMPTY_RAINCOAT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S04-A",
+      "scene": "S04",
+      "start": 104,
+      "end": 116,
+      "frames": 360,
+      "intent": "three prompts",
+      "description": "Three Roles: three prompts; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S04-001"
+      ],
+      "assets": [
+        "BG_CAFE_PERFORMANCE",
+        "CHAR_TRIO_PERFORMANCE",
+        "PROP_COUNTER_UI",
+        "PROP_CHAI_SAUCER",
+        "FX_REACTION_COUNTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S04-B",
+      "scene": "S04",
+      "start": 116,
+      "end": 128,
+      "frames": 360,
+      "intent": "performance chaos",
+      "description": "Three Roles: performance chaos; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S04-002"
+      ],
+      "assets": [
+        "BG_CAFE_PERFORMANCE",
+        "CHAR_TRIO_PERFORMANCE",
+        "PROP_COUNTER_UI",
+        "PROP_CHAI_SAUCER",
+        "FX_REACTION_COUNTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S04-C",
+      "scene": "S04",
+      "start": 128,
+      "end": 140,
+      "frames": 360,
+      "intent": "saucer counter experiment",
+      "description": "Three Roles: saucer counter experiment; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_PERFORMANCE",
+        "CHAR_TRIO_PERFORMANCE",
+        "PROP_COUNTER_UI",
+        "PROP_CHAI_SAUCER",
+        "FX_REACTION_COUNTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S05-A",
+      "scene": "S05",
+      "start": 140,
+      "end": 152,
+      "frames": 360,
+      "intent": "shutter/rain escalation",
+      "description": "The Monsoon Closes The Door: shutter/rain escalation; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S05-001"
+      ],
+      "assets": [
+        "BG_CAFE_SHUTTER_RAIN",
+        "CHAR_CROWD_CAFE",
+        "PROP_CHALLENGE_UI",
+        "FX_MONSOON_WINDOWS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S05-B",
+      "scene": "S05",
+      "start": 152,
+      "end": 164,
+      "frames": 360,
+      "intent": "challenge montage",
+      "description": "The Monsoon Closes The Door: challenge montage; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S05-002"
+      ],
+      "assets": [
+        "BG_CAFE_SHUTTER_RAIN",
+        "CHAR_CROWD_CAFE",
+        "PROP_CHALLENGE_UI",
+        "FX_MONSOON_WINDOWS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S05-C",
+      "scene": "S05",
+      "start": 164,
+      "end": 176,
+      "frames": 360,
+      "intent": "Khattri submission-and-reaction discovery",
+      "description": "The Monsoon Closes The Door: Khattri submission-and-reaction discovery; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_SHUTTER_RAIN",
+        "CHAR_CROWD_CAFE",
+        "PROP_CHALLENGE_UI",
+        "FX_MONSOON_WINDOWS"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S06-A",
+      "scene": "S06",
+      "start": 176,
+      "end": 189,
+      "frames": 390,
+      "intent": "false evidence reveal",
+      "description": "Khattri Becomes The Villain: false evidence reveal; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S06-001"
+      ],
+      "assets": [
+        "BG_CAFE_VOTE",
+        "CHAR_TRIO_CONFLICT",
+        "PROP_VOTE_UI",
+        "PROP_BILL_PHOTO_EVIDENCE"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S06-B",
+      "scene": "S06",
+      "start": 189,
+      "end": 203,
+      "frames": 420,
+      "intent": "trio trust fracture",
+      "description": "Khattri Becomes The Villain: trio trust fracture; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S06-002"
+      ],
+      "assets": [
+        "BG_CAFE_VOTE",
+        "CHAR_TRIO_CONFLICT",
+        "PROP_VOTE_UI",
+        "PROP_BILL_PHOTO_EVIDENCE"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S06-C",
+      "scene": "S06",
+      "start": 203,
+      "end": 216,
+      "frames": 390,
+      "intent": "82-percent vote",
+      "description": "Khattri Becomes The Villain: 82-percent vote; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S06-003",
+        "S06-004"
+      ],
+      "assets": [
+        "BG_CAFE_VOTE",
+        "CHAR_TRIO_CONFLICT",
+        "PROP_VOTE_UI",
+        "PROP_BILL_PHOTO_EVIDENCE"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S07-A",
+      "scene": "S07",
+      "start": 216,
+      "end": 228,
+      "frames": 360,
+      "intent": "table-message comparison",
+      "description": "Midpoint: Everyone Got The Same Love Story: table-message comparison; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S07-001"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE_MONTAGE",
+        "CHAR_GOLU_HURT_V2",
+        "PROP_MULTI_PHONE_MESSAGES",
+        "FX_EMERGENCY_BOARD"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S07-B",
+      "scene": "S07",
+      "start": 228,
+      "end": 240,
+      "frames": 360,
+      "intent": "Golu realization",
+      "description": "Midpoint: Everyone Got The Same Love Story: Golu realization; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S07-002"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE_MONTAGE",
+        "CHAR_GOLU_HURT_V2",
+        "PROP_MULTI_PHONE_MESSAGES",
+        "FX_EMERGENCY_BOARD"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S07-C",
+      "scene": "S07",
+      "start": 240,
+      "end": 252,
+      "frames": 360,
+      "intent": "exposure-choice blackout",
+      "description": "Midpoint: Everyone Got The Same Love Story: exposure-choice blackout; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S07-003"
+      ],
+      "assets": [
+        "BG_CAFE_TABLE_MONTAGE",
+        "CHAR_GOLU_HURT_V2",
+        "PROP_MULTI_PHONE_MESSAGES",
+        "FX_EMERGENCY_BOARD"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S08-A",
+      "scene": "S08",
+      "start": 252,
+      "end": 265,
+      "frames": 390,
+      "intent": "portrait vote",
+      "description": "The Crowd Needs A Villain: portrait vote; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S08-001"
+      ],
+      "assets": [
+        "BG_CAFE_PORTRAIT_BOARD",
+        "CHAR_ROCKY_PROTECT",
+        "CHAR_KHATTRI_COMPOSED",
+        "CHAR_GOLU_CHOICE",
+        "PROP_PRIVATE_DEAL_UI"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S08-B",
+      "scene": "S08",
+      "start": 265,
+      "end": 279,
+      "frames": 420,
+      "intent": "Rocky shield",
+      "description": "The Crowd Needs A Villain: Rocky shield; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S08-002"
+      ],
+      "assets": [
+        "BG_CAFE_PORTRAIT_BOARD",
+        "CHAR_ROCKY_PROTECT",
+        "CHAR_KHATTRI_COMPOSED",
+        "CHAR_GOLU_CHOICE",
+        "PROP_PRIVATE_DEAL_UI"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S08-C",
+      "scene": "S08",
+      "start": 279,
+      "end": 292,
+      "frames": 390,
+      "intent": "Golu locks phone",
+      "description": "The Crowd Needs A Villain: Golu locks phone; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S08-003"
+      ],
+      "assets": [
+        "BG_CAFE_PORTRAIT_BOARD",
+        "CHAR_ROCKY_PROTECT",
+        "CHAR_KHATTRI_COMPOSED",
+        "CHAR_GOLU_CHOICE",
+        "PROP_PRIVATE_DEAL_UI"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S09-A",
+      "scene": "S09",
+      "start": 292,
+      "end": 305,
+      "frames": 390,
+      "intent": "question-four evidence",
+      "description": "Golu’S Second Truth: question-four evidence; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S09-001"
+      ],
+      "assets": [
+        "BG_CAFE_QUIET_RAIN",
+        "CHAR_GOLU_CONFESSION",
+        "CHAR_ROCKY_SOFTEN",
+        "CHAR_KHATTRI_HURT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S09-B",
+      "scene": "S09",
+      "start": 305,
+      "end": 317,
+      "frames": 360,
+      "intent": "Golu confession",
+      "description": "Golu’S Second Truth: Golu confession; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S09-002"
+      ],
+      "assets": [
+        "BG_CAFE_QUIET_RAIN",
+        "CHAR_GOLU_CONFESSION",
+        "CHAR_ROCKY_SOFTEN",
+        "CHAR_KHATTRI_HURT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S09-C",
+      "scene": "S09",
+      "start": 317,
+      "end": 330,
+      "frames": 390,
+      "intent": "stopped-joke apology",
+      "description": "Golu’S Second Truth: stopped-joke apology; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S09-003",
+        "S09-004"
+      ],
+      "assets": [
+        "BG_CAFE_QUIET_RAIN",
+        "CHAR_GOLU_CONFESSION",
+        "CHAR_ROCKY_SOFTEN",
+        "CHAR_KHATTRI_HURT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S10-A",
+      "scene": "S10",
+      "start": 330,
+      "end": 343,
+      "frames": 390,
+      "intent": "reaction observation",
+      "description": "Khattri Finds The Human Pattern: reaction observation; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S10-001"
+      ],
+      "assets": [
+        "BG_CAFE_REACTION_MAP",
+        "CHAR_KHATTRI_DEDUCTION",
+        "PROP_REACTION_BOARD",
+        "PROP_PHONE_FACE_DOWN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S10-B",
+      "scene": "S10",
+      "start": 343,
+      "end": 355,
+      "frames": 360,
+      "intent": "human-pattern deduction",
+      "description": "Khattri Finds The Human Pattern: human-pattern deduction; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S10-002"
+      ],
+      "assets": [
+        "BG_CAFE_REACTION_MAP",
+        "CHAR_KHATTRI_DEDUCTION",
+        "PROP_REACTION_BOARD",
+        "PROP_PHONE_FACE_DOWN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S10-C",
+      "scene": "S10",
+      "start": 355,
+      "end": 368,
+      "frames": 390,
+      "intent": "phones-face-down start",
+      "description": "Khattri Finds The Human Pattern: phones-face-down start; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_REACTION_MAP",
+        "CHAR_KHATTRI_DEDUCTION",
+        "PROP_REACTION_BOARD",
+        "PROP_PHONE_FACE_DOWN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S11-A",
+      "scene": "S11",
+      "start": 368,
+      "end": 385,
+      "frames": 510,
+      "intent": "Golu addresses room",
+      "description": "Break The Script: Golu addresses room; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S11-001",
+        "S11-002"
+      ],
+      "assets": [
+        "BG_CAFE_PUBLIC_CLIMAX",
+        "CHAR_GOLU_TABLE7",
+        "CHAR_ROCKY_CONFESSION",
+        "CHAR_KHATTRI_CONFESSION",
+        "PROP_TRIPLE_RECEIPT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S11-B",
+      "scene": "S11",
+      "start": 385,
+      "end": 401,
+      "frames": 480,
+      "intent": "Rocky truth",
+      "description": "Break The Script: Rocky truth; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S11-003",
+        "S11-004"
+      ],
+      "assets": [
+        "BG_CAFE_PUBLIC_CLIMAX",
+        "CHAR_GOLU_TABLE7",
+        "CHAR_ROCKY_CONFESSION",
+        "CHAR_KHATTRI_CONFESSION",
+        "PROP_TRIPLE_RECEIPT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S11-C",
+      "scene": "S11",
+      "start": 401,
+      "end": 418,
+      "frames": 510,
+      "intent": "Khattri truth/trio unity",
+      "description": "Break The Script: Khattri truth/trio unity; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S11-005",
+        "S11-006",
+        "S11-007",
+        "S11-008"
+      ],
+      "assets": [
+        "BG_CAFE_PUBLIC_CLIMAX",
+        "CHAR_GOLU_TABLE7",
+        "CHAR_ROCKY_CONFESSION",
+        "CHAR_KHATTRI_CONFESSION",
+        "PROP_TRIPLE_RECEIPT"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S12-A",
+      "scene": "S12",
+      "start": 418,
+      "end": 431,
+      "frames": 390,
+      "intent": "system lie barrage",
+      "description": "The System Panics: system lie barrage; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S12-001"
+      ],
+      "assets": [
+        "BG_CAFE_SYSTEM_PANIC",
+        "CHAR_CROWD_PHONES_DOWN",
+        "PROP_PANIC_BOARD_UI",
+        "FX_SCREEN_COLOR_DRAIN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S12-B",
+      "scene": "S12",
+      "start": 431,
+      "end": 445,
+      "frames": 420,
+      "intent": "crowd face-down wave",
+      "description": "The System Panics: crowd face-down wave; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_SYSTEM_PANIC",
+        "CHAR_CROWD_PHONES_DOWN",
+        "PROP_PANIC_BOARD_UI",
+        "FX_SCREEN_COLOR_DRAIN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S12-C",
+      "scene": "S12",
+      "start": 445,
+      "end": 458,
+      "frames": 390,
+      "intent": "board death/rain silence",
+      "description": "The System Panics: board death/rain silence; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_SYSTEM_PANIC",
+        "CHAR_CROWD_PHONES_DOWN",
+        "PROP_PANIC_BOARD_UI",
+        "FX_SCREEN_COLOR_DRAIN"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S13-A",
+      "scene": "S13",
+      "start": 458,
+      "end": 469,
+      "frames": 330,
+      "intent": "warm power return",
+      "description": "Power Returns: warm power return; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S13-001"
+      ],
+      "assets": [
+        "BG_CAFE_WARM_RESTORED",
+        "CHAR_TRIO_RELEASE",
+        "PROP_REAL_QUIZ_BOARD",
+        "PROP_TRIPLE_RECEIPT",
+        "PROP_SAMOSA_PLATTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S13-B",
+      "scene": "S13",
+      "start": 469,
+      "end": 481,
+      "frames": 360,
+      "intent": "quiz answer/bill callback",
+      "description": "Power Returns: quiz answer/bill callback; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S13-002"
+      ],
+      "assets": [
+        "BG_CAFE_WARM_RESTORED",
+        "CHAR_TRIO_RELEASE",
+        "PROP_REAL_QUIZ_BOARD",
+        "PROP_TRIPLE_RECEIPT",
+        "PROP_SAMOSA_PLATTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S13-C",
+      "scene": "S13",
+      "start": 481,
+      "end": 492,
+      "frames": 330,
+      "intent": "samosa split",
+      "description": "Power Returns: samosa split; preserve readable acting, geography and independent composition.",
+      "cues": [],
+      "assets": [
+        "BG_CAFE_WARM_RESTORED",
+        "CHAR_TRIO_RELEASE",
+        "PROP_REAL_QUIZ_BOARD",
+        "PROP_TRIPLE_RECEIPT",
+        "PROP_SAMOSA_PLATTER"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S14-A",
+      "scene": "S14",
+      "start": 492,
+      "end": 498,
+      "frames": 180,
+      "intent": "official network check",
+      "description": "The Broken Bars: official network check; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S14-001"
+      ],
+      "assets": [
+        "BG_TABLE7_AFTER_RAIN",
+        "CHAR_TRIO_FINAL_V2",
+        "PROP_OFFICIAL_NETWORK_NOTICE",
+        "PROP_BROKEN_BARS_STICKER",
+        "PROP_ROCKY_PHONE_V2"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S14-B",
+      "scene": "S14",
+      "start": 498,
+      "end": 504,
+      "frames": 180,
+      "intent": "broken-bars clue",
+      "description": "The Broken Bars: broken-bars clue; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S14-002"
+      ],
+      "assets": [
+        "BG_TABLE7_AFTER_RAIN",
+        "CHAR_TRIO_FINAL_V2",
+        "PROP_OFFICIAL_NETWORK_NOTICE",
+        "PROP_BROKEN_BARS_STICKER",
+        "PROP_ROCKY_PHONE_V2"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    },
+    {
+      "id": "S14-C",
+      "scene": "S14",
+      "start": 504,
+      "end": 510,
+      "frames": 180,
+      "intent": "planted Table 7 chit payoff",
+      "description": "The Broken Bars: planted Table 7 chit payoff; preserve readable acting, geography and independent composition.",
+      "cues": [
+        "S14-003"
+      ],
+      "assets": [
+        "BG_TABLE7_AFTER_RAIN",
+        "CHAR_TRIO_FINAL_V2",
+        "PROP_OFFICIAL_NETWORK_NOTICE",
+        "PROP_BROKEN_BARS_STICKER",
+        "PROP_ROCKY_PHONE_V2"
+      ],
+      "review_state": "blueprint_only_not_rendered"
+    }
+  ],
+  "boundaries": {
+    "claims_animatic_exists": false,
+    "claims_artwork_exists": false,
+    "claims_perceptual_qc": false,
+    "claims_owner_approval": false,
+    "authorizes_external_publish": false
+  },
+  "truth": "The 42-shot active production blueprint is deterministic production input, not a rendered animatic."
+}

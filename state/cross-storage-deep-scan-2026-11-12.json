@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "verified_at": "2026-11-12T19:27:04Z",
+  "scope": "Owner-authorized active, Trash/deleted, duplicate, legacy, backup and recovery scan for TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "owner_authorization": {
+    "received": true,
+    "scope": "permanently delete independently verified redundant copies or junk while retaining a canonical copy",
+    "not_authorized": [
+      "deletion of unique or ambiguous material",
+      "deletion of Toonbaazi production or multipart backup material",
+      "sharing or permission changes",
+      "credential use or exposure",
+      "finance or trading actions"
+    ]
+  },
+  "google_drive": {
+    "active_owned_inventory": {
+      "items": 231,
+      "pagination_complete": true
+    },
+    "trashed_owned_inventory_before_cleanup": {
+      "items": 357,
+      "pagination_complete": true
+    },
+    "trashed_owned_inventory_after_cleanup": {
+      "items": 345,
+      "derived_from_verified_successful_deletions": true
+    },
+    "permanent_duplicate_deletions": {
+      "count": 12,
+      "reclaimed_bytes": 89869,
+      "verification": "deleted copy and retained canonical copy had the same MD5 and byte size",
+      "items": [
+        {"deleted_id": "1xgddooN4gFyvEiHyd1-u9EBO4ZbzSLDG", "name": "build-your-own-x-master.zip", "size": 41859, "md5": "bd16b42fb8108e134a553562eab67c27", "retained_id": "1nCtzYdzTUN4e2q-8e5Vj7WeiEOKc6ueb"},
+        {"deleted_id": "1xtOs_z0sBGW6svlULlL-g24dCOLEoXMq", "name": "autopilot.py", "size": 19869, "md5": "778e8be3df85f80aaeed1b3fab6f2969", "retained_id": "1GAHE0t_T5lqVtxXuk5aVeGQsVBdJQJ4U"},
+        {"deleted_id": "11Oer9ezIS92RK7WSPmsNhg4FljWJpR31", "name": "bridge.js", "size": 16042, "md5": "c18ac844172e2647ed8d6813f358e573", "retained_id": "1bMiec0smIAFCnadOzgZuOkqhfvA2GKZZ"},
+        {"deleted_id": "1hjWFIyFw-WDmfvwUx3fdpjhocQfP9cEX", "name": "dpapi.ps1", "size": 753, "md5": "c6abf1a5de3c6ad41c10936f476a20cd", "retained_id": "1iNEGTWwueQRGUMt0BisA6zLs8RAlO2C7"},
+        {"deleted_id": "1tyEP8GKEBrYKM5V87m5VgTEGRgBVcdJa", "name": "dpapi.ps1", "size": 753, "md5": "c6abf1a5de3c6ad41c10936f476a20cd", "retained_id": "1iNEGTWwueQRGUMt0BisA6zLs8RAlO2C7"},
+        {"deleted_id": "1XQomefEBlMm5OS_nsz2WdpXiPORzZdCg", "name": "install.ps1", "size": 2594, "md5": "ab9e286ee238af4b9e4e862cf8b84f3b", "retained_id": "1cTU7t5dvh3XzjMrwpI8wp9C-sRSR8Gcl"},
+        {"deleted_id": "1pi6T9K8qkztXUduH7dAW6NAIsUZdD94y", "name": "Run-Once.cmd", "size": 262, "md5": "80ab2ee993dc681c2818b361475fe551", "retained_id": "1c19NPrJRd7FmMbDQsHqqrntDZE3LR7fk"},
+        {"deleted_id": "1CB17Didm3yxiQH_8kkac2fZg0AECpqFU", "name": "Run-Once.cmd", "size": 262, "md5": "80ab2ee993dc681c2818b361475fe551", "retained_id": "1c19NPrJRd7FmMbDQsHqqrntDZE3LR7fk"},
+        {"deleted_id": "1pIotog7AUA1cOtEHL1eNFw9niG-TxQgh", "name": "KEY-INVENTORY.md", "size": 5014, "md5": "1c4afa3915f250294c36e7e1edb19118", "retained_id": "1FJ8o2x_apOWzKsGM-QDE9-97tJS3Q5f2"},
+        {"deleted_id": "1HdQMBJ20tjCvPyjFsTnwo9m0ddZbyi30", "name": "public-key.pem", "size": 113, "md5": "eb111e5f836d80e220180a0b4061fa06", "retained_id": "16AbxdEP7ZGyEY1OMjxio0zYwuYBN2_Pm"},
+        {"deleted_id": "1tSGvPrQDRm-mRQm2x5MvUI1t-oBkFDvV", "name": "UNVERIFIED-DO-NOT-TRUST__vault.enc", "size": 376, "md5": "e823e93eb0353e6a574d25bd3f70c040", "retained_id": "15rKAllRseBTtoT03U3f7bw1iktq6Y9FL"},
+        {"deleted_id": "1DbsT6AJLBroTimILvIziUBKn8JDszZWD", "name": "reset_dashboard_password.py", "size": 1972, "md5": "73e11a2a92b74582ee24f70bd17cffa5", "retained_id": "1eYhOTjJygMGkg0pk4OMya3PywTWyNR6w"}
+      ]
+    },
+    "post_action_verification": {
+      "retained_canonical_items_found": 10,
+      "deleted_exact_copy_ids_found": 0,
+      "same_name_different_hash_revisions_retained": true,
+      "multipart_sets_retained": true
+    }
+  },
+  "dropbox": {
+    "allocated_bytes": 2147483648,
+    "used_bytes": 0,
+    "active_recursive_items": 0,
+    "active_inventory_complete": true,
+    "deleted_recursive_listing_complete": true,
+    "deleted_detail_count_available": false,
+    "deleted_detail_count_caveat": "The connector completed the deleted recursive listing with has_more false, but its response was truncated, so an exact deleted-entry count is not asserted.",
+    "deleted_toonbaazi_and_legacy_material_observed": true,
+    "mutation_performed": false,
+    "reclaimable_active_bytes": 0
+  },
+  "protected": {
+    "toonbaazi_active_assets": true,
+    "toonbaazi_multipart_backups": true,
+    "mixed_recovery_hold": true,
+    "same_name_different_hash_revisions": true,
+    "money_or_trading_material_untouched": true,
+    "jarvis_and_bridge_material_not_restored_or_executed": true
+  },
+  "safety": {
+    "sharing_changed": false,
+    "permissions_changed": false,
+    "unique_or_ambiguous_items_permanently_deleted": false,
+    "toonbaazi_production_assets_deleted": false,
+    "dropbox_items_deleted": false,
+    "credentials_read_or_used": false,
+    "backend_authority_changed": false
+  },
+  "truth": "The complete Drive active and Trash inventories contained 231 active owned items and 357 trashed owned items before this cleanup. Twelve byte-identical redundant Trash copies were permanently deleted after retaining verified canonical copies, reclaiming 89,869 bytes. Dropbox currently reports zero used bytes and zero active recursive items; deleted history exists but does not consume the reported allocation. Important Toonbaazi, multipart, revision, recovery and continuity material was retained."
+}

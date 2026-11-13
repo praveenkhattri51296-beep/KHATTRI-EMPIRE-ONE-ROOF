@@ -1,0 +1,160 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "purpose": "Prepare exact selected-Version-B review inputs without manufacturing external evidence, rights clearance, performance results or owner approval.",
+  "sources": {
+    "active_selection": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+      "sha256": "3db2dcbcce0397342108237c0d6b1e5ec7323a48689f6b36f89f4b086be8cc84"
+    },
+    "script": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+      "sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd"
+    },
+    "dialogue_cues": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json",
+      "sha256": "a6197fef86a9966fa1db257cb785800b8b4c28eb80ed513ad679feebd63bf6aa",
+      "cue_count": 47,
+      "scene_count": 14,
+      "speaker_counts": {
+        "GOLU": 16,
+        "KHATTRI": 16,
+        "PROFESSOR": 1,
+        "ROCKY": 14
+      }
+    },
+    "scene_board": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json",
+      "sha256": "5feafaced1650376c728f300f3c76a873d6c649430e2a5dcdf2325eebc71e3ea",
+      "runtime_seconds": 510,
+      "scene_count": 14
+    },
+    "animatic_plan": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+      "sha256": "cafd1dbce01fe5a1e5820b8baacb1813cc7b6018b62bf2341245da88753154a4",
+      "shot_count": 42,
+      "cue_count": 47
+    },
+    "animatic_assets": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
+      "sha256": "2fecde0a446aff438613e31d1ed0590a47571e99474a95765ab3edc7b3e40375",
+      "asset_count": 63
+    },
+    "dialogue_timing": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
+      "sha256": "f89545c9b401d85a325a702f446e2345ef42d026599a2af7e35d1ced9a7ba787",
+      "cue_count": 47,
+      "pressure_shots": 0
+    },
+    "asset_production_board": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
+      "sha256": "c77ebaa03b82a343bb9a64bf3442de548c42d66153c77659bd1929b50f4e33d7",
+      "asset_count": 63
+    },
+    "scratch_subtitles": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
+      "sha256": "7ac1b4d319caceb84bbbddd7886658a5a4ce215a1ff5cbbcff8bfe47c11701f9",
+      "cue_count": 47,
+      "event_count": 49
+    },
+    "scratch_subtitles_srt": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt",
+      "sha256": "540de2ee3e29954de43e175913045dce6dc60a2bdb584e0d4d63b9923b6820fe"
+    },
+    "language_comparison": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/active-language-pass.json",
+      "sha256": "afbc7d598dffe3be3d85b0bdc2fe55007e65fb47513af56fec10dcad2093dd03",
+      "comparison_count": 3
+    },
+    "receipt_contract": {
+      "path": "toonbaazi/production/receipt-contract.json",
+      "sha256": "d15723c5398f0bbd4aa32ea9860056dabb86f846cbcfdf552d2cd58ff03775ff"
+    }
+  },
+  "receipt_readiness": {
+    "originality-review.json": {
+      "packet_state": "prepared_waiting_independent_reviewer",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "exact active script hash",
+        "reference-removal test",
+        "anti-copy transformation rules"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "platform-policy-review.json": {
+      "packet_state": "prepared_waiting_current_official_sources",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "exact active script hash",
+        "five official policy topics",
+        "45-day source freshness",
+        "six exact-candidate assessments"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "table-read.json": {
+      "packet_state": "prepared_waiting_performers",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "47 ordered cues across 14 scenes",
+        "clean/selective/bleep comparison",
+        "consent before recording",
+        "unclear-line log"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "animatic-qc.json": {
+      "packet_state": "prepared_waiting_animatic",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "510-second board",
+        "14 scenes and 42 shots",
+        "47 cues exactly once",
+        "63 rights-unverified assets",
+        "mobile text, pacing and story clarity"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "rights-clearance.json": {
+      "packet_state": "inventory_prepared_waiting_lawful_evidence",
+      "external_receipt_state": "pending",
+      "categories": {
+        "script": "pending independent originality and policy review",
+        "visuals": "pending provenance and license evidence",
+        "voices": "pending consent and usage grant",
+        "music": "pending original or licensed evidence",
+        "sfx": "pending per-effect license evidence",
+        "thumbnail": "pending final provenance and clearance"
+      },
+      "cannot_be_self_attested": true
+    },
+    "render-qc.json": {
+      "packet_state": "checklist_prepared_waiting_final_render",
+      "external_receipt_state": "pending",
+      "inputs": [
+        "decode checks",
+        "510-second comparison",
+        "47-cue lip-sync review",
+        "technical QC"
+      ],
+      "cannot_be_self_attested": true
+    },
+    "owner-approval.json": {
+      "packet_state": "not_actionable_until_other_six_receipts_verify",
+      "external_receipt_state": "pending",
+      "owner_actionable_now": false,
+      "cannot_be_self_attested": true
+    }
+  },
+  "boundaries": {
+    "claims_any_receipt_verified": false,
+    "claims_rights_cleared": false,
+    "claims_render_exists": false,
+    "claims_owner_approval": false,
+    "authorizes_recording": false,
+    "authorizes_external_publish": false,
+    "contains_credentials_or_personal_data": false
+  },
+  "truth": "Active-script packets are prepared inputs only; external evidence remains pending."
+}

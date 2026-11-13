@@ -14,47 +14,144 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}
+      PYTHONDONTWRITEBYTECODE: "1"
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Kill switch preflight
         run: |
           case "${CONTROL_PLANE_STOP,,}" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
           test ! -f STOP || { echo 'CONTROL PLANE STOPPED'; exit 2; }
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          set +e
+          test_log="${RUNNER_TEMP}/unit-tests.log"
+          python -m unittest discover -s tests -v > "$test_log" 2>&1
+          rc=$?
+          cat "$test_log"
+          if [ "$rc" -ne 0 ]; then
+            message="$(tail -n 80 "$test_log")"
+            message="${message//'%'/'%25'}"
+            message="${message//$'\r'/'%0D'}"
+            message="${message//$'\n'/'%0A'}"
+            echo "::error title=Unit test diagnostics::$message"
+          fi
+          exit "$rc"
       - name: Fail-closed hygiene gate
         run: python scripts/hygiene_gate.py
+      - name: Reproducible cache prevention and residue gate
+        run: python scripts/storage_hygiene_gate.py
       - name: Exact current/retired agent guard
         run: python scripts/agent_guard.py
       - name: EP01 production receipt gate
         run: python scripts/production_gate.py
+      - name: Consented recorded human-listened table-read gate
+        run: python scripts/table_read_review_gate.py
+      - name: Rendered human-observed animatic QC gate
+        run: python scripts/animatic_qc_review_gate.py
+      - name: Independent originality review gate
+        run: python scripts/originality_review_gate.py
+      - name: Current official platform-policy review gate
+        run: python scripts/platform_policy_review_gate.py
+      - name: Exact-asset rights clearance gate
+        run: python scripts/rights_clearance_gate.py
+      - name: Exact-candidate rights intake routing gate
+        run: python scripts/rights_intake_board_gate.py
       - name: EP01 evidence readiness gate
         run: python scripts/evidence_readiness.py
+      - name: EP01 active selected-Version-B production revision build and preflight
+        run: |
+          python scripts/build_ep01_active_package.py
+          python scripts/ep01_active_preflight.py
+          python scripts/pre_voice_readiness.py
+          python scripts/build_ch2_prevoice_board.py
+          python scripts/ch2_prevoice_board_gate.py
+          python scripts/voice_system_gate.py
+          python scripts/voice_audition_registry_gate.py
+          python scripts/build_owner_control_pages.py
+          python scripts/build_master_workboard.py
+          python scripts/build_ultimate_workboard.py
+          python scripts/ultimate_workboard_gate.py
+          python scripts/build_ep01_rough_timing_player.py
+          python scripts/build_active_animatic_review.py
+          python scripts/build_active_table_read.py
+          python scripts/build_animatic_retention_packet.py
+      - name: One-source truth verification
+        run: python scripts/toonbaazi_truth.py --verify
+      - name: Creative lineage and score-scope guard
+        run: python scripts/creative_lineage_preflight.py
+      - name: Evidence-gated next-episode autopilot contract
+        run: |
+          python scripts/next_episode_autopilot.py --verify
+          python scripts/toonbaazi_channel_lock.py --verify
+          python scripts/owner_memory_lock.py --verify
+          python scripts/locked_work_ledger.py --verify
+          python scripts/season_evolution_lock.py
+          python scripts/season1_upgrade_lock.py
+          python scripts/series_blueprint_score.py
+          python scripts/season2_treatment_lock.py
+          python scripts/presentation_confusion_scan.py
+          python scripts/ep01_stage_score.py --verify
+          python scripts/ep01_stage3_preflight.py
+      - name: EP01 preserved V1 animatic review build and preflight
+        run: |
+          python scripts/build_dialogue_timing.py
+          python scripts/build_scratch_subtitles.py
+          python scripts/build_animatic_review.py
+          python scripts/build_asset_board.py
+          python scripts/animatic_preflight.py
+      - name: EP01 packaging tournament preflight
+        run: python scripts/packaging_preflight.py
+      - name: EP01 P0 design-brief preflight
+        run: python scripts/design_brief_preflight.py
       - name: Toonbaazi team evidence scorecard
         run: python scripts/team_scorecard.py
       - name: CH1 owner-control readiness gate
         run: python scripts/ch1_control_gate.py
+      - name: CH1 portable V10 package safety gate
+        run: python scripts/ch1_v10_package_gate.py
+      - name: CH1 privacy-minimal read-only owner receipt gate
+        run: python scripts/ch1_owner_receipt_gate.py
+      - name: CH1 privacy-minimal diagnostic result gate
+        run: python scripts/ch1_policy_result.py --verify
+      - name: Evidence-based autonomy control gate
+        run: python scripts/autonomy_control_gate.py
+      - name: Owner-gated disaster-recovery plan
+        run: python scripts/disaster_recovery_gate.py
+      - name: Privacy-minimal committed backup-delta accounting
+        run: python scripts/recovery_delta_gate.py
       - name: Privacy-minimal owner status
         run: python scripts/owner_status.py
       - name: Read-only owner auto-doctor
         run: python scripts/owner_doctor.py
       - name: ULTIMATE EXTREME GOD-TIER zero-to-current status
         run: python scripts/ultimate_status.py
+      - name: Unattended read-only safety gate
+        run: python scripts/unattended_safety_gate.py
+      - name: Control-plane coverage meta-gate
+        run: python scripts/control_plane_coverage_gate.py
+      - name: Bounded sequential safe improvement queue
+        run: python scripts/safe_improvement_runner.py
       - name: Safe agent cycle
         run: python main.py run
+      - name: Build tamper-evident status proof manifest
+        if: always()
+        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json"
       - name: Status proof
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: control-plane-status-${{ github.run_id }}
           path: |
             reports/*.json
+            ${{ runner.temp }}/unit-tests.log
+            ${{ runner.temp }}/status-proof-manifest.json
             config/retention-policy.json
             state/rights-manifest.json
             state/toonbaazi-development.json

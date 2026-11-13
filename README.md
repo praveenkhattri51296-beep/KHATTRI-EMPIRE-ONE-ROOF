@@ -17,7 +17,7 @@ Start with [`START-HERE.md`](START-HERE.md), then run `python main.py run`.
 
 ## Security model
 
-Credentials are checked by presence only and never returned in reports. The dashboard binds to `127.0.0.1` unless explicitly changed. Its mutation endpoint uses an ephemeral process token. Official OAuth/API credentials are mandatory for YouTube, Instagram/Meta, Dropbox or other account actions.
+Credentials are checked by presence only and never returned in reports. The dashboard binds to `127.0.0.1` unless explicitly changed. Its local safe-cycle endpoint requires both an ephemeral process token and a fresh, one-time, fail-closed command envelope defined in `config/operator-command-contract.json`. It is not a Drive mailbox or laptop bridge and cannot publish externally. Official OAuth/API credentials remain mandatory for any separately authorized YouTube, Instagram/Meta, Dropbox or other account action.
 
 ## Tests
 

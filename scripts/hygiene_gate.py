@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,14 +32,20 @@ RETIRED_PATHS = {
 }
 ALLOWED_ZIPS = {
     "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+    "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
+    "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip",
     "owner-control-center/Owner-Secure-Control-Center-v1.9.zip",
+    "owner-safe-archive/Owner-Safe-Archive-v1.zip",
     "owner-guardian/Owner-Guardian-v4.zip",
     "personal-vault/Owner-Secure-Vault-v2.zip",
     "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
 }
 HASH_MANIFESTS = {
     "bridge/ch1-verifier/UnfortunatelyHuman-ReadOnly-Verifier-v9.zip": "bridge/ch1-verifier/PACKAGE-SHA256.txt",
+    "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip": "bridge/ch1-verifier-v10/PACKAGE-SHA256.txt",
+    "bridge/ch1-policy-diagnostic/UnfortunatelyHuman-Policy-Diagnostic-v1.zip": "bridge/ch1-policy-diagnostic/PACKAGE-SHA256.txt",
     "owner-control-center/Owner-Secure-Control-Center-v1.9.zip": "owner-control-center/PACKAGE-SHA256.txt",
+    "owner-safe-archive/Owner-Safe-Archive-v1.zip": "owner-safe-archive/PACKAGE-SHA256.txt",
     "owner-guardian/Owner-Guardian-v4.zip": "owner-guardian/PACKAGE-SHA256.txt",
     "personal-vault/Owner-Secure-Vault-v2.zip": "personal-vault/PACKAGE-SHA256.txt",
 }
@@ -137,8 +144,12 @@ def main() -> int:
         and security_services.get("google_drive",{}).get("credential_validation")=="PASS"
         and security_services.get("google_drive",{}).get("active_bridge_laptop_matches")==0
         and security_services.get("google_drive",{}).get("cleanup_mode")=="OWNER_AUTHORIZED_EXACT_DUPLICATE_PURGE_PLUS_RECOVERABLE_TRASH"
-        and security_services.get("google_drive",{}).get("active_owner_items_reviewed")==241
-        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions")==4
+        and security_services.get("google_drive",{}).get("active_owner_items_reviewed")==231
+        and security_services.get("google_drive",{}).get("trashed_owner_items_reviewed_before_cleanup")==357
+        and security_services.get("google_drive",{}).get("trash_inventory_pagination_complete") is True
+        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions")==16
+        and security_services.get("google_drive",{}).get("permanent_duplicate_deletions_this_round")==12
+        and security_services.get("google_drive",{}).get("confirmed_reclaimed_bytes_this_round")==89869
         and security_services.get("google_drive",{}).get("permanent_deletion_performed") is True
         and security_services.get("google_drive",{}).get("permanent_deletion_owner_authorized") is True
         and security_services.get("google_drive",{}).get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
@@ -149,7 +160,13 @@ def main() -> int:
         and security_services.get("google_drive",{}).get("protected_mixed_recovery_hold_found") is True
         and security_services.get("google_drive",{}).get("mutation_performed_in_refresh") is True
         and security_services.get("dropbox",{}).get("credential_validation")=="PASS"
-        and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is True
+        and security_services.get("dropbox",{}).get("used_bytes")==0
+        and security_services.get("dropbox",{}).get("active_recursive_items")==0
+        and security_services.get("dropbox",{}).get("active_inventory_complete") is True
+        and security_services.get("dropbox",{}).get("deleted_inventory_complete") is True
+        and security_services.get("dropbox",{}).get("deleted_detail_count_available") is False
+        and security_services.get("dropbox",{}).get("toonbaazi_backup_found") is False
+        and security_services.get("dropbox",{}).get("deleted_toonbaazi_material_observed") is True
         and security_services.get("dropbox",{}).get("toonbaazi_backup_active_shared_links")==0
         and security_services.get("dropbox",{}).get("mutation_performed_in_refresh") is False
         and bool(security_boundaries) and all(value is False for value in security_boundaries.values())
@@ -161,6 +178,7 @@ def main() -> int:
     legacy_material=load("state/legacy-agent-material-classification.json")
     drive_cleanup=load("state/google-drive-cleanup-evidence-2026-11-12.json")
     drive_recheck=load("state/google-drive-recheck-2026-11-12.json")
+    deep_scan=load("state/cross-storage-deep-scan-2026-11-12.json")
     legacy_material_safe=(
         legacy_material.get("repository",{}).get("unknown_agents")==0
         and legacy_material.get("repository",{}).get("retired_family_hits")==0
@@ -194,6 +212,22 @@ def main() -> int:
         and drive_recheck.get("safety",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
         and drive_recheck.get("safety",{}).get("toonbaazi_production_assets_deleted") is False
         and drive_recheck.get("safety",{}).get("sharing_changed") is False
+        and deep_scan.get("google_drive",{}).get("active_owned_inventory",{}).get("items")==231
+        and deep_scan.get("google_drive",{}).get("active_owned_inventory",{}).get("pagination_complete") is True
+        and deep_scan.get("google_drive",{}).get("trashed_owned_inventory_before_cleanup",{}).get("items")==357
+        and deep_scan.get("google_drive",{}).get("trashed_owned_inventory_before_cleanup",{}).get("pagination_complete") is True
+        and deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("count")==12
+        and deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("reclaimed_bytes")==89869
+        and len(deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("items",[]))==12
+        and all(row.get("md5") and row.get("retained_id") for row in deep_scan.get("google_drive",{}).get("permanent_duplicate_deletions",{}).get("items",[]))
+        and deep_scan.get("dropbox",{}).get("used_bytes")==0
+        and deep_scan.get("dropbox",{}).get("active_recursive_items")==0
+        and deep_scan.get("dropbox",{}).get("active_inventory_complete") is True
+        and deep_scan.get("dropbox",{}).get("deleted_recursive_listing_complete") is True
+        and deep_scan.get("dropbox",{}).get("mutation_performed") is False
+        and deep_scan.get("safety",{}).get("unique_or_ambiguous_items_permanently_deleted") is False
+        and deep_scan.get("safety",{}).get("toonbaazi_production_assets_deleted") is False
+        and deep_scan.get("safety",{}).get("sharing_changed") is False
         and all(row.get("active_authority") is False for scope in ("google_drive","dropbox") for row in legacy_material.get(scope,{}).get("items",[]))
     )
     evidence["legacy_agent_material_classified"] = legacy_material_safe
@@ -263,7 +297,7 @@ def main() -> int:
         and ultimate.get("response_contract",{}).get("include_backend_improvement_footer") is True
         and score_policy.get("never_claim_overall_100_until_all_external_evidence_passes") is True
         and score_policy.get("version") == 2 and score_policy.get("granular_evidence_progress") is True
-        and score_policy.get("weights") == {"backend":10,"ch1":30,"ch2":50,"recovery":10}
+        and score_policy.get("weights") == {"backend":10,"ch1":30,"toonbaazi":50,"recovery":10}
         and sum(score_policy.get("weights",{}).values()) == 100
         and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False
         and ultimate.get("protected_boundaries",{}).get("finance_or_trading") is True
@@ -275,10 +309,27 @@ def main() -> int:
     pipeline=load("config/pipeline-registry.json")
     actual_workflows={path.name for path in (ROOT/".github/workflows").glob("*.yml")}
     expected_workflows=set(pipeline.get("current_workflows",{}))
+    configured_pins=pipeline.get("action_pins",{})
+    action_pattern=re.compile(r"uses:\s*([^\s@]+)@([a-f0-9]{40})")
+    actual_pins: dict[str,set[str]]={}
+    for workflow in (ROOT/".github/workflows").glob("*.yml"):
+        for action,commit in action_pattern.findall(workflow.read_text(encoding="utf-8")):
+            actual_pins.setdefault(action,set()).add(commit)
+    action_pins_safe=(
+        set(configured_pins)==set(actual_pins)
+        and all(
+            spec.get("runtime")=="node24"
+            and re.fullmatch(r"v\d+\.\d+\.\d+",str(spec.get("release",""))) is not None
+            and re.fullmatch(r"[a-f0-9]{40}",str(spec.get("commit",""))) is not None
+            and actual_pins.get(action)=={spec.get("commit")}
+            for action,spec in configured_pins.items()
+        )
+    )
     pipeline_safe=(
         pipeline.get("version") == 1
         and pipeline.get("mode") == "fail-closed"
         and actual_workflows == expected_workflows
+        and action_pins_safe
         and all(item.get("external_publish") is False and item.get("destructive_actions") is False for item in pipeline.get("current_workflows",{}).values())
         and pipeline.get("current_workflows",{}).get("upload.yml",{}).get("dry_run_only") is True
         and all(pipeline.get("rules",{}).get(key) is expected for key,expected in (
@@ -287,6 +338,7 @@ def main() -> int:
         ))
     )
     evidence["pipeline_registry_safe"] = pipeline_safe
+    evidence["github_action_pins"]={action:{"commit":next(iter(commits)),"runtime":configured_pins.get(action,{}).get("runtime"),"match":commits=={configured_pins.get(action,{}).get("commit")}} for action,commits in sorted(actual_pins.items())}
     evidence["current_workflows"] = sorted(actual_workflows)
     if not pipeline_safe:
         failures.append("current/retired pipeline registry drift")
@@ -294,7 +346,7 @@ def main() -> int:
     agent_registry=load("config/agent-registry.json")
     agent_rules=agent_registry.get("rules",{})
     agent_registry_safe=(
-        agent_registry.get("version") == 1
+        agent_registry.get("version") == 2
         and agent_registry.get("mode") == "exact-allowlist-fail-closed"
         and len(agent_registry.get("runtime_agents",[])) == len(set(agent_registry.get("runtime_agents",[])))
         and len(agent_registry.get("creative_agents",[])) == len(set(agent_registry.get("creative_agents",[])))
@@ -314,7 +366,7 @@ def main() -> int:
     receipt_privacy=receipts.get("privacy",{})
     receipt_contract_safe=(
         receipts.get("version") == 1 and receipts.get("episode") == "tb-s01e01"
-        and receipts.get("release_requires_all") is True and len(receipts.get("receipts",{})) == 6
+        and receipts.get("release_requires_all") is True and len(receipts.get("receipts",{})) == 7
         and all(spec.get("required_true") for spec in receipts.get("receipts",{}).values())
         and all(receipt_privacy.get(key) is False for key in ("tokens","credentials","passphrases","private_conversations","personal_filenames"))
     )

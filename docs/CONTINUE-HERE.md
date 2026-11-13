@@ -7,12 +7,12 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 - `Status` means a fresh zero-to-current full status: history, changes, automation health, failures, drift, pending work and `⚙️ Backend sudhar`.
 - `Recap` means a fresh zero-to-current full recap with the same complete scope.
 - Replies stay simple Hinglish, short, main-points-first and emoji-assisted. Long detail appears only when requested.
-- Mission score uses granular evidence V2 (backend 10, CH1 30, CH2 50, recovery 10), so verified partial progress is visible; missing proof earns zero and cannot be hidden by system integrity.
+- Mission score uses granular evidence V2 (backend 10, CH1 30, Toonbaazi 50, recovery 10), so verified partial progress is visible; missing proof earns zero and cannot be hidden by system integrity.
 
 ## Control team
 
 - 🎭 CH1 owner control: Unfortunately Human branding, exact identity and read-only owner proof.
-- 🎬 CH2 production: Toonbaazi canon, scripts, production, render, lip-sync, rights, QC and release evidence.
+- 🎬 Toonbaazi production: Toonbaazi canon, scripts, production, render, lip-sync, rights, QC and release evidence.
 - ⚙️ Backend safety: tests, hashes, dependency monitoring, status, recovery and privacy.
 - 🧹 Legacy guard: blocks retired agents, unsafe publishers, duplicate packages and obsolete workflows.
 - ☁️ Cloud evidence: privacy-minimal Drive/Dropbox package, permission, sharing and backup checks.
@@ -20,19 +20,22 @@ For every new repository session, read `config/continuity-contract.json`, `confi
 ## Current system identities
 
 - Active production control-plane channel: Toonbaazi only.
-- Unfortunately Human retention: approved branding and read-only Verifier V9 only; external publishing remains disabled.
-- Current owner packages: Verifier V9, Guardian V4, Control Center V1.9 and Vault V2.
+- Unfortunately Human retention: approved branding, superseded V9 rollback evidence and active portable read-only Verifier V10; external publishing remains disabled.
+- Current owner packages: portable Verifier V10, retained superseded Verifier V9, Guardian V4, Control Center V1.9 and Vault V2.
 - Babloo and obsolete Jarvis/agent families are retired and blocked from returning.
 
 ## Fail-closed truth
 
-- Never claim overall 100/100 while CH1 owner proof, CH2 release evidence or real restore evidence is missing.
+- Never claim overall 100/100 while CH1 owner proof, Toonbaazi release evidence or real restore evidence is missing.
 - Do not claim Toonbaazi release readiness without final render, rights, lip-sync, technical/story QC and owner approval.
-- Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. Do not retry unchanged packages, use Administrator mode, weaken endpoint security or relocate code to bypass policy.
+- Verifier V9 and Guardian V4 are not installed; Windows policy blocked them safely. V9 must not be retried, Administrator mode/security weakening/relocation bypass remain forbidden. Portable V10 avoids PowerShell and installation but still requires explicit owner OAuth consent and one-time execution.
+- A materially different CMD-only CH1 Policy Diagnostic V1 is hash-bound at `bridge/ch1-policy-diagnostic/`. It performs no PowerShell/OAuth/network/install/task/write action. Owner-run result is pending. `scripts/ch1_policy_result.py` strictly ingests only the exact complete `KEY=VALUE` set after real owner confirmation; package or receipt alone does not prove channel control.
+- `config/disaster-recovery-plan.json` defines a ten-step isolated repository-restore rehearsal tied to the locked Drive backup receipt. It remains plan-only: protected source read and execution require fresh exact owner permission, and the older snapshot cannot prove current full disaster recovery.
+- `toonbaazi/production/rights-clearance-contract.json` and `scripts/rights_clearance_gate.py` require exact final-inventory/hash/license/consent evidence across all six rights categories. No receipt exists yet, so rights remain pending and publishing stays unauthorized.
 - Do not move/delete laptop data without classification, hashes, backup, restore, destination and rollback evidence.
 - Do not touch finance, trading, money, credentials, passphrases, personal data or ambiguous backups.
 - Cloud cleanup is recoverable-trash only; permanent purge is disabled.
 
 ## Automatic evidence
 
-Every pull request and six-hour scheduled audit runs tests, hygiene, the exact current/retired agent guard, EP01 production receipt gate, CH1 owner-control gate, central status, auto-doctor, the ULTIMATE EXTREME GOD-TIER report and a safe agent cycle. `config/agent-registry.json` is the exact allowlist for 12 runtime and 17 creative agents; missing, unknown or retired-family drift blocks the audit. `toonbaazi/production/receipt-contract.json` keeps originality, table-read, animatic, rights, render/lip-sync and owner-approval evidence separate and fail-closed. Reports detect and block drift; they cannot self-modify, auto-merge, manufacture approvals, bypass Google consent, control a powered-off laptop or send unsolicited chat messages. Multi-writer audit DAG V2 and the `STOP`/`CONTROL_PLANE_STOP` kill switches are active. Memoization, cross-run quarantine, dead-man alerting, cost routing and Level 9 orchestration remain deferred until measured need and trustworthy durable infrastructure exist.
+Every pull request and six-hour scheduled audit runs tests, hygiene, the exact current/retired agent guard, EP01 production receipt gate, CH1 owner-control gate, central status, auto-doctor, the ULTIMATE EXTREME GOD-TIER report and a safe agent cycle. `config/agent-registry.json` is the exact allowlist for 12 runtime and 17 creative agents; missing, unknown or retired-family drift blocks the audit. `toonbaazi/production/receipt-contract.json` keeps originality, table-read, animatic, rights, render/lip-sync and owner-approval evidence separate and fail-closed. Reports detect and block drift; they cannot self-modify, auto-merge, manufacture approvals, bypass Google consent, control a powered-off laptop or send unsolicited chat messages. Multi-writer audit DAG V2 and the `STOP`/`CONTROL_PLANE_STOP` kill switches are active. The autonomy control gate now proves the bounded queue, per-run budget and same-run quarantine while keeping memoization, cross-run quarantine, dead-man alerting, daily cost routing and Level 9 orchestration deferred. Re-review requires measured profiling, paid-workload receipts, durable trusted infrastructure or an independently observed missed-run incident.

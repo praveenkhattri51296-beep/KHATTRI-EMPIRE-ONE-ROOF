@@ -1,12 +1,13 @@
-# VERSION B — EVENT-LEVEL REBUILD
+# SELECTED VERSION B — PRODUCTION REVISION 4
 ## Pyaar, Wi-Fi aur Dhokha
 
-**Status:** Ultimate God-Tier attempt B; full table-read draft, not approved
-**Target:** 8:55 · original Indian monsoon café mystery-comedy · higher production complexity
+**Status:** Unique active script; final story approval pending
+**Identity:** This is the selected Version B, tightened and production-packaged—not a separate creative candidate.
+**Target:** 8:30 · original Indian monsoon café mystery-comedy · selective-language pass · 30 FPS
 
-## 01 — EVERY PHONE SAYS GOLU (0:00–0:35)
+## S01 — EVERY PHONE SAYS GOLU (0:00–0:32)
 
-Night. Monsoon rain attacks the windows of DilSe Café. Power is gone. Thirty phone screens light the room.
+Night. Monsoon rain attacks the windows of Chai Circuit. Power is gone. Thirty phone screens light the room.
 
 Every screen shows the same local network:
 
@@ -33,11 +34,11 @@ Lightning. For one frame, Khattri’s large glasses reflect three broken signal 
 
 **TITLE.**
 
-## 02 — BEFORE THE RAIN (0:35–1:15)
+## S02 — BEFORE THE RAIN (0:32–1:08)
 
-One hour earlier. Warm late-afternoon café.
+One hour earlier. Warm late-afternoon café beside a fictional North-Indian college lane. Rain drums on the corrugated awning; a bun-tikki griddle hisses near the chai counter; damp Hindi-English society notices overlap on the board. The details feel lived-in, never like a tourist postcard.
 
-Golu sees **DilSe_Cafe** blink three times.
+Golu sees **Chai_Circuit** blink three times.
 
 **GOLU**
 Bhai… usne teen baar signal diya.
@@ -62,7 +63,7 @@ A second network appears only near Table 7:
 
 For once, somebody—or something—uses his name. Golu’s comedy drops for half a beat.
 
-## 03 — THE FIRST TRUE ANSWER (1:15–1:55)
+## S03 — THE FIRST TRUE ANSWER (1:08–1:44)
 
 The page asks:
 
@@ -87,6 +88,8 @@ The page replies:
 
 Golu looks at a hooded silhouette across the café. A lightning flash reveals only an empty raincoat on a chair.
 
+Under it lies a damp exam-prep chit marked with three broken signal bars forming a zero. Golu pockets it as possible admirer evidence; Khattri notices the mark, not the paper.
+
 Khattri checks the official notice.
 
 **KHATTRI**
@@ -95,7 +98,7 @@ Café ka login alag hai.
 **GOLU**
 Admirer independent hai. Green flag.
 
-## 04 — THREE ROLES (1:55–2:35)
+## S04 — THREE ROLES (1:44–2:20)
 
 The trio receives different prompts.
 
@@ -109,23 +112,23 @@ System talent pehchanta hai.
 **KHATTRI**
 System tumhe kaam de raha hai. Talent ka case pending hai.
 
-Golu performs a dramatic humble announcement. Rocky creates a runway, catches his shoelace and lands in a chair as if planned.
+Golu performs a dramatic humble announcement. Rocky clears two chairs into a runway before anyone asks. His shoelace catches; he turns the fall into a knee-slide and catches a server’s tilting tray. Useful save. Completely wrong battlefield.
 
-The café laughs. Golu sees the viewer counter rise.
+The café laughs with him. Golu sees the viewer counter rise.
 
-Khattri quietly covers the QR card with his empty saucer.
+Khattri quietly covers the QR card with his empty saucer. A student points a camera at the table and gets nothing.
 
-The counter stops rising.
+The **JOINED** counter stops rising; phones already inside keep reacting. The QR is only the local-session doorway, not the intelligence behind it.
 
-When he removes the saucer, it rises again.
+When he removes the saucer, a fresh scan succeeds and one new join appears.
 
-## 05 — THE MONSOON CLOSES THE DOOR (2:35–3:15)
+## S05 — THE MONSOON CLOSES THE DOOR (2:20–2:56)
 
 Rain becomes violent. Staff lowers the shutter halfway; nobody can leave without getting soaked. Power flickers.
 
 The local page announces:
 
-**DILSE NIGHT — FIND YOUR PERFECT SIGNAL.**
+**CHAI CIRCUIT NIGHT — FIND YOUR PERFECT SIGNAL.**
 
 Every table receives a personalized romantic challenge.
 
@@ -137,11 +140,11 @@ Network unstable hai.
 **KHATTRI**
 Network stable hai. Log unstable ho rahe hain.
 
-The line gets a laugh—then Khattri notices each challenge exploits something the person just said aloud.
+The line gets a laugh—then Khattri notices each challenge recombines something a person typed into the page, selected in a poll, or confirmed by reacting to someone else. A student who spoke but never touched the page receives only a generic prompt.
 
-No supernatural knowledge. The café is listening socially through people’s own submissions and reactions.
+No hidden microphone and no supernatural knowledge: the local session learns from submissions, taps and the crowd publicly correcting its guesses. The people are doing most of the surveillance for it.
 
-## 06 — KHATTRI BECOMES THE VILLAIN (3:15–4:00)
+## S06 — KHATTRI BECOMES THE VILLAIN (2:56–3:36)
 
 Golu’s next message:
 
@@ -152,13 +155,15 @@ Rocky looks at Khattri.
 **ROCKY**
 Pastel hoodie ke andar kya chal raha hai?
 
-A photo appears: Khattri speaking to Staff yesterday.
+A cropped frame appears from yesterday’s public café recap: Khattri speaking to Staff, with the bill counter cut out.
 
 **GOLU**
 Prank hai toh bol de. Hurt main crowd ke baad ho jaunga.
 
 **KHATTRI**
 Kal tum dono ki chhe chai ka bill dispute kar raha tha.
+
+True—but not complete. Khattri looks at Golu, then lets the safer answer stand.
 
 **ROCKY**
 Privacy issue mein accounts mat la.
@@ -169,7 +174,7 @@ Khattri wins with 82 percent.
 
 He does not smirk. Public certainty unsettles him.
 
-## 07 — MIDPOINT: EVERYONE GOT THE SAME LOVE STORY (4:00–4:40)
+## S07 — MIDPOINT: EVERYONE GOT THE SAME LOVE STORY (3:36–4:12)
 
 A child turns her phone toward Golu. It says **SOMEONE AT TABLE 3 AGREES.**
 
@@ -194,7 +199,7 @@ Emergency board activates with a new rule:
 
 **RESTORE THE SIGNAL: CHOOSE ONE PERSON TO EXPOSE.**
 
-## 08 — THE CROWD NEEDS A VILLAIN (4:40–5:25)
+## S08 — THE CROWD NEEDS A VILLAIN (4:12–4:52)
 
 Portraits: Golu, Rocky, Khattri.
 
@@ -203,7 +208,7 @@ People vote fast. Khattri’s bar rises because the system already framed him.
 Rocky steps in front of Khattri’s portrait.
 
 **ROCKY**
-Face mera better hai. Villain mujhe banao.
+Ye bakchodi band kar. Villain chahiye toh mujhe banao.
 
 **KHATTRI**
 Ye audition nahi hai.
@@ -223,7 +228,7 @@ The calm voice hurts more than anger.
 
 Golu locks the phone instead.
 
-## 09 — GOLU’S SECOND TRUTH (5:25–6:05)
+## S09 — GOLU’S SECOND TRUTH (4:52–5:30)
 
 The board reveals Golu had answered another question earlier:
 
@@ -238,20 +243,20 @@ Tujhe pata tha?
 Doubt tha. Par pehli baar room meri wajah se ruk raha tha.
 
 **KHATTRI**
-Attention maang leta. Auction kyun lagayi?
+Attention maang leta—
 
 **GOLU**
-Maangta toh joke bana dete.
+Maangta toh tu diagnose karta. Ye joke banata.
 
-Rocky starts a joke, then stops. That stopped joke is the apology.
+Rocky opens his mouth, then closes it. Khattri does not defend himself.
 
 Rain, breathing, no SFX.
 
-## 10 — KHATTRI FINDS THE HUMAN PATTERN (6:05–6:45)
+## S10 — KHATTRI FINDS THE HUMAN PATTERN (5:30–6:08)
 
 Khattri studies the room—not code, people.
 
-Every vote triggers brighter screens. Every hesitation darkens them. The system survives on reactions.
+Every vote triggers brighter screens. Every hesitation darkens them. A student suppresses a laugh; her phone dims. Rocky turns his phone face-down, reflexively straightens it for a better angle, then catches himself and flips it down again. The page has no force of its own; the room keeps enforcing its prompts.
 
 **KHATTRI**
 Isko password nahi chahiye. Performance chahiye.
@@ -259,7 +264,7 @@ Isko password nahi chahiye. Performance chahiye.
 Staff confirms the board is on battery and the unknown page is not café-controlled.
 
 **KHATTRI**
-Phone todne ki zarurat nahi. Script todni hai.
+Phone todne ki zarurat nahi. Iski bakwaas script todni hai.
 
 He gives no master plan speech. He simply places his phone face-down.
 
@@ -269,7 +274,7 @@ The crowd does not.
 
 Golu climbs onto Table 7.
 
-## 11 — BREAK THE SCRIPT (6:45–7:35)
+## S11 — BREAK THE SCRIPT (6:08–6:58)
 
 **GOLU**
 Haan, mujhe laga koi mujhe choose kar raha hai. Phir pata chala sabko same line mili. Phir bhi main chalta raha.
@@ -279,7 +284,7 @@ The board labels him **CONFESSION DETECTED — BONUS UNLOCKED.**
 Golu laughs.
 
 **GOLU**
-Dekha? Sach bhi iske liye content hai.
+Sach bhi tere liye content hai? Bhaad mein ja.
 
 He turns away from the board and faces the room.
 
@@ -298,17 +303,26 @@ Laughter. Then more phones go down.
 Khattri speaks without looking at the board.
 
 **KHATTRI**
-Maine bill teen baar pay kiya. In dono ko abhi tak nahi bataya tha.
+Kal Staff se bola—Golu ko aur footage mat dena. Isse poocha nahi.
 
-**ROCKY**
-Teen?
+Golu studies him.
 
 **GOLU**
-Focus movement pe hai. Accounts baad mein.
+Protection tha ya control?
 
-The trio’s honest truths give the system nothing to weaponize.
+**KHATTRI**
+Control. Protection bolke.
 
-## 12 — THE SYSTEM PANICS (7:35–8:10)
+The admission lands without a joke. Khattri slides his phone farther away; Golu chooses to do the same.
+
+Rocky taps the borrowed-bike photo still glowing on his screen.
+
+**ROCKY**
+Aur bill teen baar isne diya. Accounts confirmed.
+
+The room’s laughter turns warm instead of predatory. Truth with accountability gives the prompts less leverage.
+
+## S12 — THE SYSTEM PANICS (6:58–7:38)
 
 The board accelerates:
 
@@ -337,7 +351,7 @@ For the first time, the café hears only monsoon rain.
 
 The board dies.
 
-## 13 — POWER RETURNS (8:10–8:38)
+## S13 — POWER RETURNS (7:38–8:12)
 
 Lights return. Warm gold replaces screen cyan.
 
@@ -361,11 +375,11 @@ The laugh releases the room.
 
 Staff awards one snack platter for “most honest wrong answer.” Golu breaks the final samosa into three before anyone can scheme.
 
-## 14 — THE BROKEN BARS (8:38–8:55)
+## S14 — THE BROKEN BARS (8:12–8:30)
 
 The official Wi-Fi returns.
 
-Network name: **DILSE_CAFE_OFFICIAL.**
+Network name: **CHAI_CIRCUIT_OFFICIAL.**
 
 Golu almost connects, then reads the notice first.
 
@@ -384,7 +398,9 @@ Kal exam hai.
 
 A final local notification appears on his locked phone:
 
-**ROUND TWO REQUIRES A CHIT.**
+**ROUND TWO REQUIRES A CHIT — THE ONE FROM TABLE 7.**
+
+Golu slowly removes the damp exam-prep chit from his pocket. The same broken-bars zero darkens as rainwater reaches it.
 
 The trio stare at it.
 

@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "selected_version_b_unique_active_final_story_approval_pending",
+  "exact_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "active_script": "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md",
+  "active_script_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "creative_identity": "selected_version_b",
+  "production_revision": 4,
+  "historical_scored_baseline_sha256": "50677a878fddc0855472be808603de137721fcdeab82998d6871afee1573d0c4",
+  "preserved_predecessors": [
+    "script-v1.md",
+    "ultimate-battle/version-a-foundation-perfected.md"
+  ],
+  "decision": "Keep one canonical selected Version B script, apply the 8:30 timing, global-craft dialogue, character-accountability, local-world texture, planted-chit continuity and logic-clarity production revision directly to it, retain V1 and Version A only as rollback/comparison evidence, and do not create a duplicate script-v2 file.",
+  "non_negotiables": [
+    "independent Toonbaazi authorship",
+    "Khattri dignity, agency, warmth and fallibility without compulsory victory",
+    "capable Rocky and Golu",
+    "current episode resolves before specific continuation hook",
+    "references remain abstract comparison only",
+    "no final-readiness claim without receipts and owner approval"
+  ],
+  "boundaries": {
+    "deletes_prior_work": false,
+    "claims_final_story_approval": false,
+    "claims_art_or_audio_exists": false,
+    "claims_release_ready": false,
+    "authorizes_publish": false
+  }
+}

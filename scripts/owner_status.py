@@ -51,8 +51,10 @@ def guardian_summary(path: Path | None, previous_path: Path | None = None) -> tu
                 return ({
                     "state":"BLOCKED_BY_WINDOWS_POLICY",
                     "reported_at":installation.get("observed_at"),
-                    "reason":"Verifier V9 and Guardian V4 stopped safely before installation; unchanged packages must not be retried.",
-                    "verifier_installed":False,"guardian_installed":False,"mutation_authorized":False,
+                    "reason":"V9 and Guardian V4 stopped safely; portable V10 is package-ready without PowerShell/install, with owner run still pending.",
+                    "verifier_installed":False,"portable_v10_package_ready":installation.get("verifier_v10",{}).get("package_ready") is True,
+                    "portable_v10_owner_run_verified":installation.get("verifier_v10",{}).get("owner_run_verified") is True,
+                    "guardian_installed":False,"mutation_authorized":False,
                 },[])
         return ({
             "state": "UNVERIFIED",
@@ -132,7 +134,7 @@ def main() -> int:
     if guardian.get("state") == "UNVERIFIED":
         attention.append("owner-laptop Guardian V4 has not supplied current aggregate evidence")
     elif guardian.get("state") == "BLOCKED_BY_WINDOWS_POLICY":
-        attention.append("owner laptop blocked Verifier V9 and Guardian V4 safely; unchanged packages must not be retried or endpoint security weakened")
+        attention.append("portable V10 is package-ready without PowerShell/install; owner read-only OAuth consent and one-time run remain pending, while V9 retry/security bypass stays forbidden")
     elif guardian.get("state") not in ("HEALTHY",):
         attention.append("owner-laptop Guardian reports attention or action required")
     if not toonbaazi_ready:

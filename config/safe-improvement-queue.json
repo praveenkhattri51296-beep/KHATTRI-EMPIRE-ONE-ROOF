@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER \u2014 Bounded Sequential Improvement Queue",
+  "schedule": "17 */6 * * *",
+  "mode": "SAFE_VERIFY_REPORT_ONLY",
+  "limits": {
+    "maximum_tasks_per_run": 42,
+    "maximum_total_seconds": 240,
+    "maximum_seconds_per_task": 35,
+    "retries_per_task": 0
+  },
+  "score_name": "safe queue run score",
+  "score_scope": "percentage of configured verification/report tasks passing in one exact run; not creative quality or mission completion",
+  "tasks": [
+    {
+      "order": 1,
+      "id": "parent_workboard",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/ultimate_workboard_gate.py"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "repository_hygiene",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/hygiene_gate.py"
+      ]
+    },
+    {
+      "order": 3,
+      "id": "reproducible_cache_hygiene",
+      "lane": "storage",
+      "command": [
+        "python3",
+        "scripts/storage_hygiene_gate.py"
+      ]
+    },
+    {
+      "order": 4,
+      "id": "agent_guard",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/agent_guard.py"
+      ]
+    },
+    {
+      "order": 5,
+      "id": "autonomy_controls",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/autonomy_control_gate.py"
+      ]
+    },
+    {
+      "order": 6,
+      "id": "disaster_recovery_plan",
+      "lane": "recovery",
+      "command": [
+        "python3",
+        "scripts/disaster_recovery_gate.py"
+      ]
+    },
+    {
+      "order": 7,
+      "id": "recovery_delta",
+      "lane": "recovery",
+      "command": [
+        "python3",
+        "scripts/recovery_delta_gate.py"
+      ]
+    },
+    {
+      "order": 8,
+      "id": "owner_memory",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/owner_memory_lock.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 9,
+      "id": "locked_work",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/locked_work_ledger.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 10,
+      "id": "ch1_control",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_control_gate.py"
+      ]
+    },
+    {
+      "order": 11,
+      "id": "ch1_portable_v10",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_v10_package_gate.py"
+      ]
+    },
+    {
+      "order": 12,
+      "id": "ch1_owner_receipt",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_owner_receipt_gate.py"
+      ]
+    },
+    {
+      "order": 13,
+      "id": "ch1_policy_result",
+      "lane": "CH1",
+      "command": [
+        "python3",
+        "scripts/ch1_policy_result.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 14,
+      "id": "toonbaazi_truth",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/toonbaazi_truth.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 15,
+      "id": "toonbaazi_channel_lock",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/toonbaazi_channel_lock.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 16,
+      "id": "ep01_active_preflight",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/ep01_active_preflight.py"
+      ]
+    },
+    {
+      "order": 17,
+      "id": "ep01_stage_score",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/ep01_stage_score.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 18,
+      "id": "pre_voice_readiness",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/pre_voice_readiness.py"
+      ]
+    },
+    {
+      "order": 19,
+      "id": "ch2_prevoice_board",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/ch2_prevoice_board_gate.py"
+      ]
+    },
+    {
+      "order": 20,
+      "id": "voice_system",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/voice_system_gate.py"
+      ]
+    },
+    {
+      "order": 21,
+      "id": "voice_audition_registry",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/voice_audition_registry_gate.py"
+      ]
+    },
+    {
+      "order": 22,
+      "id": "production_receipts",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/production_gate.py"
+      ]
+    },
+    {
+      "order": 23,
+      "id": "table_read_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/table_read_review_gate.py"
+      ]
+    },
+    {
+      "order": 24,
+      "id": "animatic_qc_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/animatic_qc_review_gate.py"
+      ]
+    },
+    {
+      "order": 25,
+      "id": "originality_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/originality_review_gate.py"
+      ]
+    },
+    {
+      "order": 26,
+      "id": "platform_policy_review",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/platform_policy_review_gate.py"
+      ]
+    },
+    {
+      "order": 27,
+      "id": "rights_clearance",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/rights_clearance_gate.py"
+      ]
+    },
+    {
+      "order": 28,
+      "id": "rights_intake_routing",
+      "lane": "rights",
+      "command": [
+        "python3",
+        "scripts/rights_intake_board_gate.py"
+      ]
+    },
+    {
+      "order": 29,
+      "id": "evidence_readiness",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/evidence_readiness.py"
+      ]
+    },
+    {
+      "order": 30,
+      "id": "team_scorecard",
+      "lane": "CH2",
+      "command": [
+        "python3",
+        "scripts/team_scorecard.py"
+      ]
+    },
+    {
+      "order": 31,
+      "id": "owner_status",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/owner_status.py"
+      ]
+    },
+    {
+      "order": 32,
+      "id": "owner_doctor",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/owner_doctor.py"
+      ]
+    },
+    {
+      "order": 33,
+      "id": "ultimate_status",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/ultimate_status.py"
+      ]
+    },
+    {
+      "order": 34,
+      "id": "laptop_bridge_contract",
+      "lane": "security",
+      "command": [
+        "python3",
+        "scripts/laptop_bridge_contract_gate.py"
+      ]
+    },
+    {
+      "order": 35,
+      "id": "pre_ch2_lines",
+      "lane": "parent",
+      "command": [
+        "python3",
+        "scripts/pre_ch2_line_gate.py"
+      ]
+    },
+    {
+      "order": 36,
+      "id": "control_plane_coverage",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/control_plane_coverage_gate.py"
+      ]
+    },
+    {
+      "order": 37,
+      "id": "owner_intervention_budget",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/owner_intervention_gate.py"
+      ]
+    },
+    {
+      "order": 38,
+      "id": "unattended_safety",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/unattended_safety_gate.py"
+      ]
+    },
+    {
+      "order": 39,
+      "id": "status_proof_manifest",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/status_proof_manifest.py",
+        "--verify"
+      ]
+    },
+    {
+      "order": 40,
+      "id": "strict_line_progression",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/strict_line_progression_gate.py"
+      ]
+    },
+    {
+      "order": 41,
+      "id": "laptop_wipe_readiness",
+      "lane": "recovery",
+      "command": [
+        "python3",
+        "scripts/laptop_wipe_readiness_gate.py"
+      ]
+    },
+    {
+      "order": 42,
+      "id": "trinetra_sovereign_mesh",
+      "lane": "backend",
+      "command": [
+        "python3",
+        "scripts/trinetra_sovereign_mesh_gate.py"
+      ]
+    }
+  ],
+  "failure_policy": {
+    "retry_failed_task": false,
+    "quarantine_for_remainder_of_run": true,
+    "continue_independent_tasks": true,
+    "queue_exit_fails_when_any_task_fails": true,
+    "hide_failure": false
+  },
+  "boundaries": {
+    "self_modify": false,
+    "git_commit_or_push": false,
+    "auto_merge": false,
+    "cloud_mutation": false,
+    "laptop_mutation": false,
+    "credential_access": false,
+    "external_publish": false,
+    "owner_approval": false,
+    "finance_or_trading": false,
+    "permanent_deletion": false
+  },
+  "truth": "The scheduled queue keeps verified work healthy and exposes drift. It cannot continue creative judgment, manufacture missing evidence, modify external accounts, merge code or publish while the owner and Arena session are inactive."
+}

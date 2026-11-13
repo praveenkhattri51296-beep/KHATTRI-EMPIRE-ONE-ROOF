@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Unattended Safety Contract",
+  "purpose": "Keep scheduled verification smooth and non-mutating while the owner is away or asleep.",
+  "workflow": ".github/workflows/control-plane.yml",
+  "required": {
+    "repository_permission": "contents: read",
+    "persist_credentials": false,
+    "cancel_in_progress": false,
+    "hosted_runner": "ubuntu-24.04",
+    "maximum_timeout_minutes": 10,
+    "maximum_artifact_retention_days": 30,
+    "secret_expressions_allowed": false,
+    "deployment_environment_allowed": false
+  },
+  "forbidden_workflow_fragments": [
+    "contents: write",
+    "actions: write",
+    "deployments: write",
+    "id-token: write",
+    "packages: write",
+    "pull-requests: write",
+    "security-events: write",
+    "${{ secrets.",
+    "git push",
+    "git commit",
+    "gh pr",
+    "curl ",
+    "wget ",
+    "invoke-webrequest",
+    "youtube.upload",
+    "videos.insert",
+    "empty_trash",
+    "rm -rf",
+    "sudo "
+  ],
+  "allowed_external_effects": [
+    "GitHub-hosted ephemeral runner execution",
+    "read-only repository checkout without persisted credentials",
+    "bounded GitHub status artifact upload"
+  ],
+  "boundaries": {
+    "repository_mutation": false,
+    "cloud_file_mutation": false,
+    "youtube_mutation": false,
+    "laptop_access": false,
+    "secret_access": false,
+    "publish": false,
+    "delete": false,
+    "permission_change": false
+  },
+  "truth": "This contract verifies unattended workflow wiring. It cannot guarantee GitHub availability, but it prevents the scheduled control plane from receiving repository write authority, secrets, laptop access or publishing/deletion capability."
+}

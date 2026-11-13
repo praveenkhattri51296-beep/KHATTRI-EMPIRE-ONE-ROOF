@@ -1,4 +1,6 @@
-# Toonbaazi Hybrid V2 operating blueprint
+# TOONBAAZI — Series Canon
+
+`toonbaazi/truth.json` is the single entry point. “Series Canon” is the rulebook; “Selected Version B” is the one active EP01 script. Internal schema/revision numbers are not competing creative versions.
 
 ## Source hierarchy
 
@@ -21,7 +23,7 @@ Add `--import-verified` only to copy files whose SHA-256 exactly matches. Existi
 
 ## Canon and recovery
 
-Run `python scripts/toonbaazi_validate.py`. It verifies source declarations, Hybrid V2, character uniqueness fields, story architecture, rolling ensemble balance, continuity, and production pipeline. The resulting canon digest changes whenever any governed input changes.
+Run `python scripts/toonbaazi_truth.py --verify` for the under-one-second authority/score/proof check. Run `python scripts/toonbaazi_validate.py` for the deeper structural audit. The resulting canon digest changes whenever a governed input changes.
 
 Recovery order: restore repository; verify manifest; restore owner-exported source pack by checksum; run validator and tests; run `python main.py autopilot`; inspect separate technical-health and production-readiness dashboard panels. External publishing remains fail-closed.
 
@@ -39,18 +41,9 @@ The battle explores 100–200 combinations and keeps at most ten diverse options
 
 ## EP01 production package
 
-`toonbaazi/production/episodes/tb-s01e01/` now contains:
+The one active script is `toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md`: the owner-selected Version B with an 8:30 production revision. Its deterministic active package contains 14 scenes, 42 planned shots, 46 cues, 48 scratch subtitle events and 63 uncreated asset requirements. V1 and Version A are inactive comparison evidence only; no duplicate `script-v2.md` exists.
 
-- locked-source provenance and conflict-resolution notes;
-- the showrunner decision plus rejected directions;
-- an original 8:00 Hinglish V1 script;
-- a contiguous ten-scene beat board covering every required story beat;
-- Khattri/Rocky/Golu voice-performance and costume direction;
-- cinematic colour/acting/entry plans;
-- honest title/thumbnail hypotheses; and
-- fail-closed originality, policy, table-read, animatic, rights, render and owner-approval status.
-
-The package resolves its own privacy-trap story and carries one explicit `TEST 01` thread to the continuity ledger. It cannot become release-ready until independent originality review, spoken table read, animatic retention test, asset rights, current platform-policy review, render QC and owner story approval exist.
+Planning is ready, quality is not proven. It cannot become release-ready until independent originality review, spoken table read, animatic review, asset rights, current platform-policy review, render QC and owner story/publish approval exist.
 
 Backtesting uses only hypotheses timestamped before publication and owner exports or official API observations:
 
@@ -62,7 +55,7 @@ It reports `waiting-data` rather than inventing confidence when no eligible samp
 
 ## Brand and performance
 
-`Toonbaazi` remains the working master brand. That is not trademark clearance: search confusion, handles, domains, trademark review, spoken recall and international pronunciation must pass before final lock. Khattri is owner-inspired fiction, not a documentary; private biography and recordings require explicit approval. Wardrobe can change by story while recognition anchors remain stable. Regional accents require authentic review and identity itself is never the joke.
+`TOONBAAZI ULTIMATE EXTREME GOD TIER` is the exact owner-selected repository-canon name. That is not trademark clearance: search confusion, handles, domains, trademark review, spoken recall and international pronunciation must pass before final lock. Khattri is owner-inspired fiction, not a documentary; private biography and recordings require explicit approval. Wardrobe can change by story while recognition anchors remain stable. Regional accents require authentic review and identity itself is never the joke.
 
 ## Files
 
@@ -70,7 +63,7 @@ It reports `waiting-data` rather than inventing confidence when no eligible samp
 - `toonbaazi/creative-agents.json`: independent showrunner, craft, safety and red-team responsibilities.
 - `toonbaazi/reference-lessons.json`: impact-only reference boundaries and transformation test.
 - `toonbaazi/brand.json`: working Toonbaazi brand architecture and clearance gates.
-- `toonbaazi/hybrid-v2.json`: measured working DNA.
+- `toonbaazi/series-canon.json`: owner-named active canon; legacy Hybrid V1 is historical measurement evidence only.
 - `toonbaazi/characters.json`: silhouette, motive, flaw, performance modes, costumes, relationships, and arc.
 - `toonbaazi/episodes.json`: season registry. Proposals are explicitly unapproved.
 - `toonbaazi/development/tb-s01e01-battle.json`: reproducible 200-option EP01 structural battle.

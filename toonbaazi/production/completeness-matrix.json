@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 13,
   "purpose": "Prevent the owner vision from being lost, overstuffed or silently declared finished.",
   "states": [
     "implemented",
@@ -9,9 +9,19 @@
   ],
   "capabilities": [
     {
+      "id": "ep01_selected_version_b_single_active",
+      "state": "implemented",
+      "evidence": "truth.json and active-selection.json name selected Version B as the one active script; script-v1 and Version A remain inactive comparison evidence; the duplicate script-v2 was removed; the deterministic active board, 42-shot plan, 47 cues, timing, subtitles, 63-asset board, language comparison and packaging are hash-bound"
+    },
+    {
+      "id": "owner_named_canon_separated_from_legacy_hybrid",
+      "state": "implemented",
+      "evidence": "series-canon.json is active canon; legacy Hybrid V1 remains immutable historical measurement evidence only and cannot drive identity, story or reference imitation"
+    },
+    {
       "id": "exact_owner_selected_canonical_name",
       "state": "implemented",
-      "evidence": "brand.json + hybrid-v2.json + owner-creative-lock.json; live channel rename remains externally unverified"
+      "evidence": "brand.json + series-canon.json + owner-creative-lock.json; live channel rename remains externally unverified"
     },
     {
       "id": "khattri_owner_dignity_without_favoritism",
@@ -31,7 +41,7 @@
     {
       "id": "long_form_lock",
       "state": "implemented",
-      "evidence": "hybrid-v2.json + validator"
+      "evidence": "series-canon.json + validator"
     },
     {
       "id": "owner_inspired_khattri_privacy",
@@ -91,7 +101,7 @@
     {
       "id": "animation_and_lip_sync",
       "state": "waiting-evidence",
-      "evidence": "pipeline specified; no finished Toonbaazi render exists"
+      "evidence": "30-shot/480-second animatic blueprint and 52-item asset requirement manifest are implemented; no rendered animatic, recorded performance, verified lip-sync or finished Toonbaazi render exists"
     },
     {
       "id": "sound_music_and_mix_rights",
@@ -114,14 +124,24 @@
       "evidence": "verified roadmap foundation, selected structural direction, 8-minute V1 script, scene board, 53 current-script dialogue cues, source-version compatibility lock, performance/visual/packaging plans and fail-closed review status"
     },
     {
+      "id": "animatic_blueprint_preflight",
+      "state": "implemented",
+      "evidence": "animatic plan, scratch dialogue timing, asset manifest, prioritized 52-item production board and scheduled preflight lock 30 contiguous shots, exact 480-second runtime, all 53 cues assigned once and zero timing-pressure shots without claiming artwork"
+    },
+    {
+      "id": "ep01_p0_asset_design_briefs",
+      "state": "implemented",
+      "evidence": "all 21 P0 cold-open, identity and reusable asset requirements have original production briefs, must-show/avoid constraints, layered deliverables and a six-part design review gate; no artwork or rights are claimed"
+    },
+    {
       "id": "table_read_and_animatic_tests",
       "state": "waiting-evidence",
-      "evidence": "required by constitution; no receipt exists"
+      "evidence": "exact review packets are prepared; no performer table-read or rendered-animatic receipt exists"
     },
     {
       "id": "title_thumbnail_tournament",
-      "state": "specified",
-      "evidence": "packaging experiment schema; no owner analytics sample yet"
+      "state": "implemented",
+      "evidence": "EP01 page tournament scores six titles and four honest thumbnail concepts under an 80 no-audience-evidence cap, selects T1/H1 only as a page recommendation and preregisters one-variable tests; rendered mobile test, owner approval and analytics sample remain pending"
     },
     {
       "id": "leakage_resistant_backtest",
@@ -154,9 +174,14 @@
       "evidence": "Toonbaazi retained; legal/search/handle clearance pending"
     },
     {
+      "id": "ep01_scratch_subtitle_preflight",
+      "state": "implemented",
+      "evidence": "62 review-only Hinglish subtitle events cover all 53 cues with <=42 characters per line, <=2 lines, >=1.2-second events and <=22 estimated characters/second; human language and final-audio review remain pending"
+    },
+    {
       "id": "subtitles_dubbing_and_accessibility",
       "state": "specified",
-      "evidence": "global rule; production receipts not yet created"
+      "evidence": "global strategy and EP01 scratch subtitles exist; final-audio alignment, human language/accessibility review, translated subtitle receipts and licensed dubbing remain pending"
     },
     {
       "id": "monetization_and_growth_learning",
@@ -186,7 +211,7 @@
     {
       "id": "character_specific_profanity_and_language",
       "state": "specified",
-      "evidence": "language-bible.json allows purposeful Hinglish intensity while blocking slurs, owner humiliation, imitation and policy bypass"
+      "evidence": "language-bible.json plus the active clean/selective/bleep comparison for three character-specific pressure beats; selective page choices exist but table-read and owner language approval remain pending"
     },
     {
       "id": "ep01_version_b_page_preflight",

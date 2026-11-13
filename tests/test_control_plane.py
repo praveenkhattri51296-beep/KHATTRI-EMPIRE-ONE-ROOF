@@ -14,6 +14,24 @@ from autopilot.server import Dashboard
 from main import cli
 
 
+def write_toonbaazi_lock(root: Path) -> None:
+    (root / "config").mkdir(parents=True, exist_ok=True)
+    (root / "config/toonbaazi-channel-lock.json").write_text(json.dumps({
+        "identity_locked": True,
+        "external_publish_authorized": False,
+        "protected_google_drive_folder": {
+            "id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
+            "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+            "metadata_verified": True,
+            "contents_read": False,
+            "mutation_performed": False,
+            "permissions_changed": False,
+            "sharing_changed": False,
+            "policy": "status only",
+        },
+    }))
+
+
 class MemoryTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -107,7 +125,7 @@ class DashboardSafetyTests(unittest.TestCase):
 
     def test_security_control_center_consolidates_three_read_only_surfaces(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);(root/"state").mkdir()
+            root=Path(temp);(root/"state").mkdir();write_toonbaazi_lock(root)
             evidence={
                 "version":1,"verified_at":"2026-11-12T18:43:17Z",
                 "services":{
@@ -132,7 +150,7 @@ class DashboardSafetyTests(unittest.TestCase):
 
     def test_security_control_center_accepts_only_scoped_owner_authorized_duplicate_purge(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);(root/"state").mkdir()
+            root=Path(temp);(root/"state").mkdir();write_toonbaazi_lock(root)
             evidence={
                 "version":1,"verified_at":"2026-11-12T19:09:09Z",
                 "services":{

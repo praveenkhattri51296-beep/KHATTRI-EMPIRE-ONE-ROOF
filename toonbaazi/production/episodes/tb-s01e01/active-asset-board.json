@@ -1,0 +1,977 @@
+{
+  "version": 2,
+  "episode": "tb-s01e01",
+  "status": "priority_board_assets_not_created",
+  "source_manifest": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
+  "source_manifest_sha256": "2fecde0a446aff438613e31d1ed0590a47571e99474a95765ab3edc7b3e40375",
+  "priority_counts": {
+    "P0": 21,
+    "P1": 25,
+    "P2": 17
+  },
+  "lanes": {
+    "identity_and_cold_open": [
+      "BG_CAFE_MONSOON_BLACKOUT",
+      "BG_CAFE_PERFORMANCE",
+      "BG_CAFE_WARM_WIDE",
+      "BG_TABLE7_V2",
+      "CHAR_GOLU_CLOSE_V2",
+      "CHAR_KHATTRI_CAFE_V2",
+      "CHAR_ROCKY_CAFE_V2",
+      "CHAR_TRIO_CAFE_V2",
+      "CHAR_TRIO_NIGHT",
+      "CHAR_TRIO_PERFORMANCE",
+      "FX_LIGHTNING_BROKEN_BARS",
+      "FX_REACTION_COUNTER",
+      "PROP_CHAI_SAUCER",
+      "PROP_COUNTER_UI",
+      "PROP_EMPTY_RAINCOAT",
+      "PROP_GOLU_PHONE_V2",
+      "PROP_PHONE_QUESTION_UI",
+      "PROP_PHONE_SYSTEM",
+      "PROP_PUBLIC_BOARD_V2",
+      "PROP_TABLE7_RAINCOAT",
+      "PROP_TRIPLE_RECEIPT"
+    ],
+    "story_progression": [
+      "BG_CAFE_PORTRAIT_BOARD",
+      "BG_CAFE_QUIET_RAIN",
+      "BG_CAFE_REACTION_MAP",
+      "BG_CAFE_SHUTTER_RAIN",
+      "BG_CAFE_TABLE_MONTAGE",
+      "BG_CAFE_VOTE",
+      "CHAR_CROWD_CAFE",
+      "CHAR_GOLU_CHOICE",
+      "CHAR_GOLU_CONFESSION",
+      "CHAR_GOLU_HURT_V2",
+      "CHAR_KHATTRI_COMPOSED",
+      "CHAR_KHATTRI_DEDUCTION",
+      "CHAR_KHATTRI_HURT",
+      "CHAR_ROCKY_PROTECT",
+      "CHAR_ROCKY_SOFTEN",
+      "CHAR_TRIO_CONFLICT",
+      "FX_EMERGENCY_BOARD",
+      "FX_MONSOON_WINDOWS",
+      "PROP_BILL_PHOTO_EVIDENCE",
+      "PROP_CHALLENGE_UI",
+      "PROP_MULTI_PHONE_MESSAGES",
+      "PROP_PHONE_FACE_DOWN",
+      "PROP_PRIVATE_DEAL_UI",
+      "PROP_REACTION_BOARD",
+      "PROP_VOTE_UI"
+    ],
+    "climax_and_carry": [
+      "BG_CAFE_PUBLIC_CLIMAX",
+      "BG_CAFE_SYSTEM_PANIC",
+      "BG_CAFE_WARM_RESTORED",
+      "BG_TABLE7_AFTER_RAIN",
+      "CHAR_CROWD_PHONES_DOWN",
+      "CHAR_GOLU_TABLE7",
+      "CHAR_KHATTRI_CONFESSION",
+      "CHAR_ROCKY_CONFESSION",
+      "CHAR_TRIO_FINAL_V2",
+      "CHAR_TRIO_RELEASE",
+      "FX_SCREEN_COLOR_DRAIN",
+      "PROP_BROKEN_BARS_STICKER",
+      "PROP_OFFICIAL_NETWORK_NOTICE",
+      "PROP_PANIC_BOARD_UI",
+      "PROP_REAL_QUIZ_BOARD",
+      "PROP_ROCKY_PHONE_V2",
+      "PROP_SAMOSA_PLATTER"
+    ]
+  },
+  "assets": [
+    {
+      "id": "BG_CAFE_MONSOON_BLACKOUT",
+      "kind": "background",
+      "shots": [
+        "S01-A",
+        "S01-B",
+        "S01-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_PERFORMANCE",
+      "kind": "background",
+      "shots": [
+        "S04-A",
+        "S04-B",
+        "S04-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_PORTRAIT_BOARD",
+      "kind": "background",
+      "shots": [
+        "S08-A",
+        "S08-B",
+        "S08-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_PUBLIC_CLIMAX",
+      "kind": "background",
+      "shots": [
+        "S11-A",
+        "S11-B",
+        "S11-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_QUIET_RAIN",
+      "kind": "background",
+      "shots": [
+        "S09-A",
+        "S09-B",
+        "S09-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_REACTION_MAP",
+      "kind": "background",
+      "shots": [
+        "S10-A",
+        "S10-B",
+        "S10-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_SHUTTER_RAIN",
+      "kind": "background",
+      "shots": [
+        "S05-A",
+        "S05-B",
+        "S05-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_SYSTEM_PANIC",
+      "kind": "background",
+      "shots": [
+        "S12-A",
+        "S12-B",
+        "S12-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_TABLE_MONTAGE",
+      "kind": "background",
+      "shots": [
+        "S07-A",
+        "S07-B",
+        "S07-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_VOTE",
+      "kind": "background",
+      "shots": [
+        "S06-A",
+        "S06-B",
+        "S06-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_WARM_RESTORED",
+      "kind": "background",
+      "shots": [
+        "S13-A",
+        "S13-B",
+        "S13-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_CAFE_WARM_WIDE",
+      "kind": "background",
+      "shots": [
+        "S02-A",
+        "S02-B",
+        "S02-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_TABLE7_AFTER_RAIN",
+      "kind": "background",
+      "shots": [
+        "S14-A",
+        "S14-B",
+        "S14-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "BG_TABLE7_V2",
+      "kind": "background",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_CROWD_CAFE",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S05-A",
+        "S05-B",
+        "S05-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_CROWD_PHONES_DOWN",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S12-A",
+        "S12-B",
+        "S12-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_GOLU_CHOICE",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S08-A",
+        "S08-B",
+        "S08-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_GOLU_CLOSE_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_GOLU_CONFESSION",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S09-A",
+        "S09-B",
+        "S09-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_GOLU_HURT_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S07-A",
+        "S07-B",
+        "S07-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_GOLU_TABLE7",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S11-A",
+        "S11-B",
+        "S11-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_KHATTRI_CAFE_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_KHATTRI_COMPOSED",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S08-A",
+        "S08-B",
+        "S08-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_KHATTRI_CONFESSION",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S11-A",
+        "S11-B",
+        "S11-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_KHATTRI_DEDUCTION",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S10-A",
+        "S10-B",
+        "S10-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_KHATTRI_HURT",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S09-A",
+        "S09-B",
+        "S09-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_ROCKY_CAFE_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_ROCKY_CONFESSION",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S11-A",
+        "S11-B",
+        "S11-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_ROCKY_PROTECT",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S08-A",
+        "S08-B",
+        "S08-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_ROCKY_SOFTEN",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S09-A",
+        "S09-B",
+        "S09-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_CAFE_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S02-A",
+        "S02-B",
+        "S02-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_CONFLICT",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S06-A",
+        "S06-B",
+        "S06-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_FINAL_V2",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S14-A",
+        "S14-B",
+        "S14-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_NIGHT",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S01-A",
+        "S01-B",
+        "S01-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_PERFORMANCE",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S04-A",
+        "S04-B",
+        "S04-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "CHAR_TRIO_RELEASE",
+      "kind": "character_pose_or_performance",
+      "shots": [
+        "S13-A",
+        "S13-B",
+        "S13-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "FX_EMERGENCY_BOARD",
+      "kind": "effect",
+      "shots": [
+        "S07-A",
+        "S07-B",
+        "S07-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "FX_LIGHTNING_BROKEN_BARS",
+      "kind": "effect",
+      "shots": [
+        "S01-A",
+        "S01-B",
+        "S01-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "FX_MONSOON_WINDOWS",
+      "kind": "effect",
+      "shots": [
+        "S05-A",
+        "S05-B",
+        "S05-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "FX_REACTION_COUNTER",
+      "kind": "effect",
+      "shots": [
+        "S04-A",
+        "S04-B",
+        "S04-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "FX_SCREEN_COLOR_DRAIN",
+      "kind": "effect",
+      "shots": [
+        "S12-A",
+        "S12-B",
+        "S12-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_BILL_PHOTO_EVIDENCE",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S06-A",
+        "S06-B",
+        "S06-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_BROKEN_BARS_STICKER",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S14-A",
+        "S14-B",
+        "S14-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_CHAI_SAUCER",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S04-A",
+        "S04-B",
+        "S04-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_CHALLENGE_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S05-A",
+        "S05-B",
+        "S05-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_COUNTER_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S04-A",
+        "S04-B",
+        "S04-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_EMPTY_RAINCOAT",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_GOLU_PHONE_V2",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S02-A",
+        "S02-B",
+        "S02-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_MULTI_PHONE_MESSAGES",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S07-A",
+        "S07-B",
+        "S07-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_OFFICIAL_NETWORK_NOTICE",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S14-A",
+        "S14-B",
+        "S14-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PANIC_BOARD_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S12-A",
+        "S12-B",
+        "S12-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PHONE_FACE_DOWN",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S10-A",
+        "S10-B",
+        "S10-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PHONE_QUESTION_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S03-A",
+        "S03-B",
+        "S03-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PHONE_SYSTEM",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S01-A",
+        "S01-B",
+        "S01-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PRIVATE_DEAL_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S08-A",
+        "S08-B",
+        "S08-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_PUBLIC_BOARD_V2",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S01-A",
+        "S01-B",
+        "S01-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_REACTION_BOARD",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S10-A",
+        "S10-B",
+        "S10-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_REAL_QUIZ_BOARD",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S13-A",
+        "S13-B",
+        "S13-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_ROCKY_PHONE_V2",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S14-A",
+        "S14-B",
+        "S14-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_SAMOSA_PLATTER",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S13-A",
+        "S13-B",
+        "S13-C"
+      ],
+      "priority": "P2",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_TABLE7_RAINCOAT",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S02-A",
+        "S02-B",
+        "S02-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_TRIPLE_RECEIPT",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S11-A",
+        "S11-B",
+        "S11-C",
+        "S13-A",
+        "S13-B",
+        "S13-C"
+      ],
+      "priority": "P0",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    },
+    {
+      "id": "PROP_VOTE_UI",
+      "kind": "prop_or_interface",
+      "shots": [
+        "S06-A",
+        "S06-B",
+        "S06-C"
+      ],
+      "priority": "P1",
+      "creation_state": "not_created",
+      "provenance_state": "missing",
+      "rights_state": "unverified",
+      "approval_state": "not_reviewed"
+    }
+  ],
+  "boundaries": {
+    "claims_assets_created": false,
+    "claims_provenance_verified": false,
+    "claims_rights_cleared": false,
+    "claims_art_approved": false
+  },
+  "truth": "Priority is sequencing guidance, not completion evidence."
+}

@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "reviewed_at": "2026-11-12T19:44:00Z",
+  "scope": "Static, non-executing usefulness review of recent and high-value Google Drive material for TOONBAAZI ULTIMATE EXTREME GOD TIER",
+  "method": {
+    "active_recent_metadata_reviewed": 50,
+    "trash_recent_metadata_reviewed": 50,
+    "selected_text_files_read_statically": 10,
+    "archives_executed": false,
+    "legacy_agents_executed": false,
+    "files_restored": false,
+    "cloud_mutation_performed": false
+  },
+  "useful_confirmed": [
+    {
+      "drive_id": "1zqGatA9oRNCCb-epBmRSAdw49hf-LzAA",
+      "name": "TOONBAAZI_HYBRID_DNA_BLUEPRINT_V1.md",
+      "classification": "USEFUL_ALREADY_INTEGRATED",
+      "use": "Take/transform/reject originality model, measured visual targets and measured voice baselines",
+      "repository_destination": "toonbaazi/series-canon.json",
+      "caveat": "Claims about available local tools or runtimes are historical and are not current execution evidence."
+    },
+    {
+      "drive_id": "1n1u39iCxpZh4jG0KBzHYrrCIOKTb60_7",
+      "name": "TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py",
+      "classification": "CANONICAL_SOURCE_ALREADY_INTEGRATED",
+      "use": "Owner long-form 5-10 minute direction and multi-act structure",
+      "repository_destination": "toonbaazi/dna/drive-source-manifest.json"
+    },
+    {
+      "drive_id": "1uz9TKowN-uA2C8MS_8B9Uf7yxZa0ULt2",
+      "name": "00_START_HERE_LONG_VIDEO.md",
+      "classification": "USEFUL_EXTERNAL_ASSET_MAP",
+      "use": "Maps EP01 voice packs, retakes, technical-audit artifacts, Rhubarb archive and unfinished production gaps",
+      "caveat": "It proves file references and historical technical notes, not perceptual voice quality, finished animation, rights clearance or release readiness."
+    },
+    {
+      "drive_id": "1p_vtQJkXxYwV75EFiuDuVpRELgTtwV7u",
+      "name": "TOONBAAZI_DRIVE_BACKUP_INDEX_2026-11-11.md",
+      "classification": "USEFUL_RECOVERY_INDEX",
+      "use": "Maps protected character, expression, production, code, worker-state and multipart Dropbox backups with Drive IDs and hashes",
+      "caveat": "Index claims are historical; only the previously scoped restore receipt is independently verified in this repository."
+    }
+  ],
+  "useful_recovery_candidates_not_imported": [
+    {
+      "name": "CHARACTER_v1_LOCKED.png",
+      "location_claim": "inside TOONBAAZI_DROPBOX_DNA_ORIGINALS_2026-11-11.zip",
+      "container_drive_id": "1_YEGnDo3rwov-suLusv5EBWcKGpjK1gu",
+      "classification": "POTENTIALLY_USEFUL_OLD_CHARACTER_REFERENCE",
+      "reason_not_imported": "No standalone Drive file exists and the internal archive member was not independently extracted or visually reviewed in this round. Preserve container for later consented comparison; never promote it to canon automatically."
+    },
+    {
+      "names": ["movement_dna.py", "voice_dna.py", "visual_dna.py", "dna_compare.py"],
+      "location_claim": "inside protected worker/code backups",
+      "classification": "POTENTIALLY_USEFUL_STATIC_TECHNIQUES",
+      "use": "Could inform optical-flow pacing, voice measurement and visual consistency checks",
+      "reason_not_imported": "No standalone Drive files were found, code was not extracted or audited, and no script was executed. Existing repository gates remain authoritative."
+    },
+    {
+      "name": "16 historical MP4 renders",
+      "location_claim": "inside protected Dropbox-origin multipart archive and some active standalone Drive files",
+      "classification": "USEFUL_COMPARISON_AND_RECOVERY_MEDIA",
+      "use": "Possible movement/pacing comparison and rollback evidence",
+      "reason_not_imported": "Historical renders are not current approved candidates; rights, quality and continuity are unverified."
+    }
+  ],
+  "conflicting_or_archival_only": [
+    {
+      "drive_id": "1WFd8StEuLrP2OfcYjFNKJqoJQA6MR3ep",
+      "name": "TOONBAZI_GOD_TIER_FINAL_LOCKED.json",
+      "classification": "CONFLICTING_ARCHIVAL_SOURCE",
+      "conflicts": [
+        "Defines 60-second primary episodes instead of current 5-10 minute long-form canon",
+        "Contains voice pitch values that conflict with the measured hybrid-v2 baselines",
+        "Uses compulsory Khattri mastermind/smirk and fixed failure patterns that conflict with current ensemble-agency rules"
+      ],
+      "decision": "Retain as provenance only; do not activate or merge blindly."
+    },
+    {
+      "drive_id": "1Cj1v6zETtj99r0hMkusCZy_vTb27YsYc",
+      "name": "ARCHIVED_TONBAZI_MASTER_BLUEPRINT_100_LOCKED.py",
+      "classification": "SUPERSEDED_60_SECOND_BLUEPRINT",
+      "decision": "Do not use as current production authority."
+    },
+    {
+      "drive_id": "1qR5nwd1hc7Jz3ZqhufMaNqFvGXx2ZYgU",
+      "name": "MASTER_BLUEPRINT.md",
+      "classification": "MIXED_HISTORICAL_HANDOFF",
+      "decision": "Useful for provenance and old asset notes only; its 60-second Episode 1 package is superseded by current long-form work."
+    },
+    {
+      "drive_id": "1rw5pAbjKyv7iMZtCazN2bzc6DZ5G21Su",
+      "name": "HANDOVER-CH2-STEPS.md",
+      "classification": "REJECTED_LEGACY_CHANNEL_HANDOVER",
+      "conflicts": [
+        "Depends on Babloo identity/material prohibited by current owner direction",
+        "Describes tokenized upload automation and external publishing paths that remain owner-gated",
+        "Cannot establish actual sandbox or credential isolation"
+      ],
+      "decision": "Do not execute, distribute or restore."
+    },
+    {
+      "name": "JARVIS-BRAIN and BRIDGE-LAPTOP material",
+      "classification": "QUARANTINED_LEGACY_MATERIAL",
+      "decision": "No wholesale activation. Selective ideas are already covered by current fail-closed continuity, audit and scheduling controls."
+    }
+  ],
+  "excluded_without_reading": [
+    {
+      "drive_id": "1afEExe3JOGIZghNIwAzB-5fG86jvZq-Z",
+      "name": "00_READ_ME_FIRST_DO_NOT_TOUCH.md",
+      "reason": "Finance/trading scope is prohibited and explicitly marked do not touch."
+    },
+    {
+      "name": "credential-, key-, token- and vault-looking legacy files",
+      "reason": "Sensitive material was inventoried by metadata only and not opened, exposed or used."
+    }
+  ],
+  "net_new_value": {
+    "new_current_canon_found": false,
+    "new_production_ready_asset_found": false,
+    "new_recovery_reference_candidate_found": true,
+    "new_unaudited_tool_ideas_found": true,
+    "safe_action": "Record candidates and preserve their containers; do not restore or activate old systems."
+  },
+  "truth": "The Drive review found useful recovery and comparison material, especially a claimed old CHARACTER_v1_LOCKED reference, historical renders and DNA-analysis scripts inside protected archives. The strongest craft rules and long-form source were already integrated in the repository. Conflicting 60-second, Babloo, JARVIS and bridge material remains non-authoritative and was not executed or restored."
+}

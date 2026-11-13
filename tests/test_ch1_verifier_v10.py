@@ -1,18 +1,111 @@
-import hashlib,json,re,subprocess,tempfile,unittest,zipfile
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+import zipfile
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];APP=ROOT/'bridge/ch1-verifier-v10';ZIP=APP/'UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip'
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "bridge/ch1-verifier-v10"
+ZIP = APP / "UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip"
+
+
 class Ch1VerifierV10Tests(unittest.TestCase):
- def test_package_is_hash_bound_and_contains_no_powershell_or_credentials(self):
-  expected=(APP/'PACKAGE-SHA256.txt').read_text().split()[0];self.assertEqual(hashlib.sha256(ZIP.read_bytes()).hexdigest(),expected)
-  with zipfile.ZipFile(ZIP) as archive:
-   names=archive.namelist();self.assertFalse(any(name.lower().endswith(('.ps1','.pfx','.pem','.key')) for name in names));self.assertEqual(len(names),5);payload='\n'.join(archive.read(name).decode(errors='ignore') for name in names)
-  self.assertNotRegex(payload,re.compile(r'client_secret\s*[=:]\s*["\'][^"\']+',re.I));self.assertNotIn('ExecutionPolicy Bypass',payload)
- def test_preflight_is_offline_no_write_and_names_exact_scope(self):
-  with tempfile.TemporaryDirectory() as temp:
-   before=list(Path(temp).iterdir());result=subprocess.run(['python3',str(APP/'verifier.py'),'--preflight'],cwd=temp,capture_output=True,text=True,env={'PYTHONDONTWRITEBYTECODE':'1'});after=list(Path(temp).iterdir())
-  self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertEqual(before,after);self.assertIn('POWERSHELL_USED=NO',result.stdout);self.assertIn('ADMIN_REQUIRED=NO',result.stdout);self.assertIn('INSTALLATION_REQUIRED=NO',result.stdout);self.assertIn('OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.readonly',result.stdout);self.assertIn('TOKEN_PERSISTENCE=NO',result.stdout)
- def test_verifier_has_pkce_state_exact_handle_readback_and_revocation(self):
-  source=(APP/'verifier.py').read_text();self.assertIn("code_challenge_method':'S256'",source);self.assertIn("result.get('state')!=state",source);self.assertIn("'mine':'true'",source);self.assertIn("granted!={SCOPE}",source);self.assertIn('revoked=revoke(access)',source);self.assertIn("if not revoked:raise ValueError",source);self.assertIn("filedialog.askopenfilename",source);self.assertIn("args.client_config,args.output=guided_paths()",source);self.assertNotIn('videos.insert',source);self.assertNotIn('channels.update',source)
- def test_build_is_deterministic(self):
-  before=hashlib.sha256(ZIP.read_bytes()).hexdigest();result=subprocess.run(['python3',str(APP/'build_package.py')],cwd=ROOT,capture_output=True,text=True,env={'PYTHONDONTWRITEBYTECODE':'1'});after=hashlib.sha256(ZIP.read_bytes()).hexdigest();self.assertEqual(result.returncode,0,result.stdout+result.stderr);self.assertEqual(before,after)
-if __name__=='__main__':unittest.main()
+    def test_package_is_hash_bound_and_contains_no_powershell_or_credentials(self):
+        expected = (APP / "PACKAGE-SHA256.txt").read_text().split()[0]
+        self.assertEqual(hashlib.sha256(ZIP.read_bytes()).hexdigest(), expected)
+        with zipfile.ZipFile(ZIP) as archive:
+            names = archive.namelist()
+            self.assertFalse(any(name.lower().endswith((".ps1", ".pfx", ".pem", ".key")) for name in names))
+            self.assertEqual(len(names), 5)
+            payload = "\n".join(archive.read(name).decode(errors="ignore") for name in names)
+        self.assertNotRegex(payload, re.compile(r"client_secret\s*[=:]\s*[\"'][^\"']+", re.I))
+        self.assertNotIn("ExecutionPolicy Bypass", payload)
+
+    def test_preflight_is_offline_no_write_and_names_exact_scope(self):
+        with tempfile.TemporaryDirectory() as temp:
+            before = list(Path(temp).iterdir())
+            result = subprocess.run(
+                ["python3", str(APP / "verifier.py"), "--preflight"],
+                cwd=temp,
+                capture_output=True,
+                text=True,
+                env={"PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            after = list(Path(temp).iterdir())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(before, after)
+        self.assertIn("POWERSHELL_USED=NO", result.stdout)
+        self.assertIn("ADMIN_REQUIRED=NO", result.stdout)
+        self.assertIn("INSTALLATION_REQUIRED=NO", result.stdout)
+        self.assertIn("OAUTH_SCOPE=https://www.googleapis.com/auth/youtube.readonly", result.stdout)
+        self.assertIn("TOKEN_PERSISTENCE=NO", result.stdout)
+
+    def test_verifier_has_pkce_state_exact_handle_readback_and_revocation(self):
+        source = (APP / "verifier.py").read_text()
+        self.assertRegex(source, r'["\']code_challenge_method["\']:\s*["\']S256["\']')
+        self.assertRegex(source, r'result\.get\(["\']state["\']\)\s*!=\s*state')
+        self.assertRegex(source, r'["\']mine["\']:\s*["\']true["\']')
+        self.assertRegex(source, r'granted\s*!=\s*\{SCOPE\}')
+        self.assertIn("revoked = revoke(revocation_target)", source)
+        self.assertRegex(source, r"if not revoked:\s*\n\s*raise ValueError")
+        self.assertIn("filedialog.askopenfilename", source)
+        self.assertRegex(source, r"args\.client_config,\s*args\.output\s*=\s*guided_paths\(\)")
+        self.assertNotIn("videos.insert", source)
+        self.assertNotIn("channels.update", source)
+
+    def test_callback_and_receipt_are_hardened(self):
+        source = (APP / "verifier.py").read_text()
+        self.assertIn('callback_path = "/oauth2callback/" + secrets.token_urlsafe', source)
+        self.assertIn('self.send_header("Cache-Control", "no-store")', source)
+        self.assertIn("temporary.replace(output)", source)
+        self.assertIn('if "web" in document', source)
+        self.assertIn('revocation_target = refresh if isinstance(refresh, str) and refresh else access', source)
+        self.assertLess(source.index("if granted != {SCOPE}"), source.index("revoked = revoke(revocation_target)"))
+        self.assertLess(source.index("revoked = revoke(revocation_target)"), source.index("if verification_error is not None"))
+        self.assertIn("if not isinstance(channel_id, str) or not channel_id", source)
+
+    def test_cmd_launchers_preserve_verifier_exit_status(self):
+        for name in ("APPROVE-READONLY.cmd", "RUN-READONLY.cmd", "START-HERE.cmd"):
+            source = (APP / name).read_text()
+            self.assertNotRegex(source, r"\([^\r\n]*verifier\.py[^\r\n]*%errorlevel%\)")
+            self.assertIn("exit /b %errorlevel%", source if name != "APPROVE-READONLY.cmd" else source.replace("%result%", "%errorlevel%"))
+
+    def test_wrong_scope_token_is_revoked_before_failure(self):
+        spec = importlib.util.spec_from_file_location("ch1_v10_verifier", APP / "verifier.py")
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        server = mock.Mock(server_port=49152)
+        with (
+            mock.patch.object(verifier, "load_installed_config", return_value=("client", None)),
+            mock.patch.object(verifier.http.server, "HTTPServer", return_value=server),
+            mock.patch.object(verifier.webbrowser, "open"),
+            mock.patch.object(verifier, "receive_callback", return_value={"state": "replaced", "code": "code"}),
+            mock.patch.object(verifier.secrets, "token_urlsafe", side_effect=["replaced", "path-token"]),
+            mock.patch.object(verifier, "post", return_value={"access_token": "ephemeral", "scope": "unexpected.scope"}),
+            mock.patch.object(verifier, "revoke", return_value=True) as revoke,
+        ):
+            with self.assertRaisesRegex(ValueError, "granted scope"):
+                verifier.run(Path("unused.json"), Path("unused-receipt.json"))
+        revoke.assert_called_once_with("ephemeral")
+
+    def test_build_is_deterministic(self):
+        before = hashlib.sha256(ZIP.read_bytes()).hexdigest()
+        result = subprocess.run(
+            ["python3", str(APP / "build_package.py")],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env={"PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        after = hashlib.sha256(ZIP.read_bytes()).hexdigest()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(before, after)
+
+
+if __name__ == "__main__":
+    unittest.main()

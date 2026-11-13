@@ -3,7 +3,21 @@ setlocal
 cd /d "%~dp0"
 echo This opens a local file chooser, then the official Google read-only consent page.
 echo No PowerShell, installation, Administrator mode, token persistence, or channel write is used.
-where py >nul 2>nul && (py -3 verifier.py --guided & exit /b %errorlevel%)
-where python >nul 2>nul && (python verifier.py --guided & exit /b %errorlevel%)
+where py >nul 2>nul
+if not errorlevel 1 goto use_py
+where python >nul 2>nul
+if not errorlevel 1 goto use_python
 echo BLOCKED=Python 3 not found. Nothing was installed or changed.
 exit /b 1
+
+:use_py
+py -3 verifier.py --guided
+set "result=%errorlevel%"
+if "%result%"=="0" start "" explorer.exe /select,"%USERPROFILE%\Downloads\ch1-owner-control-receipt.json"
+exit /b %result%
+
+:use_python
+python verifier.py --guided
+set "result=%errorlevel%"
+if "%result%"=="0" start "" explorer.exe /select,"%USERPROFILE%\Downloads\ch1-owner-control-receipt.json"
+exit /b %result%

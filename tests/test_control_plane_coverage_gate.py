@@ -41,6 +41,21 @@ class ControlPlaneCoverageGateTests(unittest.TestCase):
                     self.assertEqual(result, 1)
                     self.assertFalse(json.loads(output.getvalue())['ok'])
 
+    def test_meta_gate_requires_the_scoped_artifact_scan_step(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for rel in ("config/control-plane-coverage-contract.json", "config/safe-improvement-queue.json", ".github/workflows/control-plane.yml"):
+                dest = root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, dest)
+            workflow = root / '.github/workflows/control-plane.yml'
+            workflow.write_text(workflow.read_text().replace('name: Verify job-controlled artifact inputs', 'name: Removed scan'))
+            output = io.StringIO()
+            with patch.object(control_plane_coverage_gate, 'ROOT', root), patch.object(control_plane_coverage_gate, 'CONTRACT_PATH', root / 'config/control-plane-coverage-contract.json'), contextlib.redirect_stdout(output):
+                result = control_plane_coverage_gate.main()
+            self.assertEqual(result, 1)
+            self.assertFalse(json.loads(output.getvalue())['ok'])
+
     def test_contract_is_read_only_and_forbids_dangerous_command_classes(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         self.assertTrue(all(value is False for value in contract["boundaries"].values()))

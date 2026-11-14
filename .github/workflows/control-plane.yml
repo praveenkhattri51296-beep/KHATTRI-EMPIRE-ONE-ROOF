@@ -30,6 +30,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
+      - name: Install pinned offline artifact scanner
+        id: artifact_scanner_install
+        run: |
+          test ! -e "${RUNNER_TEMP}/ci-secret-scanner" && test ! -L "${RUNNER_TEMP}/ci-secret-scanner"
+          python -m pip install --disable-pip-version-check --no-cache-dir --ignore-installed --only-binary=:all: --require-hashes --target "${RUNNER_TEMP}/ci-secret-scanner" -r config/ci-secret-scan-requirements.txt
       - name: Workspace snapshot budget estimate
         env:
           SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha }}
@@ -39,22 +44,19 @@ jobs:
       - name: Canon and continuity integrity
         run: python scripts/canon_continuity_gate.py
       - name: Tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
         run: |
           set +e
           test_log="${RUNNER_TEMP}/unit-tests.log"
           python scripts/run_bounded_tests.py --log "$test_log"
           rc=$?
-          cat "$test_log"
           if [ "$rc" -ne 0 ]; then
-            message="$(tail -n 80 "$test_log")"
-            message="${message//'%'/'%25'}"
-            message="${message//$'\r'/'%0D'}"
-            message="${message//$'\n'/'%0A'}"
-            echo "::error title=Unit test diagnostics::$message"
+            echo '::error title=Unit tests::Tests failed; raw output is not emitted to platform logs.'
           fi
           exit "$rc"
       - name: Fail-closed hygiene gate
-        run: python scripts/hygiene_gate.py
+        run: python scripts/hygiene_gate.py > /dev/null
       - name: Reproducible cache prevention and residue gate
         run: python scripts/storage_hygiene_gate.py
       - name: Exact current/retired agent guard
@@ -70,7 +72,7 @@ jobs:
       - name: Current official platform-policy review gate
         run: python scripts/platform_policy_review_gate.py
       - name: Exact-asset rights clearance gate
-        run: python scripts/rights_clearance_gate.py
+        run: python scripts/rights_clearance_gate.py > /dev/null
       - name: Exact-candidate rights intake routing gate
         run: python scripts/rights_intake_board_gate.py
       - name: EP01 evidence readiness gate
@@ -78,7 +80,7 @@ jobs:
       - name: EP01 active selected-Version-B production revision build and preflight
         run: |
           python scripts/build_ep01_active_package.py
-          python scripts/ep01_active_preflight.py
+          python scripts/ep01_active_preflight.py > /dev/null
           python scripts/pre_voice_readiness.py
           python scripts/build_ch2_prevoice_board.py
           python scripts/ch2_prevoice_board_gate.py
@@ -95,7 +97,7 @@ jobs:
       - name: One-source truth verification
         run: python scripts/toonbaazi_truth.py --verify
       - name: Creative lineage and score-scope guard
-        run: python scripts/creative_lineage_preflight.py
+        run: python scripts/creative_lineage_preflight.py > /dev/null
       - name: Evidence-gated next-episode autopilot contract
         run: |
           python scripts/next_episode_autopilot.py --verify
@@ -108,7 +110,7 @@ jobs:
           python scripts/season2_treatment_lock.py
           python scripts/presentation_confusion_scan.py
           python scripts/ep01_stage_score.py --verify
-          python scripts/ep01_stage3_preflight.py
+          python scripts/ep01_stage3_preflight.py > /dev/null
       - name: EP01 preserved V1 animatic review build and preflight
         run: |
           python scripts/build_dialogue_timing.py
@@ -119,7 +121,7 @@ jobs:
       - name: EP01 packaging tournament preflight
         run: python scripts/packaging_preflight.py
       - name: EP01 P0 design-brief preflight
-        run: python scripts/design_brief_preflight.py
+        run: python scripts/design_brief_preflight.py > /dev/null
       - name: Toonbaazi team evidence scorecard
         run: python scripts/team_scorecard.py
       - name: CH1 owner-control readiness gate
@@ -139,7 +141,7 @@ jobs:
       - name: Evidence-based autonomy control gate
         run: python scripts/autonomy_control_gate.py
       - name: Owner-gated disaster-recovery plan
-        run: python scripts/disaster_recovery_gate.py
+        run: python scripts/disaster_recovery_gate.py > /dev/null
       - name: Privacy-minimal committed backup-delta accounting
         run: python scripts/recovery_delta_gate.py
       - name: Privacy-minimal owner status
@@ -155,21 +157,24 @@ jobs:
       - name: Bounded sequential safe improvement queue
         run: python scripts/safe_improvement_runner.py
       - name: Safe agent cycle
-        run: python main.py run
+        run: python main.py run > /dev/null
       - name: Build tamper-evident status proof manifest
+        id: status_manifest
         if: always()
-        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json"
+        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null
+      - name: Verify job-controlled artifact inputs
+        id: scoped_artifact_scan
+        if: always()
+        env:
+          PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
+          SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}
+          MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}
+        run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1
       - name: Status proof
-        if: always()
+        if: ${{ always() && steps.scoped_artifact_scan.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: control-plane-status-${{ github.run_id }}
-          path: |
-            reports/*.json
-            ${{ runner.temp }}/unit-tests.log
-            ${{ runner.temp }}/status-proof-manifest.json
-            config/retention-policy.json
-            state/rights-manifest.json
-            state/toonbaazi-development.json
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/scanned-status/
+          if-no-files-found: error
           retention-days: 30

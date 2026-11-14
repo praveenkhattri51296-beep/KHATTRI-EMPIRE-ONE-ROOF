@@ -5,10 +5,31 @@ import unittest
 from datetime import datetime,timezone
 from pathlib import Path
 
+from scripts import owner_doctor
+
 ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/"scripts/owner_doctor.py"
 
 class OwnerDoctorTests(unittest.TestCase):
+    def test_status_retention_requires_a_single_success_gated_staged_upload(self):
+        workflow = (ROOT / '.github/workflows/control-plane.yml').read_text(encoding='utf-8')
+        self.assertTrue(owner_doctor.status_artifacts_safely_gated(workflow))
+        changes = (
+            ("if: ${{ always() && steps.scoped_artifact_scan.outcome == 'success' }}", 'if: always()'),
+            ('path: ${{ runner.temp }}/scanned-status/', 'path: reports/*.json'),
+            ('id: scoped_artifact_scan', 'id: missing_scan'),
+            ('MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}', 'MANIFEST_STEP_OUTCOME: success'),
+            ('if-no-files-found: error', 'if-no-files-found: warn'),
+            ('path: ${{ runner.temp }}/scanned-status/\n',
+             'path: ${{ runner.temp }}/scanned-status/\n          path: reports/*.json\n'),
+        )
+        for before, after in changes:
+            with self.subTest(change=before):
+                self.assertIn(before, workflow)
+                self.assertFalse(owner_doctor.status_artifacts_safely_gated(workflow.replace(before, after)))
+        second_upload = workflow + '\n      - uses: actions/upload-artifact@' + 'a' * 40 + '\n'
+        self.assertFalse(owner_doctor.status_artifacts_safely_gated(second_upload))
+
     def test_doctor_regenerates_reports_and_never_mutates(self):
         result=subprocess.run(["python3",str(SCRIPT)],cwd=ROOT,capture_output=True,text=True,check=False)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)

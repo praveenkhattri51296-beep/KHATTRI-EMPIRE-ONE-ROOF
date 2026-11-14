@@ -22,6 +22,19 @@ class ProjectValidationTests(unittest.TestCase):
             match = re.match(r'^\s*(?:run:\s*)?python\s+(.+)$', line)
             if match:
                 args = shlex.split(match.group(1))
+                if args[:2] == ['-m', 'pip']:
+                    self.assertIn('--require-hashes', args)
+                    self.assertIn('--target', args)
+                    self.assertIn('config/ci-secret-scan-requirements.txt', args)
+                    continue  # CI-only scanner installation
+                if args[0] in {
+                    'scripts/hygiene_gate.py', 'scripts/rights_clearance_gate.py',
+                    'scripts/ep01_active_preflight.py', 'scripts/design_brief_preflight.py',
+                    'scripts/creative_lineage_preflight.py', 'scripts/ep01_stage3_preflight.py',
+                    'scripts/disaster_recovery_gate.py', 'scripts/status_proof_manifest.py', 'main.py',
+                }:
+                    self.assertEqual(args[-2:], ['>', '/dev/null'])
+                    args = args[:-2]  # prevent known candidate-bearing reports entering raw logs
                 if args[0] == 'scripts/run_bounded_tests.py':
                     self.assertEqual(args[1:], ['--log', '$test_log'])
                     from scripts.run_bounded_tests import TEST_ARGS
@@ -29,6 +42,9 @@ class ProjectValidationTests(unittest.TestCase):
                 elif args[0] == 'scripts/status_proof_manifest.py':
                     self.assertEqual(args[1:], ['--output', '${RUNNER_TEMP}/status-proof-manifest.json'])
                     args = [args[0], '--verify']  # do not write a CI artifact locally
+                elif args[0] == 'scripts/ci_artifact_secret_gate.py':
+                    self.assertEqual(args, ['scripts/ci_artifact_secret_gate.py', '>', '/dev/null', '2>&1'])
+                    continue  # CI-only staging and job summary; tested independently
                 expected.append(args)
         actual = [args for _, args in validate_project.STEPS]
         self.assertEqual(actual, expected)

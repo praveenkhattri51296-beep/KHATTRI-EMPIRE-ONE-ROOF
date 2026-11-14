@@ -15,6 +15,7 @@
       "Strict progression and scoped evidence view",
       "Bounded sequential safe improvement queue",
       "Status proof",
+      "Verify job-controlled artifact inputs",
       "Unattended read-only safety gate",
       "Build tamper-evident status proof manifest",
       "Workspace snapshot budget estimate"

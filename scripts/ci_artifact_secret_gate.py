@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Scan the exact job-controlled upload files; never print candidate material.
+"""Scan exact job-controlled status inputs; never print candidate material.
 
 GitHub-managed automatic logs are outside this gate. The detector is heuristic,
-not a proof of secret absence. Upload must consume only the staged directory.
+not a proof of secret absence. No status artifact is uploaded in this workflow.
 """
 from __future__ import annotations
 
@@ -26,6 +26,22 @@ MAX_TOTAL = 12_000_000
 MAX_FILES = 256
 MAX_EVIDENCE_BYTES = 12_000_000
 MAX_EVIDENCE_READS = 1024
+MAX_CANDIDATES = 4096
+MAX_CANDIDATE_BYTES = 64_000
+MAX_CANDIDATE_MEMORY = 2_000_000
+MAX_SUMMARY_BYTES = 128_000  # well below the platform's per-step summary limit
+ARTIFACT_STATUS = 'ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED'
+QUOTA_RESOLUTION = 'NOT_VERIFIED'
+SUMMARY_HEADER = b'### Job-controlled artifact scan\n\n```json\n'
+SUMMARY_FOOTER = b'\n```\n'
+POLICY_PATH = 'config/unattended-safety-contract.json'
+SUCCESS_CHECKS = (
+    'REVIEWED_PLUGIN_SET', 'NO_UPLOAD_POLICY', 'POSITIVE_CONTROL_NO_INLINE_ALLOWLIST',
+    'BOUNDED_EXACT_INPUTS', 'MANIFEST_BINDING', 'OFFLINE_DETECTOR',
+    'NARROW_INDEPENDENT_EVIDENCE', 'BOUNDED_EVIDENCE_READS', 'NO_UPLOAD_OR_STAGING',
+)
+FAILURE_CHECKS = frozenset({'SCAN_BLOCKED', 'SCANNER_INSTALL_NOT_SUCCESS',
+                            'MANIFEST_STEP_NOT_SUCCESS', 'SCANNER_UNAVAILABLE_OR_ERROR'})
 FIXED = ('config/retention-policy.json', 'state/rights-manifest.json', 'state/toonbaazi-development.json')
 CONTINUITY = ('state/agent-resume-ledger.json', 'config/canon-continuity-registry.json',
               'config/ch1-subline-canon.json', 'state/tracked-archive-provenance-2026-11-13.json')
@@ -67,7 +83,6 @@ CLASSIFIABLE_FILES = {logical for logical, _ in DIGEST_EVIDENCE} | {
 ACTION_PIN_FINGERPRINTS = {
     'actions/checkout': '7b92dfb0a41ae84b79dafe0925806c266871ceef70145c35b95f65591f617393',
     'actions/setup-python': 'c5039c8e72ac52d98b249bfc3e855930620800f1f04cfb14256aa263e7dcb6f9',
-    'actions/upload-artifact': '65825d60038dc7d4b712b527e3fe6d7a48df2ed35acd3bb34e3f78382ead2600',
 }
 JSON_HEX_LINE = re.compile(r'\s*"([A-Za-z0-9_]+)"\s*:\s*"([0-9a-f]+)"\s*,?\s*')
 REVIEWED_PLUGINS = frozenset({
@@ -191,6 +206,25 @@ def reviewed_backup_evidence(root: Path, reader=None) -> frozenset[str]:
                         or path == 'state/publish-queue.json')):
             raise ValueError('restricted evidence path')
     return frozenset(paths)
+
+
+def validate_artifact_policy(root: Path) -> None:
+    """Pin the no-upload boundary and limits for any separately reviewed future upload."""
+    policy = json.loads(read_regular(root, POLICY_PATH), object_pairs_hook=unique)
+    required = policy.get('required') if isinstance(policy, dict) else None
+    expected = {
+        'artifact_upload_enabled': False,
+        'existing_artifact_deletion_authorized': False,
+        'artifact_status': ARTIFACT_STATUS,
+        'future_maximum_artifact_retention_days': 7,
+        'future_maximum_artifact_files': MAX_FILES,
+        'future_maximum_artifact_file_bytes': MAX_FILE,
+        'future_maximum_artifact_total_bytes': MAX_TOTAL,
+        'future_upload_requires_scanned_staging': True,
+    }
+    if not isinstance(required, dict) or any(type(required.get(k)) is not type(v) or required.get(k) != v
+                                             for k, v in expected.items()):
+        raise ValueError('artifact policy invalid or weakened')
 
 
 def inputs(root: Path, temp: Path) -> dict[str, bytes]:
@@ -326,10 +360,52 @@ class EvidenceBudgetExceeded(Exception):
     pass
 
 
-def run(root: Path, temp: Path, detector) -> dict:
-    result = {'pass': False, 'files': [], 'candidate_count': 0, 'classified_count': 0,
-              'unclassified_count': 0, 'checks': [],
-              'automatic_logs': 'NOT_VERIFIED_PLATFORM_MANAGED'}
+class CandidateGuard:
+    """Keep bounded candidate bytes only in memory to prevent summary disclosure."""
+    def __init__(self):
+        self.values = set()
+        self.total = 0
+        self.complete = True
+
+    def observe(self, value):
+        if not isinstance(value, str) or len(value) > MAX_CANDIDATE_BYTES:
+            self.complete = False
+            raise ValueError('invalid candidate')
+        try:
+            data = value.encode('utf-8')
+        except UnicodeError:
+            self.complete = False
+            raise ValueError('invalid candidate encoding') from None
+        if not data or len(data) > MAX_CANDIDATE_BYTES:
+            self.complete = False
+            raise ValueError('candidate length limit')
+        if data not in self.values:
+            if self.total + len(data) > MAX_CANDIDATE_MEMORY:
+                self.complete = False
+                raise ValueError('candidate memory limit')
+            self.values.add(data)
+            self.total += len(data)
+
+    def verify(self, payload: bytes):
+        if not self.complete or any(value in payload for value in self.values):
+            raise ValueError('summary redaction could not be established')
+
+
+def empty_result() -> dict:
+    return {
+        'schema_version': 1, 'pass': False, 'files': [], 'candidate_count': 0,
+        'classified_count': 0, 'unclassified_count': 0, 'checks': [],
+        'scope': 'JOB_CONTROLLED_STATUS_INPUTS_ONLY',
+        'automatic_logs': 'NOT_VERIFIED_PLATFORM_MANAGED',
+        'artifact_status': ARTIFACT_STATUS,
+        'quota_resolution': QUOTA_RESOLUTION,
+        'summary_verification': 'SAME_STEP_READBACK_REQUIRED_FOR_SUCCESS',
+    }
+
+
+def run(root: Path, temp: Path, detector, candidates: CandidateGuard | None = None) -> dict:
+    result = empty_result()
+    candidates = candidates if candidates is not None else CandidateGuard()
     evidence_bytes = evidence_reads = 0
     inventory_bytes = None
     def bounded_evidence(source_root, path):
@@ -349,6 +425,11 @@ def run(root: Path, temp: Path, detector) -> dict:
             inventory_bytes = data
         return data
     try:
+        validate_artifact_policy(root)
+        result['checks'].append('NO_UPLOAD_POLICY')
+        stage = temp / 'scanned-status'
+        if stage.exists() or stage.is_symlink():
+            raise ValueError('unexpected stale staging path')
         # The canary also proves that an inline allowlist marker cannot silence the scanner.
         control = 'AK' + 'IA' + '0123456789ABCDEF'
         fixture = 'fixture = "' + control + '"  # pragma: allowlist secret'
@@ -364,10 +445,14 @@ def run(root: Path, temp: Path, detector) -> dict:
         for logical, data in sorted(files.items()):
             text = data.decode('utf-8')
             lines = text.splitlines()
-            findings = list(detector(list(enumerate(lines, 1)), logical))
-            result['candidate_count'] += len(findings)
-            for finding in findings:
-                if classify(root, logical, lines, finding, manifest_hashes, bounded_evidence):
+            for finding in detector(list(enumerate(lines, 1)), logical):
+                if result['candidate_count'] >= MAX_CANDIDATES:
+                    candidates.complete = False
+                    raise ValueError('candidate limit exceeded')
+                candidates.observe(finding.secret_value)
+                classified = classify(root, logical, lines, finding, manifest_hashes, bounded_evidence)
+                result['candidate_count'] += 1
+                if classified:
                     result['classified_count'] += 1
                 else:
                     result['unclassified_count'] += 1
@@ -381,26 +466,121 @@ def run(root: Path, temp: Path, detector) -> dict:
         result['checks'].extend(['OFFLINE_DETECTOR', 'NARROW_INDEPENDENT_EVIDENCE', 'BOUNDED_EVIDENCE_READS'])
         if result['unclassified_count']:
             return result
-        stage = temp / 'scanned-status'
-        stage.mkdir(mode=0o700)  # must not exist: no overwrite or stale entries
-        for logical, data in sorted(files.items()):
-            target = stage / logical
-            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-            with os.fdopen(fd, 'wb') as output:
-                output.write(data)
-        result['checks'].append('STAGED_UPLOAD')
+        if stage.exists() or stage.is_symlink():
+            raise ValueError('unexpected staging path')
+        result['checks'].append('NO_UPLOAD_OR_STAGING')
         result['pass'] = True
     except Exception:
         # No exception text, filename, line, detector value, or raw output is disclosed.
+        result['checks'].append('SCAN_BLOCKED')
         result['pass'] = False
     return result
 
 
+def validate_attestation(result: dict) -> None:
+    """Allow only bounded, fixed-schema redacted output, including on scan failure."""
+    template = empty_result()
+    if not isinstance(result, dict) or set(result) != set(template):
+        raise ValueError('attestation schema')
+    for key in ('scope', 'automatic_logs', 'artifact_status', 'quota_resolution', 'summary_verification'):
+        if result[key] != template[key]:
+            raise ValueError('attestation boundary')
+    if type(result['schema_version']) is not int or result['schema_version'] != 1 or type(result['pass']) is not bool:
+        raise ValueError('attestation version or result')
+    counts = [result[key] for key in ('candidate_count', 'classified_count', 'unclassified_count')]
+    if (any(type(count) is not int or not 0 <= count <= MAX_CANDIDATES for count in counts)
+            or counts[0] != counts[1] + counts[2]):
+        raise ValueError('attestation counts')
+    checks = result['checks']
+    if (not isinstance(checks, list) or not all(isinstance(check, str) for check in checks)
+            or len(checks) != len(set(checks)) or not set(checks) <= set(SUCCESS_CHECKS) | FAILURE_CHECKS):
+        raise ValueError('attestation checks')
+    files = result['files']
+    if not isinstance(files, list) or len(files) > MAX_FILES:
+        raise ValueError('attestation file count')
+    paths, total = set(), 0
+    for row in files:
+        if not isinstance(row, dict) or set(row) != {'path_commitment_sha256', 'content_commitment_sha256', 'bytes'}:
+            raise ValueError('attestation file schema')
+        for key in ('path_commitment_sha256', 'content_commitment_sha256'):
+            if not isinstance(row[key], str) or not re.fullmatch(r'[0-9a-f]{64}', row[key]):
+                raise ValueError('attestation commitment')
+        if row['path_commitment_sha256'] in paths or type(row['bytes']) is not int or not 0 <= row['bytes'] <= MAX_FILE:
+            raise ValueError('attestation file boundary')
+        paths.add(row['path_commitment_sha256'])
+        total += row['bytes']
+    if total > MAX_TOTAL:
+        raise ValueError('attestation byte limit')
+    if result['pass'] and (tuple(checks) != SUCCESS_CHECKS or counts[2] != 0 or len(files) < len(FIXED) + 3):
+        raise ValueError('incomplete successful attestation')
+
+
+def publish_verified_attestation(result: dict, temp: Path, summary: Path, candidates: CandidateGuard) -> None:
+    """Write and reread the exact redacted bytes in this step's platform-owned file.
+
+    The file must already be empty and reside beneath RUNNER_TEMP; directory and
+    file opens do not follow symlinks. No candidate, path, or error is printed.
+    """
+    validate_attestation(result)
+    payload = SUMMARY_HEADER + json.dumps(result, sort_keys=True, separators=(',', ':')).encode('utf-8') + SUMMARY_FOOTER
+    if len(payload) > MAX_SUMMARY_BYTES:
+        raise ValueError('summary limit')
+    candidates.verify(payload)
+    if not temp.is_absolute() or not summary.is_absolute() or '..' in temp.parts or '..' in summary.parts:
+        raise ValueError('unsafe summary path')
+    temp = Path(os.path.abspath(temp))
+    try:
+        relative = summary.relative_to(temp).as_posix()
+    except ValueError:
+        raise ValueError('summary outside runner temp') from None
+    if (not re.fullmatch(r'[A-Za-z0-9_./-]+', relative)
+            or any(part in ('', '.', '..') for part in relative.split('/'))
+            or any(p.is_symlink() for p in (temp, *temp.parents))):
+        raise ValueError('unsafe summary path')
+    descriptors = []
+    try:
+        directory = os.open(temp, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        descriptors.append(directory)
+        parts = relative.split('/')
+        for part in parts[:-1]:
+            directory = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            descriptors.append(directory)
+        fd = os.open(parts[-1], os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+        descriptors.append(fd)
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size != 0:
+            raise ValueError('summary must be a new empty regular file')
+        written = 0
+        while written < len(payload):
+            n = os.write(fd, payload[written:])
+            if n <= 0:
+                raise OSError('summary write failed')
+            written += n
+        os.lseek(fd, 0, os.SEEK_SET)
+        actual = bytearray()
+        while len(actual) <= MAX_SUMMARY_BYTES:
+            part = os.read(fd, min(65536, MAX_SUMMARY_BYTES + 1 - len(actual)))
+            if not part:
+                break
+            actual.extend(part)
+        after = os.fstat(fd)
+        named = os.stat(parts[-1], dir_fd=directory, follow_symlinks=False)
+        if (bytes(actual) != payload or after.st_size != len(payload) or after.st_nlink != 1
+                or (after.st_dev, after.st_ino) != (named.st_dev, named.st_ino)
+                or read_regular(temp, relative) != payload):
+            raise ValueError('summary readback mismatch')
+        decoded = json.loads(bytes(actual)[len(SUMMARY_HEADER):-len(SUMMARY_FOOTER)], object_pairs_hook=unique)
+        validate_attestation(decoded)
+        if decoded != result:
+            raise ValueError('summary content mismatch')
+    finally:
+        for descriptor in reversed(descriptors):
+            os.close(descriptor)
+
+
 def main() -> int:
-    result = {'pass': False, 'files': [], 'candidate_count': 0, 'classified_count': 0,
-              'unclassified_count': 0, 'checks': [],
-              'automatic_logs': 'NOT_VERIFIED_PLATFORM_MANAGED'}
+    result = empty_result()
+    candidates = CandidateGuard()
     if os.environ.get('SCANNER_INSTALL_STEP_OUTCOME') != 'success':
         result['checks'].append('SCANNER_INSTALL_NOT_SUCCESS')
     if os.environ.get('MANIFEST_STEP_OUTCOME') != 'success':
@@ -427,16 +607,16 @@ def main() -> int:
                 settings.disable_filters(*sorted(disabled))
                 if disabled & {row['path'] for row in settings.json()['filters_used']}:
                     raise ValueError('required filter configuration unavailable')
-                result = run(ROOT, Path(os.environ['RUNNER_TEMP']), _process_line_based_plugins)
+                result = run(ROOT, Path(os.environ['RUNNER_TEMP']), _process_line_based_plugins, candidates)
                 result['checks'].insert(0, 'REVIEWED_PLUGIN_SET')
         except Exception:
             result['checks'].append('SCANNER_UNAVAILABLE_OR_ERROR')
-    # This redacted JSON is the entire attestation: no candidate values or raw paths.
-    text = json.dumps(result, sort_keys=True, separators=(',', ':'))
+    # GITHUB_STEP_SUMMARY is step-specific: publish and verify it right here,
+    # never in a later step. Only the fixed-schema redacted attestation is written.
     try:
-        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
-            summary.write('### Job-controlled artifact scan\n\n```json\n' + text + '\n```\n')
-    except (OSError, KeyError):
+        publish_verified_attestation(result, Path(os.environ['RUNNER_TEMP']),
+                                     Path(os.environ['GITHUB_STEP_SUMMARY']), candidates)
+    except Exception:
         return 1
     return 0 if result['pass'] else 1
 

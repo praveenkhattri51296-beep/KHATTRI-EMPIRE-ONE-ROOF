@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a deterministic SHA-256 manifest for the bounded CI status artifact."""
+"""Build a deterministic SHA-256 manifest for bounded CI status inputs."""
 import argparse
 import hashlib
 import json
@@ -65,7 +65,7 @@ def build():
         "files": files,
         "continuity_input_digests": continuity_inputs,
         "failures": failures,
-        "truth": "This manifest binds the bounded status files uploaded by CI and hashes continuity inputs without uploading their contents. It does not authenticate owner/external evidence or grant mutation authority."
+        "truth": "This manifest binds bounded job-controlled status inputs and hashes continuity inputs. The current workflow uploads no status artifact; the redacted scan summary does not authenticate owner/external evidence or grant mutation authority."
     }
 
 

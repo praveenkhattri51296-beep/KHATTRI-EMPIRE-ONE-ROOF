@@ -170,11 +170,3 @@ jobs:
           SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}
           MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}
         run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1
-      - name: Status proof
-        if: ${{ always() && steps.scoped_artifact_scan.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: control-plane-status-${{ github.run_id }}
-          path: ${{ runner.temp }}/scanned-status/
-          if-no-files-found: error
-          retention-days: 30

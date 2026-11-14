@@ -68,7 +68,7 @@ Use separate adapters with least-privilege official tokens (Meta Graph API for p
 - `python main.py run` — one complete safe cycle and JSON proof.
 - `python main.py watch` — continuous cycles every configured interval.
 - `python main.py dashboard` — local dashboard.
-- GitHub workflow `Creator Control Plane` — every six hours, tests first, status artifact retained 30 days.
+- GitHub workflow `Creator Control Plane` — every six hours, tests first, no status artifact upload; a redacted scan attestation is verified in the same step.
 - Config: `config/control-plane.json`; policy: `policy/youtube-policy.json`.
 
 ## Short owner report format

@@ -4,6 +4,11 @@ import json
 import re
 import sys
 from pathlib import Path
+try:
+    from scripts import ci_artifact_secret_gate, owner_doctor
+except ModuleNotFoundError:
+    import ci_artifact_secret_gate
+    import owner_doctor
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = ROOT / "config/unattended-safety-contract.json"
@@ -27,9 +32,13 @@ def main():
         if fragment not in workflow:
             failures.append(message)
 
-    retention = re.findall(r"retention-days:\s*(\d+)", workflow)
-    if retention != [str(required["maximum_artifact_retention_days"])]:
-        failures.append("artifact retention boundary drift")
+    try:
+        ci_artifact_secret_gate.validate_artifact_policy(ROOT)
+    except (OSError, ValueError, TypeError):
+        failures.append("no-upload and future retention/size policy drift")
+    attestation_wiring = owner_doctor.status_attestation_safely_gated(workflow)
+    if not attestation_wiring:
+        failures.append("no-upload attestation wiring drift")
     for fragment in contract["forbidden_workflow_fragments"]:
         if fragment.casefold() in folded:
             failures.append("forbidden workflow capability: " + fragment)
@@ -54,7 +63,13 @@ def main():
         "laptop_access": False,
         "external_publish_or_delete": False,
         "action_pins_verified": len(uses),
-        "artifact_retention_days": int(retention[0]) if len(retention) == 1 else None,
+        "status_attestation_wiring_verified": attestation_wiring,
+        "artifact_upload_enabled": required.get("artifact_upload_enabled"),
+        "artifact_status": required.get("artifact_status"),
+        "quota_resolution": "NOT_VERIFIED",
+        "artifact_retention_days": None,
+        "future_maximum_artifact_retention_days": required.get("future_maximum_artifact_retention_days"),
+        "future_maximum_artifact_total_bytes": required.get("future_maximum_artifact_total_bytes"),
         "failures": failures,
         "truth": contract["truth"]
     }

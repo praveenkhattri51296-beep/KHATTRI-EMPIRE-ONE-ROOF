@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import importlib.util
 import json
@@ -20,6 +21,7 @@ class ArtifactSecretGateTests(unittest.TestCase):
         self.temp = self.base / 'runner'; self.temp.mkdir()
         for path in (*gate.FIXED, *gate.CONTINUITY, 'reports/example.json'):
             self.put(self.root, path, b'{}\n')
+        self.put(self.root, gate.POLICY_PATH, (gate.ROOT / gate.POLICY_PATH).read_bytes())
         self.put(self.temp, 'unit-tests.log', b'tests passed\n')
         self.manifest()
 
@@ -42,17 +44,22 @@ class ArtifactSecretGateTests(unittest.TestCase):
             return [SimpleNamespace(type='AWS Access Key', line_number=1, secret_value=control)]
         return []
 
-    def test_clean_exact_inputs_are_staged_and_attestation_is_redacted(self):
+    def test_clean_exact_inputs_are_attested_without_staging_or_upload(self):
         expected = gate.inputs(self.root, self.temp)
         result = gate.run(self.root, self.temp, self.clean_detector)
         self.assertTrue(result['pass']); self.assertEqual(result['candidate_count'], 0)
         self.assertEqual(result['automatic_logs'], 'NOT_VERIFIED_PLATFORM_MANAGED')
+        self.assertEqual(result['artifact_status'], 'ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED')
+        self.assertEqual(result['quota_resolution'], 'NOT_VERIFIED')
         self.assertEqual(len(result['files']), len(gate.FIXED) + 3)
         self.assertNotIn('reports/example.json', json.dumps(result))
-        stage = self.temp / 'scanned-status'
-        self.assertEqual({p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file()}, set(expected))
-        for path, data in expected.items():
-            self.assertEqual((stage / path).read_bytes(), data)
+        self.assertFalse((self.temp / 'scanned-status').exists())
+        expected_rows = [{
+            'path_commitment_sha256': hashlib.sha256(b'ci-scan/path/v1\0' + path.encode()).hexdigest(),
+            'content_commitment_sha256': hashlib.sha256(b'ci-scan/content/v1\0' + data).hexdigest(),
+            'bytes': len(data),
+        } for path, data in sorted(expected.items())]
+        self.assertEqual(result['files'], expected_rows)
         self.assertNotIn(hashlib.sha256(expected['reports/example.json']).hexdigest(), json.dumps(result))
 
     def test_unknown_candidate_blocks_staging_without_leaking_value(self):
@@ -336,14 +343,17 @@ class ArtifactSecretGateTests(unittest.TestCase):
         self.assertNotIn(value, json.dumps(result))
 
     def test_prerequisite_step_failures_block_main_even_with_a_stale_manifest(self):
-        summary = self.temp / 'summary.md'
         for install, manifest in (('failure', 'success'), ('success', 'failure'), ('skipped', 'skipped')):
             with self.subTest(install=install, manifest=manifest):
+                summary = self.temp / ('summary-' + install + '-' + manifest + '.md')
+                summary.touch()
                 with patch.dict(os.environ, {'RUNNER_TEMP': str(self.temp), 'GITHUB_STEP_SUMMARY': str(summary),
                                              'SCANNER_INSTALL_STEP_OUTCOME': install, 'MANIFEST_STEP_OUTCOME': manifest}):
                     self.assertEqual(gate.main(), 1)
                 self.assertFalse((self.temp / 'scanned-status').exists())
-        self.assertIn('NOT_VERIFIED_PLATFORM_MANAGED', summary.read_text())
+                self.assertIn('NOT_VERIFIED_PLATFORM_MANAGED', summary.read_text())
+                self.assertIn('ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED', summary.read_text())
+                self.assertIn('SAME_STEP_READBACK_REQUIRED_FOR_SUCCESS', summary.read_text())
 
     @unittest.skipUnless(importlib.util.find_spec('detect_secrets'), 'optional CI scanner dependency not installed')
     def test_real_detector_blocks_inline_allowlists_and_global_id_suppression(self):
@@ -352,7 +362,7 @@ class ArtifactSecretGateTests(unittest.TestCase):
         contents = ('access = "' + synthetic + '"  # pragma: allowlist secret\n'
                     + '  "customer_id": "' + synthetic_id + '"\n')
         self.put(self.temp, 'unit-tests.log', contents.encode())
-        summary = self.temp / 'summary.md'
+        summary = self.temp / 'summary.md'; summary.touch()
         env = {'RUNNER_TEMP': str(self.temp), 'GITHUB_STEP_SUMMARY': str(summary),
                'SCANNER_INSTALL_STEP_OUTCOME': 'success', 'MANIFEST_STEP_OUTCOME': 'success'}
         with patch.object(gate, 'ROOT', self.root), patch.dict(os.environ, env):
@@ -369,7 +379,7 @@ class ArtifactSecretGateTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec('detect_secrets'), 'optional CI scanner dependency not installed')
     def test_incomplete_detector_plugin_set_fails_closed(self):
-        summary = self.temp / 'summary.md'
+        summary = self.temp / 'summary.md'; summary.touch()
         env = {'RUNNER_TEMP': str(self.temp), 'GITHUB_STEP_SUMMARY': str(summary),
                'SCANNER_INSTALL_STEP_OUTCOME': 'success', 'MANIFEST_STEP_OUTCOME': 'success'}
         with patch.object(gate, 'ROOT', self.root), patch.dict(os.environ, env), \
@@ -378,7 +388,7 @@ class ArtifactSecretGateTests(unittest.TestCase):
         self.assertIn('SCANNER_UNAVAILABLE_OR_ERROR', summary.read_text())
         self.assertFalse((self.temp / 'scanned-status').exists())
 
-    def test_upload_workflow_is_gated_and_uses_only_staged_files(self):
+    def test_workflow_requires_the_scan_and_does_not_upload(self):
         workflow = (gate.ROOT / '.github/workflows/control-plane.yml').read_text()
         self.assertIn('id: artifact_scanner_install', workflow)
         self.assertIn('id: status_manifest', workflow)
@@ -386,11 +396,10 @@ class ArtifactSecretGateTests(unittest.TestCase):
         self.assertIn('SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}', workflow)
         self.assertIn('MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}', workflow)
         self.assertIn('--only-binary=:all: --require-hashes --target', workflow)
-        self.assertIn("steps.scoped_artifact_scan.outcome == 'success'", workflow)
-        self.assertIn('path: ${{ runner.temp }}/scanned-status/', workflow)
-        self.assertIn('if-no-files-found: error', workflow)
+        self.assertIn('run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1', workflow)
+        self.assertNotIn('upload-artifact', workflow)
+        self.assertNotIn('scanned-status/', workflow)
         self.assertNotIn('cat "$test_log"', workflow)
-        self.assertLess(workflow.index('id: scoped_artifact_scan'), workflow.index('uses: actions/upload-artifact@'))
 
     def test_scanner_exception_and_stale_stage_fail_closed(self):
         def broken(lines, name):
@@ -399,6 +408,135 @@ class ArtifactSecretGateTests(unittest.TestCase):
         self.assertFalse(result['pass']); self.assertNotIn('private candidate', json.dumps(result))
         (self.temp / 'scanned-status').mkdir()
         self.assertFalse(gate.run(self.root, self.temp, self.clean_detector)['pass'])
+
+    def successful_result(self):
+        result = gate.run(self.root, self.temp, self.clean_detector)
+        self.assertTrue(result['pass'])
+        result['checks'].insert(0, 'REVIEWED_PLUGIN_SET')
+        gate.validate_attestation(result)
+        return result
+
+    def test_summary_is_published_and_verified_as_exact_redacted_bytes(self):
+        result = self.successful_result()
+        summary = self.temp / 'summary.md'; summary.touch()
+        gate.publish_verified_attestation(result, self.temp, summary, gate.CandidateGuard())
+        expected = (gate.SUMMARY_HEADER + json.dumps(result, sort_keys=True, separators=(',', ':')).encode()
+                    + gate.SUMMARY_FOOTER)
+        self.assertEqual(summary.read_bytes(), expected)
+        self.assertNotIn(b'reports/example.json', expected)
+        self.assertIn(b'ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED', expected)
+        self.assertIn(b'NOT_VERIFIED_PLATFORM_MANAGED', expected)
+        self.assertIn(b'"quota_resolution":"NOT_VERIFIED"', expected)
+        decoded = json.loads(expected[len(gate.SUMMARY_HEADER):-len(gate.SUMMARY_FOOTER)])
+        gate.validate_attestation(decoded)
+        self.assertEqual(decoded, result)
+
+    def test_attestation_rejects_raw_fields_unknown_checks_and_inconsistent_results(self):
+        valid = self.successful_result()
+        variants = []
+        bad = copy.deepcopy(valid); bad['files'][0]['raw_path'] = 'private-example'; variants.append(bad)
+        bad = copy.deepcopy(valid); bad['checks'].append('private-candidate'); variants.append(bad)
+        bad = copy.deepcopy(valid); bad['unclassified_count'] = 1; variants.append(bad)
+        bad = copy.deepcopy(valid); bad['checks'].remove('MANIFEST_BINDING'); variants.append(bad)
+        bad = copy.deepcopy(valid); bad['quota_resolution'] = 'RESOLVED'; variants.append(bad)
+        bad = copy.deepcopy(valid); bad['files'][0]['bytes'] = True; variants.append(bad)
+        bad = copy.deepcopy(valid); bad['files'][1]['path_commitment_sha256'] = bad['files'][0]['path_commitment_sha256']; variants.append(bad)
+        for index, result in enumerate(variants):
+            with self.subTest(index=index):
+                summary = self.temp / ('invalid-' + str(index)); summary.touch()
+                with self.assertRaises(ValueError):
+                    gate.publish_verified_attestation(result, self.temp, summary, gate.CandidateGuard())
+                self.assertEqual(summary.read_bytes(), b'')
+
+    def test_summary_requires_empty_bounded_regular_file_beneath_runner_temp(self):
+        result = self.successful_result()
+        nonempty = self.temp / 'nonempty'; nonempty.write_bytes(b'untouched')
+        outside = self.base / 'outside'; outside.touch()
+        target = self.temp / 'target'; target.touch()
+        symlink = self.temp / 'symlink'; symlink.symlink_to(target)
+        hardlink = self.temp / 'hardlink'; os.link(target, hardlink)
+        parent = self.temp / 'parent-link'; parent.symlink_to(self.base, target_is_directory=True)
+        for path in (nonempty, outside, symlink, hardlink, self.temp / 'missing', parent / 'outside'):
+            with self.subTest(path=path.name), self.assertRaises((OSError, ValueError)):
+                gate.publish_verified_attestation(result, self.temp, path, gate.CandidateGuard())
+        self.assertEqual(nonempty.read_bytes(), b'untouched')
+        self.assertEqual(outside.read_bytes(), b'')
+        self.assertEqual(target.read_bytes(), b'')
+
+    def test_candidate_collision_or_incomplete_redaction_never_reaches_summary(self):
+        synthetic = gate.ARTIFACT_STATUS
+        self.put(self.temp, 'unit-tests.log', synthetic.encode())
+        def detector(lines, name):
+            if name == 'control.txt': return self.clean_detector(lines, name)
+            if name == 'unit-tests.log': return [SimpleNamespace(type='Keyword', line_number=1, secret_value=synthetic)]
+            return []
+        candidates = gate.CandidateGuard()
+        result = gate.run(self.root, self.temp, detector, candidates)
+        self.assertFalse(result['pass']); self.assertEqual(result['unclassified_count'], 1)
+        result['checks'].insert(0, 'REVIEWED_PLUGIN_SET')
+        summary = self.temp / 'collision'; summary.touch()
+        with self.assertRaises(ValueError):
+            gate.publish_verified_attestation(result, self.temp, summary, candidates)
+        self.assertEqual(summary.read_bytes(), b'')
+        incomplete = gate.CandidateGuard()
+        with patch.object(gate, 'MAX_CANDIDATE_MEMORY', 3), self.assertRaises(ValueError):
+            incomplete.observe('synthetic-too-long')
+        with self.assertRaises(ValueError):
+            gate.publish_verified_attestation(result, self.temp, summary, incomplete)
+        self.assertEqual(summary.read_bytes(), b'')
+
+    def test_summary_readback_mismatch_and_write_errors_fail_closed(self):
+        result = self.successful_result()
+        for index, replacement in enumerate((b'tampered', b'')):
+            summary = self.temp / ('mismatch-' + str(index)); summary.touch()
+            with patch.object(gate, 'read_regular', return_value=replacement), self.assertRaises(ValueError):
+                gate.publish_verified_attestation(result, self.temp, summary, gate.CandidateGuard())
+        summary = self.temp / 'write-error'; summary.touch()
+        with patch.object(gate.os, 'write', side_effect=OSError('private output')), self.assertRaises(OSError):
+            gate.publish_verified_attestation(result, self.temp, summary, gate.CandidateGuard())
+        self.assertEqual(summary.read_bytes(), b'')
+
+    @unittest.skipUnless(importlib.util.find_spec('detect_secrets'), 'optional CI scanner dependency not installed')
+    def test_main_success_requires_same_step_summary_readback(self):
+        result = gate.run(self.root, self.temp, self.clean_detector)
+        self.assertTrue(result['pass'])
+        for label, tamper in (('ok', False), ('tampered', True)):
+            summary = self.temp / ('main-' + label); summary.touch()
+            env = {'RUNNER_TEMP': str(self.temp), 'GITHUB_STEP_SUMMARY': str(summary),
+                   'SCANNER_INSTALL_STEP_OUTCOME': 'success', 'MANIFEST_STEP_OUTCOME': 'success'}
+            with patch.dict(os.environ, env), patch.object(gate, 'run', return_value=copy.deepcopy(result)) as run:
+                if tamper:
+                    with patch.object(gate, 'read_regular', return_value=b'tampered'):
+                        self.assertEqual(gate.main(), 1)
+                else:
+                    self.assertEqual(gate.main(), 0)
+                run.assert_called_once()
+            self.assertIn('SAME_STEP_READBACK_REQUIRED_FOR_SUCCESS', summary.read_text())
+
+    def test_policy_drift_and_candidate_budget_block_without_upload(self):
+        original = json.loads((gate.ROOT / gate.POLICY_PATH).read_text())
+        changes = (
+            ('artifact_upload_enabled', True), ('existing_artifact_deletion_authorized', True),
+            ('future_maximum_artifact_retention_days', 8), ('future_maximum_artifact_total_bytes', 12000001),
+            ('future_maximum_artifact_file_bytes', True), ('future_upload_requires_scanned_staging', False),
+        )
+        for key, value in changes:
+            with self.subTest(key=key):
+                policy = copy.deepcopy(original); policy['required'][key] = value
+                self.put(self.root, gate.POLICY_PATH, json.dumps(policy).encode())
+                result = gate.run(self.root, self.temp, self.clean_detector)
+                self.assertFalse(result['pass']); self.assertIn('SCAN_BLOCKED', result['checks'])
+                self.assertFalse((self.temp / 'scanned-status').exists())
+        self.put(self.root, gate.POLICY_PATH, (gate.ROOT / gate.POLICY_PATH).read_bytes())
+        def excessive(lines, name):
+            if name == 'control.txt':
+                return self.clean_detector(lines, name)
+            return [SimpleNamespace(type='Keyword', line_number=1, secret_value='synthetic')] * 3
+        with patch.object(gate, 'MAX_CANDIDATES', 2):
+            result = gate.run(self.root, self.temp, excessive)
+        self.assertFalse(result['pass']); self.assertEqual(result['candidate_count'], 2)
+        self.assertIn('SCAN_BLOCKED', result['checks'])
+        self.assertNotIn('synthetic', json.dumps(result))
 
 
 if __name__ == '__main__':

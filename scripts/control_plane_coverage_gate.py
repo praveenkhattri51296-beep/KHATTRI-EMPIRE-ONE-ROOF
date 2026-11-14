@@ -7,8 +7,10 @@ import sys
 from pathlib import Path
 try:
     from scripts.safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
+    from scripts.owner_doctor import status_attestation_safely_gated
 except ModuleNotFoundError:
     from safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
+    from owner_doctor import status_attestation_safely_gated
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
@@ -46,6 +48,11 @@ def main():
     for step in workflow_rules["required_direct_steps"]:
         if f"- name: {step}" not in workflow:
             failures.append("required direct workflow step missing: " + step)
+    attestation_wiring = status_attestation_safely_gated(workflow)
+    if (workflow_rules.get("status_artifact_upload_allowed") is not False
+            or workflow_rules.get("same_step_summary_readback_required") is not True
+            or not attestation_wiring):
+        failures.append("no-upload same-step attestation wiring drift")
     uses = re.findall(r"\buses:\s*([^\s]+)", workflow)
     if not uses or any(re.fullmatch(r"[^@]+@[0-9a-f]{40}", item) is None for item in uses):
         failures.append("GitHub Action is not pinned to an exact 40-character SHA")
@@ -90,6 +97,7 @@ def main():
         "ok": not failures,
         "workflow_schedule": workflow_rules["required_schedule"],
         "workflow_action_pins": len(uses),
+        "status_attestation_wiring_verified": attestation_wiring,
         "queue_tasks_verified": len(tasks),
         "queue_retries": queue.get("limits", {}).get("retries_per_task"),
         "required_task_coverage": len(queue_rules["required_task_ids"]),

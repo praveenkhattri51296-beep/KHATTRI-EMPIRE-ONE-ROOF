@@ -11,24 +11,26 @@ ROOT=Path(__file__).resolve().parents[1]
 SCRIPT=ROOT/"scripts/owner_doctor.py"
 
 class OwnerDoctorTests(unittest.TestCase):
-    def test_status_retention_requires_a_single_success_gated_staged_upload(self):
+    def test_status_attestation_requires_fail_closed_same_step_wiring_and_no_upload(self):
         workflow = (ROOT / '.github/workflows/control-plane.yml').read_text(encoding='utf-8')
-        self.assertTrue(owner_doctor.status_artifacts_safely_gated(workflow))
+        self.assertTrue(owner_doctor.status_attestation_safely_gated(workflow))
         changes = (
-            ("if: ${{ always() && steps.scoped_artifact_scan.outcome == 'success' }}", 'if: always()'),
-            ('path: ${{ runner.temp }}/scanned-status/', 'path: reports/*.json'),
             ('id: scoped_artifact_scan', 'id: missing_scan'),
             ('MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}', 'MANIFEST_STEP_OUTCOME: success'),
-            ('if-no-files-found: error', 'if-no-files-found: warn'),
-            ('path: ${{ runner.temp }}/scanned-status/\n',
-             'path: ${{ runner.temp }}/scanned-status/\n          path: reports/*.json\n'),
+            ('SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}', 'SCANNER_INSTALL_STEP_OUTCOME: success'),
+            ('id: scoped_artifact_scan\n        if: always()', 'id: scoped_artifact_scan\n        if: success()'),
+            ('id: status_manifest\n        if: always()', 'id: status_manifest\n        if: success()'),
+            ('--require-hashes --target', '--target'),
+            ('run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1', 'run: true'),
+            ('id: scoped_artifact_scan\n', 'id: scoped_artifact_scan\n        continue-on-error: true\n'),
         )
         for before, after in changes:
             with self.subTest(change=before):
                 self.assertIn(before, workflow)
-                self.assertFalse(owner_doctor.status_artifacts_safely_gated(workflow.replace(before, after)))
-        second_upload = workflow + '\n      - uses: actions/upload-artifact@' + 'a' * 40 + '\n'
-        self.assertFalse(owner_doctor.status_artifacts_safely_gated(second_upload))
+                self.assertFalse(owner_doctor.status_attestation_safely_gated(workflow.replace(before, after)))
+        upload = workflow + '\n      - uses: actions/upload-artifact@' + 'a' * 40 + '\n'
+        self.assertFalse(owner_doctor.status_attestation_safely_gated(upload))
+        self.assertFalse(owner_doctor.status_attestation_safely_gated(workflow + '\n        retention-days: 30\n'))
 
     def test_doctor_regenerates_reports_and_never_mutates(self):
         result=subprocess.run(["python3",str(SCRIPT)],cwd=ROOT,capture_output=True,text=True,check=False)

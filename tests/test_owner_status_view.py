@@ -1,6 +1,8 @@
 import copy
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts import owner_control_center as center
@@ -19,12 +21,12 @@ class OwnerControlCenterTests(unittest.TestCase):
             'archive_provenance_gate.py': {'ok':True, 'state':'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'},
         }
 
-    def build(self, status='', head='a'*40, live=False, receipt_ready=False, pr=None, branch='feature', main_audit=None):
+    def build(self, status='', head='a'*40, live=False, receipt_ready=False, pr=None, branch='feature', main_audit=None, live_main_checkpoint=False):
         with patch.object(center, 'gate', side_effect=lambda name: self.results.get(name)), \
              patch.object(center, 'evaluate_ch1_control', return_value=({'readonly_control_ready': receipt_ready, 'activation_ready': False}, [])), \
              patch.object(center, 'live_pr', return_value=pr), patch.object(center, 'live_main', return_value=main_audit), \
              patch.object(center, 'command', side_effect=lambda args: status if 'status' in args else '' if 'ls-files' in args else branch if 'branch' in args else head):
-            return center.build(live=live)
+            return center.build(live=live, live_main_checkpoint=live_main_checkpoint)
 
     def test_stale_ci_is_not_a_tick_for_current_source(self):
         report = self.build()
@@ -141,11 +143,90 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertEqual(self.build(branch='feature', live=True, receipt_ready=True, main_audit=result, pr=None)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
         self.assertEqual(self.build(branch='main', status=' M f', live=True, receipt_ready=True, main_audit=result)['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
 
-    def test_export_is_bounded_and_fails_if_inputs_blocked(self):
-        report = self.build(); exported = center.continuity_export(report)
-        self.assertTrue(exported['ok']); self.assertEqual(len(exported['canon_baseline']), 14)
-        self.assertNotIn('private receipt content', json.dumps(exported))
+    def test_owner_view_does_not_emit_private_archive_identifiers_or_hashes(self):
+        self.results['archive_provenance_gate.py']['archive'] = {'drive_file_id':'synthetic-private-file-id', 'sha256':'9'*64}
+        report = self.build()
+        self.assertTrue(report['ok'])
+        self.assertNotIn('synthetic-private-file-id', json.dumps(report))
+        self.assertNotIn('9'*64, json.dumps(report))
+        self.assertFalse(report['archive_provenance']['restore_verified'])
+        self.results['archive_provenance_gate.py']['state'] = 'FORGED_CURRENT_RESTORE'
+        report = self.build()
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['archive_provenance']['state'], 'BLOCKED')
+
+    def test_export_is_bounded_private_metadata_free_and_fails_if_inputs_blocked(self):
+        report = self.build()
+        report['archive_provenance']['archive'] = {'drive_file_id': 'synthetic-private-file-id', 'sha256': '9'*64}
+        report['verified_scoped_evidence'] = [{'private_receipt': 'synthetic-private-receipt', 'source_commit': 'a'*40}]
+        with patch.object(center, 'export_commit_abbrev', side_effect=lambda sha: sha[:12] if sha else None):
+            exported = center.continuity_export(report)
+        self.assertTrue(exported['ok']); self.assertEqual(exported['format'], 'OWNER_CONTINUITY_EXPORT_V2')
+        self.assertEqual(len(exported['canon_baseline']), 14)
+        for forbidden in ('synthetic-private-file-id', 'synthetic-private-receipt', 'drive_file_id', '9'*64, 'a'*40, 'b'*40):
+            self.assertNotIn(forbidden, json.dumps(exported))
+        self.assertEqual(exported['status']['source_commit_abbrev'], 'a'*12)
+        self.assertEqual(exported['status']['archive_provenance_state'], 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED')
+        self.assertFalse(exported['status']['line_2_permitted'])
+        self.assertTrue(any('not a reason to repeat OAuth' in rule for rule in exported['owner_rules']))
         report['ok'] = False; self.assertFalse(center.continuity_export(report)['ok'])
+
+    def test_export_counts_future_proposals_without_copying_values_and_rejects_ambiguity(self):
+        report = self.build()
+        registry = json.loads((center.ROOT / 'config/canon-continuity-registry.json').read_text())
+        registry['future_intake'] = [{'id':'synthetic_private_id', 'category':'idea', 'status':'pending',
+                                      'statement':'synthetic private text'}]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); path = root / 'config/canon-continuity-registry.json'
+            path.parent.mkdir(parents=True); path.write_text(json.dumps(registry))
+            with patch.object(center, 'ROOT', root), \
+                 patch.object(center, 'export_commit_abbrev', side_effect=lambda value: value[:12] if value else None):
+                result = center.continuity_export(report)
+                self.assertTrue(result['ok']); self.assertEqual(result['future_proposal_count'], 1)
+                self.assertNotIn('synthetic_private_id', json.dumps(result))
+                self.assertNotIn('synthetic private text', json.dumps(result))
+                registry['future_intake'][0]['id'] = 'invalid identifier!'
+                path.write_text(json.dumps(registry))
+                self.assertFalse(center.continuity_export(report)['ok'])
+                path.write_text(path.read_text().replace('"future_intake":', '"future_intake": [], "future_intake":', 1))
+                self.assertFalse(center.continuity_export(report)['ok'])
+
+    def test_export_rejects_ambiguous_git_prefixes_and_overstated_claims(self):
+        sha = 'a'*40
+        with patch.object(center, 'command', return_value=sha):
+            self.assertEqual(center.export_commit_abbrev(sha), sha[:12])
+        with patch.object(center, 'command', return_value='b'*40), self.assertRaises(ValueError):
+            center.export_commit_abbrev(sha)
+        with self.assertRaises(ValueError):
+            center.export_commit_abbrev('not-a-commit')
+        report = self.build()
+        report['recorded_main_checkpoint'].update({'state':'PENDING_MAIN_AUDIT', 'matches_clean_worktree':True})
+        with patch.object(center, 'export_commit_abbrev', side_effect=lambda value: value[:12] if value else None):
+            self.assertFalse(center.continuity_export(report)['ok'])
+
+    def test_recorded_main_checkpoint_never_substitutes_for_feature_branch_ci(self):
+        self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'source_commit':'a'*40, 'tracked_worktree':'CLEAN_TRACKED'}]
+        main = {'state':'SUCCESS', 'head':'b'*40, 'source':'MAIN_PUSH_AUDIT', 'run_id':12,
+                'url':'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/12'}
+        report = self.build(live_main_checkpoint=True, main_audit=main, receipt_ready=True)
+        self.assertEqual(report['recorded_main_checkpoint']['state'], 'SUCCESS')
+        self.assertFalse(report['recorded_main_checkpoint']['matches_clean_worktree'])
+        self.assertFalse(report['recorded_main_checkpoint']['attests_feature_branch_ci'])
+        self.assertEqual(report['ci']['live_github_ci'], 'NOT_OBSERVED')
+        self.assertIn('--live-main-checkpoint', report['limitations'][0])
+        self.assertEqual(report['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        self.results['strict_line_progression_gate.py']['derived_evidence'][0]['source_commit'] = 'b'*40
+        same_head = self.build(head='b'*40, live_main_checkpoint=True, main_audit=main, receipt_ready=True)
+        self.assertTrue(same_head['recorded_main_checkpoint']['matches_clean_worktree'])
+        self.assertFalse(same_head['recorded_main_checkpoint']['attests_feature_branch_ci'])
+        self.assertEqual(same_head['ci']['live_github_ci'], 'NOT_OBSERVED')
+        self.assertEqual(same_head['ch1_line_1']['state'], 'PENDING_CURRENT_CI_OR_CLEAN_SOURCE')
+        for bad in ({**main, 'head':'a'*40}, {**main, 'source':'OPEN_PR_CHECKS'}, {**main, 'run_id':True},
+                    {**main, 'url':'https://example.invalid/run'}):
+            with self.subTest():
+                self.assertEqual(self.build(live_main_checkpoint=True, main_audit=bad)['recorded_main_checkpoint']['state'], 'UNAVAILABLE')
+        mismatch = {**main, 'state':'MAIN_HEAD_MISMATCH'}
+        self.assertEqual(self.build(live_main_checkpoint=True, main_audit=mismatch)['recorded_main_checkpoint']['state'], 'MAIN_HEAD_MISMATCH')
 
     def test_scoped_receipt_does_not_authorize_action(self):
         self.results['strict_line_progression_gate.py']['derived_evidence'] = [{'state':'VERIFIED', 'scope':'read-only owner assertion'}]

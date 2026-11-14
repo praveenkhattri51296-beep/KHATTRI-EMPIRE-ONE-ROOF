@@ -114,6 +114,7 @@ class SnapshotBudgetTests(unittest.TestCase):
         with patch('scripts.snapshot_budget_gate.MAX_REPORT_TOTAL_BYTES', 5):
             self.assertTrue(evaluate(self.root, self.base)[1])
 
+    @patch('scripts.safe_improvement_runner._checkout_authorized', lambda: True)
     def test_queue_checks_budget_before_starting_tasks(self):
         from scripts import safe_improvement_runner
         import sys
@@ -127,6 +128,35 @@ class SnapshotBudgetTests(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/control-plane.yml').read_text()
         self.assertIn('scripts/snapshot_budget_gate.py', workflow)
         self.assertIn('github.event.pull_request.base.sha', workflow)
+
+    @patch("scripts.owner_validation_authorization.runtime_authorized", return_value=False)
+    def test_queue_blocks_before_config_and_tasks_without_checkout_authorization(self, _unbound):
+        from scripts import safe_improvement_runner
+        with patch.object(safe_improvement_runner, 'load_queue') as load, \
+             patch.object(safe_improvement_runner.subprocess, 'run') as process, \
+             patch.object(safe_improvement_runner, 'snapshot_evaluate') as budget, \
+             patch('builtins.print') as report:
+            self.assertEqual(safe_improvement_runner.main(), 1)
+        load.assert_not_called()
+        budget.assert_not_called()
+        process.assert_not_called()
+        report.assert_called_once()
+        message = report.call_args.args[0]
+        self.assertIn('EXACT_HEAD_CHECKOUT_NOT_AUTHORIZED', message)
+        self.assertIn('NOT_VERIFIED_PLATFORM_MANAGED', message)
+
+    def test_queue_task_environment_drops_unapproved_values(self):
+        from scripts import safe_improvement_runner
+        injected = {"ARENA_SYNTHETIC_PRIVATE_VALUE": "fixture-only", "GIT_INDEX_FILE": "fixture-index",
+                    "GIT_ALLOW_PROTOCOL": "https", "GIT_NO_LAZY_FETCH": "0"}
+        with patch.dict(os.environ, injected):
+            env = safe_improvement_runner._task_environment()
+        self.assertNotIn("ARENA_SYNTHETIC_PRIVATE_VALUE", env)
+        self.assertNotIn("GIT_INDEX_FILE", env)
+        self.assertEqual(env["GIT_ALLOW_PROTOCOL"], "")
+        self.assertEqual(env["GIT_NO_LAZY_FETCH"], "1")
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+
 
 
 if __name__ == '__main__':

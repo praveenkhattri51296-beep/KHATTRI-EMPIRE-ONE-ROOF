@@ -118,7 +118,9 @@ def live_main(head):
         return unavailable
 
 
-def build(live=False):
+def build(live=False, live_main_checkpoint=False):
+    if live and live_main_checkpoint:
+        raise ValueError('choose one live evidence source')
     progression = gate('strict_line_progression_gate.py')
     canon = gate('canon_continuity_gate.py')
     ledger = gate('resume_ledger_gate.py')
@@ -138,7 +140,8 @@ def build(live=False):
     private_paths = command(['git', 'ls-files', '--', 'state/ch1-independent-channel-pin.json',
                              'state/ch1-owner-control-receipt.json', 'state/laptop-wipe-readiness-evidence.json',
                              'google_drive/ch1-owner-control-receipt-backup.txt'])
-    inputs_ok = all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, control, head, branch, status, private_paths)) and private_paths == ''
+    inputs_ok = (all(value is not None for value in (progression, canon, ledger, wipe, budget, archive, control, head, branch, status, private_paths))
+                 and private_paths == '' and archive.get('state') == 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED')
     mapping = progression.get('ch1_subline_mapping') if progression else None
     if (not head or not re.fullmatch(r'[0-9a-f]{40}', head) or not progression or progression.get('active_line') != 1
             or progression.get('line_2_active') is not False or not isinstance(mapping, dict) or mapping.get('state') != 'PENDING_OWNER_CANON' or mapping.get('progression_permitted') is not False
@@ -152,6 +155,18 @@ def build(live=False):
     recorded = ledger.get('latest_recorded_commit') if ledger else None
     observed_pr = live_pr(head) if live and branch != 'main' else None
     main_audit = live_main(head) if live and branch == 'main' else None
+    checkpoint_audit = live_main(recorded) if live_main_checkpoint and recorded else None
+    if live_main_checkpoint and (not isinstance(checkpoint_audit, dict)
+                                 or checkpoint_audit.get('head') != recorded
+                                 or checkpoint_audit.get('source') != 'MAIN_PUSH_AUDIT'
+                                 or checkpoint_audit.get('state') not in {
+                                     'UNAVAILABLE', 'MAIN_HEAD_MISMATCH', 'PENDING_MAIN_AUDIT',
+                                     'BLOCKED_MAIN_AUDIT', 'REQUIRED_AUDIT_NOT_OBSERVED', 'SUCCESS'}
+                                 or (checkpoint_audit.get('state') == 'SUCCESS'
+                                     and (type(checkpoint_audit.get('run_id')) is not int
+                                          or checkpoint_audit['run_id'] <= 0
+                                          or checkpoint_audit.get('url') != 'https://github.com/praveenkhattri51296-beep/youtube-uploader/actions/runs/' + str(checkpoint_audit['run_id'])))):
+        checkpoint_audit = {'state': 'UNAVAILABLE', 'head': recorded, 'source': 'MAIN_PUSH_AUDIT'}
     observed_ci = main_audit if branch == 'main' else observed_pr
     ci_current = bool(observed_ci and observed_ci.get('state') == 'SUCCESS' and observed_ci.get('head') == head and status == '')
     # Recheck source after the evidence and live CI reads, rather than treating a moving worktree as covered.
@@ -204,51 +219,177 @@ def build(live=False):
                'live_ci_source': ('MAIN_PUSH_AUDIT' if main_audit else 'OPEN_PR_CHECKS' if observed_pr else 'NOT_OBSERVED'),
                'live_ci_run': main_audit if main_audit else None,
                'live_ci_applies_to_worktree': bool(ci_current and stable)},
+        'recorded_main_checkpoint': {
+            'state': checkpoint_audit['state'] if checkpoint_audit else 'NOT_OBSERVED',
+            'source_commit': recorded,
+            'run_id': checkpoint_audit.get('run_id') if checkpoint_audit else None,
+            'matches_clean_worktree': bool(checkpoint_audit and checkpoint_audit.get('state') == 'SUCCESS'
+                                           and recorded == head and stable),
+            'attests_feature_branch_ci': False,
+        },
         'audit': {'canon_gate': 'PASS' if canon else 'BLOCKED', 'progression_gate': 'PASS' if progression else 'BLOCKED',
                   'snapshot_budget': 'PASS' if budget else 'BLOCKED', 'wipe_gate': 'BLOCKED_EVIDENCE_INCOMPLETE' if wipe and wipe.get('state') == 'BLOCKED_EVIDENCE_INCOMPLETE' else 'BLOCKED',
                   'private_receipt': receipt_state, 'private_paths_tracked': 'NO_KNOWN_PRIVATE_PATHS' if private_paths == '' else 'BLOCKED_OR_UNAVAILABLE',
                   'full_test_suite': 'NOT_RUN_BY_THIS_VIEW', 'ci_private_evidence': 'PENDING_PRIVATE_EVIDENCE'},
         'pull_request': observed_pr if observed_pr else {'state': 'NOT_APPLICABLE_ON_MAIN' if branch == 'main' and live else 'NOT_OBSERVED', 'url': None},
-        'archive_provenance': archive if archive else {'state': 'BLOCKED'},
-        'limitations': ['Live PR/CI is queried only with --live. Main requires a successful exact-current-main push audit; a merged PR result is not substituted for it. Historical ledger claims are not authentication; this view never mutates external state.',
+        'archive_provenance': {'ok': True, 'state': 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED',
+                               'restore_verified': False} if archive and archive.get('state') == 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'
+                              else {'ok': False, 'state': 'BLOCKED'},
+        'limitations': ['Current-source PR/CI is queried only with --live. --live-main-checkpoint separately checks the ledger commit against the current remote main and never attests feature-branch CI. A merged PR result is not substituted for the exact-main push audit. Historical ledger claims are not authentication; this view never mutates external state.',
                         'CI cannot observe private receipts. Green tests never authorize publication or wipe.',
                         'Line 1 is the repository receipt lock; Lines 2–5 definitions remain pending owner canon. The seven-parent-line contract is not that mapping.',
                         'No score, platform UI control, cloud mutation or proof of restored backup is implied.'],
     }
 
 
+def export_commit_abbrev(value):
+    """Export a short locator only if it uniquely resolves to the exact commit."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{40}', value):
+        raise ValueError('invalid commit')
+    prefix = value[:12]
+    if command(['git', 'rev-parse', '--verify', prefix + '^{commit}']) != value:
+        raise ValueError('commit abbreviation is ambiguous or unavailable')
+    return prefix
+
+
+def export_status(report):
+    """Project the owner view to fixed, non-private fields instead of copying it wholesale."""
+    def choice(value, allowed):
+        if value not in allowed:
+            raise ValueError('unexpected status')
+        return value
+    def count(value):
+        if value is None:
+            return None
+        if type(value) is not int or not 0 < value < 10**16:
+            raise ValueError('invalid count')
+        return value
+    def boolean(value):
+        if type(value) is not bool:
+            raise ValueError('invalid boolean')
+        return value
+
+    ci, checkpoint, audit = report['ci'], report['recorded_main_checkpoint'], report['audit']
+    line, transition = report['ch1_line_1'], report['transition_to_line_2']
+    if (line.get('proves_publishing_authority') is not False
+            or transition.get('state') != 'PENDING_OWNER_CANON' or transition.get('progression_permitted') is not False
+            or report['archive_provenance'].get('state') != 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'):
+        raise ValueError('unsafe continuity state')
+    for key in ('canon_gate', 'progression_gate', 'snapshot_budget'):
+        if audit.get(key) != 'PASS':
+            raise ValueError('local gate blocked')
+    if (audit.get('wipe_gate') != 'BLOCKED_EVIDENCE_INCOMPLETE'
+            or audit.get('private_paths_tracked') != 'NO_KNOWN_PRIVATE_PATHS'
+            or audit.get('full_test_suite') != 'NOT_RUN_BY_THIS_VIEW'
+            or audit.get('ci_private_evidence') != 'PENDING_PRIVATE_EVIDENCE'):
+        raise ValueError('unsafe audit boundary')
+    states = {'NOT_OBSERVED', 'UNAVAILABLE', 'PENDING', 'BLOCKED', 'SUCCESS', 'REQUIRED_AUDIT_NOT_OBSERVED',
+              'HEAD_OR_PR_MISMATCH', 'MAIN_HEAD_MISMATCH', 'PENDING_MAIN_AUDIT', 'BLOCKED_MAIN_AUDIT'}
+    main_state = choice(checkpoint['state'], states)
+    if checkpoint.get('attests_feature_branch_ci') is not False:
+        raise ValueError('main audit cannot attest branch CI')
+    if checkpoint.get('source_commit') != ci.get('latest_recorded_commit'):
+        raise ValueError('checkpoint differs from ledger')
+    if main_state == 'SUCCESS' and count(checkpoint.get('run_id')) is None:
+        raise ValueError('main audit run unavailable')
+    current_ci = boolean(ci['live_ci_applies_to_worktree'])
+    checkpoint_matches = boolean(checkpoint['matches_clean_worktree'])
+    if (current_ci and (ci.get('live_github_ci') != 'SUCCESS' or report['nonignored_worktree'] != 'CLEAN')
+            or checkpoint_matches and (main_state != 'SUCCESS' or checkpoint['source_commit'] != report['source_commit']
+                                       or report['nonignored_worktree'] != 'CLEAN')
+            or line.get('state') == 'VERIFIED_READ_ONLY_OWNER_CONTROL'
+            and (audit.get('private_receipt') != 'VERIFIED' or not current_ci)):
+        raise ValueError('continuity claims exceed verified evidence')
+    passed, total = ci.get('recorded_isolated_checks_passed'), ci.get('recorded_isolated_checks_total')
+    if passed != total:
+        raise ValueError('incomplete recorded isolated checks')
+    return {
+        'source_commit_abbrev': export_commit_abbrev(report['source_commit']),
+        'worktree': choice(report['nonignored_worktree'], {'CLEAN', 'DIRTY', 'UNKNOWN'}),
+        'active_line': 'CH1_LINE_1',
+        'ch1_line_1_state': choice(line['state'], {'PENDING_LOCAL_RECEIPT_OR_CONTROL',
+                                                  'PENDING_CURRENT_CI_OR_CLEAN_SOURCE',
+                                                  'VERIFIED_READ_ONLY_OWNER_CONTROL'}),
+        'line_2_state': 'PENDING_OWNER_CANON', 'line_2_permitted': False,
+        'ci': {
+            'latest_recorded_commit_abbrev': export_commit_abbrev(ci['latest_recorded_commit']),
+            'latest_recorded_run': count(ci['latest_recorded_run']),
+            'recorded_result': choice(ci['recorded_result'], {'RECORDED_SUCCESS_NOT_LIVE_VERIFIED'}),
+            'recorded_unit_tests_passed': count(ci['recorded_unit_tests_passed']),
+            'recorded_isolated_checks_passed': count(ci['recorded_isolated_checks_passed']),
+            'recorded_isolated_checks_total': count(ci['recorded_isolated_checks_total']),
+            'live_github_ci': choice(ci['live_github_ci'], states),
+            'live_ci_source': choice(ci['live_ci_source'], {'MAIN_PUSH_AUDIT', 'OPEN_PR_CHECKS', 'NOT_OBSERVED'}),
+            'live_ci_applies_to_worktree': boolean(ci['live_ci_applies_to_worktree']),
+        },
+        'recorded_main_checkpoint': {
+            'state': main_state,
+            'source_commit_abbrev': export_commit_abbrev(checkpoint['source_commit']),
+            'run_id': count(checkpoint['run_id']),
+            'matches_clean_worktree': boolean(checkpoint['matches_clean_worktree']),
+            'attests_feature_branch_ci': False,
+        },
+        'audit': {'canon_gate': 'PASS', 'progression_gate': 'PASS', 'snapshot_budget': 'PASS',
+                  'wipe_gate': 'BLOCKED_EVIDENCE_INCOMPLETE',
+                  'private_receipt': choice(audit['private_receipt'], {'VERIFIED', 'PENDING_EXTERNAL_EVIDENCE'}),
+                  'private_paths_tracked': 'NO_KNOWN_PRIVATE_PATHS', 'full_test_suite': 'NOT_RUN_BY_THIS_VIEW',
+                  'ci_private_evidence': 'PENDING_PRIVATE_EVIDENCE'},
+        'archive_provenance_state': 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED',
+    }
+
+
 def continuity_export(report):
-    if not report['ok']:
+    if not isinstance(report, dict) or report.get('ok') is not True:
         return {'ok': False, 'failure': 'local gate blocked; do not export unsupported continuity'}
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('duplicate continuity key')
+            result[key] = value
+        return result
     try:
         registry_path = ROOT / 'config/canon-continuity-registry.json'
         if registry_path.is_symlink() or registry_path.stat().st_size > 200_000:
             raise ValueError('unsafe registry')
-        registry = json.loads(registry_path.read_text(encoding='utf-8'))
+        registry = json.loads(registry_path.read_text(encoding='utf-8'), object_pairs_hook=unique_pairs)
         baseline = registry['entries']
         encoded = json.dumps(baseline, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
         if hashlib.sha256(encoded).hexdigest() != 'f47d8d013f95291bdbb55d914f228fc3ee3929403f134de3abf1b3db2d0f4960':
             raise ValueError('baseline changed')
-        # Future proposals are summarized without free-text or owner-private content.
-        future = [{key: row[key] for key in ('id', 'category', 'status')} for row in registry['future_intake']]
-        if len(future) > 500 or any(not all(isinstance(row[key], str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', row[key]) for key in row) for row in future):
-            raise ValueError('unsafe future metadata')
-        return {'ok': True, 'format': 'OWNER_CONTINUITY_EXPORT_V1', 'status': report,
-                'canon_baseline': registry['entries'], 'future_proposals': future,
-                'owner_rules': ['Follow strict order; do not repeat completed work.', 'Owner alone selects voices.',
+        # Keep the pinned canon's reviewed identifiers, but no free text, paths,
+        # archive IDs/hashes, private evidence details, or future proposal values.
+        identifiers = [{key: row[key] for key in ('id', 'category', 'status')} for row in baseline]
+        future = registry['future_intake']
+        if not isinstance(future, list) or len(future) > 500 or len(identifiers) > 500:
+            raise ValueError('unsafe continuity metadata')
+        future_metadata = [{key: row[key] for key in ('id', 'category', 'status')} for row in future]
+        if any(not all(isinstance(row[key], str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', row[key]) for key in row)
+               for row in identifiers + future_metadata):
+            raise ValueError('unsafe continuity metadata')
+        return {'ok': True, 'format': 'OWNER_CONTINUITY_EXPORT_V2', 'status': export_status(report),
+                'canon_baseline': identifiers, 'future_proposal_count': len(future),
+                'owner_rules': ['Follow strict order; do not repeat completed work.',
+                                'A missing private receipt in a fresh clone is not a reason to repeat OAuth.',
+                                'Owner alone selects voices.',
                                 'No trading/finance access, credentials, device access, publishing, deletion or external mutation.',
                                 'Drive is storage, not an authority or command mailbox.'],
-                'truth': 'Bounded derived export, not authorization. Verify current branch, PR, CI and private evidence on resume.'}
-    except (OSError, ValueError, TypeError, KeyError):
+                'truth': 'Derived export, not authorization or restore proof. Commit prefixes are unique in this clone at export time; resolve and compare them with the ledger and live audit on resume.'}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {'ok': False, 'failure': 'continuity input unavailable'}
 
 
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(); mode.add_argument('--json', action='store_true'); mode.add_argument('--continuity-export', action='store_true')
-    parser.add_argument('--live', action='store_true', help='read-only GitHub PR/CI lookup for the current branch')
+    evidence_mode = parser.add_mutually_exclusive_group()
+    evidence_mode.add_argument('--live', action='store_true', help='read-only GitHub PR/CI lookup for the current branch')
+    evidence_mode.add_argument('--live-main-checkpoint', action='store_true',
+                               help='read-only exact-main audit of the latest recorded ledger checkpoint; never substitutes for branch CI')
     args = parser.parse_args()
-    report = build(live=args.live)
+    report = build(live=args.live, live_main_checkpoint=args.live_main_checkpoint)
     if args.continuity_export:
         export = continuity_export(report); print(json.dumps(export, indent=2, ensure_ascii=False)); return 0 if export['ok'] else 1
     if args.json:

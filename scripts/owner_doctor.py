@@ -39,11 +39,13 @@ def status_attestation_safely_gated(workflow: str) -> bool:
     def named(name):
         return [(i, block.splitlines()) for i, block in enumerate(blocks)
                 if block.startswith('      - name: ' + name + '\n')]
+    authorization = named('Bind the checked-out head to the live owner authorization')
     install = named('Install pinned offline artifact scanner')
+    pre_scan = named('Revalidate live authorization before scanning')
     manifest = named('Build tamper-evident status proof manifest')
     scan = named('Verify job-controlled artifact inputs')
-    if (len(install) != 1 or len(manifest) != 1 or len(scan) != 1
-            or not install[0][0] < manifest[0][0] < scan[0][0]):
+    if (len(authorization) != 1 or len(install) != 1 or len(pre_scan) != 1 or len(manifest) != 1 or len(scan) != 1
+            or not authorization[0][0] < install[0][0] < pre_scan[0][0] < manifest[0][0] < scan[0][0]):
         return False
     actions = re.findall(r'\buses:\s*([^\s]+)', workflow)
     return (
@@ -52,6 +54,16 @@ def status_attestation_safely_gated(workflow: str) -> bool:
         and re.fullmatch(r'actions/setup-python@[0-9a-f]{40}', actions[1]) is not None
         and 'upload-artifact' not in workflow.casefold()
         and re.search(r'(?m)^\s*(?:continue-on-error|retention-days):', workflow) is None
+        and authorization[0][1] == [
+            '      - name: Bind the checked-out head to the live owner authorization',
+            '        id: checkout_authorization',
+            '        env:',
+            '          GH_TOKEN: ${{ github.token }}',
+            '          AUTH_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}',
+            '          AUTH_EVENT: ${{ github.event_name }}',
+            '        run: |',
+            '          python3 scripts/owner_validation_authorization.py --head "$AUTH_HEAD" --event "$AUTH_EVENT" >> "$GITHUB_ENV"',
+        ]
         and install[0][1] == [
             '      - name: Install pinned offline artifact scanner',
             '        id: artifact_scanner_install',
@@ -59,16 +71,24 @@ def status_attestation_safely_gated(workflow: str) -> bool:
             '          test ! -e "${RUNNER_TEMP}/ci-secret-scanner" && test ! -L "${RUNNER_TEMP}/ci-secret-scanner"',
             '          python -m pip install --disable-pip-version-check --no-cache-dir --ignore-installed --only-binary=:all: --require-hashes --target "${RUNNER_TEMP}/ci-secret-scanner" -r config/ci-secret-scan-requirements.txt',
         ]
+        and pre_scan[0][1] == [
+            '      - name: Revalidate live authorization before scanning',
+            '        id: pre_scan_authorization',
+            "        if: ${{ always() && steps.checkout_authorization.outcome == 'success' }}",
+            '        env:',
+            '          GH_TOKEN: ${{ github.token }}',
+            "        run: python3 -c 'from pathlib import Path; from scripts.owner_validation_authorization import runtime_authorized; raise SystemExit(0 if runtime_authorized(Path.cwd()) else 1)' > /dev/null 2>&1",
+        ]
         and manifest[0][1] == [
             '      - name: Build tamper-evident status proof manifest',
             '        id: status_manifest',
-            '        if: always()',
-            '        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null',
+            "        if: ${{ always() && steps.checkout_authorization.outcome == 'success' && steps.pre_scan_authorization.outcome == 'success' }}",
+            '        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null 2>&1',
         ]
         and scan[0][1] == [
             '      - name: Verify job-controlled artifact inputs',
             '        id: scoped_artifact_scan',
-            '        if: always()',
+            "        if: ${{ always() && steps.checkout_authorization.outcome == 'success' && steps.pre_scan_authorization.outcome == 'success' }}",
             '        env:',
             '          PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner',
             '          SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}',

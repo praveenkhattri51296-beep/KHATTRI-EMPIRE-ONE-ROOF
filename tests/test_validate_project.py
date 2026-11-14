@@ -27,14 +27,10 @@ class ProjectValidationTests(unittest.TestCase):
                     self.assertIn('--target', args)
                     self.assertIn('config/ci-secret-scan-requirements.txt', args)
                     continue  # CI-only scanner installation
-                if args[0] in {
-                    'scripts/hygiene_gate.py', 'scripts/rights_clearance_gate.py',
-                    'scripts/ep01_active_preflight.py', 'scripts/design_brief_preflight.py',
-                    'scripts/creative_lineage_preflight.py', 'scripts/ep01_stage3_preflight.py',
-                    'scripts/disaster_recovery_gate.py', 'scripts/status_proof_manifest.py', 'main.py',
-                }:
-                    self.assertEqual(args[-2:], ['>', '/dev/null'])
-                    args = args[:-2]  # prevent known candidate-bearing reports entering raw logs
+                # Every direct validation command must suppress both stdout and
+                # stderr: any gate may inspect owner-authorized private material.
+                self.assertEqual(args[-3:], ['>', '/dev/null', '2>&1'])
+                args = args[:-3]
                 if args[0] == 'scripts/run_bounded_tests.py':
                     self.assertEqual(args[1:], ['--log', '$test_log'])
                     from scripts.run_bounded_tests import TEST_ARGS
@@ -43,28 +39,34 @@ class ProjectValidationTests(unittest.TestCase):
                     self.assertEqual(args[1:], ['--output', '${RUNNER_TEMP}/status-proof-manifest.json'])
                     args = [args[0], '--verify']  # do not write a CI artifact locally
                 elif args[0] == 'scripts/ci_artifact_secret_gate.py':
-                    self.assertEqual(args, ['scripts/ci_artifact_secret_gate.py', '>', '/dev/null', '2>&1'])
+                    self.assertEqual(args, ['scripts/ci_artifact_secret_gate.py'])
                     continue  # CI-only staging and job summary; tested independently
                 expected.append(args)
         actual = [args for _, args in validate_project.STEPS]
         self.assertEqual(actual, expected)
         self.assertEqual(len({name for name, _ in validate_project.STEPS}), len(validate_project.STEPS))
 
-    def test_dirty_tracked_tree_blocks_before_clone(self):
-        values = [
-            subprocess.CompletedProcess([], 0, stdout='a' * 40 + '\n', stderr=''),
-            subprocess.CompletedProcess([], 0, stdout=' M some-tracked-file\n', stderr=''),
-            subprocess.CompletedProcess([], 0, stdout=b'', stderr=b''),
-        ]
+    @patch("scripts.owner_validation_authorization.runtime_authorized", return_value=False)
+    def test_unproven_checkout_blocks_before_any_process(self, _unbound):
         output = io.StringIO()
-        with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': ''}), \
-             patch.object(validate_project.subprocess, 'run', side_effect=values) as run, \
-             patch.object(validate_project, 'run_command') as command, contextlib.redirect_stdout(output):
-            self.assertEqual(validate_project.main(), 1)
-        self.assertEqual(run.call_count, 3)
-        command.assert_not_called()
-        self.assertIn('tracked changes', json.loads(output.getvalue())['failure'])
-        self.assertNotIn('some-tracked-file', output.getvalue())
+        with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': '0'}), \
+             patch.object(validate_project.subprocess, 'run') as git, \
+             patch.object(validate_project, 'run_command') as run, \
+             contextlib.redirect_stdout(output):
+            result = validate_project.main()
+        self.assertEqual(result, 1)
+        git.assert_not_called()
+        run.assert_not_called()
+        report = json.loads(output.getvalue())
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['failure'], 'EXACT_HEAD_CHECKOUT_NOT_AUTHORIZED')
+        self.assertEqual(report['checks_configured'], 69)
+        self.assertEqual(report['checks_completed'], 0)
+        self.assertFalse(report['checkout_authorized'])
+        self.assertFalse(report['historical_areas_inspected'])
+        self.assertFalse(report['protected_blob_contents_read'])
+        self.assertEqual(report['platform_managed_logs'], 'NOT_VERIFIED_PLATFORM_MANAGED')
+
 
     def test_kill_switch_blocks_before_any_process(self):
         with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': 'YES'}), \
@@ -85,6 +87,86 @@ class ProjectValidationTests(unittest.TestCase):
         self.assertEqual(result, {'exit_code': None, 'error': 'output budget exceeded'})
         result = validate_project.run_command([sys.executable, '-c', 'import time; time.sleep(2)'], ROOT, {}, 0.1)
         self.assertEqual(result, {'exit_code': None, 'error': 'timeout'})
+
+    def test_bound_validation_prefixes_python_and_checks_every_step(self):
+        from scripts import owner_validation_authorization as owner_review
+        calls = []
+        environments = []
+        def execute(command, cwd, env, timeout):
+            calls.append(command)
+            environments.append(env)
+            return {"exit_code": 0}
+        with patch.object(owner_review, "runtime_authorized", return_value=True), \
+             patch.object(validate_project, "run_command", side_effect=execute), \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0", "GH_TOKEN": "fixture-token"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 0)
+        self.assertEqual(len(calls), 69)
+        self.assertTrue(all(command[0] == sys.executable for command in calls))
+        self.assertTrue(all(env["GIT_ALLOW_PROTOCOL"] == "" and env["GIT_NO_LAZY_FETCH"] == "1"
+                            and "GIT_INDEX_FILE" not in env for env in environments))
+        self.assertEqual([i for i, env in enumerate(environments) if "GH_TOKEN" in env],
+                         [next(i for i, (name, _) in enumerate(validate_project.STEPS) if name == 'safe_improvement_runner')])
+
+    def test_authorization_change_after_checks_invalidates_success(self):
+        from scripts import owner_validation_authorization as owner_review
+        output = io.StringIO()
+        with patch.object(owner_review, "runtime_authorized", side_effect=[True, False]), \
+             patch.object(validate_project, "run_command", return_value={"exit_code": 0}), \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             contextlib.redirect_stdout(output):
+            self.assertEqual(validate_project.main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["checks_passed"], 69)
+        self.assertEqual(report["failure"], "OWNER_AUTHORIZATION_OR_CHECKOUT_CHANGED")
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["checkout_authorized"])
+
+    def test_bound_validation_stops_at_first_failed_step(self):
+        from scripts import owner_validation_authorization as owner_review
+        with patch.object(owner_review, "runtime_authorized", return_value=True), \
+             patch.object(validate_project, "run_command", return_value={"exit_code": 1}) as execute, \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        execute.assert_called_once()
+
+    def test_stop_file_between_checks_prevents_later_commands(self):
+        from scripts import owner_validation_authorization as owner_review
+        output = io.StringIO()
+        with patch.object(owner_review, "runtime_authorized", return_value=True), \
+             patch.object(validate_project.os.path, "lexists", side_effect=[False, False, True]), \
+             patch.object(validate_project, "run_command", return_value={"exit_code": 0}) as execute, \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             contextlib.redirect_stdout(output):
+            self.assertEqual(validate_project.main(), 1)
+        execute.assert_called_once()
+        self.assertEqual(json.loads(output.getvalue())["failure"], "CONTROL_PLANE_STOP")
+
+    def test_bound_validation_stop_switch_blocks_before_verification(self):
+        from scripts import owner_validation_authorization as owner_review
+        with patch.object(owner_review, "runtime_authorized") as verify, \
+             patch.object(validate_project, "run_command") as execute, \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "1"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        verify.assert_not_called()
+        execute.assert_not_called()
+
+    def test_authorized_validation_requests_a_clean_exact_checkout(self):
+        from scripts import owner_validation_authorization as owner_review
+        with patch.object(owner_review, "runtime_authorized", return_value=False) as verify, \
+             patch.object(validate_project, "run_command") as execute, \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        verify.assert_called_once_with(validate_project.ROOT, require_clean=True)
+        execute.assert_not_called()
+
 
 
 if __name__ == '__main__':

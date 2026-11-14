@@ -32,16 +32,10 @@ OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c843
 def _checkout_authorized():
     try:
         try:
-            from scripts import exact_head_control_review as owner_review
+            from scripts import owner_validation_authorization as owner_review
         except ModuleNotFoundError:
-            import exact_head_control_review as owner_review
-        if (owner_review.OWNER_PROPOSAL_SHA256 != OWNER_PROPOSAL_SHA256
-                or owner_review.OWNER_ORIGINAL_ALLOWLIST_SHA256 != OWNER_ORIGINAL_ALLOWLIST_SHA256):
-            return False
-        decision = owner_review.verify_owner_binding(ROOT)
-        return (decision.get("status") == "BOUND"
-                and decision.get("checkout_authorized") is True
-                and owner_review.protected_zip_hidden(ROOT))
+            import owner_validation_authorization as owner_review
+        return owner_review.runtime_authorized(ROOT, require_clean=False)
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return False
 
@@ -50,12 +44,13 @@ def _checkout_authorized():
 
 
 def _task_environment():
-    allowed = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "CI", "GITHUB_ACTIONS",
-               "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
-               "SNAPSHOT_BASE", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
+    allowed = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "RUNNER_TEMP", "PYTHONPATH",
+               "CI", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
+               "OWNER_VALIDATION_CONTEXT", "OWNER_VALIDATION_HEAD", "OWNER_VALIDATION_REPOSITORY",
+               "OWNER_VALIDATION_PR", "CONTROL_PLANE_STOP", "SNAPSHOT_BASE", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
     env = {key: os.environ[key] for key in allowed if key in os.environ}
     env.setdefault("PATH", "/usr/bin:/bin")
-    env.update({"PYTHONDONTWRITEBYTECODE": "1", "GIT_NO_LAZY_FETCH": "1",
+    env.update({'PYTHONDONTWRITEBYTECODE':'1', "GIT_NO_LAZY_FETCH": "1",
                 "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
                 "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_NOSYSTEM": "1",
                 "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ALLOW_PROTOCOL": ""})
@@ -99,6 +94,8 @@ def main():
   print(json.dumps({'ok':True,'dry_run':True,'tasks':len(tasks),'maximum_total_seconds':lim['maximum_total_seconds'],'retries':0,'commands':[' '.join(x['command']) for x in tasks]},indent=2));return 0
  start=time.monotonic();rows=[]
  for task in tasks:
+  if os.environ.get('CONTROL_PLANE_STOP','').strip().lower() in ('1','true','yes','stop') or os.path.lexists(ROOT/'STOP'):
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'STOPPED','exit_code':None,'seconds':0,'output_tail':'control plane stopped'});break
   elapsed=time.monotonic()-start
   _,budget_fail=snapshot_evaluate(ROOT,os.environ.get('SNAPSHOT_BASE') or None)
   if budget_fail:
@@ -108,8 +105,9 @@ def main():
   t=time.monotonic()
   try:
    r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,text=True,capture_output=True,env=_task_environment(),timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
-   output=(r.stdout+'\n'+r.stderr).strip();state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
-   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':output[-1200:]})
+   state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
+   # Task output can contain protected information. Never persist or publish it.
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':'output withheld'})
   except subprocess.TimeoutExpired:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_TIMEOUT_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':'task exceeded its time budget'})
   except OSError:

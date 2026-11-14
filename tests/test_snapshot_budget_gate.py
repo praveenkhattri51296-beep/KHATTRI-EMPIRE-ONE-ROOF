@@ -129,7 +129,7 @@ class SnapshotBudgetTests(unittest.TestCase):
         self.assertIn('scripts/snapshot_budget_gate.py', workflow)
         self.assertIn('github.event.pull_request.base.sha', workflow)
 
-    @patch("scripts.exact_head_control_review.verify_owner_binding", return_value={"status": "UNBOUND", "checkout_authorized": False})
+    @patch("scripts.owner_validation_authorization.runtime_authorized", return_value=False)
     def test_queue_blocks_before_config_and_tasks_without_checkout_authorization(self, _unbound):
         from scripts import safe_improvement_runner
         with patch.object(safe_improvement_runner, 'load_queue') as load, \

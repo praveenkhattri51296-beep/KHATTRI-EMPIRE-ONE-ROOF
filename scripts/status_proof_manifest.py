@@ -59,7 +59,9 @@ def build():
         "version": 1,
         "name": "ULTIMATE EXTREME GOD-TIER — Status Proof Manifest",
         "ok": not failures,
-        "commit": os.environ.get("GITHUB_SHA") or None,
+        # PR workflows check out the authorized head, whereas GITHUB_SHA may
+        # refer to GitHub's synthetic merge commit instead of that checkout.
+        "commit": os.environ.get("OWNER_VALIDATION_HEAD") or os.environ.get("GITHUB_SHA") or None,
         "run_id": os.environ.get("GITHUB_RUN_ID") or None,
         "algorithm": "sha256",
         "files": files,

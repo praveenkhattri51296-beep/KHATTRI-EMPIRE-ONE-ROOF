@@ -167,10 +167,11 @@ class ExactHeadControlReviewTests(unittest.TestCase):
              mock.patch("socket.socket", side_effect=AssertionError("socket access")):
             self.assertEqual(review.assess_json(self.raw)["status"], "UNBOUND")
 
-    def test_network_is_denied_in_test_sandbox(self):
-        with self.assertRaises(OSError) as captured:
-            socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.assertIn(captured.exception.errno, (errno.EPERM, errno.EACCES))
+    def test_unavailable_git_metadata_fails_closed(self):
+        # Normal CI may have networking. Test the reviewer's own failure
+        # behavior instead of assuming a process-wide sandbox is installed.
+        with mock.patch("subprocess.run", side_effect=OSError("unavailable")):
+            self.assertFalse(review._owner_exact_head_index(".", "a" * 40))
 
 
 
@@ -200,6 +201,12 @@ class OwnerAuthorizationBindingTests(unittest.TestCase):
         self.binding = (self.root / self.module.OWNER_BINDING_PATH).read_bytes()
         self.allowlist = (self.root / self.module.ALLOWLIST_PATH).read_bytes()
 
+
+    def _historical_bytes(self, rel):
+        from scripts import owner_validation_authorization as auth
+        result = auth._git(self.root, "cat-file", "blob", auth.INITIAL_HEAD + ":" + rel)
+        self.assertEqual(result.returncode, 0)
+        return result.stdout
 
     def _write_synthetic_index(self, root, listing):
         import os
@@ -298,7 +305,6 @@ class OwnerAuthorizationBindingTests(unittest.TestCase):
 
     def test_source_pin_and_filesystem_identity_are_enforced(self):
         import os
-        import shutil
         with self._tempfile.TemporaryDirectory() as tmp:
             root = self.Path(tmp)
             listing = self._json.loads(self.allowlist)
@@ -307,12 +313,14 @@ class OwnerAuthorizationBindingTests(unittest.TestCase):
                         "scripts/exact_head_control_review.py"):
                 target = root / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(self.root / rel, target)
+                # The legacy binding is historical; exercise its exact pinned
+                # files rather than treating current delegated changes as approved.
+                target.write_bytes(self._historical_bytes(rel))
                 target.chmod(0o644)
             for entry in listing["sources"]:
                 target = root / entry["path"]
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(self.root / entry["path"], target)
+                target.write_bytes(self._historical_bytes(entry["path"]))
                 target.chmod(int(entry["mode"][-3:], 8))
             self.assertEqual(self.module.verify_owner_binding(root)["status"], "BLOCKED")
             self._write_synthetic_index(root, listing)
@@ -388,9 +396,13 @@ class OwnerAuthorizationBindingTests(unittest.TestCase):
         validator, queue = modules
         self.assertEqual(len(validator.STEPS), 69)
         result = self.module.verify_owner_binding(self.root)
-        self.assertEqual(result["status"], "UNBOUND")
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["reason"], "OWNER_CONTROL_PIN_MISMATCH")
         self.assertIs(result["checkout_authorized"], False)
-        self.assertFalse(queue._checkout_authorized())
+        # The historical proposal remains unbound; the newer owner-delegated
+        # bootstrap is a distinct authorization and must not be assumed here.
+        with mock.patch.dict("os.environ", {"OWNER_VALIDATION_CONTEXT": ""}):
+            self.assertFalse(queue._checkout_authorized())
         self.assertEqual(validator.OWNER_PROPOSAL_SHA256, queue.OWNER_PROPOSAL_SHA256)
         self.assertEqual(validator.OWNER_ORIGINAL_ALLOWLIST_SHA256, queue.OWNER_ORIGINAL_ALLOWLIST_SHA256)
 

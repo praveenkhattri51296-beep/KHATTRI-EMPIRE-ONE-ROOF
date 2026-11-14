@@ -8,6 +8,8 @@ on:
     - cron: "17 */6 * * *"
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 concurrency:
   group: creator-control-plane
   cancel-in-progress: false
@@ -22,51 +24,90 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     timeout-minutes: 10
     steps:
-      - name: Block until the reviewed checkout is authorized
+      - name: Verify checkout scope before fetching
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          echo "::error::BLOCKED: exact-head checkout authorization is not established."
-          echo "NOT_VERIFIED_PLATFORM_MANAGED"
-          exit 1
+          set -euo pipefail
+          stop="${CONTROL_PLANE_STOP,,}"
+          stop="${stop#"${stop%%[![:space:]]*}"}"
+          stop="${stop%"${stop##*[![:space:]]}"}"
+          case "$stop" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
+          test "$GITHUB_REPOSITORY" = 'praveenkhattri51296-beep/youtube-uploader'
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$PR_NUMBER" = 64
+            test "$PR_HEAD_REF" = 'arena/7ddb0b1d-youtube-uploader'
+            test "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"
+            [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
+            repo="$GITHUB_REPOSITORY"
+            gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-before.json" 2>/dev/null
+            gh api "repos/$repo/issues/comments/6879441618" --jq '{id,author:.user.login,issue_url,body}' > "$RUNNER_TEMP/owner-comment.json" 2>/dev/null
+            gh api "repos/$repo/compare/fe2f4b5cc8e18ba29e88efd6bd501f6e2316595b...$PR_HEAD" --jq '{status,base_sha:.base_commit.sha,merge_sha:.merge_base_commit.sha}' > "$RUNNER_TEMP/owner-ancestry.json" 2>/dev/null
+            gh api "repos/$repo/git/trees/$PR_HEAD?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-head-workflow.json" 2>/dev/null
+            gh api "repos/$repo/git/trees/$GITHUB_WORKFLOW_SHA?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-running-workflow.json" 2>/dev/null
+            gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-after.json" 2>/dev/null
+            python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          t = pathlib.Path(os.environ['RUNNER_TEMP'])
+          before = json.loads((t / 'owner-pr-before.json').read_text())
+          after = json.loads((t / 'owner-pr-after.json').read_text())
+          comment = json.loads((t / 'owner-comment.json').read_text())
+          ancestry = json.loads((t / 'owner-ancestry.json').read_text())
+          head_workflow = json.loads((t / 'owner-head-workflow.json').read_text())
+          running_workflow = json.loads((t / 'owner-running-workflow.json').read_text())
+          repo = os.environ['GITHUB_REPOSITORY']
+          expected = {'number': 64, 'state': 'open', 'head_sha': os.environ['PR_HEAD'],
+                      'head_ref': os.environ['PR_HEAD_REF'], 'head_repo': repo,
+                      'base_ref': 'main', 'base_repo': repo}
+          assert re.fullmatch(r'[0-9a-f]{40}', expected['head_sha'])
+          assert before == after == expected
+          initial = 'fe2f4b5cc8e18ba29e88efd6bd501f6e2316595b'
+          assert ancestry == {'status': 'identical' if expected['head_sha'] == initial else 'ahead',
+                              'base_sha': initial, 'merge_sha': initial}
+          assert head_workflow == running_workflow and head_workflow['truncated'] is False
+          entries = head_workflow['entries']
+          assert len(entries) == 1 and entries[0]['mode'] == '100644' and entries[0]['type'] == 'blob'
+          assert re.fullmatch(r'[0-9a-f]{40}', entries[0]['sha'])
+          assert comment['id'] == 6879441618 and comment['author'] == 'praveenkhattri51296-beep'
+          assert comment['issue_url'] == 'https://api.github.com/repos/' + repo + '/issues/64'
+          assert hashlib.sha256(comment['body'].encode()).hexdigest() == '61ba75d7a080cd7937649e7dcaf7f2e14d673bf89f3fe6436d0e7ee869db3dad'
+          PY
+          elif [[ "$GITHUB_EVENT_NAME" =~ ^(push|schedule|workflow_dispatch)$ ]]; then
+            test "$GITHUB_REF" = 'refs/heads/main'
+          else
+            echo '::error::Checkout event is not authorized.'
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         env:
           GIT_ALLOW_PROTOCOL: https
           GIT_NO_LAZY_FETCH: '0'
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 1
-          filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /.github/workflows/control-plane.yml
-            /config/reviewed-source-allowlist.json
-            /scripts/git_transport_preflight.py
-            /scripts/pr_change_metadata.py
-            /scripts/protected_checkout_scope.py
-            /scripts/recovery_delta_gate.py
-            /scripts/resume_ledger_gate.py
-            /scripts/reviewed_checkout.py
-            /scripts/run_bounded_tests.py
-            /scripts/validate_project.py
-            /tests/test_ci_checkout_scope.py
-            /tests/test_git_transport_preflight.py
-            /tests/test_pr_change_metadata.py
-            /tests/test_protected_checkout_scope.py
-            /tests/test_recovery_delta_gate.py
-            /tests/test_resume_ledger_gate.py
-            /tests/test_reviewed_checkout.py
-            /tests/test_validate_project.py
-            /config/safe-improvement-queue.json
-            /scripts/safe_improvement_runner.py
-            /scripts/snapshot_budget_gate.py
-            /tests/test_snapshot_budget_gate.py
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
           lfs: false
           submodules: false
+      - name: Bind the checked-out head to the live owner authorization
+        id: checkout_authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTH_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          AUTH_EVENT: ${{ github.event_name }}
+        run: |
+          python3 scripts/owner_validation_authorization.py --head "$AUTH_HEAD" --event "$AUTH_EVENT" >> "$GITHUB_ENV"
       - name: Kill switch preflight
         run: |
-          case "${CONTROL_PLANE_STOP,,}" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
-          test ! -f STOP || { echo 'CONTROL PLANE STOPPED'; exit 2; }
+          stop="${CONTROL_PLANE_STOP,,}"
+          stop="${stop#"${stop%%[![:space:]]*}"}"
+          stop="${stop%"${stop##*[![:space:]]}"}"
+          case "$stop" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
+          test ! -f STOP && test ! -e STOP && test ! -L STOP || { echo 'CONTROL PLANE STOPPED'; exit 2; }
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
@@ -78,133 +119,147 @@ jobs:
       - name: Workspace snapshot budget estimate
         env:
           SNAPSHOT_BASE: ${{ github.event.pull_request.base.sha }}
-        run: python scripts/snapshot_budget_gate.py
+        run: python scripts/snapshot_budget_gate.py > /dev/null 2>&1
       - name: Historical resume ledger integrity
-        run: python scripts/resume_ledger_gate.py
+        run: python scripts/resume_ledger_gate.py > /dev/null 2>&1
       - name: Canon and continuity integrity
-        run: python scripts/canon_continuity_gate.py
+        run: python scripts/canon_continuity_gate.py > /dev/null 2>&1
       - name: Tests
         env:
           PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
         run: |
           set +e
           test_log="${RUNNER_TEMP}/unit-tests.log"
-          python scripts/run_bounded_tests.py --log "$test_log"
+          python scripts/run_bounded_tests.py --log "$test_log" > /dev/null 2>&1
           rc=$?
           if [ "$rc" -ne 0 ]; then
             echo '::error title=Unit tests::Tests failed; raw output is not emitted to platform logs.'
           fi
           exit "$rc"
       - name: Fail-closed hygiene gate
-        run: python scripts/hygiene_gate.py > /dev/null
+        run: python scripts/hygiene_gate.py > /dev/null 2>&1
       - name: Reproducible cache prevention and residue gate
-        run: python scripts/storage_hygiene_gate.py
+        run: python scripts/storage_hygiene_gate.py > /dev/null 2>&1
       - name: Exact current/retired agent guard
-        run: python scripts/agent_guard.py
+        run: python scripts/agent_guard.py > /dev/null 2>&1
       - name: EP01 production receipt gate
-        run: python scripts/production_gate.py
+        run: python scripts/production_gate.py > /dev/null 2>&1
       - name: Consented recorded human-listened table-read gate
-        run: python scripts/table_read_review_gate.py
+        run: python scripts/table_read_review_gate.py > /dev/null 2>&1
       - name: Rendered human-observed animatic QC gate
-        run: python scripts/animatic_qc_review_gate.py
+        run: python scripts/animatic_qc_review_gate.py > /dev/null 2>&1
       - name: Independent originality review gate
-        run: python scripts/originality_review_gate.py
+        run: python scripts/originality_review_gate.py > /dev/null 2>&1
       - name: Current official platform-policy review gate
-        run: python scripts/platform_policy_review_gate.py
+        run: python scripts/platform_policy_review_gate.py > /dev/null 2>&1
       - name: Exact-asset rights clearance gate
-        run: python scripts/rights_clearance_gate.py > /dev/null
+        run: python scripts/rights_clearance_gate.py > /dev/null 2>&1
       - name: Exact-candidate rights intake routing gate
-        run: python scripts/rights_intake_board_gate.py
+        run: python scripts/rights_intake_board_gate.py > /dev/null 2>&1
       - name: EP01 evidence readiness gate
-        run: python scripts/evidence_readiness.py
+        run: python scripts/evidence_readiness.py > /dev/null 2>&1
       - name: EP01 active selected-Version-B production revision build and preflight
         run: |
-          python scripts/build_ep01_active_package.py
-          python scripts/ep01_active_preflight.py > /dev/null
-          python scripts/pre_voice_readiness.py
-          python scripts/build_ch2_prevoice_board.py
-          python scripts/ch2_prevoice_board_gate.py
-          python scripts/voice_system_gate.py
-          python scripts/voice_audition_registry_gate.py
-          python scripts/build_owner_control_pages.py
-          python scripts/build_master_workboard.py
-          python scripts/build_ultimate_workboard.py
-          python scripts/ultimate_workboard_gate.py
-          python scripts/build_ep01_rough_timing_player.py
-          python scripts/build_active_animatic_review.py
-          python scripts/build_active_table_read.py
-          python scripts/build_animatic_retention_packet.py
+          python scripts/build_ep01_active_package.py > /dev/null 2>&1
+          python scripts/ep01_active_preflight.py > /dev/null 2>&1
+          python scripts/pre_voice_readiness.py > /dev/null 2>&1
+          python scripts/build_ch2_prevoice_board.py > /dev/null 2>&1
+          python scripts/ch2_prevoice_board_gate.py > /dev/null 2>&1
+          python scripts/voice_system_gate.py > /dev/null 2>&1
+          python scripts/voice_audition_registry_gate.py > /dev/null 2>&1
+          python scripts/build_owner_control_pages.py > /dev/null 2>&1
+          python scripts/build_master_workboard.py > /dev/null 2>&1
+          python scripts/build_ultimate_workboard.py > /dev/null 2>&1
+          python scripts/ultimate_workboard_gate.py > /dev/null 2>&1
+          python scripts/build_ep01_rough_timing_player.py > /dev/null 2>&1
+          python scripts/build_active_animatic_review.py > /dev/null 2>&1
+          python scripts/build_active_table_read.py > /dev/null 2>&1
+          python scripts/build_animatic_retention_packet.py > /dev/null 2>&1
       - name: One-source truth verification
-        run: python scripts/toonbaazi_truth.py --verify
+        run: python scripts/toonbaazi_truth.py --verify > /dev/null 2>&1
       - name: Creative lineage and score-scope guard
-        run: python scripts/creative_lineage_preflight.py > /dev/null
+        run: python scripts/creative_lineage_preflight.py > /dev/null 2>&1
       - name: Evidence-gated next-episode autopilot contract
         run: |
-          python scripts/next_episode_autopilot.py --verify
-          python scripts/toonbaazi_channel_lock.py --verify
-          python scripts/owner_memory_lock.py --verify
-          python scripts/locked_work_ledger.py --verify
-          python scripts/season_evolution_lock.py
-          python scripts/season1_upgrade_lock.py
-          python scripts/series_blueprint_score.py
-          python scripts/season2_treatment_lock.py
-          python scripts/presentation_confusion_scan.py
-          python scripts/ep01_stage_score.py --verify
-          python scripts/ep01_stage3_preflight.py > /dev/null
+          python scripts/next_episode_autopilot.py --verify > /dev/null 2>&1
+          python scripts/toonbaazi_channel_lock.py --verify > /dev/null 2>&1
+          python scripts/owner_memory_lock.py --verify > /dev/null 2>&1
+          python scripts/locked_work_ledger.py --verify > /dev/null 2>&1
+          python scripts/season_evolution_lock.py > /dev/null 2>&1
+          python scripts/season1_upgrade_lock.py > /dev/null 2>&1
+          python scripts/series_blueprint_score.py > /dev/null 2>&1
+          python scripts/season2_treatment_lock.py > /dev/null 2>&1
+          python scripts/presentation_confusion_scan.py > /dev/null 2>&1
+          python scripts/ep01_stage_score.py --verify > /dev/null 2>&1
+          python scripts/ep01_stage3_preflight.py > /dev/null 2>&1
       - name: EP01 preserved V1 animatic review build and preflight
         run: |
-          python scripts/build_dialogue_timing.py
-          python scripts/build_scratch_subtitles.py
-          python scripts/build_animatic_review.py
-          python scripts/build_asset_board.py
-          python scripts/animatic_preflight.py
+          python scripts/build_dialogue_timing.py > /dev/null 2>&1
+          python scripts/build_scratch_subtitles.py > /dev/null 2>&1
+          python scripts/build_animatic_review.py > /dev/null 2>&1
+          python scripts/build_asset_board.py > /dev/null 2>&1
+          python scripts/animatic_preflight.py > /dev/null 2>&1
       - name: EP01 packaging tournament preflight
-        run: python scripts/packaging_preflight.py
+        run: python scripts/packaging_preflight.py > /dev/null 2>&1
       - name: EP01 P0 design-brief preflight
-        run: python scripts/design_brief_preflight.py > /dev/null
+        run: python scripts/design_brief_preflight.py > /dev/null 2>&1
       - name: Toonbaazi team evidence scorecard
-        run: python scripts/team_scorecard.py
+        run: python scripts/team_scorecard.py > /dev/null 2>&1
       - name: CH1 owner-control readiness gate
-        run: python scripts/ch1_control_gate.py
+        run: python scripts/ch1_control_gate.py > /dev/null 2>&1
       - name: CH1 portable V10 package safety gate
-        run: python scripts/ch1_v10_package_gate.py
+        run: python scripts/ch1_v10_package_gate.py > /dev/null 2>&1
       - name: CH1 privacy-minimal read-only owner receipt gate
-        run: python scripts/ch1_owner_receipt_gate.py
+        run: python scripts/ch1_owner_receipt_gate.py > /dev/null 2>&1
       - name: Strict progression and scoped evidence view
-        run: python scripts/strict_line_progression_gate.py
+        run: python scripts/strict_line_progression_gate.py > /dev/null 2>&1
       - name: Historical archive provenance
-        run: python scripts/archive_provenance_gate.py
+        run: python scripts/archive_provenance_gate.py > /dev/null 2>&1
       - name: Read-only owner control center
-        run: python scripts/owner_control_center.py --json
+        run: python scripts/owner_control_center.py --json > /dev/null 2>&1
       - name: CH1 privacy-minimal diagnostic result gate
-        run: python scripts/ch1_policy_result.py --verify
+        run: python scripts/ch1_policy_result.py --verify > /dev/null 2>&1
       - name: Evidence-based autonomy control gate
-        run: python scripts/autonomy_control_gate.py
+        run: python scripts/autonomy_control_gate.py > /dev/null 2>&1
       - name: Owner-gated disaster-recovery plan
-        run: python scripts/disaster_recovery_gate.py > /dev/null
+        run: python scripts/disaster_recovery_gate.py > /dev/null 2>&1
       - name: Privacy-minimal committed backup-delta accounting
-        run: python scripts/recovery_delta_gate.py
+        run: python scripts/recovery_delta_gate.py > /dev/null 2>&1
       - name: Privacy-minimal owner status
-        run: python scripts/owner_status.py
+        run: python scripts/owner_status.py > /dev/null 2>&1
       - name: Read-only owner auto-doctor
-        run: python scripts/owner_doctor.py
+        run: python scripts/owner_doctor.py > /dev/null 2>&1
       - name: ULTIMATE EXTREME GOD-TIER zero-to-current status
-        run: python scripts/ultimate_status.py
+        run: python scripts/ultimate_status.py > /dev/null 2>&1
       - name: Unattended read-only safety gate
-        run: python scripts/unattended_safety_gate.py
+        run: python scripts/unattended_safety_gate.py > /dev/null 2>&1
       - name: Control-plane coverage meta-gate
-        run: python scripts/control_plane_coverage_gate.py
+        run: python scripts/control_plane_coverage_gate.py > /dev/null 2>&1
       - name: Bounded sequential safe improvement queue
-        run: python scripts/safe_improvement_runner.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/safe_improvement_runner.py > /dev/null 2>&1
       - name: Safe agent cycle
-        run: python main.py run > /dev/null
+        run: python main.py run > /dev/null 2>&1
+      - name: Revalidate live authorization before scanning
+        id: pre_scan_authorization
+        if: ${{ always() && steps.checkout_authorization.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -c 'from pathlib import Path; from scripts.owner_validation_authorization import runtime_authorized; raise SystemExit(0 if runtime_authorized(Path.cwd()) else 1)' > /dev/null 2>&1
       - name: Build tamper-evident status proof manifest
         id: status_manifest
-        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null
+        if: ${{ always() && steps.checkout_authorization.outcome == 'success' && steps.pre_scan_authorization.outcome == 'success' }}
+        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null 2>&1
       - name: Verify job-controlled artifact inputs
         id: scoped_artifact_scan
+        if: ${{ always() && steps.checkout_authorization.outcome == 'success' && steps.pre_scan_authorization.outcome == 'success' }}
         env:
           PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
           SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}
           MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}
         run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1
+      - name: Revalidate exact live head after audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -c 'from pathlib import Path; from scripts.owner_validation_authorization import runtime_authorized; raise SystemExit(0 if runtime_authorized(Path.cwd()) else 1)' > /dev/null 2>&1

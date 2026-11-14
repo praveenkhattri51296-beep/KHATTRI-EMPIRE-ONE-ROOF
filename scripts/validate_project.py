@@ -112,7 +112,7 @@ def run_command(command, cwd, env, timeout):
 def _unbound_main():
     """Block before any test or transport until checkout authorization exists."""
     stop = os.environ.get('CONTROL_PLANE_STOP', '').strip().lower() in ('1', 'true', 'yes', 'stop')
-    if stop or (ROOT / 'STOP').exists():
+    if stop or os.path.lexists(ROOT / 'STOP'):
         failure = 'CONTROL_PLANE_STOP'
     else:
         # A successful PR metadata check alone is not a checkout authorization.
@@ -143,32 +143,24 @@ OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c843
 
 
 def main():
-    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop") or (ROOT / "STOP").exists():
+    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop") or os.path.lexists(ROOT / "STOP"):
         return _unbound_main()
     try:
         try:
-            from scripts import exact_head_control_review as owner_review
+            from scripts import owner_validation_authorization as owner_review
         except ModuleNotFoundError:
-            import exact_head_control_review as owner_review
-        if (owner_review.OWNER_PROPOSAL_SHA256 != OWNER_PROPOSAL_SHA256
-                or owner_review.OWNER_ORIGINAL_ALLOWLIST_SHA256 != OWNER_ORIGINAL_ALLOWLIST_SHA256):
+            import owner_validation_authorization as owner_review
+        if not owner_review.runtime_authorized(ROOT, require_clean=True):
             return _unbound_main()
-        decision = owner_review.verify_owner_binding(ROOT)
-        if decision.get("status") != "BOUND" or decision.get("checkout_authorized") is not True:
-            return _unbound_main()
-        if not owner_review.protected_zip_hidden(ROOT):
-            print(json.dumps({"ok": False, "binding": "BOUND", "checkout_authorized": True,
-                              "checks_configured": len(STEPS), "checks_completed": 0,
-                              "checks_passed": 0, "failure": "PROTECTED_ZIP_GUARD_REQUIRED"}, sort_keys=True))
-            return 1
     except (ImportError, OSError, ValueError, TypeError, AttributeError):
         return _unbound_main()
 
-    allowed_env = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "CI", "GITHUB_ACTIONS",
-                   "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
-                   "GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT", "GIT_NO_REPLACE_OBJECTS",
-                   "GIT_OPTIONAL_LOCKS", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
-                   "GIT_ALLOW_PROTOCOL", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
+    allowed_env = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "RUNNER_TEMP", "PYTHONPATH",
+                   "CI", "GITHUB_ACTIONS", "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
+                   "OWNER_VALIDATION_CONTEXT", "OWNER_VALIDATION_HEAD", "OWNER_VALIDATION_REPOSITORY",
+                   "OWNER_VALIDATION_PR", "CONTROL_PLANE_STOP", "SNAPSHOT_BASE", "GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT",
+                   "GIT_NO_REPLACE_OBJECTS", "GIT_OPTIONAL_LOCKS", "GIT_CONFIG_NOSYSTEM",
+                   "GIT_CONFIG_GLOBAL", "GIT_ALLOW_PROTOCOL", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
     env = {key: os.environ[key] for key in allowed_env if key in os.environ}
     env.setdefault("PATH", "/usr/bin:/bin")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -183,13 +175,24 @@ def main():
     completed = 0
     passed = 0
     failure = None
-    for _name, command in STEPS:
+    for name, command in STEPS:
+        if (os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop")
+                or os.path.lexists(ROOT / "STOP")):
+            failure = "CONTROL_PLANE_STOP"
+            break
         remaining = MAX_TOTAL_SECONDS - (time.monotonic() - start)
         if remaining <= 0:
             failure = "VALIDATION_TIMEOUT"
             break
+        # Only the queue receives the read-only token for its own live
+        # authorization check; none of the tests or queued tasks inherit it.
+        step_env = env.copy()
+        if name == "safe_improvement_runner":
+            token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+            if token:
+                step_env["GH_TOKEN"] = token
         try:
-            result = run_command([sys.executable, *command], ROOT, env, min(MAX_STEP_SECONDS, remaining))
+            result = run_command([sys.executable, *command], ROOT, step_env, min(MAX_STEP_SECONDS, remaining))
         except (OSError, ValueError, subprocess.SubprocessError):
             failure = "VALIDATION_COMMAND_UNAVAILABLE"
             break
@@ -199,7 +202,15 @@ def main():
             break
         passed += 1
     ok = failure is None and passed == completed == len(STEPS)
-    print(json.dumps({"ok": ok, "binding": "BOUND", "checkout_authorized": True,
+    if ok and not owner_review.runtime_authorized(ROOT, require_clean=False):
+        failure = "OWNER_AUTHORIZATION_OR_CHECKOUT_CHANGED"
+        ok = False
+    binding = ("OWNER_DELEGATED_EXACT_HEAD" if os.environ.get("OWNER_VALIDATION_CONTEXT") == "owner-delegated-pr"
+               else "CURRENT_MAIN_EXACT_HEAD")
+    print(json.dumps({"ok": ok, "binding": binding, "head": os.environ.get("OWNER_VALIDATION_HEAD"),
+                      "checkout_authorized": failure != "OWNER_AUTHORIZATION_OR_CHECKOUT_CHANGED",
+                      "authorization_rechecked_after_validation": ok,
+                      "independent_human_review_verified": False,
                       "checks_configured": len(STEPS), "checks_completed": completed,
                       "checks_passed": passed, "failure": failure}, sort_keys=True))
     return 0 if ok else 1

@@ -171,6 +171,24 @@ class ArtifactSecretGateTests(unittest.TestCase):
         with patch.object(gate, 'BACKUP_EVIDENCE_LIST_COMMITMENT', fingerprint), self.assertRaises(ValueError):
             gate.reviewed_backup_evidence(self.root)
 
+    def test_historical_control_document_digests_are_exactly_rehashed(self):
+        # These owner-approved control documents are historical inputs, not a
+        # general permission to classify arbitrary paths or declare them bound.
+        paths = ('config/owner-control-binding.json', 'config/reviewed-source-allowlist.json',
+                 'config/unattested-control-binding-proposals.json')
+        inventory = gate.reviewed_backup_evidence(gate.ROOT)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIn(path, inventory)
+                data = (gate.ROOT / path).read_bytes()
+                value = hashlib.sha256(data).hexdigest()
+                row = {'path': path, 'bytes': len(data), 'sha256': value}
+                lines, candidate = self.candidate_lines({'files': [row]}, value)
+                self.assertTrue(gate.classify(gate.ROOT, 'reports/backup-manifest.json', lines, candidate, set()))
+                row['path'] = path + '.unexpected'
+                lines, candidate = self.candidate_lines({'files': [row]}, value)
+                self.assertFalse(gate.classify(gate.ROOT, 'reports/backup-manifest.json', lines, candidate, set()))
+
     def test_backup_digest_binds_a_reviewed_inventory_entry_and_exact_bytes(self):
         path = 'autopilot/example.py'
         data = b'reviewed non-secret source'

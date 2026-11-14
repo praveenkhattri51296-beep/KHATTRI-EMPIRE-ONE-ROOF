@@ -96,17 +96,17 @@ def main():
         fail.append("V10 deterministic preflight failed")
     report = {
         "ok": not fail,
-        "state": "PORTABLE_V10_PACKAGE_READY_OWNER_CONSENT_PENDING" if not fail else "BLOCKED",
+        "state": "PORTABLE_V10_PACKAGE_READY" if not fail else "BLOCKED",
         "package_sha256": expected,
         "powershell_used": False,
         "administrator_required": False,
         "installation_required": False,
         "token_persistence": False,
         "youtube_write_authorized": False,
-        "owner_oauth_consent_completed": False,
+        "owner_oauth_consent_completed": None,
         "owner_receipt_present": (ROOT / "state/ch1-owner-control-receipt.json").is_file(),
         "failures": fail,
-        "truth": "Package readiness removes the PowerShell installation blocker but cannot accept owner OAuth consent, prove channel control or authorize writes/publishing.",
+        "truth": "Package-only preflight cannot determine whether owner consent occurred; consult the independent receipt gate. It cannot prove channel control or authorize writes/publishing.",
     }
     print(json.dumps(report, indent=2))
     return 1 if fail else 0

@@ -8,6 +8,11 @@ import textwrap
 from collections import Counter
 from pathlib import Path
 
+try:
+    from scripts.nonarchive_verification import read_bounded, verify_outputs
+except ModuleNotFoundError:
+    from nonarchive_verification import read_bounded, verify_outputs
+
 ROOT = Path(__file__).resolve().parents[1]
 EPISODE = ROOT / "toonbaazi/production/episodes/tb-s01e01"
 TIMING_PATH = EPISODE / "dialogue-timing-v1.json"
@@ -16,7 +21,11 @@ OUTPUT_MANIFEST = EPISODE / "subtitles-hinglish-scratch-v1.json"
 MAX_LINE = 42
 MAX_LINES = 2
 
-source = json.loads(TIMING_PATH.read_text(encoding="utf-8"))
+source_bytes = read_bounded(TIMING_PATH)
+source = json.loads(source_bytes)
+if (not isinstance(source.get('cues'), list) or len(source['cues']) > 1000
+        or any(not isinstance(cue.get('dialogue'), str) or len(cue['dialogue']) > 4000 for cue in source['cues'])):
+    raise ValueError('subtitle input exceeds structural limits')
 events = []
 
 
@@ -36,6 +45,8 @@ def cards(speaker: str, dialogue: str) -> list[list[str]]:
 
 for cue in source["cues"]:
     cue_cards = cards(cue["speaker"], cue["dialogue"])
+    if not cue_cards or len(events) + len(cue_cards) > 2000:
+        raise ValueError('subtitle event budget exceeded')
     weights = [max(1, sum(len(line) for line in card)) for card in cue_cards]
     duration = cue["target_end"] - cue["target_start"]
     minimum = min(1.2, duration / len(cue_cards))
@@ -58,7 +69,7 @@ for cue in source["cues"]:
 srt_blocks = []
 for index, event in enumerate(events, start=1):
     srt_blocks.append(f"{index}\n{timestamp(event['start'])} --> {timestamp(event['end'])}\n" + "\n".join(event["lines"]))
-OUTPUT_SRT.write_text("\n\n".join(srt_blocks) + "\n", encoding="utf-8")
+srt_bytes = ("\n\n".join(srt_blocks) + "\n").encode("utf-8")
 
 manifest = {
     "version": 1,
@@ -66,9 +77,9 @@ manifest = {
     "status": "scratch_subtitles_not_human_reviewed",
     "language": "Hinglish-Latin",
     "source_timing": str(TIMING_PATH.relative_to(ROOT)),
-    "source_timing_sha256": hashlib.sha256(TIMING_PATH.read_bytes()).hexdigest(),
+    "source_timing_sha256": hashlib.sha256(source_bytes).hexdigest(),
     "output_srt": str(OUTPUT_SRT.relative_to(ROOT)),
-    "output_srt_sha256": hashlib.sha256(OUTPUT_SRT.read_bytes()).hexdigest(),
+    "output_srt_sha256": hashlib.sha256(srt_bytes).hexdigest(),
     "cue_count": source["cue_count"],
     "event_count": len(events),
     "maximum_characters_per_line": MAX_LINE,
@@ -95,5 +106,5 @@ manifest = {
     },
     "truth": "Scratch subtitles are generated from estimated dialogue timing, not approved audio. Human language, accessibility and final-audio review remain mandatory."
 }
-OUTPUT_MANIFEST.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+verify_outputs({OUTPUT_SRT: srt_bytes, OUTPUT_MANIFEST: (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")})
 print(json.dumps({"srt": str(OUTPUT_SRT.relative_to(ROOT)), "manifest": str(OUTPUT_MANIFEST.relative_to(ROOT)), "cues": source["cue_count"], "events": len(events), "max_line": MAX_LINE}, indent=2))

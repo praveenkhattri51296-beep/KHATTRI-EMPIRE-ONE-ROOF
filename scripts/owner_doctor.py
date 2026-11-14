@@ -33,6 +33,51 @@ def parse_time(value: object) -> datetime | None:
     except ValueError:return None
 
 
+def status_attestation_safely_gated(workflow: str) -> bool:
+    """Check the no-upload wiring; execution is verified later by the scan step."""
+    blocks = re.split(r'(?m)(?=^      - )', workflow)
+    def named(name):
+        return [(i, block.splitlines()) for i, block in enumerate(blocks)
+                if block.startswith('      - name: ' + name + '\n')]
+    install = named('Install pinned offline artifact scanner')
+    manifest = named('Build tamper-evident status proof manifest')
+    scan = named('Verify job-controlled artifact inputs')
+    if (len(install) != 1 or len(manifest) != 1 or len(scan) != 1
+            or not install[0][0] < manifest[0][0] < scan[0][0]):
+        return False
+    actions = re.findall(r'\buses:\s*([^\s]+)', workflow)
+    return (
+        len(actions) == 2
+        and re.fullmatch(r'actions/checkout@[0-9a-f]{40}', actions[0]) is not None
+        and re.fullmatch(r'actions/setup-python@[0-9a-f]{40}', actions[1]) is not None
+        and 'upload-artifact' not in workflow.casefold()
+        and re.search(r'(?m)^\s*(?:continue-on-error|retention-days):', workflow) is None
+        and install[0][1] == [
+            '      - name: Install pinned offline artifact scanner',
+            '        id: artifact_scanner_install',
+            '        run: |',
+            '          test ! -e "${RUNNER_TEMP}/ci-secret-scanner" && test ! -L "${RUNNER_TEMP}/ci-secret-scanner"',
+            '          python -m pip install --disable-pip-version-check --no-cache-dir --ignore-installed --only-binary=:all: --require-hashes --target "${RUNNER_TEMP}/ci-secret-scanner" -r config/ci-secret-scan-requirements.txt',
+        ]
+        and manifest[0][1] == [
+            '      - name: Build tamper-evident status proof manifest',
+            '        id: status_manifest',
+            '        if: always()',
+            '        run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null',
+        ]
+        and scan[0][1] == [
+            '      - name: Verify job-controlled artifact inputs',
+            '        id: scoped_artifact_scan',
+            '        if: always()',
+            '        env:',
+            '          PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner',
+            '          SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}',
+            '          MANIFEST_STEP_OUTCOME: ${{ steps.status_manifest.outcome }}',
+            '        run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1',
+        ]
+    )
+
+
 def validate_restore_receipt(path: Path | None) -> tuple[dict,list[str]]:
     if path is None or not path.is_file():
         return ({"state":"UNVERIFIED","mutation_authorized":False},[])
@@ -99,7 +144,7 @@ def main() -> int:
         "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
         "ultimate_status_scheduled":"python scripts/ultimate_status.py" in workflow,
         "ultimate_contract_safe":ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER" and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False,
-        "status_artifacts_retained":"reports/*.json" in workflow,
+        "status_attestation_fail_closed_wiring":status_attestation_safely_gated(workflow),
         "github_actions_update_monitor":"package-ecosystem: github-actions" in dependabot,
         "python_update_monitor":"package-ecosystem: pip" in dependabot,
     }

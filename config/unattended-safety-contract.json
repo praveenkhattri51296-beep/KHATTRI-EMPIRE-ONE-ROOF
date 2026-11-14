@@ -9,7 +9,14 @@
     "cancel_in_progress": false,
     "hosted_runner": "ubuntu-24.04",
     "maximum_timeout_minutes": 10,
-    "maximum_artifact_retention_days": 30,
+    "artifact_upload_enabled": false,
+    "existing_artifact_deletion_authorized": false,
+    "artifact_status": "ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED",
+    "future_maximum_artifact_retention_days": 7,
+    "future_maximum_artifact_files": 256,
+    "future_maximum_artifact_file_bytes": 2000000,
+    "future_maximum_artifact_total_bytes": 12000000,
+    "future_upload_requires_scanned_staging": true,
     "secret_expressions_allowed": false,
     "deployment_environment_allowed": false
   },
@@ -37,7 +44,7 @@
   "allowed_external_effects": [
     "GitHub-hosted ephemeral runner execution",
     "read-only repository checkout without persisted credentials",
-    "bounded GitHub status artifact upload"
+    "redacted in-job-verified GitHub step-summary attestation"
   ],
   "boundaries": {
     "repository_mutation": false,

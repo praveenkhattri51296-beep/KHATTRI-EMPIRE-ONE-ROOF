@@ -6,6 +6,7 @@ ROOT=Path(__file__).resolve().parents[1];NOW=datetime(2026,11,11,tzinfo=timezone
 class Ch1OwnerReceiptGateTests(unittest.TestCase):
  def fixture(self,temp):
   root=Path(temp);contract_path=root/'config/ch1-control-contract.json';contract_path.parent.mkdir(parents=True);shutil.copy2(ROOT/'config/ch1-control-contract.json',contract_path);contract=json.loads(contract_path.read_text());path=root/contract['optional_owner_receipt'];path.parent.mkdir(parents=True)
+  contract['expected_channel_id']='UCabcdefghijklmnopqrstuv';contract_path.write_text(json.dumps(contract))
   receipt={'schema':2,'observed_at':'2026-11-11T00:00:00Z','handle':'@unfortunatelyhuman_','channel_id':'UCabcdefghijklmnopqrstuv','verified_scopes':[REQUIRED_SCOPE],'exact_handle_verified':True,'exact_channel_id_pinned':True,'youtube_readonly_scope_verified':True,'youtube_write_scope_absent':True,'portable_verifier_v10_executed':True,'oauth_token_revoked':True,'verifier_build_id':'ch1-portable-v10-stdlib-pkce-ephemeral-token','channel_identity_evidence_reference':'owner-vault-channel-readback','execution_evidence_reference':'owner-vault-v10-run'};path.write_text(json.dumps(receipt));return root,path,receipt
  def test_missing_receipt_is_pending_without_control_claim(self):
   with tempfile.TemporaryDirectory() as temp:
@@ -15,10 +16,85 @@ class Ch1OwnerReceiptGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root,_,_=self.fixture(temp);report,fail=evaluate(root,NOW)
   self.assertFalse(fail);self.assertEqual(report['state'],'VERIFIED_READ_ONLY_OWNER_CONTROL');self.assertTrue(report['readonly_scope_only']);self.assertFalse(report['authorizes_branding_change'])
+ def test_missing_or_mismatched_pin_never_verifies(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';c=json.loads(cp.read_text());c.pop('expected_channel_id');cp.write_text(json.dumps(c));report,fail=evaluate(root,NOW)
+   self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_INDEPENDENT_CHANNEL_ID_PIN');self.assertFalse(report['channel_id_pinned'])
+   c['expected_channel_id']='UCzyxwvutsrqponmlkjihgfe';cp.write_text(json.dumps(c));report,fail=evaluate(root,NOW)
+   self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
+ def test_private_independent_pin_verifies_without_publishing_authority(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';c=json.loads(cp.read_text());c.pop('expected_channel_id');cp.write_text(json.dumps(c))
+   pin=root/'state/ch1-independent-channel-pin.json';pin.write_text(json.dumps({'schema':1,'handle':r['handle'],'channel_id':'UCabcdefghijklmnopqrstuv','source':'owner-confirmed-youtube-studio-advanced-settings'}))
+   before=path.read_bytes();report,fail=evaluate(root,NOW)
+   self.assertFalse(fail);self.assertEqual(report['state'],'VERIFIED_READ_ONLY_OWNER_CONTROL');self.assertFalse(report['authorizes_publish']);self.assertFalse(report['authorizes_branding_change']);self.assertEqual(before,path.read_bytes())
+   r['channel_id']='UCzyxwvutsrqponmlkjihgfe';path.write_text(json.dumps(r));report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('does not match' in x for x in fail))
+   path.unlink();report,fail=evaluate(root,NOW);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OWNER_RECEIPT')
+ def test_private_pin_symlink_is_rejected(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);pin=root/'state/ch1-independent-channel-pin.json';pin.symlink_to(path)
+   before=path.read_bytes();report,fail=evaluate(root,NOW)
+   self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertEqual(path.read_bytes(),before)
+ def test_invalid_ambiguous_and_conflicting_private_pins_block_even_without_receipt(self):
+  valid={'schema':1,'handle':'@unfortunatelyhuman_','channel_id':'UCabcdefghijklmnopqrstuv','source':'owner-confirmed-youtube-studio-advanced-settings'}
+  variants=['{','[]',json.dumps({**valid,'schema':True}),json.dumps({**valid,'handle':'@wrong'}),json.dumps({**valid,'source':'receipt'}),json.dumps({**valid,'extra':'x'}),json.dumps({**valid,'channel_id':'UCzyxwvutsrqponmlkjihgfe'}),'{"schema":1,"schema":1}']
+  for raw in variants:
+   with self.subTest(raw=raw),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);pin=root/'state/ch1-independent-channel-pin.json';pin.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertEqual(path.read_bytes(),before)
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_ambiguous_contract_pin_blocks_in_either_order_without_changing_receipt(self):
+  for first,second in (('UCabcdefghijklmnopqrstuv','UCzyxwvutsrqponmlkjihgfe'),('UCzyxwvutsrqponmlkjihgfe','UCabcdefghijklmnopqrstuv')):
+   with self.subTest(first=first),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';raw=cp.read_text().replace('"expected_channel_id": "UCabcdefghijklmnopqrstuv"',f'"expected_channel_id": "{first}", "expected_channel_id": "{second}"');cp.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertIsNone(report['present']);self.assertTrue(any('duplicate' in item for item in fail));self.assertEqual(before,path.read_bytes())
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_nested_duplicate_or_unreadable_contract_blocks_cleanly(self):
+  for content in ('{"safety":{"x":1,"x":2}}','[]','{','{}'):
+   with self.subTest(content=content),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';cp.write_text(content);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail);self.assertFalse(report['authorizes_publish']);self.assertEqual(path.read_bytes(),before)
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);(root/'config/ch1-control-contract.json').unlink();report,fail=evaluate(root,NOW)
+   self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_contract_drift_never_weakens_required_evidence_or_freshness(self):
+  cases=[('receipt_required_true',[]),('receipt_required_true',['oauth_token_revoked']),('receipt_required_true',None),('receipt_required_true',[{}]),('owner_receipt_maximum_age_days',365),('owner_receipt_maximum_age_days',True)]
+  for key,value in cases:
+   with self.subTest(key=key,value=value),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);cp=root/'config/ch1-control-contract.json';c=json.loads(cp.read_text());c[key]=value;cp.write_text(json.dumps(c))
+    r['oauth_token_revoked']=False;path.write_text(json.dumps(r));before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertEqual(before,path.read_bytes())
+    path.unlink();report,fail=evaluate(root,NOW);self.assertEqual(report['state'],'BLOCKED');self.assertTrue(fail)
+ def test_each_required_evidence_flag_must_be_true(self):
+  for key in ('exact_handle_verified','exact_channel_id_pinned','youtube_readonly_scope_verified','youtube_write_scope_absent','portable_verifier_v10_executed','oauth_token_revoked'):
+   with self.subTest(key=key),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);r[key]=False;path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertIn(f'required owner evidence is not true: {key}',fail)
+ def test_schema_requires_integer_not_equivalent_float(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);r['schema']=2.0;path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
+  self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('schema' in item for item in fail))
+ def test_future_timestamp_is_never_fixed(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);r['observed_at']=(NOW+timedelta(seconds=1)).isoformat();path.write_text(json.dumps(r));before=path.read_bytes();report,fail=evaluate(root,NOW)
+   self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED');self.assertEqual(before,path.read_bytes())
  def test_write_scope_stale_or_future_receipt_blocks(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['verified_scopes'].append('https://www.googleapis.com/auth/youtube');r['observed_at']=(NOW-timedelta(days=91)).isoformat();path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)
   self.assertTrue(any('only youtube.readonly' in item for item in fail));self.assertTrue(any('stale' in item for item in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_duplicate_receipt_members_block_in_either_order_without_mutation(self):
+  for first,second in (('false','true'),('true','false')):
+   with self.subTest(first=first),tempfile.TemporaryDirectory() as temp:
+    root,path,r=self.fixture(temp);raw=path.read_text().replace('"oauth_token_revoked": true',f'"oauth_token_revoked": {first}, "oauth_token_revoked": {second}');path.write_text(raw);before=path.read_bytes();report,fail=evaluate(root,NOW)
+    self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['ok']);self.assertTrue(any('duplicate' in item for item in fail));self.assertEqual(path.read_bytes(),before)
+ def test_duplicate_nested_receipt_members_block(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,r=self.fixture(temp);raw=path.read_text().replace('"channel_identity_evidence_reference": "owner-vault-channel-readback"','"channel_identity_evidence_reference": {"x": 1, "x": 2}');path.write_text(raw);report,fail=evaluate(root,NOW)
+  self.assertEqual(report['state'],'BLOCKED');self.assertTrue(any('duplicate' in item for item in fail))
+ def test_non_object_json_blocks_cleanly(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,_=self.fixture(temp);path.write_text('[]');report,fail=evaluate(root,NOW)
+  self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED')
  def test_nested_private_field_and_channel_id_drift_block(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,r=self.fixture(temp);r['channel_id']='not-a-channel';r['credentials']={'access_token':'secret'};path.write_text(json.dumps(r));report,fail=evaluate(root,NOW)

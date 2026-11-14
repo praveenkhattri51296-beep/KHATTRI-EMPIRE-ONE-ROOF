@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Check a historical archive receipt without accessing Drive or asserting a restore."""
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RECORD = ROOT / 'state/tracked-archive-provenance-2026-11-13.json'
+RECORD_SHA256 = '0d0c5a3b2eb707fecb323552795903702bc51cb202525634505c2cf5eb10ff90'
+SOURCE_COMMIT = 'd419535788676ddc40608d18de9eb55330549738'
+
+
+def evaluate(path=RECORD, root=ROOT):
+    try:
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_size > 10_000:
+            raise ValueError('unsafe record')
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != RECORD_SHA256:
+            raise ValueError('record drift')
+        record = json.loads(data)
+        if record['source_commit'] != SOURCE_COMMIT:
+            raise ValueError('source drift')
+        run = subprocess.run(['git', 'merge-base', '--is-ancestor', SOURCE_COMMIT, 'HEAD'], cwd=root,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        if run.returncode != 0:
+            raise ValueError('source not ancestor')
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        return {'ok': False, 'state': 'BLOCKED', 'failures': ['historical archive record invalid, unavailable or not an ancestor']}
+    return {'ok': True, 'state': 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED', 'record_sha256': RECORD_SHA256,
+            'source_commit': SOURCE_COMMIT, 'tracked_files': record['tracked_files'],
+            'archive': record['archive'], 'manifest': record['manifest'],
+            'recorded_date_utc': record['recorded_date_utc'], 'scope': record['scope'],
+            'limitations': record['limitations'], 'failures': []}
+
+
+def main():
+    report = evaluate(); print(json.dumps(report, indent=2)); return 0 if report['ok'] else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

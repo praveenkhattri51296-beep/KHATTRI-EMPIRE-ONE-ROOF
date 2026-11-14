@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the repository audit in an isolated, committed checkout without private evidence."""
+"""Bounded validation definitions with a fail-closed checkout guard."""
 from __future__ import annotations
 
 import hashlib
@@ -109,52 +109,100 @@ def run_command(command, cwd, env, timeout):
     return {'exit_code': process.returncode, 'output_sha256': digest.hexdigest(), 'output_bytes': size}
 
 
-def main():
-    # Only selected environment variables are inherited. No network or credentials are needed.
-    env = {'PATH': os.environ.get('PATH', ''), 'PYTHONDONTWRITEBYTECODE': '1', 'GIT_TERMINAL_PROMPT': '0'}
-    if os.environ.get('CONTROL_PLANE_STOP', '').lower() in ('1', 'true', 'yes', 'stop') or (ROOT / 'STOP').exists():
-        print(json.dumps({'ok': False, 'failure': 'kill switch active'})); return 1
-    try:
-        head = subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=normal'], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout
-        subprocess.run(['git', 'diff', '--check', 'HEAD', '--'], cwd=ROOT, env=env, capture_output=True, check=True)
-        if dirty:
-            print(json.dumps({'ok': False, 'failure': 'worktree has tracked changes or untracked non-ignored files; validate a committed tree instead', 'source_commit': head})); return 1
-    except (OSError, subprocess.CalledProcessError):
-        print(json.dumps({'ok': False, 'failure': 'Git preflight or diff check failed'})); return 1
-
-    start = time.monotonic(); results = []
-    with tempfile.TemporaryDirectory(prefix='ultimate-validation-') as temp:
-        env['HOME'] = temp
-        clone = Path(temp) / 'checkout'
-        clone_result = run_command(['git', 'clone', '--quiet', '--no-hardlinks', '--no-local', '--', str(ROOT), str(clone)], ROOT, env, 90)
-        if clone_result['exit_code'] != 0:
-            print(json.dumps({'ok': False, 'failure': 'isolated clone failed', 'source_commit': head, 'clone': clone_result})); return 1
-        try:
-            clone_head = subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'], cwd=clone, env=env, capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            print(json.dumps({'ok': False, 'failure': 'isolated clone HEAD unavailable', 'source_commit': head})); return 1
-        if clone_head != head:
-            print(json.dumps({'ok': False, 'failure': 'isolated clone HEAD differs from source', 'source_commit': head})); return 1
-        for name, args in STEPS:
-            remaining = MAX_TOTAL_SECONDS - (time.monotonic() - start)
-            if remaining <= 0:
-                results.append({'check': name, 'state': 'NOT_STARTED', 'error': 'total time budget exhausted'})
-                break
-            result = run_command([sys.executable, *args], clone, env, min(MAX_STEP_SECONDS, remaining))
-            results.append({'check': name, 'state': 'PASS' if result['exit_code'] == 0 else 'BLOCKED', **result})
-            if result['exit_code'] != 0:
-                break
-    ok = len(results) == len(STEPS) and all(row['state'] == 'PASS' for row in results)
+def _unbound_main():
+    """Block before any test or transport until checkout authorization exists."""
+    stop = os.environ.get('CONTROL_PLANE_STOP', '').strip().lower() in ('1', 'true', 'yes', 'stop')
+    if stop or (ROOT / 'STOP').exists():
+        failure = 'CONTROL_PLANE_STOP'
+    else:
+        # A successful PR metadata check alone is not a checkout authorization.
+        # The reviewed-source allowlist and protected-history alias evidence are
+        # not yet complete; never fall back to the former nested clone.
+        failure = 'EXACT_HEAD_CHECKOUT_NOT_AUTHORIZED'
     report = {
-        'ok': ok, 'source_commit': head, 'evaluated_at_utc': datetime.now(timezone.utc).isoformat(),
-        'checks_completed': len(results), 'checks_configured': len(STEPS), 'checks': results,
-        'ci_result': 'NOT_OBSERVED', 'private_evidence': 'NOT_COPIED_OR_VALIDATED',
-        'scope': 'Committed tracked tree in a disposable local clone. GitHub Actions and private owner evidence are separate; no publishing or mutation authority is inferred.',
-        'failure_diagnostics': 'The first failing check and exit code are reported; output is hashed, not displayed, to avoid exposing private data. Re-run that check in an appropriate isolated checkout for details.',
+        'ok': False,
+        'scope': 'VALIDATION_NOT_RUN_FAIL_CLOSED',
+        'failure': failure,
+        'checks_configured': len(STEPS),
+        'checks_completed': 0,
+        'checkout_authorized': False,
+        'historical_areas_inspected': False,
+        'protected_blob_contents_read': False,
+        'ci_result': 'NOT_OBSERVED',
+        'private_evidence': 'NOT_COPIED_OR_VALIDATED',
+        'platform_managed_logs': 'NOT_VERIFIED_PLATFORM_MANAGED',
     }
-    print(json.dumps(report, indent=2)); return 0 if ok else 1
+    print(json.dumps(report, sort_keys=True))
+    return 1
 
+
+
+
+OWNER_PROPOSAL_SHA256 = "52e9f1a0ed32c528972670834ef6a7643c1da1a6b01b71cd0c52496826c77a1a"
+OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c8433feb9ff49238d2009ba"
+
+
+def main():
+    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop") or (ROOT / "STOP").exists():
+        return _unbound_main()
+    try:
+        try:
+            from scripts import exact_head_control_review as owner_review
+        except ModuleNotFoundError:
+            import exact_head_control_review as owner_review
+        if (owner_review.OWNER_PROPOSAL_SHA256 != OWNER_PROPOSAL_SHA256
+                or owner_review.OWNER_ORIGINAL_ALLOWLIST_SHA256 != OWNER_ORIGINAL_ALLOWLIST_SHA256):
+            return _unbound_main()
+        decision = owner_review.verify_owner_binding(ROOT)
+        if decision.get("status") != "BOUND" or decision.get("checkout_authorized") is not True:
+            return _unbound_main()
+        if not owner_review.protected_zip_hidden(ROOT):
+            print(json.dumps({"ok": False, "binding": "BOUND", "checkout_authorized": True,
+                              "checks_configured": len(STEPS), "checks_completed": 0,
+                              "checks_passed": 0, "failure": "PROTECTED_ZIP_GUARD_REQUIRED"}, sort_keys=True))
+            return 1
+    except (ImportError, OSError, ValueError, TypeError, AttributeError):
+        return _unbound_main()
+
+    allowed_env = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "CI", "GITHUB_ACTIONS",
+                   "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
+                   "GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT", "GIT_NO_REPLACE_OBJECTS",
+                   "GIT_OPTIONAL_LOCKS", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
+                   "GIT_ALLOW_PROTOCOL", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
+    env = {key: os.environ[key] for key in allowed_env if key in os.environ}
+    env.setdefault("PATH", "/usr/bin:/bin")
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    env["GIT_ALLOW_PROTOCOL"] = ""
+    start = time.monotonic()
+    completed = 0
+    passed = 0
+    failure = None
+    for _name, command in STEPS:
+        remaining = MAX_TOTAL_SECONDS - (time.monotonic() - start)
+        if remaining <= 0:
+            failure = "VALIDATION_TIMEOUT"
+            break
+        try:
+            result = run_command([sys.executable, *command], ROOT, env, min(MAX_STEP_SECONDS, remaining))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            failure = "VALIDATION_COMMAND_UNAVAILABLE"
+            break
+        completed += 1
+        if result.get("exit_code") != 0:
+            failure = "VALIDATION_CHECK_FAILED"
+            break
+        passed += 1
+    ok = failure is None and passed == completed == len(STEPS)
+    print(json.dumps({"ok": ok, "binding": "BOUND", "checkout_authorized": True,
+                      "checks_configured": len(STEPS), "checks_completed": completed,
+                      "checks_passed": passed, "failure": failure}, sort_keys=True))
+    return 0 if ok else 1
 
 if __name__ == '__main__':
     sys.exit(main())

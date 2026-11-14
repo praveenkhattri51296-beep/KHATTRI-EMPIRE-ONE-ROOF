@@ -25,7 +25,54 @@ def load_queue():
  q=json.loads(data,object_pairs_hook=unique_object)
  if digest!=QUEUE_CONFIG_SHA256:raise ValueError('queue contract checksum differs from reviewed pin')
  return q,digest
+
+OWNER_PROPOSAL_SHA256 = "52e9f1a0ed32c528972670834ef6a7643c1da1a6b01b71cd0c52496826c77a1a"
+OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c8433feb9ff49238d2009ba"
+
+def _checkout_authorized():
+    try:
+        try:
+            from scripts import exact_head_control_review as owner_review
+        except ModuleNotFoundError:
+            import exact_head_control_review as owner_review
+        if (owner_review.OWNER_PROPOSAL_SHA256 != OWNER_PROPOSAL_SHA256
+                or owner_review.OWNER_ORIGINAL_ALLOWLIST_SHA256 != OWNER_ORIGINAL_ALLOWLIST_SHA256):
+            return False
+        decision = owner_review.verify_owner_binding(ROOT)
+        return (decision.get("status") == "BOUND"
+                and decision.get("checkout_authorized") is True
+                and owner_review.protected_zip_hidden(ROOT))
+    except (ImportError, OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
+
+
+
+def _task_environment():
+    allowed = ("PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR", "CI", "GITHUB_ACTIONS",
+               "GITHUB_EVENT_NAME", "GITHUB_WORKSPACE", "GITHUB_SHA", "GITHUB_REF",
+               "SNAPSHOT_BASE", "PYTEST_DISABLE_PLUGIN_AUTOLOAD")
+    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    env.setdefault("PATH", "/usr/bin:/bin")
+    env.update({"PYTHONDONTWRITEBYTECODE": "1", "GIT_NO_LAZY_FETCH": "1",
+                "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1",
+                "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ALLOW_PROTOCOL": ""})
+    return env
+
 def main():
+ if _checkout_authorized() is not True:
+  print(json.dumps({
+   'ok': False,
+   'failure': 'EXACT_HEAD_CHECKOUT_NOT_AUTHORIZED',
+   'tasks_completed': 0,
+   'checkout_authorized': False,
+   'historical_areas_inspected': False,
+   'protected_blob_contents_read': False,
+   'platform_managed_logs': 'NOT_VERIFIED_PLATFORM_MANAGED',
+  }, sort_keys=True))
+  return 1
  ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');a=ap.parse_args();fail=[]
  try:q,config_digest=load_queue();tasks=q['tasks'];lim=q['limits']
  except (OSError,ValueError,KeyError,TypeError):
@@ -60,7 +107,7 @@ def main():
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'total run budget reached'});continue
   t=time.monotonic()
   try:
-   r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,text=True,capture_output=True,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
+   r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,text=True,capture_output=True,env=_task_environment(),timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
    output=(r.stdout+'\n'+r.stderr).strip();state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':output[-1200:]})
   except subprocess.TimeoutExpired:

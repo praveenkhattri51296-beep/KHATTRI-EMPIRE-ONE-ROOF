@@ -35,7 +35,16 @@ def evaluate(path=RECORD, root=ROOT):
 
 
 def main():
-    report = evaluate(); print(json.dumps(report, indent=2)); return 0 if report['ok'] else 1
+    # The recorded archive and manifest metadata include owner-private Drive
+    # identifiers.  The CLI is used in CI and by the owner view, so expose only
+    # the historical state; detailed evaluation remains available in-process.
+    report = evaluate()
+    ok = report.get('ok') is True and report.get('state') == 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED'
+    safe = {'ok': ok, 'state': 'HISTORICAL_RECORDED_NOT_LIVE_VERIFIED' if ok else 'BLOCKED',
+            'restore_verified': False,
+            'truth': 'Historical receipt only; neither current Drive access nor a restore was verified.'}
+    print(json.dumps(safe, indent=2))
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':

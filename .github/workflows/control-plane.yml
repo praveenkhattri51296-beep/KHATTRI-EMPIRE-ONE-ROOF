@@ -15,14 +15,54 @@ jobs:
   audit:
     runs-on: ubuntu-24.04
     env:
+      GIT_ALLOW_PROTOCOL: ''
+      GIT_NO_LAZY_FETCH: '1'
+      GIT_TERMINAL_PROMPT: '0'
       CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}
       PYTHONDONTWRITEBYTECODE: "1"
     timeout-minutes: 10
     steps:
+      - name: Block until the reviewed checkout is authorized
+        shell: bash
+        run: |
+          echo "::error::BLOCKED: exact-head checkout authorization is not established."
+          echo "NOT_VERIFIED_PLATFORM_MANAGED"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        env:
+          GIT_ALLOW_PROTOCOL: https
+          GIT_NO_LAZY_FETCH: '0'
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/workflows/control-plane.yml
+            /config/reviewed-source-allowlist.json
+            /scripts/git_transport_preflight.py
+            /scripts/pr_change_metadata.py
+            /scripts/protected_checkout_scope.py
+            /scripts/recovery_delta_gate.py
+            /scripts/resume_ledger_gate.py
+            /scripts/reviewed_checkout.py
+            /scripts/run_bounded_tests.py
+            /scripts/validate_project.py
+            /tests/test_ci_checkout_scope.py
+            /tests/test_git_transport_preflight.py
+            /tests/test_pr_change_metadata.py
+            /tests/test_protected_checkout_scope.py
+            /tests/test_recovery_delta_gate.py
+            /tests/test_resume_ledger_gate.py
+            /tests/test_reviewed_checkout.py
+            /tests/test_validate_project.py
+            /config/safe-improvement-queue.json
+            /scripts/safe_improvement_runner.py
+            /scripts/snapshot_budget_gate.py
+            /tests/test_snapshot_budget_gate.py
           persist-credentials: false
-          fetch-depth: 0
+          lfs: false
+          submodules: false
       - name: Kill switch preflight
         run: |
           case "${CONTROL_PLANE_STOP,,}" in 1|true|yes|stop) echo 'CONTROL PLANE STOPPED'; exit 2;; esac
@@ -160,11 +200,9 @@ jobs:
         run: python main.py run > /dev/null
       - name: Build tamper-evident status proof manifest
         id: status_manifest
-        if: always()
         run: python scripts/status_proof_manifest.py --output "${RUNNER_TEMP}/status-proof-manifest.json" > /dev/null
       - name: Verify job-controlled artifact inputs
         id: scoped_artifact_scan
-        if: always()
         env:
           PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
           SCANNER_INSTALL_STEP_OUTCOME: ${{ steps.artifact_scanner_install.outcome }}

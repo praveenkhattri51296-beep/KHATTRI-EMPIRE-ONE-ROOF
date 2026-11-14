@@ -50,21 +50,27 @@ class ProjectValidationTests(unittest.TestCase):
         self.assertEqual(actual, expected)
         self.assertEqual(len({name for name, _ in validate_project.STEPS}), len(validate_project.STEPS))
 
-    def test_dirty_tracked_tree_blocks_before_clone(self):
-        values = [
-            subprocess.CompletedProcess([], 0, stdout='a' * 40 + '\n', stderr=''),
-            subprocess.CompletedProcess([], 0, stdout=' M some-tracked-file\n', stderr=''),
-            subprocess.CompletedProcess([], 0, stdout=b'', stderr=b''),
-        ]
+    @patch("scripts.exact_head_control_review.verify_owner_binding", return_value={"status": "UNBOUND", "checkout_authorized": False})
+    def test_unproven_checkout_blocks_before_any_process(self, _unbound):
         output = io.StringIO()
-        with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': ''}), \
-             patch.object(validate_project.subprocess, 'run', side_effect=values) as run, \
-             patch.object(validate_project, 'run_command') as command, contextlib.redirect_stdout(output):
-            self.assertEqual(validate_project.main(), 1)
-        self.assertEqual(run.call_count, 3)
-        command.assert_not_called()
-        self.assertIn('tracked changes', json.loads(output.getvalue())['failure'])
-        self.assertNotIn('some-tracked-file', output.getvalue())
+        with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': '0'}), \
+             patch.object(validate_project.subprocess, 'run') as git, \
+             patch.object(validate_project, 'run_command') as run, \
+             contextlib.redirect_stdout(output):
+            result = validate_project.main()
+        self.assertEqual(result, 1)
+        git.assert_not_called()
+        run.assert_not_called()
+        report = json.loads(output.getvalue())
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['failure'], 'EXACT_HEAD_CHECKOUT_NOT_AUTHORIZED')
+        self.assertEqual(report['checks_configured'], 69)
+        self.assertEqual(report['checks_completed'], 0)
+        self.assertFalse(report['checkout_authorized'])
+        self.assertFalse(report['historical_areas_inspected'])
+        self.assertFalse(report['protected_blob_contents_read'])
+        self.assertEqual(report['platform_managed_logs'], 'NOT_VERIFIED_PLATFORM_MANAGED')
+
 
     def test_kill_switch_blocks_before_any_process(self):
         with patch.dict(validate_project.os.environ, {'CONTROL_PLANE_STOP': 'YES'}), \
@@ -85,6 +91,59 @@ class ProjectValidationTests(unittest.TestCase):
         self.assertEqual(result, {'exit_code': None, 'error': 'output budget exceeded'})
         result = validate_project.run_command([sys.executable, '-c', 'import time; time.sleep(2)'], ROOT, {}, 0.1)
         self.assertEqual(result, {'exit_code': None, 'error': 'timeout'})
+
+    def test_bound_validation_prefixes_python_and_checks_every_step(self):
+        from scripts import exact_head_control_review as owner_review
+        calls = []
+        environments = []
+        def execute(command, cwd, env, timeout):
+            calls.append(command)
+            environments.append(env)
+            return {"exit_code": 0}
+        with patch.object(owner_review, "verify_owner_binding", return_value={"status": "BOUND", "checkout_authorized": True}), \
+             patch.object(owner_review, "protected_zip_hidden", return_value=True), \
+             patch.object(validate_project, "run_command", side_effect=execute), \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 0)
+        self.assertEqual(len(calls), 69)
+        self.assertTrue(all(command[0] == sys.executable for command in calls))
+        self.assertTrue(all(env["GIT_ALLOW_PROTOCOL"] == "" and env["GIT_NO_LAZY_FETCH"] == "1"
+                            and "GIT_INDEX_FILE" not in env for env in environments))
+
+    def test_bound_validation_stops_at_first_failed_step(self):
+        from scripts import exact_head_control_review as owner_review
+        with patch.object(owner_review, "verify_owner_binding", return_value={"status": "BOUND", "checkout_authorized": True}), \
+             patch.object(owner_review, "protected_zip_hidden", return_value=True), \
+             patch.object(validate_project, "run_command", return_value={"exit_code": 1}) as execute, \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        execute.assert_called_once()
+
+    def test_bound_validation_stop_switch_blocks_before_verification(self):
+        from scripts import exact_head_control_review as owner_review
+        with patch.object(owner_review, "verify_owner_binding") as verify, \
+             patch.object(validate_project, "run_command") as execute, \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "1"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        verify.assert_not_called()
+        execute.assert_not_called()
+
+    def test_bound_validation_requires_protected_archive_isolation(self):
+        from scripts import exact_head_control_review as owner_review
+        with patch.object(owner_review, "verify_owner_binding", return_value={"status": "BOUND", "checkout_authorized": True}), \
+             patch.object(owner_review, "protected_zip_hidden", return_value=False), \
+             patch.object(validate_project, "run_command") as execute, \
+             patch.object(validate_project.ROOT.__class__, "exists", return_value=False), \
+             patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
+             patch("builtins.print"):
+            self.assertEqual(validate_project.main(), 1)
+        execute.assert_not_called()
+
 
 
 if __name__ == '__main__':

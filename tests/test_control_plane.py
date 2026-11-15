@@ -251,6 +251,8 @@ class InfrastructureSafetyPreflightTests(unittest.TestCase):
                 self.assertEqual(report["status"], "UNVERIFIED")
                 self.assertEqual(set(report["layers"]), expected)
                 self.assertTrue(all(item["status"] == "UNVERIFIED" for item in report["layers"].values()))
+                self.assertFalse(report["layers"]["token_vault"]["direct_cli_guarded_by_preflight"])
+                self.assertIn("--consume-inputs", report["layers"]["token_vault"]["safety_note"])
                 self.assertIs(report["layers"]["zero_platform"]["local_publish_disabled"], disabled)
                 self.assertIs(report["layers"]["anti_ban"]["local_publish_disabled"], disabled)
                 self.assertNotIn("fixture-do-not-echo", json.dumps(report))

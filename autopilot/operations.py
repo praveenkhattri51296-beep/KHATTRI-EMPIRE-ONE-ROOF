@@ -328,7 +328,11 @@ def infrastructure_safety_preflight(root: Path) -> dict[str, Any]:
         publish_disabled = None
     stopped, _ = stop_requested(root)
     layers = {
-        "token_vault": {"status": "UNVERIFIED", "live_credential_check_performed": False},
+        "token_vault": {
+            "status": "UNVERIFIED", "live_credential_check_performed": False,
+            "direct_cli_guarded_by_preflight": False,
+            "safety_note": "Direct vault commands bypass this preflight. Do not use --consume-inputs until the vault itself is fixed and reviewed.",
+        },
         "trill_brain": {"status": "UNVERIFIED", "live_memory_verification_performed": False},
         "zero_platform": {"status": "UNVERIFIED", "local_publish_disabled": publish_disabled},
         "auto_cleaner": {"status": "UNVERIFIED", "cleanup_performed": False},

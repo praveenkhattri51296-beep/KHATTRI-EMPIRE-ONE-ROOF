@@ -1,34 +1,31 @@
 import json
-import subprocess
 import unittest
-from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
+from test_ultimate_status_safety import invoke_synthetic, synthetic_doctor
 
 
 class UltimateStatusTests(unittest.TestCase):
     def test_report_is_honest_complete_and_fail_closed(self):
-        result=subprocess.run(
-            ["python3",str(ROOT/"scripts/ultimate_status.py")],
-            cwd=ROOT,capture_output=True,text=True,check=False,
-        )
-        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
-        report=json.loads((ROOT/"reports/ultimate-status.json").read_text(encoding="utf-8"))
+        # Legacy orchestration may read protected data; use only mocked children
+        # and a disposable, explicitly synthetic input tree in this test.
+        code, report, _ = invoke_synthetic((True, json.dumps(synthetic_doctor())))
+        self.assertEqual(code, 0)
         self.assertEqual(report["name"],"ULTIMATE EXTREME GOD-TIER")
-        self.assertEqual(report["system_integrity_score"],100)
-        self.assertEqual(report["mission_score_version"],2)
+        self.assertLess(report["system_integrity_score"],100)
+        self.assertEqual(report["mission_score_version"],3)
         self.assertEqual(sum(group["possible"] for group in report["mission_breakdown"].values()),100)
-        verified = report["ch1"]["control_checks"]["owner_identity_receipt"]["state"] == "PASS"
-        self.assertEqual(report["mission_completion_score"],63 if verified else 52)
+        local_gate_passed = report["ch1"]["control_checks"]["owner_identity_receipt"]["state"] == "PASS"
+        self.assertEqual(report["mission_completion_score"],32)
         self.assertEqual(report["mission_breakdown"],{
-            "backend":{"earned":10,"possible":10},"ch1":{"earned":25 if verified else 14,"possible":30},
-            "toonbaazi":{"earned":18,"possible":50},"recovery":{"earned":10,"possible":10},
+            "backend":{"earned":0,"possible":10},"ch1":{"earned":14,"possible":30},
+            "toonbaazi":{"earned":18,"possible":50},"recovery":{"earned":0,"possible":10},
         })
-        self.assertTrue(report["recovery"]["scoped_restore_verified"])
-        self.assertTrue(report["recovery"]["archive_test_passed"])
+        self.assertFalse(report["recovery"]["scoped_restore_verified"])
+        self.assertIsNone(report["recovery"]["archive_test_passed"])
         self.assertFalse(report["recovery"]["full_disaster_recovery_proven"])
         self.assertLess(report["mission_completion_score"],100)
-        self.assertEqual(report["ch1"]["owner_control_verified"],verified)
+        self.assertFalse(report["ch1"]["owner_control_verified"])
+        self.assertEqual(report["ch1"]["local_readonly_receipt_gate_passed"],local_gate_passed)
         self.assertFalse(report["ch1"]["activation_ready"])
         self.assertFalse(report["ch1"]["external_publish_authorized"])
         self.assertEqual(report["toonbaazi"]["name"],"TOONBAAZI ULTIMATE EXTREME GOD TIER")
@@ -64,17 +61,19 @@ class UltimateStatusTests(unittest.TestCase):
         self.assertIsNone(report["toonbaazi"]["reality_check_board"]["final_readiness_score"])
         self.assertEqual(report["toonbaazi"]["reality_check_board"]["maximum"],100)
         self.assertFalse(report["toonbaazi"]["reality_check_board"]["release_ready"])
-        self.assertTrue(report["toonbaazi"]["originals_protected"])
+        self.assertIsNone(report["toonbaazi"]["originals_protected"])
+        self.assertFalse(report["toonbaazi"]["source_retirement_authorized"])
         self.assertTrue(report["blockers"])
-        self.assertFalse(any(report["privacy"].values()))
+        self.assertTrue(all(value is None for value in report["privacy"].values()))
 
     def test_text_report_has_name_scores_and_backend_footer(self):
-        subprocess.run(["python3",str(ROOT/"scripts/ultimate_status.py")],cwd=ROOT,capture_output=True,text=True,check=True)
-        text=(ROOT/"reports/ultimate-status.txt").read_text(encoding="utf-8")
+        code, _, text = invoke_synthetic((True, json.dumps(synthetic_doctor())))
+        self.assertEqual(code, 0)
         self.assertIn("🏆 ULTIMATE EXTREME GOD-TIER",text)
         self.assertIn("🛡️ System integrity:",text)
         self.assertIn("🎯 Mission completion:",text)
         self.assertIn("⚙️ Backend sudhar:",text)
+        self.assertIn("audit execution UNVERIFIED",text)
 
 
 if __name__=="__main__":unittest.main()

@@ -1,16 +1,27 @@
 #!/usr/bin/env python3
 """Read-only watchdog and auto-doctor for the owner control plane.
 
-Safe healing is limited to regenerating reports. The doctor never modifies cloud,
-laptop, channel, finance, trading, vault, or personal data.
+The doctor's own writes are limited to two derived reports; it has no cloud or
+laptop mutation operation. Legacy mode invokes other repository checks that may
+read protected material and have separate report-writing behavior; it requires
+separately authorized full-audit scope. The scoped preflight reads only the
+workflow and never runs those checks or contacts a provider.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
+import selectors
+import signal
+import stat
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -30,7 +41,411 @@ def parse_time(value: object) -> datetime | None:
     try:
         parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
         return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except ValueError:return None
+    except (ValueError, OverflowError):return None
+
+
+PROVIDERS = ('google_drive', 'dropbox', 'github')
+MAX_SAMPLE_BYTES = 2_000_000
+MAX_WORKFLOW_BYTES = 1_000_000
+MAX_STATUS_CHARS = 500_000
+MAX_STATUS_BYTES = 500_000
+MAX_REPORT_BYTES = 1_000_000
+MAX_RECEIPT_BYTES = 100_000
+
+
+def _short_identifier(value: object) -> bool:
+    # Identifiers are compared in memory only and never included in the result.
+    return (type(value) is str and 0 < len(value) <= 512 and value == value.strip()
+            and all(32 <= ord(char) < 127 for char in value))
+
+
+def audit_pinned_samples(pins: object, samples: object) -> dict:
+    """Compare three caller-supplied byte samples with separately supplied pins.
+
+    This function performs no I/O and does not authenticate providers, approve
+    the input scope or establish the authority/freshness of a pin. The caller
+    must establish those properties independently. It is a bounded digest
+    comparison, not a backup, scheduled audit, restore or repair.
+    """
+    results = {provider: 'INVALID_INPUT' for provider in PROVIDERS}
+    valid_maps = (type(pins) is dict and type(samples) is dict
+                  and set(pins) == set(PROVIDERS) and set(samples) <= set(PROVIDERS))
+    if valid_maps:
+        for provider in PROVIDERS:
+            pin = pins[provider]
+            if (type(pin) is not dict or set(pin) != {'resource_id', 'revision', 'size', 'sha256'}
+                    or not _short_identifier(pin.get('resource_id'))
+                    or not _short_identifier(pin.get('revision'))
+                    or type(pin.get('size')) is not int or not 0 <= pin['size'] <= MAX_SAMPLE_BYTES
+                    or type(pin.get('sha256')) is not str or not SHA256.fullmatch(pin['sha256'])):
+                results[provider] = 'INVALID_PIN'
+                continue
+            if provider not in samples:
+                results[provider] = 'MISSING'
+                continue
+            sample = samples[provider]
+            if (type(sample) is not dict or set(sample) != {'resource_id', 'revision', 'content'}
+                    or not _short_identifier(sample.get('resource_id'))
+                    or not _short_identifier(sample.get('revision'))
+                    or type(sample.get('content')) is not bytes
+                    or len(sample['content']) > MAX_SAMPLE_BYTES):
+                results[provider] = 'INVALID_SAMPLE'
+            elif sample['resource_id'] != pin['resource_id']:
+                results[provider] = 'IDENTITY_MISMATCH'
+            elif sample['revision'] != pin['revision']:
+                results[provider] = 'REVISION_MISMATCH'
+            elif len(sample['content']) != pin['size']:
+                results[provider] = 'SIZE_MISMATCH'
+            elif not hmac.compare_digest(hashlib.sha256(sample['content']).hexdigest(), pin['sha256']):
+                results[provider] = 'HASH_MISMATCH'
+            else:
+                results[provider] = 'MATCH'
+    return {
+        'state': 'MATCHED_PINS' if all(value == 'MATCH' for value in results.values()) else 'BLOCKED',
+        'provider_results': results,
+        'scope': 'caller-supplied-in-memory-samples-only',
+        'provider_origin_authenticated': False,
+        'pin_authority_verified': False,
+        'freshness_or_continuous_monitoring_verified': False,
+        'repair_performed': False,
+    }
+
+
+def scoped_preflight_report(workflow: str) -> dict:
+    """Describe static workflow wiring without claiming live execution."""
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    audit = parts[2] if len(parts) == 9 and parts[1::2] == ['audit', 'scoped_pr', 'scoped_final', 'target_guard'] else ''
+    guard = (
+        '          elif [[ "$GITHUB_EVENT_NAME" =~ ^(push|schedule|workflow_dispatch)$ ]]; then\n'
+        '            # Main-ref identity alone is not a protected/history-read grant.\n'
+        '            # Refuse before checkout until a separate owner scope is established.\n'
+        "            echo '::error::Full main audit paused before checkout: separate protected/history authorization is required.'\n"
+        '            exit 1\n'
+    )
+    checkout = audit.find('      - uses: actions/checkout@')
+    guard_observed = (audit.count(guard) == 1 and checkout >= 0 and 0 <= audit.find(guard) < checkout)
+    return {
+        'overall': 'BLOCKED',
+        'scope': 'local-workflow-text-only-no-provider-connection',
+        'main_audit': {
+            'six_hour_schedule_configured': workflow.count('    - cron: "17 */6 * * *"') == 1,
+            'pre_checkout_pause_guard_observed': guard_observed,
+            'live_execution': 'UNVERIFIED',
+        },
+        'providers': {provider: {'automated_sha256': 'UNVERIFIED', 'cloud_self_heal': 'UNVERIFIED'}
+                      for provider in PROVIDERS},
+        'in_memory_pin_comparison_available': True,
+        'continuous_monitoring_verified': False,
+        'legacy_self_healing_scope': 'report-regeneration-only',
+        'repair_performed': False,
+        'protected_or_historical_reads_authorized': False,
+    }
+
+
+def _file_snapshot(info) -> tuple:
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def read_scoped_workflow(root: Path) -> str:
+    """Read only the fixed workflow path, without following links or opening state."""
+    if (not hasattr(os, 'O_NOFOLLOW') or not hasattr(os, 'O_DIRECTORY')
+            or os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd
+            or os.stat not in os.supports_follow_symlinks):
+        raise ValueError('safe scoped workflow reading is unavailable')
+    root = Path(os.path.abspath(root))
+    if any(path.is_symlink() for path in (root, *root.parents)):
+        raise ValueError('safe scoped workflow reading is unavailable')
+    descriptors = []
+    directories = []
+    try:
+        directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory = os.open(root, directory_flags)
+        descriptors.append(directory)
+        root_info = os.fstat(directory)
+        if not stat.S_ISDIR(root_info.st_mode):
+            raise ValueError('unsafe workflow root')
+        for name in ('.github', 'workflows'):
+            named = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            if not stat.S_ISDIR(named.st_mode):
+                raise ValueError('unsafe workflow directory')
+            child = os.open(name, directory_flags, dir_fd=directory)
+            descriptors.append(child)
+            opened = os.fstat(child)
+            if (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino):
+                raise ValueError('workflow directory changed')
+            directories.append((directory, name, opened))
+            directory = child
+        name = 'control-plane.yml'
+        before = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                or not 0 < before.st_size <= MAX_WORKFLOW_BYTES):
+            raise ValueError('unsafe workflow file')
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=directory)
+        descriptors.append(fd)
+        if _file_snapshot(os.fstat(fd)) != _file_snapshot(before):
+            raise ValueError('workflow file changed')
+        data = bytearray()
+        while len(data) <= MAX_WORKFLOW_BYTES:
+            chunk = os.read(fd, min(65536, MAX_WORKFLOW_BYTES + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        if len(data) != before.st_size or len(data) > MAX_WORKFLOW_BYTES:
+            raise ValueError('workflow file changed')
+        # Check bytes as well as metadata: some filesystems expose unchanged
+        # timestamps for same-size rewrites. This is not an exclusive lock.
+        os.lseek(fd, 0, os.SEEK_SET)
+        reread = bytearray()
+        while len(reread) <= MAX_WORKFLOW_BYTES:
+            chunk = os.read(fd, min(65536, MAX_WORKFLOW_BYTES + 1 - len(reread)))
+            if not chunk:
+                break
+            reread.extend(chunk)
+        if (bytes(reread) != bytes(data)
+                or _file_snapshot(os.fstat(fd)) != _file_snapshot(before)
+                or _file_snapshot(os.stat(name, dir_fd=directory, follow_symlinks=False)) != _file_snapshot(before)):
+            raise ValueError('workflow file changed')
+        for parent, part, expected in directories:
+            current = os.stat(part, dir_fd=parent, follow_symlinks=False)
+            if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino) != (expected.st_dev, expected.st_ino):
+                raise ValueError('workflow directory changed')
+        current_root = root.lstat()
+        if not stat.S_ISDIR(current_root.st_mode) or (current_root.st_dev, current_root.st_ino) != (root_info.st_dev, root_info.st_ino):
+            raise ValueError('workflow root changed')
+        return bytes(data).decode('utf-8')
+    except (OSError, UnicodeError, ValueError):
+        raise ValueError('safe scoped workflow reading is unavailable') from None
+    finally:
+        for fd in reversed(descriptors):
+            os.close(fd)
+
+
+def _write_derived_reports(root: Path, json_payload: bytes, text_payload: bytes, *,
+                           json_name: str, text_name: str) -> None:
+    """Regenerate one explicitly allowed pair using anchored atomic renames.
+
+    This is not a two-file transaction or a substitute for OS isolation. A
+    failed second rename can leave the text and JSON from different generations.
+    Symlinks, hardlinks, observed target changes and unsupported platforms fail
+    closed; another process can still race the final check and rename.
+    """
+    if (json_name, text_name) not in (('owner-doctor.json', 'owner-doctor.txt'),
+                                      ('ultimate-status.json', 'ultimate-status.txt')):
+        raise ValueError('unsafe report names')
+    payloads = {text_name: text_payload, json_name: json_payload}
+    if (any(type(value) is not bytes or len(value) > MAX_REPORT_BYTES for value in payloads.values())
+            or not hasattr(os, 'O_NOFOLLOW') or not hasattr(os, 'O_DIRECTORY')
+            or any(function not in os.supports_dir_fd for function in (os.open, os.stat, os.mkdir, os.unlink, os.rename))
+            or os.stat not in os.supports_follow_symlinks):
+        raise ValueError('safe report regeneration unavailable')
+    root = Path(os.path.abspath(root))
+    if any(path.is_symlink() for path in (root, *root.parents)):
+        raise ValueError('safe report regeneration unavailable')
+    descriptors = []
+    temporary = {}
+    directory = None
+    try:
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        root_fd = os.open(root, flags)
+        descriptors.append(root_fd)
+        root_info = os.fstat(root_fd)
+        if not stat.S_ISDIR(root_info.st_mode):
+            raise ValueError('unsafe report root')
+        try:
+            os.mkdir('reports', 0o700, dir_fd=root_fd)
+        except FileExistsError:
+            pass
+        named_dir = os.stat('reports', dir_fd=root_fd, follow_symlinks=False)
+        if not stat.S_ISDIR(named_dir.st_mode):
+            raise ValueError('unsafe report directory')
+        directory = os.open('reports', flags, dir_fd=root_fd)
+        descriptors.append(directory)
+        opened_dir = os.fstat(directory)
+        if (opened_dir.st_dev, opened_dir.st_ino) != (named_dir.st_dev, named_dir.st_ino):
+            raise ValueError('report directory changed')
+
+        def target_snapshot(name):
+            try:
+                item = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                return None
+            if not stat.S_ISREG(item.st_mode) or item.st_nlink != 1:
+                raise ValueError('unsafe report target')
+            return _file_snapshot(item)
+
+        previous = {name: target_snapshot(name) for name in payloads}
+        for name, payload in payloads.items():
+            temp_name = '.doctor-' + secrets.token_hex(16) + '.tmp'
+            fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError('unsafe report temporary file')
+                temporary[temp_name] = (info.st_dev, info.st_ino)
+                offset = 0
+                while offset < len(payload):
+                    count = os.write(fd, payload[offset:])
+                    if count <= 0:
+                        raise ValueError('report write failed')
+                    offset += count
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        current_dir = os.stat('reports', dir_fd=root_fd, follow_symlinks=False)
+        current_root = root.lstat()
+        if (not stat.S_ISDIR(current_dir.st_mode) or (current_dir.st_dev, current_dir.st_ino) != (opened_dir.st_dev, opened_dir.st_ino)
+                or not stat.S_ISDIR(current_root.st_mode) or (current_root.st_dev, current_root.st_ino) != (root_info.st_dev, root_info.st_ino)
+                or any(target_snapshot(name) != previous[name] for name in payloads)):
+            raise ValueError('report destination changed')
+        # Read back each staged file without following links. This is not a lock
+        # against another process changing it after the check.
+        for (name, payload), (temp_name, identity) in zip(payloads.items(), temporary.items()):
+            fd = os.open(temp_name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=directory)
+            try:
+                before = os.fstat(fd)
+                if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size != len(payload)
+                        or (before.st_dev, before.st_ino) != identity):
+                    raise ValueError('staged report changed')
+                actual = bytearray()
+                while len(actual) <= len(payload):
+                    chunk = os.read(fd, min(65536, len(payload) + 1 - len(actual)))
+                    if not chunk:
+                        break
+                    actual.extend(chunk)
+                named = os.stat(temp_name, dir_fd=directory, follow_symlinks=False)
+                if (bytes(actual) != payload or _file_snapshot(os.fstat(fd)) != _file_snapshot(before)
+                        or _file_snapshot(named) != _file_snapshot(before)):
+                    raise ValueError('staged report readback mismatch')
+            finally:
+                os.close(fd)
+        # Text is installed first; JSON, the usual machine-readable report, is last.
+        for name in payloads:
+            temp_name = next(iter(temporary))
+            current = os.stat(temp_name, dir_fd=directory, follow_symlinks=False)
+            if (not stat.S_ISREG(current.st_mode) or current.st_nlink != 1
+                    or (current.st_dev, current.st_ino) != temporary[temp_name]):
+                raise ValueError('staged report changed')
+            os.rename(temp_name, name, src_dir_fd=directory, dst_dir_fd=directory)
+            del temporary[temp_name]
+        os.fsync(directory)
+    except (OSError, ValueError):
+        raise ValueError('safe report regeneration unavailable') from None
+    finally:
+        if directory is not None:
+            for name, identity in temporary.items():
+                try:
+                    item = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                    if stat.S_ISREG(item.st_mode) and (item.st_dev, item.st_ino) == identity:
+                        os.unlink(name, dir_fd=directory)
+                except OSError:
+                    pass
+        for fd in reversed(descriptors):
+            os.close(fd)
+
+
+def write_doctor_reports(root: Path, json_payload: bytes, text_payload: bytes) -> None:
+    _write_derived_reports(root, json_payload, text_payload,
+                           json_name='owner-doctor.json', text_name='owner-doctor.txt')
+
+
+def write_ultimate_reports(root: Path, json_payload: bytes, text_payload: bytes) -> None:
+    _write_derived_reports(root, json_payload, text_payload,
+                           json_name='ultimate-status.json', text_name='ultimate-status.txt')
+
+
+def run_bounded_owner_status(command, root: Path, *, timeout_seconds: float = 60,
+                             max_bytes: int = MAX_STATUS_BYTES):
+    """Capture the trusted legacy child's stdout within time and byte limits.
+
+    Process groups are used for best-effort cleanup, not OS isolation. The
+    scoped preflight never calls this function.
+    """
+    if (os.name != 'posix' or type(timeout_seconds) not in (int, float) or not 0 < timeout_seconds <= 300
+            or type(max_bytes) is not int or not 0 < max_bytes <= MAX_STATUS_BYTES):
+        return None
+    process = None
+    completed = False
+    try:
+        process = subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        if process.stdout is None:
+            return None
+        deadline = time.monotonic() + timeout_seconds
+        data = bytearray()
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            while selector.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not selector.select(remaining):
+                    return None
+                chunk = os.read(process.stdout.fileno(), min(65536, max_bytes + 1 - len(data)))
+                if not chunk:
+                    selector.unregister(process.stdout)
+                    break
+                data.extend(chunk)
+                if len(data) > max_bytes:
+                    return None
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        process.wait(timeout=remaining)
+        stdout = bytes(data).decode('utf-8')
+        completed = True
+        return subprocess.CompletedProcess(command, process.returncode, stdout, '')
+    except (OSError, ValueError, UnicodeError, subprocess.TimeoutExpired):
+        return None
+    finally:
+        if process is not None:
+            if not completed:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (OSError, ProcessLookupError):
+                    pass
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    process.kill()
+                    process.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            if process.stdout is not None:
+                process.stdout.close()
+
+
+def _unique_json_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate JSON member')
+        result[key] = value
+    return result
+
+
+def _invalid_json_constant(_value):
+    raise ValueError('invalid JSON number')
+
+
+def generated_owner_status(result) -> tuple[dict, list[str]]:
+    """Use this invocation's output only; never fall back to a stale report."""
+    unavailable = {'overall': 'BLOCKED', 'attention': [], 'laptop': {}, 'toonbaazi': {}}
+    if (getattr(result, 'returncode', None) != 0 or type(getattr(result, 'stdout', None)) is not str
+            or len(result.stdout) > MAX_STATUS_CHARS):
+        return unavailable, ['owner status generation failed or returned no bounded output']
+    try:
+        status = json.loads(result.stdout, object_pairs_hook=_unique_json_pairs,
+                            parse_constant=_invalid_json_constant)
+        if (type(status) is not dict or status.get('overall') not in ('HEALTHY', 'ATTENTION')
+                or type(status.get('failures')) is not list or status['failures']
+                or type(status.get('attention')) is not list
+                or any(type(item) is not str or len(item) > 1000 for item in status['attention'])
+                or status['overall'] != ('ATTENTION' if status['attention'] else 'HEALTHY')
+                or type(status.get('laptop')) is not dict or type(status.get('toonbaazi')) is not dict):
+            raise ValueError('invalid owner status')
+    except (ValueError, TypeError, RecursionError):
+        return unavailable, ['owner status output invalid or inconsistent']
+    return status, []
 
 
 def status_attestation_safely_gated(workflow: str) -> bool:
@@ -150,37 +565,139 @@ def status_attestation_safely_gated(workflow: str) -> bool:
     )
 
 
+def read_bounded_receipt(path: Path) -> bytes | None:
+    """Read one regular receipt through no-follow directory descriptors.
+
+    Missing paths return None; unsafe links, changing files, excessive size and
+    unsupported platforms fail closed. This does not authorize the read, prove
+    receipt provenance, or prevent every concurrent filesystem race.
+    """
+    if (not hasattr(os, 'O_NOFOLLOW') or not hasattr(os, 'O_DIRECTORY')
+            or os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd
+            or os.stat not in os.supports_follow_symlinks):
+        raise ValueError('safe receipt read unavailable')
+    target = Path(os.path.abspath(path))
+    parts = target.parts
+    if len(parts) < 2 or parts[0] != os.path.sep:
+        raise ValueError('unsafe receipt path')
+    descriptors = []
+    directories = []
+    try:
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory = os.open(os.path.sep, flags)
+        descriptors.append(directory)
+        for name in parts[1:-1]:
+            try:
+                named = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            except FileNotFoundError:
+                return None
+            if not stat.S_ISDIR(named.st_mode):
+                raise ValueError('unsafe receipt directory')
+            child = os.open(name, flags, dir_fd=directory)
+            descriptors.append(child)
+            opened = os.fstat(child)
+            if (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino):
+                raise ValueError('receipt directory changed')
+            directories.append((directory, name, opened))
+            directory = child
+        name = parts[-1]
+        try:
+            before = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                or not 0 <= before.st_size <= MAX_RECEIPT_BYTES):
+            raise ValueError('unsafe receipt file')
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0), dir_fd=directory)
+        descriptors.append(fd)
+        if _file_snapshot(os.fstat(fd)) != _file_snapshot(before):
+            raise ValueError('receipt changed')
+        data = bytearray()
+        while len(data) <= MAX_RECEIPT_BYTES:
+            chunk = os.read(fd, min(65536, MAX_RECEIPT_BYTES + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        if len(data) != before.st_size or len(data) > MAX_RECEIPT_BYTES:
+            raise ValueError('receipt changed')
+        # Some filesystems expose unchanged timestamps for two same-size writes.
+        # Read twice from the same descriptor and compare bytes as well as metadata.
+        os.lseek(fd, 0, os.SEEK_SET)
+        reread = bytearray()
+        while len(reread) <= MAX_RECEIPT_BYTES:
+            chunk = os.read(fd, min(65536, MAX_RECEIPT_BYTES + 1 - len(reread)))
+            if not chunk:
+                break
+            reread.extend(chunk)
+        if (bytes(reread) != bytes(data)
+                or _file_snapshot(os.fstat(fd)) != _file_snapshot(before)
+                or _file_snapshot(os.stat(name, dir_fd=directory, follow_symlinks=False)) != _file_snapshot(before)):
+            raise ValueError('receipt changed')
+        for parent, component, expected in directories:
+            current = os.stat(component, dir_fd=parent, follow_symlinks=False)
+            if not stat.S_ISDIR(current.st_mode) or (current.st_dev, current.st_ino) != (expected.st_dev, expected.st_ino):
+                raise ValueError('receipt directory changed')
+        return bytes(data)
+    except (OSError, ValueError):
+        raise ValueError('safe receipt read unavailable') from None
+    finally:
+        for fd in reversed(descriptors):
+            os.close(fd)
+
+
 def validate_restore_receipt(path: Path | None) -> tuple[dict,list[str]]:
-    if path is None or not path.is_file():
-        return ({"state":"UNVERIFIED","mutation_authorized":False},[])
-    raw=load(path);failures=[]
+    minimal = {"state":"UNVERIFIED", "structure_valid":False, "provider_or_restore_authenticated":False,
+               "mutation_authorized":False, "full_disaster_recovery_proven":False}
+    if path is None:
+        return minimal, []
+    try:
+        content = read_bounded_receipt(path)
+        if content is None:
+            return minimal, []
+        raw = json.loads(content.decode('utf-8'), object_pairs_hook=_unique_json_pairs,
+                         parse_constant=_invalid_json_constant)
+        if type(raw) is not dict:
+            raise ValueError('receipt must be an object')
+    except (OSError, ValueError, TypeError, RecursionError):
+        return ({**minimal, "state":"BLOCKED"}, ["restore receipt unavailable or invalid"])
+    failures=[]
     tested=parse_time(raw.get("tested_at"));metadata_verified=parse_time(raw.get("provider_metadata_verified_at"));now=datetime.now(timezone.utc)
-    source=raw.get("source_sha256");restored=raw.get("restored_sha256")
-    if raw.get("schema") != 1: failures.append("restore receipt schema is unsupported")
-    if raw.get("source_provider") not in {"google_drive","dropbox"}: failures.append("restore receipt source provider is unsupported")
+    source=raw.get("source_sha256");restored=raw.get("restored_sha256");md5=raw.get("source_md5")
+    source_valid=type(source) is str and SHA256.fullmatch(source) is not None
+    if type(raw.get("schema")) is not int or raw["schema"] != 1: failures.append("restore receipt schema is unsupported")
+    if raw.get("source_provider") not in ("google_drive","dropbox"): failures.append("restore receipt source provider is unsupported")
     if raw.get("source_artifact_class") != "toonbaazi_longform_blueprint_guidance_backup": failures.append("restore receipt artifact class is unsupported")
-    if not MD5.fullmatch(raw.get("source_md5") or ""): failures.append("restore receipt provider checksum is invalid")
+    if type(md5) is not str or not MD5.fullmatch(md5): failures.append("restore receipt provider checksum is invalid")
     if raw.get("source_owned_by_owner") is not True or raw.get("source_trashed") is not False: failures.append("restore receipt source ownership or active state is unverified")
     if metadata_verified is None or metadata_verified > now+timedelta(minutes=10): failures.append("restore receipt provider metadata verification is missing or future-dated")
-    if not SHA256.fullmatch(source or "") or source != restored: failures.append("restore receipt hashes are missing or unequal")
-    if not isinstance(raw.get("bytes"),int) or raw["bytes"] <= 0: failures.append("restore receipt byte count is invalid")
+    if not source_valid or type(restored) is not str or source != restored: failures.append("restore receipt hashes are missing or unequal")
+    if type(raw.get("bytes")) is not int or raw["bytes"] <= 0: failures.append("restore receipt byte count is invalid")
     if raw.get("restore_opened") is not True: failures.append("restore receipt does not prove an opened restore")
     if raw.get("archive_test_passed") is not True: failures.append("restore receipt archive test did not pass")
     expected_entries=raw.get("expected_entry_count");opened_entries=raw.get("opened_entry_count")
-    if not isinstance(expected_entries,int) or expected_entries <= 0: failures.append("restore receipt entry count is invalid")
-    if not isinstance(opened_entries,int) or opened_entries <= 0 or not isinstance(expected_entries,int) or opened_entries > expected_entries: failures.append("restore receipt opened-entry proof is invalid")
+    if type(expected_entries) is not int or expected_entries <= 0: failures.append("restore receipt entry count is invalid")
+    if type(opened_entries) is not int or opened_entries <= 0 or type(expected_entries) is not int or opened_entries > expected_entries: failures.append("restore receipt opened-entry proof is invalid")
     if raw.get("scope") != "scoped-project-backup-restore-not-full-disaster-recovery": failures.append("restore receipt scope is missing or overclaimed")
     if any(raw.get(key) is not False for key in ("cloud_mutation","personal_data_in_receipt","finance_or_trading_touched")): failures.append("restore receipt safety boundary is missing or unsafe")
-    # The receipt is hash-bound to an immutable artifact, so historical proof remains valid;
-    # future-dated or malformed evidence still fails closed.
     if tested is None or tested > now+timedelta(minutes=10): failures.append("restore receipt timestamp is missing or future-dated")
+    # Locally supplied JSON is only a claim: even a well-formed equal-hash
+    # receipt cannot authenticate the provider or independently prove a restore.
     return ({
-        "state":"VERIFIED" if not failures else "BLOCKED",
-        "tested_at":raw.get("tested_at"),"hash_match":source == restored and bool(SHA256.fullmatch(source or "")),
-        "bytes_positive":isinstance(raw.get("bytes"),int) and raw.get("bytes",0)>0,
-        "restore_opened":raw.get("restore_opened") is True,"archive_test_passed":raw.get("archive_test_passed") is True,
-        "source_provider":raw.get("source_provider"),"scope":raw.get("scope"),"expected_entry_count":raw.get("expected_entry_count"),
-        "opened_entry_count":raw.get("opened_entry_count"),"mutation_authorized":False,"full_disaster_recovery_proven":False,
+        "state":"BLOCKED" if failures else "UNVERIFIED", "structure_valid":not failures,
+        "provider_or_restore_authenticated":False, "fields_are_self_asserted":True,
+        "tested_at":tested.isoformat() if tested is not None else None,"hash_match":None,
+        "declared_hashes_match":bool(source_valid and type(restored) is str and source == restored),
+        "bytes_positive":type(raw.get("bytes")) is int and raw["bytes"]>0,
+        "restore_opened":None,"archive_test_passed":None,
+        "receipt_claims_restore_opened":raw.get("restore_opened") is True,
+        "receipt_claims_archive_test_passed":raw.get("archive_test_passed") is True,
+        # Only validated scalar fields are echoed. Malformed fields may contain
+        # arbitrary private strings or nested data and must not enter reports.
+        "source_provider":raw.get("source_provider") if raw.get("source_provider") in ("google_drive","dropbox") else None,
+        "scope":raw.get("scope") if raw.get("scope") == "scoped-project-backup-restore-not-full-disaster-recovery" else None,
+        "expected_entry_count":expected_entries if type(expected_entries) is int and expected_entries > 0 else None,
+        "opened_entry_count":opened_entries if type(opened_entries) is int and opened_entries > 0 else None,
+        "mutation_authorized":False,"full_disaster_recovery_proven":False,
     },failures)
 
 
@@ -188,17 +705,31 @@ def main() -> int:
     parser=argparse.ArgumentParser()
     parser.add_argument("--guardian-status",type=Path)
     parser.add_argument("--previous-guardian-status",type=Path)
-    parser.add_argument("--restore-receipt",type=Path,default=ROOT/"state/restore-receipt.json")
+    parser.add_argument("--restore-receipt",type=Path)
+    parser.add_argument("--scoped-preflight",action="store_true",
+                        help="Inspect only local workflow wiring; never run the legacy checks or contact providers")
     args=parser.parse_args()
+    if args.scoped_preflight:
+        if any(value is not None for value in (args.guardian_status, args.previous_guardian_status, args.restore_receipt)):
+            parser.error('scoped preflight cannot read optional status or receipt files')
+        try:
+            report = scoped_preflight_report(read_scoped_workflow(ROOT))
+        except ValueError:
+            report = {'overall': 'BLOCKED', 'scope': 'local-workflow-text-only-no-provider-connection',
+                      'error': 'scoped workflow unavailable', 'repair_performed': False}
+        print(json.dumps(report, indent=2))
+        # Static wiring and in-memory comparison cannot establish live health.
+        return 1
 
     status_command=[sys.executable,str(ROOT/"scripts/owner_status.py")]
     if args.guardian_status:status_command += ["--guardian-status",str(args.guardian_status)]
     if args.previous_guardian_status:status_command += ["--previous-guardian-status",str(args.previous_guardian_status)]
-    status_run=subprocess.run(status_command,cwd=ROOT,capture_output=True,text=True)
-    status_path=ROOT/"reports/owner-status.json"
-    status=load(status_path) if status_path.is_file() else {"overall":"BLOCKED","failures":["owner status missing"]}
-    failures=list(status.get("failures",[]))
-    if status_run.returncode != 0 and not failures:failures.append("owner status generation failed")
+    try:
+        status_run=run_bounded_owner_status(status_command,ROOT,timeout_seconds=60)
+        status,status_failures=generated_owner_status(status_run)
+    except (OSError, subprocess.TimeoutExpired):
+        status,status_failures=generated_owner_status(None)
+    failures=list(status_failures)
 
     workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
     dependabot=(ROOT/".github/dependabot.yml").read_text(encoding="utf-8")
@@ -223,29 +754,45 @@ def main() -> int:
     for name,ok in checks.items():
         if not ok:failures.append("automation drift: "+name)
 
-    receipt,receipt_failures=validate_restore_receipt(args.restore_receipt);failures.extend(receipt_failures)
-    attention=list(status.get("attention",[]))
-    if receipt["state"] == "UNVERIFIED":attention.append("no recent real restore receipt supplied; backup recovery remains unproven")
+    receipt_path = args.restore_receipt if args.restore_receipt is not None else ROOT/"state/restore-receipt.json"
+    receipt,receipt_failures=validate_restore_receipt(receipt_path);failures.extend(receipt_failures)
+    automation=scoped_preflight_report(workflow)
+    # Do not copy arbitrary legacy child diagnostics into the doctor report.
+    attention = ["owner status reported attention; child details withheld"] if status.get("attention") else []
+    if automation['main_audit']['pre_checkout_pause_guard_observed']:
+        attention.append("main full-audit pause guard is present; a configured schedule does not prove execution")
+    else:
+        attention.append("main full-audit execution and authorization are unverified")
+    attention.append("Drive, Dropbox and GitHub automated SHA-256 audits and cloud self-healing are unverified")
+    if receipt["state"] == "UNVERIFIED":attention.append("restore evidence is absent or self-asserted; backup recovery remains unproven")
     recommendations=[]
     laptop_state=status.get("laptop",{}).get("state")
     if laptop_state == "UNVERIFIED":recommendations.append("Install/run Guardian V4 once on the owner laptop; do not weaken endpoint security.")
-    elif laptop_state == "BLOCKED_BY_WINDOWS_POLICY":recommendations.append("Do not retry unchanged laptop packages, use Administrator mode, weaken endpoint security or relocate code; repository/cloud audits remain the active safe layer.")
-    if receipt["state"] != "VERIFIED":recommendations.append("Perform a real owner-data restore test and retain only its privacy-minimal receipt.")
-    if not status.get("toonbaazi",{}).get("release_ready",False):recommendations.append("Keep Toonbaazi originals until render, rights, QC and owner approval all pass.")
+    elif laptop_state == "BLOCKED_BY_WINDOWS_POLICY":recommendations.append("Do not retry unchanged laptop packages, use Administrator mode, weaken endpoint security or relocate code; scheduled main and cloud audits remain unverified.")
+    if receipt["state"] != "VERIFIED":recommendations.append("Keep recovery unverified until a separately authorized restore test succeeds.")
+    if status.get("toonbaazi",{}).get("release_ready") is not True:recommendations.append("Keep Toonbaazi originals until render, rights, QC and owner approval all pass.")
 
     overall="BLOCKED" if failures else "ATTENTION" if attention else "HEALTHY"
     report={
         "version":1,"generated_at":datetime.now(timezone.utc).isoformat(),"overall":overall,
         "failures":failures,"attention":attention,"checks":checks,"restore_receipt":receipt,
-        "owner_status":status.get("overall"),"recommendations":recommendations,
-        "safe_healing":{"reports_regenerated":True,"destructive_actions_attempted":False,"self_modification_attempted":False,"automatic_upgrade_or_merge":False},
-        "boundaries":{"cloud_mutation":False,"laptop_mutation":False,"money_or_trading_action":False,"permanent_deletion":False},
+        "owner_status":status.get("overall"),"automation_evidence":automation,"recommendations":recommendations,
+        "safe_healing":{"reports_regenerated":True,"owner_status_generation_succeeded":not status_failures,
+                        "doctor_owned_write_scope":"two-derived-reports-only","legacy_child_side_effects_verified":False,
+                        "destructive_actions_attempted":None,"self_modification_attempted":None,"automatic_upgrade_or_merge":None,
+                        "doctor_owned_destructive_actions_attempted":False,"doctor_owned_self_modification_attempted":False,
+                        "doctor_owned_automatic_upgrade_or_merge":False},
+        "boundaries":{"cloud_mutation":None,"laptop_mutation":None,"money_or_trading_action":None,"permanent_deletion":None},
     }
-    REPORT.parent.mkdir(parents=True,exist_ok=True);REPORT.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
-    lines=["OWNER AUTO-DOCTOR",f"Overall: {overall}",f"Checks passed: {sum(checks.values())}/{len(checks)}","Safe healing: reports regenerated only","Cloud/laptop/money/permanent-delete mutation: NO"]
+    lines=["OWNER AUTO-DOCTOR",f"Overall: {overall}",f"Checks passed: {sum(checks.values())}/{len(checks)}","Doctor-owned healing: reports regenerated only","Cloud/laptop/money/permanent-delete mutation: UNVERIFIED (legacy child side effects unverified)"]
     if attention:lines.append("Attention: "+" | ".join(attention))
     if failures:lines.append("Failures: "+" | ".join(failures))
-    TEXT.write_text("\n".join(lines)+"\n",encoding="utf-8")
+    try:
+        write_doctor_reports(ROOT, (json.dumps(report,indent=2)+"\n").encode('utf-8'),
+                             ("\n".join(lines)+"\n").encode('utf-8'))
+    except ValueError:
+        print(json.dumps({'overall': 'BLOCKED', 'failures': ['safe doctor report regeneration failed']}))
+        return 1
     print(json.dumps(report,indent=2))
     return 1 if failures else 0
 

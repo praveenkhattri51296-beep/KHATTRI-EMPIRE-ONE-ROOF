@@ -10,10 +10,18 @@ A secure, local-first automation layer around the existing content bank and publ
 - live read-only dashboard
 - bounded autonomous cycles for safe/reversible work
 - fail-closed external publishing and destructive actions
-- scheduled GitHub Actions audit (the current workflow does not upload a status artifact)
+- a configured six-hour GitHub Actions trigger; the full main audit is intentionally paused before checkout pending separately authorized protected/history scope, and no status artifact is uploaded
 - no third-party Python dependency for the control plane
 
 Start with [`START-HERE.md`](START-HERE.md), then run `python main.py run`.
+
+## Health Doctor scope
+
+`python scripts/owner_doctor.py --scoped-preflight` reads only the fixed local workflow file and reports static wiring. It exits nonzero because static text does not prove a running audit. It does not read state, contact providers, or change files. The doctor's bounded in-memory SHA-256 comparison can check caller-supplied bytes against separate pins; it neither authenticates provider origin nor proves pin authority, freshness, automation, backups, or repair. Drive/Dropbox/GitHub unattended SHA-256 auditing and cloud self-healing are not verified or deployed by this change.
+
+Legacy doctor mode and `ultimate_status.py` invoke other checks that can read protected material and require separately authorized full-audit scope; neither is a safe scoped preflight. The ultimate report now uses bounded, fresh child stdout for its generated gate reports and blocks on failed or invalid children rather than trusting old report files. This does not authenticate those children, their static inputs or their side effects. Unknown archive-test, privacy and child-mutation outcomes are represented as `null`, not proof of safety or failure. A structurally valid local restore receipt is still self-asserted and remains unverified; arbitrary child diagnostics and malformed receipt values are not echoed by the doctor.
+
+Both derived report pairs are staged and read back before atomic **per-file** replacement; each pair is not a transaction and concurrent races are not eliminated. Safe scoped reads, receipt reads and report regeneration fail closed where required directory-file-descriptor and no-follow operations are unavailable; native Windows has not been verified. Ultimate mission-score schema version 3 replaces the misleading `six_production_receipts` milestone with `production_receipts`: it summarizes the seven exact local-gate rows within their fixed point budget, not independent evidence or production readiness.
 
 ## Security model
 

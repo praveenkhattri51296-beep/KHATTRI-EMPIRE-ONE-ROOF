@@ -111,6 +111,21 @@ def audit_pinned_samples(pins: object, samples: object) -> dict:
     }
 
 
+def legacy_step_presence(workflow: str) -> dict[str, bool]:
+    """Report command text in the legacy audit job, not scheduled execution."""
+    names = ('audit', 'scoped_pr', 'scoped_final', 'target_guard')
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    audit = parts[2] if len(parts) == 9 and parts[1::2] == list(names) else ''
+    scripts = {
+        'hygiene_gate': 'hygiene_gate.py', 'agent_guard': 'agent_guard.py',
+        'production_gate': 'production_gate.py', 'evidence_readiness': 'evidence_readiness.py',
+        'ch1_control_gate': 'ch1_control_gate.py', 'owner_status': 'owner_status.py',
+        'doctor': 'owner_doctor.py', 'ultimate_status': 'ultimate_status.py',
+    }
+    return {name + '_legacy_step_present': 'python scripts/' + path in audit
+            for name, path in scripts.items()}
+
+
 def scoped_preflight_report(workflow: str) -> dict:
     """Describe static workflow wiring without claiming live execution."""
     parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
@@ -738,14 +753,8 @@ def main() -> int:
     checks={
         "continuity_contract_safe":continuity.get("version") == 1 and all(value is False for value in continuity.get("boundaries",{}).values()) and all(continuity.get("operating_preferences",{}).get(key) is True for key in ("evidence_first","avoid_redundant_full_rechecks","reuse_fresh_passing_automatic_evidence")),
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
-        "hygiene_gate_scheduled":"python scripts/hygiene_gate.py" in workflow,
-        "agent_guard_scheduled":"python scripts/agent_guard.py" in workflow,
-        "production_gate_scheduled":"python scripts/production_gate.py" in workflow,
-        "evidence_readiness_scheduled":"python scripts/evidence_readiness.py" in workflow,
-        "ch1_control_gate_scheduled":"python scripts/ch1_control_gate.py" in workflow,
-        "owner_status_scheduled":"python scripts/owner_status.py" in workflow,
-        "doctor_scheduled":"python scripts/owner_doctor.py" in workflow,
-        "ultimate_status_scheduled":"python scripts/ultimate_status.py" in workflow,
+        # Text inside the audit job is not evidence that a scheduled run executed.
+        **legacy_step_presence(workflow),
         "ultimate_contract_safe":ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER" and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False,
         "status_attestation_fail_closed_wiring":status_attestation_safely_gated(workflow),
         "github_actions_update_monitor":"package-ecosystem: github-actions" in dependabot,

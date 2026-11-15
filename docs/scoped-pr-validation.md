@@ -47,8 +47,9 @@ or unavailable API fail closed.
 The legacy full-history `audit` is **paused before checkout for main push,
 schedule and dispatch events**: a live main ref does not itself authorize
 protected or historical reads. Those main runs will report failure, not a
-successful full audit, until a separate owner-approved scope and guard are
-implemented. The old PR #64 full delegation is preserved only for that PR. A
+successful full audit, until a separate guard for an owner-approved scope is
+implemented. Owner approval alone does not change the workflow. The old PR #64
+full delegation is preserved only for that PR. A
 scoped PR pass is not full-suite, protected-data, backup, live-service or release
 proof. GitHub's runner, API and owner account remain trust dependencies; the
 PR #66 bootstrap also trusts its owner-controlled head workflow.

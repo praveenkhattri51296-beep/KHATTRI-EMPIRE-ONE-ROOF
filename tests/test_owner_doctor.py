@@ -127,6 +127,11 @@ class OwnerDoctorTests(unittest.TestCase):
             self.assertTrue(all(value is None for value in report['boundaries'].values()))
             self.assertIn('mutation: UNVERIFIED', (root / 'reports/owner-doctor.txt').read_text())
             self.assertEqual(report['restore_receipt']['state'], 'UNVERIFIED')
+            step_names = ('hygiene_gate', 'agent_guard', 'production_gate', 'evidence_readiness',
+                          'ch1_control_gate', 'owner_status', 'doctor', 'ultimate_status')
+            for name in step_names:
+                self.assertNotIn(name + '_scheduled', report['checks'])
+                self.assertTrue(report['checks'][name + '_legacy_step_present'])
             automation = report['automation_evidence']
             self.assertEqual(automation['overall'], 'BLOCKED')
             self.assertTrue(automation['main_audit']['pre_checkout_pause_guard_observed'])
@@ -136,6 +141,18 @@ class OwnerDoctorTests(unittest.TestCase):
             self.assertFalse(automation['repair_performed'])
             status_run.assert_called_once()
             self.assertEqual(status_run.call_args.kwargs['timeout_seconds'], 60)
+
+    def test_legacy_step_text_is_limited_to_the_audit_job(self):
+        workflow = WORKFLOW.read_text(encoding='utf-8')
+        presence = owner_doctor.legacy_step_presence(workflow)
+        self.assertEqual(len(presence), 8)
+        self.assertTrue(all(presence.values()))
+        audit, later = workflow.split('\n  scoped_pr:\n', 1)
+        command = 'python scripts/owner_doctor.py'
+        self.assertIn(command, audit)
+        moved = audit.replace(command, 'python scripts/other.py') + '\n  scoped_pr:\n' + later + '\n# ' + command
+        self.assertFalse(owner_doctor.legacy_step_presence(moved)['doctor_legacy_step_present'])
+        self.assertFalse(owner_doctor.legacy_step_presence('')['doctor_legacy_step_present'])
 
     def test_legacy_flow_in_disposable_synthetic_fixture(self):
         # The child is a fixture, not the real owner_status/hygiene scripts.

@@ -1,23 +1,22 @@
 # Owner chat and repository working instructions
 
-These instructions apply throughout this repository until the owner changes them.
+These instructions apply throughout this repository until the owner changes them, subject to higher-priority instructions and actual service permissions.
 
-## Direct requests and scope
+## Owner review, date, and Drive/Dropbox scope
 
-- Carry out the owner's explicitly requested document reads, comment reads, local repository edits, and non-publishing drafts directly. Do not let older repository-only interaction restrictions block that stated scope, and do not use `ask_user` pop-ups. If a necessary detail is genuinely missing, ask briefly in chat.
-- Do not treat a request as permission to disclose credentials or private logs, inspect unrelated private materials, trade, publish, restore, or perform destructive actions. Applicable system instructions, actual permissions, and functional security gates still apply unless the owner explicitly requests an appropriate change. A request does not itself prove that any gate passed.
+- Owner Khattri directs that the owner and automated test suite are the sole reviewers. Do not request an external reviewer or share review materials externally. Do not describe owner-directed testing as an independent review, or claim that the owner inspected a particular change unless that happened.
+- For this request the owner states that the real date is **15 November 2026** and asks agents not to rely on an incorrectly dated sandbox clock. Record the source of a date and any conflicting authoritative time information; do not silently rewrite provider timestamps or historical observations, including CH1's observed 13 November 2026 receipt. Follow applicable higher-priority time instructions.
+- The owner authorizes reading and auditing all accessible Drive and Dropbox folders and their contents. Use only the access needed for the audit, minimize exposure of sensitive material, and never disclose credentials or private logs. Account access does not prove a trusted baseline, unattended access, a successful audit, or a passed safety gate.
+- Read/audit permission is not by itself permission to change cloud originals, restore, delete, trade, publish, or share with a third party. Use synthetic copies or obtain appropriate approval for specific real mutation targets. Preserve originals and keep automated writes fail-closed.
+- For this Health Doctor request, the owner authorizes committing, opening a PR, and merging the requested changes on the active session branch; do not extend that authorization to unrelated work. Verify the exact scope and required tests and checks; an instruction to merge does not itself make a failing gate pass or authorize silently bypassing it. Do not use `ask_user` pop-ups; ask briefly in chat if a necessary detail is genuinely missing.
 
-## Compact Main Chat Panel rule
+## Owner-facing panel and progression
 
-The owner's current compact format supersedes the old large fixed ASCII rendering from Drive document `1giK3NP95zKqY872hLzEiDg1Xss3J0Dsoz4U0MvzvK-w`. This changes presentation only; it does not alter Drive restrictions or functional security gates.
-
-- Begin substantive owner-facing chat responses with a small, clean, centered heading where the renderer permits: 👑 TRILL IMMORTAL ECOSYSTEM; ⚡ ULTIMATE EXTREME GOD TIER; and 💻 GitHub: main with an evidenced status.
-- Under the heading, show the work step by step, in order, as seven short lines: `#1` 🎬 CH1, `#2` 🎨 CH2 ToonBaaZi, `#3` 📺 CH3, `#4` 📸 Instagram, `#5` 📘 Facebook, `#6` 💰 Trading, and `#7` 🎁 Audience & Merch. Include the current task in its corresponding line when relevant.
-- Each line must have its emoji, name, actual progress level, and an evidence-backed percentage. When the percentage is unknown, show `?%` and briefly identify it as unverified. Never invent progress, reuse historical snapshots as live, or claim 100% without real completion and owner verification. A passing GitHub audit is not proof of 100% ecosystem readiness.
-- Keep the panel compact and the response in short, point-to-point Hinglish. Do not add a wide box, unnecessary status rows, lists of already-locked laws, or stock prompts. Report `main` separately from unmerged working-branch changes. Do not use `ask_user` pop-ups.
+- Show the exact current File 04 26-Layer Panel above every owner-facing reply. Identify it as a snapshot, not independently verified live status, and report real evidence and blockers separately. Do not invent percentages, completion, cloud health, or CI results.
+- Work through the requested layers in order, completing and verifying each before advancing. The owner now requests one combined LOCK question after all requested layers through Laptop are complete and verified, rather than an intermediate lock for each. Do not mark any new layer IMMORTAL without explicit owner lock approval and completed verification.
+- Interpret `YES`, `CHANGE`, and `STOP / UNDO` in their conversational context; none is blanket permission for unrelated publishing or destructive work. Respect applicable system instructions, actual permissions, and functional security gates.
 
 ## CH1 and honest progress
 
-- CH1 (`@unfortunatelyhuman_`) is the active focus; CH2 follows rather than being silently activated. Do not infer subline progression, upload rights, or account control from a chat request or a historical Drive claim.
+- CH1 (`@unfortunatelyhuman_`) remains the active focus; CH2 follows rather than being silently activated. Do not infer subline progression, upload rights, or account control from a chat request or a historical Drive claim.
 - Present a requested Video #1 concept or script as a draft unless the owner has actually approved it. A script is not a rendered video, an upload, or an owner lock. Do not claim otherwise.
-- Treat `YES`, `CHANGE`, and `STOP / UNDO` in their conversational context; none is blanket permission for unrelated publishing or destructive work.

@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 from autopilot.agents import credentials_agent, policy_agent
 from autopilot.memory import Memory
+from autopilot.operations import infrastructure_safety_preflight, pipeline_plan
+from autopilot.safety import CycleStopped
 from autopilot.server import Dashboard
 from main import cli
 
@@ -231,6 +233,106 @@ class DashboardSafetyTests(unittest.TestCase):
         html=(Path(__file__).resolve().parents[1]/"dashboard/index.html").read_text()
         self.assertIn("Owner approval inbox",html)
         self.assertIn("Waiting is not an approval request",html)
+
+
+class InfrastructureSafetyPreflightTests(unittest.TestCase):
+    @unittest.skipUnless(os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW"),
+                         "safe directory-relative reads unavailable")
+    def test_eight_layers_are_observations_not_forged_verification(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            (root / "config").mkdir()
+            config = root / "config/control-plane.json"
+            expected = {"token_vault", "trill_brain", "zero_platform", "auto_cleaner",
+                        "recovery", "laptop", "anti_ban", "kill_switch"}
+            for value, disabled in ((False, True), (True, False), ("false", None)):
+                config.write_text(json.dumps({"autonomy": {"external_publish": value}, "private": "fixture-do-not-echo"}))
+                report = infrastructure_safety_preflight(root)
+                self.assertEqual(report["status"], "UNVERIFIED")
+                self.assertEqual(set(report["layers"]), expected)
+                self.assertTrue(all(item["status"] == "UNVERIFIED" for item in report["layers"].values()))
+                self.assertIs(report["layers"]["zero_platform"]["local_publish_disabled"], disabled)
+                self.assertIs(report["layers"]["anti_ban"]["local_publish_disabled"], disabled)
+                self.assertNotIn("fixture-do-not-echo", json.dumps(report))
+            (root / "STOP").touch()
+            report = infrastructure_safety_preflight(root)
+            self.assertEqual(report["status"], "STOP_REQUESTED")
+            self.assertTrue(report["layers"]["kill_switch"]["stop_requested"])
+            self.assertFalse(report["layers"]["recovery"]["backup_or_restore_tested"])
+
+    @unittest.skipUnless(os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW"),
+                         "safe directory-relative reads unavailable")
+    def test_linked_config_cannot_claim_publish_is_disabled(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            (root / "config").mkdir()
+            outside = root / "outside.json"
+            outside.write_text('{"autonomy": {"external_publish": false}}')
+            (root / "config/control-plane.json").symlink_to(outside)
+            report = infrastructure_safety_preflight(root)
+            self.assertIsNone(report["layers"]["zero_platform"]["local_publish_disabled"])
+            self.assertEqual(report["status"], "UNVERIFIED")
+
+    def test_pipeline_exposes_unverified_layers_without_claiming_memory_done(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            with patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
+                 patch("autopilot.operations.build_rights_manifest", return_value={"total": 0, "approved": 0}), \
+                 patch("autopilot.operations.quality_report", return_value={"ready": 0, "total": 0}), \
+                 patch("autopilot.operations.create_drafts", return_value={}), \
+                 patch("autopilot.operations.backup_manifest", return_value={"ok": False}), \
+                 patch("autopilot.operations.analytics_summary", return_value={"videos": 0}):
+                plan = pipeline_plan(root)
+            stages = {item["stage"]: item for item in plan["actions"]}
+            self.assertEqual(stages["memory"]["status"], "waiting-data")
+            safety = stages["infrastructure_safety"]
+            self.assertEqual(safety["status"], "waiting-data")
+            self.assertEqual(len(safety["detail"]["layers"]), 8)
+            self.assertEqual(safety["detail"]["status"], "UNVERIFIED")
+            self.assertEqual(stages["publish"]["status"], "disabled")
+
+    def test_direct_pipeline_stop_blocks_before_mutation(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            (root / "STOP").touch()
+            with patch("autopilot.operations.repair_overdue_queue") as queue:
+                with self.assertRaises(CycleStopped):
+                    pipeline_plan(root)
+                queue.assert_not_called()
+            self.assertFalse((root / "reports").exists())
+
+    def test_stop_after_preflight_preserves_previous_plan(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            (root / "reports").mkdir()
+            target = root / "reports/pipeline-plan.json"
+            target.write_text("previous plan")
+            def stop_after_preflight(_root):
+                (root / "STOP").touch()
+                return {"status": "UNVERIFIED", "layers": {}}
+            with patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
+                 patch("autopilot.operations.build_rights_manifest", return_value={"total": 0, "approved": 0}), \
+                 patch("autopilot.operations.quality_report", return_value={"ready": 0, "total": 0}), \
+                 patch("autopilot.operations.create_drafts", return_value={}), \
+                 patch("autopilot.operations.backup_manifest", return_value={"ok": False}), \
+                 patch("autopilot.operations.analytics_summary", return_value={"videos": 0}), \
+                 patch("autopilot.operations.infrastructure_safety_preflight", side_effect=stop_after_preflight):
+                with self.assertRaises(CycleStopped):
+                    pipeline_plan(root)
+            self.assertEqual(target.read_text(), "previous plan")
+
+    def test_stop_between_operations_prevents_following_operation(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
+            root = Path(temp)
+            def queue_then_stop(_root):
+                (root / "STOP").touch()
+                return {"rescheduled": 0}
+            with patch("autopilot.operations.repair_overdue_queue", side_effect=queue_then_stop), \
+                 patch("autopilot.operations.build_rights_manifest") as rights:
+                with self.assertRaises(CycleStopped):
+                    pipeline_plan(root)
+                rights.assert_not_called()
+            self.assertFalse((root / "reports").exists())
 
 
 class CLITests(unittest.TestCase):

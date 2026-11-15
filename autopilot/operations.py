@@ -310,12 +310,60 @@ def repair_overdue_queue(root: Path) -> dict[str, Any]:
     return {"rescheduled":moved}
 
 
+def infrastructure_safety_preflight(root: Path) -> dict[str, Any]:
+    """Report bounded local observations, not proof of live service health.
+
+    Reads only bounded local configuration and the STOP signal; does not return
+    configuration content or perform credential validation, cloud or laptop actions,
+    or cleanup. The STOP observation cannot interrupt a running step.
+    """
+    from .safety import stop_requested
+
+    try:
+        config = _quality_json(root, "config/control-plane.json")
+        autonomy = config.get("autonomy") if isinstance(config, dict) else None
+        publish = autonomy.get("external_publish") if isinstance(autonomy, dict) else None
+        publish_disabled = not publish if type(publish) is bool else None
+    except ValueError:
+        publish_disabled = None
+    stopped, _ = stop_requested(root)
+    layers = {
+        "token_vault": {"status": "UNVERIFIED", "live_credential_check_performed": False},
+        "trill_brain": {"status": "UNVERIFIED", "live_memory_verification_performed": False},
+        "zero_platform": {"status": "UNVERIFIED", "local_publish_disabled": publish_disabled},
+        "auto_cleaner": {"status": "UNVERIFIED", "cleanup_performed": False},
+        "recovery": {"status": "UNVERIFIED", "backup_or_restore_tested": False},
+        "laptop": {"status": "UNVERIFIED", "laptop_accessed": False},
+        "anti_ban": {"status": "UNVERIFIED", "local_publish_disabled": publish_disabled},
+        "kill_switch": {"status": "STOP_REQUESTED" if stopped else "UNVERIFIED", "stop_requested": stopped},
+    }
+    return {"status": "STOP_REQUESTED" if stopped else "UNVERIFIED", "layers": layers,
+            "truth": "Local observations only; no score, isolation, restore, ban prevention, live health or interrupt guarantee."}
+
+
 def pipeline_plan(root: Path, external_publish: bool=False) -> dict[str, Any]:
+    from .safety import ensure_not_stopped
+
+    # Check before each new operation as well as on entry. This cannot interrupt
+    # an operation that is already running or eliminate cross-process races.
+    ensure_not_stopped(root)
     queue=repair_overdue_queue(root)
-    rights=build_rights_manifest(root); qc=quality_report(root); drafts=create_drafts(root,10)
-    backup=backup_manifest(root); analytics=analytics_summary(root)
+    ensure_not_stopped(root)
+    rights=build_rights_manifest(root)
+    ensure_not_stopped(root)
+    qc=quality_report(root)
+    ensure_not_stopped(root)
+    drafts=create_drafts(root,10)
+    ensure_not_stopped(root)
+    backup=backup_manifest(root)
+    ensure_not_stopped(root)
+    analytics=analytics_summary(root)
+    ensure_not_stopped(root)
+    safety=infrastructure_safety_preflight(root)
     actions=[
-      {"stage":"memory","status":"done"}, {"stage":"queue_repair","status":"done","detail":queue},
+      {"stage":"memory","status":"waiting-data","detail":{"reason":"This plan does not verify the memory audit or cloud sync."}},
+      {"stage":"queue_repair","status":"done","detail":queue},
+      {"stage":"infrastructure_safety","status":"waiting-data","detail":safety},
       {"stage":"content_replenishment","status":"done","detail":drafts},
       {"stage":"rights","status":"blocked" if not rights["total"] or rights["approved"] < rights["total"] else "waiting-data",
        "detail":{**rights,"truth":"Boolean flags alone do not verify exact-asset rights."}},
@@ -327,6 +375,7 @@ def pipeline_plan(root: Path, external_publish: bool=False) -> dict[str, Any]:
        "detail":{"reason":"This plan cannot independently verify exact final-media evidence or publish."}}
     ]
     plan={"generated_at":now(),"actions":actions,"fail_closed":True}
+    ensure_not_stopped(root)
     atomic_json(root/"reports/pipeline-plan.json",plan); return plan
 
 def run_tests(root: Path) -> dict[str, Any]:

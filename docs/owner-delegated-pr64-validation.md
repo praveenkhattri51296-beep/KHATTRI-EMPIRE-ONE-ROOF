@@ -14,10 +14,16 @@ the exact head with full history and revalidates the comment and clean checkout.
 The guarded queue and final audit steps recheck the live head; scans run after a
 failure only when authorization has also been revalidated. A changed or revoked
 comment, stale head, unsafe checkout, or unavailable GitHub API blocks the run.
-Other PRs are not covered by this delegation and fail closed before checkout.
-Main-branch audits use a separate live-main check, not the PR attestation. These
-checks trust GitHub's runner/context and the owner-controlled PR workflow; they
-do not protect against someone who can rewrite that workflow or its verifier.
+Other PRs are not covered by this full-history/protected-read delegation. PR #66
+and later can use only the separately authorized, non-protected scoped lane
+explained in [scoped-pr-validation.md](scoped-pr-validation.md); absent its
+exact-head owner authorization, they fail before checkout. The previous
+main-branch live-ref check was not a protected/history-read authorization:
+main push, schedule and dispatch full audits are now deliberately blocked
+before checkout until separately authorized. This produces failed main audit runs
+rather than claiming that the full validation passed. The PR #64 checks trust
+GitHub's runner/context and the owner-controlled PR workflow; they do not protect
+against someone who can rewrite that workflow or its verifier.
 
 `scripts/owner_validation_authorization.py` can bootstrap a clean local PR head
 with `--event local-pr --head <exact-sha>` and a read-only GitHub token in

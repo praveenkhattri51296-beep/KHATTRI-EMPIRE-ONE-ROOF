@@ -144,7 +144,7 @@ def verify_live_pr(head: str, token: str, fetch=github_json) -> None:
 
 
 def verify_live_main(head: str, token: str, fetch=github_json) -> None:
-    """Bind existing main-branch audits to the live main ref, not a PR approval."""
+    """Check live main metadata only; this is not protected-read authority."""
     if type(head) is not str or SHA.fullmatch(head) is None:
         raise AuthorizationError("invalid head")
     path = f"/repos/{REPOSITORY}/git/ref/heads/main"
@@ -225,17 +225,15 @@ def runtime_authorized(root: Path, *, require_clean: bool = False) -> bool:
         return False
     if context == "owner-delegated-pr" and os.environ.get("OWNER_VALIDATION_PR") == str(PR_NUMBER):
         pr_scope = True
-    elif context == "trusted-main" and not os.environ.get("OWNER_VALIDATION_PR"):
-        pr_scope = False
     else:
+        # A live main ref is not, by itself, owner permission to read the
+        # protected material and history in the legacy full audit. PR #64's
+        # delegation does not extend to main or later PRs.
         return False
     try:
         if not verify_checkout(root, head, pr_scope=pr_scope, require_clean=require_clean):
             return False
-        if pr_scope:
-            verify_live_pr(head, token)
-        else:
-            verify_live_main(head, token)
+        verify_live_pr(head, token)
         # Detect a stop request or input change while the live lookup was in flight.
         return not stop_requested(root) and verify_checkout(root, head, pr_scope=pr_scope, require_clean=require_clean)
     except (AuthorizationError, OSError, ValueError, TypeError, subprocess.SubprocessError):
@@ -268,10 +266,7 @@ def bootstrap(root: Path, head: str, event: str, token: str) -> dict[str, str]:
         verify_live_pr(head, token)
         context, pr_scope = "owner-delegated-pr", True
     elif event in ("push", "schedule", "workflow_dispatch"):
-        if os.environ.get("GITHUB_REF") != "refs/heads/main":
-            raise AuthorizationError("main audit requires main ref")
-        verify_live_main(head, token)
-        context, pr_scope = "trusted-main", False
+        raise AuthorizationError("main full audit requires separate owner authorization")
     else:
         raise AuthorizationError("unsupported event")
     if os.environ.get("GITHUB_REPOSITORY", REPOSITORY) != REPOSITORY:

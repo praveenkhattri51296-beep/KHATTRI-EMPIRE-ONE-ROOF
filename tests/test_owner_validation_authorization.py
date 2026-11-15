@@ -199,12 +199,16 @@ class CheckoutAuthorizationTests(unittest.TestCase):
             (self.root / "untracked-module.py").write_text('pass\n')
             self.assertFalse(auth.runtime_authorized(self.root))
 
-    def test_main_scope_does_not_claim_pr_attestation(self):
+    def test_live_main_ref_alone_never_grants_protected_full_audit(self):
         marker = {"OWNER_VALIDATION_CONTEXT": "trusted-main", "OWNER_VALIDATION_HEAD": self.head,
-                  "OWNER_VALIDATION_REPOSITORY": auth.REPOSITORY, "OWNER_VALIDATION_PR": "", "GH_TOKEN": "fixture-token"}
+                  "OWNER_VALIDATION_REPOSITORY": auth.REPOSITORY, "OWNER_VALIDATION_PR": "", "GH_TOKEN": "fixture-token",
+                  "GITHUB_REF": "refs/heads/main"}
         with patch.object(auth, "verify_live_main") as live, patch.dict(os.environ, marker, clear=True):
-            self.assertTrue(auth.runtime_authorized(self.root, require_clean=True))
-            live.assert_called_once_with(self.head, "fixture-token")
+            self.assertFalse(auth.runtime_authorized(self.root, require_clean=True))
+            for event in ("push", "schedule", "workflow_dispatch"):
+                with self.subTest(event=event), self.assertRaises(auth.AuthorizationError):
+                    auth.bootstrap(self.root, self.head, event, "fixture-token")
+            live.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -25,6 +25,16 @@ class OwnerDoctorTests(unittest.TestCase):
             ('python3 scripts/owner_validation_authorization.py --head', 'python3 other.py --head'),
             ('--require-hashes --target', '--target'),
             ('run: python scripts/ci_artifact_secret_gate.py > /dev/null 2>&1', 'run: true'),
+            ('--filter=blob:none --depth=1', '--depth=0'),
+            ('core.sparseCheckout true', 'core.sparseCheckout false'),
+            ('unset auth GH_TOKEN', 'unset auth'),
+            ('id: scoped_checkout_authorization', 'id: missing_scoped_authorization'),
+            ("if: ${{ always() && steps.scoped_checkout_authorization.outcome == 'success' && steps.scoped_scanner_install.outcome == 'success' }}", 'if: always()'),
+            ("github.event_name == 'pull_request_target'", "github.event_name == 'pull_request'"),
+            ("SCOPED_RESULT: ${{ needs.scoped_pr.result }}", 'SCOPED_RESULT: success'),
+            ('Full main audit paused before checkout', 'Unchecked main checkout'),
+            ('env -i PATH=', 'env PATH='),
+            ('name: Scan scoped test log offline without publication', 'name: Scan scoped test log offline without publication\n        env:\n          GH_TOKEN: ${{ github.token }}'),
             ('id: scoped_artifact_scan\n', 'id: scoped_artifact_scan\n        continue-on-error: true\n'),
         )
         for before, after in changes:

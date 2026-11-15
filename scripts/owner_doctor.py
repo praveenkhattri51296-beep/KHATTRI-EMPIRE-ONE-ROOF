@@ -48,10 +48,62 @@ def status_attestation_safely_gated(workflow: str) -> bool:
             or not authorization[0][0] < install[0][0] < pre_scan[0][0] < manifest[0][0] < scan[0][0]):
         return False
     actions = re.findall(r'\buses:\s*([^\s]+)', workflow)
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    if len(parts) != 9 or parts[1::2] != ['audit', 'scoped_pr', 'scoped_final', 'target_guard']:
+        return False
+    audit_job, scoped_job, final_job, target_job = parts[2::2]
+    scoped_blocks = re.split(r'(?m)(?=^      - )', scoped_job)
+    def scoped_named(name):
+        return [(i, block) for i, block in enumerate(scoped_blocks)
+                if block.startswith('      - name: ' + name + '\n')]
+    names = ('Verify scoped owner authorization before checkout',
+             'Fetch exact scoped checkout without persisted credentials',
+             'Bind scoped checkout to live authorization', 'Install pinned scoped log scanner',
+             'Run scoped safety regressions', 'Scan scoped test log offline without publication')
+    selected = [scoped_named(name) for name in names]
+    if any(len(items) != 1 for items in selected) or [x[0][0] for x in selected] != sorted(x[0][0] for x in selected):
+        return False
+    beginning = '# BEGIN CLEAN-RUNNER SCOPED RECHECK\n'
+    ending = '          # END CLEAN-RUNNER SCOPED RECHECK'
+    try:
+        final_guard = final_job.split(beginning, 1)[1].split(ending, 1)[0]
+        target_guard = target_job.split(beginning, 1)[1].split(ending, 1)[0]
+    except IndexError:
+        return False
+    scoped_ok = (
+        "github.event_name == 'pull_request'" in scoped_job
+        and "github.event.pull_request.number >= 66" in scoped_job
+        and "github.event_name == 'pull_request_target'" not in scoped_job
+        and not re.search(r'(?m)^\s*-\s*uses:', scoped_job + final_job + target_job)
+        and 'Full main audit paused before checkout' in audit_job
+        and 'id: scoped_guard' in selected[0][0][1]
+        and '# BEGIN EMBEDDED SCOPED VERIFIER' in selected[0][0][1]
+        and '# END EMBEDDED SCOPED VERIFIER' in selected[0][0][1]
+        and all(fragment in selected[1][0][1] for fragment in (
+            'id: scoped_checkout', '--filter=blob:none --depth=1', 'core.sparseCheckout true',
+            'SCOPED_PATTERNS: ${{ steps.scoped_guard.outputs.sparse_paths }}',
+            'unset auth GH_TOKEN', "git config --local --get-regexp '^http\\..*extraheader$'"))
+        and 'id: scoped_checkout_authorization' in selected[2][0][1]
+        and 'python3 scripts/scoped_pr_validation.py' in selected[2][0][1]
+        and 'id: scoped_scanner_install' in selected[3][0][1]
+        and '--require-hashes --target' in selected[3][0][1]
+        and 'id: scoped_tests' in selected[4][0][1]
+        and 'env -i PATH=' in selected[4][0][1]
+        and 'scoped-pr-tests.log' in selected[4][0][1]
+        and 'GH_TOKEN' not in ''.join(scoped_blocks[selected[4][0][0]:])
+        and "if: ${{ always() && steps.scoped_checkout_authorization.outcome == 'success' && steps.scoped_scanner_install.outcome == 'success' }}" in selected[5][0][1]
+        and 'python3 -I -' in selected[5][0][1]
+        and 'needs: [scoped_pr]' in final_job and "needs.scoped_pr.result" in final_job
+        and "github.event_name == 'pull_request_target'" in target_job
+        and "github.event.pull_request.number >= 67" in target_job
+        and final_guard == target_guard and 'module.verify_live(identity, token)' in final_guard
+        and 'python3 -I -' in final_job and 'python3 -I -' in target_job
+    )
     return (
         len(actions) == 2
         and re.fullmatch(r'actions/checkout@[0-9a-f]{40}', actions[0]) is not None
         and re.fullmatch(r'actions/setup-python@[0-9a-f]{40}', actions[1]) is not None
+        and scoped_ok
         and 'upload-artifact' not in workflow.casefold()
         and re.search(r'(?m)^\s*(?:continue-on-error|retention-days):', workflow) is None
         and authorization[0][1] == [

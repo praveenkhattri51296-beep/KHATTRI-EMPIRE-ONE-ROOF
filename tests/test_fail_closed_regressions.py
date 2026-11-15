@@ -140,6 +140,98 @@ class OperationSafetyRegressionTests(unittest.TestCase):
         self.assertFalse(row["checks"]["exact_final_media_evidence_verified"])
         self.assertFalse(row["ready_to_publish"])
 
+    @unittest.skipUnless(SAFE_READER, "safe directory-relative no-follow reads unavailable")
+    def test_quality_rejects_invalid_or_ambiguous_inputs_without_replacing_report(self):
+        config = self.root / "config/control-plane.json"
+        bank = self.root / "toonbaazi/episodes.json"
+        rights = self.root / "state/rights-manifest.json"
+        queue = self.root / "state/publish-queue.json"
+        report = self.root / "reports/quality.json"
+        cases = (
+            (config, b'{"channels": [], "channels": []}'),
+            (config, b'{"channels": [{"primary": true, "bank": "../outside"}]}'),
+            (bank, None),
+            (bank, b'{"jobs": [], "jobs": []}'),
+            (bank, b'{"jobs": [{"slug": "same"}, {"slug": "same"}]}'),
+            (rights, b'{broken'),
+            (rights, b'{"items": {"one": {}, "one": {}}}'),
+            (rights, b'{"items": []}'),
+            (queue, b'{"items": [{"slug": "one"}, {"slug": "one"}]}'),
+            (queue, b'{"items": [{"slug": "one"}, null]}'),
+            (queue, b'{"items": [], "invalid": NaN}'),
+        )
+        for path, raw in cases:
+            with self.subTest(path=path.name, raw=raw):
+                atomic_json(config, {"channels": [{"primary": True, "bank": "toonbaazi/episodes.json"}]})
+                atomic_json(bank, {"jobs": [self.job]})
+                atomic_json(rights, {"items": {}})
+                atomic_json(queue, {"items": []})
+                report.write_bytes(b'previous quality evidence')
+                if raw is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    quality_report(self.root)
+                self.assertEqual(report.read_bytes(), b'previous quality evidence')
+
+    @unittest.skipUnless(SAFE_READER, "safe directory-relative no-follow reads unavailable")
+    def test_quality_blocks_linked_evidence_and_missing_optional_data_is_not_approval(self):
+        rights = self.root / "state/rights-manifest.json"
+        queue = self.root / "state/publish-queue.json"
+        rights.unlink(missing_ok=True)
+        queue.unlink()
+        result = quality_report(self.root)
+        self.assertEqual(result, {"ready": 0, "total": 1})
+        report = self.root / "reports/quality.json"
+        before = report.read_bytes()
+        outside = self.base / "outside.json"
+        outside.write_text('{"items": {}}')
+        rights.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            quality_report(self.root)
+        self.assertEqual(report.read_bytes(), before)
+        rights.unlink()
+        queue.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            quality_report(self.root)
+        self.assertEqual(report.read_bytes(), before)
+        queue.unlink()
+        config = self.root / "config/control-plane.json"
+        config.unlink()
+        config.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            quality_report(self.root)
+        self.assertEqual(report.read_bytes(), before)
+
+    @unittest.skipUnless(SAFE_READER, "safe directory-relative no-follow reads unavailable")
+    def test_quality_rejects_oversized_and_hardlinked_bank(self):
+        bank = self.root / "toonbaazi/episodes.json"
+        report = self.root / "reports/quality.json"
+        report.write_bytes(b'previous quality evidence')
+        bank.write_bytes(b' ' * 2_000_001)
+        with self.assertRaises(ValueError):
+            quality_report(self.root)
+        self.assertEqual(report.read_bytes(), b'previous quality evidence')
+        bank.unlink()
+        outside = self.base / "hardlinked.json"
+        outside.write_text('{"jobs": []}')
+        try:
+            os.link(outside, bank)
+        except OSError:
+            self.skipTest("hardlink creation unavailable")
+        with self.assertRaises(ValueError):
+            quality_report(self.root)
+        self.assertEqual(report.read_bytes(), b'previous quality evidence')
+
+    def test_quality_fails_closed_if_safe_reader_is_unavailable(self):
+        report = self.root / "reports/quality.json"
+        report.write_bytes(b'previous quality evidence')
+        with patch("scripts.ci_artifact_secret_gate.read_regular", side_effect=AttributeError("unavailable")):
+            with self.assertRaises(ValueError):
+                quality_report(self.root)
+        self.assertEqual(report.read_bytes(), b'previous quality evidence')
+
     def test_render_reference_rejects_symlink_and_outside_path(self):
         outside = self.base / "outside.mp4"
         outside.write_bytes(b"external fixture")

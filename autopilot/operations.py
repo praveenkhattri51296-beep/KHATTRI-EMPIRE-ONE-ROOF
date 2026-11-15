@@ -43,13 +43,7 @@ def atomic_json(path: Path, data: Any) -> None:
         # Only remove the uniquely created temporary file, never the target.
         tmp.unlink(missing_ok=True)
 
-def primary_bank(root: Path) -> Path:
-    try:
-        config = _read_unique_json(root / "config/control-plane.json")
-    except FileNotFoundError:
-        config = {}  # Standalone callers may use the canonical default bank.
-    except (OSError, ValueError) as exc:
-        raise ValueError("invalid channel configuration") from exc
+def _validate_primary_bank_config(config: Any) -> None:
     if not isinstance(config, dict):
         raise ValueError("invalid channel configuration")
     channels = config.get("channels", [])
@@ -60,6 +54,16 @@ def primary_bank(root: Path) -> Path:
     # comparison would also accept ../outside/toonbaazi/episodes.json.
     if primary and primary.get("bank") not in (None, "toonbaazi/episodes.json"):
         raise ValueError("primary bank must be the exact Toonbaazi path")
+
+
+def primary_bank(root: Path) -> Path:
+    try:
+        config = _read_unique_json(root / "config/control-plane.json")
+    except FileNotFoundError:
+        config = {}  # Standalone callers may use the canonical default bank.
+    except (OSError, ValueError) as exc:
+        raise ValueError("invalid channel configuration") from exc
+    _validate_primary_bank_config(config)
     directory, candidate = root / "toonbaazi", root / "toonbaazi/episodes.json"
     try:
         parent = directory.lstat()
@@ -74,13 +78,7 @@ def primary_bank(root: Path) -> Path:
         pass  # The strict bank reader below reports a missing file before state writes.
     return candidate
 
-def read_current_bank_jobs(root: Path) -> list[dict[str, Any]]:
-    """Reject missing, malformed or ambiguous source data before rewriting derived state."""
-    path = primary_bank(root)
-    try:
-        bank = _read_unique_json(path)
-    except (OSError, ValueError) as exc:
-        raise ValueError("episode bank is missing, ambiguous or unreadable") from exc
+def _validated_bank_jobs(bank: Any) -> list[dict[str, Any]]:
     jobs = bank.get("jobs") if isinstance(bank, dict) else None
     if not isinstance(jobs, list) or any(not isinstance(job, dict) for job in jobs):
         raise ValueError("invalid episode bank")
@@ -88,6 +86,16 @@ def read_current_bank_jobs(root: Path) -> list[dict[str, Any]]:
     if any(not isinstance(slug, str) or not slug for slug in slugs) or len(set(slugs)) != len(slugs):
         raise ValueError("missing or duplicate episode slug")
     return jobs
+
+
+def read_current_bank_jobs(root: Path) -> list[dict[str, Any]]:
+    """Reject missing, malformed or ambiguous source data before rewriting derived state."""
+    path = primary_bank(root)
+    try:
+        bank = _read_unique_json(path)
+    except (OSError, ValueError) as exc:
+        raise ValueError("episode bank is missing, ambiguous or unreadable") from exc
+    return _validated_bank_jobs(bank)
 
 def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
     """Mirror reviewed long-form proposals; never revive the retired 60-second factory."""
@@ -167,30 +175,53 @@ def _render_reference_present(root: Path, relative: Any) -> bool:
         return False
 
 
+def _quality_json(root: Path, relative: str, *, missing: Any = None) -> Any:
+    """Read a bounded fixed input without following links; reject ambiguous JSON."""
+    try:
+        from scripts.ci_artifact_secret_gate import read_regular
+        raw = read_regular(root, relative)
+        def invalid_constant(_value):
+            raise ValueError("non-finite JSON value")
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object,
+                          parse_constant=invalid_constant)
+    except FileNotFoundError as exc:
+        if missing is not None:
+            return missing
+        raise ValueError("quality input is missing") from exc
+    except (OSError, ValueError, TypeError, AttributeError, ImportError, RecursionError) as exc:
+        raise ValueError("quality input is invalid or unsafe") from exc
+
+
 def quality_report(root: Path) -> dict[str, Any]:
-    bank = read_json(primary_bank(root), {})
-    rights_doc = read_json(root / "state/rights-manifest.json", {"items": {}})
-    rights = rights_doc.get("items", {}) if isinstance(rights_doc, dict) else {}
-    rights = rights if isinstance(rights, dict) else {}
-    queue = read_json(root / "state/publish-queue.json", {"items": []})
-    queue_items = queue.get("items", []) if isinstance(queue, dict) else []
-    queue_items = queue_items if isinstance(queue_items, list) else []
-    qmap = {x.get("slug"): x for x in queue_items if isinstance(x, dict) and isinstance(x.get("slug"), str)}
-    jobs = bank.get("jobs", []) if isinstance(bank, dict) else []
+    # Validate every input before replacing the previous derived report.
+    config = _quality_json(root, "config/control-plane.json", missing={})
+    _validate_primary_bank_config(config)
+    jobs = _validated_bank_jobs(_quality_json(root, "toonbaazi/episodes.json"))
+    rights_doc = _quality_json(root, "state/rights-manifest.json", missing={"items": {}})
+    rights = rights_doc.get("items") if isinstance(rights_doc, dict) else None
+    if (not isinstance(rights, dict) or any(not isinstance(key, str) or not key or not isinstance(value, dict)
+                                            for key, value in rights.items())):
+        raise ValueError("quality rights input is invalid")
+    queue = _quality_json(root, "state/publish-queue.json", missing={"items": []})
+    queue_items = queue.get("items") if isinstance(queue, dict) else None
+    if (not isinstance(queue_items, list) or any(not isinstance(item, dict)
+            or not isinstance(item.get("slug"), str) or not item["slug"] for item in queue_items)):
+        raise ValueError("quality queue input is invalid")
+    queue_slugs = [item["slug"] for item in queue_items]
+    if len(set(queue_slugs)) != len(queue_slugs):
+        raise ValueError("quality queue has duplicate slugs")
+    qmap = {item["slug"]: item for item in queue_items}
     rows = []
-    toonbaazi = primary_bank(root).as_posix().endswith("toonbaazi/episodes.json")
-    for job in jobs if isinstance(jobs, list) else []:
-        if not isinstance(job, dict):
-            continue
-        slug, title = job.get("slug", ""), job.get("title", "")
+    for job in jobs:
+        slug, title = job["slug"], job.get("title", "")
         runtime = job.get("runtime_target_sec", job.get("est_sec"))
-        right = rights.get(slug, {}) if isinstance(slug, str) else {}
-        queued = qmap.get(slug, {}) if isinstance(slug, str) else {}
-        checks = {"slug": isinstance(slug, str) and bool(slug),
+        right = rights.get(slug, {})
+        queued = qmap.get(slug, {})
+        checks = {"slug": True,  # Already validated and unique across the bank.
           "title": isinstance(title, str) and 0 < len(title) <= 100,
-          "long_form": bool(job.get("kind") == "long" and type(runtime) is int and 300 <= runtime <= 600) if toonbaazi else True,
-          "story": bool(job.get("story_beats")) if toonbaazi else bool(job.get("points") or job.get("hook_say")),
-          "owner_approval": job.get("approval") == "approved" if toonbaazi else True,
+          "long_form": bool(job.get("kind") == "long" and type(runtime) is int and 300 <= runtime <= 600),
+          "story": bool(job.get("story_beats")),
+          "owner_approval": job.get("approval") == "approved",
           "rights": isinstance(right, dict) and right.get("approved") is True,
           "render_reference_present": _render_reference_present(root, queued.get("file")),
           "render_qc_claimed": job.get("render_status") == "qc_passed",
@@ -198,7 +229,7 @@ def quality_report(root: Path) -> dict[str, Any]:
           # verifier. Presence and status strings cannot make it release-ready.
           "exact_final_media_evidence_verified": False}
         rows.append({"slug": slug, "checks": checks, "ready_to_publish": all(checks.values())})
-    report = {"generated_at": now(), "scope": "toonbaazi_production_readiness" if toonbaazi else "legacy",
+    report = {"generated_at": now(), "scope": "toonbaazi_production_readiness",
               "jobs": rows, "ready": sum(r["ready_to_publish"] for r in rows), "total": len(rows),
               "truth": "A file reference and status flags do not prove decode, rights, human QC or approval of the exact final media; this generic report cannot establish release readiness."}
     atomic_json(root / "reports/quality.json", report)

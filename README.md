@@ -23,6 +23,10 @@ Legacy doctor mode and `ultimate_status.py` invoke other checks that can read pr
 
 Both derived report pairs are staged and read back before atomic **per-file** replacement; each pair is not a transaction and concurrent races are not eliminated. Safe scoped reads, receipt reads and report regeneration fail closed where required directory-file-descriptor and no-follow operations are unavailable; native Windows has not been verified. Ultimate mission-score schema version 3 replaces the misleading `six_production_receipts` milestone with `production_receipts`: it summarizes the seven exact local-gate rows within their fixed point budget, not independent evidence or production readiness.
 
+## Quality report boundary
+
+The local quality report rejects malformed or duplicate-key configuration, bank, rights and queue JSON, duplicate episode or queue slugs, and linked or oversized fixed input files before replacing its derived report. Missing optional rights or queue data is treated as unapproved, not as proof. On an input error callers must treat the exception as blocked; a previously saved report remains on disk and may be stale. These checks are not a transaction across inputs or a final-media, rights, human-QC or release verifier; the legacy release gate remains blocked.
+
 ## Security model
 
 Credentials are checked by presence only and never returned in reports. The dashboard binds to `127.0.0.1` unless explicitly changed; keep it local. Its status and memory APIs and local safe-cycle endpoint require the ephemeral process token shown in the server terminal. Enter it in the page's inline form; it is held in tab-scoped session storage, not a URL. Owner detail pages use a separate HttpOnly, SameSite=Strict process-session cookie, while the landing page, lock-screen shell and package downloads remain unauthenticated. Clearing a session removes this browser's cookie; it does not revoke copies of the cookie. Restarting the server rotates both process tokens. Plain HTTP is not encrypted, so do not expose the dashboard to an untrusted network; the cookie is marked Secure when the terminating proxy indicates HTTPS.

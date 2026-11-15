@@ -30,7 +30,7 @@ class OperationTests(unittest.TestCase):
 
     def test_rights_default_never_auto_approves(self):
         result = build_rights_manifest(self.root)
-        self.assertEqual(result, {"total": 1, "approved": 0})
+        self.assertEqual(result, {"total": 1, "approved": 0, "unmatched_preserved": 0})
         manifest = json.loads((self.root / "state/rights-manifest.json").read_text())
         self.assertFalse(manifest["items"]["one"]["approved"])
 
@@ -65,11 +65,19 @@ class OperationTests(unittest.TestCase):
         item = json.loads((self.root / "state/publish-queue.json").read_text())["items"][0]
         self.assertGreater(datetime.fromisoformat(item["slot"]).timestamp(), datetime.now().timestamp())
 
-    def test_backup_manifest_has_hashes(self):
+    @unittest.skipUnless(os.open in os.supports_dir_fd and hasattr(os, "O_DIRECTORY") and hasattr(os, "O_NOFOLLOW"),
+                         "safe directory-relative no-follow reads unavailable")
+    def test_backup_manifest_has_hashes_for_reviewed_sources_only(self):
         (self.root / "policy/rule.json").write_text("{}")
-        result = backup_manifest(self.root)
-        self.assertGreaterEqual(result["files"], 3)
+        reviewed = frozenset({"config/control-plane.json", "policy/rule.json", "toonbaazi/episodes.json", "state/publish-queue.json"})
+        with patch("scripts.ci_artifact_secret_gate.reviewed_backup_evidence", return_value=reviewed):
+            result = backup_manifest(self.root)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["files"], len(reviewed))
+        self.assertFalse(result["backup_created"])
+        self.assertFalse(result["restore_verified"])
         files = json.loads((self.root / "reports/backup-manifest.json").read_text())["files"]
+        self.assertEqual({row["path"] for row in files}, reviewed)
         self.assertTrue(all(len(x["sha256"]) == 64 for x in files))
 
 

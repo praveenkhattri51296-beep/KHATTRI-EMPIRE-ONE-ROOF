@@ -10,6 +10,7 @@ from typing import Any, Callable
 from .toonbaazi import audit as toonbaazi_audit
 from .creative_engine import generate_battle, validate_battle
 from .backtest import backtest
+from .operations import read_current_bank_jobs
 
 @dataclass
 class AgentResult:
@@ -41,20 +42,24 @@ def integrity_agent(root: Path, _: dict[str, Any]) -> AgentResult:
 def content_agent(root: Path, config: dict[str, Any]) -> AgentResult:
     channels = []
     for channel in config["channels"]:
-        bank = _json(root / channel["bank"], {})
-        jobs = bank.get("jobs", [])
+        if not isinstance(channel, dict) or channel.get("bank") != "toonbaazi/episodes.json":
+            return AgentResult("content", "error", {"rule": "Only the exact current Toonbaazi bank is in scope."})
+        try:
+            jobs = read_current_bank_jobs(root)
+        except (OSError, ValueError):
+            return AgentResult("content", "error", {"rule": "The current Toonbaazi bank is unsafe, missing or invalid."})
         valid = [j for j in jobs if j.get("kind") == "long" and
-                 isinstance(j.get("runtime_target_sec"), int) and 300 <= j["runtime_target_sec"] <= 600]
-        production_ready = [j for j in valid if j.get("approval") == "approved" and
-                            j.get("rights_status") == "approved" and j.get("render_status") == "qc_passed"]
+                 type(j.get("runtime_target_sec")) is int and 300 <= j["runtime_target_sec"] <= 600]
+        claimed_ready = [j for j in valid if j.get("approval") == "approved" and
+                         j.get("rights_status") == "approved" and j.get("render_status") == "qc_passed"]
         channels.append({"id": channel["id"], "paused": bool(channel.get("paused")),
-                         "valid_long_form": len(valid), "production_ready": len(production_ready),
+                         "valid_long_form": len(valid), "claimed_ready": len(claimed_ready), "production_ready": 0,
                          "proposals": sum(j.get("canon") == "proposal" for j in jobs),
                          "invalid_or_non_primary": len(jobs) - len(valid)})
     primary = [c for c in channels if not c["paused"]]
     warning = any(c["production_ready"] == 0 for c in primary)
     return AgentResult("content", "warning" if warning else "ok", {
-        "channels": channels, "rule": "Only approved 300-600s Toonbaazi episodes with rights and render QC count as ready."})
+        "channels": channels, "rule": "Status claims are not independent final-media, rights, QC or owner-approval evidence."})
 
 
 def toonbaazi_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -132,10 +137,13 @@ def integrations_agent(root: Path, _: dict[str, Any]) -> AgentResult:
 
 def rights_agent(root: Path, _: dict[str, Any]) -> AgentResult:
     manifest = _json(root / "state/rights-manifest.json", {"items": {}})
-    items = manifest.get("items", {})
-    approved = sum(bool(x.get("approved")) for x in items.values())
-    return AgentResult("rights", "ok" if items and approved == len(items) else "blocked",
-                       {"approved": approved, "total": len(items), "rule": "unverified media never becomes publish-ready"})
+    items = manifest.get("items", {}) if isinstance(manifest, dict) else {}
+    items = items if isinstance(items, dict) else {}
+    approved = sum(isinstance(row, dict) and row.get("approved") is True for row in items.values())
+    status = "waiting-data" if items and approved == len(items) else "blocked"
+    return AgentResult("rights", status,
+                       {"approved": approved, "total": len(items),
+                        "rule": "Boolean flags alone do not verify exact-asset rights; unverified media is not publish-ready."})
 
 
 def monetization_agent(root: Path, _: dict[str, Any]) -> AgentResult:
@@ -153,7 +161,7 @@ def policy_agent(root: Path, config: dict[str, Any]) -> AgentResult:
                 "no_credential_bypass"}
     missing = sorted(required - set(policy.get("rules", {})))
     autonomy = config["autonomy"]
-    unsafe = autonomy.get("destructive_actions") or autonomy.get("external_publish") not in (True, False)
+    unsafe = autonomy.get("destructive_actions") is not False or autonomy.get("external_publish") is not False
     return AgentResult("policy", "error" if missing or unsafe else "ok",
                        {"missing_rules": missing, "external_publish": autonomy["external_publish"],
                         "destructive_actions": autonomy["destructive_actions"]})

@@ -42,6 +42,7 @@ class OperatorCommandGate:
 
     def __init__(self) -> None:
         self._claimed: dict[str, datetime] = {}
+        self._last_clock: datetime | None = None
         self._lock = Lock()
 
     @property
@@ -52,6 +53,8 @@ class OperatorCommandGate:
         if not isinstance(envelope, dict):
             raise CommandRejected("JSON object required")
         allowed_fields = {"id", "action", "issued_at", "expires_at", "expected", "payload"}
+        if not all(isinstance(key, str) for key in envelope):
+            raise CommandRejected("command fields must be strings")
         unknown = sorted(set(envelope) - allowed_fields)
         if unknown:
             raise CommandRejected("unknown fields: " + ", ".join(unknown))
@@ -60,33 +63,42 @@ class OperatorCommandGate:
         if not isinstance(command_id, str) or _COMMAND_ID.fullmatch(command_id) is None:
             raise CommandRejected("invalid command id")
         action = envelope.get("action")
-        if action not in _ALLOWED_ACTIONS:
+        if not isinstance(action, str) or action not in _ALLOWED_ACTIONS:
             raise CommandRejected("action is not allowlisted")
 
         issued = _timestamp(envelope.get("issued_at"), "issued_at")
         expires = _timestamp(envelope.get("expires_at"), "expires_at")
-        current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         if expires <= issued or expires - issued > _MAX_LIFETIME:
             raise CommandRejected("invalid command lifetime")
-        if issued > current + _MAX_FUTURE_SKEW:
-            raise CommandRejected("command issued too far in the future")
-        if current > expires:
-            raise CommandRejected("command expired")
 
         expected = envelope.get("expected")
-        if expected != {"external_publish": False}:
+        if (not isinstance(expected, dict) or set(expected) != {"external_publish"}
+                or expected["external_publish"] is not False):
             raise CommandRejected("expected state must keep external publishing disabled")
-        if envelope.get("payload") != {}:
+        payload = envelope.get("payload")
+        if not isinstance(payload, dict) or payload:
             raise CommandRejected("safe_cycle accepts no payload")
 
         with self._lock:
+            # Sample while holding the lock so normal concurrent request ordering
+            # cannot look like a rollback. Never revive expired/pruned IDs if the
+            # process wall clock later jumps backwards.
+            current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+            if self._last_clock is not None and current < self._last_clock:
+                raise CommandRejected("clock moved backwards; wait for it to recover")
+            self._last_clock = current
+            if issued > current + _MAX_FUTURE_SKEW:
+                raise CommandRejected("command issued too far in the future")
+            if current > expires:
+                raise CommandRejected("command expired")
+            # Keep every claim until its envelope can no longer be accepted. Evicting
+            # a still-live claim at a size limit makes replay possible under load.
+            self._claimed = {key: expiry for key, expiry in self._claimed.items() if expiry >= current}
             if command_id in self._claimed:
                 raise CommandRejected("command replay detected")
-            self._claimed[command_id] = current
-            if len(self._claimed) > _MAX_LEDGER:
-                oldest = sorted(self._claimed, key=self._claimed.get)[: len(self._claimed) - _MAX_LEDGER]
-                for item in oldest:
-                    self._claimed.pop(item, None)
+            if len(self._claimed) >= _MAX_LEDGER:
+                raise CommandRejected("command ledger full; wait for live claims to expire")
+            self._claimed[command_id] = expires
 
         return {
             "id": command_id,

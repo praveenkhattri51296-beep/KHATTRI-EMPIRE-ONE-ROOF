@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -8,13 +9,35 @@ from .agents import AGENTS, AgentResult
 from .config import load_config
 from .memory import Memory
 from .operations import pipeline_plan
-from .safety import stop_requested
+from .safety import CycleBlocked, ensure_not_stopped, stop_requested
 
 class Controller:
     def __init__(self, root: Path):
         self.root = root.resolve()
         self.config = load_config(self.root)
         self.memory = Memory(self.root / "state" / "control-plane.db")
+        self._cycle_lock = threading.Lock()
+
+    def assert_safe_cycle(self) -> dict[str, Any]:
+        """Check the live STOP signal and both loaded and current on-disk safety state.
+
+        This is a start-of-cycle check, not a transactional lock against changes
+        made by another process or an interrupt for a cycle already in progress.
+        """
+        ensure_not_stopped(self.root)
+        try:
+            current = load_config(self.root, require_explicit_safety=True)
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            raise CycleBlocked("current control-plane configuration is missing, invalid or unsafe") from exc
+        for config in (self.config, current):
+            autonomy = config.get("autonomy") if isinstance(config, dict) else None
+            if (not isinstance(autonomy, dict)
+                    or autonomy.get("safe_actions") is not True
+                    or autonomy.get("external_publish") is not False
+                    or autonomy.get("destructive_actions") is not False):
+                raise CycleBlocked("safe-cycle runtime or current configuration has drifted")
+        ensure_not_stopped(self.root)
+        return current
 
     def seed_memory(self) -> None:
         defaults = {
@@ -34,8 +57,19 @@ class Controller:
                 self.memory.remember(key, value, source="bootstrap", lock=True)
 
     def run_once(self) -> dict[str, Any]:
+        # Serialize cycles for this controller, then check again immediately
+        # before any cycle action (including memory seeding or queue repair).
+        if not self._cycle_lock.acquire(blocking=False):
+            raise CycleBlocked("another local cycle is already running")
+        try:
+            self.config = self.assert_safe_cycle()
+            return self._run_once()
+        finally:
+            self._cycle_lock.release()
+
+    def _run_once(self) -> dict[str, Any]:
         self.seed_memory()
-        operations = pipeline_plan(self.root, bool(self.config["autonomy"]["external_publish"]))
+        operations = pipeline_plan(self.root, False)
         run_id = self.memory.start_run()
         results: list[AgentResult] = []
         with ThreadPoolExecutor(max_workers=len(AGENTS), thread_name_prefix="agent") as pool:
@@ -58,11 +92,16 @@ class Controller:
         reports.mkdir(exist_ok=True)
         (reports / "latest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         blocked = [a for a in report["pipeline"] if a["status"] in ("blocked", "disabled", "waiting-data")]
+        creative = next((result for result in results if result.name == "creative_room"), None)
+        explored = creative.detail.get("explored") if creative and creative.status == "ok" else None
+        creative_line = (f"- Creative room reported {explored} structural options in this run; this is not artistic or audience proof."
+                         if type(explored) is int and explored >= 0
+                         else "- Creative-room option count is unavailable for this run.")
         lines = ["# OWNER REPORT", "", f"Run: {run_id} | Status: {status}", "",
                  "## TESTED", f"- {len(results)} agents completed; audit chain valid: {self.memory.verify_audit()}",
                  "", "## FIXED", "- Overdue queue slots safely moved forward when found.",
-                 "- Rights, QC, backup and analytics manifests refreshed atomically.",
-                 "", "## NEW", "- Toonbaazi creative room explored 200 structural options without auto-selecting or inventing views.",
+                 "- Rights, QC and analytics were checked; the digest manifest is not a backup or restore proof.",
+                 "", "## NEW", creative_line,
                  "- Owner vision, Khattri privacy, ensemble balance, originality, voice, visual and backtest rules remain locked in versioned canon.",
                  "", "## BLOCKED"]
         lines += [f"- {x['stage']}: {x['status']}" for x in blocked] or ["- Nothing"]
@@ -75,5 +114,8 @@ class Controller:
         while True:
             stopped,_=stop_requested(self.root)
             if stopped:return
-            self.run_once()
+            try:
+                self.run_once()
+            except CycleBlocked:
+                return
             time.sleep(interval)

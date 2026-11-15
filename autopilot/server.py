@@ -1,11 +1,13 @@
 from __future__ import annotations
 import json
 import secrets
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 from .command_gate import CommandRejected, OperatorCommandGate
 from .controller import Controller
+from .safety import CycleBlocked, CycleStopped
 from .toonbaazi import audit as toonbaazi_audit
 
 class Dashboard:
@@ -13,6 +15,7 @@ class Dashboard:
         self.root = root
         self.controller = Controller(root)
         self.token = secrets.token_urlsafe(24)
+        self._page_session = secrets.token_urlsafe(32)
         self.command_gate = OperatorCommandGate()
 
     def local_security_status(self) -> dict:
@@ -195,14 +198,40 @@ class Dashboard:
     def serve(self, host: str, port: int) -> None:
         app = self
         class Handler(BaseHTTPRequestHandler):
-            def send_json(self, obj, status=200):
+            def send_json(self, obj, status=200, extra_headers=()):
                 body = json.dumps(obj, ensure_ascii=False, default=str).encode()
                 self.send_response(status); self.send_header("Content-Type", "application/json")
                 self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+                for name, value in extra_headers: self.send_header(name, value)
                 self.end_headers(); self.wfile.write(body)
+            def authenticated(self):
+                supplied = self.headers.get("X-Control-Token")
+                return isinstance(supplied, str) and secrets.compare_digest(supplied.encode("utf-8"), app.token.encode("utf-8"))
+            def page_authenticated(self):
+                if self.authenticated(): return True
+                raw = self.headers.get("Cookie", "")
+                if not isinstance(raw, str) or len(raw) > 4096: return False
+                try:
+                    cookies = SimpleCookie(); cookies.load(raw)
+                    entry = cookies.get("dashboard_session")
+                    return bool(entry and secrets.compare_digest(entry.value.encode("utf-8"), app._page_session.encode("utf-8")))
+                except (CookieError, UnicodeError):
+                    return False
+            def session_cookie(self, clear=False):
+                value = "" if clear else app._page_session
+                cookie = f"dashboard_session={value}; Path=/; HttpOnly; SameSite=Strict"
+                if clear: cookie += "; Max-Age=0"
+                # The local server itself is HTTP. A TLS-terminating preview proxy
+                # can signal HTTPS; do not claim that plain HTTP is encrypted.
+                if self.headers.get("X-Forwarded-Proto", "").lower() == "https": cookie += "; Secure"
+                return cookie
             def do_GET(self):
                 path = urlparse(self.path).path
+                # Status contains owner operating memory and audit results; memory
+                # exposes facts directly. Both require the process-local token.
+                if path in ("/api/status", "/api/memory") and not self.authenticated():
+                    return self.send_json({"error": "forbidden"}, 403)
                 if path == "/api/status":
                     data = app.controller.memory.snapshot()
                     for key, filename in (("latest", "latest.json"), ("quality", "quality.json"),
@@ -234,6 +263,11 @@ class Dashboard:
                         data["ep01_stage_score"] = None
                     return self.send_json(data)
                 if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
+                if path == "/dashboard-access.js":
+                    body = (app.root / "dashboard/access.js").read_bytes()
+                    self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers(); self.wfile.write(body); return
                 safe_downloads = {
                     "/downloads/ch1-verifier-v10.zip": app.root / "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
                     "/downloads/owner-safe-archive-v1.zip": app.root / "owner-safe-archive/Owner-Safe-Archive-v1.zip",
@@ -245,7 +279,12 @@ class Dashboard:
                     self.send_header("Content-Disposition", f'attachment; filename="{package.name}"')
                     self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store")
                     self.send_header("X-Content-Type-Options", "nosniff"); self.end_headers(); self.wfile.write(body); return
-                if path in ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/retention-review.html", "/lock-screen.html"):
+                owner_pages = ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/retention-review.html",
+                               "/ch2-pre-voice.html", "/voice-lab.html", "/team-work.html", "/score-proof.html",
+                               "/master-workboard.html", "/ultimate-workboard.html", "/rough-timing-player.html")
+                if path in owner_pages or path == "/lock-screen.html":
+                    if path in owner_pages and not self.page_authenticated():
+                        return self.send_json({"error": "dashboard session required"}, 403)
                     body = (app.root / "dashboard" / path.removeprefix("/")).read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
@@ -259,9 +298,16 @@ class Dashboard:
                     self.end_headers(); self.wfile.write(body); return
                 self.send_error(404)
             def do_POST(self):
-                if self.headers.get("X-Control-Token") != app.token:
+                path = urlparse(self.path).path
+                if path == "/api/session/clear":
+                    # This only clears the requesting browser's cookie; it is not
+                    # server-side revocation of a copied session token.
+                    return self.send_json({"session": "cleared"}, extra_headers=(("Set-Cookie", self.session_cookie(clear=True)),))
+                if not self.authenticated():
                     return self.send_json({"error": "forbidden"}, 403)
-                if urlparse(self.path).path == "/api/run":
+                if path == "/api/session":
+                    return self.send_json({"session": "active"}, extra_headers=(("Set-Cookie", self.session_cookie()),))
+                if path == "/api/run":
                     try:
                         length = int(self.headers.get("Content-Length", "0"))
                     except ValueError:
@@ -270,13 +316,20 @@ class Dashboard:
                         return self.send_json({"error": "command envelope required"}, 400)
                     try:
                         envelope = json.loads(self.rfile.read(length).decode("utf-8"))
+                        # Reject STOP and runtime state drift before claiming the
+                        # envelope; run_once repeats the check before its first action.
+                        app.controller.assert_safe_cycle()
                         command = app.command_gate.claim(envelope)
+                        report = app.controller.run_once()
                     except (UnicodeDecodeError, json.JSONDecodeError):
                         return self.send_json({"error": "invalid JSON"}, 400)
                     except CommandRejected as exc:
-                        status = 409 if "replay" in str(exc) else 400
+                        status = 409 if "replay" in str(exc) or "ledger full" in str(exc) else 400
                         return self.send_json({"error": str(exc)}, status)
-                    report = app.controller.run_once()
+                    except CycleStopped as exc:
+                        return self.send_json({"error": str(exc), "actions_started": False}, 423)
+                    except CycleBlocked as exc:
+                        return self.send_json({"error": str(exc), "actions_started": False}, 409)
                     return self.send_json({"command": command, "report": report})
                 self.send_error(404)
             def log_message(self, fmt, *args): print("dashboard:", fmt % args)

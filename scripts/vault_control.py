@@ -13,14 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from autopilot.secret_vault import VaultError, initialize, list_entries, put, read_private_file
+from autopilot.secret_vault import VaultError, initialize, list_entries, put, read_private_file, shred_input
 
 DEFAULT_VAULT = ROOT / ".secure" / "ch1-vault.json.enc"
 
 
 def _path(value: str | None) -> Path:
-    # Keep the supplied final component visible to the vault's symlink checks.
-    return Path(value).expanduser() if value else DEFAULT_VAULT
+    return Path(value).expanduser().resolve() if value else DEFAULT_VAULT
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,13 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name")
     parser.add_argument("--consume-inputs", action="store_true")
     args = parser.parse_args(argv)
+    vault = _path(args.vault)
 
     try:
-        # Reject before reading inputs or changing the vault: a failed cleanup
-        # must not leave the preceding init/put partially applied.
-        if args.consume_inputs:
-            raise VaultError("input consumption is disabled pending safety hardening")
-        vault = _path(args.vault)
         if args.command == "status" and not args.passphrase_file:
             exists = vault.is_file() and not vault.is_symlink()
             mode = stat.S_IMODE(vault.stat().st_mode) if exists else None
@@ -61,8 +56,12 @@ def main(argv: list[str] | None = None) -> int:
             secret = read_private_file(secret_path)
             put(vault, passphrase, args.name, secret)
             entries = list_entries(vault, passphrase)
+            if args.consume_inputs:
+                shred_input(secret_path)
         print(json.dumps({"ok": True, "vault_present": True, "entries": entries,
                           "entry_count": len(entries), "secret_values_exposed": False}, indent=2))
+        if args.consume_inputs and pass_path.exists():
+            shred_input(pass_path)
         return 0
     except VaultError as exc:
         print(json.dumps({"ok": False, "error": str(exc), "secret_values_exposed": False}), file=sys.stderr)

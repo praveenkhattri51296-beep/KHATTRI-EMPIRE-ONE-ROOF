@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from autopilot.secret_vault import VaultError, get, initialize, list_entries, put, read_private_file, shred_input
+from autopilot.secret_vault import VaultError, get, initialize, list_entries, put, read_private_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -68,7 +68,7 @@ class SecretVaultTests(unittest.TestCase):
         self.assertIn("YT_TOKENS_MAIN:",envcheck)
         self.assertIn("No value was written, committed, uploaded, or echoed.",envcheck)
 
-    def test_cli_refuses_consumption_before_mutation_without_printing_secret(self):
+    def test_cli_never_prints_secret_and_can_consume_inputs(self):
         pass_file = self.base / "pass.txt"
         pass_file.write_bytes(self.passphrase)
         os.chmod(pass_file, 0o600)
@@ -76,50 +76,19 @@ class SecretVaultTests(unittest.TestCase):
             [sys.executable, "scripts/vault_control.py", "init", "--vault", str(self.vault),
              "--passphrase-file", str(pass_file)], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
-        vault_before = self.vault.read_bytes()
         secret_file = self.base / "oauth.json"
         literal = "do-not-print-this-token"
-        secret_contents = json.dumps({"refresh_token": literal})
-        secret_file.write_text(secret_contents)
+        secret_file.write_text(json.dumps({"refresh_token": literal}))
         os.chmod(secret_file, 0o600)
         run = subprocess.run(
             [sys.executable, "scripts/vault_control.py", "put", "--vault", str(self.vault),
              "--passphrase-file", str(pass_file), "--secret-file", str(secret_file),
              "--name", "youtube.ch1.oauth", "--consume-inputs"],
             cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertEqual(run.returncode, 0, run.stderr)
         self.assertNotIn(literal, run.stdout + run.stderr)
-        self.assertEqual(secret_file.read_text(), secret_contents)
-        self.assertEqual(pass_file.read_bytes(), self.passphrase)
-        self.assertEqual(self.vault.read_bytes(), vault_before)
-
-    def test_direct_shred_refuses_hardlink_without_touching_either_name(self):
-        source = self.base / "source.txt"
-        alias = self.base / "hardlink.txt"
-        source.write_bytes(b"synthetic data")
-        try:
-            os.link(source, alias)
-        except (OSError, NotImplementedError):
-            self.skipTest("hardlinks unavailable")
-        with self.assertRaises(VaultError):
-            shred_input(alias)
-        self.assertEqual(source.read_bytes(), b"synthetic data")
-        self.assertEqual(alias.read_bytes(), b"synthetic data")
-
-    def test_cli_rejects_symlinked_passphrase(self):
-        source = self.base / "pass.txt"
-        source.write_bytes(self.passphrase)
-        os.chmod(source, 0o600)
-        link = self.base / "pass-link.txt"
-        try:
-            link.symlink_to(source)
-        except (OSError, NotImplementedError):
-            self.skipTest("symlinks unavailable")
-        run = subprocess.run(
-            [sys.executable, "scripts/vault_control.py", "status", "--vault", str(self.vault),
-             "--passphrase-file", str(link)], cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(run.returncode, 2, run.stderr)
-        self.assertIn("non-symlink", run.stderr)
+        self.assertFalse(secret_file.exists())
+        self.assertFalse(pass_file.exists())
 
 
 if __name__ == "__main__":

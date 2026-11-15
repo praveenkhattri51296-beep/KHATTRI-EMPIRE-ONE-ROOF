@@ -210,15 +210,9 @@ def _load(path: Path, passphrase: bytes) -> dict[str, Any]:
 
 
 def shred_input(path: Path) -> None:
-    """Best-effort overwrite and unlink; storage snapshots may retain old bytes."""
-    if path.is_symlink() or not path.is_file():
-        raise VaultError("refusing to shred a non-regular input")
-    size = path.stat().st_size
-    with path.open("r+b", buffering=0) as handle:
-        for _ in range(3):
-            handle.seek(0)
-            handle.write(os.urandom(size))
-            handle.flush()
-            os.fsync(handle.fileno())
-        handle.truncate(0)
-    path.unlink()
+    """Fail closed until input consumption is safe against aliases and races.
+
+    The old overwrite could corrupt other paths to the same inode.  Do not
+    read, overwrite or remove the supplied path, even for direct callers.
+    """
+    raise VaultError("input consumption is disabled pending safety hardening")

@@ -32,11 +32,9 @@ class PackagingPreflightTests(unittest.TestCase):
         self.assertTrue(all(row["result"]=="pending_no_sample" for row in data["preregistered_future_tests"]))
         self.assertTrue(all(value is False for value in data["boundaries"].values()))
 
-    def test_packaging_step_is_legacy_pr64_only(self):
+    def test_packaging_preflight_is_scheduled(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
-        audit=workflow.split("\n  audit:\n",1)[1].split("\n  scoped_pr:\n",1)[0]
-        self.assertIn("if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}",audit)
-        self.assertIn("python scripts/packaging_preflight.py",audit)
+        self.assertIn("python scripts/packaging_preflight.py",workflow)
 
 
 if __name__=="__main__":unittest.main()

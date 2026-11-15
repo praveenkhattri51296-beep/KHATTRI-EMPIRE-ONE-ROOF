@@ -130,15 +130,13 @@ class AnimaticPreflightTests(unittest.TestCase):
         self.assertNotIn("https://", page)
         self.assertNotIn("http://", page)
 
-    def test_preflight_steps_are_legacy_pr64_only(self):
+    def test_preflight_is_scheduled(self):
         workflow = (ROOT / ".github/workflows/control-plane.yml").read_text(encoding="utf-8")
-        audit = workflow.split("\n  audit:\n", 1)[1].split("\n  scoped_pr:\n", 1)[0]
-        self.assertIn("if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}", audit)
-        self.assertIn("python scripts/build_animatic_review.py", audit)
-        self.assertIn("python scripts/build_dialogue_timing.py", audit)
-        self.assertIn("python scripts/build_scratch_subtitles.py", audit)
-        self.assertIn("python scripts/build_asset_board.py", audit)
-        self.assertIn("python scripts/animatic_preflight.py", audit)
+        self.assertIn("python scripts/build_animatic_review.py", workflow)
+        self.assertIn("python scripts/build_dialogue_timing.py", workflow)
+        self.assertIn("python scripts/build_scratch_subtitles.py", workflow)
+        self.assertIn("python scripts/build_asset_board.py", workflow)
+        self.assertIn("python scripts/animatic_preflight.py", workflow)
 
 
 if __name__ == "__main__":

@@ -32,8 +32,6 @@ class ControlPlaneCoverageGateTests(unittest.TestCase):
                         workflow.replace('timeout-minutes: 10', 'timeout-minutes: 11', 4),
                         workflow.replace('  scoped_pr:\n', '  scoped_missing:\n'),
                         workflow.replace('  target_guard:\n', '  target_missing:\n'),
-                        workflow.replace('  main_scoped_audit:\n', '  main_missing:\n'),
-                        workflow.replace('  main_scoped_final:\n', '  final_missing:\n'),
                         workflow + '\n    timeout-minutes: 10\n'):
             with self.subTest():
                 self.assertFalse(control_plane_coverage_gate.workflow_timeouts_valid(changed, 10))

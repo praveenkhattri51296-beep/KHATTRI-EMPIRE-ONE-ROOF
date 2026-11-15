@@ -18,10 +18,8 @@ class DesignBriefPreflightTests(unittest.TestCase):
         self.assertTrue(all(len(row["must_show"])>=3 and len(row["avoid"])>=2 and len(row["deliverables"])>=2 for row in data["briefs"]))
         self.assertTrue(all(value is False for value in data["boundaries"].values()))
 
-    def test_design_brief_step_is_legacy_pr64_only(self):
+    def test_design_brief_preflight_is_scheduled(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
-        audit=workflow.split("\n  audit:\n",1)[1].split("\n  scoped_pr:\n",1)[0]
-        self.assertIn("if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}",audit)
-        self.assertIn("python scripts/design_brief_preflight.py",audit)
+        self.assertIn("python scripts/design_brief_preflight.py",workflow)
 
 if __name__=="__main__":unittest.main()

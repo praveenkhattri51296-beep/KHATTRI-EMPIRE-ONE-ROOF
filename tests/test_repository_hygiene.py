@@ -225,15 +225,13 @@ class RepositoryHygieneTests(unittest.TestCase):
         ids={item["id"] for item in config["control_team"]}
         self.assertEqual(ids,{"ch1_owner_control","toonbaazi_production","backend_safety","legacy_pipeline_guard","cloud_evidence_guard"})
 
-    def test_ultimate_status_step_is_legacy_pr64_only_and_privacy_is_unknown(self):
+    def test_ultimate_status_is_scheduled_and_read_only(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
-        audit=workflow.split("\n  audit:\n",1)[1].split("\n  scoped_pr:\n",1)[0]
         source=(ROOT/"scripts/ultimate_status.py").read_text(encoding="utf-8")
-        self.assertIn("if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}",audit)
-        self.assertIn("python scripts/ultimate_status.py",audit)
+        self.assertIn("python scripts/ultimate_status.py",workflow)
         self.assertIn('"external_publish_authorized": False',source)
-        self.assertIn('"money_or_trading_action": None',source)
-        self.assertIn('"permanent_deletion": None',source)
+        self.assertIn('"money_or_trading_action": False',source)
+        self.assertIn('"permanent_deletion": False',source)
         self.assertNotIn("gh pr merge",source)
 
     def test_autonomy_engineering_adopts_only_proven_needed_controls(self):

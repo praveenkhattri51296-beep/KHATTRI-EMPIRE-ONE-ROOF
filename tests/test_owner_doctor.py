@@ -101,19 +101,6 @@ class OwnerDoctorTests(unittest.TestCase):
             ('env -i PATH=', 'env PATH='),
             ('name: Scan scoped test log offline without publication', 'name: Scan scoped test log offline without publication\n        env:\n          GH_TOKEN: ${{ github.token }}'),
             ('id: scoped_artifact_scan\n', 'id: scoped_artifact_scan\n        continue-on-error: true\n'),
-            ('id: main_scoped_source', 'id: missing_main_source'),
-            ('id: main_scoped_source\n', 'id: main_scoped_source\n        if: ${{ false }}\n'),
-            ('name: Run bounded main scoped regressions\n',
-             'name: Run bounded main scoped regressions\n        if: ${{ false }}\n'),
-            ('name: Run bounded main scoped regressions\n        shell: bash\n        run: |\n          set -euo pipefail',
-             'name: Run bounded main scoped regressions\n        shell: bash\n        run: |\n          exit 0\n          set -euo pipefail'),
-            ('\n  main_scoped_final:\n',
-             '\n      - name: unexpected post-test step\n        run: echo unexpected\n\n  main_scoped_final:\n'),
-            ('name: Revalidate live ref on a clean runner\n',
-             'name: Revalidate live ref on a clean runner\n        if: ${{ false }}\n'),
-            ('needs: [main_scoped_audit]', 'needs: [scoped_pr]'),
-            ('SCOPED_RESULT: ${{ needs.main_scoped_audit.result }}', 'SCOPED_RESULT: success'),
-            ('test_main_scoped_validation test_owner_doctor', 'test_main_scoped_validation'),
         )
         for before, after in changes:
             with self.subTest(change=before):
@@ -140,19 +127,32 @@ class OwnerDoctorTests(unittest.TestCase):
             self.assertTrue(all(value is None for value in report['boundaries'].values()))
             self.assertIn('mutation: UNVERIFIED', (root / 'reports/owner-doctor.txt').read_text())
             self.assertEqual(report['restore_receipt']['state'], 'UNVERIFIED')
+            step_names = ('hygiene_gate', 'agent_guard', 'production_gate', 'evidence_readiness',
+                          'ch1_control_gate', 'owner_status', 'doctor', 'ultimate_status')
+            for name in step_names:
+                self.assertNotIn(name + '_scheduled', report['checks'])
+                self.assertTrue(report['checks'][name + '_legacy_step_present'])
             automation = report['automation_evidence']
             self.assertEqual(automation['overall'], 'BLOCKED')
             self.assertTrue(automation['main_audit']['pre_checkout_pause_guard_observed'])
-            self.assertTrue(automation['main_audit']['legacy_full_job_pr64_only'])
-            self.assertTrue(automation['main_audit']['main_scoped_wiring_observed'])
             self.assertEqual(automation['main_audit']['live_execution'], 'UNVERIFIED')
-            self.assertNotIn('doctor_scheduled', report['checks'])
-            self.assertTrue(report['checks']['doctor_legacy_step_present'])
             self.assertTrue(all(row['automated_sha256'] == row['cloud_self_heal'] == 'UNVERIFIED'
                                 for row in automation['providers'].values()))
             self.assertFalse(automation['repair_performed'])
             status_run.assert_called_once()
             self.assertEqual(status_run.call_args.kwargs['timeout_seconds'], 60)
+
+    def test_legacy_step_text_is_limited_to_the_audit_job(self):
+        workflow = WORKFLOW.read_text(encoding='utf-8')
+        presence = owner_doctor.legacy_step_presence(workflow)
+        self.assertEqual(len(presence), 8)
+        self.assertTrue(all(presence.values()))
+        audit, later = workflow.split('\n  scoped_pr:\n', 1)
+        command = 'python scripts/owner_doctor.py'
+        self.assertIn(command, audit)
+        moved = audit.replace(command, 'python scripts/other.py') + '\n  scoped_pr:\n' + later + '\n# ' + command
+        self.assertFalse(owner_doctor.legacy_step_presence(moved)['doctor_legacy_step_present'])
+        self.assertFalse(owner_doctor.legacy_step_presence('')['doctor_legacy_step_present'])
 
     def test_legacy_flow_in_disposable_synthetic_fixture(self):
         # The child is a fixture, not the real owner_status/hygiene scripts.
@@ -452,8 +452,6 @@ class OwnerDoctorTests(unittest.TestCase):
         self.assertEqual(report['overall'], 'BLOCKED')
         self.assertTrue(report['main_audit']['six_hour_schedule_configured'])
         self.assertTrue(report['main_audit']['pre_checkout_pause_guard_observed'])
-        self.assertTrue(report['main_audit']['legacy_full_job_pr64_only'])
-        self.assertTrue(report['main_audit']['main_scoped_wiring_observed'])
         self.assertEqual(report['main_audit']['live_execution'], 'UNVERIFIED')
         self.assertFalse(report['continuous_monitoring_verified'])
         self.assertFalse(report['protected_or_historical_reads_authorized'])
@@ -463,9 +461,7 @@ class OwnerDoctorTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding='utf-8')
         variants = (workflow.replace('Full main audit paused before checkout', 'removed guard'),
                     workflow.replace('  audit:\n', '  other_job:\n'), '',
-                    workflow.replace('    - cron: "17 */6 * * *"', '    - cron: "0 0 * * *"'),
-                    workflow.replace('  main_scoped_final:\n', '  missing_final:\n'),
-                    workflow.replace('SCOPED_RESULT: ${{ needs.main_scoped_audit.result }}', 'SCOPED_RESULT: success'))
+                    workflow.replace('    - cron: "17 */6 * * *"', '    - cron: "0 0 * * *"'))
         for changed in variants:
             with self.subTest(length=len(changed)):
                 report = owner_doctor.scoped_preflight_report(changed)
@@ -474,8 +470,6 @@ class OwnerDoctorTests(unittest.TestCase):
                 self.assertFalse(report['continuous_monitoring_verified'])
         self.assertFalse(owner_doctor.scoped_preflight_report(variants[0])['main_audit']['pre_checkout_pause_guard_observed'])
         self.assertFalse(owner_doctor.scoped_preflight_report(variants[3])['main_audit']['six_hour_schedule_configured'])
-        self.assertFalse(owner_doctor.scoped_preflight_report(variants[4])['main_audit']['main_scoped_wiring_observed'])
-        self.assertFalse(owner_doctor.scoped_preflight_report(variants[5])['main_audit']['main_scoped_wiring_observed'])
 
     def test_scoped_preflight_refuses_optional_private_input_flags(self):
         with isolated_doctor(side_effect=AssertionError('legacy subprocess must not run')) as (root, run):

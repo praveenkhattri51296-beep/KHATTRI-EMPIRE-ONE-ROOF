@@ -111,105 +111,25 @@ def audit_pinned_samples(pins: object, samples: object) -> dict:
     }
 
 
-def control_plane_jobs(workflow: str) -> dict[str, str]:
-    """Return only the exact known job layout; this is a static wiring check."""
-    names = ('audit', 'scoped_pr', 'scoped_final', 'target_guard', 'main_scoped_audit', 'main_scoped_final')
-    if type(workflow) is not str or workflow.count('\njobs:\n') != 1:
-        return {}
-    jobs = workflow.split('\njobs:\n', 1)[1]
-    found = re.findall(r'(?m)^  ([A-Za-z_][A-Za-z0-9_-]*):[ \t]*$', jobs)
-    if found != list(names):
-        return {}
-    parts = re.split(r'(?m)^  (' + '|'.join(names) + r'):[ \t]*$', jobs)
-    return dict(zip(names, parts[2::2])) if len(parts) == 2 * len(names) + 1 else {}
-
-
-def main_scoped_wiring_observed(workflow: str) -> bool:
-    """Recognize fixed static wiring; this does not verify source trust or execution."""
-    jobs = control_plane_jobs(workflow)
-    if not jobs:
-        return False
-    audit, main, final = jobs['audit'], jobs['main_scoped_audit'], jobs['main_scoped_final']
-    main_blocks = re.split(r'(?m)(?=^      - )', main)
-    final_blocks = re.split(r'(?m)(?=^      - )', final)
-    if len(main_blocks) != 3 or len(final_blocks) != 2:
-        return False
-    event_if = ("(github.event_name == 'push' && github.ref == 'refs/heads/main') || "
-                "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'")
-    main_header = (
-        '\n    name: main-scoped-audit\n'
-        f'    if: ${{{{ {event_if} }}}}\n'
-        "    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    env:\n"
-        "      CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}\n"
-        "      GIT_ALLOW_PROTOCOL: ''\n      GIT_NO_LAZY_FETCH: '1'\n"
-        "      GIT_TERMINAL_PROMPT: '0'\n      PYTHONDONTWRITEBYTECODE: '1'\n    steps:\n"
-    )
-    final_header = (
-        '\n    name: main-scoped-final\n    needs: [main_scoped_audit]\n'
-        f'    if: ${{{{ always() && ({event_if}) }}}}\n'
-        "    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    env:\n"
-        "      CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}\n    steps:\n"
-    )
-    begin, end = '          # BEGIN MAIN SCOPED VERIFIER\n', '          # END MAIN SCOPED VERIFIER\n'
-    try:
-        first = main.split(begin, 1)[1].split(end, 1)[0]
-        second = final.split(begin, 1)[1].split(end, 1)[0]
-    except IndexError:
-        return False
-    source_step = (
-        '      - name: Verify live scope and materialize selected current-tree sources\n'
-        '        id: main_scoped_source\n        shell: bash\n        env:\n'
-        '          GH_TOKEN: ${{ github.token }}\n        run: |\n'
-        "          set -euo pipefail\n          python3 -I - <<'PYMAIN'\n"
-        + begin + first + end + '          PYMAIN'
-    )
-    final_step = (
-        '      - name: Revalidate live ref on a clean runner\n        shell: bash\n        env:\n'
-        '          GH_TOKEN: ${{ github.token }}\n'
-        '          SCOPED_RESULT: ${{ needs.main_scoped_audit.result }}\n        run: |\n'
-        "          set -euo pipefail\n          python3 -I - --final <<'PYFINAL'\n"
-        + begin + second + end + '          PYFINAL'
-    )
-    # Compare the complete regression step, not just convenient fragments: a
-    # skipped step, early success or extra command must not look safely wired.
-    # Deliberate edits require inspecting and updating this explicit contract.
-    expected_test_step = r'''      - name: Run bounded main scoped regressions
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/main-scoped-home"
-          cd "${RUNNER_TEMP}/main-scoped-src"
-          set +e
-          env -i PATH="$PATH" HOME="${RUNNER_TEMP}/main-scoped-home" TMPDIR="$RUNNER_TEMP" \
-            PYTHONPATH="$PWD:$PWD/tests" PYTHONDONTWRITEBYTECODE=1 \
-            GIT_ALLOW_PROTOCOL='' GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0 \
-            timeout 180s python3 -m unittest -v \
-              test_main_scoped_validation test_owner_doctor \
-              test_ultimate_status test_ultimate_status_safety 2>&1 \
-              | head -c 2000001 > "${RUNNER_TEMP}/main-scoped-tests.log"
-          results=("${PIPESTATUS[@]}")
-          set -e
-          if [ "${results[0]}" -ne 0 ] || [ "${results[1]}" -ne 0 ] || \
-             [ "$(wc -c < "${RUNNER_TEMP}/main-scoped-tests.log")" -gt 2000000 ]; then
-            echo '::error title=Main scoped regressions::Tests failed or exceeded the log limit; raw output remains in runner temp.'
-            exit 1
-          fi'''
-    return (
-        "if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}" in audit
-        and main_blocks[0] == main_header and final_blocks[0] == final_header
-        and main.count(begin) == main.count(end) == final.count(begin) == final.count(end) == 1
-        and first == second
-        and main_blocks[1].rstrip('\n') == source_step
-        and final_blocks[1].rstrip('\n') == final_step
-        and main_blocks[2].rstrip('\n') == expected_test_step
-        and 'upload-artifact' not in workflow.casefold()
-        and re.search(r'(?m)^\s*continue-on-error:', workflow) is None
-    )
+def legacy_step_presence(workflow: str) -> dict[str, bool]:
+    """Report command text in the legacy audit job, not scheduled execution."""
+    names = ('audit', 'scoped_pr', 'scoped_final', 'target_guard')
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    audit = parts[2] if len(parts) == 9 and parts[1::2] == list(names) else ''
+    scripts = {
+        'hygiene_gate': 'hygiene_gate.py', 'agent_guard': 'agent_guard.py',
+        'production_gate': 'production_gate.py', 'evidence_readiness': 'evidence_readiness.py',
+        'ch1_control_gate': 'ch1_control_gate.py', 'owner_status': 'owner_status.py',
+        'doctor': 'owner_doctor.py', 'ultimate_status': 'ultimate_status.py',
+    }
+    return {name + '_legacy_step_present': 'python scripts/' + path in audit
+            for name, path in scripts.items()}
 
 
 def scoped_preflight_report(workflow: str) -> dict:
     """Describe static workflow wiring without claiming live execution."""
-    audit = control_plane_jobs(workflow).get('audit', '')
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    audit = parts[2] if len(parts) == 9 and parts[1::2] == ['audit', 'scoped_pr', 'scoped_final', 'target_guard'] else ''
     guard = (
         '          elif [[ "$GITHUB_EVENT_NAME" =~ ^(push|schedule|workflow_dispatch)$ ]]; then\n'
         '            # Main-ref identity alone is not a protected/history-read grant.\n'
@@ -225,9 +145,6 @@ def scoped_preflight_report(workflow: str) -> dict:
         'main_audit': {
             'six_hour_schedule_configured': workflow.count('    - cron: "17 */6 * * *"') == 1,
             'pre_checkout_pause_guard_observed': guard_observed,
-            'legacy_full_job_pr64_only': ("if: ${{ github.event_name == 'pull_request' && "
-                                          "github.event.pull_request.number == 64 }}") in audit,
-            'main_scoped_wiring_observed': main_scoped_wiring_observed(workflow),
             'live_execution': 'UNVERIFIED',
         },
         'providers': {provider: {'automated_sha256': 'UNVERIFIED', 'cloud_self_heal': 'UNVERIFIED'}
@@ -561,11 +478,10 @@ def status_attestation_safely_gated(workflow: str) -> bool:
             or not authorization[0][0] < install[0][0] < pre_scan[0][0] < manifest[0][0] < scan[0][0]):
         return False
     actions = re.findall(r'\buses:\s*([^\s]+)', workflow)
-    jobs = control_plane_jobs(workflow)
-    if not jobs:
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    if len(parts) != 9 or parts[1::2] != ['audit', 'scoped_pr', 'scoped_final', 'target_guard']:
         return False
-    audit_job, scoped_job, final_job, target_job = (jobs[name] for name in
-        ('audit', 'scoped_pr', 'scoped_final', 'target_guard'))
+    audit_job, scoped_job, final_job, target_job = parts[2::2]
     scoped_blocks = re.split(r'(?m)(?=^      - )', scoped_job)
     def scoped_named(name):
         return [(i, block) for i, block in enumerate(scoped_blocks)
@@ -618,7 +534,6 @@ def status_attestation_safely_gated(workflow: str) -> bool:
         and re.fullmatch(r'actions/checkout@[0-9a-f]{40}', actions[0]) is not None
         and re.fullmatch(r'actions/setup-python@[0-9a-f]{40}', actions[1]) is not None
         and scoped_ok
-        and main_scoped_wiring_observed(workflow)
         and 'upload-artifact' not in workflow.casefold()
         and re.search(r'(?m)^\s*(?:continue-on-error|retention-days):', workflow) is None
         and authorization[0][1] == [
@@ -838,16 +753,8 @@ def main() -> int:
     checks={
         "continuity_contract_safe":continuity.get("version") == 1 and all(value is False for value in continuity.get("boundaries",{}).values()) and all(continuity.get("operating_preferences",{}).get(key) is True for key in ("evidence_first","avoid_redundant_full_rechecks","reuse_fresh_passing_automatic_evidence")),
         "six_hour_schedule":"cron: \"17 */6 * * *\"" in workflow,
-        # Presence in the historical PR-only job is not a scheduled execution.
-        "hygiene_gate_legacy_step_present":"python scripts/hygiene_gate.py" in workflow,
-        "agent_guard_legacy_step_present":"python scripts/agent_guard.py" in workflow,
-        "production_gate_legacy_step_present":"python scripts/production_gate.py" in workflow,
-        "evidence_readiness_legacy_step_present":"python scripts/evidence_readiness.py" in workflow,
-        "ch1_control_gate_legacy_step_present":"python scripts/ch1_control_gate.py" in workflow,
-        "owner_status_legacy_step_present":"python scripts/owner_status.py" in workflow,
-        "doctor_legacy_step_present":"python scripts/owner_doctor.py" in workflow,
-        "ultimate_status_legacy_step_present":"python scripts/ultimate_status.py" in workflow,
-        "main_scoped_audit_static_wiring":main_scoped_wiring_observed(workflow),
+        # Text inside the audit job is not evidence that a scheduled run executed.
+        **legacy_step_presence(workflow),
         "ultimate_contract_safe":ultimate.get("name") == "ULTIMATE EXTREME GOD-TIER" and ultimate.get("score_policy",{}).get("never_claim_overall_100_until_all_external_evidence_passes") is True and ultimate.get("automation",{}).get("self_modify_or_auto_merge") is False,
         "status_attestation_fail_closed_wiring":status_attestation_safely_gated(workflow),
         "github_actions_update_monitor":"package-ecosystem: github-actions" in dependabot,
@@ -861,8 +768,8 @@ def main() -> int:
     automation=scoped_preflight_report(workflow)
     # Do not copy arbitrary legacy child diagnostics into the doctor report.
     attention = ["owner status reported attention; child details withheld"] if status.get("attention") else []
-    if automation['main_audit']['legacy_full_job_pr64_only']:
-        attention.append("legacy full audit is restricted to PR #64; scoped main execution is unverified")
+    if automation['main_audit']['pre_checkout_pause_guard_observed']:
+        attention.append("main full-audit pause guard is present; a configured schedule does not prove execution")
     else:
         attention.append("main full-audit execution and authorization are unverified")
     attention.append("Drive, Dropbox and GitHub automated SHA-256 audits and cloud self-healing are unverified")

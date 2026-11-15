@@ -3,9 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -16,34 +17,83 @@ def read_json(path: Path, default: Any) -> Any:
     try: return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError): return default
 
-def atomic_json(path: Path, data: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON field")
+        result[key] = value
+    return result
 
-def digest(path: Path) -> str:
-    h=hashlib.sha256()
-    with path.open("rb") as f:
-        for block in iter(lambda:f.read(1024*1024), b""): h.update(block)
-    return h.hexdigest()
+def _read_unique_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+
+def atomic_json(path: Path, data: Any) -> None:
+    """Replace one JSON file atomically without sharing temporary names across writers."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        # Only remove the uniquely created temporary file, never the target.
+        tmp.unlink(missing_ok=True)
 
 def primary_bank(root: Path) -> Path:
-    config = read_json(root / "config/control-plane.json", {})
+    try:
+        config = _read_unique_json(root / "config/control-plane.json")
+    except FileNotFoundError:
+        config = {}  # Standalone callers may use the canonical default bank.
+    except (OSError, ValueError) as exc:
+        raise ValueError("invalid channel configuration") from exc
+    if not isinstance(config, dict):
+        raise ValueError("invalid channel configuration")
     channels = config.get("channels", [])
+    if not isinstance(channels, list) or any(not isinstance(channel, dict) for channel in channels):
+        raise ValueError("invalid channel configuration")
     primary = next((c for c in channels if c.get("primary") and not c.get("paused")), None)
-    candidate = root / primary["bank"] if primary and primary.get("bank") else root / "toonbaazi/episodes.json"
+    # The current content factory is locked to this one exact bank. A suffix
+    # comparison would also accept ../outside/toonbaazi/episodes.json.
+    if primary and primary.get("bank") not in (None, "toonbaazi/episodes.json"):
+        raise ValueError("primary bank must be the exact Toonbaazi path")
+    directory, candidate = root / "toonbaazi", root / "toonbaazi/episodes.json"
+    try:
+        parent = directory.lstat()
+        if (not stat.S_ISDIR(parent.st_mode)
+                or getattr(parent, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+            raise ValueError("unsafe primary-bank directory")
+        info = candidate.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+            raise ValueError("unsafe primary-bank file")
+    except FileNotFoundError:
+        pass  # The strict bank reader below reports a missing file before state writes.
     return candidate
+
+def read_current_bank_jobs(root: Path) -> list[dict[str, Any]]:
+    """Reject missing, malformed or ambiguous source data before rewriting derived state."""
+    path = primary_bank(root)
+    try:
+        bank = _read_unique_json(path)
+    except (OSError, ValueError) as exc:
+        raise ValueError("episode bank is missing, ambiguous or unreadable") from exc
+    jobs = bank.get("jobs") if isinstance(bank, dict) else None
+    if not isinstance(jobs, list) or any(not isinstance(job, dict) for job in jobs):
+        raise ValueError("invalid episode bank")
+    slugs = [job.get("slug") for job in jobs]
+    if any(not isinstance(slug, str) or not slug for slug in slugs) or len(set(slugs)) != len(slugs):
+        raise ValueError("missing or duplicate episode slug")
+    return jobs
 
 def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
     """Mirror reviewed long-form proposals; never revive the retired 60-second factory."""
     del count  # Kept for API compatibility; the canonical bank controls proposal count.
-    bank_path = primary_bank(root)
-    if not bank_path.as_posix().endswith("toonbaazi/episodes.json"):
-        raise ValueError("content replenishment is locked to the Toonbaazi long-form bank")
-    bank = read_json(bank_path, {})
-    jobs = bank.get("jobs", [])
-    invalid = [j.get("slug") for j in jobs if j.get("kind") != "long" or not isinstance(j.get("runtime_target_sec"), int) or not 300 <= j["runtime_target_sec"] <= 600]
+    jobs = read_current_bank_jobs(root)
+    invalid = [j.get("slug") for j in jobs if j.get("kind") != "long" or type(j.get("runtime_target_sec")) is not int or not 300 <= j["runtime_target_sec"] <= 600]
     if invalid:
         raise ValueError("non-long-form Toonbaazi jobs are blocked: " + ", ".join(str(item) for item in invalid))
     proposals = [{"id": j["slug"], "episode": j.get("episode"), "kind": "long",
@@ -57,58 +107,143 @@ def create_drafts(root: Path, count: int = 10) -> dict[str, Any]:
             "scope": "toonbaazi_long_form_proposals"}
 
 def build_rights_manifest(root: Path) -> dict[str, Any]:
-    bank=read_json(primary_bank(root), {})
-    old=read_json(root/"state/rights-manifest.json", {"items":{}})
-    previous_items=old.get("items",{})
-    items={}
-    for job in bank.get("jobs",[]):
-        slug=job.get("slug")
-        if not slug: continue
-        previous=previous_items.get(slug,{})
-        items[slug]={
-          "script": previous.get("script","original-unverified"),
-          "visuals": previous.get("visuals","unverified"),
-          "music": previous.get("music","none-or-unverified"),
-          "sfx": previous.get("sfx","unverified"),
-          "reviewer": previous.get("reviewer"), "evidence": previous.get("evidence",[]),
-          "approved": bool(previous.get("approved",False)), "updated_at": previous.get("updated_at",now())
-        }
-    data={"version":1,"generated_at":now(),"items":items}
-    atomic_json(root/"state/rights-manifest.json",data)
-    return {"total":len(items),"approved":sum(bool(x["approved"]) for x in items.values())}
+    jobs = read_current_bank_jobs(root)
+    slugs = [job["slug"] for job in jobs]
+
+    path = root / "state/rights-manifest.json"
+    try:
+        old = _read_unique_json(path)
+    except FileNotFoundError:
+        old = {"items": {}}
+    except (OSError, ValueError) as exc:
+        raise ValueError("existing rights evidence is unreadable; it was not rewritten") from exc
+    previous_items = old.get("items") if isinstance(old, dict) else None
+    if not isinstance(previous_items, dict):
+        raise ValueError("existing rights evidence is invalid; it was not rewritten")
+
+    # Keep unmatched historical entries verbatim rather than silently deleting
+    # them. They do not count toward readiness for the current episode bank.
+    items = dict(previous_items)
+    defaults = {"script": "original-unverified", "visuals": "unverified", "music": "none-or-unverified",
+                "sfx": "unverified", "reviewer": None, "evidence": []}
+    for slug in slugs:
+        previous = previous_items.get(slug, {})
+        if not isinstance(previous, dict):
+            raise ValueError("existing rights entry is invalid; it was not rewritten")
+        row = dict(previous)
+        for key, value in defaults.items():
+            row.setdefault(key, value)
+        # JSON strings such as "false" are not approvals.
+        row["approved"] = previous.get("approved") is True
+        row.setdefault("updated_at", now())
+        items[slug] = row
+    data = dict(old)
+    data.update({"version": 1, "generated_at": now(), "items": items})
+    atomic_json(path, data)
+    return {"total": len(slugs), "approved": sum(items[slug]["approved"] is True for slug in slugs),
+            "unmatched_preserved": len(set(previous_items) - set(slugs))}
+
+def _render_reference_present(root: Path, relative: Any) -> bool:
+    """Check a local output reference only; this does not decode or approve media."""
+    if not isinstance(relative, str) or not relative or "\\" in relative or "\x00" in relative:
+        return False
+    path = Path(relative)
+    if (path.is_absolute() or path.parts[:2] != ("toonbaazi", "output")
+            or len(path.parts) < 3 or any(part in (".", "..") for part in path.parts)
+            or path.suffix.lower() != ".mp4"):
+        return False
+    try:
+        current = root
+        for part in path.parts[:-1]:
+            current = current / part
+            info = current.lstat()
+            if (not stat.S_ISDIR(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+                return False
+        info = (current / path.name).lstat()
+        return (stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size > 0
+                and not (getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)))
+    except OSError:
+        return False
+
 
 def quality_report(root: Path) -> dict[str, Any]:
-    bank=read_json(primary_bank(root), {})
-    rights=read_json(root/"state/rights-manifest.json", {"items":{}})["items"]
-    queue=read_json(root/"state/publish-queue.json", {"items":[]})
-    qmap={x.get("slug"):x for x in queue.get("items",[])}
-    rows=[]
-    for job in bank.get("jobs",[]):
-        slug=job.get("slug",""); title=job.get("title","")
-        runtime=job.get("runtime_target_sec", job.get("est_sec"))
-        toonbaazi = primary_bank(root).as_posix().endswith("toonbaazi/episodes.json")
-        render_file=qmap.get(slug,{}).get("file")
-        checks={"slug":bool(slug), "title":0<len(title)<=100,
-          "long_form": bool(job.get("kind") == "long" and isinstance(runtime, int) and 300 <= runtime <= 600) if toonbaazi else True,
+    bank = read_json(primary_bank(root), {})
+    rights_doc = read_json(root / "state/rights-manifest.json", {"items": {}})
+    rights = rights_doc.get("items", {}) if isinstance(rights_doc, dict) else {}
+    rights = rights if isinstance(rights, dict) else {}
+    queue = read_json(root / "state/publish-queue.json", {"items": []})
+    queue_items = queue.get("items", []) if isinstance(queue, dict) else []
+    queue_items = queue_items if isinstance(queue_items, list) else []
+    qmap = {x.get("slug"): x for x in queue_items if isinstance(x, dict) and isinstance(x.get("slug"), str)}
+    jobs = bank.get("jobs", []) if isinstance(bank, dict) else []
+    rows = []
+    toonbaazi = primary_bank(root).as_posix().endswith("toonbaazi/episodes.json")
+    for job in jobs if isinstance(jobs, list) else []:
+        if not isinstance(job, dict):
+            continue
+        slug, title = job.get("slug", ""), job.get("title", "")
+        runtime = job.get("runtime_target_sec", job.get("est_sec"))
+        right = rights.get(slug, {}) if isinstance(slug, str) else {}
+        queued = qmap.get(slug, {}) if isinstance(slug, str) else {}
+        checks = {"slug": isinstance(slug, str) and bool(slug),
+          "title": isinstance(title, str) and 0 < len(title) <= 100,
+          "long_form": bool(job.get("kind") == "long" and type(runtime) is int and 300 <= runtime <= 600) if toonbaazi else True,
           "story": bool(job.get("story_beats")) if toonbaazi else bool(job.get("points") or job.get("hook_say")),
           "owner_approval": job.get("approval") == "approved" if toonbaazi else True,
-          "rights":bool(rights.get(slug,{}).get("approved")),
-          "render":bool(render_file and (root/render_file).is_file() and job.get("render_status") in (None,"qc_passed"))}
-        rows.append({"slug":slug,"checks":checks,"ready_to_publish":all(checks.values())})
-    report={"generated_at":now(),"scope":"toonbaazi_production_readiness" if primary_bank(root).as_posix().endswith("toonbaazi/episodes.json") else "legacy",
-            "jobs":rows,"ready":sum(r["ready_to_publish"] for r in rows),"total":len(rows)}
-    atomic_json(root/"reports/quality.json",report); return {"ready":report["ready"],"total":report["total"]}
+          "rights": isinstance(right, dict) and right.get("approved") is True,
+          "render_reference_present": _render_reference_present(root, queued.get("file")),
+          "render_qc_claimed": job.get("render_status") == "qc_passed",
+          # This generic report has no independent, exact-final-media evidence
+          # verifier. Presence and status strings cannot make it release-ready.
+          "exact_final_media_evidence_verified": False}
+        rows.append({"slug": slug, "checks": checks, "ready_to_publish": all(checks.values())})
+    report = {"generated_at": now(), "scope": "toonbaazi_production_readiness" if toonbaazi else "legacy",
+              "jobs": rows, "ready": sum(r["ready_to_publish"] for r in rows), "total": len(rows),
+              "truth": "A file reference and status flags do not prove decode, rights, human QC or approval of the exact final media; this generic report cannot establish release readiness."}
+    atomic_json(root / "reports/quality.json", report)
+    return {"ready": report["ready"], "total": report["total"]}
 
 def backup_manifest(root: Path) -> dict[str, Any]:
-    files=[]
-    include=[root/"config", root/"policy", root/"autopilot", root/"toonbaazi", primary_bank(root), root/"state/publish-queue.json"]
-    for item in include:
-        paths=item.rglob('*') if item.is_dir() else [item]
-        for p in paths:
-            if p.is_file() and not p.name.endswith(('.db','.db-wal','.db-shm')):
-                files.append({"path":str(p.relative_to(root)),"bytes":p.stat().st_size,"sha256":digest(p)})
-    manifest={"version":1,"created_at":now(),"files":sorted(files,key=lambda x:x["path"])}
-    atomic_json(root/"reports/backup-manifest.json",manifest); return {"files":len(files),"bytes":sum(x["bytes"] for x in files)}
+    """Fingerprint only the already-reviewed exact CI source inventory.
+
+    This writes no archive, copies no files, and proves neither backup nor restore.
+    If the inventory or no-follow reader is unavailable, emit a blocked manifest
+    instead of recursively reading unknown, private, linked or credential files.
+    """
+    from scripts.ci_artifact_secret_gate import (
+        MAX_EVIDENCE_BYTES, MAX_FILES, read_regular, reviewed_backup_evidence,
+    )
+
+    files = []
+    size = 0
+    error = None
+    try:
+        if (os.open not in os.supports_dir_fd or not hasattr(os, "O_DIRECTORY")
+                or not hasattr(os, "O_NOFOLLOW")):
+            raise ValueError("safe directory-relative reads are unavailable")
+        paths = sorted(reviewed_backup_evidence(root))
+        if not paths or len(paths) > MAX_FILES:
+            raise ValueError("reviewed source inventory is empty or too large")
+        for relative in paths:
+            data = read_regular(root, relative)
+            size += len(data)
+            if size > MAX_EVIDENCE_BYTES:
+                raise ValueError("reviewed source inventory exceeds byte budget")
+            files.append({"path": relative, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        if not size:
+            raise ValueError("reviewed source inventory has no bytes")
+    except (OSError, ValueError, TypeError, AttributeError):
+        # Do not leak the failing path or leave a stale successful-looking list.
+        files, size = [], 0
+        error = "reviewed inventory unavailable, unsafe, changed or over budget"
+    ok = error is None
+    manifest = {"version": 2, "created_at": now(), "scope": "reviewed-ci-source-digests-only",
+                "ok": ok, "files": files, "error": error, "backup_created": False,
+                "restore_verified": False,
+                "truth": "Local digest list only; not a backup, complete project inventory, or restore proof."}
+    atomic_json(root / "reports/backup-manifest.json", manifest)
+    return {"ok": ok, "files": len(files), "bytes": size, "backup_created": False, "restore_verified": False}
 
 def analytics_summary(root: Path) -> dict[str, Any]:
     data=read_json(root/"state/analytics.json", {"videos":[]})
@@ -124,9 +259,8 @@ def analytics_summary(root: Path) -> dict[str, Any]:
 def repair_overdue_queue(root: Path) -> dict[str, Any]:
     """Move stale queued slots forward. Never changes published records or triggers uploads."""
     path=root/"state/publish-queue.json"; data=read_json(path,{"items":[]})
-    bank_path = primary_bank(root)
-    active_slugs = {j.get("slug") for j in read_json(bank_path, {}).get("jobs", [])}
-    scoped = bank_path.as_posix().endswith("toonbaazi/episodes.json")
+    active_slugs = {j["slug"] for j in read_current_bank_jobs(root)}
+    scoped = True  # The strict bank reader accepts only the current Toonbaazi bank.
     ist=timezone(timedelta(hours=5,minutes=30)); cursor=datetime.now(ist)+timedelta(hours=1)
     moved=0
     for item in sorted(data.get("items",[]),key=lambda x:x.get("slot","")):
@@ -152,11 +286,14 @@ def pipeline_plan(root: Path, external_publish: bool=False) -> dict[str, Any]:
     actions=[
       {"stage":"memory","status":"done"}, {"stage":"queue_repair","status":"done","detail":queue},
       {"stage":"content_replenishment","status":"done","detail":drafts},
-      {"stage":"rights","status":"blocked" if rights["approved"]<rights["total"] else "done","detail":rights},
-      {"stage":"quality","status":"blocked" if qc["ready"]<qc["total"] else "done","detail":qc},
-      {"stage":"backup_proof","status":"done","detail":backup},
+      {"stage":"rights","status":"blocked" if not rights["total"] or rights["approved"] < rights["total"] else "waiting-data",
+       "detail":{**rights,"truth":"Boolean flags alone do not verify exact-asset rights."}},
+      {"stage":"quality","status":"blocked" if not qc["total"] or qc["ready"] < qc["total"] else "done","detail":qc},
+      {"stage":"source_manifest","status":"done" if backup["ok"] else "blocked","detail":backup},
+      {"stage":"backup_proof","status":"waiting-data","detail":{"reason":"A digest list is not a backup or restore proof."}},
       {"stage":"analytics","status":"waiting-data" if not analytics["videos"] else "done","detail":analytics},
-      {"stage":"publish","status":"disabled" if not external_publish else "eligible-only"}
+      {"stage":"publish","status":"blocked" if external_publish is True else "disabled",
+       "detail":{"reason":"This plan cannot independently verify exact final-media evidence or publish."}}
     ]
     plan={"generated_at":now(),"actions":actions,"fail_closed":True}
     atomic_json(root/"reports/pipeline-plan.json",plan); return plan

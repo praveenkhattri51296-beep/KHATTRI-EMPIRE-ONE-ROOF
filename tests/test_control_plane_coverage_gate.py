@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import shutil
@@ -23,6 +24,56 @@ class ControlPlaneCoverageGateTests(unittest.TestCase):
         self.assertEqual(report["queue_retries"], 0)
         self.assertEqual(report["workflow_action_pins"], 2)
         self.assertTrue(report["status_attestation_wiring_verified"])
+
+    def test_both_lanes_have_independent_bounded_timeouts(self):
+        workflow = (ROOT / '.github/workflows/control-plane.yml').read_text()
+        self.assertTrue(control_plane_coverage_gate.workflow_timeouts_valid(workflow, 10))
+        for changed in (workflow.replace('timeout-minutes: 10', 'timeout-minutes: 11', 1),
+                        workflow.replace('timeout-minutes: 10', 'timeout-minutes: 11', 4),
+                        workflow.replace('  scoped_pr:\n', '  scoped_missing:\n'),
+                        workflow.replace('  target_guard:\n', '  target_missing:\n'),
+                        workflow + '\n    timeout-minutes: 10\n'):
+            with self.subTest():
+                self.assertFalse(control_plane_coverage_gate.workflow_timeouts_valid(changed, 10))
+
+    def test_meta_gate_with_nonprotected_synthetic_queue(self):
+        # Exercise the real meta-gate without copying any protected data or
+        # relying on the full repository checkout.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for sub in ('config', 'scripts', '.github/workflows'):
+                (root / sub).mkdir(parents=True, exist_ok=True)
+            workflow_path = root / '.github/workflows/control-plane.yml'
+            workflow_path.write_text((ROOT / '.github/workflows/control-plane.yml').read_text())
+            (root / 'scripts/fixture.py').write_text('pass\n')
+            queue = {'tasks': [{'id': 'fixture', 'order': 1, 'command': ['python3', 'scripts/fixture.py']}],
+                     'limits': {'maximum_tasks_per_run': 1, 'retries_per_task': 0}}
+            raw = json.dumps(queue).encode()
+            (root / 'config/queue.json').write_bytes(raw)
+            contract = {'workflow': {'path': '.github/workflows/control-plane.yml',
+                                    'required_schedule': '17 */6 * * *', 'maximum_timeout_minutes': 10,
+                                    'required_direct_steps': ['Tests'], 'status_artifact_upload_allowed': False,
+                                    'same_step_summary_readback_required': True},
+                        'queue': {'path': 'config/queue.json', 'minimum_tasks': 1, 'retries': 0,
+                                  'allowed_interpreters': ['python3'], 'required_task_ids': ['fixture']},
+                        'forbidden_command_fragments': ['git push'], 'boundaries': {'publish': False}}
+            contract_path = root / 'config/contract.json'; contract_path.write_text(json.dumps(contract))
+            def evaluate():
+                out = io.StringIO()
+                with patch.object(control_plane_coverage_gate, 'ROOT', root), \
+                     patch.object(control_plane_coverage_gate, 'CONTRACT_PATH', contract_path), \
+                     patch.object(control_plane_coverage_gate, 'QUEUE_CONFIG_SHA256', hashlib.sha256(raw).hexdigest()), \
+                     contextlib.redirect_stdout(out):
+                    rc = control_plane_coverage_gate.main()
+                return rc, json.loads(out.getvalue())
+            rc, report = evaluate()
+            self.assertEqual(rc, 0, report)
+            self.assertEqual(report['workflow_action_pins'], 2)
+            self.assertEqual(report['queue_tasks_verified'], 1)
+            workflow_path.write_text(workflow_path.read_text().replace('Full main audit paused before checkout', 'Removed guard'))
+            rc, report = evaluate()
+            self.assertEqual(rc, 1)
+            self.assertIn('no-upload same-step attestation wiring drift', report['failures'])
 
     def test_meta_gate_blocks_unreviewed_and_ambiguous_queue_before_claiming_coverage(self):
         with tempfile.TemporaryDirectory() as directory:

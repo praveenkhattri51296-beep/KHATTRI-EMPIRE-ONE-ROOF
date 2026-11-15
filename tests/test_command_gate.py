@@ -50,6 +50,40 @@ class OperatorCommandGateTests(unittest.TestCase):
             with self.subTest(command=command["id"]), self.assertRaises(CommandRejected):
                 self.gate.claim(command, now=self.now)
 
+    def test_exact_boolean_and_string_action_are_required(self):
+        for invalid in (0, "false", None, [], {}):
+            with self.subTest(expected=invalid), self.assertRaises(CommandRejected):
+                self.gate.claim(self.command(expected={"external_publish": invalid}), now=self.now)
+        for invalid in ([], {}, 0, None):
+            with self.subTest(action=invalid), self.assertRaises(CommandRejected):
+                self.gate.claim(self.command(action=invalid), now=self.now)
+
+    def test_live_claims_are_not_evicted_at_capacity(self):
+        original = self.command(id="cmd-original-replay-0001")
+        self.gate.claim(original, now=self.now)
+        for index in range(999):
+            self.gate.claim(self.command(id=f"cmd-bounded-entry-{index:04d}"), now=self.now)
+        with self.assertRaisesRegex(CommandRejected, "ledger full"):
+            self.gate.claim(self.command(id="cmd-extra-entry-0001"), now=self.now)
+        with self.assertRaisesRegex(CommandRejected, "replay"):
+            self.gate.claim(original, now=self.now)
+        later = self.now + timedelta(minutes=6)
+        fresh = self.command(id="cmd-fresh-after-expiry-0001", issued_at=later.isoformat(),
+                             expires_at=(later + timedelta(minutes=1)).isoformat())
+        self.gate.claim(fresh, now=later)
+        with self.assertRaisesRegex(CommandRejected, "expired"):
+            self.gate.claim(original, now=later)
+
+    def test_clock_rollback_cannot_revive_a_pruned_command(self):
+        original = self.command(id="cmd-clock-rollback-original")
+        self.gate.claim(original, now=self.now)
+        later = self.now + timedelta(minutes=6)
+        fresh = self.command(id="cmd-clock-rollback-forward", issued_at=later.isoformat(),
+                             expires_at=(later + timedelta(minutes=1)).isoformat())
+        self.gate.claim(fresh, now=later)
+        with self.assertRaisesRegex(CommandRejected, "clock moved backwards"):
+            self.gate.claim(original, now=self.now + timedelta(minutes=1))
+
     def test_contract_excludes_retired_remote_bridge(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
         self.assertEqual(contract["allowed_actions"], ["safe_cycle"])

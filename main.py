@@ -37,7 +37,7 @@ def cli(argv: list[str] | None = None) -> int:
     if command in ("run", "autopilot", "watch"):
         from autopilot.controller import Controller
         from autopilot.operations import run_tests
-        from autopilot.safety import stop_requested
+        from autopilot.safety import CycleBlocked, stop_requested
         stopped,reason=stop_requested(ROOT)
         if stopped:
             print(json.dumps({"status":"stopped","reason":reason,"actions_started":False},indent=2));return 2
@@ -46,7 +46,11 @@ def cli(argv: list[str] | None = None) -> int:
             test_result = run_tests(ROOT) if command == "autopilot" else None
             if test_result is not None and not test_result["ok"]:
                 print(json.dumps({"status": "error", "tests": test_result}, indent=2)); return 1
-            report = controller.run_once()
+            try:
+                report = controller.run_once()
+            except CycleBlocked as exc:
+                print(json.dumps({"status": "blocked", "reason": str(exc), "actions_started": False}, indent=2))
+                return 2
             if test_result is not None: report["tests"] = test_result
             print(json.dumps(report, indent=2)); return 0
         controller.run_forever(); return 0

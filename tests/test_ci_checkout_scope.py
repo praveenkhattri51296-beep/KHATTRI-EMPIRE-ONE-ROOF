@@ -17,7 +17,8 @@ WORKFLOW = ROOT / ".github/workflows/control-plane.yml"
 
 
 def workflow_step_blocks():
-    lines = WORKFLOW.read_text().splitlines()
+    # The legacy full audit remains separate from the new scoped PR lane.
+    lines = WORKFLOW.read_text().split('\n  scoped_pr:\n', 1)[0].splitlines()
     starts = [i for i, line in enumerate(lines) if re.match(r"^      -\s+", line)]
     return ["\n".join(lines[start:end]) for start, end in zip(starts, starts[1:] + [len(lines)])]
 
@@ -117,6 +118,28 @@ class CICheckoutScopeTests(unittest.TestCase):
             comment["author"] = "not-owner"
             (root / "comment.json").write_text(json.dumps(comment))
             self.assertNotEqual(run().returncode, 0)
+
+    def test_main_full_audit_fails_before_any_checkout_or_api_call(self):
+        lines = self.blocks[0].splitlines()
+        start = lines.index('        run: |') + 1
+        shell = '\n'.join(line[10:] for line in lines[start:])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # A stand-in would leave a marker if a GitHub lookup were made.
+            gh = root / 'gh'
+            gh.write_text('#!/bin/sh\ntouch "$HOME/unexpected-api-call"\nexit 99\n')
+            gh.chmod(0o755)
+            for event in ('push', 'schedule', 'workflow_dispatch'):
+                env = {'PATH': tmp + ':/usr/bin:/bin', 'HOME': tmp, 'RUNNER_TEMP': tmp,
+                       'GITHUB_REPOSITORY': auth.REPOSITORY, 'GITHUB_EVENT_NAME': event,
+                       'GITHUB_REF': 'refs/heads/main', 'CONTROL_PLANE_STOP': ''}
+                result = subprocess.run(['bash', '-c', shell], cwd=root, env=env,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+                with self.subTest(event=event):
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(b'paused before checkout', result.stdout)
+                    self.assertFalse((root / 'unexpected-api-call').exists())
+                    self.assertFalse((root / '.git').exists())
 
     def test_historical_source_pins_do_not_claim_checkout_authority(self):
         policy = json.loads((ROOT / "config/reviewed-source-allowlist.json").read_text())

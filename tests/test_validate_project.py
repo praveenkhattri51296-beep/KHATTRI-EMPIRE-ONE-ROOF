@@ -16,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ProjectValidationTests(unittest.TestCase):
     def test_local_steps_cover_workflow_python_commands_in_order(self):
-        workflow = (ROOT / '.github/workflows/control-plane.yml').read_text()
+        # This validator is the full main/legacy lane, not the separate
+        # shallow, non-protected scoped PR job.
+        workflow = (ROOT / '.github/workflows/control-plane.yml').read_text().split('\n  scoped_pr:\n', 1)[0]
         expected = []
         for line in workflow.splitlines():
             match = re.match(r'^\s*(?:run:\s*)?python\s+(.+)$', line)

@@ -1,28 +1,43 @@
 #!/usr/bin/env python3
-"""Fail-closed production release gate. It never uploads anything."""
-from __future__ import annotations
-import argparse, json, os, sys
-from datetime import datetime, timezone
-from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
+"""Fail-closed legacy release gate. It never uploads anything.
 
-def load(path,default):
-    try:return json.loads(path.read_text(encoding='utf-8'))
-    except (OSError,ValueError):return default
+A previously generated quality report and rights booleans do not bind a final
+render, independent QC, rights and owner approval to the exact media. Until a
+reviewed final-media verifier exists, this legacy entry point cannot pass even
+when its configuration and environment switches are enabled.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
 
 def main(argv=None):
-    ap=argparse.ArgumentParser(); ap.add_argument('--slug'); a=ap.parse_args(argv)
-    config=load(ROOT/'config/control-plane.json',{})
-    if not config.get('autonomy',{}).get('external_publish',False):
-        print('BLOCKED: external_publish is false'); return 2
-    if os.environ.get('ENABLE_PRODUCTION_PUBLISH')!='I_UNDERSTAND_AND_ENABLE':
-        print('BLOCKED: explicit production environment lock is absent'); return 2
-    rights=load(ROOT/'state/rights-manifest.json',{}).get('items',{})
-    quality=load(ROOT/'reports/quality.json',{}).get('jobs',[])
-    candidates=[x for x in quality if x.get('ready_to_publish') and (not a.slug or x.get('slug')==a.slug)]
-    candidates=[x for x in candidates if rights.get(x['slug'],{}).get('approved')]
-    if not candidates:
-        print('BLOCKED: no rights-approved, rendered, QC-passing candidate'); return 2
-    print(json.dumps({'gate':'PASS','at':datetime.now(timezone.utc).isoformat(),'candidates':[x['slug'] for x in candidates]}))
-    return 0
-if __name__=='__main__': raise SystemExit(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--slug")  # Retained for CLI compatibility; no upload is attempted.
+    parser.parse_args(argv)
+    config = load(ROOT / "config/control-plane.json", {})
+    autonomy = config.get("autonomy") if isinstance(config, dict) else None
+    if not isinstance(autonomy, dict) or autonomy.get("external_publish") is not True:
+        print("BLOCKED: external_publish must be the Boolean true")
+        return 2
+    if os.environ.get("ENABLE_PRODUCTION_PUBLISH") != "I_UNDERSTAND_AND_ENABLE":
+        print("BLOCKED: explicit production environment lock is absent")
+        return 2
+    print("BLOCKED: legacy gate cannot independently verify the exact final media, rights, QC and owner approval; no upload attempted")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

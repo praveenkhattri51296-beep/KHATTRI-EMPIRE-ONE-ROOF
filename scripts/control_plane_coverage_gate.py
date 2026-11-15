@@ -16,6 +16,20 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
 
 
+def workflow_timeouts_valid(workflow: str, maximum_minutes: int) -> bool:
+    """Each independent job needs exactly one explicit bounded timeout."""
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
+    names = ['audit', 'scoped_pr', 'scoped_final', 'target_guard']
+    if (len(parts) != 9 or parts[1::2] != names
+            or type(maximum_minutes) is not int or maximum_minutes <= 0):
+        return False
+    expected = str(maximum_minutes)
+    all_timeouts = re.findall(r'(?m)^[ \t]*timeout-minutes:[ \t]*(\d+)[ \t]*$', workflow)
+    return (all_timeouts == [expected] * len(names)
+            and all(re.findall(r'(?m)^    timeout-minutes:[ \t]*(\d+)[ \t]*$', job) == [expected]
+                    for job in parts[2::2]))
+
+
 def main():
     contract = json.loads(CONTRACT_PATH.read_text(encoding="utf-8"))
     workflow_path = ROOT / contract["workflow"]["path"]
@@ -38,8 +52,7 @@ def main():
         failures.append("scheduled cadence drift")
     if "permissions:\n  contents: read" not in workflow:
         failures.append("workflow contents permission is not read-only")
-    timeout_matches = re.findall(r"timeout-minutes:\s*(\d+)", workflow)
-    if timeout_matches != [str(workflow_rules["maximum_timeout_minutes"])]:
+    if not workflow_timeouts_valid(workflow, workflow_rules["maximum_timeout_minutes"]):
         failures.append("workflow timeout drift")
     if 'PYTHONDONTWRITEBYTECODE: "1"' not in workflow:
         failures.append("Python bytecode prevention missing")

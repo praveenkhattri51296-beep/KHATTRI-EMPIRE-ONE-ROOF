@@ -13,9 +13,29 @@ DEFAULTS = {
 }
 
 
-def load_config(root: Path) -> dict[str, Any]:
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate configuration field")
+        result[key] = value
+    return result
+
+
+def load_config(root: Path, *, require_explicit_safety: bool = False) -> dict[str, Any]:
     path = root / "config" / "control-plane.json"
-    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if require_explicit_safety:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+    else:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object) if path.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError("control-plane configuration must be an object")
+    if require_explicit_safety:
+        autonomy = data.get("autonomy")
+        if (not isinstance(autonomy, dict) or autonomy.get("safe_actions") is not True
+                or autonomy.get("external_publish") is not False
+                or autonomy.get("destructive_actions") is not False):
+            raise ValueError("explicit safe-cycle settings are missing or unsafe")
     out = json.loads(json.dumps(DEFAULTS))
     for section, value in data.items():
         if isinstance(value, dict) and isinstance(out.get(section), dict):

@@ -63,7 +63,7 @@ SECTION 00 — "READ FILE 04" 1-COMMAND UNIVERSAL BOOTLOADER (NEW OR OLD CHAT)
 ================================================================================
 Whenever Owner KHATTRI writes "Read File 04" (or "File 04 padho") in ANY chat (new session, old session, or current session):
 1. Do NOT ask any questions and do NOT repeat already-completed work in Section 0A.
-2. Immediately check Section 0E (LINE-BY-LINE AUTO-EXECUTION QUEUE), find the first PENDING line, execute it end-to-end using the exact code paths and cloud IDs given there, update this File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) + local CLAUDE.md/AGENTS.md + GitHub main, and reply with the unnumbered 26-Layer Panel + 2 short Hinglish lines.
+2. Immediately check Section 0E (LINE-BY-LINE AUTO-EXECUTION QUEUE), find the first PENDING line, execute it end-to-end using the exact code paths and cloud IDs given there, run the Triple-Crown Self-Healing Gate (Rule 06), update this File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) + local CLAUDE.md/AGENTS.md + GitHub main, and reply with the unnumbered 26-Layer Panel + 2 short Hinglish lines.
 
 ================================================================================
 SECTION 0A — COMPLETED WORK LEDGER (PICHE KYA KAAM HO CHUKA HAI — DO NOT REPEAT)
@@ -110,7 +110,11 @@ SECTION 0D — 25 IMMORTAL LAWS (MANDATORY FOR EVERY AGENT & GITHUB MAIN)
 - RULE 03: Below the panel divider, write only 2 to 3 ultra-short positive action lines in Simple Roman Hinglish addressing OWNER: KHATTRI as "mere bade bhai", "bade bhai", or "bhai".
 - RULE 04: State ONLY completed work and the next step. Never write meta-commentary about the panel, never write disclaimers/caveats, never use code blocks/backticks, never show raw file IDs/timestamps in chat, and never trigger ask_user pop-ups.
 - RULE 05: Never stop when an external service is blocked by sandbox network; automatically use the in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete the task in <90s.
-- RULE 06: Every deliverable must pass the 5-Point Quality Gate (Audio -14 LUFS 44.1 kHz, Video 1080p 60fps, Zero Copyright Risk, 100% Hidden Owner Identity, Old Drafts Purged) before notifying Owner.
+- RULE 06 (Beyond-Audit "Triple-Crown Self-Healing Auto-Fix Gate" Law):
+  * Better than a normal audit (which only reports problems): before notifying Owner KHATTRI, every task must pass 3 automated live checks AND if any check fails, the agent must AUTO-FIX and RE-VERIFY it silently before presenting:
+    1. Code & Security Test: pytest suite (69/69 green) + zero secret/identity leak check.
+    2. Studio Media Probe (ffprobe): Audio verified at -14 LUFS, 44.1 kHz, slow-burn baritone; Video verified at 1080p, 60fps, zero black/corrupt frames.
+    3. Cloud Receipt & Hash Check: Verified non-zero file size + Drive/Dropbox upload receipt + old temp drafts deleted.
 - RULE 07: Owner's real name, personal email, phone, and identity must stay 100% hidden across all channels and public URLs.
 - RULE 08: All 51 static Brain/Bridge/Warehouse files stay read_only=true at 100/100 🟢 ✅ IMMORTAL; ONLY this File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) is unlocked.
 - RULE 09: Keep Drive and Dropbox synced in place and delete obsolete drafts automatically.

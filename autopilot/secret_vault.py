@@ -47,15 +47,62 @@ def _validate_passphrase(value: bytes) -> None:
 
 
 def read_private_file(path: Path, *, max_bytes: int = MAX_SECRET_BYTES) -> bytes:
-    if path.is_symlink() or not path.is_file():
-        raise VaultError("input must be a regular non-symlink file")
-    mode = stat.S_IMODE(path.stat().st_mode)
-    if mode & 0o077:
-        raise VaultError("input file permissions must be 0600 or stricter")
-    data = path.read_bytes()
-    if len(data) > max_bytes:
-        raise VaultError("input file is too large")
-    return data.rstrip(b"\r\n")
+    """Read one private regular file without following links in its path.
+
+    Fail closed if directory-relative no-follow reads are unavailable. This
+    does not guarantee that another process cannot modify the file in place.
+    """
+    if type(max_bytes) is not int or max_bytes < 0:
+        raise VaultError("invalid input size limit")
+    if (os.open not in os.supports_dir_fd or not hasattr(os, "O_DIRECTORY")
+            or not hasattr(os, "O_NOFOLLOW")):
+        raise VaultError("safe private-file reads are unavailable")
+    directory_fd = file_fd = None
+    try:
+        path = Path(path)
+        if ".." in path.parts:
+            raise VaultError("input path must not contain parent traversal")
+        parts = Path(os.path.abspath(path)).parts
+        if len(parts) < 2 or parts[0] != os.path.sep:
+            raise VaultError("invalid input path")
+        dir_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        directory_fd = os.open(os.path.sep, dir_flags)
+        for part in parts[1:-1]:
+            next_fd = os.open(part, dir_flags, dir_fd=directory_fd)
+            os.close(directory_fd)
+            directory_fd = next_fd
+        file_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0),
+                          dir_fd=directory_fd)
+        before = os.fstat(file_fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+            raise VaultError("input must be a single-link regular file")
+        if stat.S_IMODE(before.st_mode) & 0o077:
+            raise VaultError("input file permissions must be 0600 or stricter")
+        if before.st_size > max_bytes:
+            raise VaultError("input file is too large")
+        data = bytearray()
+        while len(data) <= max_bytes:
+            chunk = os.read(file_fd, min(65536, max_bytes + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+        after = os.fstat(file_fd)
+        before_identity = (before.st_dev, before.st_ino, before.st_mode, before.st_nlink,
+                           before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+        after_identity = (after.st_dev, after.st_ino, after.st_mode, after.st_nlink,
+                          after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+        if len(data) > max_bytes or len(data) != before.st_size or before_identity != after_identity:
+            raise VaultError("input changed while reading or exceeded the size limit")
+        return bytes(data).rstrip(b"\r\n")
+    except VaultError:
+        raise
+    except (OSError, ValueError, TypeError, AttributeError) as exc:
+        raise VaultError("input is missing, unsafe or unreadable") from exc
+    finally:
+        if file_fd is not None:
+            os.close(file_fd)
+        if directory_fd is not None:
+            os.close(directory_fd)
 
 
 def _openssl(data: bytes, passphrase: bytes, *, decrypt: bool) -> bytes:
@@ -210,15 +257,6 @@ def _load(path: Path, passphrase: bytes) -> dict[str, Any]:
 
 
 def shred_input(path: Path) -> None:
-    """Best-effort overwrite and unlink; storage snapshots may retain old bytes."""
-    if path.is_symlink() or not path.is_file():
-        raise VaultError("refusing to shred a non-regular input")
-    size = path.stat().st_size
-    with path.open("r+b", buffering=0) as handle:
-        for _ in range(3):
-            handle.seek(0)
-            handle.write(os.urandom(size))
-            handle.flush()
-            os.fsync(handle.fileno())
-        handle.truncate(0)
-    path.unlink()
+    """Fail closed until linked-file and concurrent-path deletion is safe."""
+    del path
+    raise VaultError("automatic input destruction is disabled; no input was removed")

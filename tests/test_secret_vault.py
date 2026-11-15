@@ -6,8 +6,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from autopilot.secret_vault import VaultError, get, initialize, list_entries, put, read_private_file
+from autopilot.secret_vault import VaultError, get, initialize, list_entries, put, read_private_file, shred_input
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -68,7 +69,7 @@ class SecretVaultTests(unittest.TestCase):
         self.assertIn("YT_TOKENS_MAIN:",envcheck)
         self.assertIn("No value was written, committed, uploaded, or echoed.",envcheck)
 
-    def test_cli_never_prints_secret_and_can_consume_inputs(self):
+    def test_cli_never_prints_secret_and_preserves_inputs(self):
         pass_file = self.base / "pass.txt"
         pass_file.write_bytes(self.passphrase)
         os.chmod(pass_file, 0o600)
@@ -83,12 +84,91 @@ class SecretVaultTests(unittest.TestCase):
         run = subprocess.run(
             [sys.executable, "scripts/vault_control.py", "put", "--vault", str(self.vault),
              "--passphrase-file", str(pass_file), "--secret-file", str(secret_file),
-             "--name", "youtube.ch1.oauth", "--consume-inputs"],
+             "--name", "youtube.ch1.oauth"],
             cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertNotIn(literal, run.stdout + run.stderr)
-        self.assertFalse(secret_file.exists())
-        self.assertFalse(pass_file.exists())
+        self.assertTrue(secret_file.exists())
+        self.assertTrue(pass_file.exists())
+
+    def test_consume_inputs_is_blocked_before_any_changes(self):
+        pass_file = self.base / "pass.txt"
+        pass_file.write_bytes(self.passphrase)
+        pass_file.chmod(0o600)
+        alias = self.base / "hardlink.txt"
+        os.link(pass_file, alias)
+        run = subprocess.run(
+            [sys.executable, "scripts/vault_control.py", "init", "--vault", str(self.vault),
+             "--passphrase-file", str(alias), "--consume-inputs"],
+            cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("automatic input destruction is disabled", run.stderr)
+        self.assertNotIn(self.passphrase.decode(), run.stdout + run.stderr)
+        self.assertEqual(pass_file.read_bytes(), self.passphrase)
+        self.assertEqual(alias.read_bytes(), self.passphrase)
+        self.assertFalse(self.vault.exists())
+        with self.assertRaises(VaultError):
+            shred_input(alias)
+        self.assertEqual(pass_file.read_bytes(), self.passphrase)
+        self.assertEqual(alias.read_bytes(), self.passphrase)
+
+    def test_cli_does_not_resolve_away_symlink_before_check(self):
+        pass_file = self.base / "pass.txt"
+        pass_file.write_bytes(self.passphrase)
+        pass_file.chmod(0o600)
+        link = self.base / "pass-link.txt"
+        link.symlink_to(pass_file)
+        run = subprocess.run(
+            [sys.executable, "scripts/vault_control.py", "init", "--vault", str(self.vault),
+             "--passphrase-file", str(link)], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertFalse(self.vault.exists())
+        self.assertEqual(pass_file.read_bytes(), self.passphrase)
+        self.assertNotIn(self.passphrase.decode(), run.stdout + run.stderr)
+
+    def test_private_read_detects_change_during_read(self):
+        source = self.base / "secret.txt"
+        source.write_bytes(b"synthetic-only")
+        source.chmod(0o600)
+        actual_read = os.read
+        changed = False
+        def change_after_read(fd, size):
+            nonlocal changed
+            chunk = actual_read(fd, size)
+            if chunk and not changed:
+                changed = True
+                before = source.stat()
+                source.write_bytes(b"synthetic-new!")
+                os.utime(source, ns=(before.st_atime_ns, before.st_mtime_ns + 1_000_000_000))
+            return chunk
+        with patch("autopilot.secret_vault.os.read", side_effect=change_after_read):
+            with self.assertRaises(VaultError):
+                read_private_file(source)
+        self.assertTrue(changed)
+
+    def test_private_read_rejects_oversized_file_before_reading(self):
+        source = self.base / "secret.txt"
+        source.write_bytes(b"synthetic-only")
+        source.chmod(0o600)
+        with patch("autopilot.secret_vault.os.read") as reader:
+            with self.assertRaises(VaultError):
+                read_private_file(source, max_bytes=3)
+            reader.assert_not_called()
+
+    def test_private_read_rejects_hardlinks_and_symlinked_parent(self):
+        source = self.base / "secret.txt"
+        source.write_bytes(b"synthetic-only")
+        source.chmod(0o600)
+        hardlink = self.base / "hardlink.txt"
+        os.link(source, hardlink)
+        with self.assertRaises(VaultError):
+            read_private_file(hardlink)
+        hardlink.unlink()
+        directory_link = self.base / "linked-directory"
+        directory_link.symlink_to(self.base, target_is_directory=True)
+        with self.assertRaises(VaultError):
+            read_private_file(directory_link / source.name)
+        self.assertEqual(source.read_bytes(), b"synthetic-only")
 
 
 if __name__ == "__main__":

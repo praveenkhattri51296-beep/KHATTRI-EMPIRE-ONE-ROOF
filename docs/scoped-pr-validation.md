@@ -44,14 +44,28 @@ merge will be blocked. Forks, out-of-list changes, renamed/copied files, stale
 heads, multiple marked owner comments, STOP, truncated metadata, unsafe checkout
 or unavailable API fail closed.
 
-The legacy full-history `audit` is **paused before checkout for main push,
-schedule and dispatch events**: a live main ref does not itself authorize
-protected or historical reads. Those main runs will report failure, not a
-successful full audit, until a separate owner-approved scope and guard are
-implemented. The old PR #64 full delegation is preserved only for that PR. A
-scoped PR pass is not full-suite, protected-data, backup, live-service or release
-proof. GitHub's runner, API and owner account remain trust dependencies; the
-PR #66 bootstrap also trusts its owner-controlled head workflow.
+The legacy full-history `audit` is **restricted to PR #64**; a live main ref does
+not itself authorize protected or historical reads. The proposed replacement on
+main push, schedule and owner dispatch is a distinctly named **current-tree
+scoped regression audit**, not a full audit. Before source materialization it
+checks STOP (including fail-closed handling of unknown variable values),
+event/ref identity, live ref, complete tree metadata and known protected blob
+aliases. STOP checks are snapshots; they do not interrupt a test already in
+progress or prove an external variable change was observed immediately. It
+reads nine explicit source/test blobs, verifies their
+Git object identities, runs bounded synthetic doctor/ultimate/verifier tests with
+a stripped environment, and rechecks the exact ref on a clean runner. It does not
+fetch history, upload artifacts, establish provider health or isolate arbitrary
+code from the network or runner filesystem. The jobs cannot prove unknown
+historical aliases or the absence of compromised selected code. An owner-dispatched
+Arena branch is labeled only as a **candidate preview**, not a trusted PR check.
+The new main lane is not deployed until merged and demonstrated by a main run.
+
+A scoped PR pass is not full-suite, protected-data, backup, live-service or release
+proof. The existing base-controlled target guard is unchanged: workflow/control
+changes, including this main-audit change, need a separate trusted bootstrap and
+cannot validate themselves. GitHub's runner, API and owner account remain trust
+dependencies; the PR #66 bootstrap also trusts its owner-controlled head workflow.
 
 ## Exact owner-account comment
 

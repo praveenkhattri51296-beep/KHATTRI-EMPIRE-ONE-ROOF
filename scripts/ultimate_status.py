@@ -103,20 +103,23 @@ def production_receipt_milestone(report: dict) -> dict:
         return unavailable
     rows, counts = report.get('receipts'), report.get('counts')
     if (type(rows) is not dict or set(rows) != EXPECTED_PRODUCTION_RECEIPTS
-            or type(counts) is not dict or type(report.get('release_ready')) is not bool
+            or type(counts) is not dict or set(counts) != {'verified', 'pending', 'blocked'}
+            or type(report.get('release_ready')) is not bool
             or any(type(counts.get(k)) is not int or counts[k] < 0 for k in ('verified', 'pending', 'blocked'))):
         return unavailable
     tally = {'verified': 0, 'pending': 0, 'blocked': 0}
     shapes = {'VERIFIED': (True, True), 'PENDING': (False, False), 'BLOCKED': (True, False)}
     for row in rows.values():
-        if type(row) is not dict or type(row.get('state')) is not str or row['state'] not in shapes:
+        if (type(row) is not dict or set(row) != {'state', 'present', 'passed'}
+                or type(row.get('state')) is not str or row['state'] not in shapes):
             return unavailable
         present, passed = shapes[row['state']]
         if row.get('present') is not present or row.get('passed') is not passed:
             return unavailable
         tally[row['state'].lower()] += 1
     complete = tally['verified'] == len(EXPECTED_PRODUCTION_RECEIPTS)
-    if any(counts[k] != tally[k] for k in tally) or report['release_ready'] is not complete:
+    if (tally['blocked'] or any(counts[k] != tally[k] for k in tally)
+            or report['release_ready'] is not complete):
         return unavailable
     return {'earned': 24 * tally['verified'] // len(EXPECTED_PRODUCTION_RECEIPTS),
             'possible': 24, 'passed': complete, 'state': 'LOCAL_GATE_REPORTED'}
@@ -129,8 +132,10 @@ def main() -> int:
     hygiene_ok, hygiene = run_json_check('hygiene_gate.py',
                                           lambda r: ok_field(r) and type(r.get('evidence')) is dict)
     agent_guard_ok, agent_guard = run_json_check('agent_guard.py', ok_field)
-    production_gate_ok, production_gate = run_json_check('production_gate.py',
-                                                          lambda r: no_failures(r) and type(r.get('counts')) is dict)
+    # A zero exit and an empty failure list do not prove that the seven rows,
+    # counts and release flag agree. Never promote malformed output to health.
+    production_gate_ok, production_gate = run_json_check(
+        'production_gate.py', lambda r: production_receipt_milestone(r)['state'] == 'LOCAL_GATE_REPORTED')
     evidence_readiness_ok, evidence_readiness = run_json_check('evidence_readiness.py', ok_field)
     animatic_preflight_ok, animatic_preflight = run_json_check('animatic_preflight.py', ok_field)
     packaging_preflight_ok, packaging_preflight = run_json_check('packaging_preflight.py', ok_field)
@@ -203,9 +208,13 @@ def main() -> int:
     # not independently verify a live account or consent for activation.
     ch1_readonly = False
     ch1_ready = False
-    toonbaazi_ready = (status_ok and production_gate_ok
-                       and status.get("toonbaazi", {}).get("release_ready") is True
-                       and production_gate.get("release_ready") is True)
+    local_toonbaazi_ready_claimed = (status_ok and production_gate_ok
+                                    and status.get("toonbaazi", {}).get("release_ready") is True
+                                    and production_gate.get("release_ready") is True)
+    # This legacy orchestrator cannot independently bind final media, rights,
+    # QC and owner approval to an authorized release. Preserve the local claim
+    # separately; local child assertions cannot open the release boundary.
+    toonbaazi_ready = False
     # This legacy orchestrator has no verifier for provider origin or restore
     # operations. A freshly printed self-assertion is not independent proof.
     restore_ready = False
@@ -302,7 +311,9 @@ def main() -> int:
             "public_brand_name":"Toonbaazi",
             "structure_validated": toonbaazi_ok,
             "validator": ["validator completed successfully"] if toonbaazi_ok else [],
-            "release_ready": toonbaazi_ready and production_gate.get("release_ready") is True,
+            "release_ready": toonbaazi_ready,
+            "local_release_ready_claimed": local_toonbaazi_ready_claimed,
+            "release_readiness_scope": "Local child claims are not independent final-media or publishing authorization.",
             "rights_ready": status.get("toonbaazi", {}).get("rights_ready") is True,
             "production_receipts": production_gate.get("counts",{}),
             "production_gate": production_gate.get("overall"),

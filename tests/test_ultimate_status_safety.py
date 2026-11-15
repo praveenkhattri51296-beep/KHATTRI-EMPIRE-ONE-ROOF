@@ -53,7 +53,11 @@ def invoke_synthetic(doctor_result, child_results=None, unsafe_report_target=Non
             'reports/hygiene-gate.json': {'ok': True, 'evidence': {
                 'unknown_zip_packages': [], 'retired_paths_present': [], 'pipeline_registry_safe': True}},
             'reports/agent-guard.json': {'ok': True},
-            'reports/production-gate.json': {'failures': [], 'counts': {'verified': 0}, 'release_ready': False},
+            'reports/production-gate.json': {
+                'failures': [], 'release_ready': False,
+                'counts': {'verified': 0, 'pending': 7, 'blocked': 0},
+                'receipts': {name: {'state': 'PENDING', 'present': False, 'passed': False}
+                             for name in ultimate_status.EXPECTED_PRODUCTION_RECEIPTS}},
             'reports/evidence-readiness.json': {'ok': True, 'verified_receipts': 0},
             'reports/animatic-preflight.json': {
                 'ok': True, 'animatic_exists': False, 'shots': 30, 'dialogue_cues': 53,
@@ -270,6 +274,53 @@ class UltimateDoctorFreshnessTests(unittest.TestCase):
                 milestone = ultimate_status.production_receipt_milestone(invalid)
                 self.assertEqual(milestone['earned'], 0)
                 self.assertFalse(milestone['passed'])
+
+    def test_malformed_production_gate_cannot_pass_or_claim_release(self):
+        rows = {name: {'state': 'VERIFIED', 'present': True, 'passed': True}
+                for name in ultimate_status.EXPECTED_PRODUCTION_RECEIPTS}
+        complete = {'failures': [], 'release_ready': True, 'receipts': rows,
+                    'counts': {'verified': 7, 'pending': 0, 'blocked': 0}}
+        invalid_reports = (
+            {'failures': [], 'counts': {}, 'release_ready': True},
+            dict(complete, counts={'verified': 6, 'pending': 1, 'blocked': 0}),
+            dict(complete, counts={'verified': True, 'pending': 0, 'blocked': 0}),
+            dict(complete, receipts={key: row for key, row in rows.items()
+                                     if key != 'owner-approval.json'}),
+            dict(complete, release_ready='true'),
+        )
+        for malformed in invalid_reports:
+            with self.subTest(malformed=malformed):
+                status = {'overall': 'ATTENTION', 'failures': [],
+                          'toonbaazi': {'release_ready': True}, 'finance_and_trading': {}}
+                code, report, _ = invoke_synthetic((True, json.dumps(synthetic_doctor())), {
+                    'production_gate.py': (True, json.dumps(malformed)),
+                    'owner_status.py': (True, json.dumps(status)),
+                })
+                self.assertEqual(code, 1)
+                self.assertEqual(report['overall'], 'BLOCKED')
+                self.assertFalse(report['integrity_checks']['production_receipt_gate'])
+                self.assertFalse(report['toonbaazi']['release_ready'])
+                self.assertFalse(report['mission_checks']['toonbaazi_release_ready'])
+                self.assertEqual(report['mission_milestones']['toonbaazi']['production_receipts']['state'],
+                                 'UNVERIFIED')
+
+    def test_all_local_receipts_are_not_independent_final_release_proof(self):
+        gate = {'failures': [], 'release_ready': True,
+                'receipts': {name: {'state': 'VERIFIED', 'present': True, 'passed': True}
+                             for name in ultimate_status.EXPECTED_PRODUCTION_RECEIPTS},
+                'counts': {'verified': 7, 'pending': 0, 'blocked': 0}}
+        status = {'overall': 'ATTENTION', 'failures': [],
+                  'toonbaazi': {'release_ready': True}, 'finance_and_trading': {}}
+        code, report, _ = invoke_synthetic((True, json.dumps(synthetic_doctor())), {
+            'production_gate.py': (True, json.dumps(gate)),
+            'owner_status.py': (True, json.dumps(status)),
+        })
+        self.assertEqual(code, 0)  # report generation succeeded; ATTENTION is not readiness
+        self.assertEqual(report['overall'], 'ATTENTION')
+        self.assertTrue(report['toonbaazi']['local_release_ready_claimed'])
+        self.assertFalse(report['toonbaazi']['release_ready'])
+        self.assertFalse(report['mission_checks']['toonbaazi_release_ready'])
+        self.assertTrue(report['blockers'])
 
     def test_invalid_fresh_output_fails_closed(self):
         cases = [

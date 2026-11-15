@@ -38,9 +38,11 @@ class EvidenceReadinessTests(unittest.TestCase):
         self.assertTrue(all(value is False for value in plan["boundaries"].values()))
         self.assertEqual(plan["sources"]["dialogue_cues"]["speaker_counts"],{"KHATTRI":16,"GOLU":16,"ROCKY":14,"PROFESSOR":1})
 
-    def test_gate_is_scheduled(self):
+    def test_gate_step_is_legacy_pr64_only(self):
         workflow=(ROOT/".github/workflows/control-plane.yml").read_text(encoding="utf-8")
-        self.assertIn("python scripts/evidence_readiness.py",workflow)
+        audit=workflow.split("\n  audit:\n",1)[1].split("\n  scoped_pr:\n",1)[0]
+        self.assertIn("if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 64 }}",audit)
+        self.assertIn("python scripts/evidence_readiness.py",audit)
 
 
 if __name__=="__main__":

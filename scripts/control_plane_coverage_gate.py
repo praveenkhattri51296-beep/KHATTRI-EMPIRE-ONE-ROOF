@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 try:
     from scripts.safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
-    from scripts.owner_doctor import status_attestation_safely_gated
+    from scripts.owner_doctor import control_plane_jobs, status_attestation_safely_gated
 except ModuleNotFoundError:
     from safe_improvement_runner import QUEUE_CONFIG_SHA256, unique_object
-    from owner_doctor import status_attestation_safely_gated
+    from owner_doctor import control_plane_jobs, status_attestation_safely_gated
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
@@ -18,16 +18,14 @@ CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
 
 def workflow_timeouts_valid(workflow: str, maximum_minutes: int) -> bool:
     """Each independent job needs exactly one explicit bounded timeout."""
-    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
-    names = ['audit', 'scoped_pr', 'scoped_final', 'target_guard']
-    if (len(parts) != 9 or parts[1::2] != names
-            or type(maximum_minutes) is not int or maximum_minutes <= 0):
+    jobs = control_plane_jobs(workflow)
+    if not jobs or type(maximum_minutes) is not int or maximum_minutes <= 0:
         return False
     expected = str(maximum_minutes)
     all_timeouts = re.findall(r'(?m)^[ \t]*timeout-minutes:[ \t]*(\d+)[ \t]*$', workflow)
-    return (all_timeouts == [expected] * len(names)
+    return (all_timeouts == [expected] * len(jobs)
             and all(re.findall(r'(?m)^    timeout-minutes:[ \t]*(\d+)[ \t]*$', job) == [expected]
-                    for job in parts[2::2]))
+                    for job in jobs.values()))
 
 
 def main():

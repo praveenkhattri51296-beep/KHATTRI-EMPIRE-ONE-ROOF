@@ -1,0 +1,4 @@
+# Shadow-only build context: do not include the repository or real data.
+*
+!Dockerfile
+!shadow_probe.py

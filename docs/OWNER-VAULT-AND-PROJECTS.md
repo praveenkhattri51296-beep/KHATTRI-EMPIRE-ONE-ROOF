@@ -1,0 +1,174 @@
+# Khattri ka simple Drive vault + project plan
+
+**Abhi status:** owner ke mutabik laptop par C:, D:, E:, F: aur G: hain.
+Yeh owner-reported candidates hain, is session ne laptop ya drives ko observe
+nahin kiya. Kisi fixed virtual-drive letter par dependency nahin hai.
+Cryptomator ne pehle `My-Vault-01` ko unlocked dikhaya tha, lekin us waqt
+virtual mount access verify nahin hua. Isse deletion ka conclusion nahin
+nikalta. Vault file access, dummy-file test, cloud sync, backup aur restore
+abhi verify nahin huye. Owner **sirf laptop** use karna chahta hai; iPhone setup
+ya payment zaroori nahin. Koi secret chat mein nahin chahiye. 🔒
+
+## Ek master passphrase, abhi sirf laptop
+
+**Existing vault hai to naya vault mat banayein.** Neeche ke pehle teen steps
+sirf naye setup ke liye historical guidance hain; existing vault ko recreate,
+overwrite, rename ya move na karein. Pehle existing vault aur working mount ko
+owner laptop par verify karein. Hamein us laptop ka direct access nahin hai.
+
+**Cryptomator** laptop par encryption karta hai; Google Drive for desktop
+encrypted vault files sync karta hai. [Official desktop download](https://cryptomator.org/downloads/)
+available hai. iPhone app optional hai aur writing ke liye paid unlock ki
+zaroorat ho sakti hai; abhi uski zaroorat nahin.
+
+1. Current **Vault Name** box mein ek naya naam, jaise `My-Vault-01`, likhkar
+   **Next** karein. Yeh naam hai, password nahin; agar naam pehle se hai to naya
+   choose karein. Purana vault overwrite ya merge mat karein.
+2. Storage location par **Custom Location → Choose** dabayein. Google Drive for
+   desktop ke synced **My Drive** mein
+   [PERSONAL_ENCRYPTED_VAULT](https://drive.google.com/drive/folders/1ovqUh0ggImpPeYDOcJ1aBaJ44mfYVdUh)
+   parent folder choose karein, kisi existing vault ka folder nahin. Location
+   field mein is parent ke neeche naya vault naam dikhna chahiye. Earlier C:
+   proposal se Drive sync confirm nahin tha; Drive folder select karne ke baad
+   naya path check karein. Drive folder na dikhe to pehle Google Drive for desktop install/sign in karke uska
+   sync folder available karein; listed presets mein Drive ka na dikhna akela
+   installation prove nahin karta. `Downloads` apne aap Drive sync nahin hota.
+   Cryptomator khud sync tool nahin hai. Expert settings aayein to defaults
+   rehne dein.
+3. Password screen par ek **strong, unique master passphrase** sirf laptop par
+   enter karein; chat, Git, email, logs, screenshots ya automation file mein kabhi
+   nahin. Recovery key option choose karne par jo key aaye, use passphrase ki
+   tarah private rakhein, jaise surakshit paper copy par. Use chat mein na bhejein.
+4. Ab green **Unlock** dabayein aur apni passphrase sirf laptop par daalein;
+   **Share** dabane ki zaroorat nahin. Khule hue Cryptomator virtual drive mein
+   ek non-sensitive dummy file add karein—Drive par ciphertext wale vault folder
+   mein directly nahin. Drive sync complete hone dein, phir lock/unlock karke
+   file check karein. Important data move karne se pehle complete encrypted
+   vault ka separate backup aur safe test restore karein. Agar passphrase aur
+   recovery key dono kho gaye, vault unlock na ho sakega. Kisi aur device ko add
+   karna optional hai; iPhone ke liye Face ID zaroori nahin.
+
+**Mount kisi fixed drive letter par nirbhar nahin hai.** Vault folder ko delete,
+rename, recreate ya move na karein. Agar existing vault app mein available ho,
+Cryptomator ki vault settings mein supported mount option owner khud check karein.
+Windows par installed volume type ke hisaab se [folder mount](https://github.com/cryptomator/docs/blob/main/docs/desktop/volume-type.mdx)
+bhi available ho sakta hai; yeh machine par verify nahin hua, aur driver/settings
+ko bina samjhe change nahin karna chahiye. Mount unavailable hone ka matlab data delete
+hona nahin hai. Real credentials se pehle sirf dummy file, sync aur separate
+backup/restore test karein. Password, recovery key, private logs ya secret values
+chat/screenshots mein na bhejein.
+
+Drive sign-in, local device biometrics, and the vault passphrase are distinct.
+A bot name, a signed-in browser, or a folder title does **not** prove Khattri's
+identity. Actual dashboard passkey login would require a real HTTPS domain,
+server-side verification and the owner's device enrollment; none is installed
+here. A compromised unlocked device/account can still expose accessible data.
+
+**Sync rule:** ek file ko ek time par ek device se edit karein; switch karne se
+pehle sync complete hone dein. Conflict aaye to dono versions preserve karke
+review karein; automatic delete, merge ya overwrite nahin. Google Drive sync
+alone is not an independent backup. No zero-conflict or zero-loss guarantee.
+
+The latest narrow Drive metadata read found the known `PERSONAL_ENCRYPTED_VAULT`
+folder at My Drive root with one direct active child folder. The earlier photo
+showed a same-named folder under the `DO NOT TOUCH — KHATTRI HERE` folder; the
+owner subsequently stated that they moved that same folder out themselves.
+Do not move it back, merge or delete anything automatically. The child
+previously reported one owner permission, `shared=false`, and zero direct active
+children at that earlier moment. These are point-in-time metadata observations,
+not proof of encryption, exclusive access, all other locations, backup, or
+recovery. This metadata read made no changes.
+
+## Bridge ZIP ka option — metadata-only
+
+Owner ne Windows Downloads ke dated bridge ZIP aur one-time laptop access ka
+option poochha. Is session ko laptop ya uske Downloads ka direct access nahin
+hai. Connected Drive mein [BRIDGE-LAPTOP](https://drive.google.com/drive/folders/1qN-BXO968aKBwvuIJHZZyGGJ1A7iCpE3)
+folder mila: latest metadata listing mein 17 active direct items aur unke andar
+koi direct ZIP nahin tha. Active names ki `2026111` search mein koi match nahin
+mila. Downloads wala ZIP isi folder ka hai ya nahin, aur connected Drive
+laptop ke synced account se same hai ya nahin, yeh verify nahin hai.
+
+Folder mein private-key, credential aur token jaise naam wali files bhi dikhi;
+unka content nahin khola ya copy kiya. Four code/launcher files ke provider
+MD5 aur sizes earlier incident inventory se match hue. Yeh metadata comparison
+hai, authenticated integrity check, current bytes ki fresh review, Windows ZIP
+match ya installed-runtime proof nahin. Earlier bridge static review ne
+execution-policy bypass, background scheduling aur OAuth access risks report
+kiye the. Isliye old ZIP ko abhi run/share na karein aur uske credentials reuse
+na karein. Is inspection mein Drive ki file ya sharing change nahin ki. Drive
+ka read-only content lock encryption nahin hai aur apne aap download rokta nahin.
+
+Bridge laptop connection aur Cryptomator file encryption alag cheezein hain.
+Short-lived, owner-approved, read-only laptop session ek future design target
+hai; device enrollment, secure transport aur working one-time access abhi
+verify nahin huye. Existing vault waise hi rakhein; credentials ya private
+keys chat mein na bhejein.
+
+## Projects without accidental mixing
+
+- CH1 and CH2, Instagram, Facebook, Trading and future projects get **different
+  project identifiers and namespaces**, not reused names or folders. CH1 stays
+  English-only with no dubbing; A CLEAN, B DARK-VOICE-V3 and C FIRST-PIC-V3 and
+  their own voices remain unchanged. These creative selections do not authorize
+  publishing or establish rights.
+- One owner-unlocked vault is convenient, but folders within it are **not**
+  separate security boundaries: anyone/process with an unlocked vault can
+  potentially access all of them. Future bots/workers need separately scoped
+  service identities, permissions, storage and credentials per project. Never
+  use the human master passphrase as a bot credential. A single password reused
+  across separate vaults would not give strong compartmentalization.
+- `autopilot/project_registry.py` is an **unintegrated local metadata prototype**.
+  On an explicitly initialized, dedicated SQLite database it transactionally
+  reserves an opaque project ID and proposed namespace, treats the same request
+  ID plus same metadata as a replay, and refuses conflicting names or changed
+  requests without replacing records. It creates no project folders, does no
+  provider call and grants no access. It has no owner login. Project keys,
+  platforms and IDs are stored as **plaintext metadata** in SQLite, so never
+  put passwords, tokens or other sensitive content in those fields. It rejects
+  attached databases and temporary schema objects (including TEMP triggers)
+  on the supplied connection; use a fresh, trusted dedicated connection, not
+  one shared with noncooperating code. This check is not a security sandbox.
+- Its coordination is only for cooperating processes using **one local SQLite
+  database** on a suitable local filesystem. Do not place the database in a
+  Drive-synced or network folder: independent synced copies do not form a shared
+  transactional ledger. Existing cloud folders, aliases, similar names, ACLs,
+  account IDs and other machines are not inspected. Before actual integration,
+  inventory existing projects and perform exclusive provisioning, access checks,
+  reconciliation and backups. A successful reservation is not isolation proof.
+- Use a new UUIDv4 request ID for a new reservation, and retain/reuse that same
+  ID and metadata for a retry. A reused ID with changed details or an occupied
+  key returns a conflict, preserving the old row. Database/I/O errors can leave
+  an uncertain outcome: use the prototype's read-only `lookup_request` against
+  the same trusted database before retrying. Do not log secrets or put them in
+  project-key/platform fields.
+
+## 24/7 ka seedha sach
+
+The replacement session-only CH1 observer and its watcher reported an initial
+match for the selected local files and were running at their last process check.
+They are not a persistent host, cloud monitor, independent alert or 24/7 proof;
+a quiet log does not prove ongoing health. A future always-on setup needs a
+durable host, separate project-scoped service access, an independent
+heartbeat/alert route and tested restart/restore. An
+unattended worker cannot use a locked vault without an owner-approved way to
+unlock or access the specific secret; storing access for automation changes the
+risk. The existing controller write hold and other approval gates remain in
+place. **Trading/fund movement always needs explicit owner sign-off.**
+
+## Local checks, not deployment
+
+- `python3 -B scripts/test_guardian_fixtures.py` runs the fixed allowlisted
+  Guardian/controller/project-registry selection in a disposable source fixture.
+- `python3 -B scripts/test_personal_vault_fixtures.py` runs only selected custom
+  vault tests on synthetic data and source files, without reading old ZIPs.
+- The existing custom `.pvault` prototype is **not** Cryptomator and is on a
+  safety hold for real use. Its Windows source guards do not modify historical
+  packages or installed copies. See [its current limitations](../personal-vault/README.md).
+
+Official references: [desktop vault creation](https://github.com/cryptomator/docs/blob/main/docs/desktop/adding-vaults.mdx),
+[iOS support and pricing](https://github.com/cryptomator/docs/blob/main/docs/ios/setup.mdx),
+[iOS biometric/keychain behavior](https://github.com/cryptomator/docs/blob/main/docs/ios/vault-management.mdx),
+[Google Drive support](https://github.com/cryptomator/docs/blob/main/docs/misc/supported-cloud-services.mdx),
+[desktop recovery and keychains](https://github.com/cryptomator/docs/blob/main/docs/desktop/password-and-recovery-key.mdx),
+and [sync conflicts](https://github.com/cryptomator/docs/blob/main/docs/desktop/sync-conflicts.mdx).

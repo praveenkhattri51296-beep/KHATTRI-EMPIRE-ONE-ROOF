@@ -15,6 +15,12 @@ A secure, local-first automation layer around the existing content bank and publ
 
 The write-capable local controller cycle is currently held; `python main.py run` is not a 24/7 deployment and does not release the hold.
 
+## Local secret vault & experimental prototypes
+
+- **Local secret vault:** do not use its CLI or Python API with real credentials. Local synthetic-only mitigations include refusing `--consume-inputs`, linked inputs and duplicate entries, plus cooperative locking and bounded reads. Races, noncooperating writers, filesystem trust and recovery remain unresolved; older copies are unchanged. See [`docs/SECRET-VAULT.md`](docs/SECRET-VAULT.md).
+- **Simple owner vault & project registry:** [`docs/OWNER-VAULT-AND-PROJECTS.md`](docs/OWNER-VAULT-AND-PROJECTS.md) documents an owner-operated Drive vault plan. `autopilot/project_registry.py` is a separate, unintegrated SQLite metadata prototype; it cannot create projects or prove security isolation.
+- **Experimental guardian probe & retry policy:** [`docs/EXPERIMENTAL-GUARDIAN.md`](docs/EXPERIMENTAL-GUARDIAN.md) covers the isolated `autopilot/guardian_probe.py` and `autopilot/guardian_retry_policy.py` prototypes (synthetic fixtures only, not deployed).
+
 ## CH1 continuity prototype
 
 [`docs/CH1-CONTINUITY.md`](docs/CH1-CONTINUITY.md) describes a separate local-only checker for the six selected CH1 preview/voice files and declared English-only, no-dubbing metadata, plus an offline comparator for manually supplied provider metadata. A session-only same-host observer can supervise one local watcher, check its output and emit fixed-code exceptions, but it sends no notifications and does not restart itself. The prototype is not integrated into the existing controller, deployed on a durable host, connected to cloud storage, or a content-generation or publishing system. The supplied snapshot and heartbeat are unauthenticated; results do not prove cloud health, media language, rights, approval, YouTube access, an independent alert or continuous uptime. Release remains on hold.

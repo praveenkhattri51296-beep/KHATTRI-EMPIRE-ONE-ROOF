@@ -15,11 +15,15 @@ A secure, local-first automation layer around the existing content bank and publ
 
 The write-capable local controller cycle is currently held; `python main.py run` is not a 24/7 deployment and does not release the hold.
 
-## Local secret vault & experimental prototypes
+## Safety holds & experimental prototypes
 
+- **Windows Guardian and Control Center:** the updated source entrypoints are disabled and automatic cleanup has been removed/disabled locally. Historical Guardian V4 and Control Center V1.9 packages and installed copies are unchanged and may still have unsafe cleanup; do not install, run or remove those copies using their scripts.
 - **Local secret vault:** do not use its CLI or Python API with real credentials. Local synthetic-only mitigations include refusing `--consume-inputs`, linked inputs and duplicate entries, plus cooperative locking and bounded reads. Races, noncooperating writers, filesystem trust and recovery remain unresolved; older copies are unchanged. See [`docs/SECRET-VAULT.md`](docs/SECRET-VAULT.md).
+- **Personal Vault V2:** the custom `.pvault` format is experimental and must not be used with real data. The Windows setup/GUI/automation/removal source is held; historical ZIPs and installed copies are unchanged. See [`personal-vault/README.md`](personal-vault/README.md).
+- **Protected packages:** legacy package and Owner Safe Archive verification entrypoints now block before reading historical artifacts in the source checkout; tests use fabricated fixtures only.
 - **Simple owner vault & project registry:** [`docs/OWNER-VAULT-AND-PROJECTS.md`](docs/OWNER-VAULT-AND-PROJECTS.md) documents an owner-operated Drive vault plan. `autopilot/project_registry.py` is a separate, unintegrated SQLite metadata prototype; it cannot create projects or prove security isolation.
 - **Experimental guardian probe & retry policy:** [`docs/EXPERIMENTAL-GUARDIAN.md`](docs/EXPERIMENTAL-GUARDIAN.md) covers the isolated `autopilot/guardian_probe.py` and `autopilot/guardian_retry_policy.py` prototypes (synthetic fixtures only, not deployed).
+- **Deployment drafts:** [`deployment/README.md`](deployment/README.md) contains isolated shadow-probe and CH1 observer staging templates (synthetic fixtures only, not deployed).
 
 ## CH1 continuity prototype
 

@@ -49,8 +49,10 @@ def main():
     )
     if any(connection.get(key) is not False for key in forbidden_connection):
         failures.append("backdoor or secret-collection capability enabled")
-    if default.get("mode") != "READ_ONLY_METADATA" or default.get("candidate_drives") != ["C:", "E:", "F:", "G:"]:
-        failures.append("read-only drive scope drift")
+    if (default.get("mode") != "READ_ONLY_METADATA"
+            or default.get("candidate_drives") != ["C:", "D:", "E:", "F:", "G:"]
+            or default.get("drive_presence_must_be_observed") is not True):
+        failures.append("read-only drive scope or presence requirement drift")
     for key in ("reads_file_contents", "opens_encrypted_vaults", "requests_vault_passphrase", "moves_files", "deletes_files", "changes_permissions", "installs_software", "requires_administrator"):
         if default.get(key) is not False:
             failures.append("unsafe default capability: " + key)
@@ -65,7 +67,9 @@ def main():
             failures.append("unsafe mutation default: " + key)
     if any(value is not False for value in superseded.values()):
         failures.append("blocked V4/bypass path re-enabled")
-    if evidence.get("laptop_c_e_f_g_inventory_observed") is not False or evidence.get("trading_material_touched") is not False:
+    if (evidence.get("laptop_c_e_f_g_inventory_observed") is not False
+            or evidence.get("laptop_c_d_e_f_g_inventory_observed") is not False
+            or evidence.get("trading_material_touched") is not False):
         failures.append("unobserved laptop evidence overstated")
 
     report = {

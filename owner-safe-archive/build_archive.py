@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Reproduce and verify the historical owner archive without modifying its artifacts.
+"""Synthetic archive reconstruction; the historical archive is on scope hold.
 
-The legacy archive intentionally contains exactly three separately preserved ZIPs.
-A mismatch requires an independently reviewed artifact update; this verifier never
-replaces the archive, manifest or hash, including on interruption.
+The source-checkout entrypoint refuses verification before reading protected
+artifacts. Synthetic fixture reconstruction is not historical authorization,
+integrity evidence, restore proof, or a publication procedure.
 """
 import hashlib
 import io
@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_ROOT = ROOT
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.snapshot_budget_gate import evaluate as snapshot_preflight
@@ -37,7 +38,9 @@ MAX_MANIFEST_BYTES = 10_000
 
 
 def bounded_read(path, limit):
-    """Refuse symlinks, nonregular inputs and unbounded reads; never alter them."""
+    """Block source-root reads; an alternate root must be synthetic and isolated."""
+    if ROOT.resolve() == SOURCE_ROOT:
+        raise ValueError("historical owner archive reads are on protected-scope hold")
     rel = path.relative_to(ROOT)
     if path.is_symlink() or any((ROOT.joinpath(*rel.parts[:i])).is_symlink() for i in range(1, len(rel.parts))):
         raise ValueError("symlinked path is not permitted")
@@ -94,6 +97,10 @@ def build_bytes(payload):
 
 
 def verify():
+    # Refuse the source checkout before preflight or any protected read. Tests
+    # may patch ROOT and all artifact paths to exclusively synthetic fixtures.
+    if ROOT.resolve() == SOURCE_ROOT:
+        raise ValueError("historical owner archive verification is on protected-scope hold")
     if set(SOURCES) != EXPECTED_NAMES:
         raise ValueError("archive membership differs from the three-package contract")
     _, failures = snapshot_preflight(ROOT, reserve_bytes=MAX_ARCHIVE_BYTES + MAX_MANIFEST_BYTES + 200,

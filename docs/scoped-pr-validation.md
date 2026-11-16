@@ -55,11 +55,12 @@ Platform-managed logs are outside this check.
 
 A changed control or path list requires a separately reviewed bootstrap; the
 normal `pull_request_target` lane deliberately cannot approve its own future
-changes. The PR #81 bootstrap originates strictly from `main` commit
-`61147e5c52b04d91db010a663b579c23a1902ba9` on dedicated branch
-`arena/329a02d8-youtube-uploader` to add the reviewed non-excluded
-`personal-vault/*` source/doc files and synthetic `tests/test_personal_vault.py`
-to `SCOPED_PATHS` and include `test_personal_vault` in `scoped_pr`:
+changes. The PR #82 bootstrap originates strictly from `main` commit
+`eb20b925eb7f4279aaec71b848ed4904c875e177` on dedicated branch
+`arena/54567f23-youtube-uploader` to add the reviewed non-excluded
+`owner-control-center/*`, `owner-safe-archive/*`, laptop/rights contract gates,
+and synthetic tests to `SCOPED_PATHS` and run those 7 test modules in
+`scoped_pr`:
 
 - Only that exact `pull_request` identity may update scoped control files, and
   its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`.

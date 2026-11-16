@@ -3,7 +3,7 @@
   "episode": "tb-s01e01",
   "status": "requirements_only_assets_not_created",
   "source_plan": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
-  "source_plan_sha256": "cafd1dbce01fe5a1e5820b8baacb1813cc7b6018b62bf2341245da88753154a4",
+  "source_plan_sha256": "9a780d40bfd1fadd136e4d814a1afe11ed954cbc0add7ae8a017727c86da41e8",
   "required_assets": 63,
   "assets": [
     {

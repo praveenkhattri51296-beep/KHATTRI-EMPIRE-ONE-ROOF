@@ -268,17 +268,11 @@ class Dashboard:
                     self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8")
                     self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
                     self.end_headers(); self.wfile.write(body); return
-                safe_downloads = {
-                    "/downloads/ch1-verifier-v10.zip": app.root / "bridge/ch1-verifier-v10/UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip",
-                    "/downloads/owner-safe-archive-v1.zip": app.root / "owner-safe-archive/Owner-Safe-Archive-v1.zip",
-                }
-                if path in safe_downloads:
-                    package = safe_downloads[path]
-                    body = package.read_bytes()
-                    self.send_response(200); self.send_header("Content-Type", "application/zip")
-                    self.send_header("Content-Disposition", f'attachment; filename="{package.name}"')
-                    self.send_header("Content-Length", str(len(body))); self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff"); self.end_headers(); self.wfile.write(body); return
+                # Historical package downloads are held even for a local
+                # session: authentication is not authorization to access or
+                # distribute protected artifacts. Never read their bytes here.
+                if path in ("/downloads/ch1-verifier-v10.zip", "/downloads/owner-safe-archive-v1.zip"):
+                    return self.send_json({"error": "package download held"}, 403)
                 owner_pages = ("/animatic-review.html", "/animatic-review-v1.html", "/table-read.html", "/retention-review.html",
                                "/ch2-pre-voice.html", "/voice-lab.html", "/team-work.html", "/score-proof.html",
                                "/master-workboard.html", "/ultimate-workboard.html", "/rough-timing-player.html")
@@ -314,12 +308,14 @@ class Dashboard:
                         return self.send_json({"error": "invalid content length"}, 400)
                     if length <= 0 or length > 8192:
                         return self.send_json({"error": "command envelope required"}, 400)
+                    cycle_invoked = False
                     try:
                         envelope = json.loads(self.rfile.read(length).decode("utf-8"))
                         # Reject STOP and runtime state drift before claiming the
                         # envelope; run_once repeats the check before its first action.
                         app.controller.assert_safe_cycle()
                         command = app.command_gate.claim(envelope)
+                        cycle_invoked = True
                         report = app.controller.run_once()
                     except (UnicodeDecodeError, json.JSONDecodeError):
                         return self.send_json({"error": "invalid JSON"}, 400)
@@ -327,9 +323,11 @@ class Dashboard:
                         status = 409 if "replay" in str(exc) or "ledger full" in str(exc) else 400
                         return self.send_json({"error": str(exc)}, status)
                     except CycleStopped as exc:
-                        return self.send_json({"error": str(exc), "actions_started": False}, 423)
+                        started = exc.actions_started if cycle_invoked else False
+                        return self.send_json({"error": str(exc), "actions_started": started}, 423)
                     except CycleBlocked as exc:
-                        return self.send_json({"error": str(exc), "actions_started": False}, 409)
+                        started = exc.actions_started if cycle_invoked else False
+                        return self.send_json({"error": str(exc), "actions_started": started}, 409)
                     return self.send_json({"command": command, "report": report})
                 self.send_error(404)
             def log_message(self, fmt, *args): print("dashboard:", fmt % args)

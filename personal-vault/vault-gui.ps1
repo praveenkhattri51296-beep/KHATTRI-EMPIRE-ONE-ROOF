@@ -1,3 +1,8 @@
+# SAFETY HOLD: legacy setup can overwrite settings and automatically delete paths.
+# This source-only guard does not affect historical ZIPs or installed copies.
+Write-Host 'Personal Vault V2 setup is on safety hold. No files or tasks were changed.'
+exit 2
+
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -160,12 +165,14 @@ $run.Add_Click({
     if ($created.ExitCode -ne 0) { throw (Safe-ProcessError $created 'Encrypted vault creation failed safely.') }
     $status.Text='STEP 2/3 - Authenticating and hashing every encrypted file...'; $form.Refresh()
     $verified=Invoke-Vault -Arguments @('verify','--vault',$vault,'--passphrase-stdin') -Passphrase $p1 -Confirmation $p1
-    if ($verified.ExitCode -ne 0) { Remove-Item -LiteralPath $vault -Force -ErrorAction SilentlyContinue; throw (Safe-ProcessError $verified 'Verification failed; incomplete vault removed.') }
+    if ($verified.ExitCode -ne 0) { throw (Safe-ProcessError $verified 'Verification failed; vault retained for investigation and is not trusted.') }
     $status.Text='STEP 3/3 - Performing a real temporary restore test...'; $form.Refresh()
     $testDestination=Join-Path $env:TEMP ('OwnerVaultRestoreTest-'+[Guid]::NewGuid().ToString('N'))
     $restored=Invoke-Vault -Arguments @('extract','--vault',$vault,'--destination',$testDestination,'--passphrase-stdin') -Passphrase $p1 -Confirmation $p1
-    if ($restored.ExitCode -ne 0) { Remove-Item -LiteralPath $testDestination -Recurse -Force -ErrorAction SilentlyContinue; throw (Safe-ProcessError $restored 'Test restore failed; vault retained for investigation but is not trusted.') }
-    Remove-Item -LiteralPath $testDestination -Recurse -Force -ErrorAction Stop
+    if ($restored.ExitCode -ne 0) { throw (Safe-ProcessError $restored 'Test restore failed; destination and vault retained for investigation.') }
+    # Do not auto-delete a path merely because a name was generated here.
+    # A successful test restore is plaintext and requires a safe cleanup design.
+    throw 'Restore test retained for review; automatic plaintext cleanup is not approved.'
     $automation='disabled by owner'
     if ($autoCheck.Checked) {
       $status.Text='Installing owner-only weekly automatic snapshots...'; $form.Refresh()

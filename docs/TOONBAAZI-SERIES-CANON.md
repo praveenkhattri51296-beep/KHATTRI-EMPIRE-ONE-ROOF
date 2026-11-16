@@ -41,7 +41,7 @@ The battle explores 100–200 combinations and keeps at most ten diverse options
 
 ## EP01 production package
 
-The one active script is `toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md`: the owner-selected Version B with an 8:30 production revision. Its deterministic active package contains 14 scenes, 42 planned shots, 46 cues, 48 scratch subtitle events and 63 uncreated asset requirements. V1 and Version A are inactive comparison evidence only; no duplicate `script-v2.md` exists.
+The one active script is `toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md`: the owner-selected Version B with an 8:30 production revision. Its current deterministic active package contains 14 scenes, 42 planned shots, 47 cues, 49 scratch subtitle events and 63 uncreated asset requirements. V1 and Version A are inactive comparison evidence only; no duplicate `script-v2.md` exists. These are planning counts, not evidence of recorded dialogue, reviewed subtitles or completed assets.
 
 Planning is ready, quality is not proven. It cannot become release-ready until independent originality review, spoken table read, animatic review, asset rights, current platform-policy review, render QC and owner story/publish approval exist.
 

@@ -36,8 +36,8 @@ These are board identifiers, not finished files. Remaining planned assets: 25 P1
 
 ## Continuity issues to resolve before animatic approval
 
-1. **Chit reveal location:** the active script introduces the damp exam-prep chit under the empty raincoat in S03 and pays it off in S14. The generated S02-C shot intent also says “planted-chit reveal”, while S03-C says the same. Do not treat both as canonical. The director should keep the script's S03 reveal unless the owner approves a script change; correct the generator/board consistently after that decision.
-2. **Chit asset coverage:** S03-C and S14-C refer to the chit, but no dedicated chit identifier appears in the current 63-asset board. Specify a traceable prop treatment or explicit asset ID and propagate it through the generator, dependent hashes and rights intake before locking visuals. This brief does not change the current board or inflate its count.
+1. **Chit reveal location:** the active script introduces the damp exam-prep chit under the empty raincoat in S03 and pays it off in S14. The local S02-C generator/board wording has been corrected to the named-network discovery, matching the script instead of repeating the S03 chit reveal. Hash-linked planning outputs were regenerated in an isolated fixture; the selected script and voice-casting lock were not changed. This is a local planning correction, not a director's approval or an animatic review.
+2. **Chit asset coverage:** S03-C and S14-C refer to the chit, but no dedicated chit identifier appears in the current 63-asset board. Specify a traceable prop treatment or explicit asset ID and propagate it through the generator, dependent hashes and rights intake before locking visuals. The local S02 wording correction does not add an asset or resolve this issue.
 3. **Readability and pacing:** thirty phones, a vote bar, multiple table messages and screen prompts must work on a mobile-sized viewing test; scratch subtitle timings are not measured against performances. The S11 eight-cue scene needs a real timed read and an edit if it overruns.
 
 ## Actual evidence and release sequence

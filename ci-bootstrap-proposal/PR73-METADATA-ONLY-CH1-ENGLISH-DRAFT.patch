@@ -1,0 +1,493 @@
+--- a/scripts/scoped_pr_validation.py
++++ b/scripts/scoped_pr_validation.py
+@@ -35,7 +35,15 @@
+ MAX_RESPONSE = 4_000_000
+ MAX_SOURCE = 2_000_000
+ MAX_FILES = 100
+-# The only paths eligible for materialization or PR changes. Adding paths or
++# Narrow, owner-scoped metadata exception for PR #73 only. These two files
++# are NEVER added to the checkout list and are not content-reviewed here.
++METADATA_PR = 73
++METADATA_BRANCH = 'arena/4d8f4850-youtube-uploader'
++METADATA_PATHS = frozenset({'AGENTS.md', 'CLAUDE.md'})
++METADATA_BLOB = 'ab23e6e19a3113708d4e69280e0c9a023d2e8423'
++METADATA_FILE_BYTES = 41138
++MAX_METADATA_FILE_BYTES = 200_000
++# The paths eligible for materialization or normal PR changes. Adding paths or
+ # changing the control code needs a separately reviewed bootstrap; the normal
+ # pull_request_target lane requires these controls to match trusted main.
+ SCOPED_PATHS = frozenset({
+@@ -172,6 +180,16 @@
+         raise ScopeError('unsupported event')
+ 
+ 
++def metadata_only_paths(identity: Identity | None) -> frozenset[str]:
++    """PR #73's exact owner branch may describe two extra blobs, not check them out."""
++    if identity is None:
++        return frozenset()
++    validate_identity(identity)
++    if identity.number == METADATA_PR and identity.branch == METADATA_BRANCH:
++        return METADATA_PATHS
++    return frozenset()
++
++
+ def _unique(pairs):
+     result = {}
+     for key, value in pairs:
+@@ -245,13 +263,18 @@
+         if type(pr['changedFiles']) is not int or len(changes) != pr['changedFiles'] or not changes:
+             raise ScopeError('changed-path metadata incomplete')
+         seen = set()
++        metadata_only = metadata_only_paths(identity)
+         for row in changes:
+             if (type(row) is not dict or set(row) != {'path', 'changeType'}
+-                    or row['path'] not in SCOPED_PATHS
++                    or row['path'] not in (SCOPED_PATHS | metadata_only)
+                     or row['changeType'] not in ('ADDED', 'MODIFIED', 'DELETED')
++                    or (row['path'] in metadata_only and row['changeType'] != 'MODIFIED')
+                     or row['path'].casefold() in seen):
+                 raise ScopeError('changed path outside scoped inputs')
+             seen.add(row['path'].casefold())
++        extra = {path.casefold() for path in metadata_only}
++        if seen.intersection(extra) and seen != extra:
++            raise ScopeError('instruction-only PR scope drift')
+         comments = _connection(pr['comments'])
+         marked = []
+         for comment in comments:
+@@ -272,7 +295,7 @@
+         raise ScopeError('snapshot incomplete') from None
+ 
+ 
+-def validate_tree(tree: object, running: object) -> None:
++def validate_tree(tree: object, running: object, identity: Identity | None = None) -> None:
+     """Check HEAD tree metadata, protected aliases and running control identity."""
+     try:
+         if (type(tree) is not dict or tree.get('truncated') is not False or type(tree.get('tree')) is not list
+@@ -292,9 +315,10 @@
+                 raise ScopeError('ambiguous tree')
+             return out
+         head, run = entries(tree), entries(running)
++        metadata_only = metadata_only_paths(identity)
+         if any(p == 'STOP' or p.startswith('STOP/') for p in head):
+             raise ScopeError('tracked stop request')
+-        if not (SCOPED_PATHS | EXCLUDED_PATHS) <= head.keys():
++        if not (SCOPED_PATHS | EXCLUDED_PATHS | metadata_only) <= head.keys():
+             raise ScopeError('tree incomplete')
+         excluded = {head[path]['sha'] for path in EXCLUDED_PATHS}
+         for path in SCOPED_PATHS:
+@@ -302,6 +326,19 @@
+             if (row.get('type') != 'blob' or row.get('mode') not in ('100644', '100755')
+                     or row['sha'] in excluded):
+                 raise ScopeError('scoped source metadata invalid')
++        if metadata_only:
++            candidates = set()
++            for path in metadata_only:
++                row = head[path]
++                if (row.get('type') != 'blob' or row.get('mode') != '100644'
++                        or row['sha'] in excluded or row['sha'] != METADATA_BLOB
++                        or type(row.get('size')) is not int
++                        or row['size'] != METADATA_FILE_BYTES
++                        or not 0 < row['size'] <= MAX_METADATA_FILE_BYTES):
++                    raise ScopeError('instruction metadata invalid')
++                candidates.add((row['sha'], row['size']))
++            if len(candidates) != 1:
++                raise ScopeError('instruction blobs differ')
+         for path in (WORKFLOW, VERIFIER, SCANNER_REQUIREMENTS):
+             if path not in run or any(head[path].get(k) != run[path].get(k) for k in ('mode', 'type', 'sha')):
+                 raise ScopeError('running control differs from head')
+@@ -342,7 +379,7 @@
+     validate_snapshot(before, identity)
+     tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
+     running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
+-    validate_tree(tree, running)
++    validate_tree(tree, running, identity)
+     if identity.number > 66:
+         # A head-controlled pull_request workflow is not itself a trusted
+         # control. Future PRs must match the live base as well; the separate
+@@ -350,7 +387,7 @@
+         # candidate code.
+         base = (running if identity.workflow_sha == identity.base else
+                 fetch(f'/repos/{REPOSITORY}/git/trees/{identity.base}?recursive=1', token))
+-        validate_tree(tree, base)
++        validate_tree(tree, base, identity)
+     after = fetch('/graphql', token, payload)
+     validate_snapshot(after, identity)
+     if before != after:
+--- a/.github/workflows/control-plane.yml
++++ b/.github/workflows/control-plane.yml
+@@ -332,7 +332,15 @@
+           MAX_RESPONSE = 4_000_000
+           MAX_SOURCE = 2_000_000
+           MAX_FILES = 100
+-          # The only paths eligible for materialization or PR changes. Adding paths or
++          # Narrow, owner-scoped metadata exception for PR #73 only. These two files
++          # are NEVER added to the checkout list and are not content-reviewed here.
++          METADATA_PR = 73
++          METADATA_BRANCH = 'arena/4d8f4850-youtube-uploader'
++          METADATA_PATHS = frozenset({'AGENTS.md', 'CLAUDE.md'})
++          METADATA_BLOB = 'ab23e6e19a3113708d4e69280e0c9a023d2e8423'
++          METADATA_FILE_BYTES = 41138
++          MAX_METADATA_FILE_BYTES = 200_000
++          # The paths eligible for materialization or normal PR changes. Adding paths or
+           # changing the control code needs a separately reviewed bootstrap; the normal
+           # pull_request_target lane requires these controls to match trusted main.
+           SCOPED_PATHS = frozenset({
+@@ -469,6 +477,16 @@
+                   raise ScopeError('unsupported event')
+ 
+ 
++          def metadata_only_paths(identity: Identity | None) -> frozenset[str]:
++              """PR #73's exact owner branch may describe two extra blobs, not check them out."""
++              if identity is None:
++                  return frozenset()
++              validate_identity(identity)
++              if identity.number == METADATA_PR and identity.branch == METADATA_BRANCH:
++                  return METADATA_PATHS
++              return frozenset()
++
++
+           def _unique(pairs):
+               result = {}
+               for key, value in pairs:
+@@ -542,13 +560,18 @@
+                   if type(pr['changedFiles']) is not int or len(changes) != pr['changedFiles'] or not changes:
+                       raise ScopeError('changed-path metadata incomplete')
+                   seen = set()
++                  metadata_only = metadata_only_paths(identity)
+                   for row in changes:
+                       if (type(row) is not dict or set(row) != {'path', 'changeType'}
+-                              or row['path'] not in SCOPED_PATHS
++                              or row['path'] not in (SCOPED_PATHS | metadata_only)
+                               or row['changeType'] not in ('ADDED', 'MODIFIED', 'DELETED')
++                              or (row['path'] in metadata_only and row['changeType'] != 'MODIFIED')
+                               or row['path'].casefold() in seen):
+                           raise ScopeError('changed path outside scoped inputs')
+                       seen.add(row['path'].casefold())
++                  extra = {path.casefold() for path in metadata_only}
++                  if seen.intersection(extra) and seen != extra:
++                      raise ScopeError('instruction-only PR scope drift')
+                   comments = _connection(pr['comments'])
+                   marked = []
+                   for comment in comments:
+@@ -569,7 +592,7 @@
+                   raise ScopeError('snapshot incomplete') from None
+ 
+ 
+-          def validate_tree(tree: object, running: object) -> None:
++          def validate_tree(tree: object, running: object, identity: Identity | None = None) -> None:
+               """Check HEAD tree metadata, protected aliases and running control identity."""
+               try:
+                   if (type(tree) is not dict or tree.get('truncated') is not False or type(tree.get('tree')) is not list
+@@ -589,9 +612,10 @@
+                           raise ScopeError('ambiguous tree')
+                       return out
+                   head, run = entries(tree), entries(running)
++                  metadata_only = metadata_only_paths(identity)
+                   if any(p == 'STOP' or p.startswith('STOP/') for p in head):
+                       raise ScopeError('tracked stop request')
+-                  if not (SCOPED_PATHS | EXCLUDED_PATHS) <= head.keys():
++                  if not (SCOPED_PATHS | EXCLUDED_PATHS | metadata_only) <= head.keys():
+                       raise ScopeError('tree incomplete')
+                   excluded = {head[path]['sha'] for path in EXCLUDED_PATHS}
+                   for path in SCOPED_PATHS:
+@@ -599,6 +623,19 @@
+                       if (row.get('type') != 'blob' or row.get('mode') not in ('100644', '100755')
+                               or row['sha'] in excluded):
+                           raise ScopeError('scoped source metadata invalid')
++                  if metadata_only:
++                      candidates = set()
++                      for path in metadata_only:
++                          row = head[path]
++                          if (row.get('type') != 'blob' or row.get('mode') != '100644'
++                                  or row['sha'] in excluded or row['sha'] != METADATA_BLOB
++                                  or type(row.get('size')) is not int
++                                  or row['size'] != METADATA_FILE_BYTES
++                                  or not 0 < row['size'] <= MAX_METADATA_FILE_BYTES):
++                              raise ScopeError('instruction metadata invalid')
++                          candidates.add((row['sha'], row['size']))
++                      if len(candidates) != 1:
++                          raise ScopeError('instruction blobs differ')
+                   for path in (WORKFLOW, VERIFIER, SCANNER_REQUIREMENTS):
+                       if path not in run or any(head[path].get(k) != run[path].get(k) for k in ('mode', 'type', 'sha')):
+                           raise ScopeError('running control differs from head')
+@@ -639,7 +676,7 @@
+               validate_snapshot(before, identity)
+               tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
+               running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
+-              validate_tree(tree, running)
++              validate_tree(tree, running, identity)
+               if identity.number > 66:
+                   # A head-controlled pull_request workflow is not itself a trusted
+                   # control. Future PRs must match the live base as well; the separate
+@@ -647,7 +684,7 @@
+                   # candidate code.
+                   base = (running if identity.workflow_sha == identity.base else
+                           fetch(f'/repos/{REPOSITORY}/git/trees/{identity.base}?recursive=1', token))
+-                  validate_tree(tree, base)
++                  validate_tree(tree, base, identity)
+               after = fetch('/graphql', token, payload)
+               validate_snapshot(after, identity)
+               if before != after:
+--- a/tests/test_scoped_pr_validation.py
++++ b/tests/test_scoped_pr_validation.py
+@@ -60,6 +60,221 @@
+                                       'repo': {'full_name': scoped.REPOSITORY}},
+                              'base': {'sha': identity.base, 'ref': 'main',
+                                       'repo': {'full_name': scoped.REPOSITORY}}}}
++
++
++class Pr73MetadataOnlyTests(unittest.TestCase):
++    def identity(self, number=73, branch=scoped.METADATA_BRANCH, event='pull_request_target'):
++        return scoped.Identity(number, branch, 'c' * 40, 'a' * 40, 'c' * 40, event)
++
++    def fixture(self, identity):
++        value = snapshot(identity)
++        pr = value['data']['repository']['pullRequest']
++        pr['changedFiles'] = 2
++        pr['files']['totalCount'] = 2
++        pr['files']['nodes'] = [
++            {'path': 'AGENTS.md', 'changeType': 'MODIFIED'},
++            {'path': 'CLAUDE.md', 'changeType': 'MODIFIED'},
++        ]
++        tree, running = trees()
++        for path in sorted(scoped.METADATA_PATHS):
++            tree['tree'].append({'path': path, 'mode': '100644', 'type': 'blob',
++                                 'sha': scoped.METADATA_BLOB, 'size': scoped.METADATA_FILE_BYTES})
++        return value, tree, running
++
++    def test_exact_pr_branch_only_metadata_without_materialization(self):
++        for event_name in ('pull_request', 'pull_request_target'):
++            identity = self.identity(event=event_name)
++            document, tree, running = self.fixture(identity)
++            with self.subTest(event=event_name):
++                self.assertEqual(scoped.metadata_only_paths(identity), scoped.METADATA_PATHS)
++                scoped.validate_snapshot(document, identity)
++                scoped.validate_tree(tree, running, identity)
++        self.assertTrue(scoped.METADATA_PATHS.isdisjoint(scoped.SCOPED_PATHS))
++        self.assertTrue(scoped.METADATA_PATHS.isdisjoint(scoped.EXCLUDED_PATHS))
++        for wrong in (self.identity(number=74), self.identity(branch='arena/different')):
++            document, _, _ = self.fixture(wrong)
++            with self.subTest(number=wrong.number, branch=wrong.branch), self.assertRaises(scoped.ScopeError):
++                scoped.validate_snapshot(document, wrong)
++
++    def test_owner_scope_and_unchanged_head_are_still_mandatory(self):
++        identity = self.identity()
++        document, _, _ = self.fixture(identity)
++        wrong_owner = copy.deepcopy(document)
++        wrong_owner['data']['repository']['pullRequest']['comments']['nodes'][0]['author'] = {'login': 'not-owner'}
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(wrong_owner, identity)
++        stale = copy.deepcopy(document)
++        stale['data']['repository']['pullRequest']['headRefOid'] = 'f' * 40
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(stale, identity)
++        denied = copy.deepcopy(document)
++        node = denied['data']['repository']['pullRequest']['comments']['nodes'][0]
++        authorization = scoped.expected_document(identity)
++        authorization['protected_reads_authorized'] = True
++        node['body'] = scoped.MARKER + '\n' + json.dumps(authorization)
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(denied, identity)
++
++    def test_exact_two_modified_paths_no_scope_creep(self):
++        identity = self.identity()
++        document, _, _ = self.fixture(identity)
++        for change in ('ADDED', 'DELETED', 'RENAMED', 'COPIED'):
++            invalid = copy.deepcopy(document)
++            invalid['data']['repository']['pullRequest']['files']['nodes'][0]['changeType'] = change
++            with self.subTest(change=change), self.assertRaises(scoped.ScopeError):
++                scoped.validate_snapshot(invalid, identity)
++        incomplete = copy.deepcopy(document)
++        conn = incomplete['data']['repository']['pullRequest']['files']
++        conn['nodes'].pop(); conn['totalCount'] = 1
++        incomplete['data']['repository']['pullRequest']['changedFiles'] = 1
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(incomplete, identity)
++        extra = copy.deepcopy(document)
++        conn = extra['data']['repository']['pullRequest']['files']
++        conn['nodes'].append({'path': 'README.md', 'changeType': 'MODIFIED'}); conn['totalCount'] = 3
++        extra['data']['repository']['pullRequest']['changedFiles'] = 3
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(extra, identity)
++        renamed = copy.deepcopy(document)
++        renamed['data']['repository']['pullRequest']['files']['nodes'][0]['path'] = 'nested/AGENTS.md'
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(renamed, identity)
++
++    def test_metadata_is_regular_bounded_equal_and_not_protected_alias(self):
++        identity = self.identity()
++        _, tree, running = self.fixture(identity)
++        for key, value in (('mode', '120000'), ('mode', '100755'), ('type', 'tree'),
++                           ('size', 0), ('size', True), ('size', '1000'),
++                           ('size', scoped.MAX_METADATA_FILE_BYTES + 1), ('sha', 'e' * 40)):
++            invalid = copy.deepcopy(tree)
++            next(row for row in invalid['tree'] if row['path'] == 'AGENTS.md')[key] = value
++            with self.subTest(key=key, value=value), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(invalid, running, identity)
++        missing = copy.deepcopy(tree)
++        missing['tree'] = [row for row in missing['tree'] if row['path'] != 'AGENTS.md']
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_tree(missing, running, identity)
++        alias = copy.deepcopy(tree)
++        next(row for row in alias['tree'] if row['path'] in scoped.EXCLUDED_PATHS)['sha'] = scoped.METADATA_BLOB
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_tree(alias, running, identity)
++
++    def test_other_equal_pairs_cannot_use_the_instruction_exception(self):
++        identity = self.identity()
++        _, tree, running = self.fixture(identity)
++        for key, value in (('sha', 'e' * 40), ('size', scoped.METADATA_FILE_BYTES + 1)):
++            invalid = copy.deepcopy(tree)
++            for row in invalid['tree']:
++                if row['path'] in scoped.METADATA_PATHS:
++                    row[key] = value
++            with self.subTest(key=key), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(invalid, running, identity)
++
++    def test_live_rechecks_controls_and_authorization(self):
++        identity = self.identity()
++        document, tree, running = self.fixture(identity)
++        responses = iter([document, tree, running, document])
++        scoped.verify_live(identity, 'fixture', lambda *_: next(responses))
++        stale = copy.deepcopy(document)
++        stale['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] += ' '
++        responses = iter([document, tree, running, stale])
++        with self.assertRaises(scoped.ScopeError):
++            scoped.verify_live(identity, 'fixture', lambda *_: next(responses))
++        unsafe = copy.deepcopy(running)
++        next(row for row in unsafe['tree'] if row['path'] == scoped.VERIFIER)['sha'] = 'e' * 40
++        responses = iter([document, tree, unsafe, document])
++        with self.assertRaises(scoped.ScopeError):
++            scoped.verify_live(identity, 'fixture', lambda *_: next(responses))
++
++    def test_exception_honours_stop_and_casefold_collision(self):
++        identity = self.identity()
++        _, tree, running = self.fixture(identity)
++        for path in ('STOP', 'agents.md'):
++            invalid = copy.deepcopy(tree)
++            invalid['tree'].append({'path': path, 'mode': '100644', 'type': 'blob',
++                                    'sha': 'f' * 40, 'size': 1})
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(invalid, running, identity)
++
++    def test_exception_requires_all_trusted_control_blobs_to_match(self):
++        identity = self.identity()
++        _, tree, running = self.fixture(identity)
++        for path in (scoped.WORKFLOW, scoped.VERIFIER, scoped.SCANNER_REQUIREMENTS):
++            invalid = copy.deepcopy(running)
++            next(row for row in invalid['tree'] if row['path'] == path)['sha'] = 'f' * 40
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(tree, invalid, identity)
++
++    def test_pull_request_exception_also_matches_trusted_base(self):
++        identity = scoped.Identity(73, scoped.METADATA_BRANCH, 'c' * 40, 'a' * 40,
++                                   'a' * 40, 'pull_request')
++        document, tree, running = self.fixture(identity)
++        responses = iter([document, tree, running, running, document])
++        scoped.verify_live(identity, 'fixture', lambda *_: next(responses))
++        for path in (scoped.WORKFLOW, scoped.VERIFIER, scoped.SCANNER_REQUIREMENTS):
++            bad_base = copy.deepcopy(running)
++            next(row for row in bad_base['tree'] if row['path'] == path)['sha'] = 'f' * 40
++            responses = iter([document, tree, running, bad_base])
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.verify_live(identity, 'fixture', lambda *_: next(responses))
++
++    def test_exception_requires_complete_sized_metadata(self):
++        identity = self.identity()
++        _, tree, running = self.fixture(identity)
++        for path in sorted(scoped.METADATA_PATHS):
++            invalid = copy.deepcopy(tree)
++            next(row for row in invalid['tree'] if row['path'] == path).pop('size')
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(invalid, running, identity)
++
++    def test_actual_embedded_precheckout_emits_no_instruction_files(self):
++        identity = self.identity(event='pull_request')
++        document, tree, running = self.fixture(identity)
++        workflow = WORKFLOW.read_text().split('\n  scoped_pr:\n', 1)[1]
++        block = workflow.split('      - name: Verify scoped owner authorization before checkout\n', 1)[1]
++        block = block.split('\n      - name: Fetch exact scoped checkout', 1)[0]
++        lines = block.splitlines(); start = lines.index('        run: |') + 1
++        shell = '\n'.join(line[10:] for line in lines[start:])
++        with tempfile.TemporaryDirectory(prefix='metadata-pr-guard-') as tmp:
++            root = Path(tmp)
++            for name, value in (('event', event(identity)), ('snapshot', document),
++                                ('tree', tree), ('running', running)):
++                (root / (name + '.json')).write_text(json.dumps(value))
++            (root / 'output').touch()
++            (root / 'sitecustomize.py').write_text("""import os, urllib.request
++from pathlib import Path
++class Response:
++ def __init__(self,req): self.req=req; self.status=200
++ def geturl(self): return self.req.full_url
++ def read(self,_n):
++  u=self.req.full_url; p=Path(os.environ['FIXTURE_ROOT'])
++  n=('snapshot.json' if u.endswith('/graphql') else 'tree.json' if os.environ['PR_HEAD'] in u else 'running.json')
++  return (p/n).read_bytes()
++ def __enter__(self): return self
++ def __exit__(self,*args): pass
++class Opener:
++ def open(self,req,timeout): return Response(req)
++urllib.request.build_opener=lambda *args: Opener()
++""")
++            env = {'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
++                   'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
++                   'GITHUB_EVENT_NAME': identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
++                   'GITHUB_WORKFLOW_SHA': identity.workflow_sha, 'GITHUB_OUTPUT': str(root / 'output'),
++                   'PR_NUMBER': str(identity.number), 'PR_BASE': identity.base, 'PR_HEAD': identity.head,
++                   'PR_HEAD_REF': identity.branch, 'PR_HEAD_REPOSITORY': scoped.REPOSITORY,
++                   'GH_TOKEN': 'fixture', 'CONTROL_PLANE_STOP': ''}
++            result = subprocess.run(['bash', '-c', shell], cwd=root, env=env,
++                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
++            self.assertEqual(result.returncode, 0, result.stderr.decode())
++            patterns = set((root / 'output').read_text().splitlines()[1:-1])
++            self.assertEqual(patterns, {'/' + path for path in scoped.SCOPED_PATHS})
++            self.assertTrue(patterns.isdisjoint({'/' + path for path in scoped.METADATA_PATHS}))
++            bad = copy.deepcopy(tree)
++            next(row for row in bad['tree'] if row['path'] == 'AGENTS.md')['mode'] = '120000'
++            (root / 'tree.json').write_text(json.dumps(bad))
++            denied = subprocess.run(['bash', '-c', shell], cwd=root, env=env,
++                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
++            self.assertNotEqual(denied.returncode, 0)
+ 
+ 
+ class ScopedMetadataTests(unittest.TestCase):
+@@ -287,7 +502,7 @@
+             root = Path(tmp); source = root / 'source'; source.mkdir()
+             self.git(source, 'init', '-q')
+             self.git(source, 'config', 'uploadpack.allowFilter', 'true')
+-            for i, path in enumerate(sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS)):
++            for i, path in enumerate(sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS | scoped.METADATA_PATHS)):
+                 file = source / path; file.parent.mkdir(parents=True, exist_ok=True)
+                 file.write_text(f'synthetic fixture {i}\n')
+             self.git(source, 'add', '.')
+@@ -321,6 +536,10 @@
+             identity = scoped.Identity(66, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE, head, 'b'*40, 'pull_request')
+             scoped.verify_checkout(target, identity)
+             self.assertFalse(any((target / p).exists() for p in scoped.EXCLUDED_PATHS))
++            # Even for PR #73, instruction files remain absent from an actual sparse checkout.
++            pr73 = scoped.Identity(73, scoped.METADATA_BRANCH, 'c' * 40, head, 'c' * 40, 'pull_request_target')
++            scoped.verify_checkout(target, pr73)
++            self.assertFalse(any((target / p).exists() for p in scoped.METADATA_PATHS))
+             self.git(target, 'config', 'core.sparseCheckoutCone', 'true')
+             with self.assertRaises(scoped.ScopeError): scoped.verify_checkout(target, identity)
+             self.git(target, 'config', '--unset', 'core.sparseCheckoutCone')
+--- a/docs/scoped-pr-validation.md
++++ b/docs/scoped-pr-validation.md
+@@ -34,6 +34,16 @@
+ checks those base-control identities. A changed control or path list requires a
+ separately reviewed bootstrap; this lane deliberately cannot approve its own
+ future changes.
++
++For PR #73 on its exact Arena branch only, `AGENTS.md` and `CLAUDE.md` may
++be the only changed files as the pinned matching, non-executable blobs. Their
++exact Git blob ID and size are pinned and checked against known protected blob
++aliases, while the files remain excluded from the scoped checkout. The pin
++does not itself imply review or approval. Owner and automated checks
++must separately review the actual instruction content. This exception does
++not certify accuracy, safety, embedded-secret absence, or release readiness,
++and does not apply to other PRs or branches. Exact authorization remains
++required for each base/head. Unknown historic aliases remain unproven.
+ 
+ Both the scoped test and clean-runner final jobs must pass for the exact PR head.
+ For PR #67 and later, also inspect the metadata-only target-event run for the

@@ -1,3 +1,6 @@
+# SAFETY HOLD: do not launch packages, create staging, or change tasks until
+# this source is reviewed and tested on Windows. Historical packages differ.
+throw 'Owner Control Center source is on safety hold; no changes were made.'
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -21,12 +24,13 @@ function New-SecureRunRoot {
       & icacls.exe $candidate '/inheritance:r' '/grant:r' $grant '/Q'|Out-Null
       if ($LASTEXITCODE -ne 0) { throw 'Windows ACL restriction failed.' }
       $probe=Join-Path $candidate '.write-test'
-      [IO.File]::WriteAllText($probe,'owner-only',[Text.UTF8Encoding]::new($false))
-      Remove-Item -LiteralPath $probe -Force -ErrorAction Stop
+      $probeHandle=[IO.File]::Open($probe,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+      try {$probeBytes=[Text.Encoding]::UTF8.GetBytes('owner-only');$probeHandle.Write($probeBytes,0,$probeBytes.Length)} finally {$probeHandle.Dispose()}
+      # Retain the probe and staging; cleanup is disabled.
       return $candidate
     } catch {
       $errors += $_.Exception.Message
-      try { Remove-Item -LiteralPath $candidate -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+      # A failed creation or ACL check does not prove ownership. Never delete.
     }
   }
   throw ('Windows blocked both fresh owner-only staging locations: '+(($errors|Select-Object -First 2)-join ' | '))
@@ -50,14 +54,15 @@ function Prepare-Packages {
     if (-not (Test-Path -LiteralPath (Join-Path $uh 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $vault 'START-HERE.cmd')) -or -not (Test-Path -LiteralPath (Join-Path $guardian 'START-HERE.cmd'))) { throw 'Embedded package validation failed after extraction.' }
     return [PSCustomObject]@{Root=$runRoot;UH=$uh;Vault=$vault;Guardian=$guardian}
   } catch {
-    if ($runRoot) { try { Remove-Item -LiteralPath $runRoot -Recurse -Force -ErrorAction SilentlyContinue } catch {} }
+    # Preserve the entire attempt, including any unverified paths, on failure.
     throw
   }
 }
 
 function Remove-Staging($Packages) {
+  # Deliberate no-op. A path string is not proof of creation or ownership.
   if ($Packages -and $Packages.Root) {
-    try { Remove-Item -LiteralPath $Packages.Root -Recurse -Force -ErrorAction Stop } catch {}
+    Write-Warning 'Automatic staging cleanup is disabled; staging was retained.'
   }
 }
 
@@ -96,7 +101,7 @@ CURRENT HONEST BOUNDARY
 
 1. Unfortunately Human V9 proves exact @unfortunatelyhuman_ + UC identity with youtube.readonly. It cannot edit, upload or apply branding.
 2. Owner Guardian V4 monitors Defender, Firewall, SmartScreen, UAC, update age, disk health, vault freshness and task health every six hours.
-3. Guardian cleans only its own old reports and stale Control Center staging. It never auto-deletes personal files, Downloads, browser data, Recycle Bin or vault snapshots.
+3. Automatic cleanup is disabled in the updated source; history and staging are retained. Historical packages and installed copies are unchanged.
 4. Owner Secure Vault V2 remains isolated and unchanged. Optional weekly snapshots use Windows DPAPI and a limited scheduled task.
 5. Google-required consent cannot be bypassed. Branding writes and Toonbaazi channel identity remain unproven and fail-closed.
 "@

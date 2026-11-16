@@ -1,3 +1,8 @@
+# SAFETY HOLD: legacy automation may delete a path after verification failure.
+# This source-only guard does not affect historical ZIPs or installed copies.
+Write-Host 'Personal Vault V2 automation is on safety hold. No files were changed.'
+exit 2
+
 $ErrorActionPreference='Stop'
 $stateRoot=$PSScriptRoot
 $statusPath=Join-Path $stateRoot 'last-status.json'
@@ -58,8 +63,8 @@ try {
   if ($created.ExitCode -ne 0) { throw 'Encrypted snapshot creation failed safely.' }
   $verified=Invoke-Vault $node $script @('verify','--vault',$vault,'--passphrase-stdin') ([string]$settings.passphrase)
   if ($verified.ExitCode -ne 0) {
-    Remove-Item -LiteralPath $vault -Force -ErrorAction SilentlyContinue
-    throw 'New snapshot failed authentication verification and was removed.'
+    # Preserve the path for review; its identity may have changed since creation.
+    throw 'New snapshot failed authentication verification; it was retained for review.'
   }
   $hash=(Get-FileHash -LiteralPath $vault -Algorithm SHA256).Hash.ToLowerInvariant()
   Write-Status $true ('Verified encrypted snapshot created; SHA-256 '+$hash) $name

@@ -1,0 +1,14 @@
+# Historical reference only: Railway Config as Code is deprecated and is not
+# available for new services; legacy support ends 2026-12-01 per Railway docs.
+# Do not put this file at a deploy root or use it for a new service.
+# A passing /livez means the shadow probe alone is alive, not the ecosystem.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+numReplicas = 1
+healthcheckPath = "/livez"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

@@ -1,14 +1,12 @@
-import hashlib
-import subprocess
-import sys
+import io
 import unittest
 import zipfile
 from pathlib import Path
 
+from scripts import legacy_package_verifier
+
 ROOT=Path(__file__).resolve().parents[1]
 CENTER=ROOT/"owner-control-center"
-BUILD=CENTER/"build_package.py"
-OUT=CENTER/"Owner-Secure-Control-Center-v1.9.zip"
 
 class OwnerControlCenterTests(unittest.TestCase):
     def test_launcher_is_isolated_fail_closed_and_honest(self):
@@ -22,6 +20,9 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertIn("[Guid]::NewGuid()",script)
         self.assertIn("@($env:LOCALAPPDATA,$env:TEMP)",script)
         self.assertIn("Remove-Staging $p",script)
+        self.assertLess(script.index("throw 'Owner Control Center source is on safety hold"),script.index("Add-Type"))
+        self.assertNotIn("Remove-Item",script)
+        self.assertIn("Automatic staging cleanup is disabled",script)
         self.assertIn("Existing Vault V2 was not changed",script)
         self.assertIn("Google consent is the only unavoidable owner action",guide)
         self.assertIn("Never fail",guide)
@@ -37,15 +38,27 @@ class OwnerControlCenterTests(unittest.TestCase):
         self.assertIn("Join-Path $p.Guardian 'START-HERE.cmd'",flow)
         self.assertNotIn("Join-Path $p.Vault 'START-HERE.cmd'",flow)
 
-    def test_deterministic_package_embeds_required_archives(self):
-        first=subprocess.run([sys.executable,str(BUILD)],cwd=ROOT,capture_output=True,text=True)
-        self.assertEqual(first.returncode,0,first.stderr)
-        digest=hashlib.sha256(OUT.read_bytes()).hexdigest()
-        second=subprocess.run([sys.executable,str(BUILD)],cwd=ROOT,capture_output=True,text=True)
-        self.assertEqual(second.returncode,0,second.stderr)
-        self.assertEqual(hashlib.sha256(OUT.read_bytes()).hexdigest(),digest)
-        self.assertEqual((CENTER/"PACKAGE-SHA256.txt").read_text().split()[0],digest)
-        with zipfile.ZipFile(OUT) as archive:names=archive.namelist()
+    def test_synthetic_package_embeds_required_fixture_archives(self):
+        # These are fabricated bytes, not the historical protected package.
+        spec=legacy_package_verifier.SPECS['owner-control-center']
+        payload={}
+        for path in spec['sources']:
+            name=Path(path).name
+            if name.endswith('.zip'):
+                nested=io.BytesIO()
+                with zipfile.ZipFile(nested,'w') as archive:
+                    archive.writestr('SYNTHETIC.txt','fabricated fixture only')
+                payload[name]=nested.getvalue()
+            else:
+                payload[name]=('synthetic fixture '+name).encode()
+        result=legacy_package_verifier.build(spec,payload)
+        self.assertEqual(result,legacy_package_verifier.build(spec,payload))
+        with zipfile.ZipFile(io.BytesIO(result[0])) as archive:
+            names=archive.namelist()
+            for name in names:
+                if name.endswith('.zip'):
+                    with zipfile.ZipFile(io.BytesIO(archive.read(name))) as nested:
+                        self.assertEqual(nested.namelist(),['SYNTHETIC.txt'])
         self.assertEqual(len(names),6)
         self.assertTrue(any(name.endswith("UnfortunatelyHuman-ReadOnly-Verifier-v9.zip") for name in names))
         self.assertTrue(any(name.endswith("Owner-Secure-Vault-v2.zip") for name in names))

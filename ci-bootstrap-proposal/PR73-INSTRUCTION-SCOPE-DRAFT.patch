@@ -1,0 +1,74 @@
+--- a/scripts/scoped_pr_validation.py
++++ b/scripts/scoped_pr_validation.py
+@@ -40,6 +40,8 @@
+ # pull_request_target lane requires these controls to match trusted main.
+ SCOPED_PATHS = frozenset({
+     '.github/workflows/control-plane.yml',
++    'AGENTS.md',
++    'CLAUDE.md',
+     'README.md',
+     'autopilot/__init__.py',
+     'autopilot/agents.py',
+--- a/.github/workflows/control-plane.yml
++++ b/.github/workflows/control-plane.yml
+@@ -337,6 +337,8 @@
+           # pull_request_target lane requires these controls to match trusted main.
+           SCOPED_PATHS = frozenset({
+               '.github/workflows/control-plane.yml',
++              'AGENTS.md',
++              'CLAUDE.md',
+               'README.md',
+               'autopilot/__init__.py',
+               'autopilot/agents.py',
+--- a/tests/test_scoped_pr_validation.py
++++ b/tests/test_scoped_pr_validation.py
+@@ -80,6 +80,34 @@
+                                      'OWNER_VALIDATION_REPOSITORY': scoped.REPOSITORY,
+                                      'OWNER_VALIDATION_PR': '66', 'GH_TOKEN': 'fixture'}, clear=True):
+             self.assertFalse(full_auth.runtime_authorized(ROOT))
++
++    def test_instruction_files_are_exactly_scoped_and_keep_existing_guards(self):
++        # This is a synthetic authorization: no real owner approval or source
++        # checkout is inferred from a test fixture.
++        instructions = {'AGENTS.md', 'CLAUDE.md'}
++        self.assertTrue(instructions <= scoped.SCOPED_PATHS)
++        self.assertTrue(instructions.isdisjoint(scoped.EXCLUDED_PATHS))
++        current = copy.deepcopy(self.snapshot)
++        pr = current['data']['repository']['pullRequest']
++        pr['changedFiles'] = 2
++        pr['files']['totalCount'] = 2
++        pr['files']['nodes'] = [{'path': name, 'changeType': 'MODIFIED'} for name in sorted(instructions)]
++        scoped.validate_snapshot(current, self.identity)
++        missing_auth = copy.deepcopy(current)
++        missing_auth['data']['repository']['pullRequest']['comments']['nodes'][0]['author'] = {'login': 'not-owner'}
++        with self.assertRaises(scoped.ScopeError):
++            scoped.validate_snapshot(missing_auth, self.identity)
++        for path in sorted(instructions):
++            aliased = copy.deepcopy(self.tree)
++            excluded_sha = next(row['sha'] for row in aliased['tree'] if row['path'] in scoped.EXCLUDED_PATHS)
++            next(row for row in aliased['tree'] if row['path'] == path)['sha'] = excluded_sha
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.validate_tree(aliased, self.running)
++        for path in ('nested/AGENTS.md', 'CLAUDE.md.bak'):
++            outside = copy.deepcopy(current)
++            outside['data']['repository']['pullRequest']['files']['nodes'][0]['path'] = path
++            with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
++                scoped.validate_snapshot(outside, self.identity)
+ 
+     def test_stale_head_base_branch_fork_and_ancestry_block(self):
+         variants = []
+--- a/docs/scoped-pr-validation.md
++++ b/docs/scoped-pr-validation.md
+@@ -34,6 +34,12 @@
+ checks those base-control identities. A changed control or path list requires a
+ separately reviewed bootstrap; this lane deliberately cannot approve its own
+ future changes.
++
++The root `AGENTS.md` and `CLAUDE.md` are scoped source inputs; this does not
++certify the truth or safety of their instructions, owner review, or release
++readiness. Their contents are materialized on every scoped test checkout,
++so they must not contain credentials or other protected data. Known protected
++blob aliases remain excluded and unknown historical aliases remain unproven.
+ 
+ Both the scoped test and clean-runner final jobs must pass for the exact PR head.
+ For PR #67 and later, also inspect the metadata-only target-event run for the

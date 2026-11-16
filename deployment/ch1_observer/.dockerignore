@@ -1,0 +1,12 @@
+# Defense in depth for the explicitly prepared context; not an upload boundary.
+**
+!Dockerfile
+!autopilot
+!autopilot/__init__.py
+!autopilot/safety.py
+!scripts
+!scripts/__init__.py
+!scripts/ch1_continuity.py
+!scripts/ch1_session_observer.py
+!config
+!config/ch1-selected-assets.json

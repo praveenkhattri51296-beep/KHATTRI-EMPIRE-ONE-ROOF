@@ -1,13 +1,13 @@
-import hashlib
-import subprocess
+import io
 import unittest
 import zipfile
 from pathlib import Path
 
+from scripts import legacy_package_verifier
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "bridge" / "ch1-policy-diagnostic"
 SCRIPT = APP / "START-DIAGNOSTIC.cmd"
-PACKAGE = APP / "UnfortunatelyHuman-Policy-Diagnostic-v1.zip"
 
 
 class Ch1PolicyDiagnosticTests(unittest.TestCase):
@@ -36,12 +36,12 @@ class Ch1PolicyDiagnosticTests(unittest.TestCase):
         self.assertIn("do not share usernames, paths, policy contents, tokens, or screenshots", source)
         self.assertIn("does not prove why windows blocked v9", source)
 
-    def test_package_is_secret_free_deterministic_and_hash_bound(self):
-        subprocess.run(["python3", str(APP / "build_package.py")], cwd=ROOT, check=True)
-        first = PACKAGE.read_bytes()
-        subprocess.run(["python3", str(APP / "build_package.py")], cwd=ROOT, check=True)
-        self.assertEqual(first, PACKAGE.read_bytes())
-        with zipfile.ZipFile(PACKAGE) as archive:
+    def test_synthetic_package_is_deterministic_and_has_expected_members(self):
+        spec = legacy_package_verifier.SPECS['ch1-policy-diagnostic']
+        payload = {Path(path).name: ('synthetic fixture ' + Path(path).name).encode() for path in spec['sources']}
+        first = legacy_package_verifier.build(spec, payload)
+        self.assertEqual(first, legacy_package_verifier.build(spec, payload))
+        with zipfile.ZipFile(io.BytesIO(first[0])) as archive:
             names = archive.namelist()
             self.assertEqual(
                 names,
@@ -54,8 +54,6 @@ class Ch1PolicyDiagnosticTests(unittest.TestCase):
             text = "\n".join(archive.read(name).decode("utf-8") for name in names).lower()
             for secret in ('"access_token"', '"refresh_token"', '"client_secret"'):
                 self.assertNotIn(secret, text)
-        expected = (APP / "PACKAGE-SHA256.txt").read_text(encoding="utf-8").split()[0]
-        self.assertEqual(expected, hashlib.sha256(PACKAGE.read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

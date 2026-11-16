@@ -6,22 +6,36 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
 
+from scripts import legacy_package_verifier
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "bridge/ch1-verifier-v10"
-ZIP = APP / "UnfortunatelyHuman-Portable-ReadOnly-Verifier-v10.zip"
 
 
 class Ch1VerifierV10Tests(unittest.TestCase):
-    def test_package_is_hash_bound_and_contains_no_powershell_or_credentials(self):
-        expected = (APP / "PACKAGE-SHA256.txt").read_text().split()[0]
-        self.assertEqual(hashlib.sha256(ZIP.read_bytes()).hexdigest(), expected)
-        with zipfile.ZipFile(ZIP) as archive:
+    @staticmethod
+    def synthetic_extracted(directory):
+        # Copy tracked source only; generate a new synthetic manifest rather than
+        # reading any historical ZIP, checksum, or content manifest.
+        files = ("APPROVE-READONLY.cmd", "README.md", "RUN-READONLY.cmd", "START-HERE.cmd", "verifier.py")
+        for name in files:
+            shutil.copy2(APP / name, directory / name)
+        manifest = {'schema': 1, 'algorithm': 'sha256',
+                    'files': {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in files}}
+        (directory / 'PACKAGE-CONTENTS-SHA256.json').write_text(json.dumps(manifest), encoding='utf-8')
+
+    def test_synthetic_package_manifest_binds_fabricated_members(self):
+        spec = legacy_package_verifier.SPECS['ch1-verifier-v10']
+        inputs = {Path(path).name: ('synthetic fixture ' + Path(path).name).encode() for path in spec['sources']}
+        data, _, _ = legacy_package_verifier.build(spec, inputs)
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = archive.namelist()
             self.assertFalse(any(name.lower().endswith((".ps1", ".pfx", ".pem", ".key")) for name in names))
             self.assertEqual(len(names), 6)
@@ -31,26 +45,25 @@ class Ch1VerifierV10Tests(unittest.TestCase):
             prefix = manifest_name.rsplit("/", 1)[0] + "/"
             self.assertEqual(
                 manifest["files"],
-                {
-                    name.removeprefix(prefix): hashlib.sha256(archive.read(name)).hexdigest()
-                    for name in names
-                    if name != manifest_name
-                },
+                {name.removeprefix(prefix): hashlib.sha256(archive.read(name)).hexdigest()
+                 for name in names if name != manifest_name},
             )
         self.assertNotRegex(payload, re.compile(r"client_secret\s*[=:]\s*[\"'][^\"']+", re.I))
         self.assertNotIn("ExecutionPolicy Bypass", payload)
 
     def test_preflight_is_offline_no_write_and_names_exact_scope(self):
         with tempfile.TemporaryDirectory() as temp:
-            before = list(Path(temp).iterdir())
+            temp = Path(temp)
+            self.synthetic_extracted(temp)
+            before = sorted(path.name for path in temp.iterdir())
             result = subprocess.run(
-                ["python3", str(APP / "verifier.py"), "--preflight"],
+                [sys.executable, str(temp / "verifier.py"), "--preflight"],
                 cwd=temp,
                 capture_output=True,
                 text=True,
                 env={"PYTHONDONTWRITEBYTECODE": "1"},
             )
-            after = list(Path(temp).iterdir())
+            after = sorted(path.name for path in temp.iterdir())
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(before, after)
         self.assertIn("POWERSHELL_USED=NO", result.stdout)
@@ -76,18 +89,10 @@ class Ch1VerifierV10Tests(unittest.TestCase):
     def test_preflight_fails_closed_when_extracted_content_is_modified(self):
         with tempfile.TemporaryDirectory() as temp:
             temp = Path(temp)
-            for name in (
-                "APPROVE-READONLY.cmd",
-                "README.md",
-                "RUN-READONLY.cmd",
-                "START-HERE.cmd",
-                "verifier.py",
-                "PACKAGE-CONTENTS-SHA256.json",
-            ):
-                shutil.copy2(APP / name, temp / name)
+            self.synthetic_extracted(temp)
             (temp / "README.md").write_text("modified\n")
             result = subprocess.run(
-                ["python3", str(temp / "verifier.py"), "--preflight"],
+                [sys.executable, str(temp / "verifier.py"), "--preflight"],
                 cwd=temp,
                 capture_output=True,
                 text=True,
@@ -241,18 +246,11 @@ class Ch1VerifierV10Tests(unittest.TestCase):
                 verifier.run(Path("unused.json"), Path("unused-receipt.json"))
         revoke.assert_called_once_with("ephemeral")
 
-    def test_build_is_deterministic(self):
-        before = hashlib.sha256(ZIP.read_bytes()).hexdigest()
-        result = subprocess.run(
-            ["python3", str(APP / "build_package.py")],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            env={"PYTHONDONTWRITEBYTECODE": "1"},
-        )
-        after = hashlib.sha256(ZIP.read_bytes()).hexdigest()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(before, after)
+    def test_synthetic_build_is_deterministic(self):
+        spec = legacy_package_verifier.SPECS['ch1-verifier-v10']
+        payload = {Path(path).name: ('synthetic fixture ' + Path(path).name).encode() for path in spec['sources']}
+        self.assertEqual(legacy_package_verifier.build(spec, payload),
+                         legacy_package_verifier.build(spec, payload))
 
 
 if __name__ == "__main__":

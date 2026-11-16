@@ -41,24 +41,40 @@ def cli(argv: list[str] | None = None) -> int:
         stopped,reason=stop_requested(ROOT)
         if stopped:
             print(json.dumps({"status":"stopped","reason":reason,"actions_started":False},indent=2));return 2
-        controller = Controller(ROOT)
+        test_result = run_tests(ROOT) if command == "autopilot" else None
+        if test_result is not None and not test_result["ok"]:
+            print(json.dumps({"status": "blocked", "tests": test_result, "actions_started": False}, indent=2)); return 2
+        try:
+            controller = Controller(ROOT)
+        except (OSError, ValueError, TypeError, AttributeError):
+            print(json.dumps({"status": "blocked", "reason": "configuration is unavailable or unsafe",
+                              "actions_started": False}, indent=2))
+            return 2
         if command in ("run", "autopilot") or args.once:
-            test_result = run_tests(ROOT) if command == "autopilot" else None
-            if test_result is not None and not test_result["ok"]:
-                print(json.dumps({"status": "error", "tests": test_result}, indent=2)); return 1
             try:
                 report = controller.run_once()
             except CycleBlocked as exc:
-                print(json.dumps({"status": "blocked", "reason": str(exc), "actions_started": False}, indent=2))
+                print(json.dumps({"status": "blocked", "reason": str(exc),
+                                  "actions_started": exc.actions_started}, indent=2))
                 return 2
             if test_result is not None: report["tests"] = test_result
-            print(json.dumps(report, indent=2)); return 0
-        controller.run_forever(); return 0
+            print(json.dumps(report, indent=2))
+            return 0 if report.get("status") == "ok" else 1
+        watch_status = controller.run_forever()
+        print(json.dumps({"status": watch_status}, indent=2))
+        return 0 if watch_status == "stopped" else 2
     if command == "dashboard":
         from autopilot.config import load_config
         from autopilot.server import Dashboard
-        cfg = load_config(ROOT)["security"]
-        Dashboard(ROOT).serve(args.host or cfg["bind"], args.port or int(cfg["port"])); return 0
+        try:
+            cfg = load_config(ROOT)["security"]
+            dashboard = Dashboard(ROOT)
+            host, port = args.host or cfg["bind"], args.port or int(cfg["port"])
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            print(json.dumps({"status": "blocked", "reason": "configuration is unavailable or unsafe",
+                              "actions_started": False}, indent=2))
+            return 2
+        dashboard.serve(host, port); return 0
     parser.print_help(); return 2
 
 def main(argv: list[str] | None = None) -> int: return cli(argv)

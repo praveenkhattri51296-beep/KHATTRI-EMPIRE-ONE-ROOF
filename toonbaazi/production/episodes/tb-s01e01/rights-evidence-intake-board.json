@@ -4,7 +4,7 @@
   "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
   "production_revision": 4,
   "source_asset_board": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
-  "source_asset_board_sha256": "c77ebaa03b82a343bb9a64bf3442de548c42d66153c77659bd1929b50f4e33d7",
+  "source_asset_board_sha256": "018aebbd9640e703aa078c0c99e7211f93824d5eae37dccb8ea62207e03ecc7e",
   "rights_contract": "toonbaazi/production/rights-clearance-contract.json",
   "rights_contract_sha256": "da0d7fde9ba6d0380a462471f008cf418f0403e1b43783c04a5d7fcb949cafc9",
   "process_completion_score": 100,

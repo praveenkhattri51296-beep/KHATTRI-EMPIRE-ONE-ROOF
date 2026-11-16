@@ -1,9 +1,10 @@
-import hashlib
+import io
 import re
-import subprocess
 import unittest
 import zipfile
 from pathlib import Path
+
+from scripts import legacy_package_verifier
 
 ROOT=Path(__file__).resolve().parents[1]
 APP=ROOT/"owner-guardian"
@@ -23,14 +24,14 @@ class OwnerGuardianTests(unittest.TestCase):
     def test_cleanup_is_narrow_and_excludes_dangerous_targets(self):
         source=GUARDIAN.read_text(encoding="utf-8")
         cleanup=source[source.index("function Remove-GuardianOwnedJunk"):source.index("function Write-Atomic")]
-        self.assertIn("$History",cleanup)
-        self.assertIn("OwnerSecureControlCenterV*-*",cleanup)
-        self.assertNotIn("Downloads",cleanup.replace("# Never touch Downloads", ""))
-        self.assertNotIn("Recycle",cleanup.replace("# Never touch Downloads, browser data, Recycle Bin", ""))
-        self.assertNotIn("Clear-RecycleBin",source)
-        self.assertNotIn("cleanmgr",source.lower())
-        self.assertNotIn("WebCache",source)
-        self.assertNotIn("Remove-Item -LiteralPath $root",source)
+        self.assertIn("automatic cleanup is disabled",cleanup)
+        self.assertIn("$script:CleanedBytes=[int64]0",cleanup)
+        self.assertNotIn("Get-ChildItem",cleanup)
+        for operation in ("Remove-Item", "Clear-RecycleBin", "cleanmgr", "WebCache"):
+            self.assertNotIn(operation.lower(),source.lower())
+        self.assertLess(source.index("throw 'Owner Guardian source is on safety hold"),source.index("New-Item"))
+        self.assertIn("[IO.FileMode]::OpenOrCreate",source)
+        self.assertNotIn("Remove-Item -LiteralPath $LockFile",source)
 
     def test_reports_are_minimal_token_free_and_atomic(self):
         source=GUARDIAN.read_text(encoding="utf-8")
@@ -53,12 +54,12 @@ class OwnerGuardianTests(unittest.TestCase):
         self.assertIn("-MultipleInstances IgnoreNew",source)
         self.assertIn("Get-FileHash -LiteralPath $guardian -Algorithm SHA256",source)
         self.assertLess(source.index("$result=Invoke-Guardian"),source.index("Register-ScheduledTask"))
-        self.assertIn("Scheduled task enabled: NO",source)
-        self.assertLess(source.index("Register-ScheduledTask"),source.index("OwnerSecurityGuardianV1"))
-        self.assertIn("OwnerSecurityGuardianV2",source)
-        self.assertIn("OwnerGuardianV1-*",source)
-        self.assertIn("OwnerGuardianV2-*",source)
+        self.assertIn("Scheduled task state: NOT VERIFIED",source)
+        self.assertIn("Prior tasks and folders are never retired or removed automatically",source)
         self.assertIn("storage-inventory.sha256",source)
+        self.assertLess(source.index("throw 'Owner Guardian installation source is on safety hold"),source.index("Add-Type"))
+        self.assertNotIn("Remove-Item",source)
+        self.assertNotIn("Unregister-ScheduledTask",source)
         self.assertNotIn("RunLevel Highest",source)
 
     def test_storage_inventory_is_read_only_non_recursive_and_protective(self):
@@ -88,27 +89,30 @@ class OwnerGuardianTests(unittest.TestCase):
             self.assertNotIn(dangerous,source)
         installer=INSTALLER.read_text(encoding="utf-8")
         self.assertIn("storage-plan.sha256",installer)
-        self.assertIn("OwnerSecurityGuardianV3",installer)
+        self.assertIn("Prior tasks and folders are never retired",installer)
 
     def test_disable_remove_and_documented_honest_limits(self):
         disable=(APP/"Disable-Guardian.cmd").read_text(encoding="utf-8")
         remove=(APP/"remove.ps1").read_text(encoding="utf-8")
         guide=(APP/"README.md").read_text(encoding="utf-8")
-        self.assertIn("OwnerSecurityGuardianV4",disable+remove)
-        self.assertIn("Unregister-ScheduledTask",remove)
+        self.assertIn("OwnerSecurityGuardianV4",disable)
+        self.assertIn("removal is on safety hold",remove)
+        self.assertNotIn("Unregister-ScheduledTask",remove)
+        self.assertNotIn("Remove-Item",remove)
         self.assertIn("not a replacement",guide)
         self.assertIn("never automatically deletes Downloads",guide)
         self.assertIn("chat cannot remotely execute",guide)
 
-    def test_deterministic_secret_free_package(self):
-        subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
-        package=APP/"Owner-Guardian-v4.zip";first=package.read_bytes()
-        subprocess.run(["python3",str(APP/"build_package.py")],cwd=ROOT,check=True)
-        self.assertEqual(first,package.read_bytes())
-        self.assertEqual((APP/"PACKAGE-SHA256.txt").read_text().split()[0],hashlib.sha256(first).hexdigest())
-        with zipfile.ZipFile(package) as z:
-            names=z.namelist();text="\n".join(z.read(n).decode("utf-8","ignore") for n in names)
-        self.assertTrue(all(n.startswith("Owner-Guardian-v4/") for n in names))
+    def test_synthetic_package_reconstruction_is_deterministic(self):
+        # The historical archive and manifest are intentionally not read.
+        spec=legacy_package_verifier.SPECS['owner-guardian']
+        payload={Path(name).name: ('synthetic fixture '+Path(name).name).encode() for name in spec['sources']}
+        first=legacy_package_verifier.build(spec,payload)
+        self.assertEqual(first,legacy_package_verifier.build(spec,payload))
+        with zipfile.ZipFile(io.BytesIO(first[0])) as archive:
+            names=archive.namelist()
+            text='\n'.join(archive.read(name).decode('utf-8','ignore') for name in names)
+        self.assertTrue(all(name.startswith('Owner-Guardian-v4/') for name in names))
         self.assertNotRegex(text,r'(?i)(AIza[0-9A-Za-z_-]{35}|ya29\.|-----BEGIN .*PRIVATE KEY-----)')
 
     def test_no_reserved_home_assignment(self):

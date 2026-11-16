@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -203,6 +203,49 @@ class OwnerDoctorTests(unittest.TestCase):
         self.assertFalse(report['restore_receipt']['full_disaster_recovery_proven'])
         self.assertNotIn('source_sha256', report['restore_receipt'])
         self.assertNotEqual(report['overall'], 'HEALTHY')
+
+    def test_restore_timestamps_require_explicit_timezone(self):
+        aware_now = datetime.now(timezone.utc).isoformat()
+        naive_now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+        future = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        receipt = {
+            'schema': 1, 'tested_at': aware_now, 'source_provider': 'google_drive',
+            'source_artifact_class': 'toonbaazi_longform_blueprint_guidance_backup',
+            'provider_metadata_verified_at': aware_now, 'source_md5': 'b' * 32,
+            'source_owned_by_owner': True, 'source_trashed': False,
+            'source_sha256': 'a' * 64, 'restored_sha256': 'a' * 64, 'bytes': 123,
+            'restore_opened': True, 'archive_test_passed': True, 'expected_entry_count': 11,
+            'opened_entry_count': 1, 'scope': 'scoped-project-backup-restore-not-full-disaster-recovery',
+            'cloud_mutation': False, 'personal_data_in_receipt': False, 'finance_or_trading_touched': False,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'synthetic-receipt.json'
+            path.write_text(json.dumps(receipt), encoding='utf-8')
+            report, failures = owner_doctor.validate_restore_receipt(path)
+            self.assertEqual(report['state'], 'UNVERIFIED')
+            self.assertFalse(failures)
+            for field in ('tested_at', 'provider_metadata_verified_at'):
+                for label, value in (('naive', naive_now), ('future', future)):
+                    with self.subTest(field=field, timestamp=label):
+                        path.write_text(json.dumps(dict(receipt, **{field: value})), encoding='utf-8')
+                        report, failures = owner_doctor.validate_restore_receipt(path)
+                        self.assertEqual(report['state'], 'BLOCKED')
+                        self.assertFalse(report['structure_valid'])
+                        self.assertFalse(report['provider_or_restore_authenticated'])
+                        self.assertTrue(failures)
+
+    def test_parse_time_normalizes_aware_offsets_and_rejects_ambiguous_values(self):
+        expected = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
+        for value in ('2026-11-13T12:00:00Z', '2026-11-13T17:30:00+05:30',
+                      '2026-11-13T07:00:00-05:00'):
+            with self.subTest(value=value):
+                self.assertEqual(owner_doctor.parse_time(value), expected)
+        for value in ('2026-11-13T12:00:00', '2026-11-13', '', 'not-a-time',
+                      ' 2026-11-13T12:00:00Z', 'x' * 65,
+                      '0001-01-01T00:00:00+14:00', '9999-12-31T23:59:59-14:00',
+                      None, True, [], {}):
+            with self.subTest(value=value):
+                self.assertIsNone(owner_doctor.parse_time(value))
 
     def test_restore_receipt_rejects_boolean_counts_malformed_json_and_links(self):
         now = datetime.now(timezone.utc).isoformat()

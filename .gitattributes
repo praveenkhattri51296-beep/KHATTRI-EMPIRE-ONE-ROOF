@@ -1,0 +1,2 @@
+# Unified-diff context can be a single space; preserve pinned review-draft bytes.
+ci-bootstrap-proposal/*.patch whitespace=-blank-at-eol

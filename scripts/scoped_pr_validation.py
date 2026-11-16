@@ -40,39 +40,31 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #77 merge).
-# Only this exact pull_request identity may add the reviewed CH2/Toonbaazi
-# planning & continuity paths to SCOPED_PATHS while verifying live base still
-# matches pinned main control blobs.
-BOOTSTRAP_PR = 78
-BOOTSTRAP_BRANCH = 'arena/d3ce4723-youtube-uploader'
-BOOTSTRAP_BASE = '7f8fc958909ac6291eb4bab3310f8184aebd5102'
+# Dedicated bootstrap branch originating strictly from main (PR #78 merge).
+# Only this exact pull_request identity may add the reviewed owner-guardian
+# source/test and synthetic legacy-package verifier paths to SCOPED_PATHS while
+# verifying live base still matches pinned main control blobs.
+BOOTSTRAP_PR = 79
+BOOTSTRAP_BRANCH = 'arena/8672f315-youtube-uploader'
+BOOTSTRAP_BASE = '183139b376742a7b57993f8280f7be4bf3923ea9'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'f065a4261ebe99c2d77fa7cd45b1b08e009ec4b5'),
+    WORKFLOW: ('100644', 'blob', '352f07ea7128718d273fd6eb2654419919df1d27'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', '42e2410ec65656d71e99e52f2e4f0ea37a378f97'),
+    VERIFIER: ('100644', 'blob', 'eae96c6ff8bbf1b3055249ff666bc72b801c7a46'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'dashboard/animatic-review.html',
-    'dashboard/retention-review.html',
-    'dashboard/rough-timing-player.html',
-    'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
-    'docs/TOONBAAZI-SERIES-CANON.md',
     'docs/scoped-pr-validation.md',
-    'scripts/build_ep01_active_package.py',
-    'tests/test_ch2_plan_continuity.py',
-    'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-asset-board.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-evidence-readiness.json',
-    'toonbaazi/production/episodes/tb-s01e01/active-subtitles.json',
-    'toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json',
+    'owner-guardian/README.md',
+    'owner-guardian/guardian.ps1',
+    'owner-guardian/install.ps1',
+    'owner-guardian/remove.ps1',
+    'scripts/legacy_package_verifier.py',
+    'tests/test_legacy_package_resilience.py',
+    'tests/test_owner_guardian.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -140,6 +132,13 @@ SCOPED_PATHS = frozenset({
     'docs/owner-delegated-pr64-validation.md',
     'docs/scoped-pr-validation.md',
     'main.py',
+    'owner-guardian/Disable-Guardian.cmd',
+    'owner-guardian/README.md',
+    'owner-guardian/guardian.ps1',
+    'owner-guardian/install.ps1',
+    'owner-guardian/remove.ps1',
+    'owner-guardian/storage-inventory.ps1',
+    'owner-guardian/storage-plan.ps1',
     'scripts/build_active_animatic_review.py',
     'scripts/build_active_table_read.py',
     'scripts/build_animatic_retention_packet.py',
@@ -153,6 +152,7 @@ SCOPED_PATHS = frozenset({
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
     'scripts/control_plane_coverage_gate.py',
+    'scripts/legacy_package_verifier.py',
     'scripts/owner_doctor.py',
     'scripts/owner_validation_authorization.py',
     'scripts/pr_change_metadata.py',
@@ -180,8 +180,10 @@ SCOPED_PATHS = frozenset({
     'tests/test_fail_closed_regressions.py',
     'tests/test_guardian_probe.py',
     'tests/test_guardian_retry_policy.py',
+    'tests/test_legacy_package_resilience.py',
     'tests/test_operations.py',
     'tests/test_owner_doctor.py',
+    'tests/test_owner_guardian.py',
     'tests/test_owner_validation_authorization.py',
     'tests/test_project_registry.py',
     'tests/test_scoped_pr_validation.py',

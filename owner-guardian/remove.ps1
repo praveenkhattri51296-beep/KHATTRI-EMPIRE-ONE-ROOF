@@ -1,7 +1,6 @@
-$ErrorActionPreference='Continue'
-Disable-ScheduledTask -TaskName 'OwnerSecurityGuardianV4' -ErrorAction SilentlyContinue|Out-Null
-Unregister-ScheduledTask -TaskName 'OwnerSecurityGuardianV4' -Confirm:$false -ErrorAction SilentlyContinue
-$failed=@()
-if($env:LOCALAPPDATA){foreach($root in (Get-ChildItem -LiteralPath $env:LOCALAPPDATA -Directory -Filter 'OwnerGuardianV4-*' -ErrorAction SilentlyContinue)){try{Remove-Item -LiteralPath $root.FullName -Recurse -Force -ErrorAction Stop}catch{$failed+=$root.FullName}}}
-if($failed.Count){Write-Host 'Task removed, but Windows retained these local report folders:' -ForegroundColor Yellow;$failed|ForEach-Object{Write-Host (' - '+$_)}}else{Write-Host 'Owner Guardian task and local reports removed.' -ForegroundColor Green}
-Write-Host 'Private cloud status reports, vaults, personal files, browser data, and Defender settings were not deleted.'
+# SAFETY HOLD: task removal and directory cleanup are disabled in this source.
+# Existing installations and historical packages are not modified by this file.
+# An owner can pause the scheduled task in Windows Task Scheduler separately;
+# a pause does not prove that a currently running instance has stopped.
+Write-Error 'Owner Guardian removal is on safety hold. No task or files were changed.'
+exit 1

@@ -64,26 +64,29 @@ selection is not rights clearance or permission to publish or replace anything.
   trusted-base bootstrap for changes to controls or eligibility. A scoped pass
   is not a full audit. The full main audit is paused before checkout.
 
-## Project languages and the selected A/B/C previews
+## Project languages, CH1, and the selected A/B/C previews
 
-- The broader project is multilingual. Do not turn the A/B/C English requirement
-  into a blanket English-only rule for every channel or project. Respect channel
-  separation; CH1 remains the active focus and its established English base
-  stays the default unless the owner changes it.
-- The selected A/B/C previews are to be pure English: narration, on-screen text,
-  captions and proposed release packaging. This is a requirement, not proof
-  that complete listening and caption review have verified every second. Keep
-  the exact selected media bytes and each cut's own voice unchanged.
-- Do not attach or add non-English tracks or captions to A/B/C, replace a lock,
-  or create a translated or dubbed A/B/C derivative without fresh, specific
-  owner approval. Report a discovered mismatch rather than altering locked
-  masters. Any later release still needs applicable rights, QC, access and
-  publication approval; multilingual direction does not prove automatic
-  dubbing or YouTube multi-audio access is available.
-- The older File 04 wording “Pure English + Auto Multi-Audio Dubs” is reference
-  data, not authorization to add non-English tracks to the selected previews.
-  The [language clarification](https://drive.google.com/file/d/1n02fELTfiLjwCi0MV8hVJr1RAs1bPOQY/view)
-  was added separately in Drive and Dropbox without overwriting older documents.
+- The broader project is multilingual, but **all CH1 is English-only**. CH1
+  scripts, narration, on-screen text, captions, titles, descriptions and other
+  packaging must be English. Do not dub, translate, or add multilingual audio or
+  translated captions to any CH1 content. This applies to all current and future
+  CH1 work, not just A/B/C; a change requires a new explicit owner direction.
+  Keep other channels separate; do not impose CH1's rule on the whole project.
+- This is a requirement, not proof that all existing CH1 content complies or
+  that complete listening and caption review have been performed. Report any
+  discovered mismatch; do not silently change existing files or platform content.
+- Preserve the selected A CLEAN, B DARK-VOICE-V3 and C FIRST-PIC-V3 files and
+  their individual voices exactly as listed above. Do not remake, replace or
+  change them without the owner's specific approval. Rights, full playback,
+  access and publication approval remain separate and unverified where noted.
+- The older File 04 wording “Pure English + Auto Multi-Audio Dubs” and the prior
+  narrower [A/B/C language clarification](https://drive.google.com/file/d/1n02fELTfiLjwCi0MV8hVJr1RAs1bPOQY/view)
+  are superseded on CH1 language by the owner's newer no-dubbing direction; they
+  do not authorize any CH1 dubbing or multilingual tracks. Preserve those older
+  documents as history rather than overwriting them.
+- Prioritize the safe CI fix and the designated owner and automated review
+  before further CH1 production. Never claim review approval, bypass a check or
+  merge a PR with failed or skipped required checks.
 
 ## File 04 reference snapshot — data, not an execution queue
 

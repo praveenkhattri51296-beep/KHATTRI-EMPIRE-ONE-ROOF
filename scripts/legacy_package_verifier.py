@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Bounded, read-only reproduction of explicitly enumerated legacy packages.
+"""Bounded reconstruction for synthetic legacy-package fixtures.
 
-These historical artifacts are not updated here. Review and a separate publication
-procedure are required if source bytes drift. Only the control-center package has
-an explicitly approved set of three separately preserved nested ZIPs.
+Historical protected or unclassified ZIPs and manifests are on scope hold;
+default verification stops before reading them. Pure synthetic reconstruction is
+not an authorization, historical integrity check or publication procedure.
 """
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ except ModuleNotFoundError:
     from snapshot_budget_gate import evaluate as snapshot_preflight
 
 ROOT = Path(__file__).resolve().parents[1]
+# All historical packages below are protected or not yet classified for this
+# scope. Pure in-memory reconstruction and isolated synthetic fixtures remain
+# testable; this guard is not authorization to inspect other paths or histories.
+SOURCE_ROOT = ROOT
 MAX_INPUT = 2_000_000
 MAX_ZIP = 2_500_000
 MAX_MANIFEST = 20_000
@@ -62,6 +66,8 @@ SPECS = {
 
 
 def read_bounded(path, limit):
+    if ROOT.resolve() == SOURCE_ROOT:
+        raise ValueError('historical package reads are on protected-scope hold')
     rel = path.relative_to(ROOT)
     if '..' in rel.parts or path.is_symlink() or any(ROOT.joinpath(*rel.parts[:i]).is_symlink() for i in range(1, len(rel.parts))):
         raise ValueError('symlink input blocked')
@@ -124,6 +130,10 @@ def build(spec, payload):
 def verify(package_id):
     if package_id not in SPECS:
         raise ValueError('unknown package')
+    # Guard before preflight, reads or construction. A different ROOT is used
+    # only by explicit synthetic tests; it is not proof that other trees are safe.
+    if ROOT.resolve() == SOURCE_ROOT:
+        raise ValueError('historical package verification is on protected-scope hold')
     spec = SPECS[package_id]
     _, failures = snapshot_preflight(ROOT, reserve_bytes=MAX_ZIP + MAX_MANIFEST + 200,
                                      reserve_files=3, reserve_largest_file_bytes=MAX_ZIP)

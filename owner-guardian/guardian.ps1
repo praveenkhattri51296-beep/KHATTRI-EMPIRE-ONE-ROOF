@@ -3,6 +3,10 @@ param(
   [Parameter(Mandatory=$true)][string]$StatePath,
   [string]$CloudStatusPath=''
 )
+# SAFETY HOLD: filesystem and task behavior has not been validated on Windows.
+# This source must not execute until the hold is separately reviewed and removed.
+# Historical packages and already installed copies are unaffected by this guard.
+throw 'Owner Guardian source is on safety hold; no files or settings were changed.'
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2
 $Version=4
@@ -87,31 +91,14 @@ function Get-PatchStatus {
   } catch { return [ordered]@{checked=$false;latestUpdateAgeDays=$null;healthy=$false} }
 }
 function Get-VaultStatus {
-  $root='D:\My Drive\PERSONAL_ENCRYPTED_VAULT'
-  try {
-    if(-not (Test-Path -LiteralPath $root -PathType Container)){return [ordered]@{checked=$true;present=$false;latestAgeDays=$null;healthy=$false}}
-    $latest=Get-ChildItem -LiteralPath $root -File -Filter '*.pvault' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1
-    if(-not $latest){return [ordered]@{checked=$true;present=$false;latestAgeDays=$null;healthy=$false}}
-    $age=[math]::Round(((Get-Date).ToUniversalTime()-$latest.LastWriteTimeUtc).TotalDays,1)
-    return [ordered]@{checked=$true;present=$true;latestAgeDays=$age;healthy=($age -le 8)}
-  } catch { return [ordered]@{checked=$false;present=$false;latestAgeDays=$null;healthy=$false} }
+  # No owner-confirmed vault location, encrypted-backup validation, or restore
+  # proof is available. Do not guess a drive role or probe a vault path.
+  return [ordered]@{checked=$false;present=$null;latestAgeDays=$null;healthy=$false;reason='vault-location-and-recovery-unverified'}
 }
 function Remove-GuardianOwnedJunk {
-  # Never touch Downloads, browser data, Recycle Bin, arbitrary TEMP content,
-  # vaults, personal files, or unknown application caches.
-  foreach($file in (Get-ChildItem -LiteralPath $History -File -ErrorAction SilentlyContinue)){
-    if($file.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-30)){
-      $size=[int64]$file.Length;try{Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop;$script:CleanedBytes+=$size}catch{}
-    }
-  }
-  foreach($parent in @($env:LOCALAPPDATA,$env:TEMP)|Where-Object{$_}|Select-Object -Unique){
-    foreach($folder in (Get-ChildItem -LiteralPath $parent -Directory -Filter 'OwnerSecureControlCenterV*-*' -ErrorAction SilentlyContinue)){
-      if($folder.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddDays(-3)){
-        $size=[int64](($folder|Get-ChildItem -File -Recurse -ErrorAction SilentlyContinue|Measure-Object Length -Sum).Sum)
-        try{Remove-Item -LiteralPath $folder.FullName -Recurse -Force -ErrorAction Stop;$script:CleanedBytes+=$size}catch{}
-      }
-    }
-  }
+  # Filename, age and location do not prove ownership. Preserve all history and
+  # staging, including links and junctions; automatic cleanup is disabled.
+  $script:CleanedBytes=[int64]0
 }
 function Write-Atomic([string]$Path,[string]$Value) {
   $parent=Split-Path -Parent $Path;if($parent){New-Item -ItemType Directory -Path $parent -Force|Out-Null}
@@ -138,7 +125,7 @@ function Publish-Report($Report) {
     ('Storage mutations authorized: '+$Report.storageInventory.mutationAuthorized)
     ('YouTube verifier task: '+$Report.youtubeVerifierTask)
     ('Vault backup task: '+$Report.vaultTask)
-    ('Safe guardian-owned junk removed bytes: '+$Report.maintenance.cleanedBytes)
+    'Automatic cleanup: disabled; history and staging retained'
     'Secrets, tokens, personal filenames, browsing history, and file contents included: NO'
   ) -join [Environment]::NewLine
   Write-Atomic $ReportText $summary
@@ -156,7 +143,9 @@ if(-not $integrity.healthy){throw 'Guardian code integrity verification failed; 
 if($Mode -eq 'status'){if(Test-Path -LiteralPath $ReportText){Get-Content -LiteralPath $ReportText -Raw}else{Write-Host 'No Owner Guardian report exists yet.'};exit 0}
 $lock=$null
 try {
-  try{$lock=[IO.File]::Open($LockFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)}catch{exit 0}
+  # The persistent lock is never unlinked: a failed competing open must not
+  # remove another process's lock. Reparse-point behavior still needs review.
+  try{$lock=[IO.File]::Open($LockFile,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::Write,[IO.FileShare]::None)}catch{exit 2}
   $before=Get-DefenderStatus
   Invoke-SafeDefenderMaintenance $before
   $antivirus=Get-DefenderStatus
@@ -182,11 +171,11 @@ try {
   if(-not $patches.healthy){$attention+='windowsUpdates'}
   if(-not $vault.healthy){$attention+='vaultFreshness'}
   $overall=if($critical.Count){'ACTION_REQUIRED'}elseif($attention.Count){'ATTENTION'}else{'HEALTHY'}
-  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;storageInventory=$storage;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV4');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='guardian-owned reports and stale control-center staging only'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
+  $report=[ordered]@{schema=1;guardianVersion=$Version;at=(Get-Date).ToUniversalTime().ToString('o');overall=$overall;critical=$critical;attention=$attention;integrity=$integrity;antivirus=$antivirus;firewall=$firewall;smartScreen=$smart;uac=$uac;disk=$disk;patches=$patches;vault=$vault;storageInventory=$storage;youtubeVerifierTask=(Get-TaskState 'UnfortunatelyHumanReadOnlyVerifierV9');guardianTask=(Get-TaskState 'OwnerSecurityGuardianV4');vaultTask=(Get-TaskState 'OwnerSecureVaultV2Backup');maintenance=[ordered]@{defenderSignatureAction=$DefenderAction;quickScanAction=$ScanAction;cleanedBytes=$CleanedBytes;scope='automatic cleanup disabled; history and staging retained'};privacy=[ordered]@{tokensIncluded=$false;secretsIncluded=$false;personalFilenamesIncluded=$false;browsingHistoryIncluded=$false;fileContentsIncluded=$false}}
   Publish-Report $report
   Write-Host ('OWNER GUARDIAN '+$overall)
 } catch {
   $safe=('Owner Guardian failed safely: '+($_.Exception.Message -replace '[\r\n]+',' '));if($safe.Length -gt 180){$safe=$safe.Substring(0,180)}
-  try{Write-Atomic $ReportText ($safe+[Environment]::NewLine+'No cleanup outside guardian-owned paths was attempted.')}catch{}
+  try{Write-Atomic $ReportText ($safe+[Environment]::NewLine+'Automatic cleanup is disabled.')}catch{}
   Write-Error $safe;exit 1
-} finally {if($lock){$lock.Dispose()};Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue}
+} finally {if($lock){$lock.Dispose()}}

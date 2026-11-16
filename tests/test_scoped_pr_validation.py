@@ -4,7 +4,6 @@ import copy
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -20,13 +19,21 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/control-plane.yml'
 
 
-def fixture_identity():
-    return scoped.Identity(66, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE, 'a' * 40, 'b' * 40, 'pull_request')
+def bootstrap_identity():
+    return scoped.Identity(
+        scoped.BOOTSTRAP_PR, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE,
+        'a' * 40, 'b' * 40, 'pull_request',
+    )
 
 
-def snapshot(identity):
-    comment = scoped.MARKER + '\n' + json.dumps(scoped.expected_document(identity), sort_keys=True)
-    pr = {
+def standard_identity(number=75, event_name='pull_request'):
+    base = 'c' * 40
+    workflow_sha = base if event_name == 'pull_request_target' else 'b' * 40
+    return scoped.Identity(number, 'arena/standard-branch', base, 'a' * 40, workflow_sha, event_name)
+
+
+def pr_base_fields(identity):
+    return {
         'number': identity.number, 'state': 'OPEN', 'isCrossRepository': False,
         'baseRefOid': identity.base, 'headRefOid': identity.head,
         'baseRefName': 'main', 'headRefName': identity.branch,
@@ -34,141 +41,451 @@ def snapshot(identity):
         'headRepository': {'nameWithOwner': scoped.REPOSITORY},
         'baseRef': {'target': {'__typename': 'Commit', 'oid': identity.base}},
         'headRef': {'target': {'__typename': 'Commit', 'oid': identity.head}},
-        'changedFiles': 1,
-        'files': {'totalCount': 1, 'pageInfo': {'hasNextPage': False},
-                  'nodes': [{'path': 'README.md', 'changeType': 'MODIFIED'}]},
-        'comments': {'totalCount': 1, 'pageInfo': {'hasNextPage': False},
-                     'nodes': [{'databaseId': 123, 'author': {'login': scoped.OWNER}, 'body': comment}]},
     }
-    return {'data': {'repository': {'pullRequest': pr, 'object': {
-        '__typename': 'Commit', 'oid': identity.head,
-        'history': {'nodes': [{'oid': identity.head}, {'oid': identity.base}]},
-    }}}}
 
 
-def trees():
-    entries = [{'path': path, 'mode': '100644', 'type': 'blob',
-                'sha': hashlib.sha1(path.encode()).hexdigest()}
-               for path in sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS)]
-    return {'truncated': False, 'tree': entries}, {'truncated': False, 'tree': copy.deepcopy(entries)}
+def files_page(identity, nodes, *, total=None, has_next=False, end_cursor=None, changed_files=None):
+    count = len(nodes) if total is None else total
+    pr = pr_base_fields(identity)
+    pr['changedFiles'] = count if changed_files is None else changed_files
+    pr['files'] = {
+        'totalCount': count,
+        'pageInfo': {'hasNextPage': has_next, 'endCursor': end_cursor},
+        'nodes': nodes,
+    }
+    return {'data': {'repository': {'pullRequest': pr}}}
+
+
+def comments_page(identity, nodes, *, total=None, has_next=False, end_cursor=None):
+    count = len(nodes) if total is None else total
+    pr = pr_base_fields(identity)
+    pr['comments'] = {
+        'totalCount': count,
+        'pageInfo': {'hasNextPage': has_next, 'endCursor': end_cursor},
+        'nodes': nodes,
+    }
+    return {'data': {'repository': {'pullRequest': pr}}}
+
+
+def history_page(identity, oids, *, has_next=False, end_cursor=None):
+    return {'data': {'repository': {
+        'pullRequest': pr_base_fields(identity),
+        'object': {
+            '__typename': 'Commit', 'oid': identity.head,
+            'history': {
+                'pageInfo': {'hasNextPage': has_next, 'endCursor': end_cursor},
+                'nodes': [{'oid': oid} for oid in oids],
+            },
+        },
+    }}}
+
+
+def owner_comment(identity, database_id=123):
+    body = scoped.MARKER + '\n' + json.dumps(scoped.expected_document(identity), sort_keys=True)
+    return {'databaseId': database_id, 'author': {'login': scoped.OWNER}, 'body': body}
+
+
+def trees(base_mode='standard'):
+    entries = [
+        {'path': path, 'mode': '100644', 'type': 'blob',
+         'sha': hashlib.sha1(path.encode()).hexdigest()}
+        for path in sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS)
+    ]
+    head = {'truncated': False, 'tree': copy.deepcopy(entries)}
+    running = {'truncated': False, 'tree': copy.deepcopy(entries)}
+    base = {'truncated': False, 'tree': copy.deepcopy(entries)}
+    if base_mode == 'bootstrap':
+        for row in base['tree']:
+            if row['path'] in scoped.BOOTSTRAP_BASE_CONTROL_BLOBS:
+                mode, kind, oid = scoped.BOOTSTRAP_BASE_CONTROL_BLOBS[row['path']]
+                row['mode'], row['type'], row['sha'] = mode, kind, oid
+    return head, running, base
+
+
+def make_router(identity, file_pages, comment_pages, history_pages, head_tree, running_tree, base_tree):
+    def fetch(path, _token, payload=None):
+        if path == '/graphql':
+            query = payload['query']
+            cursor = payload['variables'].get('after')
+            if 'files(first:100' in query:
+                return copy.deepcopy(file_pages[cursor])
+            if 'comments(first:100' in query:
+                return copy.deepcopy(comment_pages[cursor])
+            if 'history(first:100' in query:
+                return copy.deepcopy(history_pages[cursor])
+            raise AssertionError('unexpected query')
+        if identity.head in path:
+            return copy.deepcopy(head_tree)
+        if identity.workflow_sha in path:
+            return copy.deepcopy(running_tree)
+        if identity.base in path:
+            return copy.deepcopy(base_tree)
+        raise AssertionError('unexpected path: ' + path)
+    return fetch
 
 
 def event(identity):
-    return {'number': identity.number, 'repository': {'full_name': scoped.REPOSITORY},
-            'pull_request': {'number': identity.number, 'state': 'open',
-                             'head': {'sha': identity.head, 'ref': identity.branch,
-                                      'repo': {'full_name': scoped.REPOSITORY}},
-                             'base': {'sha': identity.base, 'ref': 'main',
-                                      'repo': {'full_name': scoped.REPOSITORY}}}}
+    return {
+        'number': identity.number, 'repository': {'full_name': scoped.REPOSITORY},
+        'pull_request': {
+            'number': identity.number, 'state': 'open',
+            'head': {'sha': identity.head, 'ref': identity.branch,
+                     'repo': {'full_name': scoped.REPOSITORY}},
+            'base': {'sha': identity.base, 'ref': 'main',
+                     'repo': {'full_name': scoped.REPOSITORY}},
+        },
+    }
 
 
 class ScopedMetadataTests(unittest.TestCase):
     def setUp(self):
-        self.identity = fixture_identity()
-        self.snapshot = snapshot(self.identity)
-        self.tree, self.running = trees()
+        self.identity = bootstrap_identity()
+        self.standard = standard_identity()
+        self.head_tree, self.running_tree, self.base_tree = trees('bootstrap')
+        self.std_head, self.std_running, self.std_base = trees('standard')
 
     def test_valid_exact_head_is_scoped_and_excludes_protected_paths(self):
-        scoped.validate_snapshot(self.snapshot, self.identity)
-        scoped.validate_tree(self.tree, self.running)
+        scoped._validate_scope_policy()
+        scoped.validate_tree(self.head_tree, self.running_tree)
+        scoped.validate_bootstrap_base_tree(self.head_tree, self.base_tree)
         self.assertEqual(scoped.EXCLUDED_PATHS, scope.EXCLUDED_PATHS)
         self.assertTrue(scoped.SCOPED_PATHS.isdisjoint(scoped.EXCLUDED_PATHS))
+        self.assertTrue(scoped.CONTROL_PATHS <= scoped.SCOPED_PATHS)
+        self.assertTrue(scoped.BOOTSTRAP_ALLOWED_CHANGES <= scoped.SCOPED_PATHS)
         self.assertFalse(scoped.expected_document(self.identity)['protected_reads_authorized'])
         self.assertFalse(scoped.expected_document(self.identity)['history_blob_reads_authorized'])
         self.assertFalse(scoped.expected_document(self.identity)['youtube_publish_authorized'])
+        self.assertFalse(scoped.expected_document(self.identity)['independent_review_claimed'])
         with patch.dict(os.environ, {'OWNER_VALIDATION_CONTEXT': 'owner-scoped-pr',
                                      'OWNER_VALIDATION_REPOSITORY': scoped.REPOSITORY,
-                                     'OWNER_VALIDATION_PR': '66', 'GH_TOKEN': 'fixture'}, clear=True):
+                                     'OWNER_VALIDATION_PR': str(scoped.BOOTSTRAP_PR),
+                                     'GH_TOKEN': 'fixture'}, clear=True):
             self.assertFalse(full_auth.runtime_authorized(ROOT))
 
-    def test_stale_head_base_branch_fork_and_ancestry_block(self):
+    def test_paginated_files_comments_and_history_succeed_across_multiple_pages(self):
+        identity = self.standard
+        f_pages = {
+            None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                             total=2, has_next=True, end_cursor='file-page-1'),
+            'file-page-1': files_page(identity, [{'path': 'main.py', 'changeType': 'MODIFIED'}],
+                                      total=2, has_next=False, end_cursor='file-page-2'),
+        }
+        c_pages = {
+            None: comments_page(identity, [{'databaseId': 10, 'author': {'login': 'reviewer'}, 'body': 'note 1'}],
+                                total=3, has_next=True, end_cursor='comment-page-1'),
+            'comment-page-1': comments_page(identity, [owner_comment(identity, database_id=20)],
+                                            total=3, has_next=True, end_cursor='comment-page-2'),
+            'comment-page-2': comments_page(identity, [{'databaseId': 30, 'author': None, 'body': 'note 3'}],
+                                            total=3, has_next=False, end_cursor='comment-page-3'),
+        }
+        mid = 'd' * 40
+        h_pages = {
+            None: history_page(identity, [identity.head, mid], has_next=True, end_cursor='hist-page-1'),
+            'hist-page-1': history_page(identity, ['e' * 40, identity.base], has_next=False, end_cursor='hist-page-2'),
+        }
+        calls = []
+        router = make_router(identity, f_pages, c_pages, h_pages, self.std_head, self.std_running, self.std_base)
+        def tracked(path, token, payload=None):
+            calls.append((path, None if payload is None else payload['variables'].get('after')))
+            return router(path, token, payload)
+        scoped.verify_live(identity, 'fixture', tracked)
+        graphql_cursors = [cursor for path, cursor in calls if path == '/graphql']
+        expected_one_pass = [None, 'file-page-1', None, 'comment-page-1', 'comment-page-2', None, 'hist-page-1']
+        self.assertEqual(graphql_cursors, expected_one_pass * 2)
+
+    def test_pagination_rejects_cycles_missing_cursors_empty_pages_and_count_drift(self):
+        identity = self.standard
+        allowed = scoped.SCOPED_PATHS - scoped.CONTROL_PATHS
+        # Repeated cursor cycle in files
+        cyclic_files = {
+            None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                             total=3, has_next=True, end_cursor='same-cursor'),
+            'same-cursor': files_page(identity, [{'path': 'main.py', 'changeType': 'MODIFIED'}],
+                                      total=3, has_next=True, end_cursor='same-cursor'),
+        }
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture',
+                                         lambda _p, _t, pl: copy.deepcopy(cyclic_files[pl['variables']['after']]),
+                                         allowed)
+        # Missing cursor with hasNextPage=True
+        missing_cursor = {None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                                           total=2, has_next=True, end_cursor=None)}
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture',
+                                         lambda _p, _t, pl: copy.deepcopy(missing_cursor[pl['variables']['after']]),
+                                         allowed)
+        # Empty nodes on non-final page
+        empty_page = {None: files_page(identity, [], total=1, has_next=True, end_cursor='cur-1')}
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture',
+                                         lambda _p, _t, pl: copy.deepcopy(empty_page[pl['variables']['after']]),
+                                         allowed)
+        # Total count drift between page 1 and page 2
+        drift_pages = {
+            None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                             total=2, has_next=True, end_cursor='cur-1'),
+            'cur-1': files_page(identity, [{'path': 'main.py', 'changeType': 'MODIFIED'}],
+                                total=3, has_next=False, end_cursor='cur-2'),
+        }
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture',
+                                         lambda _p, _t, pl: copy.deepcopy(drift_pages[pl['variables']['after']]),
+                                         allowed)
+        # Over provider 3000-file truncation ceiling and zero files
+        for bad_total in (0, scoped.MAX_CHANGED_FILES + 1):
+            bad = files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}], total=bad_total)
+            with self.subTest(bad_total=bad_total), self.assertRaises(scoped.ScopeError):
+                scoped.collect_changed_files(identity, 'fixture', lambda *_a: copy.deepcopy(bad), allowed)
+        # Duplicate path across pages (exact and case-insensitive)
+        for second_path in ('README.md', 'readme.md'):
+            dup_pages = {
+                None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                                 total=2, has_next=True, end_cursor='cur-1'),
+                'cur-1': files_page(identity, [{'path': second_path, 'changeType': 'MODIFIED'}],
+                                    total=2, has_next=False, end_cursor='cur-2'),
+            }
+            with self.subTest(second_path=second_path), self.assertRaises(scoped.ScopeError):
+                scoped.collect_changed_files(identity, 'fixture',
+                                             lambda _p, _t, pl: copy.deepcopy(dup_pages[pl['variables']['after']]),
+                                             allowed)
+        # Pagination page budget exceeded for files, comments, and history
+        with patch.object(scoped, 'MAX_FILE_PAGES', 1):
+            with self.assertRaises(scoped.ScopeError):
+                scoped.collect_changed_files(identity, 'fixture',
+                                             lambda _p, _t, _pl: files_page(
+                                                 identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                                                 total=2, has_next=True, end_cursor='cur-1'),
+                                             allowed)
+        with patch.object(scoped, 'MAX_COMMENT_PAGES', 1):
+            with self.assertRaises(scoped.ScopeError):
+                scoped.collect_comments(identity, 'fixture',
+                                        lambda _p, _t, _pl: comments_page(
+                                            identity, [owner_comment(identity)],
+                                            total=2, has_next=True, end_cursor='cur-1'))
+        with patch.object(scoped, 'MAX_HISTORY_PAGES', 1):
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_ancestry(identity, 'fixture',
+                                       lambda _p, _t, _pl: history_page(
+                                           identity, [identity.head], has_next=True, end_cursor='cur-1'))
+
+    def test_stale_head_base_branch_fork_ancestry_and_extra_fields_block(self):
+        identity = self.standard
+        allowed = scoped.SCOPED_PATHS - scoped.CONTROL_PATHS
+        base_file_page = files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])
         variants = []
-        for key, value in (('number', 67), ('state', 'CLOSED'), ('isCrossRepository', True),
+        for key, value in (('number', 76), ('state', 'CLOSED'), ('isCrossRepository', True),
                            ('baseRefOid', 'f' * 40), ('headRefOid', 'f' * 40),
                            ('baseRefName', 'not-main'), ('headRefName', 'other')):
-            item = copy.deepcopy(self.snapshot); item['data']['repository']['pullRequest'][key] = value; variants.append(item)
-        item = copy.deepcopy(self.snapshot)
-        item['data']['repository']['pullRequest']['headRepository']['nameWithOwner'] = 'foreign/repo'; variants.append(item)
-        item = copy.deepcopy(self.snapshot)
-        item['data']['repository']['object']['history']['nodes'] = [{'oid': self.identity.head}, {'oid': 'f' * 40}]; variants.append(item)
-        item = copy.deepcopy(self.snapshot)
-        item['data']['repository']['pullRequest']['baseRef']['target']['oid'] = 'f' * 40; variants.append(item)
+            item = copy.deepcopy(base_file_page)
+            item['data']['repository']['pullRequest'][key] = value
+            variants.append(item)
+        item = copy.deepcopy(base_file_page)
+        item['data']['repository']['pullRequest']['headRepository']['nameWithOwner'] = 'foreign/repo'
+        variants.append(item)
+        item = copy.deepcopy(base_file_page)
+        item['data']['repository']['pullRequest']['baseRef']['target']['oid'] = 'f' * 40
+        variants.append(item)
+        # Unrequested extra field must fail closed
+        item = copy.deepcopy(base_file_page)
+        item['data']['repository']['pullRequest']['files']['nodes'][0]['patch'] = 'unexpected'
+        variants.append(item)
         for item in variants:
             with self.subTest(), self.assertRaises(scoped.ScopeError):
-                scoped.validate_snapshot(item, self.identity)
+                scoped.collect_changed_files(identity, 'fixture', lambda *_a: copy.deepcopy(item), allowed)
+        # Ancestry missing base or wrong initial commit or duplicate commit OID
+        for bad_oids in ([identity.head, 'f' * 40], ['f' * 40, identity.base], [identity.head, identity.head]):
+            h_bad = history_page(identity, bad_oids, has_next=False)
+            with self.subTest(bad_oids=bad_oids), self.assertRaises(scoped.ScopeError):
+                scoped.verify_ancestry(identity, 'fixture', lambda *_a: copy.deepcopy(h_bad))
+        # Queries must never request source patches, blobs, or commit messages
+        for query in (scoped.FILES_QUERY, scoped.COMMENTS_QUERY, scoped.HISTORY_QUERY):
+            lowered = query.lower()
+            for forbidden in ('patch', 'blob', 'commitmessage', 'text'):
+                self.assertNotIn(forbidden, lowered)
 
-    def test_owner_comment_must_be_unique_exact_and_unambiguous(self):
+    def test_owner_comment_must_be_unique_exact_and_unambiguous_across_pages(self):
+        identity = self.standard
+        base_page = comments_page(identity, [owner_comment(identity)])
         variants = []
         for value in (None, {'login': 'another-user'}):
-            item = copy.deepcopy(self.snapshot); item['data']['repository']['pullRequest']['comments']['nodes'][0]['author'] = value; variants.append(item)
+            item = copy.deepcopy(base_page)
+            item['data']['repository']['pullRequest']['comments']['nodes'][0]['author'] = value
+            variants.append(item)
         for field, value in (('head_sha', 'f' * 40), ('base_sha', 'f' * 40),
                              ('protected_reads_authorized', True), ('history_blob_reads_authorized', True),
-                             ('youtube_publish_authorized', True), ('pull_request', '66')):
-            item = copy.deepcopy(self.snapshot); document = scoped.expected_document(self.identity); document[field] = value
-            item['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] = scoped.MARKER + '\n' + json.dumps(document)
+                             ('youtube_publish_authorized', True), ('independent_review_claimed', True),
+                             ('pull_request', str(identity.number))):
+            item = copy.deepcopy(base_page)
+            document = scoped.expected_document(identity)
+            document[field] = value
+            item['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] = (
+                scoped.MARKER + '\n' + json.dumps(document)
+            )
             variants.append(item)
-        item = copy.deepcopy(self.snapshot)
+        item = copy.deepcopy(base_page)
         body = item['data']['repository']['pullRequest']['comments']['nodes'][0]['body']
-        item['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] = body.replace('"pull_request": 66', '"pull_request": 66, "pull_request": 66')
+        target = f'"pull_request": {identity.number}'
+        item['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] = body.replace(
+            target, target + ', ' + target
+        )
         variants.append(item)
-        item = copy.deepcopy(self.snapshot); conn = item['data']['repository']['pullRequest']['comments']
-        conn['nodes'].append(copy.deepcopy(conn['nodes'][0])); conn['totalCount'] = 2; variants.append(item)
-        item = copy.deepcopy(self.snapshot); item['data']['repository']['pullRequest']['comments']['pageInfo']['hasNextPage'] = True; variants.append(item)
         for item in variants:
             with self.subTest(), self.assertRaises(scoped.ScopeError):
-                scoped.validate_snapshot(item, self.identity)
+                scoped.collect_comments(identity, 'fixture', lambda *_a: copy.deepcopy(item))
+        # Second marked owner comment hidden on page 2 must fail closed
+        split_dup = {
+            None: comments_page(identity, [owner_comment(identity, database_id=101)],
+                                total=2, has_next=True, end_cursor='c1'),
+            'c1': comments_page(identity, [owner_comment(identity, database_id=102)],
+                                total=2, has_next=False, end_cursor='c2'),
+        }
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(identity, 'fixture',
+                                    lambda _p, _t, pl: copy.deepcopy(split_dup[pl['variables']['after']]))
+        # Duplicate databaseId across pages must fail closed
+        dup_id = {
+            None: comments_page(identity, [owner_comment(identity, database_id=101)],
+                                total=2, has_next=True, end_cursor='c1'),
+            'c1': comments_page(identity, [{'databaseId': 101, 'author': None, 'body': 'other'}],
+                                total=2, has_next=False, end_cursor='c2'),
+        }
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_comments(identity, 'fixture',
+                                    lambda _p, _t, pl: copy.deepcopy(dup_id[pl['variables']['after']]))
 
-    def test_changed_path_and_tree_controls_fail_closed(self):
+    def test_strict_scope_control_rejects_out_of_scope_excluded_and_control_changes(self):
+        identity = self.standard
+        allowed = scoped.SCOPED_PATHS - scoped.CONTROL_PATHS
         for path, kind in (('state/restore-receipt.json', 'MODIFIED'), ('unreviewed.txt', 'ADDED'),
-                           ('README.md', 'RENAMED'), ('README.md', 'COPIED')):
-            item = copy.deepcopy(self.snapshot)
-            item['data']['repository']['pullRequest']['files']['nodes'][0] = {'path': path, 'changeType': kind}
+                           ('AGENTS.md', 'MODIFIED'), ('CLAUDE.md', 'MODIFIED'),
+                           ('README.md', 'RENAMED'), ('README.md', 'COPIED'),
+                           ('scripts/../README.md', 'MODIFIED'), ('.git/config', 'MODIFIED'),
+                           ('trading/bot.py', 'ADDED'), ('docs/archive.zip', 'ADDED'),
+                           (scoped.WORKFLOW, 'MODIFIED'), (scoped.VERIFIER, 'MODIFIED'),
+                           (scoped.SCANNER_REQUIREMENTS, 'MODIFIED')):
+            item = files_page(identity, [{'path': path, 'changeType': kind}])
             with self.subTest(path=path, kind=kind), self.assertRaises(scoped.ScopeError):
-                scoped.validate_snapshot(item, self.identity)
-        tree = copy.deepcopy(self.tree); tree['truncated'] = True
-        with self.assertRaises(scoped.ScopeError): scoped.validate_tree(tree, self.running)
-        tree = copy.deepcopy(self.tree)
+                scoped.collect_changed_files(identity, 'fixture', lambda *_a: copy.deepcopy(item), allowed)
+        # Out-of-scope file hidden on page 2 must fail closed
+        page2_bad = {
+            None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}],
+                             total=2, has_next=True, end_cursor='p1'),
+            'p1': files_page(identity, [{'path': 'AGENTS.md', 'changeType': 'MODIFIED'}],
+                             total=2, has_next=False, end_cursor='p2'),
+        }
+        with self.assertRaises(scoped.ScopeError):
+            scoped.collect_changed_files(identity, 'fixture',
+                                         lambda _p, _t, pl: copy.deepcopy(page2_bad[pl['variables']['after']]),
+                                         allowed)
+        # Dedicated bootstrap must reject changes outside BOOTSTRAP_ALLOWED_CHANGES
+        f_bad = {None: files_page(self.identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])}
+        c_ok = {None: comments_page(self.identity, [owner_comment(self.identity)])}
+        h_ok = {None: history_page(self.identity, [self.identity.head, self.identity.base])}
+        router = make_router(self.identity, f_bad, c_ok, h_ok, self.head_tree, self.running_tree, self.base_tree)
+        with self.assertRaises(scoped.ScopeError):
+            scoped.verify_live(self.identity, 'fixture', router)
+
+    def test_tree_controls_excluded_immutability_and_stop_paths_fail_closed(self):
+        tree = copy.deepcopy(self.std_head)
+        tree['truncated'] = True
+        with self.assertRaises(scoped.ScopeError):
+            scoped.validate_tree(tree, self.std_running)
+        # Protected blob alias in HEAD
+        tree = copy.deepcopy(self.std_head)
         protected = next(row['sha'] for row in tree['tree'] if row['path'] in scoped.EXCLUDED_PATHS)
         next(row for row in tree['tree'] if row['path'] == 'README.md')['sha'] = protected
-        with self.assertRaises(scoped.ScopeError): scoped.validate_tree(tree, self.running)
-        tree = copy.deepcopy(self.tree); tree['tree'].append({'path': 'STOP', 'mode': '100644', 'type': 'blob', 'sha': 'c' * 40})
-        with self.assertRaises(scoped.ScopeError): scoped.validate_tree(tree, self.running)
-        running = copy.deepcopy(self.running)
-        next(row for row in running['tree'] if row['path'] == scoped.VERIFIER)['sha'] = 'e' * 40
-        with self.assertRaises(scoped.ScopeError): scoped.validate_tree(self.tree, running)
-        running = copy.deepcopy(self.running)
-        next(row for row in running['tree'] if row['path'] == scoped.WORKFLOW)['sha'] = 'e' * 40
-        with self.assertRaises(scoped.ScopeError): scoped.validate_tree(self.tree, running)
+        with self.assertRaises(scoped.ScopeError):
+            scoped.validate_tree(tree, self.std_running)
+        # Modified excluded path between base and head fails when check_excluded_unchanged=True
+        tree = copy.deepcopy(self.std_head)
+        next(row for row in tree['tree'] if row['path'] in scoped.EXCLUDED_PATHS)['sha'] = '9' * 40
+        with self.assertRaises(scoped.ScopeError):
+            scoped.validate_tree(tree, self.std_base, check_excluded_unchanged=True)
+        # Tracked STOP (case-insensitive) in head or reference fails closed
+        for stop_name in ('STOP', 'stop', 'STOP/halt'):
+            tree = copy.deepcopy(self.std_head)
+            tree['tree'].append({'path': stop_name, 'mode': '100644', 'type': 'blob', 'sha': 'c' * 40})
+            with self.subTest(stop_name=stop_name), self.assertRaises(scoped.ScopeError):
+                scoped.validate_tree(tree, self.std_running)
+        # Control blob drift against running or base fails closed
+        for control in scoped.CONTROL_PATHS:
+            ref = copy.deepcopy(self.std_running)
+            next(row for row in ref['tree'] if row['path'] == control)['sha'] = 'e' * 40
+            with self.subTest(control=control), self.assertRaises(scoped.ScopeError):
+                scoped.validate_tree(self.std_head, ref)
 
-    def test_bootstrap_is_exact_and_future_metadata_runs_only_from_live_base(self):
-        for identity in (scoped.Identity(66, 'arena/other', scoped.BOOTSTRAP_BASE, 'a'*40, 'b'*40, 'pull_request'),
-                         scoped.Identity(66, scoped.BOOTSTRAP_BRANCH, 'c'*40, 'a'*40, 'b'*40, 'pull_request'),
-                         scoped.Identity(66, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE, 'a'*40, scoped.BOOTSTRAP_BASE, 'pull_request_target'),
-                         scoped.Identity(67, 'arena/other', 'c'*40, 'a'*40, 'b'*40, 'pull_request_target')):
-            with self.subTest(), self.assertRaises(scoped.ScopeError): scoped.validate_identity(identity)
-        scoped.validate_identity(scoped.Identity(67, 'arena/other', 'c'*40, 'a'*40, 'b'*40, 'pull_request'))
-        scoped.validate_identity(scoped.Identity(67, 'arena/other', 'c'*40, 'a'*40, 'c'*40, 'pull_request_target'))
+    def test_bootstrap_is_exact_strictly_from_main_and_rejects_pr73_or_target(self):
+        for identity in (
+            scoped.Identity(scoped.BOOTSTRAP_PR, 'arena/4d8f4850-youtube-uploader',
+                            scoped.BOOTSTRAP_BASE, 'a' * 40, 'b' * 40, 'pull_request'),
+            scoped.Identity(scoped.BOOTSTRAP_PR, scoped.BOOTSTRAP_BRANCH,
+                            'c' * 40, 'a' * 40, 'b' * 40, 'pull_request'),
+            scoped.Identity(75, 'arena/other', 'c' * 40, 'a' * 40, 'b' * 40, 'pull_request_target'),
+        ):
+            with self.subTest(), self.assertRaises(scoped.ScopeError):
+                scoped.validate_identity(identity)
+        self.assertTrue(scoped.is_bootstrap_identity(self.identity))
+        target_bootstrap = scoped.Identity(
+            scoped.BOOTSTRAP_PR, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE,
+            'a' * 40, scoped.BOOTSTRAP_BASE, 'pull_request_target',
+        )
+        scoped.validate_identity(target_bootstrap)
+        self.assertFalse(scoped.is_bootstrap_identity(target_bootstrap))
+        # PR #73 is never a bootstrap PR
+        pr73 = scoped.Identity(73, 'arena/4d8f4850-youtube-uploader', scoped.BOOTSTRAP_BASE,
+                               'a' * 40, 'b' * 40, 'pull_request')
+        self.assertFalse(scoped.is_bootstrap_identity(pr73))
+        # Exact bootstrap passes with pinned main base control blobs and bootstrap-only changes
+        f_ok = {None: files_page(self.identity, [
+            {'path': scoped.WORKFLOW, 'changeType': 'MODIFIED'},
+            {'path': scoped.VERIFIER, 'changeType': 'MODIFIED'},
+        ])}
+        c_ok = {None: comments_page(self.identity, [owner_comment(self.identity)])}
+        h_ok = {None: history_page(self.identity, [self.identity.head, self.identity.base])}
+        router = make_router(self.identity, f_ok, c_ok, h_ok, self.head_tree, self.running_tree, self.base_tree)
+        scoped.verify_live(self.identity, 'fixture', router)
+        # Tampered base control blob on bootstrap fails closed
+        bad_base = copy.deepcopy(self.base_tree)
+        next(row for row in bad_base['tree'] if row['path'] == scoped.VERIFIER)['sha'] = 'f' * 40
+        bad_router = make_router(self.identity, f_ok, c_ok, h_ok, self.head_tree, self.running_tree, bad_base)
+        with self.assertRaises(scoped.ScopeError):
+            scoped.verify_live(self.identity, 'fixture', bad_router)
 
     def test_future_pr_control_files_must_match_live_base(self):
-        identity = scoped.Identity(67, 'arena/other', 'c'*40, 'a'*40, 'b'*40, 'pull_request')
-        current = snapshot(identity)
-        for path in (scoped.WORKFLOW, scoped.VERIFIER, scoped.SCANNER_REQUIREMENTS):
-            base = copy.deepcopy(self.running)
-            next(row for row in base['tree'] if row['path'] == path)['sha'] = 'e' * 40
-            responses = iter([current, self.tree, self.running, base])
+        identity = self.standard
+        f_ok = {None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])}
+        c_ok = {None: comments_page(identity, [owner_comment(identity)])}
+        h_ok = {None: history_page(identity, [identity.head, identity.base])}
+        for path in scoped.CONTROL_PATHS:
+            bad_base = copy.deepcopy(self.std_base)
+            next(row for row in bad_base['tree'] if row['path'] == path)['sha'] = 'e' * 40
+            router = make_router(identity, f_ok, c_ok, h_ok, self.std_head, self.std_running, bad_base)
             with self.subTest(path=path), self.assertRaises(scoped.ScopeError):
-                scoped.verify_live(identity, 'fixture', lambda *_args: next(responses))
-        responses = iter([current, self.tree, self.running, self.running, current])
-        scoped.verify_live(identity, 'fixture', lambda *_args: next(responses))
+                scoped.verify_live(identity, 'fixture', router)
+        ok_router = make_router(identity, f_ok, c_ok, h_ok, self.std_head, self.std_running, self.std_base)
+        scoped.verify_live(identity, 'fixture', ok_router)
 
     def test_live_check_observes_two_identical_authorization_snapshots(self):
-        results = iter([self.snapshot, self.tree, self.running, self.snapshot])
-        scoped.verify_live(self.identity, 'fixture', lambda *_args: next(results))
-        altered = copy.deepcopy(self.snapshot)
-        altered['data']['repository']['pullRequest']['comments']['nodes'][0]['body'] += ' '
-        results = iter([self.snapshot, self.tree, self.running, altered])
+        identity = self.standard
+        f_ok = {None: files_page(identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])}
+        c_ok = {None: comments_page(identity, [owner_comment(identity)])}
+        h_ok = {None: history_page(identity, [identity.head, identity.base])}
+        router = make_router(identity, f_ok, c_ok, h_ok, self.std_head, self.std_running, self.std_base)
+        scoped.verify_live(identity, 'fixture', router)
+        seen_comment_calls = 0
+        def mutating(path, token, payload=None):
+            nonlocal seen_comment_calls
+            result = router(path, token, payload)
+            if path == '/graphql' and 'comments(first:100' in payload['query']:
+                seen_comment_calls += 1
+                if seen_comment_calls == 2:
+                    result['data']['repository']['pullRequest']['comments']['nodes'].append(
+                        {'databaseId': 999, 'author': None, 'body': 'added mid-run'}
+                    )
+                    result['data']['repository']['pullRequest']['comments']['totalCount'] = 2
+            return result
         with self.assertRaises(scoped.ScopeError):
-            scoped.verify_live(self.identity, 'fixture', lambda *_args: next(results))
+            scoped.verify_live(identity, 'fixture', mutating)
 
     def test_scoped_tests_are_unprivileged_and_fresh_guards_share_trusted_code(self):
         workflow = WORKFLOW.read_text()
@@ -193,30 +510,75 @@ class ScopedMetadataTests(unittest.TestCase):
         source = (ROOT / scoped.VERIFIER).read_text().split("\n\nif __name__ == '__main__':", 1)[0].rstrip()
         self.assertEqual(decoded, source)
         def recheck(job):
-            return job.split('          # BEGIN CLEAN-RUNNER SCOPED RECHECK\n', 1)[1].split('          # END CLEAN-RUNNER SCOPED RECHECK', 1)[0]
+            return job.split('          # BEGIN CLEAN-RUNNER SCOPED RECHECK\n', 1)[1].split(
+                '          # END CLEAN-RUNNER SCOPED RECHECK', 1
+            )[0]
         self.assertEqual(recheck(final_job), recheck(target_job))
 
     def test_precheckout_embedded_code_accepts_only_live_scoped_fixture(self):
         workflow = WORKFLOW.read_text().split('\n  scoped_pr:\n', 1)[1]
-        block = workflow.split('      - name: Verify scoped owner authorization before checkout\n', 1)[1].split('\n      - name: Fetch exact scoped checkout', 1)[0]
-        lines = block.splitlines(); start = lines.index('        run: |') + 1
+        block = workflow.split('      - name: Verify scoped owner authorization before checkout\n', 1)[1].split(
+            '\n      - name: Fetch exact scoped checkout', 1
+        )[0]
+        lines = block.splitlines()
+        start = lines.index('        run: |') + 1
         shell = '\n'.join(line[10:] for line in lines[start:])
+        identity = self.identity
+        f_pages = {
+            '': files_page(identity, [{'path': scoped.WORKFLOW, 'changeType': 'MODIFIED'}],
+                           total=2, has_next=True, end_cursor='fp1'),
+            'fp1': files_page(identity, [{'path': scoped.VERIFIER, 'changeType': 'MODIFIED'}],
+                              total=2, has_next=False, end_cursor='fp2'),
+        }
+        c_pages = {
+            '': comments_page(identity, [{'databaseId': 1, 'author': None, 'body': 'first'}],
+                              total=2, has_next=True, end_cursor='cp1'),
+            'cp1': comments_page(identity, [owner_comment(identity, database_id=2)],
+                                 total=2, has_next=False, end_cursor='cp2'),
+        }
+        h_pages = {
+            '': history_page(identity, [identity.head, 'd' * 40], has_next=True, end_cursor='hp1'),
+            'hp1': history_page(identity, [identity.base], has_next=False, end_cursor='hp2'),
+        }
         with tempfile.TemporaryDirectory(prefix='scoped-precheck-') as tmp:
             root = Path(tmp)
-            (root / 'event.json').write_text(json.dumps(event(self.identity)))
-            (root / 'snapshot.json').write_text(json.dumps(self.snapshot))
-            (root / 'tree.json').write_text(json.dumps(self.tree))
-            (root / 'running.json').write_text(json.dumps(self.running))
+            (root / 'event.json').write_text(json.dumps(event(identity)))
+            (root / 'files.json').write_text(json.dumps(f_pages))
+            (root / 'comments.json').write_text(json.dumps(c_pages))
+            (root / 'history.json').write_text(json.dumps(h_pages))
+            (root / 'tree.json').write_text(json.dumps(self.head_tree))
+            (root / 'running.json').write_text(json.dumps(self.running_tree))
+            (root / 'base.json').write_text(json.dumps(self.base_tree))
             (root / 'output').touch()
-            # Intercept fixed-origin HTTP in this synthetic subprocess only.
-            (root / 'sitecustomize.py').write_text('''import json, os, urllib.request\nfrom pathlib import Path\nclass Response:\n def __init__(self,req):\n  self.req=req; self.status=200\n def geturl(self): return self.req.full_url\n def read(self,_n):\n  p=Path(os.environ["FIXTURE_ROOT"]); u=self.req.full_url\n  n=("snapshot.json" if u.endswith("/graphql") else "tree.json" if os.environ["PR_HEAD"] in u else "running.json")\n  return (p/n).read_bytes()\n def __enter__(self): return self\n def __exit__(self,*args): pass\nclass Opener:\n def open(self,req,timeout): return Response(req)\nurllib.request.build_opener=lambda *args: Opener()\n''')
-            env = {'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
-                   'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
-                   'GITHUB_EVENT_NAME': self.identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
-                   'GITHUB_WORKFLOW_SHA': self.identity.workflow_sha, 'GITHUB_OUTPUT': str(root / 'output'),
-                   'PR_NUMBER': '66', 'PR_BASE': self.identity.base, 'PR_HEAD': self.identity.head,
-                   'PR_HEAD_REF': self.identity.branch, 'PR_HEAD_REPOSITORY': scoped.REPOSITORY,
-                   'GH_TOKEN': 'fixture', 'CONTROL_PLANE_STOP': ''}
+            (root / 'sitecustomize.py').write_text(
+                'import json, os, urllib.request\nfrom pathlib import Path\n'
+                'class Response:\n'
+                ' def __init__(self, req): self.req = req; self.status = 200; self.headers = {}\n'
+                ' def geturl(self): return self.req.full_url\n'
+                ' def read(self, _n):\n'
+                '  p = Path(os.environ["FIXTURE_ROOT"]); u = self.req.full_url\n'
+                '  if u.endswith("/graphql"):\n'
+                '   pl = json.loads(self.req.data.decode()); cur = pl["variables"].get("after") or ""\n'
+                '   q = pl["query"]\n'
+                '   f = "files.json" if "files(first:100" in q else "comments.json" if "comments(first:100" in q else "history.json"\n'
+                '   return json.dumps(json.loads((p / f).read_text())[cur]).encode()\n'
+                '  n = "tree.json" if os.environ["PR_HEAD"] in u else "running.json" if os.environ["GITHUB_WORKFLOW_SHA"] in u else "base.json"\n'
+                '  return (p / n).read_bytes()\n'
+                ' def __enter__(self): return self\n'
+                ' def __exit__(self, *args): pass\n'
+                'class Opener:\n'
+                ' def open(self, req, timeout): return Response(req)\n'
+                'urllib.request.build_opener = lambda *args: Opener()\n'
+            )
+            env = {
+                'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
+                'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
+                'GITHUB_EVENT_NAME': identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
+                'GITHUB_WORKFLOW_SHA': identity.workflow_sha, 'GITHUB_OUTPUT': str(root / 'output'),
+                'PR_NUMBER': str(identity.number), 'PR_BASE': identity.base, 'PR_HEAD': identity.head,
+                'PR_HEAD_REF': identity.branch, 'PR_HEAD_REPOSITORY': scoped.REPOSITORY,
+                'GH_TOKEN': 'fixture', 'CONTROL_PLANE_STOP': '',
+            }
             def run(extra=None):
                 return subprocess.run(['bash', '-c', shell], cwd=root, env={**env, **(extra or {})},
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
@@ -225,12 +587,21 @@ class ScopedMetadataTests(unittest.TestCase):
             output = (root / 'output').read_text()
             self.assertEqual(set(output.splitlines()[1:-1]), {'/' + p for p in scoped.SCOPED_PATHS})
             self.assertNotEqual(run({'CONTROL_PLANE_STOP': ' YeS '}).returncode, 0)
-            self.assertNotEqual(run({'PR_NUMBER': '67'}).returncode, 0)
-            bad = copy.deepcopy(self.snapshot); bad['data']['repository']['pullRequest']['comments']['nodes'][0]['author']['login'] = 'not-owner'
-            (root / 'snapshot.json').write_text(json.dumps(bad))
+            self.assertNotEqual(run({'PR_NUMBER': '75'}).returncode, 0)
+            # Out-of-scope file on page 2 must fail closed
+            bad_files = copy.deepcopy(f_pages)
+            bad_files['fp1']['data']['repository']['pullRequest']['files']['nodes'][0]['path'] = 'AGENTS.md'
+            (root / 'files.json').write_text(json.dumps(bad_files))
             self.assertNotEqual(run().returncode, 0)
-            (root / 'snapshot.json').write_text(json.dumps(self.snapshot))
-            bad_tree = copy.deepcopy(self.tree)
+            (root / 'files.json').write_text(json.dumps(f_pages))
+            # Bad author on page 2 comment must fail closed
+            bad_comments = copy.deepcopy(c_pages)
+            bad_comments['cp1']['data']['repository']['pullRequest']['comments']['nodes'][0]['author']['login'] = 'other'
+            (root / 'comments.json').write_text(json.dumps(bad_comments))
+            self.assertNotEqual(run().returncode, 0)
+            (root / 'comments.json').write_text(json.dumps(c_pages))
+            # Protected blob alias in head tree must fail closed
+            bad_tree = copy.deepcopy(self.head_tree)
             protected = next(r['sha'] for r in bad_tree['tree'] if r['path'] in scoped.EXCLUDED_PATHS)
             next(r for r in bad_tree['tree'] if r['path'] == 'README.md')['sha'] = protected
             (root / 'tree.json').write_text(json.dumps(bad_tree))
@@ -243,34 +614,61 @@ class ScopedMetadataTests(unittest.TestCase):
         code = '\n'.join(line[10:] if line else '' for line in inline.splitlines())
         source = (ROOT / scoped.VERIFIER).read_bytes()
         oid = hashlib.sha1(b'blob ' + str(len(source)).encode() + b'\0' + source).hexdigest()
-        metadata = {'type': 'file', 'path': scoped.VERIFIER, 'encoding': 'base64',
-                    'size': len(source), 'sha': oid, 'content': base64.b64encode(source).decode()}
+        metadata = {
+            'type': 'file', 'path': scoped.VERIFIER, 'encoding': 'base64',
+            'size': len(source), 'sha': oid, 'content': base64.b64encode(source).decode(),
+        }
+        identity = self.identity
+        f_pages = {'': files_page(identity, [{'path': scoped.VERIFIER, 'changeType': 'MODIFIED'}])}
+        c_pages = {'': comments_page(identity, [owner_comment(identity)])}
+        h_pages = {'': history_page(identity, [identity.head, identity.base])}
         with tempfile.TemporaryDirectory(prefix='fresh-scoped-check-') as tmp:
             root = Path(tmp)
-            for name, value in (('event', event(self.identity)), ('snapshot', self.snapshot),
-                                ('tree', self.tree), ('running', self.running), ('source', metadata)):
+            for name, value in (('event', event(identity)), ('files', f_pages), ('comments', c_pages),
+                                ('history', h_pages), ('tree', self.head_tree), ('running', self.running_tree),
+                                ('base', self.base_tree), ('source', metadata)):
                 (root / (name + '.json')).write_text(json.dumps(value))
-            # The real workflow uses -I on an empty runner; only this synthetic
-            # subprocess injects a fixed-origin API fixture via sitecustomize.
-            (root / 'sitecustomize.py').write_text('''import os, urllib.request\nfrom pathlib import Path\nclass Response:\n def __init__(self,req): self.req=req; self.status=200\n def geturl(self): return self.req.full_url\n def read(self,_n):\n  u=self.req.full_url; p=Path(os.environ["FIXTURE_ROOT"])\n  n=("source.json" if "/contents/" in u else "snapshot.json" if u.endswith("/graphql") else "tree.json" if os.environ["PR_HEAD"] in u else "running.json")\n  return (p/n).read_bytes()\n def __enter__(self): return self\n def __exit__(self,*args): pass\nclass Opener:\n def open(self,req,timeout): return Response(req)\nurllib.request.build_opener=lambda *args: Opener()\n''')
-            env = {'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
-                   'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
-                   'GITHUB_EVENT_NAME': self.identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
-                   'GITHUB_WORKFLOW_SHA': self.identity.workflow_sha, 'PR_NUMBER': '66',
-                   'PR_BASE': self.identity.base, 'PR_HEAD': self.identity.head,
-                   'PR_HEAD_REF': self.identity.branch, 'PR_HEAD_REPOSITORY': scoped.REPOSITORY,
-                   'GH_TOKEN': 'fixture', 'CONTROL_PLANE_STOP': ''}
+            (root / 'sitecustomize.py').write_text(
+                'import json, os, urllib.request\nfrom pathlib import Path\n'
+                'class Response:\n'
+                ' def __init__(self, req): self.req = req; self.status = 200; self.headers = {}\n'
+                ' def geturl(self): return self.req.full_url\n'
+                ' def read(self, _n):\n'
+                '  u = self.req.full_url; p = Path(os.environ["FIXTURE_ROOT"])\n'
+                '  if "/contents/" in u: return (p / "source.json").read_bytes()\n'
+                '  if u.endswith("/graphql"):\n'
+                '   pl = json.loads(self.req.data.decode()); cur = pl["variables"].get("after") or ""\n'
+                '   q = pl["query"]\n'
+                '   f = "files.json" if "files(first:100" in q else "comments.json" if "comments(first:100" in q else "history.json"\n'
+                '   return json.dumps(json.loads((p / f).read_text())[cur]).encode()\n'
+                '  n = "tree.json" if os.environ["PR_HEAD"] in u else "running.json" if os.environ["GITHUB_WORKFLOW_SHA"] in u else "base.json"\n'
+                '  return (p / n).read_bytes()\n'
+                ' def __enter__(self): return self\n'
+                ' def __exit__(self, *args): pass\n'
+                'class Opener:\n'
+                ' def open(self, req, timeout): return Response(req)\n'
+                'urllib.request.build_opener = lambda *args: Opener()\n'
+            )
+            env = {
+                'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
+                'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
+                'GITHUB_EVENT_NAME': identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
+                'GITHUB_WORKFLOW_SHA': identity.workflow_sha, 'PR_NUMBER': str(identity.number),
+                'PR_BASE': identity.base, 'PR_HEAD': identity.head,
+                'PR_HEAD_REF': identity.branch, 'PR_HEAD_REPOSITORY': scoped.REPOSITORY,
+                'GH_TOKEN': 'fixture', 'CONTROL_PLANE_STOP': '',
+            }
             def run():
                 return subprocess.run([sys.executable, '-c', code], cwd=root, env=env,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
             self.assertEqual(run().returncode, 0)
-            tampered = dict(metadata, sha='f'*40)
+            tampered = dict(metadata, sha='f' * 40)
             (root / 'source.json').write_text(json.dumps(tampered))
             self.assertNotEqual(run().returncode, 0)
             (root / 'source.json').write_text(json.dumps(metadata))
-            invalid = copy.deepcopy(self.snapshot)
-            invalid['data']['repository']['pullRequest']['comments']['nodes'][0]['author']['login'] = 'not-owner'
-            (root / 'snapshot.json').write_text(json.dumps(invalid))
+            invalid = copy.deepcopy(c_pages)
+            invalid['']['data']['repository']['pullRequest']['comments']['nodes'][0]['author']['login'] = 'not-owner'
+            (root / 'comments.json').write_text(json.dumps(invalid))
             self.assertNotEqual(run().returncode, 0)
 
 
@@ -284,54 +682,81 @@ class SyntheticSparseCheckoutTests(unittest.TestCase):
 
     def test_filtered_shallow_sparse_fixture_and_source_tampering(self):
         with tempfile.TemporaryDirectory(prefix='scoped-git-fixture-') as tmp:
-            root = Path(tmp); source = root / 'source'; source.mkdir()
+            root = Path(tmp)
+            source = root / 'source'
+            source.mkdir()
             self.git(source, 'init', '-q')
             self.git(source, 'config', 'uploadpack.allowFilter', 'true')
             for i, path in enumerate(sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS)):
-                file = source / path; file.parent.mkdir(parents=True, exist_ok=True)
+                file = source / path
+                file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(f'synthetic fixture {i}\n')
             self.git(source, 'add', '.')
             self.git(source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
                      '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture')
             head = self.git(source, 'rev-parse', 'HEAD')
-            # Execute the actual workflow checkout shell against a synthetic
-            # file-only Git origin. A wrapper substitutes the fixed HTTPS
-            # origin for this fixture; no live repo or token is used.
-            target = root / 'checkout'; target.mkdir()
-            bindir = root / 'bin'; bindir.mkdir()
+            target = root / 'checkout'
+            target.mkdir()
+            bindir = root / 'bin'
+            bindir.mkdir()
             wrapper = bindir / 'git'
-            wrapper.write_text('#!/bin/sh\nif [ "$1" = remote ] && [ "$2" = add ] && [ "$3" = origin ]; then\n'
-                               '  exec /usr/bin/git remote add origin "$FIXTURE_ORIGIN"\nfi\nexec /usr/bin/git "$@"\n')
+            wrapper.write_text(
+                '#!/bin/sh\nif [ "$1" = remote ] && [ "$2" = add ] && [ "$3" = origin ]; then\n'
+                '  exec /usr/bin/git remote add origin "$FIXTURE_ORIGIN"\nfi\nexec /usr/bin/git "$@"\n'
+            )
             wrapper.chmod(0o755)
-            block = WORKFLOW.read_text().split('      - name: Fetch exact scoped checkout without persisted credentials\n', 1)[1]
-            block = block.split('\n      - name: Bind scoped checkout', 1)[0]
-            lines = block.splitlines(); start = lines.index('        run: |') + 1
+            block = WORKFLOW.read_text().split(
+                '      - name: Fetch exact scoped checkout without persisted credentials\n', 1
+            )[1].split('\n      - name: Bind scoped checkout', 1)[0]
+            lines = block.splitlines()
+            start = lines.index('        run: |') + 1
             shell = '\n'.join(line[10:] for line in lines[start:])
             patterns = '\n' + '\n'.join('/' + p for p in sorted(scoped.SCOPED_PATHS)) + '\n'
-            env = {'PATH': str(bindir) + ':/usr/bin:/bin', 'HOME': tmp, 'FIXTURE_ORIGIN': source.as_uri(),
-                   'GITHUB_WORKSPACE': str(target), 'GITHUB_REPOSITORY': scoped.REPOSITORY,
-                   'GH_TOKEN': 'synthetic-fixture-token', 'PR_HEAD': head, 'SCOPED_PATTERNS': patterns.strip(),
-                   'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
-                   'GIT_ALLOW_PROTOCOL': 'file', 'GIT_TERMINAL_PROMPT': '0'}
+            env = {
+                'PATH': str(bindir) + ':/usr/bin:/bin', 'HOME': tmp, 'FIXTURE_ORIGIN': source.as_uri(),
+                'GITHUB_WORKSPACE': str(target), 'GITHUB_REPOSITORY': scoped.REPOSITORY,
+                'GH_TOKEN': 'synthetic-fixture-token', 'PR_HEAD': head, 'SCOPED_PATTERNS': patterns.strip(),
+                'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
+                'GIT_ALLOW_PROTOCOL': 'file', 'GIT_TERMINAL_PROMPT': '0',
+            }
             result = subprocess.run(['bash', '-c', shell], cwd=target, env=env,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr.decode())
             self.assertNotIn(b'synthetic-fixture-token', result.stdout + result.stderr)
             self.assertNotIn('synthetic-fixture-token', (target / '.git/config').read_text())
-            identity = scoped.Identity(66, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE, head, 'b'*40, 'pull_request')
+            identity = scoped.Identity(
+                scoped.BOOTSTRAP_PR, scoped.BOOTSTRAP_BRANCH, scoped.BOOTSTRAP_BASE,
+                head, 'b' * 40, 'pull_request',
+            )
             scoped.verify_checkout(target, identity)
             self.assertFalse(any((target / p).exists() for p in scoped.EXCLUDED_PATHS))
+            # Persisted extraheader must fail closed
+            self.git(target, 'config', '--local', 'http.https://github.com/.extraheader', 'AUTHORIZATION: basic x')
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_checkout(target, identity)
+            self.git(target, 'config', '--local', '--unset-all', 'http.https://github.com/.extraheader')
+            # Cone mode must fail closed
             self.git(target, 'config', 'core.sparseCheckoutCone', 'true')
-            with self.assertRaises(scoped.ScopeError): scoped.verify_checkout(target, identity)
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_checkout(target, identity)
             self.git(target, 'config', '--unset', 'core.sparseCheckoutCone')
-            sparse = target / '.git/info/sparse-checkout'; sparse.write_text('\n' + patterns)
-            with self.assertRaises(scoped.ScopeError): scoped.verify_checkout(target, identity)
+            # Tampered sparse patterns must fail closed
+            sparse = target / '.git/info/sparse-checkout'
+            sparse.write_text('\n' + patterns)
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_checkout(target, identity)
             sparse.write_text(patterns)
-            file = target / 'README.md'; original = file.read_text(); file.write_text('tampered')
-            with self.assertRaises(scoped.ScopeError): scoped.verify_checkout(target, identity)
+            # Tampered file bytes must fail closed
+            file = target / 'README.md'
+            original = file.read_text()
+            file.write_text('tampered')
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_checkout(target, identity)
             file.write_text(original)
+            # Unexpected untracked file must fail closed
             (target / 'unexpected.txt').write_text('synthetic')
-            with self.assertRaises(scoped.ScopeError): scoped.verify_checkout(target, identity)
+            with self.assertRaises(scoped.ScopeError):
+                scoped.verify_checkout(target, identity)
 
 
 if __name__ == '__main__':

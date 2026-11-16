@@ -7,10 +7,38 @@ explicit current-tree source list in the workflow. It uses a depth-1 Git fetch,
 a blob filter and literal non-cone sparse paths. Its short-lived checkout token
 is not saved in Git configuration; submodules and LFS are not enabled. No
 artifact is uploaded. The live owner-account authorization, repository, branch,
-exact base and head, changed paths, ancestry metadata and control identities are
-checked before checkout. Selected file bytes are bound to the exact head. Known
-protected/unverified paths and their current blob aliases are excluded; unknown
-historical aliases are not proven absent.
+exact base and head, paginated changed paths, paginated comments, paginated
+commit ancestry and control identities are checked before checkout. Selected
+file bytes are bound to the exact head. Known protected/unverified paths and
+their current blob aliases (against both head and base trees) are excluded and
+verified unchanged; unknown historical aliases are not proven absent.
+
+## Strict scope-control and bounded pagination
+
+Live metadata verification uses dedicated, bounded cursor-paginated GraphQL
+queries (never requesting patches, diffs, blob contents, or commit messages) and
+re-verifies exact PR identity and exact response field schemas on every page:
+
+- **Changed files (`files`)**: paginates up to 30 pages (page size 100, maximum
+  2,999 changed files — strictly rejecting GitHub's 3,000-file truncation
+  ceiling). Rejects missing/repeated cursors, empty non-final pages, count drift
+  across pages, renames/copies, unsafe or case-colliding paths, forbidden names,
+  archive suffixes, excluded paths, and any path outside the active allowlist.
+- **Comments (`comments`)**: paginates up to 20 pages (page size 100, maximum
+  2,000 comments) with duplicate `databaseId` rejection across all pages,
+  requiring exactly one matching owner-account authorization marker across the
+  entire PR thread.
+- **Base ancestry (`history`)**: paginates up to 10 pages (page size 100, up to
+  1,000 commits from HEAD) until the exact live `base_sha` is observed, with
+  duplicate commit OID and cursor-cycle rejection.
+- **Two-snapshot consistency**: `verify_live` collects the complete paginated
+  files, comments, and ancestry snapshot before and after the head, running, and
+  base tree checks, failing closed on any drift.
+- **Control-file immutability**: for all non-bootstrap pull requests, changed
+  paths are strictly restricted to `SCOPED_PATHS - CONTROL_PATHS` and head
+  control blobs (`.github/workflows/control-plane.yml`,
+  `scripts/scoped_pr_validation.py`, `config/ci-secret-scan-requirements.txt`)
+  must match both the running workflow tree and live `main` base tree.
 
 Candidate tests run only under the `pull_request` event, with a stripped
 environment and no GitHub token. There are no token-bearing steps or action
@@ -23,25 +51,33 @@ are restricted in the test environment, but arbitrary code can still access the
 network or other runner files. These measures are not a security sandbox.
 Platform-managed logs are outside this check.
 
-For PR #66 only, the first run bootstraps from its exact owner-controlled Arena
-branch and fixed base. The owner asked in Arena for the PR guard change and
-PR #66 merge; an agent may record that request as the exact-head owner-account
-comment below. This is not an independent human review. For later PRs, a
-separate `pull_request_target` **metadata-only** job runs from trusted live
-`main`; it does not check out or execute candidate code. It requires the head
-workflow, verifier and scanner-requirements blobs to match that base, along with
-the exact owner comment and other scope checks. The `pull_request` test job also
-checks those base-control identities. A changed control or path list requires a
-separately reviewed bootstrap; this lane deliberately cannot approve its own
-future changes.
+## Dedicated bootstrap from `main`
+
+A changed control or path list requires a separately reviewed bootstrap; the
+normal `pull_request_target` lane deliberately cannot approve its own future
+changes. The PR #74 bootstrap originates strictly from `main` commit
+`e881ac15e04655d2e4cf9601bc1e523a503e5cb4` on dedicated branch
+`arena/aac328c3-youtube-uploader` (not from PR #73):
+
+- Only that exact `pull_request` identity may update scoped control files, and
+  its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`
+  (`.github/workflows/control-plane.yml`, `scripts/scoped_pr_validation.py`,
+  `tests/test_scoped_pr_validation.py`, `docs/scoped-pr-validation.md`).
+- Even during bootstrap, `verify_live` verifies the live base tree still matches
+  the pinned `main` control blobs, verifies excluded paths are unchanged and
+  unaliased, and runs complete two-snapshot paginated checks.
+- On `pull_request_target`, the bootstrap exception is never active: the old
+  `main` verifier rejects control changes by design until the owner reviews and
+  merges the dedicated bootstrap PR to `main`.
 
 Both the scoped test and clean-runner final jobs must pass for the exact PR head.
-For PR #67 and later, also inspect the metadata-only target-event run for the
-same exact base/head; a skipped job or an unrelated successful run is not proof.
-GitHub branch protection/ruleset configuration and target-event check placement
-are not verified by this code, so this workflow alone is not a guarantee that a
-merge will be blocked. Forks, out-of-list changes, renamed/copied files, stale
-heads, multiple marked owner comments, STOP, truncated metadata, unsafe checkout
+For post-bootstrap PRs on `main`, also inspect the metadata-only target-event
+run for the same exact base/head; a skipped job or an unrelated successful run
+is not proof. GitHub branch protection/ruleset configuration and target-event
+check placement are not verified by this code, so this workflow alone is not a
+guarantee that a merge will be blocked. Forks, out-of-list changes,
+renamed/copied files, stale heads, multiple marked owner comments, STOP,
+truncated or cyclic pagination metadata, unsafe checkout, persisted Git headers,
 or unavailable API fail closed.
 
 The legacy full-history `audit` is **paused before checkout for main push,
@@ -49,10 +85,10 @@ schedule and dispatch events**: a live main ref does not itself authorize
 protected or historical reads. Those main runs will report failure, not a
 successful full audit, until a separate guard for an owner-approved scope is
 implemented. Owner approval alone does not change the workflow. The old PR #64
-full delegation is preserved only for that PR. A
-scoped PR pass is not full-suite, protected-data, backup, live-service or release
-proof. GitHub's runner, API and owner account remain trust dependencies; the
-PR #66 bootstrap also trusts its owner-controlled head workflow.
+full delegation is preserved only for that PR. A scoped PR pass is not
+full-suite, protected-data, backup, live-service or release proof. GitHub's
+runner, API and owner account remain trust dependencies; a bootstrap also
+depends on owner review before merge to `main`.
 
 ## Exact owner-account comment
 

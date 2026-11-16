@@ -40,35 +40,32 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #82 merge).
-# Only this exact pull_request identity may add the reviewed non-excluded
-# bridge source/doc files, synthetic fixture runners, and final PR #73 safety
-# regression suites to SCOPED_PATHS while verifying live base control blobs.
-BOOTSTRAP_PR = 83
-BOOTSTRAP_BRANCH = 'arena/b6118319-youtube-uploader'
-BOOTSTRAP_BASE = '2b86b4269b3890a56832a6c738424fe0d6c600a6'
+# Dedicated bootstrap branch originating strictly from main (PR #83 merge).
+# Only this exact pull_request identity may add the scoped main-push audit lane,
+# isolated synthetic DR drill harness, and synced handoff docs to SCOPED_PATHS
+# while verifying live base control blobs.
+BOOTSTRAP_PR = 84
+BOOTSTRAP_BRANCH = 'arena/9859e954-youtube-uploader'
+BOOTSTRAP_BASE = '8a7d99817c7f745ddf0e066d74288be5e001034a'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'd4f39bd5f0904d01ed7f3da3f749a37414c755b3'),
+    WORKFLOW: ('100644', 'blob', '0ef07da31104128205a6c347ed7e856e30bb482e'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', '59d9db340c849ef6b8118d935df6d936be249ddc'),
+    VERIFIER: ('100644', 'blob', '0cd868fb30732ac21f3122a70ec12faac7dcbcf3'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    '.gitignore',
-    'README.md',
-    'docs/scoped-pr-validation.md',
-    'scripts/test_guardian_fixtures.py',
-    'scripts/test_personal_vault_fixtures.py',
-    'tests/test_ch1_policy_diagnostic.py',
-    'tests/test_ch1_verifier.py',
-    'tests/test_ch1_verifier_v10.py',
-    'tests/test_cycle_process_safety.py',
-    'tests/test_dashboard_ch1_quickstart.py',
-    'tests/test_guardian_fixture_runner.py',
-    'tests/test_windows_cleanup_safety.py',
+    'docs/CONTINUE-HERE.md',
+    'docs/DISASTER-RECOVERY-DRILL.md',
+    'scripts/control_plane_coverage_gate.py',
+    'scripts/disaster_recovery_drill.py',
+    'scripts/main_scoped_audit.py',
+    'tests/test_control_plane_coverage_gate.py',
+    'tests/test_disaster_recovery_drill.py',
+    'tests/test_main_scoped_audit.py',
+    'tests/test_scoped_pr_validation.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -133,6 +130,7 @@ SCOPED_PATHS = frozenset({
     'config/ch1-control-contract.json',
     'config/ch1-selected-assets.json',
     'config/ci-secret-scan-requirements.txt',
+    'config/disaster-recovery-plan.json',
     'config/laptop-owner-approval-bridge-contract.json',
     'config/laptop-wipe-readiness-contract.json',
     'config/operator-command-contract.json',
@@ -160,6 +158,8 @@ SCOPED_PATHS = frozenset({
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
+    'docs/CONTINUE-HERE.md',
+    'docs/DISASTER-RECOVERY-DRILL.md',
     'docs/EXPERIMENTAL-GUARDIAN.md',
     'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
     'docs/OWNER-VAULT-AND-PROJECTS.md',
@@ -200,10 +200,12 @@ SCOPED_PATHS = frozenset({
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
     'scripts/control_plane_coverage_gate.py',
+    'scripts/disaster_recovery_drill.py',
     'scripts/laptop_bridge_contract_gate.py',
     'scripts/laptop_secret_candidates.py',
     'scripts/laptop_wipe_readiness_gate.py',
     'scripts/legacy_package_verifier.py',
+    'scripts/main_scoped_audit.py',
     'scripts/owner_doctor.py',
     'scripts/owner_validation_authorization.py',
     'scripts/pr_change_metadata.py',
@@ -236,6 +238,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_cycle_process_safety.py',
     'tests/test_dashboard_ch1_quickstart.py',
     'tests/test_dashboard_cycle_regressions.py',
+    'tests/test_disaster_recovery_drill.py',
     'tests/test_fail_closed_regressions.py',
     'tests/test_guardian_fixture_runner.py',
     'tests/test_guardian_probe.py',
@@ -244,6 +247,7 @@ SCOPED_PATHS = frozenset({
     'tests/test_laptop_secret_candidates.py',
     'tests/test_laptop_wipe_readiness_gate.py',
     'tests/test_legacy_package_resilience.py',
+    'tests/test_main_scoped_audit.py',
     'tests/test_operations.py',
     'tests/test_owner_control_center.py',
     'tests/test_owner_doctor.py',

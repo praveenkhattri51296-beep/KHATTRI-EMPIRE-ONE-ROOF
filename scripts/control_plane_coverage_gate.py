@@ -18,9 +18,9 @@ CONTRACT_PATH = ROOT / "config/control-plane-coverage-contract.json"
 
 def workflow_timeouts_valid(workflow: str, maximum_minutes: int) -> bool:
     """Each independent job needs exactly one explicit bounded timeout."""
-    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard):[ \t]*$', workflow)
-    names = ['audit', 'scoped_pr', 'scoped_final', 'target_guard']
-    if (len(parts) != 9 or parts[1::2] != names
+    parts = re.split(r'(?m)^  (audit|scoped_pr|scoped_final|target_guard|scoped_main):[ \t]*$', workflow)
+    names = ['audit', 'scoped_pr', 'scoped_final', 'target_guard', 'scoped_main']
+    if (len(parts) != 11 or parts[1::2] != names
             or type(maximum_minutes) is not int or maximum_minutes <= 0):
         return False
     expected = str(maximum_minutes)

@@ -1,0 +1,39 @@
+# Example only: no service/user is installed or enabled by this repository.
+[Unit]
+Description=Creator hosting shadow probe (no ecosystem automation)
+After=network.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=creator-shadow
+Group=creator-shadow
+WorkingDirectory=/opt/creator-shadow
+Environment=SHADOW_PROBE_MODE=1
+Environment=SHADOW_BIND=127.0.0.1
+Environment=PORT=8787
+ExecStart=/usr/bin/python3 -I -B /opt/creator-shadow/shadow_probe.py
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+TasksMax=32
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

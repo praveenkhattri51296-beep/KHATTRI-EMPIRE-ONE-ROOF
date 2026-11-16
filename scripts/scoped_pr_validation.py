@@ -40,31 +40,38 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #78 merge).
-# Only this exact pull_request identity may add the reviewed owner-guardian
-# source/test and synthetic legacy-package verifier paths to SCOPED_PATHS while
-# verifying live base still matches pinned main control blobs.
-BOOTSTRAP_PR = 79
-BOOTSTRAP_BRANCH = 'arena/8672f315-youtube-uploader'
-BOOTSTRAP_BASE = '183139b376742a7b57993f8280f7be4bf3923ea9'
+# Dedicated bootstrap branch originating strictly from main (PR #79 merge).
+# Only this exact pull_request identity may add the reviewed deployment/*
+# templates, shadow probe, observer context stager, and tests to SCOPED_PATHS
+# while verifying live base still matches pinned main control blobs.
+BOOTSTRAP_PR = 80
+BOOTSTRAP_BRANCH = 'arena/5e819b59-youtube-uploader'
+BOOTSTRAP_BASE = '33d28831f8eb1bacf0289c9e8ee69feb7e474a89'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '352f07ea7128718d273fd6eb2654419919df1d27'),
+    WORKFLOW: ('100644', 'blob', '0c0c44f326acd5eae5428b6af428828481d0acd0'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', 'eae96c6ff8bbf1b3055249ff666bc72b801c7a46'),
+    VERIFIER: ('100644', 'blob', '104ef51d14a465a37b0333deef36bd36c60dd995'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
+    'deployment/README.md',
+    'deployment/ch1_observer/.dockerignore',
+    'deployment/ch1_observer/Dockerfile',
+    'deployment/ch1_observer/stage_context.py',
+    'deployment/legacy/railway.toml.example',
+    'deployment/railway/ch1-observer.ts',
+    'deployment/railway/railway.ts',
+    'deployment/shadow/.dockerignore',
+    'deployment/shadow/Dockerfile',
+    'deployment/shadow/shadow_probe.py',
+    'deployment/tests/test_ch1_observer_context.py',
+    'deployment/tests/test_shadow_probe.py',
+    'deployment/vps/ch1-local-observer.service.example',
+    'deployment/vps/creator-shadow.service.example',
     'docs/scoped-pr-validation.md',
-    'owner-guardian/README.md',
-    'owner-guardian/guardian.ps1',
-    'owner-guardian/install.ps1',
-    'owner-guardian/remove.ps1',
-    'scripts/legacy_package_verifier.py',
-    'tests/test_legacy_package_resilience.py',
-    'tests/test_owner_guardian.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -122,6 +129,20 @@ SCOPED_PATHS = frozenset({
     'dashboard/retention-review.html',
     'dashboard/rough-timing-player.html',
     'dashboard/table-read.html',
+    'deployment/README.md',
+    'deployment/ch1_observer/.dockerignore',
+    'deployment/ch1_observer/Dockerfile',
+    'deployment/ch1_observer/stage_context.py',
+    'deployment/legacy/railway.toml.example',
+    'deployment/railway/ch1-observer.ts',
+    'deployment/railway/railway.ts',
+    'deployment/shadow/.dockerignore',
+    'deployment/shadow/Dockerfile',
+    'deployment/shadow/shadow_probe.py',
+    'deployment/tests/test_ch1_observer_context.py',
+    'deployment/tests/test_shadow_probe.py',
+    'deployment/vps/ch1-local-observer.service.example',
+    'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
     'docs/EXPERIMENTAL-GUARDIAN.md',

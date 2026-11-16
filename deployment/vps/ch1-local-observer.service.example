@@ -1,0 +1,44 @@
+# Example only: install nothing automatically. This is NOT full CH1 or 24/7.
+# Configure a dedicated user and read-only selected-file copies separately.
+[Unit]
+Description=CH1 selected-file local observer (no cloud or alerts)
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=creator-ch1
+Group=creator-ch1
+WorkingDirectory=/opt/creator-ch1
+ExecStart=/usr/bin/python3 -I -B /opt/creator-ch1/scripts/ch1_session_observer.py --media-dir /var/lib/creator-ch1/input --interval 300 --max-silence 900 --max-event-age 900
+# Logical attention (1) and STOP (2) stay stopped; bounded restarts only on
+# abnormal termination. This is not an independent watchdog or notification.
+Restart=on-abnormal
+RestartPreventExitStatus=1 2
+SuccessExitStatus=2
+RestartSec=5s
+TimeoutStopSec=10s
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/creator-ch1 /var/lib/creator-ch1/input
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+TasksMax=32
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

@@ -24,7 +24,7 @@ class OperationSafetyRegressionTests(unittest.TestCase):
             (self.root / name).mkdir(parents=True, exist_ok=True)
         atomic_json(self.root / "config/control-plane.json", {
             "channels": [{"id": "toonbaazi", "bank": "toonbaazi/episodes.json", "primary": True}],
-            "autonomy": {"external_publish": False},
+            "autonomy": {"safe_actions": True, "external_publish": False, "destructive_actions": False},
         })
         self.job = {"slug": "one", "title": "One", "kind": "long", "runtime_target_sec": 480,
                     "canon": "proposal", "approval": "approved", "story_beats": ["hook"]}
@@ -291,7 +291,10 @@ class OperationSafetyRegressionTests(unittest.TestCase):
     @unittest.skipUnless(SAFE_READER, "safe directory-relative no-follow reads unavailable")
     def test_empty_pipeline_never_says_rights_quality_or_backup_done(self):
         atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": []})
-        with patch("scripts.ci_artifact_secret_gate.reviewed_backup_evidence",
+        # Exercise internal reporting with a simulated release only in this
+        # disposable fixture; the unpatched write hold remains unconditional.
+        with patch("autopilot.safety.hold_cycle_writes"), \
+             patch("scripts.ci_artifact_secret_gate.reviewed_backup_evidence",
                    return_value=frozenset({"config/control-plane.json"})):
             plan = pipeline_plan(self.root)
         stages = {row["stage"]: row["status"] for row in plan["actions"]}
@@ -304,7 +307,8 @@ class OperationSafetyRegressionTests(unittest.TestCase):
     @unittest.skipUnless(SAFE_READER, "safe directory-relative no-follow reads unavailable")
     def test_publish_stage_is_blocked_even_if_requested(self):
         atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": []})
-        with patch("scripts.ci_artifact_secret_gate.reviewed_backup_evidence",
+        with patch("autopilot.safety.hold_cycle_writes"), \
+             patch("scripts.ci_artifact_secret_gate.reviewed_backup_evidence",
                    return_value=frozenset({"config/control-plane.json"})):
             plan = pipeline_plan(self.root, external_publish=True)
         publish = next(action for action in plan["actions"] if action["stage"] == "publish")

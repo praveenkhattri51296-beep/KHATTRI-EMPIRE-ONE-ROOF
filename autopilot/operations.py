@@ -4,8 +4,6 @@ import hashlib
 import json
 import os
 import stat
-import subprocess
-import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -346,11 +344,32 @@ def infrastructure_safety_preflight(root: Path) -> dict[str, Any]:
 
 
 def pipeline_plan(root: Path, external_publish: bool=False) -> dict[str, Any]:
-    from .safety import ensure_not_stopped
+    """Public direct entrypoint; lock and require explicit safe configuration."""
+    from .config import load_config
+    from .safety import CycleBlocked, ensure_not_stopped, exclusive_cycle
 
+    ensure_not_stopped(root)
+    with exclusive_cycle(root):
+        ensure_not_stopped(root)
+        try:
+            load_config(root, require_explicit_safety=True)
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            raise CycleBlocked("current control-plane configuration is missing, invalid or unsafe") from exc
+        ensure_not_stopped(root)
+        return _pipeline_plan_locked(root, external_publish)
+
+
+def _pipeline_plan_locked(root: Path, external_publish: bool=False) -> dict[str, Any]:
+    """Internal implementation: the caller must already hold exclusive_cycle."""
+    from .safety import ensure_not_stopped, hold_cycle_writes
+
+    # The current pipeline writes shared state before its later preflight. Hold
+    # even this internal entrypoint until isolation and verification are real.
+    # Individual lower-level operations remain outside this hold.
+    ensure_not_stopped(root)
+    hold_cycle_writes()
     # Check before each new operation as well as on entry. This cannot interrupt
     # an operation that is already running or eliminate cross-process races.
-    ensure_not_stopped(root)
     queue=repair_overdue_queue(root)
     ensure_not_stopped(root)
     rights=build_rights_manifest(root)
@@ -383,5 +402,8 @@ def pipeline_plan(root: Path, external_publish: bool=False) -> dict[str, Any]:
     atomic_json(root/"reports/pipeline-plan.json",plan); return plan
 
 def run_tests(root: Path) -> dict[str, Any]:
-    p=subprocess.run([sys.executable,"-m","unittest","discover","-s","tests","-v"],cwd=root,capture_output=True,text=True,timeout=180)
-    return {"ok":p.returncode==0,"returncode":p.returncode,"tail":((p.stdout or '')+(p.stderr or '')).splitlines()[-12:]}
+    # Full discovery can inspect or rebuild protected historical artifacts.
+    # Do not run it automatically on an arbitrary root. A passing result must
+    # come from a separately reviewed, explicitly scoped isolated fixture.
+    return {"ok": False, "status": "blocked", "returncode": None, "tail": [],
+            "reason": "automatic full test discovery is on hold; use reviewed isolated fixtures"}

@@ -96,6 +96,21 @@ class DashboardCycleSafetyTests(unittest.TestCase):
         cleared = self.request("POST", "/api/session/clear")
         self.assertIn("Max-Age=0", cleared["headers"]["Set-Cookie"])
 
+    def test_historical_package_routes_are_held_before_any_file_read(self):
+        # These are synthetic requests. The protected packages themselves are
+        # neither created nor read, even with a valid local token or session.
+        routes = ("/downloads/ch1-verifier-v10.zip", "/downloads/owner-safe-archive-v1.zip")
+        identities = ({}, {"token": "wrong"}, {"token": self.dashboard.token},
+                      {"cookie": "dashboard_session=" + self.dashboard._page_session})
+        for path in routes:
+            for identity in identities:
+                with self.subTest(path=path, identity=tuple(identity)), \
+                     patch.object(Path, "read_bytes", return_value=b"synthetic-only") as read:
+                    response = self.request("GET", path + "?test=synthetic", **identity)
+                    self.assertEqual(response["status"], 403)
+                    self.assertEqual(response["body"], {"error": "package download held"})
+                    read.assert_not_called()
+
     def test_stop_file_and_environment_block_post_before_cycle(self):
         with patch.object(self.dashboard.controller, "_run_once", return_value={"fixture": True}) as run:
             (self.root / "STOP").touch()
@@ -123,8 +138,23 @@ class DashboardCycleSafetyTests(unittest.TestCase):
             self.assertEqual(self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())["status"], 409)
             run.assert_not_called()
 
+    def test_real_hold_blocks_before_dashboard_command_claim(self):
+        with patch.object(self.dashboard.command_gate, "claim") as claim, \
+             patch.object(self.dashboard.controller, "_run_once") as run:
+            response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
+            self.assertEqual(response["status"], 409)
+            self.assertIn("cycle writes held", response["body"]["error"])
+            self.assertFalse(response["body"]["actions_started"])
+            claim.assert_not_called()
+            run.assert_not_called()
+        self.assertFalse((self.root / "state").exists())
+        self.assertFalse((self.root / "reports").exists())
+
     def test_valid_post_runs_once_and_replay_is_rejected(self):
-        with patch.object(self.dashboard.controller, "_run_once", return_value={"fixture": True}) as run:
+        # Simulate a future release only to test the command ledger in a
+        # disposable fixture; the real cycle hold is tested separately below.
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch.object(self.dashboard.controller, "_run_once", return_value={"fixture": True}) as run:
             command = envelope()
             response = self.request("POST", "/api/run", token=self.dashboard.token, body=command)
             self.assertEqual(response["status"], 200)
@@ -138,11 +168,23 @@ class DashboardCycleSafetyTests(unittest.TestCase):
             result = original(*args, **kwargs)
             (self.root / "STOP").touch()
             return result
-        with patch.object(self.dashboard.command_gate, "claim", side_effect=set_stop_after_claim), \
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch.object(self.dashboard.command_gate, "claim", side_effect=set_stop_after_claim), \
              patch.object(self.dashboard.controller, "_run_once", return_value={}) as run:
             response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
             self.assertEqual(response["status"], 423)
             run.assert_not_called()
+
+    def test_interrupted_dashboard_cycle_does_not_claim_no_actions(self):
+        def interrupt_after_fixture_action():
+            (self.root / "synthetic-action").write_text("started", encoding="utf-8")
+            raise CycleStopped("fixture stop after action")
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch.object(self.dashboard.controller, "_run_once", side_effect=interrupt_after_fixture_action):
+            response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
+        self.assertEqual(response["status"], 423)
+        self.assertIsNone(response["body"]["actions_started"])
+        self.assertTrue((self.root / "synthetic-action").is_file())
 
     def test_direct_controller_blocks_before_memory_seeding_and_serializes_runs(self):
         controller = self.dashboard.controller
@@ -163,12 +205,64 @@ class DashboardCycleSafetyTests(unittest.TestCase):
         controller = self.dashboard.controller
         def agent(_root, _config):
             return AgentResult("creative_room", "ok", {"explored": 7})
-        with patch("autopilot.controller.AGENTS", [agent]), \
-             patch("autopilot.controller.pipeline_plan", return_value={"actions": []}):
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch("autopilot.controller.AGENTS", [agent]), \
+             patch("autopilot.controller._pipeline_plan_locked", return_value={"actions": []}):
             controller.run_once()
         report = (self.root / "reports/OWNER-REPORT.md").read_text()
         self.assertIn("reported 7 structural options", report)
         self.assertNotIn("explored 200", report)
+        self.assertIn("does not prove one is running", report)
+        self.assertNotIn("System will repeat the safe cycle", report)
+
+    def test_pipeline_blocks_and_waiting_make_run_attention(self):
+        controller = self.dashboard.controller
+        def agent(_root, _config):
+            return AgentResult("fixture_agent", "ok", {})
+        actions = [{"stage": "publish", "status": "disabled"},
+                   {"stage": "backup", "status": "waiting-data"}]
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch("autopilot.controller.AGENTS", [agent]), \
+             patch("autopilot.controller._pipeline_plan_locked", return_value={"actions": actions}):
+            report = controller.run_once()
+        self.assertEqual(report["status"], "attention")
+        self.assertEqual(report["pipeline_blocked"], 1)
+        self.assertEqual(report["pipeline_waiting"], 1)
+
+    def test_invalid_agent_results_cannot_be_counted_as_green(self):
+        controller = self.dashboard.controller
+        bad_results = (None, {"status": "ok"}, AgentResult("fixture", "unknown", {}),
+                       AgentResult("fixture", [], {}), AgentResult("fixture", "ok", []),
+                       AgentResult("", "ok", {}))
+        for value in bad_results:
+            with self.subTest(value=value):
+                def agent(_root, _config):
+                    return value
+                with patch("autopilot.controller.hold_cycle_writes"), \
+                     patch("autopilot.controller.AGENTS", [agent]), \
+                     patch("autopilot.controller._pipeline_plan_locked", return_value={"actions": []}):
+                    report = controller.run_once()
+                self.assertEqual(report["status"], "error")
+                self.assertEqual(report["counts"]["error"], 1)
+                self.assertEqual(report["counts"]["ok"], 0)
+
+    def test_duplicate_agent_names_and_exceptions_fail_closed_without_echoing_data(self):
+        controller = self.dashboard.controller
+        def first(_root, _config):
+            return AgentResult("same", "ok", {})
+        def second(_root, _config):
+            return AgentResult("same", "ok", {})
+        def throws(_root, _config):
+            raise RuntimeError("fixture-sensitive-exception-text")
+        with patch("autopilot.controller.hold_cycle_writes"), \
+             patch("autopilot.controller.AGENTS", [first, second, throws]), \
+             patch("autopilot.controller._pipeline_plan_locked", return_value={"actions": []}):
+            report = controller.run_once()
+        self.assertEqual(report["status"], "error")
+        self.assertEqual(report["counts"]["error"], 2)
+        self.assertNotIn("fixture-sensitive-exception-text", json.dumps(report))
+        self.assertTrue(any(row["detail"].get("error") == "duplicate agent result name"
+                            for row in report["agents"]))
 
     def test_dashboard_pages_send_the_token_and_offer_no_popup(self):
         root = Path(__file__).resolve().parents[1]

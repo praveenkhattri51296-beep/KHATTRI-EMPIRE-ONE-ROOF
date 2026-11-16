@@ -16,6 +16,13 @@ from autopilot.server import Dashboard
 from main import cli
 
 
+def write_safe_cycle_config(root: Path) -> None:
+    (root / "config").mkdir(parents=True, exist_ok=True)
+    (root / "config/control-plane.json").write_text(json.dumps({"autonomy": {
+        "safe_actions": True, "external_publish": False, "destructive_actions": False,
+    }}))
+
+
 def write_toonbaazi_lock(root: Path) -> None:
     (root / "config").mkdir(parents=True, exist_ok=True)
     (root / "config/toonbaazi-channel-lock.json").write_text(json.dumps({
@@ -278,7 +285,11 @@ class InfrastructureSafetyPreflightTests(unittest.TestCase):
     def test_pipeline_exposes_unverified_layers_without_claiming_memory_done(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
             root = Path(temp)
-            with patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
+            write_safe_cycle_config(root)
+            # Simulate a released hold only inside the disposable fixture to
+            # exercise the pipeline's reporting; it is not a production release.
+            with patch("autopilot.safety.hold_cycle_writes"), \
+                 patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
                  patch("autopilot.operations.build_rights_manifest", return_value={"total": 0, "approved": 0}), \
                  patch("autopilot.operations.quality_report", return_value={"ready": 0, "total": 0}), \
                  patch("autopilot.operations.create_drafts", return_value={}), \
@@ -306,13 +317,15 @@ class InfrastructureSafetyPreflightTests(unittest.TestCase):
     def test_stop_after_preflight_preserves_previous_plan(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
             root = Path(temp)
+            write_safe_cycle_config(root)
             (root / "reports").mkdir()
             target = root / "reports/pipeline-plan.json"
             target.write_text("previous plan")
             def stop_after_preflight(_root):
                 (root / "STOP").touch()
                 return {"status": "UNVERIFIED", "layers": {}}
-            with patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
+            with patch("autopilot.safety.hold_cycle_writes"), \
+                 patch("autopilot.operations.repair_overdue_queue", return_value={"rescheduled": 0}), \
                  patch("autopilot.operations.build_rights_manifest", return_value={"total": 0, "approved": 0}), \
                  patch("autopilot.operations.quality_report", return_value={"ready": 0, "total": 0}), \
                  patch("autopilot.operations.create_drafts", return_value={}), \
@@ -326,10 +339,12 @@ class InfrastructureSafetyPreflightTests(unittest.TestCase):
     def test_stop_between_operations_prevents_following_operation(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {"CONTROL_PLANE_STOP": ""}, clear=True):
             root = Path(temp)
+            write_safe_cycle_config(root)
             def queue_then_stop(_root):
                 (root / "STOP").touch()
                 return {"rescheduled": 0}
-            with patch("autopilot.operations.repair_overdue_queue", side_effect=queue_then_stop), \
+            with patch("autopilot.safety.hold_cycle_writes"), \
+                 patch("autopilot.operations.repair_overdue_queue", side_effect=queue_then_stop), \
                  patch("autopilot.operations.build_rights_manifest") as rights:
                 with self.assertRaises(CycleStopped):
                     pipeline_plan(root)

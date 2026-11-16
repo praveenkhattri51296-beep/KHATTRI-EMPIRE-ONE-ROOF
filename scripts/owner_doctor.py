@@ -37,11 +37,16 @@ def load(path: Path) -> dict:
 
 
 def parse_time(value: object) -> datetime | None:
-    if not isinstance(value,str): return None
+    """Normalize a bounded, timezone-aware timestamp without guessing a zone."""
+    if type(value) is not str or not 0 < len(value) <= 64 or value != value.strip():
+        return None
     try:
-        parsed=datetime.fromisoformat(value.replace("Z","+00:00"))
-        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except (ValueError, OverflowError):return None
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 PROVIDERS = ('google_drive', 'dropbox', 'github')

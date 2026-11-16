@@ -32,22 +32,33 @@ WORKFLOW = '.github/workflows/control-plane.yml'
 VERIFIER = 'scripts/scoped_pr_validation.py'
 SCANNER_REQUIREMENTS = 'config/ci-secret-scan-requirements.txt'
 CONTROL_PATHS = frozenset({WORKFLOW, VERIFIER, SCANNER_REQUIREMENTS})
-# Dedicated bootstrap branch originating strictly from main (not from PR #73).
-# Only this exact pull_request identity may update the scoped control files
-# while verifying the live base still matches the pinned main control blobs.
-BOOTSTRAP_PR = 74
-BOOTSTRAP_BRANCH = 'arena/aac328c3-youtube-uploader'
-BOOTSTRAP_BASE = 'e881ac15e04655d2e4cf9601bc1e523a503e5cb4'
+# Dedicated bootstrap branch originating strictly from main (PR #75 merge).
+# Only this exact pull_request identity may add the reviewed CH1 continuity
+# paths to SCOPED_PATHS and update the scoped verifier/workflow while verifying
+# the live base still matches the pinned main control blobs.
+BOOTSTRAP_PR = 76
+BOOTSTRAP_BRANCH = 'arena/c121a446-youtube-uploader'
+BOOTSTRAP_BASE = '4fdb9de327c37c9fc84c213bcb6b02e430f49833'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '3fbcdb81f1e2e587e47dddb23bf30b139cb9c435'),
-    VERIFIER: ('100644', 'blob', '6569a9cb3f865ed1f4cadc6bb24cccc87091dac1'),
+    WORKFLOW: ('100644', 'blob', 'd2af1af78649df72577427e8599dbc3370be35bb'),
+    VERIFIER: ('100644', 'blob', '19aadbb2f1b0f45e9491fe18d11d88d1c7c6651f'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'tests/test_scoped_pr_validation.py',
+    'README.md',
+    'config/ch1-candidate.example.json',
+    'config/ch1-selected-assets.json',
+    'docs/CH1-CONTINUITY.md',
     'docs/scoped-pr-validation.md',
+    'scripts/ch1_continuity.py',
+    'scripts/ch1_provider_observations.py',
+    'scripts/ch1_session_observer.py',
+    'tests/test_ch1_continuity.py',
+    'tests/test_ch1_provider_observations.py',
+    'tests/test_ch1_session_observer.py',
+    'tests/test_scoped_pr_validation.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -86,19 +97,25 @@ SCOPED_PATHS = frozenset({
     'autopilot/safety.py',
     'autopilot/server.py',
     'autopilot/toonbaazi.py',
+    'config/ch1-candidate.example.json',
     'config/ch1-control-contract.json',
+    'config/ch1-selected-assets.json',
     'config/ci-secret-scan-requirements.txt',
     'config/operator-command-contract.json',
     'config/unattended-safety-contract.json',
     'dashboard/access.js',
     'dashboard/index.html',
     'dashboard/lock-screen.html',
+    'docs/CH1-CONTINUITY.md',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
     'docs/REPOSITORY-HYGIENE.md',
     'docs/owner-delegated-pr64-validation.md',
     'docs/scoped-pr-validation.md',
     'main.py',
+    'scripts/ch1_continuity.py',
     'scripts/ch1_owner_receipt_gate.py',
+    'scripts/ch1_provider_observations.py',
+    'scripts/ch1_session_observer.py',
     'scripts/ci_artifact_secret_gate.py',
     'scripts/ci_digest_evidence.py',
     'scripts/control_plane_coverage_gate.py',
@@ -113,8 +130,11 @@ SCOPED_PATHS = frozenset({
     'scripts/snapshot_budget_gate.py',
     'scripts/unattended_safety_gate.py',
     'scripts/validate_project.py',
+    'tests/test_ch1_continuity.py',
     'tests/test_ch1_owner_receipt_gate.py',
+    'tests/test_ch1_provider_observations.py',
     'tests/test_ch1_receipt_path_safety.py',
+    'tests/test_ch1_session_observer.py',
     'tests/test_ci_checkout_scope.py',
     'tests/test_command_gate.py',
     'tests/test_control_plane.py',

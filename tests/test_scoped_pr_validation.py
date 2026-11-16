@@ -378,7 +378,7 @@ class ScopedMetadataTests(unittest.TestCase):
                                          lambda _p, _t, pl: copy.deepcopy(page2_bad[pl['variables']['after']]),
                                          allowed)
         # Dedicated bootstrap must reject changes outside BOOTSTRAP_ALLOWED_CHANGES
-        f_bad = {None: files_page(self.identity, [{'path': 'README.md', 'changeType': 'MODIFIED'}])}
+        f_bad = {None: files_page(self.identity, [{'path': 'main.py', 'changeType': 'MODIFIED'}])}
         c_ok = {None: comments_page(self.identity, [owner_comment(self.identity)])}
         h_ok = {None: history_page(self.identity, [self.identity.head, self.identity.base])}
         router = make_router(self.identity, f_bad, c_ok, h_ok, self.head_tree, self.running_tree, self.base_tree)

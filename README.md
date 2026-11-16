@@ -15,6 +15,10 @@ A secure, local-first automation layer around the existing content bank and publ
 
 The write-capable local controller cycle is currently held; `python main.py run` is not a 24/7 deployment and does not release the hold.
 
+## CH1 continuity prototype
+
+[`docs/CH1-CONTINUITY.md`](docs/CH1-CONTINUITY.md) describes a separate local-only checker for the six selected CH1 preview/voice files and declared English-only, no-dubbing metadata, plus an offline comparator for manually supplied provider metadata. A session-only same-host observer can supervise one local watcher, check its output and emit fixed-code exceptions, but it sends no notifications and does not restart itself. The prototype is not integrated into the existing controller, deployed on a durable host, connected to cloud storage, or a content-generation or publishing system. The supplied snapshot and heartbeat are unauthenticated; results do not prove cloud health, media language, rights, approval, YouTube access, an independent alert or continuous uptime. Release remains on hold.
+
 ## Health Doctor scope
 
 `python scripts/owner_doctor.py --scoped-preflight` reads only the fixed local workflow file and reports static wiring. It exits nonzero because static text does not prove a running audit. It does not read state, contact providers, or change files. The legacy doctor's `*_legacy_step_present` checks mean command text is present in the audit job; they do not claim those steps ran on schedule. The doctor's bounded in-memory SHA-256 comparison can check caller-supplied bytes against separate pins; it neither authenticates provider origin nor proves pin authority, freshness, automation, backups, or repair. Drive/Dropbox/GitHub unattended SHA-256 auditing and cloud self-healing are not verified or deployed by this change.

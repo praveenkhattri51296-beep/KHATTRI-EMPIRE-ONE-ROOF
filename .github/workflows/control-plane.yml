@@ -337,35 +337,32 @@ jobs:
               VERIFIER,
               SCANNER_REQUIREMENTS,
           })
-          # Dedicated bootstrap branch originating strictly from main (PR #82 merge).
-          # Only this exact pull_request identity may add the reviewed non-excluded
-          # bridge source/doc files, synthetic fixture runners, and final PR #73 safety
-          # regression suites to SCOPED_PATHS while verifying live base control blobs.
-          BOOTSTRAP_PR = 83
-          BOOTSTRAP_BRANCH = 'arena/b6118319-youtube-uploader'
-          BOOTSTRAP_BASE = '2b86b4269b3890a56832a6c738424fe0d6c600a6'
+          # Dedicated bootstrap branch originating strictly from main (PR #83 merge).
+          # Only this exact pull_request identity may add the scoped main-push audit lane,
+          # isolated synthetic DR drill harness, and synced handoff docs to SCOPED_PATHS
+          # while verifying live base control blobs.
+          BOOTSTRAP_PR = 84
+          BOOTSTRAP_BRANCH = 'arena/9859e954-youtube-uploader'
+          BOOTSTRAP_BASE = '8a7d99817c7f745ddf0e066d74288be5e001034a'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
-              WORKFLOW: ('100644', 'blob', 'd4f39bd5f0904d01ed7f3da3f749a37414c755b3'),
+              WORKFLOW: ('100644', 'blob', '0ef07da31104128205a6c347ed7e856e30bb482e'),
               ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
               UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-              VERIFIER: ('100644', 'blob', '59d9db340c849ef6b8118d935df6d936be249ddc'),
+              VERIFIER: ('100644', 'blob', '0cd868fb30732ac21f3122a70ec12faac7dcbcf3'),
               SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
           }
           BOOTSTRAP_ALLOWED_CHANGES = frozenset({
               WORKFLOW,
               VERIFIER,
-              '.gitignore',
-              'README.md',
-              'docs/scoped-pr-validation.md',
-              'scripts/test_guardian_fixtures.py',
-              'scripts/test_personal_vault_fixtures.py',
-              'tests/test_ch1_policy_diagnostic.py',
-              'tests/test_ch1_verifier.py',
-              'tests/test_ch1_verifier_v10.py',
-              'tests/test_cycle_process_safety.py',
-              'tests/test_dashboard_ch1_quickstart.py',
-              'tests/test_guardian_fixture_runner.py',
-              'tests/test_windows_cleanup_safety.py',
+              'docs/CONTINUE-HERE.md',
+              'docs/DISASTER-RECOVERY-DRILL.md',
+              'scripts/control_plane_coverage_gate.py',
+              'scripts/disaster_recovery_drill.py',
+              'scripts/main_scoped_audit.py',
+              'tests/test_control_plane_coverage_gate.py',
+              'tests/test_disaster_recovery_drill.py',
+              'tests/test_main_scoped_audit.py',
+              'tests/test_scoped_pr_validation.py',
           })
           SHA = re.compile(r'[0-9a-f]{40}\Z')
           BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -430,6 +427,7 @@ jobs:
               'config/ch1-control-contract.json',
               'config/ch1-selected-assets.json',
               'config/ci-secret-scan-requirements.txt',
+              'config/disaster-recovery-plan.json',
               'config/laptop-owner-approval-bridge-contract.json',
               'config/laptop-wipe-readiness-contract.json',
               'config/operator-command-contract.json',
@@ -457,6 +455,8 @@ jobs:
               'deployment/vps/creator-shadow.service.example',
               'docs/CH1-CONTINUITY.md',
               'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
+              'docs/CONTINUE-HERE.md',
+              'docs/DISASTER-RECOVERY-DRILL.md',
               'docs/EXPERIMENTAL-GUARDIAN.md',
               'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
               'docs/OWNER-VAULT-AND-PROJECTS.md',
@@ -497,10 +497,12 @@ jobs:
               'scripts/ci_artifact_secret_gate.py',
               'scripts/ci_digest_evidence.py',
               'scripts/control_plane_coverage_gate.py',
+              'scripts/disaster_recovery_drill.py',
               'scripts/laptop_bridge_contract_gate.py',
               'scripts/laptop_secret_candidates.py',
               'scripts/laptop_wipe_readiness_gate.py',
               'scripts/legacy_package_verifier.py',
+              'scripts/main_scoped_audit.py',
               'scripts/owner_doctor.py',
               'scripts/owner_validation_authorization.py',
               'scripts/pr_change_metadata.py',
@@ -533,6 +535,7 @@ jobs:
               'tests/test_cycle_process_safety.py',
               'tests/test_dashboard_ch1_quickstart.py',
               'tests/test_dashboard_cycle_regressions.py',
+              'tests/test_disaster_recovery_drill.py',
               'tests/test_fail_closed_regressions.py',
               'tests/test_guardian_fixture_runner.py',
               'tests/test_guardian_probe.py',
@@ -541,6 +544,7 @@ jobs:
               'tests/test_laptop_secret_candidates.py',
               'tests/test_laptop_wipe_readiness_gate.py',
               'tests/test_legacy_package_resilience.py',
+              'tests/test_main_scoped_audit.py',
               'tests/test_operations.py',
               'tests/test_owner_control_center.py',
               'tests/test_owner_doctor.py',
@@ -1399,7 +1403,8 @@ jobs:
               test_personal_vault test_project_registry test_rights_intake_board test_secret_vault \
               test_ch1_observer_context test_shadow_probe \
               test_ch1_policy_diagnostic test_ch1_verifier test_ch1_verifier_v10 test_cycle_process_safety \
-              test_dashboard_ch1_quickstart test_guardian_fixture_runner test_windows_cleanup_safety \
+              test_dashboard_ch1_quickstart test_disaster_recovery_drill test_guardian_fixture_runner \
+              test_main_scoped_audit test_windows_cleanup_safety \
               test_owner_validation_authorization test_scoped_pr_validation \
               test_ci_checkout_scope.CICheckoutScopeTests.test_main_full_audit_fails_before_any_checkout_or_api_call \
               test_ci_checkout_scope.CICheckoutScopeTests.test_owner_authorized_checkout_has_full_history_and_exact_event_head \
@@ -1611,3 +1616,379 @@ jobs:
           print('Scoped exact-head metadata revalidated on a clean runner.')
           # END CLEAN-RUNNER SCOPED RECHECK
           PYGUARD
+  scoped_main:
+    name: scoped-main
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      CONTROL_PLANE_STOP: ${{ vars.CONTROL_PLANE_STOP }}
+    steps:
+      - name: Verify main scoped push guard before checkout
+        id: main_guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I - <<'PYMAIN'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+          SHA = re.compile(r'[0-9a-f]{40}\Z')
+          REPOSITORY = 'praveenkhattri51296-beep/youtube-uploader'
+          WORKFLOW = '.github/workflows/control-plane.yml'
+          MAIN_REF = 'refs/heads/main'
+          SCOPED_PATHS = (
+              # BEGIN MAIN SCOPED PATHS
+              '.github/workflows/control-plane.yml',
+              '.github/workflows/envcheck.yml',
+              '.github/workflows/upload.yml',
+              '.gitignore',
+              'README.md',
+              'autopilot/__init__.py',
+              'autopilot/agents.py',
+              'autopilot/backtest.py',
+              'autopilot/command_gate.py',
+              'autopilot/config.py',
+              'autopilot/controller.py',
+              'autopilot/creative_engine.py',
+              'autopilot/guardian_probe.py',
+              'autopilot/guardian_retry_policy.py',
+              'autopilot/memory.py',
+              'autopilot/operations.py',
+              'autopilot/project_registry.py',
+              'autopilot/safety.py',
+              'autopilot/secret_vault.py',
+              'autopilot/server.py',
+              'autopilot/toonbaazi.py',
+              'bridge/ch1-policy-diagnostic/START-DIAGNOSTIC.cmd',
+              'bridge/ch1-verifier-v10/APPROVE-READONLY.cmd',
+              'bridge/ch1-verifier-v10/README.md',
+              'bridge/ch1-verifier-v10/RUN-READONLY.cmd',
+              'bridge/ch1-verifier-v10/START-HERE.cmd',
+              'bridge/ch1-verifier-v10/verifier.py',
+              'bridge/ch1-verifier/Disable-Bridge.cmd',
+              'bridge/ch1-verifier/README.md',
+              'bridge/ch1-verifier/Remove-Bridge.cmd',
+              'bridge/ch1-verifier/Run-Once.cmd',
+              'bridge/ch1-verifier/START-HERE.cmd',
+              'bridge/ch1-verifier/build_package.py',
+              'bridge/ch1-verifier/install.ps1',
+              'bridge/ch1-verifier/remove.ps1',
+              'bridge/ch1-verifier/verifier.ps1',
+              'config/ch1-candidate.example.json',
+              'config/ch1-control-contract.json',
+              'config/ch1-selected-assets.json',
+              'config/ci-secret-scan-requirements.txt',
+              'config/disaster-recovery-plan.json',
+              'config/laptop-owner-approval-bridge-contract.json',
+              'config/laptop-wipe-readiness-contract.json',
+              'config/operator-command-contract.json',
+              'config/unattended-safety-contract.json',
+              'dashboard/access.js',
+              'dashboard/animatic-review.html',
+              'dashboard/index.html',
+              'dashboard/lock-screen.html',
+              'dashboard/retention-review.html',
+              'dashboard/rough-timing-player.html',
+              'dashboard/table-read.html',
+              'deployment/README.md',
+              'deployment/ch1_observer/.dockerignore',
+              'deployment/ch1_observer/Dockerfile',
+              'deployment/ch1_observer/stage_context.py',
+              'deployment/legacy/railway.toml.example',
+              'deployment/railway/ch1-observer.ts',
+              'deployment/railway/railway.ts',
+              'deployment/shadow/.dockerignore',
+              'deployment/shadow/Dockerfile',
+              'deployment/shadow/shadow_probe.py',
+              'deployment/tests/test_ch1_observer_context.py',
+              'deployment/tests/test_shadow_probe.py',
+              'deployment/vps/ch1-local-observer.service.example',
+              'deployment/vps/creator-shadow.service.example',
+              'docs/CH1-CONTINUITY.md',
+              'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
+              'docs/CONTINUE-HERE.md',
+              'docs/DISASTER-RECOVERY-DRILL.md',
+              'docs/EXPERIMENTAL-GUARDIAN.md',
+              'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
+              'docs/OWNER-VAULT-AND-PROJECTS.md',
+              'docs/REPOSITORY-HYGIENE.md',
+              'docs/SECRET-VAULT.md',
+              'docs/TOONBAAZI-SERIES-CANON.md',
+              'docs/owner-delegated-pr64-validation.md',
+              'docs/scoped-pr-validation.md',
+              'main.py',
+              'owner-control-center/README.md',
+              'owner-control-center/control-center.ps1',
+              'owner-guardian/Disable-Guardian.cmd',
+              'owner-guardian/README.md',
+              'owner-guardian/guardian.ps1',
+              'owner-guardian/install.ps1',
+              'owner-guardian/remove.ps1',
+              'owner-guardian/storage-inventory.ps1',
+              'owner-guardian/storage-plan.ps1',
+              'owner-safe-archive/README.md',
+              'owner-safe-archive/build_archive.py',
+              'personal-vault/README.md',
+              'personal-vault/Remove-Automation.cmd',
+              'personal-vault/SECURITY.txt',
+              'personal-vault/START-HERE.cmd',
+              'personal-vault/auto-backup.ps1',
+              'personal-vault/vault-gui.ps1',
+              'personal-vault/vault.js',
+              'scripts/build_active_animatic_review.py',
+              'scripts/build_active_table_read.py',
+              'scripts/build_animatic_retention_packet.py',
+              'scripts/build_ep01_active_package.py',
+              'scripts/build_ep01_rough_timing_player.py',
+              'scripts/build_rights_intake_board.py',
+              'scripts/ch1_continuity.py',
+              'scripts/ch1_owner_receipt_gate.py',
+              'scripts/ch1_provider_observations.py',
+              'scripts/ch1_session_observer.py',
+              'scripts/ci_artifact_secret_gate.py',
+              'scripts/ci_digest_evidence.py',
+              'scripts/control_plane_coverage_gate.py',
+              'scripts/disaster_recovery_drill.py',
+              'scripts/laptop_bridge_contract_gate.py',
+              'scripts/laptop_secret_candidates.py',
+              'scripts/laptop_wipe_readiness_gate.py',
+              'scripts/legacy_package_verifier.py',
+              'scripts/main_scoped_audit.py',
+              'scripts/owner_doctor.py',
+              'scripts/owner_validation_authorization.py',
+              'scripts/pr_change_metadata.py',
+              'scripts/protected_checkout_scope.py',
+              'scripts/release_gate.py',
+              'scripts/rights_intake_board_gate.py',
+              'scripts/run_bounded_tests.py',
+              'scripts/safe_improvement_runner.py',
+              'scripts/scoped_pr_validation.py',
+              'scripts/snapshot_budget_gate.py',
+              'scripts/test_guardian_fixtures.py',
+              'scripts/test_personal_vault_fixtures.py',
+              'scripts/unattended_safety_gate.py',
+              'scripts/validate_project.py',
+              'scripts/vault_control.py',
+              'tests/test_ch1_continuity.py',
+              'tests/test_ch1_owner_receipt_gate.py',
+              'tests/test_ch1_policy_diagnostic.py',
+              'tests/test_ch1_provider_observations.py',
+              'tests/test_ch1_receipt_path_safety.py',
+              'tests/test_ch1_session_observer.py',
+              'tests/test_ch1_verifier.py',
+              'tests/test_ch1_verifier_v10.py',
+              'tests/test_ch2_plan_continuity.py',
+              'tests/test_ci_checkout_scope.py',
+              'tests/test_command_gate.py',
+              'tests/test_config_safety.py',
+              'tests/test_control_plane.py',
+              'tests/test_control_plane_coverage_gate.py',
+              'tests/test_cycle_process_safety.py',
+              'tests/test_dashboard_ch1_quickstart.py',
+              'tests/test_dashboard_cycle_regressions.py',
+              'tests/test_disaster_recovery_drill.py',
+              'tests/test_fail_closed_regressions.py',
+              'tests/test_guardian_fixture_runner.py',
+              'tests/test_guardian_probe.py',
+              'tests/test_guardian_retry_policy.py',
+              'tests/test_laptop_bridge_contract.py',
+              'tests/test_laptop_secret_candidates.py',
+              'tests/test_laptop_wipe_readiness_gate.py',
+              'tests/test_legacy_package_resilience.py',
+              'tests/test_main_scoped_audit.py',
+              'tests/test_operations.py',
+              'tests/test_owner_control_center.py',
+              'tests/test_owner_doctor.py',
+              'tests/test_owner_guardian.py',
+              'tests/test_owner_safe_archive.py',
+              'tests/test_owner_safe_archive_resilience.py',
+              'tests/test_owner_validation_authorization.py',
+              'tests/test_personal_vault.py',
+              'tests/test_project_registry.py',
+              'tests/test_rights_intake_board.py',
+              'tests/test_scoped_pr_validation.py',
+              'tests/test_secret_vault.py',
+              'tests/test_unattended_safety_gate.py',
+              'tests/test_validate_project.py',
+              'tests/test_windows_cleanup_safety.py',
+              'toonbaazi/characters.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-asset-board.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-dialogue-cues.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-evidence-readiness.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-language-pass.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-packaging.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-scene-board.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-selection.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-subtitles.json',
+              'toonbaazi/production/episodes/tb-s01e01/active-subtitles.srt',
+              'toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json',
+              'toonbaazi/production/episodes/tb-s01e01/review-status.json',
+              'toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json',
+              'toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md',
+              'toonbaazi/production/receipt-contract.json',
+              'toonbaazi/production/rights-clearance-contract.json',
+              # END MAIN SCOPED PATHS
+          )
+          def fail(msg):
+              print('Scoped main push guard failed: ' + msg, file=sys.stderr)
+              raise SystemExit(1)
+          if (os.environ.get('CONTROL_PLANE_STOP', '').strip().lower() in ('1', 'true', 'yes', 'stop')
+                  or os.path.lexists(Path.cwd() / 'STOP')):
+              fail('stopped')
+          if (os.environ.get('GITHUB_ACTIONS') != 'true'
+                  or os.environ.get('GITHUB_REPOSITORY') != REPOSITORY
+                  or os.environ.get('GITHUB_EVENT_NAME') not in ('push', 'workflow_dispatch')
+                  or os.environ.get('GITHUB_REF') != MAIN_REF
+                  or os.environ.get('GITHUB_WORKFLOW_REF') != REPOSITORY + '/' + WORKFLOW + '@' + MAIN_REF):
+              fail('environment mismatch')
+          sha = os.environ.get('GITHUB_SHA', '')
+          wf_sha = os.environ.get('GITHUB_WORKFLOW_SHA', '')
+          if not SHA.fullmatch(sha) or sha != wf_sha:
+              fail('sha mismatch')
+          ver = subprocess.run(['git', '--version'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               timeout=10, check=True).stdout.decode('ascii').strip()
+          m = re.fullmatch(r'git version (\d+)\.(\d+)(?:\.[0-9.]+)?', ver)
+          if not m or tuple(map(int, m.groups())) < (2, 39):
+              fail('safe sparse Git unavailable')
+          proc = subprocess.run(
+              ['gh', 'api', 'repos/' + REPOSITORY + '/git/ref/heads/main'],
+              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, check=False,
+          )
+          if proc.returncode != 0:
+              fail('live main ref unavailable')
+          ref_doc = json.loads(proc.stdout.decode('utf-8'))
+          obj = ref_doc.get('object') if isinstance(ref_doc, dict) else None
+          if (not isinstance(obj, dict) or ref_doc.get('ref') != MAIN_REF
+                  or obj.get('type') != 'commit' or obj.get('sha') != sha):
+              fail('live refs/heads/main does not match GITHUB_SHA')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write('sparse_paths<<SCOPED_MAIN_PATHS_END\n')
+              out.write('\n'.join('/' + p for p in SCOPED_PATHS))
+              out.write('\nSCOPED_MAIN_PATHS_END\n')
+          PYMAIN
+      - name: Fetch exact shallow sparse main checkout without persisted credentials
+        id: main_checkout
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_ALLOW_PROTOCOL: https
+          GIT_NO_LAZY_FETCH: '0'
+          GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_GLOBAL: /dev/null
+          SCOPED_PATTERNS: ${{ steps.main_guard.outputs.sparse_paths }}
+        run: |
+          set -euo pipefail
+          set +x
+          cd "$GITHUB_WORKSPACE"
+          test -z "$(ls -A .)"
+          git init -q
+          git config core.hooksPath /dev/null
+          git config core.sparseCheckout true
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          printf '\n%s\n' "$SCOPED_PATTERNS" > .git/info/sparse-checkout
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" -c protocol.version=2 \
+            fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin "$GITHUB_SHA" > /dev/null 2>&1
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            checkout --force --detach "$GITHUB_SHA" > /dev/null 2>&1
+          unset auth GH_TOKEN
+          if git config --local --get-regexp '^http\..*extraheader$' > /dev/null 2>&1; then exit 1; fi
+      - name: Bind scoped main checkout to live ref
+        id: main_checkout_authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/main_scoped_audit.py > /dev/null 2>&1
+      - name: Install pinned main log scanner
+        id: main_scanner_install
+        run: |
+          test ! -e "${RUNNER_TEMP}/ci-secret-scanner" && test ! -L "${RUNNER_TEMP}/ci-secret-scanner"
+          python3 -m pip install --disable-pip-version-check --no-cache-dir --ignore-installed --only-binary=:all: --require-hashes --target "${RUNNER_TEMP}/ci-secret-scanner" -r config/ci-secret-scan-requirements.txt > /dev/null 2>&1
+      - name: Run main scoped safety regressions and DR synthetic drill
+        id: main_scoped_tests
+        shell: bash
+        run: |
+          set +e
+          mkdir -p "${RUNNER_TEMP}/scoped-main-home"
+          env -i PATH="$PATH" HOME="${RUNNER_TEMP}/scoped-main-home" TMPDIR="$RUNNER_TEMP" \
+            PYTHONPATH="$GITHUB_WORKSPACE:$GITHUB_WORKSPACE/tests:$GITHUB_WORKSPACE/deployment/tests" PYTHONDONTWRITEBYTECODE=1 \
+            GIT_ALLOW_PROTOCOL='' GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0 \
+            timeout 180s python3 -m unittest -v \
+              test_ch1_continuity test_ch1_owner_receipt_gate test_ch1_provider_observations \
+              test_ch1_receipt_path_safety test_ch1_session_observer test_ch2_plan_continuity test_command_gate \
+              test_config_safety test_control_plane test_dashboard_cycle_regressions test_fail_closed_regressions \
+              test_guardian_probe test_guardian_retry_policy test_legacy_package_resilience test_operations \
+              test_laptop_bridge_contract test_laptop_secret_candidates test_laptop_wipe_readiness_gate \
+              test_owner_control_center test_owner_guardian test_owner_safe_archive test_owner_safe_archive_resilience \
+              test_personal_vault test_project_registry test_rights_intake_board test_secret_vault \
+              test_ch1_observer_context test_shadow_probe \
+              test_ch1_policy_diagnostic test_ch1_verifier test_ch1_verifier_v10 test_cycle_process_safety \
+              test_dashboard_ch1_quickstart test_disaster_recovery_drill test_guardian_fixture_runner \
+              test_main_scoped_audit test_windows_cleanup_safety \
+              test_owner_validation_authorization test_scoped_pr_validation \
+              test_ci_checkout_scope.CICheckoutScopeTests.test_main_full_audit_fails_before_any_checkout_or_api_call \
+              test_ci_checkout_scope.CICheckoutScopeTests.test_owner_authorized_checkout_has_full_history_and_exact_event_head \
+              test_ci_checkout_scope.CICheckoutScopeTests.test_precheckout_guard_and_postcheckout_live_binding_are_both_required \
+              test_ci_checkout_scope.CICheckoutScopeTests.test_precheckout_guard_accepts_only_exact_owner_delegation \
+              test_ci_checkout_scope.CICheckoutScopeTests.test_no_artifact_upload_and_no_post_checkout_git_transport \
+              test_owner_doctor.OwnerDoctorTests.test_status_attestation_requires_fail_closed_same_step_wiring_and_no_upload \
+              test_control_plane_coverage_gate.ControlPlaneCoverageGateTests.test_both_lanes_have_independent_bounded_timeouts \
+              test_control_plane_coverage_gate.ControlPlaneCoverageGateTests.test_meta_gate_with_nonprotected_synthetic_queue \
+              test_validate_project.ProjectValidationTests.test_local_steps_cover_workflow_python_commands_in_order \
+              test_unattended_safety_gate > "${RUNNER_TEMP}/main-scoped-tests.log" 2>&1
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            env -i PATH="$PATH" HOME="${RUNNER_TEMP}/scoped-main-home" TMPDIR="$RUNNER_TEMP" \
+              PYTHONPATH="$GITHUB_WORKSPACE" PYTHONDONTWRITEBYTECODE=1 \
+              GIT_ALLOW_PROTOCOL='' GIT_NO_LAZY_FETCH=1 GIT_TERMINAL_PROMPT=0 \
+              timeout 60s python3 scripts/disaster_recovery_drill.py >> "${RUNNER_TEMP}/main-scoped-tests.log" 2>&1
+            rc=$?
+          fi
+          if [ "$rc" -ne 0 ]; then
+            echo '::error title=Scoped main tests::Tests or synthetic DR drill failed; raw output remains in runner temp.'
+          fi
+          exit "$rc"
+      - name: Scan main test log offline without publication
+        if: ${{ always() && steps.main_checkout_authorization.outcome == 'success' && steps.main_scanner_install.outcome == 'success' }}
+        env:
+          SCANNER_DIR: ${{ runner.temp }}/ci-secret-scanner
+        run: |
+          python3 -I - <<'PYSCAN' > /dev/null 2>&1
+          import os, sys
+          from pathlib import Path
+          from importlib.metadata import version
+          sys.path.insert(0, os.environ['SCANNER_DIR'])
+          from detect_secrets.settings import default_settings
+          from detect_secrets.core.scan import _process_line_based_plugins, get_plugins
+          reviewed_plugins = frozenset({
+              'AWSKeyDetector', 'ArtifactoryDetector', 'AzureStorageKeyDetector', 'Base64HighEntropyString',
+              'BasicAuthDetector', 'CloudantDetector', 'DiscordBotTokenDetector', 'GitHubTokenDetector',
+              'GitLabTokenDetector', 'HexHighEntropyString', 'IPPublicDetector', 'IbmCloudIamDetector',
+              'IbmCosHmacDetector', 'JwtTokenDetector', 'KeywordDetector', 'MailchimpDetector', 'NpmDetector',
+              'OpenAIDetector', 'PrivateKeyDetector', 'PypiTokenDetector', 'SendGridDetector', 'SlackDetector',
+              'SoftlayerDetector', 'SquareOAuthDetector', 'StripeDetector', 'TelegramBotTokenDetector',
+              'TwilioKeyDetector',
+          })
+          assert version('detect-secrets') == '1.5.0'
+          log = Path(os.environ['RUNNER_TEMP']) / 'main-scoped-tests.log'
+          assert log.is_file() and not log.is_symlink() and log.stat().st_size <= 2_000_000
+          with default_settings() as settings:
+              plugins = list(get_plugins())
+              assert len(plugins) == len(reviewed_plugins) and {type(p).__name__ for p in plugins} == reviewed_plugins
+              settings.disable_filters('detect_secrets.filters.common.is_ignored_due_to_verification_policies',
+                                       'detect_secrets.filters.allowlist.is_line_allowlisted',
+                                       'detect_secrets.filters.heuristic.is_likely_id_string',
+                                       'detect_secrets.filters.heuristic.is_potential_uuid')
+              canary = 'AK' + 'IA' + '0123456789ABCDEF'
+              fixture = 'fixture = "' + canary + '"  # pragma: allowlist secret'
+              assert any(c.type == 'AWS Access Key' and c.secret_value == canary
+                         for c in _process_line_based_plugins([(1, fixture)], 'control.txt'))
+              lines = log.read_text(encoding='utf-8').splitlines()
+              assert not list(_process_line_based_plugins(list(enumerate(lines, 1)), 'main-scoped-tests.log'))
+          PYSCAN

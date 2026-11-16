@@ -492,7 +492,7 @@ class ScopedMetadataTests(unittest.TestCase):
         self.assertIn('  pull_request_target:\n', workflow)
         scoped_job = workflow.split('\n  scoped_pr:\n', 1)[1].split('\n  scoped_final:\n', 1)[0]
         final_job = workflow.split('\n  scoped_final:\n', 1)[1].split('\n  target_guard:\n', 1)[0]
-        target_job = workflow.split('\n  target_guard:\n', 1)[1]
+        target_job = workflow.split('\n  target_guard:\n', 1)[1].split('\n  scoped_main:\n', 1)[0]
         self.assertIn("github.event_name == 'pull_request'", scoped_job)
         self.assertNotIn("github.event_name == 'pull_request_target'", scoped_job)
         self.assertIn("github.event_name == 'pull_request_target'", target_job)

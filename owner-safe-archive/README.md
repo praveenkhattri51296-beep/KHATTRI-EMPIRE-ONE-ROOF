@@ -1,6 +1,15 @@
 # Owner Safe Archive V1
 
-This is a storage and recovery archive, not an installer and not a merged security identity.
+## Protected-artifact hold
+
+The historical archive, its manifests, the vault package and related records
+must not be opened, extracted, scanned, fetched or uploaded without specific
+owner authorization. The source-checkout verifier now blocks before reads;
+synthetic fixture results do not verify the historical bytes or a restore. This
+hold does not protect against every other legacy tool: broad test discovery,
+legacy hygiene/status checks and scanners remain outside the approved scope.
+
+The historical design describes a storage and recovery archive, not an installer and not a merged security identity.
 
 It preserves three separate owner systems side by side:
 
@@ -12,8 +21,8 @@ It preserves three separate owner systems side by side:
 
 - The three packages remain cryptographically separate and independently hashed.
 - This archive has no launcher, autorun, installer, persistence, scheduled task or remote-control capability.
-- Extracting it performs no installation and grants no account, laptop, YouTube or cloud authority.
+- The historical design says extraction performs no installation and grants no account, laptop, YouTube or cloud authority; extraction remains prohibited under the current hold.
 - `ARCHIVE-MANIFEST-SHA256.json` binds every embedded package to its exact SHA-256 and byte length.
 - The retired Owner Secure Control Center V1.9 is intentionally excluded because it embeds superseded CH1 V9 and an unchanged Guardian route that is not approved for retry.
 
-Use the individual package appropriate to the approved task. Never treat Guardian V4, Owner Secure Vault V2 or CH1 Verifier V10 as the same system.
+Do not use these historical packages while the relevant safety and protected-artifact holds apply. Never treat Guardian V4, Owner Secure Vault V2 or CH1 Verifier V10 as the same system.

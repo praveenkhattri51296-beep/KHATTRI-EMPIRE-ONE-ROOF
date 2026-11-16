@@ -53,6 +53,8 @@ class LaptopWipeReadinessGateTests(unittest.TestCase):
             path = root / gate.EVIDENCE_PATH
             variants = []
             x = json.loads(json.dumps(original)); x['required_evidence'] = []; variants.append(x)
+            x = json.loads(json.dumps(original)); x['required_drives'] = ['C:', 'E:', 'F:', 'G:']; variants.append(x)
+            x = json.loads(json.dumps(original)); x['required_drives'].append('H:'); variants.append(x)
             x = json.loads(json.dumps(original)); x['evidence_path'] = '../outside'; variants.append(x)
             x = json.loads(json.dumps(original)); x['restore_policy'] = {}; variants.append(x)
             x = json.loads(json.dumps(original)); x['owner_approval_policy'] = {}; variants.append(x)
@@ -85,7 +87,7 @@ class LaptopWipeReadinessGateTests(unittest.TestCase):
 
     def test_contract_requires_two_independent_encrypted_backups_and_restore(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
-        self.assertEqual(contract["required_drives"], ["C:", "E:", "F:", "G:"])
+        self.assertEqual(contract["required_drives"], ["C:", "D:", "E:", "F:", "G:"])
         self.assertEqual(contract["backup_policy"]["minimum_independent_copies"], 2)
         self.assertTrue(contract["backup_policy"]["same_physical_disk_does_not_count_as_independent"])
         self.assertFalse(contract["backup_policy"]["plaintext_cloud_backup_allowed"])

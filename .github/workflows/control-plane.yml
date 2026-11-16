@@ -337,32 +337,42 @@ jobs:
               VERIFIER,
               SCANNER_REQUIREMENTS,
           })
-          # Dedicated bootstrap branch originating strictly from main (PR #80 merge).
+          # Dedicated bootstrap branch originating strictly from main (PR #81 merge).
           # Only this exact pull_request identity may add the reviewed non-excluded
-          # personal-vault/* source/doc files and synthetic test_personal_vault.py to
-          # SCOPED_PATHS while verifying live base still matches pinned main controls.
-          BOOTSTRAP_PR = 81
-          BOOTSTRAP_BRANCH = 'arena/329a02d8-youtube-uploader'
-          BOOTSTRAP_BASE = '61147e5c52b04d91db010a663b579c23a1902ba9'
+          # owner-control-center, owner-safe-archive, laptop/rights contract gates, and
+          # synthetic tests to SCOPED_PATHS while verifying live base control blobs.
+          BOOTSTRAP_PR = 82
+          BOOTSTRAP_BRANCH = 'arena/54567f23-youtube-uploader'
+          BOOTSTRAP_BASE = 'eb20b925eb7f4279aaec71b848ed4904c875e177'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
-              WORKFLOW: ('100644', 'blob', 'cf0a6516fba8f9ff870afe072077e5d1008d771a'),
+              WORKFLOW: ('100644', 'blob', '9486d118c5110919bab0c66ce2d22fceea71efae'),
               ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
               UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-              VERIFIER: ('100644', 'blob', '55b9b57c79aa03c75671b14960c9c93eac52ea2d'),
+              VERIFIER: ('100644', 'blob', 'd88bbd86ead90c4aa1af9e3b9aeb4077b6d2e828'),
               SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
           }
           BOOTSTRAP_ALLOWED_CHANGES = frozenset({
               WORKFLOW,
               VERIFIER,
+              'config/laptop-owner-approval-bridge-contract.json',
+              'config/laptop-wipe-readiness-contract.json',
+              'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
               'docs/scoped-pr-validation.md',
-              'personal-vault/README.md',
-              'personal-vault/Remove-Automation.cmd',
-              'personal-vault/SECURITY.txt',
-              'personal-vault/START-HERE.cmd',
-              'personal-vault/auto-backup.ps1',
-              'personal-vault/vault-gui.ps1',
-              'personal-vault/vault.js',
-              'tests/test_personal_vault.py',
+              'owner-control-center/README.md',
+              'owner-control-center/control-center.ps1',
+              'owner-safe-archive/README.md',
+              'owner-safe-archive/build_archive.py',
+              'scripts/laptop_bridge_contract_gate.py',
+              'scripts/laptop_secret_candidates.py',
+              'scripts/laptop_wipe_readiness_gate.py',
+              'scripts/rights_intake_board_gate.py',
+              'tests/test_laptop_bridge_contract.py',
+              'tests/test_laptop_secret_candidates.py',
+              'tests/test_laptop_wipe_readiness_gate.py',
+              'tests/test_owner_control_center.py',
+              'tests/test_owner_safe_archive.py',
+              'tests/test_owner_safe_archive_resilience.py',
+              'tests/test_rights_intake_board.py',
           })
           SHA = re.compile(r'[0-9a-f]{40}\Z')
           BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -411,6 +421,8 @@ jobs:
               'config/ch1-control-contract.json',
               'config/ch1-selected-assets.json',
               'config/ci-secret-scan-requirements.txt',
+              'config/laptop-owner-approval-bridge-contract.json',
+              'config/laptop-wipe-readiness-contract.json',
               'config/operator-command-contract.json',
               'config/unattended-safety-contract.json',
               'dashboard/access.js',
@@ -437,6 +449,7 @@ jobs:
               'docs/CH1-CONTINUITY.md',
               'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
               'docs/EXPERIMENTAL-GUARDIAN.md',
+              'docs/LAPTOP-CREDENTIAL-DISCOVERY.md',
               'docs/OWNER-VAULT-AND-PROJECTS.md',
               'docs/REPOSITORY-HYGIENE.md',
               'docs/SECRET-VAULT.md',
@@ -444,6 +457,8 @@ jobs:
               'docs/owner-delegated-pr64-validation.md',
               'docs/scoped-pr-validation.md',
               'main.py',
+              'owner-control-center/README.md',
+              'owner-control-center/control-center.ps1',
               'owner-guardian/Disable-Guardian.cmd',
               'owner-guardian/README.md',
               'owner-guardian/guardian.ps1',
@@ -451,6 +466,8 @@ jobs:
               'owner-guardian/remove.ps1',
               'owner-guardian/storage-inventory.ps1',
               'owner-guardian/storage-plan.ps1',
+              'owner-safe-archive/README.md',
+              'owner-safe-archive/build_archive.py',
               'personal-vault/README.md',
               'personal-vault/Remove-Automation.cmd',
               'personal-vault/SECURITY.txt',
@@ -471,12 +488,16 @@ jobs:
               'scripts/ci_artifact_secret_gate.py',
               'scripts/ci_digest_evidence.py',
               'scripts/control_plane_coverage_gate.py',
+              'scripts/laptop_bridge_contract_gate.py',
+              'scripts/laptop_secret_candidates.py',
+              'scripts/laptop_wipe_readiness_gate.py',
               'scripts/legacy_package_verifier.py',
               'scripts/owner_doctor.py',
               'scripts/owner_validation_authorization.py',
               'scripts/pr_change_metadata.py',
               'scripts/protected_checkout_scope.py',
               'scripts/release_gate.py',
+              'scripts/rights_intake_board_gate.py',
               'scripts/run_bounded_tests.py',
               'scripts/safe_improvement_runner.py',
               'scripts/scoped_pr_validation.py',
@@ -499,13 +520,20 @@ jobs:
               'tests/test_fail_closed_regressions.py',
               'tests/test_guardian_probe.py',
               'tests/test_guardian_retry_policy.py',
+              'tests/test_laptop_bridge_contract.py',
+              'tests/test_laptop_secret_candidates.py',
+              'tests/test_laptop_wipe_readiness_gate.py',
               'tests/test_legacy_package_resilience.py',
               'tests/test_operations.py',
+              'tests/test_owner_control_center.py',
               'tests/test_owner_doctor.py',
               'tests/test_owner_guardian.py',
+              'tests/test_owner_safe_archive.py',
+              'tests/test_owner_safe_archive_resilience.py',
               'tests/test_owner_validation_authorization.py',
               'tests/test_personal_vault.py',
               'tests/test_project_registry.py',
+              'tests/test_rights_intake_board.py',
               'tests/test_scoped_pr_validation.py',
               'tests/test_secret_vault.py',
               'tests/test_unattended_safety_gate.py',
@@ -1348,7 +1376,10 @@ jobs:
             test_ch1_receipt_path_safety test_ch1_session_observer test_ch2_plan_continuity test_command_gate \
               test_config_safety test_control_plane test_dashboard_cycle_regressions test_fail_closed_regressions \
             test_guardian_probe test_guardian_retry_policy test_legacy_package_resilience test_operations \
-              test_owner_guardian test_personal_vault test_project_registry test_secret_vault test_ch1_observer_context test_shadow_probe \
+              test_laptop_bridge_contract test_laptop_secret_candidates test_laptop_wipe_readiness_gate \
+              test_owner_control_center test_owner_guardian test_owner_safe_archive test_owner_safe_archive_resilience \
+              test_personal_vault test_project_registry test_rights_intake_board test_secret_vault \
+              test_ch1_observer_context test_shadow_probe \
               test_owner_validation_authorization test_scoped_pr_validation \
               test_ci_checkout_scope.CICheckoutScopeTests.test_main_full_audit_fails_before_any_checkout_or_api_call \
               test_ci_checkout_scope.CICheckoutScopeTests.test_owner_authorized_checkout_has_full_history_and_exact_event_head \

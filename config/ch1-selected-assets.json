@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "channel": "CH1",
+  "scope": "selected_preview_media_only",
+  "source": "owner-selected-lock-record",
+  "source_drive_id": "1RigpheV8ukCKQnp5TzPYxkKclMFhGBnR",
+  "source_record_sha256": "74f6a4918f8386aed164496837a75301e76e49ab5b8e110ed77e466de0657531",
+  "assets": [
+    {
+      "key": "A_video",
+      "name": "EP01-A-the-quiet-no-CLEAN.mp4",
+      "bytes": 4067970,
+      "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+      "dropbox_content_hash": "cfef05937fc5cecf254935ef28453ac534cc75328fb97305b383bdf7b7871a48",
+      "drive_id": "1lR_88r6QaGGLoQiM3Hg9qcQiiUIymk5K",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEXA"
+    },
+    {
+      "key": "A_voice",
+      "name": "VOICE-A-DARK-REFINED.mp3",
+      "bytes": 581929,
+      "sha256": "0751f5016061732f614945352b4e3d52c658581b20707cf3a601256c995a17c9",
+      "dropbox_content_hash": "d2c21af9aa26af9864b0272a5db741fd692ce71a786f119f8b89dbce0b748e61",
+      "drive_id": "1_8iBI0JbKrTIf4Xjiz9CkRW9OpuWN7SD",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEWQ"
+    },
+    {
+      "key": "B_video",
+      "name": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+      "bytes": 4534550,
+      "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+      "dropbox_content_hash": "5e3d9973ac87bab82a0fe12c31342530f3ab11c310f958fab48106bde019e7e3",
+      "drive_id": "1ea674jMXWe6U9o2mRYG4iaOYd-IIi4O4",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEYg"
+    },
+    {
+      "key": "B_voice",
+      "name": "VOICE-B-DARK-V3.mp3",
+      "bytes": 596974,
+      "sha256": "5220247f70716f7168779cfc0aed5d6811901b26944d441839a99d2b7e2260ab",
+      "dropbox_content_hash": "f72116ef062461bca6cd128e5d37a96fa8999d916a323c428a974228ee11dcd5",
+      "drive_id": "1JpwKxSwPZLt0KYjh3mKL_rIrqAP7XBRc",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEYQ"
+    },
+    {
+      "key": "C_video",
+      "name": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+      "bytes": 4002509,
+      "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+      "dropbox_content_hash": "78e2f69662c9560e64b9a8d99200b22a64de9254a360b81262d289b58df23dcb",
+      "drive_id": "1JANCXZ5mv260tND2kDIWQ31a7B810p2u",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEYw"
+    },
+    {
+      "key": "C_voice",
+      "name": "VOICE-C-DEEP-PAUSES.mp3",
+      "bytes": 544942,
+      "sha256": "d47e8ca7a6c368bb50ab8f1ebc729675da68e9fa63d51f50dc1db9c71007f572",
+      "dropbox_content_hash": "0cab78d3392791bfa315f39cde8f923471b76b56844664c8d51f68f36515319a",
+      "drive_id": "1gYouc7HCoflW3iPHSMnmmHqfEU-R-aSZ",
+      "dropbox_id": "id:n8Xhts0JH7UAAAAAAAAEWg"
+    }
+  ]
+}

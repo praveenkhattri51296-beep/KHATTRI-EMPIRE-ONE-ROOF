@@ -55,14 +55,14 @@ Platform-managed logs are outside this check.
 
 A changed control or path list requires a separately reviewed bootstrap; the
 normal `pull_request_target` lane deliberately cannot approve its own future
-changes. The PR #74 bootstrap originates strictly from `main` commit
-`e881ac15e04655d2e4cf9601bc1e523a503e5cb4` on dedicated branch
-`arena/aac328c3-youtube-uploader` (not from PR #73):
+changes. The PR #76 bootstrap originates strictly from `main` commit
+`4fdb9de327c37c9fc84c213bcb6b02e430f49833` on dedicated branch
+`arena/c121a446-youtube-uploader` to add the nine reviewed non-protected CH1
+continuity/observer paths to `SCOPED_PATHS` and include their synthetic test
+modules in `scoped_pr`:
 
 - Only that exact `pull_request` identity may update scoped control files, and
-  its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`
-  (`.github/workflows/control-plane.yml`, `scripts/scoped_pr_validation.py`,
-  `tests/test_scoped_pr_validation.py`, `docs/scoped-pr-validation.md`).
+  its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`.
 - Even during bootstrap, `verify_live` verifies the live base tree still matches
   the pinned `main` control blobs, verifies excluded paths are unchanged and
   unaliased, and runs complete two-snapshot paginated checks.

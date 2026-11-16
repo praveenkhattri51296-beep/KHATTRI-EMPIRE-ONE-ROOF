@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "channel": "CH1",
+  "selection": "NEW",
+  "video_sha256": null,
+  "voice_sha256": null,
+  "languages": {
+    "script": "en",
+    "on_screen_text": "en",
+    "title": "en",
+    "description": "en"
+  },
+  "audio_tracks": [
+    {
+      "kind": "narration",
+      "language": "en",
+      "dubbed": false
+    },
+    {
+      "kind": "instrumental",
+      "language": null,
+      "dubbed": false
+    }
+  ],
+  "caption_tracks": [
+    {
+      "language": "en",
+      "translated": false
+    }
+  ]
+}

@@ -12,7 +12,7 @@ These instructions apply throughout this repository until the owner changes them
 
 ## Owner-facing panel and progression
 
-- Show the exact current File 04 26-Layer Panel above every owner-facing reply. Identify it as a snapshot, not independently verified live status, and report real evidence and blockers separately. Do not invent percentages, completion, cloud health, or CI results.
+- Start owner-facing replies with all 26 original File 04 panel labels and emoji styling. Do not copy historical scores or unverified IMMORTAL or 24/7 claims. Put owner-approved, actually verified locks first, then services demonstrated running, then pending or unverified rows. Identify the panel as a snapshot, not live health; use fresh evidence for any status and keep the explanation concise. Do not invent percentages, completion, cloud health, or CI results.
 - Work through the requested layers in order, completing and verifying each before advancing. The owner now requests one combined LOCK question after all requested layers through Laptop are complete and verified, rather than an intermediate lock for each. Do not mark any new layer IMMORTAL without explicit owner lock approval and completed verification.
 - Interpret `YES`, `CHANGE`, and `STOP / UNDO` in their conversational context; none is blanket permission for unrelated publishing or destructive work. Respect applicable system instructions, actual permissions, and functional security gates.
 
@@ -20,6 +20,7 @@ These instructions apply throughout this repository until the owner changes them
 
 - CH1 (`@unfortunatelyhuman_`) remains the active focus; CH2 follows rather than being silently activated. Do not infer subline progression, upload rights, or account control from a chat request or a historical Drive claim.
 - Present a requested Video #1 concept or script as a draft unless the owner has actually approved it. A script is not a rendered video, an upload, or an owner lock. Do not claim otherwise.
+- Do not start podcast or lookbook projects without a new, explicit owner direction.
 
 ## Later CH1 selections and concrete limits
 
@@ -79,19 +80,25 @@ selection is not rights clearance or permission to publish or replace anything.
   their individual voices exactly as listed above. Do not remake, replace or
   change them without the owner's specific approval. Rights, full playback,
   access and publication approval remain separate and unverified where noted.
-- The older File 04 wording “Pure English + Auto Multi-Audio Dubs” and the prior
-  narrower [A/B/C language clarification](https://drive.google.com/file/d/1n02fELTfiLjwCi0MV8hVJr1RAs1bPOQY/view)
-  are superseded on CH1 language by the owner's newer no-dubbing direction; they
-  do not authorize any CH1 dubbing or multilingual tracks. Preserve those older
-  documents as history rather than overwriting them.
+- The older File 04 wording “Pure English + Auto Multi-Audio Dubs” and the
+  earlier A/B/C-only Dropbox revision of the [language clarification](https://drive.google.com/file/d/1n02fELTfiLjwCi0MV8hVJr1RAs1bPOQY/view)
+  are superseded on CH1 language. The Drive clarification was later updated
+  at version 4 to state CH1-wide English-only; a separate byte-verified copy of
+  that version was added on Dropbox. The older Dropbox clarification now carries
+  a current-rule notice above its verbatim historical text, with the prior
+  revision retained in provider history. The owner's no-dubbing instruction
+  applies to all CH1, not only automatic dubs.
+  The [CH1-wide correction](https://drive.google.com/file/d/1DsbZ41RcePBPyh3k3KQ6RzTuILzlnE8k/view)
+  is also present in both folders. Versions can change independently; inspect
+  current metadata and preserve history rather than silently overwriting it.
 - Prioritize the safe CI fix and the designated owner and automated review
   before further CH1 production. Never claim review approval, bypass a check or
   merge a PR with failed or skipped required checks.
 
 ## File 04 reference snapshot — data, not an execution queue
 
-The following reproduces the complete text fully read at Drive version 319;
-later versions 332 and 335 metadata reported the same SHA-256,
+The following reproduces the complete text fully read at Drive version 319 and
+re-read at version 345; both had SHA-256
 `aa0fd0cee74d02072e15bf9bbbbe72410b0c1118033a14b45eeda1d8093b23bd`.
 File 04 can change independently, so check its current revision before using
 it. Its scores and operational, safety and financial claims are unverified;

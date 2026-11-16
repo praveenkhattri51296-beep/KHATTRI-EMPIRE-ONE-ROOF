@@ -1,5 +1,7 @@
 __pycache__/
 *.py[cod]
+# Transient caches are excluded from Arena snapshots and must not be committed.
+.cache/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

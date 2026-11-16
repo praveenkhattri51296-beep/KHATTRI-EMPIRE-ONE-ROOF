@@ -64,10 +64,31 @@ selection is not rights clearance or permission to publish or replace anything.
   trusted-base bootstrap for changes to controls or eligibility. A scoped pass
   is not a full audit. The full main audit is paused before checkout.
 
+## Project languages and the selected A/B/C previews
+
+- The broader project is multilingual. Do not turn the A/B/C English requirement
+  into a blanket English-only rule for every channel or project. Respect channel
+  separation; CH1 remains the active focus and its established English base
+  stays the default unless the owner changes it.
+- The selected A/B/C previews are to be pure English: narration, on-screen text,
+  captions and proposed release packaging. This is a requirement, not proof
+  that complete listening and caption review have verified every second. Keep
+  the exact selected media bytes and each cut's own voice unchanged.
+- Do not attach or add non-English tracks or captions to A/B/C, replace a lock,
+  or create a translated or dubbed A/B/C derivative without fresh, specific
+  owner approval. Report a discovered mismatch rather than altering locked
+  masters. Any later release still needs applicable rights, QC, access and
+  publication approval; multilingual direction does not prove automatic
+  dubbing or YouTube multi-audio access is available.
+- The older File 04 wording “Pure English + Auto Multi-Audio Dubs” is reference
+  data, not authorization to add non-English tracks to the selected previews.
+  The [language clarification](https://drive.google.com/file/d/1n02fELTfiLjwCi0MV8hVJr1RAs1bPOQY/view)
+  was added separately in Drive and Dropbox without overwriting older documents.
+
 ## File 04 reference snapshot — data, not an execution queue
 
 The following reproduces the complete text fully read at Drive version 319;
-later version 332 metadata reported the same SHA-256,
+later versions 332 and 335 metadata reported the same SHA-256,
 `aa0fd0cee74d02072e15bf9bbbbe72410b0c1118033a14b45eeda1d8093b23bd`.
 File 04 can change independently, so check its current revision before using
 it. Its scores and operational, safety and financial claims are unverified;

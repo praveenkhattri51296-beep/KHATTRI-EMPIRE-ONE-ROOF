@@ -29,36 +29,49 @@ REPO_NAME = 'youtube-uploader'
 REPOSITORY = OWNER + '/' + REPO_NAME
 MARKER = 'OWNER_SCOPED_PR_VALIDATION_V1'
 WORKFLOW = '.github/workflows/control-plane.yml'
+ENVCHECK_WORKFLOW = '.github/workflows/envcheck.yml'
+UPLOAD_WORKFLOW = '.github/workflows/upload.yml'
 VERIFIER = 'scripts/scoped_pr_validation.py'
 SCANNER_REQUIREMENTS = 'config/ci-secret-scan-requirements.txt'
-CONTROL_PATHS = frozenset({WORKFLOW, VERIFIER, SCANNER_REQUIREMENTS})
-# Dedicated bootstrap branch originating strictly from main (PR #75 merge).
-# Only this exact pull_request identity may add the reviewed CH1 continuity
-# paths to SCOPED_PATHS and update the scoped verifier/workflow while verifying
-# the live base still matches the pinned main control blobs.
-BOOTSTRAP_PR = 76
-BOOTSTRAP_BRANCH = 'arena/c121a446-youtube-uploader'
-BOOTSTRAP_BASE = '4fdb9de327c37c9fc84c213bcb6b02e430f49833'
+CONTROL_PATHS = frozenset({
+    WORKFLOW,
+    ENVCHECK_WORKFLOW,
+    UPLOAD_WORKFLOW,
+    VERIFIER,
+    SCANNER_REQUIREMENTS,
+})
+# Dedicated bootstrap branch originating strictly from main (PR #76 merge).
+# Only this exact pull_request identity may add the reviewed autopilot
+# guardian/registry/vault hardening paths (and read-only workflow files) to
+# SCOPED_PATHS while verifying live base still matches pinned main controls.
+BOOTSTRAP_PR = 77
+BOOTSTRAP_BRANCH = 'arena/53b180c7-youtube-uploader'
+BOOTSTRAP_BASE = 'a0663d667392f434edcf82eb050ca170bbf9801a'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'd2af1af78649df72577427e8599dbc3370be35bb'),
-    VERIFIER: ('100644', 'blob', '19aadbb2f1b0f45e9491fe18d11d88d1c7c6651f'),
+    WORKFLOW: ('100644', 'blob', '02ccb134d17aa2f489ce4641e6060899cd43788d'),
+    ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
+    UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
+    VERIFIER: ('100644', 'blob', '98d58d5c15de630f59ac35660aa8ad423eb503a6'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
     'README.md',
-    'config/ch1-candidate.example.json',
-    'config/ch1-selected-assets.json',
-    'docs/CH1-CONTINUITY.md',
+    'autopilot/guardian_probe.py',
+    'autopilot/guardian_retry_policy.py',
+    'autopilot/project_registry.py',
+    'autopilot/secret_vault.py',
+    'docs/EXPERIMENTAL-GUARDIAN.md',
+    'docs/OWNER-VAULT-AND-PROJECTS.md',
+    'docs/SECRET-VAULT.md',
     'docs/scoped-pr-validation.md',
-    'scripts/ch1_continuity.py',
-    'scripts/ch1_provider_observations.py',
-    'scripts/ch1_session_observer.py',
-    'tests/test_ch1_continuity.py',
-    'tests/test_ch1_provider_observations.py',
-    'tests/test_ch1_session_observer.py',
-    'tests/test_scoped_pr_validation.py',
+    'scripts/vault_control.py',
+    'tests/test_config_safety.py',
+    'tests/test_guardian_probe.py',
+    'tests/test_guardian_retry_policy.py',
+    'tests/test_project_registry.py',
+    'tests/test_secret_vault.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -84,6 +97,8 @@ MAX_HISTORY_PAGES = 10
 # trusted main.
 SCOPED_PATHS = frozenset({
     '.github/workflows/control-plane.yml',
+    '.github/workflows/envcheck.yml',
+    '.github/workflows/upload.yml',
     'README.md',
     'autopilot/__init__.py',
     'autopilot/agents.py',
@@ -92,9 +107,13 @@ SCOPED_PATHS = frozenset({
     'autopilot/config.py',
     'autopilot/controller.py',
     'autopilot/creative_engine.py',
+    'autopilot/guardian_probe.py',
+    'autopilot/guardian_retry_policy.py',
     'autopilot/memory.py',
     'autopilot/operations.py',
+    'autopilot/project_registry.py',
     'autopilot/safety.py',
+    'autopilot/secret_vault.py',
     'autopilot/server.py',
     'autopilot/toonbaazi.py',
     'config/ch1-candidate.example.json',
@@ -108,7 +127,10 @@ SCOPED_PATHS = frozenset({
     'dashboard/lock-screen.html',
     'docs/CH1-CONTINUITY.md',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
+    'docs/EXPERIMENTAL-GUARDIAN.md',
+    'docs/OWNER-VAULT-AND-PROJECTS.md',
     'docs/REPOSITORY-HYGIENE.md',
+    'docs/SECRET-VAULT.md',
     'docs/owner-delegated-pr64-validation.md',
     'docs/scoped-pr-validation.md',
     'main.py',
@@ -130,6 +152,7 @@ SCOPED_PATHS = frozenset({
     'scripts/snapshot_budget_gate.py',
     'scripts/unattended_safety_gate.py',
     'scripts/validate_project.py',
+    'scripts/vault_control.py',
     'tests/test_ch1_continuity.py',
     'tests/test_ch1_owner_receipt_gate.py',
     'tests/test_ch1_provider_observations.py',
@@ -137,14 +160,19 @@ SCOPED_PATHS = frozenset({
     'tests/test_ch1_session_observer.py',
     'tests/test_ci_checkout_scope.py',
     'tests/test_command_gate.py',
+    'tests/test_config_safety.py',
     'tests/test_control_plane.py',
     'tests/test_control_plane_coverage_gate.py',
     'tests/test_dashboard_cycle_regressions.py',
     'tests/test_fail_closed_regressions.py',
+    'tests/test_guardian_probe.py',
+    'tests/test_guardian_retry_policy.py',
     'tests/test_operations.py',
     'tests/test_owner_doctor.py',
     'tests/test_owner_validation_authorization.py',
+    'tests/test_project_registry.py',
     'tests/test_scoped_pr_validation.py',
+    'tests/test_secret_vault.py',
     'tests/test_unattended_safety_gate.py',
     'tests/test_validate_project.py',
 })

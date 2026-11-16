@@ -357,13 +357,12 @@ function validateManifest(manifest, manifestOffset) {
 }
 
 async function decryptRecord(loaded, record, destination = null) {
-  let target = null, temp = null;
+  let target = null, temp = null, created = null;
   if (destination) {
     target = path.join(destination, ...safeRelative(record.path).split('/'));
     const root = path.resolve(destination) + path.sep;
     if (!path.resolve(target).startsWith(root)) fail('manifest path escaped destination');
-    await fsp.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-    temp = `${target}.partial-${process.pid}`;
+    temp = `${target}.partial-${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
   }
   const decipher = crypto.createDecipheriv('aes-256-gcm', loaded.keys.fileKey, unb64(record.nonce, 12, 'nonce'), { authTagLength: 16 });
   decipher.setAAD(fileAad(loaded.vaultId, record.id, record.size));
@@ -376,51 +375,90 @@ async function decryptRecord(loaded, record, destination = null) {
   const sink = destination
     ? fs.createWriteStream(temp, { flags: 'wx', mode: 0o600 })
     : new Transform({ transform(_chunk, _encoding, callback) { callback(); } });
+  if (destination) sink.once('open', fd => {
+    // If exclusive creation fails, never delete the pre-existing path. This
+    // identity check limits cleanup but cannot defeat a same-user path swap.
+    try { created = fs.fstatSync(fd); } catch { /* leave ambiguous temp intact */ }
+  });
   try {
     await pipeline(stream, decipher, hasher, sink);
     if (!timingSafeEqualText(hash.digest('hex'), record.sha256)) fail('restored file hash mismatch');
     if (destination) {
-      await fsp.rename(temp, target);
+      // A hard link is an exclusive, same-filesystem publish for this file.
+      // If unsupported or occupied, leave the destination for local review.
+      await fsp.link(temp, target);
+      await fsp.unlink(temp);
+      temp = null;
       if (Number.isFinite(record.mtimeMs)) await fsp.utimes(target, new Date(), new Date(record.mtimeMs)).catch(() => {});
     }
   } catch (error) {
-    if (temp) await fsp.rm(temp, { force: true }).catch(() => {});
+    if (temp && created && created.ino) {
+      try {
+        const current = await fsp.lstat(temp);
+        if (current.isFile() && !current.isSymbolicLink() && current.nlink === 1 &&
+            current.dev === created.dev && current.ino === created.ino) await fsp.unlink(temp);
+      } catch { /* retain anything whose identity or cleanup is uncertain */ }
+    }
     fail('wrong passphrase, corruption, or restore authentication failed');
   }
+}
+
+function restoreDirectories(manifest) {
+  const paths = new Set();
+  const includeParents = (relative, includeLeaf) => {
+    const parts = safeRelative(relative).split('/');
+    const count = includeLeaf ? parts.length : parts.length - 1;
+    for (let i = 1; i <= count; i++) paths.add(parts.slice(0, i).join('/'));
+  };
+  for (const directory of manifest.directories) includeParents(directory.path, true);
+  for (const record of manifest.files) includeParents(record.path, false);
+  return [...paths].sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, 'en'));
 }
 
 async function verifyVault(args, extract) {
   if (!args.vault) fail(`${extract ? 'extract' : 'verify'} requires --vault`);
   if (extract && !args.destination) fail('extract requires --destination');
   const passphrase = await getPassphrase(args, false);
-  const loaded = await loadVault(args.vault, passphrase);
-  passphrase.fill(0);
-  let temporary = null;
+  let loaded;
+  try { loaded = await loadVault(args.vault, passphrase); }
+  finally { passphrase.fill(0); }
+  let destinationReserved = false;
   try {
     validateManifest(loaded.manifest, loaded.manifestOffset);
     let destination;
     if (extract) {
       destination = path.resolve(args.destination);
-      if (await fsp.lstat(destination).catch(() => null)) fail('destination already exists; refusing merge or overwrite');
-      temporary = `${destination}.partial-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
-      await fsp.mkdir(temporary, { recursive: false, mode: 0o700 });
-      for (const directory of loaded.manifest.directories)
-        await fsp.mkdir(path.join(temporary, ...safeRelative(directory.path).split('/')), { recursive: true, mode: 0o700 });
-      for (const record of loaded.manifest.files) await decryptRecord(loaded, record, temporary);
-      await fsp.rename(temporary, destination);
+      const existing = await fsp.lstat(destination).catch(error => {
+        if (error && error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (existing) fail('destination already exists; refusing merge or overwrite');
+      // Authenticate everything before reserving an output directory. A second
+      // pass writes the restore; changes between passes can still fail partway.
+      for (const record of loaded.manifest.files) await decryptRecord(loaded, record);
+      try { await fsp.mkdir(destination, { recursive: false, mode: 0o700 }); }
+      catch (error) {
+        if (error && error.code === 'EEXIST') fail('destination already exists; refusing merge or overwrite');
+        throw error;
+      }
+      destinationReserved = true;
+      for (const relative of restoreDirectories(loaded.manifest))
+        await fsp.mkdir(path.join(destination, ...relative.split('/')), { recursive: false, mode: 0o700 });
+      for (const record of loaded.manifest.files) await decryptRecord(loaded, record, destination);
     } else {
       // Authentication and hashing stream directly to a discard sink. VERIFY never
       // materializes plaintext in the OS temporary directory.
       for (const record of loaded.manifest.files) await decryptRecord(loaded, record);
     }
     console.log(JSON.stringify({ ok: true, action: extract ? 'extract' : 'verify', files: loaded.manifest.files.length,
-      directories: loaded.manifest.directories.length, destination: extract ? path.resolve(args.destination) : undefined,
+      directories: loaded.manifest.directories.length, destination: extract ? destination : undefined,
       secret_values_exposed: false }, null, 2));
   } catch (error) {
-    if (temporary) await fsp.rm(temporary, { recursive: true, force: true }).catch(() => {});
+    if (destinationReserved) fail('restore incomplete or uncertain; destination and any remaining temporary files retained for local review');
     throw error;
   } finally {
-    await loaded.handle.close(); loaded.keys.fileKey.fill(0); loaded.keys.manifestKey.fill(0);
+    try { await loaded.handle.close(); }
+    finally { loaded.keys.fileKey.fill(0); loaded.keys.manifestKey.fill(0); }
   }
 }
 

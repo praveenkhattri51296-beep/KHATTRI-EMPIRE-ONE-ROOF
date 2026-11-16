@@ -31,29 +31,29 @@
     },
     "animatic_plan": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
-      "sha256": "cafd1dbce01fe5a1e5820b8baacb1813cc7b6018b62bf2341245da88753154a4",
+      "sha256": "9a780d40bfd1fadd136e4d814a1afe11ed954cbc0add7ae8a017727c86da41e8",
       "shot_count": 42,
       "cue_count": 47
     },
     "animatic_assets": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json",
-      "sha256": "2fecde0a446aff438613e31d1ed0590a47571e99474a95765ab3edc7b3e40375",
+      "sha256": "0b0cb6b26e860e5b2b3fac96ced8213d7606675f25c70da859e8fe67e3df9c1c",
       "asset_count": 63
     },
     "dialogue_timing": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-dialogue-timing.json",
-      "sha256": "f89545c9b401d85a325a702f446e2345ef42d026599a2af7e35d1ced9a7ba787",
+      "sha256": "85935fe4f0fc85972a96c1bfe3bddfd684e2e8df430397145d0c1d80624b3333",
       "cue_count": 47,
       "pressure_shots": 0
     },
     "asset_production_board": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json",
-      "sha256": "c77ebaa03b82a343bb9a64bf3442de548c42d66153c77659bd1929b50f4e33d7",
+      "sha256": "018aebbd9640e703aa078c0c99e7211f93824d5eae37dccb8ea62207e03ecc7e",
       "asset_count": 63
     },
     "scratch_subtitles": {
       "path": "toonbaazi/production/episodes/tb-s01e01/active-subtitles.json",
-      "sha256": "7ac1b4d319caceb84bbbddd7886658a5a4ce215a1ff5cbbcff8bfe47c11701f9",
+      "sha256": "a90aa496536e3ed0521d1fb9e92d9632e80cf9bfd6d5e93a28510ee900bb7d88",
       "cue_count": 47,
       "event_count": 49
     },

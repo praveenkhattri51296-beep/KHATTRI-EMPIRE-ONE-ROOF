@@ -55,12 +55,11 @@ Platform-managed logs are outside this check.
 
 A changed control or path list requires a separately reviewed bootstrap; the
 normal `pull_request_target` lane deliberately cannot approve its own future
-changes. The PR #77 bootstrap originates strictly from `main` commit
-`a0663d667392f434edcf82eb050ca170bbf9801a` on dedicated branch
-`arena/53b180c7-youtube-uploader` to add the reviewed autopilot
-guardian/registry/vault hardening paths (plus read-only workflow files under
-`CONTROL_PATHS`) to `SCOPED_PATHS` and include their synthetic test modules in
-`scoped_pr`:
+changes. The PR #78 bootstrap originates strictly from `main` commit
+`7f8fc958909ac6291eb4bab3310f8184aebd5102` on dedicated branch
+`arena/d3ce4723-youtube-uploader` to add the reviewed CH2/Toonbaazi planning,
+builder, dashboard HTML, and continuity test paths to `SCOPED_PATHS` and include
+`test_ch2_plan_continuity` in `scoped_pr`:
 
 - Only that exact `pull_request` identity may update scoped control files, and
   its changed paths are strictly restricted to `BOOTSTRAP_ALLOWED_CHANGES`.

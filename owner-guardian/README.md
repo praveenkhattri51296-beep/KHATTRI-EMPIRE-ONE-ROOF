@@ -23,14 +23,14 @@ not evidence that a task is installed, healthy, or running:
 - checks Microsoft Defender or another registered antivirus, real-time protection, behavior monitoring, download scanning, network inspection, and signature age;
 - requests a built-in Defender signature update only when signatures are old, and a quick scan only when the previous quick scan is older than seven days;
 - checks all Windows Firewall profiles, SmartScreen, UAC, recent Windows updates, and system-disk free space;
-- checks freshness of the encrypted vault at `D:\My Drive\PERSONAL_ENCRYPTED_VAULT` without opening it or requiring its passphrase;
+- the historical vault-freshness check assumed a particular drive and location; the held source now reports vault status as unverified and probes no vault path;
 - reports the V9 YouTube verifier and Vault V2 scheduled-task states;
 - creates a weekly read-only top-level inventory of C:, D:, E:, F: and G: when present, flags protected-name groups, never reads file contents, never guesses drive roles, and never moves or deletes inventory items;
 - automatically creates a local decision-support plan that holds protected, system-drive, reparse-point and unclassified items; retired-name matches are review candidates only, never deletion authorization;
 - requires owner classification, selected-file SHA-256, independent backup, restore test, explicit destination and rollback proof before any later mutation can be designed;
-- keeps detailed top-level names and the decision plan only in the owner-SID local state; the private cloud status contains aggregate counts only;
+- intends to keep detailed top-level names and the decision plan only in owner-SID local state; a separately configured status copy is designed to contain aggregate counts only;
 - automatic deletion is disabled in the updated source; the older package may still remove history and staging without proven ownership;
-- writes token-free local JSON/text status and, when `D:\My Drive` exists, a minimal status copy under `OWNER_SECURITY_STATUS` for private owner review.
+- intends to write token-free local JSON/text status; the held installer now leaves cloud publishing off rather than guessing a cloud-drive location. Any future explicit destination requires separate review.
 
 ## Explicit non-goals
 

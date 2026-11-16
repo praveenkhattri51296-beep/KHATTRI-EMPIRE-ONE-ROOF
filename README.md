@@ -43,12 +43,14 @@ is not a 24/7 deployment and does not release the hold.
 ## Simple owner vault and future projects
 
 [`docs/OWNER-VAULT-AND-PROJECTS.md`](docs/OWNER-VAULT-AND-PROJECTS.md) gives an
-owner-operated Drive vault plan. The owner now prefers laptop-only setup; the
-iPhone app and Face ID are not required. The owner reports completing setup;
-a screenshot showed `My-Vault-01` as unlocked at a Google Drive-mounted path,
-but a later screenshot showed Windows reporting the virtual H: drive unavailable.
-The cause, file access, cloud sync and recovery remain unverified. No 24/7 host
-is set up here.
+owner-operated Drive vault plan. The owner prefers laptop-only setup; the
+iPhone app and Face ID are not required. The owner reports laptop drives C, D,
+E, F and G. They are candidates, not verified device observations; the updated
+laptop guidance requires no particular vault mount letter. A previously reported
+virtual mount was unavailable, and actual vault access, cloud sync and recovery remain
+unverified. No laptop connection or 24/7 host is set up here. The
+[laptop credential-discovery draft](docs/LAPTOP-CREDENTIAL-DISCOVERY.md) is on
+safety hold: its CLI cannot scan real devices, and no credentials were moved.
 `autopilot/project_registry.py` is a separate, unintegrated SQLite metadata
 prototype; it cannot create projects or prove security isolation.
 

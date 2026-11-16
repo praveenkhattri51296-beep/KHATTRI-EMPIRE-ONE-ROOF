@@ -21,6 +21,7 @@ SOURCE_FILES = (
     "autopilot/creative_engine.py", "autopilot/guardian_probe.py", "autopilot/guardian_retry_policy.py", "autopilot/memory.py",
     "autopilot/operations.py", "autopilot/project_registry.py", "autopilot/safety.py", "autopilot/secret_vault.py", "autopilot/server.py", "autopilot/toonbaazi.py",
     "main.py", "config/operator-command-contract.json", "config/ch1-selected-assets.json", "config/ch1-candidate.example.json",
+    "config/laptop-owner-approval-bridge-contract.json", "config/laptop-wipe-readiness-contract.json",
     "dashboard/index.html", "dashboard/lock-screen.html", "dashboard/access.js",
     ".github/workflows/control-plane.yml", ".github/workflows/envcheck.yml", ".github/workflows/upload.yml",
     # Windows/package source only; historical archives and manifests are excluded.
@@ -40,7 +41,8 @@ SOURCE_FILES = (
     "scripts/ci_artifact_secret_gate.py", "scripts/ci_digest_evidence.py", "scripts/release_gate.py",
     "scripts/ch1_continuity.py", "scripts/ch1_provider_observations.py", "scripts/ch1_session_observer.py",
     "scripts/owner_doctor.py", "scripts/vault_control.py", "scripts/legacy_package_verifier.py",
-    "scripts/snapshot_budget_gate.py",
+    "scripts/snapshot_budget_gate.py", "scripts/laptop_bridge_contract_gate.py", "scripts/laptop_wipe_readiness_gate.py",
+    "scripts/laptop_secret_candidates.py",
     # The CH2 planner and its explicit, non-media planning inputs/outputs.
     "scripts/build_ep01_active_package.py", "scripts/build_active_table_read.py",
     "scripts/build_animatic_retention_packet.py", "scripts/build_active_animatic_review.py",
@@ -77,6 +79,7 @@ SOURCE_FILES = (
     "tests/test_owner_control_center.py", "tests/test_owner_guardian.py", "tests/test_owner_safe_archive.py",
     "tests/test_owner_safe_archive_resilience.py", "tests/test_legacy_package_resilience.py",
     "tests/test_ch2_plan_continuity.py", "tests/test_rights_intake_board.py",
+    "tests/test_laptop_bridge_contract.py", "tests/test_laptop_wipe_readiness_gate.py", "tests/test_laptop_secret_candidates.py",
     "deployment/shadow/shadow_probe.py", "deployment/shadow/Dockerfile",
     "deployment/shadow/.dockerignore", "deployment/legacy/railway.toml.example",
     "deployment/railway/railway.ts", "deployment/railway/ch1-observer.ts",
@@ -95,6 +98,7 @@ TESTS = (
     "tests.test_owner_control_center", "tests.test_owner_guardian", "tests.test_owner_safe_archive",
     "tests.test_owner_safe_archive_resilience", "tests.test_legacy_package_resilience",
     "tests.test_ch2_plan_continuity", "tests.test_rights_intake_board",
+    "tests.test_laptop_bridge_contract", "tests.test_laptop_wipe_readiness_gate", "tests.test_laptop_secret_candidates",
     "deployment.tests.test_shadow_probe", "deployment.tests.test_ch1_observer_context",
 )
 

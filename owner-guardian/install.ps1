@@ -42,7 +42,9 @@ $probe=Join-Path $root '.write-test'
 $probeHandle=[IO.File]::Open($probe,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
 try{$probeBytes=[Text.Encoding]::UTF8.GetBytes('guardian');$probeHandle.Write($probeBytes,0,$probeBytes.Length)}finally{$probeHandle.Dispose()}
 # Retain the probe; automatic deletion is disabled.
-$cloud='';if(Test-Path -LiteralPath 'D:\My Drive' -PathType Container){$cloud='D:\My Drive\OWNER_SECURITY_STATUS'}
+# No drive is assumed to be a cloud mount. Cloud status publishing stays off;
+# any future destination requires separate review and explicit configuration.
+$cloud=''
 $result=Invoke-Guardian $guardian $root $cloud
 if($result.StdOut){Write-Host $result.StdOut.Trim()}
 if($result.ExitCode -ne 0){Stop-Safely 'Initial Guardian health cycle failed; no scheduled task was enabled.'}

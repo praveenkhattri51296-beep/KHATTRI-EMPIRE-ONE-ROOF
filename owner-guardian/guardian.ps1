@@ -91,14 +91,9 @@ function Get-PatchStatus {
   } catch { return [ordered]@{checked=$false;latestUpdateAgeDays=$null;healthy=$false} }
 }
 function Get-VaultStatus {
-  $root='D:\My Drive\PERSONAL_ENCRYPTED_VAULT'
-  try {
-    if(-not (Test-Path -LiteralPath $root -PathType Container)){return [ordered]@{checked=$true;present=$false;latestAgeDays=$null;healthy=$false}}
-    $latest=Get-ChildItem -LiteralPath $root -File -Filter '*.pvault' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1
-    if(-not $latest){return [ordered]@{checked=$true;present=$false;latestAgeDays=$null;healthy=$false}}
-    $age=[math]::Round(((Get-Date).ToUniversalTime()-$latest.LastWriteTimeUtc).TotalDays,1)
-    return [ordered]@{checked=$true;present=$true;latestAgeDays=$age;healthy=($age -le 8)}
-  } catch { return [ordered]@{checked=$false;present=$false;latestAgeDays=$null;healthy=$false} }
+  # No owner-confirmed vault location, encrypted-backup validation, or restore
+  # proof is available. Do not guess a drive role or probe a vault path.
+  return [ordered]@{checked=$false;present=$null;latestAgeDays=$null;healthy=$false;reason='vault-location-and-recovery-unverified'}
 }
 function Remove-GuardianOwnedJunk {
   # Filename, age and location do not prove ownership. Preserve all history and

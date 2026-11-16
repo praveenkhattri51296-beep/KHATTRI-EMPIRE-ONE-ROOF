@@ -14,12 +14,27 @@ INSTALLER=APP/"install.ps1"
 class OwnerGuardianTests(unittest.TestCase):
     def test_health_cycle_covers_security_backup_disk_and_tasks(self):
         source=GUARDIAN.read_text(encoding="utf-8")
-        for item in ("Get-MpComputerStatus","Get-NetFirewallProfile","SmartScreenEnabled","EnableLUA","Get-HotFix","Win32_LogicalDisk","PERSONAL_ENCRYPTED_VAULT","UnfortunatelyHumanReadOnlyVerifierV9","OwnerSecureVaultV2Backup"):
+        for item in ("Get-MpComputerStatus","Get-NetFirewallProfile","SmartScreenEnabled","EnableLUA","Get-HotFix","Win32_LogicalDisk","UnfortunatelyHumanReadOnlyVerifierV9","OwnerSecureVaultV2Backup"):
             self.assertIn(item,source)
         self.assertIn("Update-MpSignature",source)
         self.assertIn("Start-MpScan -ScanType QuickScan",source)
         self.assertIn("signatureAgeDays -gt 0",source)
         self.assertIn("$age -gt 7",source)
+
+    def test_vault_and_cloud_locations_are_not_guessed(self):
+        guardian=GUARDIAN.read_text(encoding="utf-8")
+        vault=guardian[guardian.index("function Get-VaultStatus"):guardian.index("function Remove-GuardianOwnedJunk")]
+        self.assertIn("checked=$false",vault)
+        self.assertIn("present=$null",vault)
+        self.assertIn("healthy=$false",vault)
+        self.assertNotIn("Test-Path",vault)
+        self.assertNotIn("Get-ChildItem",vault)
+        installer=INSTALLER.read_text(encoding="utf-8")
+        for source in (guardian, installer):
+            self.assertNotIn("D:\\My Drive",source)
+            self.assertNotIn("H:\\",source)
+        self.assertIn("$cloud=''",installer)
+        self.assertLess(installer.index("throw 'Owner Guardian installation source is on safety hold"),installer.index("$cloud=''"))
 
     def test_cleanup_is_narrow_and_excludes_dangerous_targets(self):
         source=GUARDIAN.read_text(encoding="utf-8")

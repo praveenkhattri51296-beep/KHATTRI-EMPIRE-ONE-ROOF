@@ -1,16 +1,20 @@
 # Khattri ka simple Drive vault + project plan
 
-**Abhi status:** owner ne setup done bataya; Cryptomator screenshot ne
-`My-Vault-01` ko `UNLOCKED`, storage path Google Drive (G:) mein aur virtual
-mount H: dikhaya. Agli screenshot mein Windows ne `H:\` unavailable bataya;
-virtual drive access attempt fail hua, cause unverified hai. Is message se
-files deleted hone ka conclusion nahin nikalta. Dummy-file test, actual cloud
-sync, recovery aur restore abhi verify nahin huye. iPhone app payment
-maangne ke baad owner abhi **sirf laptop** use karna chahta hai; iPhone setup ya
-payment zaroori nahin. 24/7 hosting bhi verify nahin hai. Koi secret chat mein
-nahin chahiye. 🔒
+**Abhi status:** owner ke mutabik laptop par C:, D:, E:, F: aur G: hain.
+Yeh owner-reported candidates hain, is session ne laptop ya drives ko observe
+nahin kiya. Kisi fixed virtual-drive letter par dependency nahin hai.
+Cryptomator ne pehle `My-Vault-01` ko unlocked dikhaya tha, lekin us waqt
+virtual mount access verify nahin hua. Isse deletion ka conclusion nahin
+nikalta. Vault file access, dummy-file test, cloud sync, backup aur restore
+abhi verify nahin huye. Owner **sirf laptop** use karna chahta hai; iPhone setup
+ya payment zaroori nahin. Koi secret chat mein nahin chahiye. 🔒
 
 ## Ek master passphrase, abhi sirf laptop
+
+**Existing vault hai to naya vault mat banayein.** Neeche ke pehle teen steps
+sirf naye setup ke liye historical guidance hain; existing vault ko recreate,
+overwrite, rename ya move na karein. Pehle existing vault aur working mount ko
+owner laptop par verify karein. Hamein us laptop ka direct access nahin hai.
 
 **Cryptomator** laptop par encryption karta hai; Google Drive for desktop
 encrypted vault files sync karta hai. [Official desktop download](https://cryptomator.org/downloads/)
@@ -44,12 +48,15 @@ zaroorat ho sakti hai; abhi uski zaroorat nahin.
    recovery key dono kho gaye, vault unlock na ho sakega. Kisi aur device ko add
    karna optional hai; iPhone ke liye Face ID zaroori nahin.
 
-**H: unavailable:** Windows ki error actual deletion ka proof nahin hai. Vault
-folder ko delete, rename, recreate ya move na karein. Agar koi vault file open
-ya copy nahin ho rahi, app mein normal **Lock → Unlock** karke phir Reveal Drive
-try karein. Agar error rahe, app ki main screen aur virtual-drive settings check
-karein; password, recovery key aur private logs chat ya screenshots mein na
-bhejein. Driver/mount cause bina diagnosis ke assume na karein.
+**Mount kisi fixed drive letter par nirbhar nahin hai.** Vault folder ko delete,
+rename, recreate ya move na karein. Agar existing vault app mein available ho,
+Cryptomator ki vault settings mein supported mount option owner khud check karein.
+Windows par installed volume type ke hisaab se [folder mount](https://github.com/cryptomator/docs/blob/main/docs/desktop/volume-type.mdx)
+bhi available ho sakta hai; yeh machine par verify nahin hua, aur driver/settings
+ko bina samjhe change nahin karna chahiye. Mount unavailable hone ka matlab data delete
+hona nahin hai. Real credentials se pehle sirf dummy file, sync aur separate
+backup/restore test karein. Password, recovery key, private logs ya secret values
+chat/screenshots mein na bhejein.
 
 Drive sign-in, local device biometrics, and the vault passphrase are distinct.
 A bot name, a signed-in browser, or a folder title does **not** prove Khattri's
@@ -80,7 +87,7 @@ hai. Connected Drive mein [BRIDGE-LAPTOP](https://drive.google.com/drive/folders
 folder mila: latest metadata listing mein 17 active direct items aur unke andar
 koi direct ZIP nahin tha. Active names ki `2026111` search mein koi match nahin
 mila. Downloads wala ZIP isi folder ka hai ya nahin, aur connected Drive
-Windows G: wala account hai ya nahin, yeh verify nahin hai.
+laptop ke synced account se same hai ya nahin, yeh verify nahin hai.
 
 Folder mein private-key, credential aur token jaise naam wali files bhi dikhi;
 unka content nahin khola ya copy kiya. Four code/launcher files ke provider
@@ -95,7 +102,7 @@ ka read-only content lock encryption nahin hai aur apne aap download rokta nahin
 Bridge laptop connection aur Cryptomator file encryption alag cheezein hain.
 Short-lived, owner-approved, read-only laptop session ek future design target
 hai; device enrollment, secure transport aur working one-time access abhi
-verify nahin huye. Existing G: vault waise hi rakhein; credentials ya private
+verify nahin huye. Existing vault waise hi rakhein; credentials ya private
 keys chat mein na bhejein.
 
 ## Projects without accidental mixing

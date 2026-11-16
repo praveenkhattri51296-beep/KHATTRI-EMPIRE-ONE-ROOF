@@ -45,7 +45,7 @@ def main():
         failures.append("wipe boundary enabled or incomplete")
     if contract.get("mode") != "READINESS_ONLY_NO_WIPE_CAPABILITY":
         failures.append("gate mode drift")
-    if contract.get("required_drives") != ["C:", "E:", "F:", "G:"]:
+    if contract.get("required_drives") != ["C:", "D:", "E:", "F:", "G:"]:
         failures.append("required drive coverage drift")
     backup = contract.get("backup_policy")
     backup = backup if isinstance(backup, dict) else {}

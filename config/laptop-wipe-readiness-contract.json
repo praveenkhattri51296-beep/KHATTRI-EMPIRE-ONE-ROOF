@@ -3,7 +3,7 @@
   "name": "ULTIMATE EXTREME GOD-TIER — Zero-Trust Laptop Wipe Gate",
   "mode": "READINESS_ONLY_NO_WIPE_CAPABILITY",
   "evidence_path": "state/laptop-wipe-readiness-evidence.json",
-  "required_drives": ["C:", "E:", "F:", "G:"],
+  "required_drives": ["C:", "D:", "E:", "F:", "G:"],
   "required_evidence": [
     "exact_physical_disk_map",
     "metadata_only_inventory",

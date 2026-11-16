@@ -35,6 +35,7 @@
     "mode": "READ_ONLY_METADATA",
     "candidate_drives": [
       "C:",
+      "D:",
       "E:",
       "F:",
       "G:"
@@ -83,6 +84,7 @@
     "google_drive_personal_encrypted_vault_folder_has_active_vault_files": false,
     "dropbox_used_bytes": 0,
     "laptop_c_e_f_g_inventory_observed": false,
+    "laptop_c_d_e_f_g_inventory_observed": false,
     "trading_material_touched": false
   },
   "truth": "The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation."

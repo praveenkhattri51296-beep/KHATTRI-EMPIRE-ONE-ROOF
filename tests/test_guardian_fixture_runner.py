@@ -20,6 +20,18 @@ class FixtureCopierTests(unittest.TestCase):
         (self.root / "nested").mkdir()
         (self.root / "nested/source.py").write_bytes(b"synthetic-source")
 
+    def test_laptop_safety_regressions_are_explicitly_allowlisted(self):
+        for path in ("scripts/laptop_bridge_contract_gate.py", "scripts/laptop_wipe_readiness_gate.py",
+                     "scripts/laptop_secret_candidates.py", "tests/test_laptop_bridge_contract.py",
+                     "tests/test_laptop_wipe_readiness_gate.py", "tests/test_laptop_secret_candidates.py",
+                     "config/laptop-owner-approval-bridge-contract.json", "config/laptop-wipe-readiness-contract.json"):
+            with self.subTest(path=path):
+                self.assertIn(path, runner.SOURCE_FILES)
+        for module in ("tests.test_laptop_bridge_contract", "tests.test_laptop_wipe_readiness_gate",
+                       "tests.test_laptop_secret_candidates"):
+            with self.subTest(module=module):
+                self.assertIn(module, runner.TESTS)
+
     def test_only_explicit_regular_file_is_copied(self):
         self.assertEqual(runner.read_exact(self.root, "nested/source.py"), b"synthetic-source")
         destination = self.base / "fixture"

@@ -107,6 +107,53 @@ class CH1CH2WorkerTests(unittest.TestCase):
         self.assertIn("numReplicas: 1", railway)
         self.assertNotIn("secrets", railway.lower())
 
+    def test_hardware_enclave_probe_is_honest_and_flags_plaintext_oauth_files(self):
+        enclave = worker.probe_hardware_enclave(ROOT)
+        self.assertTrue(enclave["ok"])
+        self.assertIs(enclave["hardware_enclave_bound"], False)
+        self.assertIs(enclave["local_openssl_vault_module_present"], True)
+        self.assertEqual(enclave["plaintext_oauth_files_detected"], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "client_secret_test.json").write_text("{}", encoding="utf-8")
+            bad = worker.probe_hardware_enclave(Path(tmp))
+            self.assertFalse(bad["ok"])
+            self.assertEqual(bad["plaintext_oauth_files_detected"], 1)
+
+    def test_dead_man_switch_triggers_exit_2_on_unauthorized_env_hooks(self):
+        for var in ("AUTO_PUBLISH", "ZERO_TOUCH_YOUTUBE_PUSH", "YOUTUBE_WRITE_AUTHORIZED"):
+            env = dict(os.environ, **{var: "true"})
+            dm = worker.evaluate_dead_man_switch(ROOT, env=env)
+            self.assertTrue(dm["triggered"])
+            self.assertEqual(dm["state"], "DEAD_MAN_LOCKED")
+            self.assertIs(dm["live_token_revocation_executed"], False)
+            self.assertIs(dm["zero_touch_youtube_push_enabled"], False)
+            proc = subprocess.run(
+                [sys.executable, "-B", str(WORKER_SCRIPT), "--root", str(ROOT), "--once", "--summary-only"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("CH1_CH2_WORKER_STOPPED", proc.stdout)
+
+    def test_offline_hash_chained_audit_ledger_detects_single_byte_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 2, "ok": True})
+            ok, failures = worker.verify_ledger_chain(ledger)
+            self.assertTrue(ok, failures)
+
+            # Tamper with first entry payload and confirm chain verification fails closed
+            lines = ledger.read_text(encoding="utf-8").splitlines()
+            lines[0] = lines[0].replace('"ok": true', '"ok": false')
+            ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            ok_after, failures_after = worker.verify_ledger_chain(ledger)
+            self.assertFalse(ok_after)
+            self.assertTrue(any("entry_hash_tampered" in f for f in failures_after))
+
 
 if __name__ == "__main__":
     unittest.main()

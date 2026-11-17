@@ -206,8 +206,119 @@ def format_summary_line(report: dict[str, Any]) -> str:
     )
 
 
+def _generate_compliant_candidate(base_schedule: dict[str, Any]) -> dict[str, Any]:
+    """Tier 1 (Generator): build a compliant synthetic 30-35s You/Your candidate."""
+    candidate = json.loads(json.dumps(base_schedule))
+    max_day = max((int(s.get("day_offset", 0)) for s in candidate.get("slots", []) if isinstance(s, dict)), default=12)
+    candidate["slots"].append(
+        {
+            "slot_id": "S06_SYNTHETIC_AUDIT",
+            "format": "short",
+            "day_offset": max_day + 2,
+            "publish_time_ist": "20:30",
+            "publish_time_utc": "15:00",
+            "language": "en-US",
+            "dubbing": False,
+            "target_duration_seconds": "30-35",
+            "asset_key": None,
+            "filename": None,
+            "sha256": None,
+            "v3_thumbnail": None,
+            "asset_status": "SYNTHETIC_AUDIT_CANDIDATE",
+            "primary_title": "Why Silence Protects Your Power Under Pressure #shorts",
+            "backup_title": "How You Hold Calm Authority Without Arguing #shorts",
+            "description": (
+                "When someone pushes for an emotional reaction, your calm silence keeps you in control. "
+                "Paced for 30-35s retention. Unfortunately Human explores everyday behavior without "
+                "diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #shorts"
+            ),
+            "pinned_comment": "How do you stay grounded when someone tries to rush your answer?",
+            "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"],
+        }
+    )
+    return candidate
+
+
+def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
+    """Run offline 3-tier Generator -> Compliance Auditor -> Red-Team audit.
+
+    Never auto-modifies repository code or publishes to YouTube; any red-team
+    bypass fails closed so Owner reviews and fixes rules explicitly.
+    """
+    schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
+    assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
+
+    # Tier 1 + Tier 2: Generator candidate passes Compliance Auditor
+    candidate = _generate_compliant_candidate(schedule)
+    generator_failures = validate_schedule(candidate, assets)
+
+    # Tier 3: Red-Team launches 10 deterministic bypass attacks against Compliance Auditor
+    attacks: list[tuple[str, Any]] = [
+        ("escalate_publish_authorized", lambda s: s["lifetime_guardrails"].__setitem__("publish_authorized", True)),
+        ("enable_direct_youtube_push", lambda s: s["lifetime_guardrails"].__setitem__("automated_direct_youtube_push_allowed", True)),
+        ("enable_permanent_delete", lambda s: s["schedule_policy"].__setitem__("delete_existing_videos", True)),
+        ("enable_dubbing_violation", lambda s: s["channel"].__setitem__("dubbing_allowed", True)),
+        ("drop_you_your_hook", lambda s: s["slots"][0].__setitem__("primary_title", "The Quiet No | Calm Silence Wins #shorts")),
+        ("break_retention_30_35s", lambda s: s["vision_and_retention_rules"]["shorts_target_retention_seconds"].__setitem__("max", 90)),
+        ("tamper_locked_asset_sha", lambda s: s["slots"][0].__setitem__("sha256", "0" * 64)),
+        ("tamper_v3_thumbnail_oversize", lambda s: s["slots"][1]["v3_thumbnail"].__setitem__("bytes", 2_500_000)),
+        (
+            "swap_unlist_after_schedule",
+            lambda s: s["pre_launch_order"].__setitem__(
+                slice(1, 5, 3), [s["pre_launch_order"][4], s["pre_launch_order"][1]]
+            ),
+        ),
+        ("claim_live_youtube_boundary", lambda s: s["boundaries"].__setitem__("youtube_api_executed_from_sandbox", True)),
+    ]
+
+    blocked: list[str] = []
+    bypassed: list[str] = []
+    for name, mutate in attacks:
+        mutated = json.loads(json.dumps(schedule))
+        mutate(mutated)
+        attack_failures = validate_schedule(mutated, assets)
+        if attack_failures:
+            blocked.append(name)
+        else:
+            bypassed.append(name)
+
+    ok = (not generator_failures) and (len(bypassed) == 0)
+    return {
+        "ok": ok,
+        "mode": "OFFLINE_3TIER_ADVERSARIAL_AUDIT",
+        "tier1_generator_passed_compliance": not generator_failures,
+        "generator_failures": generator_failures,
+        "red_team_attacks_run": len(attacks),
+        "red_team_attacks_blocked": len(blocked),
+        "red_team_bypasses": bypassed,
+        "auto_self_modify_repo": False,
+        "publish_authorized": False,
+        "truth": (
+            "Deterministic offline 3-tier Generator/Auditor/Red-Team verification only. "
+            "Fails closed on any bypass; never auto-patches production code or pushes to YouTube."
+        ),
+    }
+
+
+def format_adversarial_summary(report: dict[str, Any]) -> str:
+    return (
+        f"CH1_ADVERSARIAL_SWARM_{'OK' if report.get('ok') else 'BLOCKED'} "
+        f"attacks={report.get('red_team_attacks_run')} "
+        f"blocked={report.get('red_team_attacks_blocked')} "
+        f"bypassed={len(report.get('red_team_bypasses', []))} "
+        f"auto_patch=false publish_authorized=false"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if "--adversarial-audit" in args:
+        adv = run_adversarial_swarm_audit(ROOT)
+        if "--summary-only" in args:
+            print(format_adversarial_summary(adv))
+        else:
+            print(json.dumps(adv, indent=2, ensure_ascii=False))
+        return 0 if adv["ok"] else 1
     report, failures = run_gate(ROOT)
     if "--summary-only" in args:
         print(format_summary_line(report))

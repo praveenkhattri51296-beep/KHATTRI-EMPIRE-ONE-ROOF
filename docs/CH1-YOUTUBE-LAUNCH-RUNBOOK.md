@@ -29,6 +29,11 @@ Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_sc
 - **30–35s Retention Pacing:** Enforced for new upcoming Shorts (`S04_NEW`, `S05_NEW`, and beyond), while locked previews A (`24.33s`), B V3 (`25.00s`), and C V3 (`22.80s`) stay untouched.
 - **Verification command:** `PYTHONDONTWRITEBYTECODE=1 python3 scripts/ch1_launch_schedule_gate.py --summary-only`
 
-## 4. Honest Execution Boundary
+## 4. Honest Execution Boundary & Sovereign Defense Layer
 
-This sandbox does **not** hold live YouTube Studio login or YouTube Data API write access (`youtube_api_executed_from_sandbox = false`, `youtube_branding_applied_live = false`, `legacy_videos_unlisted_live = false`). Unlisting old live videos on `@unfortunatelyhuman_`, uploading the clean DP/Banner & V3 thumbnails, and scheduling Slots 1–3 must be executed in Owner's signed-in YouTube Studio session.
+This sandbox does **not** hold physical TPM/HSM hardware (`/dev/tpm*` absent), live YouTube Studio login, YouTube Data API write access, live OAuth tokens, or external alert channels (`youtube_api_executed_from_sandbox = false`, `youtube_branding_applied_live = false`, `legacy_videos_unlisted_live = false`). Unlisting old live videos on `@unfortunatelyhuman_`, uploading the clean DP/Banner & V3 thumbnails, and scheduling Slots 1–3 must be executed in Owner's signed-in YouTube Studio session.
+
+Implemented local fail-closed defenses (honestly scoped, zero fake hardware or live-push claims):
+1. **Hardware Enclave Probe (`deployment/ch1_ch2_worker/worker.py`):** Probes `/dev/tpm*` honestly (`hardware_enclave_bound = false` in cloud sandboxes), verifies `autopilot/secret_vault.py`, and fails closed if any plaintext OAuth token file (`client_secret*.json`, `token.json`) appears on disk.
+2. **Offline 3-Tier Adversarial Audit (`scripts/ch1_launch_schedule_gate.py --adversarial-audit --summary-only`):** Runs Tier 1 Generator → Tier 2 Compliance Auditor → Tier 3 Red-Team (10 deterministic exploit/bypass attacks); blocks 10/10 attacks and never auto-modifies repository code (`auto_self_modify_repo = false`).
+3. **Local Dead-Man Switch & Tamper-Evident Audit Ledger (`deployment/ch1_ch2_worker/worker.py`):** Halts immediately (`exit 2`) on kill-switches or unauthorized write env hooks (`AUTO_PUBLISH`, `ZERO_TOUCH_YOUTUBE_PUSH`, `YOUTUBE_WRITE_AUTHORIZED`), and supports SHA-256 hash-chained read-only audit logs while keeping `publish_authorized = false` and `zero_touch_youtube_push_enabled = false` strictly locked under Owner Khattri's lifetime boundary rule.

@@ -90,6 +90,22 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         bad_thumb["slots"][1]["v3_thumbnail"]["bytes"] = 2_500_000
         self.assertTrue(any("v3 thumbnail specification invalid" in f for f in gate.validate_schedule(bad_thumb, assets)))
 
+    def test_offline_3tier_adversarial_swarm_blocks_all_10_attacks_without_auto_patching(self):
+        adv = gate.run_adversarial_swarm_audit(ROOT)
+        self.assertTrue(adv["ok"], adv)
+        self.assertIs(adv["tier1_generator_passed_compliance"], True)
+        self.assertEqual(adv["red_team_attacks_run"], 10)
+        self.assertEqual(adv["red_team_attacks_blocked"], 10)
+        self.assertEqual(adv["red_team_bypasses"], [])
+        self.assertIs(adv["auto_self_modify_repo"], False)
+        self.assertIs(adv["publish_authorized"], False)
+        summary = gate.format_adversarial_summary(adv)
+        self.assertIn("CH1_ADVERSARIAL_SWARM_OK", summary)
+        self.assertIn("blocked=10", summary)
+        self.assertIn("bypassed=0", summary)
+        self.assertIn("auto_patch=false", summary)
+        self.assertNotRegex(summary, r"[0-9a-fA-F]{16,}")
+
 
 if __name__ == "__main__":
     unittest.main()

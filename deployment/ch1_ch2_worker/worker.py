@@ -46,7 +46,70 @@ LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
 MAX_BLIND_MANIFEST_BYTES = 262_144
 MAX_LEDGER_HYGIENE_BYTES = 10 * 1024 * 1024
+LEDGER_AUTO_ROTATE_BYTES = 5 * 1024 * 1024
 DEAD_MAN_ADVISORY_WINDOW_HOURS = 72
+MAX_CONSECUTIVE_HEAL_RETRIES = 5
+MAX_HTTP_PATH_LEN = 128
+SINGLE_OWNER_LOYALTY_MODE = "EXCLUSIVE_SINGLE_OWNER_PARVEEN_KHATTRI"
+AUTO_CLEAN_DISPOSABLE_SUFFIXES = frozenset({".tmp", ".temp", ".part", ".cache", ".pyc"})
+AUTO_CLEAN_PROTECTED_SUFFIXES = frozenset({
+    ".json",
+    ".pem",
+    ".key",
+    ".sig",
+    ".mp4",
+    ".wav",
+    ".mp3",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".txt",
+    ".md",
+    ".zip",
+    ".kdbx",
+    ".cryptomator",
+    ".env",
+    ".py",
+    ".ps1",
+    ".cmd",
+    ".jsonl",
+})
+AUTO_CLEAN_FORBIDDEN_PATH_TOKENS = frozenset({
+    "trading",
+    "finance",
+    "khattrihere",
+    "khattri here",
+    "do not touch",
+    "cryptomator",
+    "my-vault-01",
+    "personal_vault",
+    "personal_encrypted_vault",
+    "crypto_wallets",
+    "token-security",
+    "private-keep",
+    "credentials",
+    ".git",
+    ".ssh",
+})
+AUTO_CLEAN_FORBIDDEN_TARGET_NAMES = frozenset({
+    "documents",
+    "desktop",
+    "downloads",
+    "pictures",
+    "videos",
+    "music",
+    "users",
+    "windows",
+    "system32",
+    "program files",
+    "program files (x86)",
+    "etc",
+    "usr",
+    "var",
+    "home",
+})
+_WORKER_SELF_PATH = Path(__file__).resolve()
+BOOT_WORKER_SHA256 = hashlib.sha256(_WORKER_SELF_PATH.read_bytes()).hexdigest()
 BLIND_FORBIDDEN_ZONES = (
     "trading",
     "finance",
@@ -1546,6 +1609,305 @@ def probe_sovereign_perimeter_shield(
     }
 
 
+def _validate_safe_clean_dir(clean_dir: Path, root: Path) -> Path:
+    """Strictly validate an outside-repo disposable scratch directory for safe auto-cleaning."""
+    checked = _ensure_outside_repo(clean_dir, root)
+    resolved = checked.resolve(strict=False)
+    if resolved == resolved.parent:
+        raise ValueError("clean_dir_cannot_be_filesystem_root")
+    try:
+        if resolved == Path.home().resolve():
+            raise ValueError("clean_dir_cannot_be_home_root")
+    except OSError:
+        pass
+    if resolved.name.casefold() in AUTO_CLEAN_FORBIDDEN_TARGET_NAMES:
+        raise ValueError(f"clean_dir_forbidden_target:{resolved.name.casefold()}")
+    full_low = str(resolved).casefold()
+    for token in AUTO_CLEAN_FORBIDDEN_PATH_TOKENS:
+        if token in full_low:
+            raise ValueError(f"clean_dir_sacred_zone_blocked:{token}")
+    return checked
+
+
+def rotate_ledger_if_needed(
+    ledger_path: Path,
+    *,
+    root: Path = ROOT,
+    max_bytes: int = LEDGER_AUTO_ROTATE_BYTES,
+) -> dict[str, Any]:
+    """Archive-only SHA-256-verified ledger rotation so 24/7 ledgers never exhaust disk."""
+    target = _ensure_outside_repo(ledger_path, root)
+    if target.is_symlink():
+        raise LedgerIntegrityError("refusing symlink ledger path")
+    if max_bytes <= 0:
+        raise ValueError("max_bytes_must_be_positive")
+    with _LEDGER_LOCK:
+        if not target.exists():
+            return {"rotated": False, "archived_name": None, "archived_entries": 0, "current_bytes": 0}
+        size = target.stat().st_size
+        if size < max_bytes:
+            return {"rotated": False, "archived_name": None, "archived_entries": 0, "current_bytes": size}
+        chain_ok, failures = verify_ledger_chain(target)
+        if not chain_ok:
+            raise LedgerIntegrityError(f"existing_ledger_tampered:{','.join(failures)}")
+        lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        archived_sha = _stream_sha256(target)
+        archive_dir = target.parent / "ledger_archive"
+        archive_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        archive_name = f"{target.stem}-archived-{stamp}-{len(lines)}.jsonl"
+        archive_path = archive_dir / archive_name
+        suffix_idx = 1
+        while archive_path.exists():
+            archive_name = f"{target.stem}-archived-{stamp}-{len(lines)}-{suffix_idx}.jsonl"
+            archive_path = archive_dir / archive_name
+            suffix_idx += 1
+        os.replace(target, archive_path)
+        payload = {
+            "seq": 1,
+            "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
+            "prev_hash": GENESIS_LEDGER_HASH,
+            "event": {
+                "kind": "ledger_auto_rotated_archive_only",
+                "archived_name": archive_name,
+                "archived_entries": len(lines),
+                "archived_sha256": archived_sha,
+                "publish_authorized": False,
+            },
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        payload["entry_hash"] = hashlib.sha256(canonical).hexdigest()
+        with target.open("w", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, sort_keys=True) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        return {
+            "rotated": True,
+            "archived_name": archive_name,
+            "archived_entries": len(lines),
+            "current_bytes": target.stat().st_size,
+        }
+
+
+def run_safe_auto_cleaner(
+    root: Path = ROOT,
+    *,
+    clean_dir: Path | None = None,
+    ledger_path: Path | None = None,
+    max_age_seconds: int = 3600,
+    ledger_rotate_bytes: int = LEDGER_AUTO_ROTATE_BYTES,
+) -> dict[str, Any]:
+    """24/7 non-destructive hygiene engine: archive-only ledger rotation + scoped scratch sweep.
+
+    NEVER deletes owner files, NEVER touches the 9 sacred zones or repository files,
+    and NEVER follows symlinks. Only rotates verified worker ledgers into sibling
+    ledger_archive/ and sweeps disposable temp/cache files inside an explicitly
+    configured outside-repo runtime scratch directory.
+    """
+    failures: list[str] = []
+    swept_temp_files = 0
+    swept_cache_dirs = 0
+    preserved_files = 0
+    bytes_reclaimed = 0
+    ledger_rotated = False
+    archived_ledger_name: str | None = None
+
+    # 1) Read-only workspace clutter check (never mutates Git repo tree)
+    stray_repo_items: list[str] = []
+    if (root / "google_drive").exists():
+        stray_repo_items.append("google_drive")
+
+    # 2) Archive-only ledger auto-rotation when configured
+    if ledger_path is not None:
+        try:
+            rot = rotate_ledger_if_needed(ledger_path, root=root, max_bytes=ledger_rotate_bytes)
+            ledger_rotated = bool(rot.get("rotated"))
+            archived_ledger_name = rot.get("archived_name")
+        except LedgerIntegrityError:
+            failures.append("auto_cleaner_halted_ledger_tamper")
+        except (ValueError, OSError) as exc:
+            failures.append(f"auto_cleaner_ledger_error:{type(exc).__name__}")
+
+    # 3) Strictly scoped outside-repo disposable scratch sweep when configured
+    clean_configured = clean_dir is not None
+    if clean_dir is not None:
+        try:
+            checked_dir = _validate_safe_clean_dir(clean_dir, root)
+            if checked_dir.is_symlink():
+                raise ValueError("clean_dir_symlink_rejected")
+            if checked_dir.exists() and not checked_dir.is_dir():
+                raise ValueError("clean_dir_not_directory")
+            if checked_dir.is_dir():
+                now = time.time()
+                min_age = max(0, int(max_age_seconds))
+                for current_root, dirnames, filenames in os.walk(checked_dir, topdown=False, followlinks=False):
+                    cur_path = Path(current_root)
+                    if cur_path.is_symlink():
+                        continue
+                    for fname in filenames:
+                        fpath = cur_path / fname
+                        if fpath.is_symlink() or not fpath.is_file():
+                            preserved_files += 1
+                            continue
+                        low_name = fname.casefold()
+                        if any(zone in low_name for zone in BLIND_FORBIDDEN_ZONES):
+                            preserved_files += 1
+                            continue
+                        suffix = fpath.suffix.casefold()
+                        if suffix in AUTO_CLEAN_PROTECTED_SUFFIXES or suffix not in AUTO_CLEAN_DISPOSABLE_SUFFIXES:
+                            preserved_files += 1
+                            continue
+                        try:
+                            st = fpath.lstat()
+                            if (now - st.st_mtime) >= min_age:
+                                fsize = st.st_size
+                                fpath.unlink()
+                                swept_temp_files += 1
+                                bytes_reclaimed += fsize
+                            else:
+                                preserved_files += 1
+                        except OSError:
+                            preserved_files += 1
+                    for dname in dirnames:
+                        dpath = cur_path / dname
+                        if dname == "__pycache__" and not dpath.is_symlink() and dpath.is_dir():
+                            try:
+                                if not any(dpath.iterdir()):
+                                    dpath.rmdir()
+                                    swept_cache_dirs += 1
+                            except OSError:
+                                pass
+        except (ValueError, OSError) as exc:
+            failures.append(str(exc))
+
+    ok = not failures
+    if not ok:
+        state = (
+            "AUTO_CLEANER_BLOCKED_UNSAFE_PATH"
+            if any("clean_dir" in f or "outside_repo" in f or "traversal" in f for f in failures)
+            else "AUTO_CLEANER_HALTED_ATTENTION"
+        )
+    elif clean_configured or ledger_path is not None:
+        state = "AUTO_CLEANER_ACTIVE_CLEAN"
+    else:
+        state = "AUTO_CLEANER_MONITOR_CLEAN"
+
+    return {
+        "ok": ok,
+        "configured": bool(clean_configured or ledger_path is not None),
+        "state": state,
+        "archive_only_ledger_rotation": True,
+        "permanent_delete_owner_data": False,
+        "sacred_zones_untouched": True,
+        "repo_hygiene_clean": not stray_repo_items,
+        "stray_repo_items": stray_repo_items,
+        "ledger_rotated": ledger_rotated,
+        "archived_ledger_name": archived_ledger_name,
+        "swept_temp_files": swept_temp_files,
+        "swept_cache_dirs": swept_cache_dirs,
+        "preserved_files": preserved_files,
+        "bytes_reclaimed": bytes_reclaimed,
+        "failures": failures,
+    }
+
+
+def probe_self_defense_posture(
+    root: Path = ROOT,
+    *,
+    worker_file: Path | None = None,
+    expected_worker_sha256: str | None = None,
+    ledger_path: Path | None = None,
+    contract_isolation: dict[str, Any] | None = None,
+    enclave: dict[str, Any] | None = None,
+    owner_identity: dict[str, Any] | None = None,
+    perimeter_shield: dict[str, Any] | None = None,
+    auto_cleaner: dict[str, Any] | None = None,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """24/7 fail-closed self-defense guard pinned exclusively to the single Owner."""
+    failures: list[str] = []
+    source_env = os.environ if env is None else env
+
+    # 1) Runtime worker code SHA-256 self-integrity check
+    target_worker = _WORKER_SELF_PATH if worker_file is None else Path(worker_file)
+    expected_sha = BOOT_WORKER_SHA256 if expected_worker_sha256 is None else expected_worker_sha256
+    code_integrity_ok = False
+    try:
+        current_sha = _stream_sha256(target_worker)
+        if current_sha != expected_sha:
+            failures.append("worker_code_tamper_detected")
+        else:
+            code_integrity_ok = True
+    except (ValueError, OSError):
+        failures.append("worker_code_unreadable")
+
+    # 2) Hash-chained audit ledger integrity check
+    ledger_verified = True
+    if ledger_path is not None and (ledger_path.exists() or ledger_path.is_symlink()):
+        chain_ok, chain_errs = verify_ledger_chain(ledger_path)
+        if not chain_ok:
+            ledger_verified = False
+            failures.append(f"ledger_chain_tamper_detected:{','.join(chain_errs[:3])}")
+
+    # 3) Unauthorized environment hook / privilege hijack block
+    hijack_hooks: list[str] = []
+    for var in UNAUTHORIZED_ENV_HOOKS:
+        val = str(source_env.get(var, "")).strip().lower()
+        if val in ("1", "true", "yes", "on", "enable", "enabled"):
+            hijack_hooks.append(var)
+            failures.append(f"self_defense_unauthorized_hook:{var}")
+
+    # 4) Cross-guard single-owner loyalty alignment
+    if contract_isolation is not None and not contract_isolation.get("ok"):
+        failures.append("self_defense_isolation_breach")
+    if enclave is not None and not enclave.get("ok"):
+        failures.append("self_defense_plaintext_secret_breach")
+    if owner_identity is not None and not owner_identity.get("ok"):
+        failures.append("self_defense_owner_identity_breach")
+    if perimeter_shield is not None and not perimeter_shield.get("ok"):
+        failures.append("self_defense_perimeter_shield_breach")
+    if auto_cleaner is not None and not auto_cleaner.get("ok"):
+        failures.append("self_defense_auto_cleaner_breach")
+
+    ok = not failures
+    return {
+        "ok": ok,
+        "state": "SELF_DEFENSE_ARMED_GREEN" if ok else "SELF_DEFENSE_TAMPER_HALTED",
+        "single_owner_loyalty": SINGLE_OWNER_LOYALTY_MODE,
+        "code_integrity_verified": code_integrity_ok,
+        "ledger_chain_verified": ledger_verified,
+        "http_read_only_hardened": True,
+        "unauthorized_override_blocked": not hijack_hooks,
+        "publish_authorized": False,
+        "delete_existing_videos": False,
+        "wipe_authorized": False,
+        "failures": failures,
+    }
+
+
+def write_atomic_heartbeat(
+    heartbeat_path: Path,
+    payload: dict[str, Any],
+    *,
+    root: Path = ROOT,
+) -> Path:
+    """Atomically write a scanner-safe outside-repo JSON heartbeat for 24/7 watchdogs."""
+    target = _ensure_outside_repo(heartbeat_path, root)
+    if target.is_symlink():
+        raise ValueError("symlink_heartbeat_rejected")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.parent / f".{target.name}.hb.tmp"
+    if tmp_path.is_symlink():
+        raise ValueError("symlink_heartbeat_tmp_rejected")
+    body = json.dumps(payload, sort_keys=True, indent=2) + "\n"
+    with tmp_path.open("w", encoding="utf-8") as fh:
+        fh.write(body)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp_path, target)
+    return target
+
+
 def evaluate_khattri_vip_gate(
     root: Path,
     ch1: dict[str, Any],
@@ -1561,6 +1923,8 @@ def evaluate_khattri_vip_gate(
     laptop_sovereign: dict[str, Any] | None = None,
     kingdom_blind_inspector: dict[str, Any] | None = None,
     perimeter_shield: dict[str, Any] | None = None,
+    auto_cleaner: dict[str, Any] | None = None,
+    self_defense: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -1593,6 +1957,8 @@ def evaluate_khattri_vip_gate(
     laptop_ok = True if laptop_sovereign is None else bool(laptop_sovereign.get("ok"))
     blind_ok = True if kingdom_blind_inspector is None else bool(kingdom_blind_inspector.get("ok"))
     shield_ok = True if perimeter_shield is None else bool(perimeter_shield.get("ok"))
+    cleaner_ok = True if auto_cleaner is None else bool(auto_cleaner.get("ok"))
+    defense_ok = True if self_defense is None else bool(self_defense.get("ok"))
 
     all_guards_clear = bool(
         ch1.get("ok")
@@ -1606,6 +1972,8 @@ def evaluate_khattri_vip_gate(
         and laptop_ok
         and blind_ok
         and shield_ok
+        and cleaner_ok
+        and defense_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -1625,6 +1993,8 @@ def evaluate_khattri_vip_gate(
             "laptop_sovereign_ok": laptop_ok,
             "kingdom_blind_inspector_ok": blind_ok,
             "perimeter_shield_ok": shield_ok,
+            "auto_cleaner_ok": cleaner_ok,
+            "self_defense_ok": defense_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -1649,8 +2019,11 @@ def evaluate_once(
     voice_qc_path: Path | None = None,
     blind_manifest_path: Path | None = None,
     ledger_path: Path | None = None,
+    clean_dir: Path | None = None,
+    clean_max_age_seconds: int = 3600,
+    auto_heal_stats: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
+    """Run one air-gapped CH1 + CH2 readiness, safe auto-cleaner, and self-defense cycle."""
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
     contract_isolation = probe_contract_isolation(root)
@@ -1672,6 +2045,12 @@ def evaluate_once(
         owner_identity=owner_identity,
         owner_attestation_path=owner_attestation_path,
     )
+    auto_cleaner = run_safe_auto_cleaner(
+        root,
+        clean_dir=clean_dir,
+        ledger_path=ledger_path,
+        max_age_seconds=clean_max_age_seconds,
+    )
     perimeter_shield = probe_sovereign_perimeter_shield(
         root,
         ch1,
@@ -1681,7 +2060,25 @@ def evaluate_once(
         kingdom_blind_inspector,
         ledger_path=ledger_path,
     )
+    self_defense = probe_self_defense_posture(
+        root,
+        ledger_path=ledger_path,
+        contract_isolation=contract_isolation,
+        enclave=enclave,
+        owner_identity=owner_identity,
+        perimeter_shield=perimeter_shield,
+        auto_cleaner=auto_cleaner,
+    )
     dead_man = evaluate_dead_man_switch(root)
+    heal_snap = {
+        "ok": True,
+        "state": "AUTO_HEAL_WATCHDOG_ARMED",
+        "recovered_errors": int((auto_heal_stats or {}).get("recovered_errors", 0)),
+        "consecutive_errors": int((auto_heal_stats or {}).get("consecutive_errors", 0)),
+        "http_restarts": int((auto_heal_stats or {}).get("http_restarts", 0)),
+        "max_consecutive_retries": MAX_CONSECUTIVE_HEAL_RETRIES,
+        "bypasses_security_halts": False,
+    }
     khattri_gate = evaluate_khattri_vip_gate(
         root,
         ch1,
@@ -1696,14 +2093,17 @@ def evaluate_once(
         laptop_sovereign=laptop_sovereign,
         kingdom_blind_inspector=kingdom_blind_inspector,
         perimeter_shield=perimeter_shield,
+        auto_cleaner=auto_cleaner,
+        self_defense=self_defense,
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 10,
+        "schema_version": 11,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
         "state": "READY_MONITORING_PUBLISH_LOCKED" if ok else "ATTENTION_REQUIRED",
+        "single_owner_loyalty": SINGLE_OWNER_LOYALTY_MODE,
         "air_gapped_ch1_ch2": True,
         "active_pillars": list(ACTIVE_PILLARS),
         "owner_final_clip_gate": True,
@@ -1722,18 +2122,21 @@ def evaluate_once(
             "agent_inspector": agent_inspector,
             "laptop_sovereign": laptop_sovereign,
             "kingdom_blind_inspector": kingdom_blind_inspector,
+            "auto_cleaner": auto_cleaner,
             "perimeter_shield": perimeter_shield,
+            "self_defense": self_defense,
+            "auto_heal": heal_snap,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
         "ch1": ch1,
         "ch2": ch2,
         "truth": (
-            "Read-only CH1 and CH2 pipeline readiness monitor, YouTube-only contract isolation "
-            "guard, native vault lock probe, staging asset integrity & duplicate SHA-256 guard, "
-            "real Ed25519 owner signature verifier, 22-agent anti-tamper/anti-cheat watchdog "
-            "inspector, and Khattri-Gate VIP escort checkpoint only. Does not decrypt secrets, "
-            "mutate Drive/Dropbox, bypass owner locks, or publish to YouTube."
+            "Sovereign Core v11 read-only CH1/CH2 readiness sentinel, YouTube-only isolation guard, "
+            "Ed25519 owner signature & blind laptop manifest verifier, 34-agent anti-tamper inspector, "
+            "non-destructive archive-only ledger rotator & scoped runtime scratch auto-cleaner, "
+            "code SHA-256 self-defense guard, auto-heal watchdog, and Khattri-Gate VIP escort checkpoint. "
+            "Never decrypts secrets, deletes owner files, mutates Drive/Dropbox, or publishes to YouTube."
         ),
     }
 
@@ -1790,6 +2193,14 @@ def format_summary_line(report: dict[str, Any]) -> str:
         blind_tag = "verified"
     else:
         blind_tag = "armed"
+    cleaner_info = posture.get("auto_cleaner", {})
+    if not cleaner_info.get("ok", True):
+        cleaner_tag = "halted"
+    elif cleaner_info.get("configured"):
+        cleaner_tag = "active"
+    else:
+        cleaner_tag = "clean"
+    defense_ok = bool(posture.get("self_defense", {}).get("ok", True))
     shield_ok = bool(posture.get("perimeter_shield", {}).get("ok", True))
     vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
@@ -1801,6 +2212,8 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"inspector={insp_tag} "
         f"laptop={lap_tag} "
         f"blind={blind_tag} "
+        f"cleaner={cleaner_tag} "
+        f"defense={'green' if defense_ok else 'halted'} "
         f"shield={'green' if shield_ok else 'halted'} "
         f"vault={vault_tag} "
         f"staging={staging_tag} "
@@ -1831,12 +2244,12 @@ DASHBOARD_HTML = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KHATTRI SOVEREIGN CORE v10 — Live 24/7 Shield</title>
+<title>KHATTRI SOVEREIGN CORE v11 — Auto-Cleaner · Auto-Heal · Self-Defense</title>
 <style>
   :root{--bg:#090b10;--card:#121622;--gold:#f4c453;--green:#2fe38c;--red:#ff5d73;--muted:#98a4bc;--txt:#f3f6fc}
   *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   body{margin:0;padding:24px;background:radial-gradient(circle at top,#181f33 0%,var(--bg) 60%);color:var(--txt)}
-  .wrap{max-width:920px;margin:0 auto}
+  .wrap{max-width:960px;margin:0 auto}
   .hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border:1px solid #262f47;background:var(--card);padding:20px 24px;border-radius:16px}
   h1{margin:0;font-size:20px;color:var(--gold);letter-spacing:.4px}
   .sub{margin:4px 0 0;font-size:13px;color:var(--muted)}
@@ -1845,7 +2258,7 @@ DASHBOARD_HTML = """<!doctype html>
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:16px}
   .card{background:var(--card);border:1px solid #232b42;border-radius:14px;padding:16px}
   .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-  .val{font-size:18px;font-weight:700;margin-top:6px;color:var(--txt)}
+  .val{font-size:17px;font-weight:700;margin-top:6px;color:var(--txt)}
   .ok{color:var(--green)} .warn{color:var(--gold)}
   .foot{margin-top:16px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
   code{color:var(--gold)}
@@ -1855,24 +2268,28 @@ DASHBOARD_HTML = """<!doctype html>
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>KHATTRI SOVEREIGN CORE v10 — OUTER SHIELD · OWNER AT CENTER</h1>
-      <div class="sub">Read-only 24/7 Kingdom Sentinel · Zero False Blocks · Zero Secrets Exposed</div>
+      <h1>KHATTRI SOVEREIGN CORE v11 — AUTO-CLEANER · AUTO-HEAL · SELF-DEFENSE</h1>
+      <div class="sub">Single-Owner Exclusive Loyalty · Read-Only Outer Legal Shield · Zero Secrets Exposed</div>
     </div>
     <div id="gate" class="badge">CHECKING LIVE SHIELD...</div>
   </div>
   <div class="grid">
+    <div class="card"><div class="lbl">Single-Owner Loyalty</div><div id="loyalty" class="val warn">—</div></div>
     <div class="card"><div class="lbl">Loyal Agent Swarm</div><div id="agents" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">24/7 Safe Auto-Cleaner</div><div id="cleaner" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Auto-Self-Defense</div><div id="defense" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Auto-Heal Watchdog</div><div id="heal" class="val ok">—</div></div>
     <div class="card"><div class="lbl">Outer Legal Shield</div><div id="legal" class="val ok">—</div></div>
     <div class="card"><div class="lbl">Sacred Exclusion Wall</div><div id="zones" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Owner Friction Mode</div><div id="friction" class="val warn">—</div></div>
+    <div class="card"><div class="lbl">Blind Laptop Loop</div><div id="blind" class="val">—</div></div>
     <div class="card"><div class="lbl">Active YouTube Pillars</div><div id="pillars" class="val">—</div></div>
     <div class="card"><div class="lbl">Safety Locks</div><div id="locks" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Blind Laptop Loop</div><div id="blind" class="val">—</div></div>
+    <div class="card"><div class="lbl">Owner Friction Mode</div><div id="friction" class="val warn">—</div></div>
     <div class="card"><div class="lbl">Heartbeat Cycle</div><div id="cycle" class="val">—</div></div>
   </div>
   <div class="foot">
     <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
-    <span>API: <code>/inspector</code> · <code>/livez</code> · <code>/readyz</code></span>
+    <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/livez</code> · <code>/readyz</code></span>
   </div>
 </div>
 <script>
@@ -1881,9 +2298,13 @@ async function refresh(){
     const r = await fetch('./inspector', {cache:'no-store'});
     const d = await r.json();
     const g = document.getElementById('gate');
-    g.textContent = d.ok ? 'OUTER SHIELD GREEN · ' + d.khattri_gate : 'SHIELD HALTED';
+    g.textContent = d.ok ? 'SOVEREIGN v11 GREEN · ' + d.khattri_gate : 'SHIELD HALTED';
     g.className = 'badge' + (d.ok ? '' : ' bad');
+    document.getElementById('loyalty').textContent = 'OWNER ONLY LOCKED';
     document.getElementById('agents').textContent = d.verified_agents + '/34 VERIFIED';
+    document.getElementById('cleaner').textContent = d.auto_cleaner_state || 'CLEAN';
+    document.getElementById('defense').textContent = d.self_defense_ok ? 'SHA256 + CHAIN ARMED' : 'HALTED';
+    document.getElementById('heal').textContent = 'ARMED (Rec:' + (d.auto_heal_recovered_errors || 0) + ')';
     document.getElementById('legal').textContent = d.legal_compliance_clean ? '100% CLEAN' : 'CHECK REQUIRED';
     document.getElementById('zones').textContent = d.sacred_exclusion_zones_count + ' ZONES LOCKED';
     document.getElementById('friction').textContent = 'OWNER AT CENTER';
@@ -1910,29 +2331,108 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             return
 
+        def _send_hardened(self, code: int, ctype: str, body: bytes, *, extra_headers: dict[str, str] | None = None) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'",
+            )
+            if extra_headers:
+                for hk, hv in extra_headers.items():
+                    self.send_header(hk, hv)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _reject_write_method(self) -> None:
+            self._send_hardened(
+                405,
+                "application/json",
+                b'{"error":"method_not_allowed","read_only":true,"publish_authorized":false}\n',
+                extra_headers={"Allow": "GET, HEAD"},
+            )
+
+        def do_POST(self) -> None:  # noqa: N802
+            self._reject_write_method()
+
+        def do_PUT(self) -> None:  # noqa: N802
+            self._reject_write_method()
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            self._reject_write_method()
+
+        def do_PATCH(self) -> None:  # noqa: N802
+            self._reject_write_method()
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
+                self._send_hardened(404, "application/json", b"")
+                return
+            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense"):
+                self._send_hardened(200, "application/json", b"")
+            else:
+                self._send_hardened(404, "application/json", b"")
+
         def do_GET(self) -> None:  # noqa: N802
+            if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
+                self._send_hardened(404, "application/json", b'{"error":"not_found"}\n')
+                return
             ctype = "application/json"
             if self.path in ("/", "/index.html"):
                 body = DASHBOARD_HTML.encode("utf-8")
                 ctype = "text/html; charset=utf-8"
                 code = 200
             elif self.path == "/livez":
-                body = b'{"live":true,"worker":"ch1_ch2_readiness","publish_authorized":false}\n'
+                body = b'{"live":true,"worker":"ch1_ch2_readiness","schema_version":11,"publish_authorized":false}\n'
                 code = 200
             elif self.path == "/readyz":
                 with lock:
                     ready = bool(state_ref.get("ok"))
                 body = (
-                    b'{"ready":true,"publish_authorized":false}\n'
+                    b'{"ready":true,"schema_version":11,"publish_authorized":false}\n'
                     if ready
-                    else b'{"ready":false,"publish_authorized":false}\n'
+                    else b'{"ready":false,"schema_version":11,"publish_authorized":false}\n'
                 )
                 code = 200 if ready else 503
+            elif self.path == "/defense":
+                with lock:
+                    def_snap = {
+                        "schema_version": 11,
+                        "single_owner_loyalty": SINGLE_OWNER_LOYALTY_MODE,
+                        "live": True,
+                        "ok": bool(state_ref.get("ok")),
+                        "cycle": int(state_ref.get("cycle", 0)),
+                        "auto_cleaner_ok": bool(state_ref.get("auto_cleaner_ok", True)),
+                        "auto_cleaner_state": str(state_ref.get("auto_cleaner_state", "STARTING")),
+                        "swept_temp_files": int(state_ref.get("swept_temp_files", 0)),
+                        "ledger_rotated": bool(state_ref.get("ledger_rotated", False)),
+                        "permanent_delete_owner_data": False,
+                        "self_defense_ok": bool(state_ref.get("self_defense_ok", True)),
+                        "self_defense_state": str(state_ref.get("self_defense_state", "STARTING")),
+                        "code_integrity_verified": bool(state_ref.get("code_integrity_verified", True)),
+                        "ledger_chain_verified": bool(state_ref.get("ledger_chain_verified", True)),
+                        "http_read_only_hardened": True,
+                        "auto_heal_state": "AUTO_HEAL_WATCHDOG_ARMED",
+                        "auto_heal_recovered_errors": int(state_ref.get("auto_heal_recovered_errors", 0)),
+                        "auto_heal_http_restarts": int(state_ref.get("auto_heal_http_restarts", 0)),
+                        "owner_signature_bound": bool(state_ref.get("owner_signature_bound", False)),
+                        "sacred_exclusion_zones_count": len(BLIND_FORBIDDEN_ZONES),
+                        "publish_authorized": False,
+                        "delete_existing_videos": False,
+                        "wipe_authorized": False,
+                    }
+                body = (json.dumps(def_snap, sort_keys=True) + "\n").encode("utf-8")
+                code = 200 if def_snap["ok"] else 503
             elif self.path == "/inspector":
                 with lock:
                     snap = {
-                        "schema_version": 10,
+                        "schema_version": 11,
                         "kingdom_mode": "SOVEREIGN_OWNER_CENTERED_OUTER_SHIELD",
+                        "single_owner_loyalty": SINGLE_OWNER_LOYALTY_MODE,
                         "owner_friction_mode": "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER",
                         "live": True,
                         "ok": bool(state_ref.get("ok")),
@@ -1955,6 +2455,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "manifest_verified": bool(state_ref.get("manifest_verified", False)),
                         "perimeter_shield_state": str(state_ref.get("perimeter_shield_state", "STARTING")),
                         "legal_compliance_clean": bool(state_ref.get("legal_compliance_clean", False)),
+                        "auto_cleaner_ok": bool(state_ref.get("auto_cleaner_ok", True)),
+                        "auto_cleaner_state": str(state_ref.get("auto_cleaner_state", "AUTO_CLEANER_MONITOR_CLEAN")),
+                        "self_defense_ok": bool(state_ref.get("self_defense_ok", True)),
+                        "self_defense_state": str(state_ref.get("self_defense_state", "SELF_DEFENSE_ARMED_GREEN")),
+                        "auto_heal_recovered_errors": int(state_ref.get("auto_heal_recovered_errors", 0)),
+                        "auto_heal_http_restarts": int(state_ref.get("auto_heal_http_restarts", 0)),
                         "sacred_exclusion_zones_count": len(BLIND_FORBIDDEN_ZONES),
                         "delete_existing_videos": False,
                         "dead_man_advisory_window_hours": DEAD_MAN_ADVISORY_WINDOW_HOURS,
@@ -1971,14 +2477,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             else:
                 body = b'{"error":"not_found"}\n'
                 code = 404
-            self.send_response(code)
-            self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_hardened(code, ctype, body)
 
     server = HTTPServer((host, port), Handler)
-    Thread(target=server.serve_forever, daemon=True).start()
+    srv_thread = Thread(target=server.serve_forever, daemon=True)
+    srv_thread.start()
+    server._khattri_thread = srv_thread  # type: ignore[attr-defined]
     return server
 
 
@@ -2000,6 +2504,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--require-owner-signature", action="store_true", help="Fail closed unless valid Ed25519 owner signature is verified")
     parser.add_argument("--voice-qc-path", type=Path, default=None, help="Optional outside-repo CH2 strict voice anti-similarity & emotion direction JSON")
     parser.add_argument("--blind-manifest-path", type=Path, default=None, help="Optional outside-repo metadata-only blind laptop folder manifest JSON")
+    parser.add_argument("--clean-dir", type=Path, default=None, help="Optional outside-repo disposable runtime scratch dir for safe non-destructive temp/cache cleaning")
+    parser.add_argument("--clean-max-age-seconds", type=int, default=3600, help="Minimum file age in seconds before disposable scratch temp sweep (default 3600)")
+    parser.add_argument("--heartbeat-path", type=Path, default=None, help="Optional outside-repo atomic JSON heartbeat path for 24/7 external watchdogs")
     parser.add_argument("--open-browser", action="store_true", help="Open local loopback dashboard in default browser when health-host is 127.0.0.1")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
@@ -2029,6 +2536,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_cycles < 0:
         print("max-cycles must be >= 0.", file=sys.stderr)
         return 1
+    if args.clean_max_age_seconds < 0:
+        print("clean-max-age-seconds must be >= 0.", file=sys.stderr)
+        return 1
 
     root = args.root.resolve()
     ledger_path: Path | None = None
@@ -2037,6 +2547,22 @@ def main(argv: list[str] | None = None) -> int:
             ledger_path = _ensure_outside_repo(args.ledger_path, root)
         except ValueError as exc:
             print(f"Invalid --ledger-path: {exc}", file=sys.stderr)
+            return 1
+
+    clean_dir: Path | None = None
+    if args.clean_dir is not None:
+        try:
+            clean_dir = _validate_safe_clean_dir(args.clean_dir, root)
+        except ValueError as exc:
+            print(f"Invalid --clean-dir: {exc}", file=sys.stderr)
+            return 1
+
+    heartbeat_path: Path | None = None
+    if args.heartbeat_path is not None:
+        try:
+            heartbeat_path = _ensure_outside_repo(args.heartbeat_path, root)
+        except ValueError as exc:
+            print(f"Invalid --heartbeat-path: {exc}", file=sys.stderr)
             return 1
 
     stop_signal = {"requested": False}
@@ -2056,6 +2582,11 @@ def main(argv: list[str] | None = None) -> int:
             pass
 
     state_ref: dict[str, Any] = {"ok": False}
+    auto_heal_stats: dict[str, int] = {
+        "recovered_errors": 0,
+        "consecutive_errors": 0,
+        "http_restarts": 0,
+    }
     lock = Lock()
     server: HTTPServer | None = None
     if args.health_port > 0:
@@ -2079,20 +2610,62 @@ def main(argv: list[str] | None = None) -> int:
                         return 2
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                 return 2
+
+            # Auto-Heal HTTP Dashboard Watchdog
+            if server is not None:
+                srv_thread = getattr(server, "_khattri_thread", None)
+                if srv_thread is not None and not srv_thread.is_alive():
+                    try:
+                        server.server_close()
+                    except OSError:
+                        pass
+                    server = _start_health_server(args.health_host, args.health_port, state_ref, lock)
+                    auto_heal_stats["http_restarts"] += 1
+
             cycle += 1
-            report = evaluate_once(
-                root,
-                cycle=cycle,
-                vault_path=args.vault_path,
-                staging_dir=args.staging_dir,
-                owner_pubkey_path=args.owner_pubkey,
-                owner_attestation_path=args.owner_attestation,
-                owner_signature_path=args.owner_signature,
-                require_owner_signature=args.require_owner_signature,
-                voice_qc_path=args.voice_qc_path,
-                blind_manifest_path=args.blind_manifest_path,
-                ledger_path=ledger_path,
-            )
+            try:
+                report = evaluate_once(
+                    root,
+                    cycle=cycle,
+                    vault_path=args.vault_path,
+                    staging_dir=args.staging_dir,
+                    owner_pubkey_path=args.owner_pubkey,
+                    owner_attestation_path=args.owner_attestation,
+                    owner_signature_path=args.owner_signature,
+                    require_owner_signature=args.require_owner_signature,
+                    voice_qc_path=args.voice_qc_path,
+                    blind_manifest_path=args.blind_manifest_path,
+                    ledger_path=ledger_path,
+                    clean_dir=clean_dir,
+                    clean_max_age_seconds=args.clean_max_age_seconds,
+                    auto_heal_stats=auto_heal_stats,
+                )
+                auto_heal_stats["consecutive_errors"] = 0
+            except LedgerIntegrityError:
+                print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
+                return 2
+            except (OSError, RuntimeError, ValueError) as exc:
+                if args.once:
+                    print(f"CH1_CH2_WORKER_ERROR reason={type(exc).__name__}", file=sys.stderr)
+                    return 1
+                auto_heal_stats["recovered_errors"] += 1
+                auto_heal_stats["consecutive_errors"] += 1
+                if auto_heal_stats["consecutive_errors"] > MAX_CONSECUTIVE_HEAL_RETRIES:
+                    print("CH1_CH2_WORKER_STOPPED reason=auto_heal_retry_budget_exhausted", flush=True)
+                    return 1
+                backoff = min(30, 2 ** auto_heal_stats["consecutive_errors"])
+                print(
+                    f"CH1_CH2_WORKER_AUTO_HEAL cycle={cycle} recovered={auto_heal_stats['recovered_errors']} "
+                    f"backoff={backoff}s err={type(exc).__name__}",
+                    flush=True,
+                )
+                for _ in range(backoff):
+                    if kill_switch_active(root) or stop_signal["requested"]:
+                        print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
+                        return 2
+                    time.sleep(1)
+                continue
+
             if ledger_path is not None:
                 try:
                     posture = report["security_posture"]
@@ -2107,6 +2680,8 @@ def main(argv: list[str] | None = None) -> int:
                             "staging_state": posture["staging_assets"]["state"],
                             "owner_identity": posture["owner_identity"]["state"],
                             "agent_inspector": posture["agent_inspector"]["state"],
+                            "auto_cleaner": posture["auto_cleaner"]["state"],
+                            "self_defense": posture["self_defense"]["state"],
                             "khattri_gate": posture["khattri_vip_gate"]["state"],
                             "publish_authorized": False,
                         },
@@ -2115,13 +2690,17 @@ def main(argv: list[str] | None = None) -> int:
                 except LedgerIntegrityError:
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
+
+            posture = report["security_posture"]
+            insp = posture["agent_inspector"]
+            lap = posture["laptop_sovereign"]
+            blind = posture["kingdom_blind_inspector"]
+            shield = posture["perimeter_shield"]
+            oid = posture["owner_identity"]
+            cleaner = posture["auto_cleaner"]
+            defense = posture["self_defense"]
+
             with lock:
-                posture = report["security_posture"]
-                insp = posture["agent_inspector"]
-                lap = posture["laptop_sovereign"]
-                blind = posture["kingdom_blind_inspector"]
-                shield = posture["perimeter_shield"]
-                oid = posture["owner_identity"]
                 state_ref["ok"] = report["ok"]
                 state_ref["cycle"] = cycle
                 state_ref["inspector_state"] = insp["state"]
@@ -2140,7 +2719,41 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["manifest_verified"] = blind["manifest_verified"]
                 state_ref["perimeter_shield_state"] = shield["state"]
                 state_ref["legal_compliance_clean"] = shield["legal_compliance_clean"]
+                state_ref["auto_cleaner_ok"] = cleaner["ok"]
+                state_ref["auto_cleaner_state"] = cleaner["state"]
+                state_ref["swept_temp_files"] = cleaner["swept_temp_files"]
+                state_ref["ledger_rotated"] = cleaner["ledger_rotated"]
+                state_ref["self_defense_ok"] = defense["ok"]
+                state_ref["self_defense_state"] = defense["state"]
+                state_ref["code_integrity_verified"] = defense["code_integrity_verified"]
+                state_ref["ledger_chain_verified"] = defense["ledger_chain_verified"]
+                state_ref["auto_heal_recovered_errors"] = auto_heal_stats["recovered_errors"]
+                state_ref["auto_heal_http_restarts"] = auto_heal_stats["http_restarts"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
+
+            if heartbeat_path is not None:
+                try:
+                    write_atomic_heartbeat(
+                        heartbeat_path,
+                        {
+                            "schema_version": 11,
+                            "pid": os.getpid(),
+                            "cycle": cycle,
+                            "ok": report["ok"],
+                            "updated_at_utc": report["checked_at_utc"],
+                            "single_owner_loyalty": SINGLE_OWNER_LOYALTY_MODE,
+                            "khattri_gate": posture["khattri_vip_gate"]["state"],
+                            "auto_cleaner": cleaner["state"],
+                            "self_defense": defense["state"],
+                            "auto_heal_recovered_errors": auto_heal_stats["recovered_errors"],
+                            "owner_signature_bound": blind["owner_signature_bound"],
+                            "publish_authorized": False,
+                        },
+                        root=root,
+                    )
+                except (ValueError, OSError):
+                    pass
+
             if args.summary_only:
                 print(format_summary_line(report), flush=True)
             else:

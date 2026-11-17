@@ -873,14 +873,14 @@ class CH1CH2WorkerTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/", timeout=5) as dash_resp:
                 self.assertEqual(dash_resp.status, 200)
                 dash_html = dash_resp.read().decode("utf-8")
-            self.assertIn("KHATTRI SOVEREIGN CORE v10", dash_html)
+            self.assertIn("KHATTRI SOVEREIGN CORE v11", dash_html)
             self.assertIn("./inspector", dash_html)
             self.assertNotIn("127.0.0.1", dash_html)
 
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(payload["schema_version"], 10)
+            self.assertEqual(payload["schema_version"], 11)
             self.assertEqual(payload["kingdom_mode"], "SOVEREIGN_OWNER_CENTERED_OUTER_SHIELD")
             self.assertEqual(payload["owner_friction_mode"], "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER")
             self.assertTrue(payload["live"])
@@ -916,7 +916,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
 
         # 1) Default zero-arg run produces ZERO false blocks for Owner at center
         rep = worker.evaluate_once(ROOT)
-        self.assertEqual(rep["schema_version"], 10)
+        self.assertEqual(rep["schema_version"], 11)
         self.assertTrue(rep["ok"], rep)
         shield = rep["security_posture"]["perimeter_shield"]
         self.assertEqual(shield["state"], "OUTER_SHIELD_GREEN_OWNER_CENTERED")
@@ -1046,7 +1046,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
                 require_owner_signature=True,
                 blind_manifest_path=manifest_path,
             )
-            self.assertEqual(rep["schema_version"], 10)
+            self.assertEqual(rep["schema_version"], 11)
             self.assertTrue(rep["ok"], rep)
             blind = rep["security_posture"]["kingdom_blind_inspector"]
             self.assertEqual(blind["state"], "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED")
@@ -1198,6 +1198,224 @@ class CH1CH2WorkerTests(unittest.TestCase):
         found = worker._find_openssl_bin()
         self.assertIsNotNone(found)
         self.assertTrue(Path(str(found)).exists())
+
+    def test_v11_auto_cleaner_ledger_rotation_and_scoped_scratch_safety(self) -> None:
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            scratch = tdir / "runtime_scratch"
+            scratch.mkdir()
+
+            # Create disposable temp/cache files + protected owner files
+            old_tmp = scratch / "stale_render.tmp"
+            old_tmp.write_text("temp-junk", encoding="utf-8")
+            old_pyc_dir = scratch / "__pycache__"
+            old_pyc_dir.mkdir()
+            old_pyc = old_pyc_dir / "mod.pyc"
+            old_pyc.write_bytes(b"pyc-bytes")
+            keep_json = scratch / "important.json"
+            keep_json.write_text('{"keep":true}', encoding="utf-8")
+            keep_pem = scratch / "owner-pub.pem"
+            keep_pem.write_text("PUBLIC", encoding="utf-8")
+            keep_sacred = scratch / "khattri_note.tmp"
+            keep_sacred.write_text("sacred-name-never-touch", encoding="utf-8")
+
+            # Set old mtime so files qualify for safe sweep
+            old_ts = time.time() - 7200
+            os.utime(old_tmp, (old_ts, old_ts))
+            os.utime(old_pyc, (old_ts, old_ts))
+            os.utime(keep_sacred, (old_ts, old_ts))
+
+            # Build a valid hash-chained ledger and trigger archive-only auto-rotation via small max_bytes
+            ledger = tdir / "audit.jsonl"
+            for i in range(4):
+                worker.append_ledger_entry(ledger, {"kind": "test", "i": i}, root=ROOT)
+            self.assertTrue(worker.verify_ledger_chain(ledger)[0])
+
+            res = worker.run_safe_auto_cleaner(
+                ROOT,
+                clean_dir=scratch,
+                ledger_path=ledger,
+                max_age_seconds=60,
+                ledger_rotate_bytes=200,
+            )
+            self.assertTrue(res["ok"], res)
+            self.assertEqual(res["state"], "AUTO_CLEANER_ACTIVE_CLEAN")
+            self.assertIs(res["permanent_delete_owner_data"], False)
+            self.assertIs(res["sacred_zones_untouched"], True)
+            self.assertEqual(res["swept_temp_files"], 2)
+            self.assertEqual(res["swept_cache_dirs"], 1)
+            self.assertFalse(old_tmp.exists())
+            self.assertFalse(old_pyc.exists())
+            self.assertFalse(old_pyc_dir.exists())
+            # Protected & sacred-named files MUST remain intact
+            self.assertTrue(keep_json.exists())
+            self.assertTrue(keep_pem.exists())
+            self.assertTrue(keep_sacred.exists())
+            # Ledger rotated safely into sibling ledger_archive/ AND new ledger chain is valid
+            self.assertTrue(res["ledger_rotated"])
+            self.assertIsNotNone(res["archived_ledger_name"])
+            archived_file = ledger.parent / "ledger_archive" / str(res["archived_ledger_name"])
+            self.assertTrue(archived_file.is_file())
+            self.assertTrue(worker.verify_ledger_chain(archived_file)[0])
+            self.assertTrue(worker.verify_ledger_chain(ledger)[0])
+
+            # Tampered ledger MUST halt auto-cleaner (never overwrite tamper evidence)
+            ledger.write_text(ledger.read_text(encoding="utf-8") + '{"tampered":true}\n', encoding="utf-8")
+            bad_rot = worker.run_safe_auto_cleaner(ROOT, ledger_path=ledger, ledger_rotate_bytes=10)
+            self.assertFalse(bad_rot["ok"])
+            self.assertIn("auto_cleaner_halted_ledger_tamper", bad_rot["failures"])
+
+            # Sacred zone & inside-repo paths MUST be refused by _validate_safe_clean_dir
+            for bad_path in (
+                ROOT / "tmp_inside_repo",
+                tdir / "My-Vault-01",
+                tdir / "trading_data",
+                tdir / "personal_vault",
+                Path.home(),
+            ):
+                bad_res = worker.run_safe_auto_cleaner(ROOT, clean_dir=bad_path)
+                self.assertFalse(bad_res["ok"], f"Expected refusal for {bad_path}")
+                self.assertEqual(bad_res["state"], "AUTO_CLEANER_BLOCKED_UNSAFE_PATH")
+
+    def test_v11_auto_self_defense_code_tamper_http_hardening_and_owner_loyalty(self) -> None:
+        import socket
+        import urllib.error
+        import urllib.request
+
+        # 1) Normal evaluate_once passes self-defense & locks single-owner loyalty
+        rep = worker.evaluate_once(ROOT)
+        self.assertEqual(rep["schema_version"], 11)
+        self.assertEqual(rep["single_owner_loyalty"], worker.SINGLE_OWNER_LOYALTY_MODE)
+        sd = rep["security_posture"]["self_defense"]
+        self.assertTrue(sd["ok"], sd)
+        self.assertEqual(sd["state"], "SELF_DEFENSE_ARMED_GREEN")
+        self.assertTrue(sd["code_integrity_verified"])
+        self.assertTrue(sd["ledger_chain_verified"])
+        self.assertTrue(sd["http_read_only_hardened"])
+        self.assertIn("cleaner=clean", worker.format_summary_line(rep))
+        self.assertIn("defense=green", worker.format_summary_line(rep))
+
+        # 2) Worker code SHA-256 tamper MUST fail closed immediately
+        tampered_sd = worker.probe_self_defense_posture(ROOT, expected_worker_sha256="0" * 64)
+        self.assertFalse(tampered_sd["ok"])
+        self.assertEqual(tampered_sd["state"], "SELF_DEFENSE_TAMPER_HALTED")
+        self.assertIn("worker_code_tamper_detected", tampered_sd["failures"])
+
+        # 3) Unauthorized env override hook MUST fail closed
+        hijack_sd = worker.probe_self_defense_posture(ROOT, env={"AUTO_PUBLISH": "true"})
+        self.assertFalse(hijack_sd["ok"])
+        self.assertIn("self_defense_unauthorized_hook:AUTO_PUBLISH", hijack_sd["failures"])
+
+        # 4) HTTP server enforces security headers, read-only 405 on POST, path guard, and /defense
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            free_port = sock.getsockname()[1]
+        state_ref = {
+            "ok": True,
+            "cycle": 3,
+            "auto_cleaner_ok": True,
+            "auto_cleaner_state": "AUTO_CLEANER_ACTIVE_CLEAN",
+            "self_defense_ok": True,
+            "self_defense_state": "SELF_DEFENSE_ARMED_GREEN",
+            "code_integrity_verified": True,
+            "ledger_chain_verified": True,
+            "owner_signature_bound": True,
+            "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
+        }
+        server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
+        try:
+            self.assertTrue(getattr(server, "_khattri_thread").is_alive())
+            with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/defense", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+                self.assertEqual(resp.headers.get("Referrer-Policy"), "no-referrer")
+                self.assertEqual(resp.headers.get("Cache-Control"), "no-store")
+                self.assertIn("default-src 'self'", resp.headers.get("Content-Security-Policy", ""))
+                def_data = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(def_data["schema_version"], 11)
+            self.assertEqual(def_data["single_owner_loyalty"], worker.SINGLE_OWNER_LOYALTY_MODE)
+            self.assertTrue(def_data["self_defense_ok"])
+            self.assertTrue(def_data["http_read_only_hardened"])
+            self.assertIs(def_data["permanent_delete_owner_data"], False)
+            self.assertIs(def_data["publish_authorized"], False)
+
+            # POST must be rejected with 405 Method Not Allowed
+            req_post = urllib.request.Request(
+                f"http://127.0.0.1:{free_port}/inspector",
+                data=b"{}",
+                method="POST",
+            )
+            with self.assertRaises(urllib.error.HTTPError) as ctx_post:
+                urllib.request.urlopen(req_post, timeout=5)
+            self.assertEqual(ctx_post.exception.code, 405)
+
+            # Oversized or traversal path must return 404
+            with self.assertRaises(urllib.error.HTTPError) as ctx_trav:
+                urllib.request.urlopen(f"http://127.0.0.1:{free_port}/../secret", timeout=5)
+            self.assertEqual(ctx_trav.exception.code, 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_v11_auto_heal_transient_recovery_and_atomic_heartbeat(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            hb = tdir / "heartbeat.json"
+            scratch = tdir / "scratch"
+            scratch.mkdir()
+
+            # 1) Atomic heartbeat refuses inside-repo path
+            with self.assertRaises(ValueError):
+                worker.write_atomic_heartbeat(ROOT / "bad-heartbeat.json", {"ok": True}, root=ROOT)
+
+            # 2) Transient non-security OSError in continuous loop heals automatically on next cycle
+            real_eval = worker.evaluate_once
+            calls = {"n": 0}
+
+            def flaky_eval(*args, **kwargs):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise OSError("transient_io_hiccup")
+                return real_eval(*args, **kwargs)
+
+            with mock.patch.object(worker, "evaluate_once", side_effect=flaky_eval), mock.patch.object(
+                worker.time, "sleep", return_value=None
+            ):
+                rc = worker.main(
+                    [
+                        "--root",
+                        str(ROOT),
+                        "--interval",
+                        "60",
+                        "--max-cycles",
+                        "2",
+                        "--summary-only",
+                        "--clean-dir",
+                        str(scratch),
+                        "--heartbeat-path",
+                        str(hb),
+                    ]
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(calls["n"], 2)
+            self.assertTrue(hb.is_file())
+            hb_doc = json.loads(hb.read_text(encoding="utf-8"))
+            self.assertEqual(hb_doc["schema_version"], 11)
+            self.assertTrue(hb_doc["ok"])
+            self.assertEqual(hb_doc["auto_heal_recovered_errors"], 1)
+            self.assertEqual(hb_doc["single_owner_loyalty"], worker.SINGLE_OWNER_LOYALTY_MODE)
+            self.assertIs(hb_doc["publish_authorized"], False)
+
+            # 3) LedgerIntegrityError is NEVER bypassed by Auto-Heal (immediate exit code 2)
+            with mock.patch.object(
+                worker, "evaluate_once", side_effect=worker.LedgerIntegrityError("tamper")
+            ):
+                rc_tamper = worker.main(["--root", str(ROOT), "--interval", "60", "--max-cycles", "2"])
+            self.assertEqual(rc_tamper, 2)
 
 
 if __name__ == "__main__":

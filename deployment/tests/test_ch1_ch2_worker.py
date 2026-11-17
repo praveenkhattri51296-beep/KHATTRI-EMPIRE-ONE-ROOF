@@ -551,6 +551,104 @@ class CH1CH2WorkerTests(unittest.TestCase):
             lines = [ln for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
             self.assertEqual(len(lines), 24)
 
+    def test_loyal_22_agent_inspector_verifies_roster_and_blocks_beimaan_tampering(self):
+        import shutil
+
+        # 1) Live repo passes full 22-agent inspection cleanly (both full report & CLI)
+        insp = worker.probe_agent_inspector(ROOT)
+        self.assertTrue(insp["ok"], insp)
+        self.assertEqual(insp["state"], "ALL_22_AGENTS_LOYAL_VERIFIED")
+        self.assertEqual(insp["verified_agents"], 22)
+        self.assertIs(insp["self_approving_super_agent"], False)
+        self.assertIs(insp["publish_authorized"], False)
+
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", str(WORKER_SCRIPT), "--root", str(ROOT), "--once", "--summary-only", "--vip-escort"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("inspector=clean(22)", proc.stdout)
+        self.assertIn("khattri_gate=cleared", proc.stdout)
+
+        # Helper to clone minimal governance suite into a temp repo root
+        gov_files = (
+            "toonbaazi/production/receipt-contract.json",
+            "toonbaazi/creative-agents.json",
+            "config/agent-registry.json",
+            "toonbaazi/production/team-accountability-system.json",
+            "toonbaazi/production/reality-check-board.json",
+            "toonbaazi/production/reference-intake-ledger.json",
+            "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json",
+        )
+
+        def _stage_gov(tmp_root: Path) -> None:
+            for rel in gov_files:
+                dst = tmp_root / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, dst)
+
+        # 2) Forged execution score (100 without receipts) MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            acc = troot / "toonbaazi/production/team-accountability-system.json"
+            doc = json.loads(acc.read_text(encoding="utf-8"))
+            doc["current_execution_score"] = 100
+            acc.write_text(json.dumps(doc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["state"], "INSPECTOR_BREACH_DETECTED")
+            self.assertIn("forged_execution_score_without_receipts", res["failures"])
+
+        # 3) Silencing mandatory dissenter (removing red_team) MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            board = troot / "toonbaazi/production/reality-check-board.json"
+            bdoc = json.loads(board.read_text(encoding="utf-8"))
+            bdoc["independence"]["members"] = [m for m in bdoc["independence"]["members"] if m != "red_team"]
+            board.write_text(json.dumps(bdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("mandatory_dissenter_removed_from_board", res["failures"])
+
+        # 4) Self-approving release_ready=True MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            board = troot / "toonbaazi/production/reality-check-board.json"
+            bdoc = json.loads(board.read_text(encoding="utf-8"))
+            bdoc["release_ready"] = True
+            board.write_text(json.dumps(bdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("unauthorized_release_ready_claim", res["failures"])
+
+        # 5) Voice casting lock publish breach MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            vlock = troot / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
+            vdoc = json.loads(vlock.read_text(encoding="utf-8"))
+            vdoc["boundaries"]["authorizes_external_publish"] = True
+            vlock.write_text(json.dumps(vdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("voice_lock_publish_breach", res["failures"])
+
+        # 6) Sparse container mode (only scoped receipt-contract present) passes cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            dst = troot / "toonbaazi/production/receipt-contract.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "toonbaazi/production/receipt-contract.json", dst)
+            sparse = worker.probe_agent_inspector(troot)
+            self.assertTrue(sparse["ok"], sparse)
+            self.assertEqual(sparse["state"], "SCOPED_GOVERNANCE_VERIFIED")
+            self.assertIs(sparse["full_suite_checked"], False)
+
 
 if __name__ == "__main__":
     unittest.main()

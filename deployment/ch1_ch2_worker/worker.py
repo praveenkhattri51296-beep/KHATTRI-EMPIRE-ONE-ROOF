@@ -78,6 +78,9 @@ UNAUTHORIZED_ENV_HOOKS = (
     "ZERO_TOUCH_YOUTUBE_PUSH",
 )
 GENESIS_LEDGER_HASH = "0" * 64
+VIP_ESCORT_CALLOUT = (
+    "VIP VIP — Babu Ji Khattri Sahab ka VIP maal nikal raha hai, rasta do aur salute maaro!"
+)
 
 
 class LedgerIntegrityError(RuntimeError):
@@ -408,6 +411,67 @@ def probe_ch2(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
+def evaluate_khattri_vip_gate(
+    root: Path,
+    ch1: dict[str, Any],
+    ch2: dict[str, Any],
+    enclave: dict[str, Any],
+    vault: dict[str, Any],
+    dead_man: dict[str, Any],
+) -> dict[str, Any]:
+    """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
+
+    Tracks staged/ready production packs (e.g., CH1 S01-S05/L01, CH2 tb-s01e01) and
+    clears the escort baton ONLY when every read-only security guard is green and
+    publish_authorized remains strictly False.
+    """
+    ch1_ready_slots: list[str] = []
+    ch1_pending_slots: list[str] = []
+    schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    if schedule_path.is_file() and not schedule_path.is_symlink():
+        try:
+            sched = _load_json(schedule_path)
+            for slot in sched.get("slots", []):
+                if not isinstance(slot, dict):
+                    continue
+                sid = str(slot.get("slot_id", "unknown"))
+                status = str(slot.get("asset_status", ""))
+                if status.startswith("LOCKED_"):
+                    ch1_ready_slots.append(sid)
+                else:
+                    ch1_pending_slots.append(sid)
+        except (OSError, ValueError, json.JSONDecodeError):
+            pass
+
+    all_guards_clear = bool(
+        ch1.get("ok")
+        and ch2.get("ok")
+        and enclave.get("ok")
+        and vault.get("ok")
+        and not dead_man.get("triggered")
+    )
+    return {
+        "gate_name": "KHATTRI-GATE",
+        "cleared": all_guards_clear,
+        "state": "KHATTRI_GATE_ESCORT_CLEARED" if all_guards_clear else "KHATTRI_GATE_HALTED",
+        "baton_alert": VIP_ESCORT_CALLOUT if all_guards_clear else "KHATTRI-GATE STOPPER ENGAGED — Consignment held at checkpost.",
+        "checkposts": {
+            "ch1_pillar_ok": bool(ch1.get("ok")),
+            "ch2_pillar_ok": bool(ch2.get("ok")),
+            "enclave_leak_guard_ok": bool(enclave.get("ok")),
+            "openssl_vault_ok": bool(vault.get("ok")),
+            "dead_man_clear": not bool(dead_man.get("triggered")),
+        },
+        "consignments": {
+            "ch1_ready_slots": ch1_ready_slots,
+            "ch1_pending_slots": ch1_pending_slots,
+            "ch2_active_episode": ch2.get("episode"),
+        },
+        "publish_authorized": False,
+        "bypass_safety_locks": False,
+    }
+
+
 def evaluate_once(
     root: Path = ROOT,
     cycle: int = 1,
@@ -419,9 +483,10 @@ def evaluate_once(
     enclave = probe_hardware_enclave(root)
     vault = probe_secret_vault(vault_path, root)
     dead_man = evaluate_dead_man_switch(root)
-    ok = bool(ch1["ok"] and ch2["ok"] and enclave["ok"] and vault["ok"] and not dead_man["triggered"])
+    khattri_gate = evaluate_khattri_vip_gate(root, ch1, ch2, enclave, vault, dead_man)
+    ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -437,13 +502,14 @@ def evaluate_once(
             "hardware_enclave": enclave,
             "secret_vault": vault,
             "dead_man_switch": dead_man,
+            "khattri_vip_gate": khattri_gate,
         },
         "ch1": ch1,
         "ch2": ch2,
         "truth": (
-            "Read-only CH1 and CH2 pipeline readiness monitor and native vault lock probe only. "
-            "Does not decrypt secrets, render live uploads, mutate Drive/Dropbox, claim hardware TPM "
-            "binding when absent, bypass owner green-signal locks, or publish to YouTube."
+            "Read-only CH1 and CH2 pipeline readiness monitor, native vault lock probe, and "
+            "Khattri-Gate VIP escort checkpoint only. Does not decrypt secrets, render live "
+            "uploads, mutate Drive/Dropbox, bypass owner green-signal locks, or publish to YouTube."
         ),
     }
 
@@ -457,16 +523,32 @@ def format_summary_line(report: dict[str, Any]) -> str:
         vault_tag = "verified"
     else:
         vault_tag = "failed"
+    vip_cleared = bool(report.get("security_posture", {}).get("khattri_vip_gate", {}).get("cleared"))
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
         f"cycle={report.get('cycle')} "
         f"ch1_assets={report['ch1']['pinned_assets']} "
         f"ch2_rights={report['ch2']['rights_categories']} "
         f"vault={vault_tag} "
+        f"khattri_gate={'cleared' if vip_cleared else 'halted'} "
         f"air_gapped=true "
         f"publish_authorized=false "
         f"auto_upload=false"
     )
+
+
+def format_vip_escort_line(report: dict[str, Any]) -> str:
+    """Emit the owner-approved Khattri-Gate baton-passing escort alert line."""
+    gate = report.get("security_posture", {}).get("khattri_vip_gate", {})
+    consign = gate.get("consignments", {})
+    ready_n = len(consign.get("ch1_ready_slots", []))
+    pending_n = len(consign.get("ch1_pending_slots", []))
+    if gate.get("cleared"):
+        return (
+            f"[KHATTRI-GATE CLEARED] {VIP_ESCORT_CALLOUT} "
+            f"(ch1_ready={ready_n} ch1_pending={pending_n} ch2={consign.get('ch2_active_episode')} publish_authorized=false)"
+        )
+    return "[KHATTRI-GATE HALTED] STOPPER ENGAGED — Consignment held at checkpost (publish_authorized=false)"
 
 
 def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock) -> HTTPServer:
@@ -517,6 +599,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--health-port", type=int, default=0, help="Optional loopback health server port")
     parser.add_argument("--vault-path", type=Path, default=None, help="Optional outside-repo autopilot.secret_vault file to monitor read-only")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Optional outside-repo hash-chained JSONL audit ledger path")
+    parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
 
 
@@ -580,6 +663,7 @@ def main(argv: list[str] | None = None) -> int:
                             "cycle": cycle,
                             "ok": report["ok"],
                             "vault_state": report["security_posture"]["secret_vault"]["state"],
+                            "khattri_gate": report["security_posture"]["khattri_vip_gate"]["state"],
                             "publish_authorized": False,
                         },
                         root=root,
@@ -593,6 +677,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(format_summary_line(report), flush=True)
             else:
                 print(json.dumps(report, indent=2, ensure_ascii=False), flush=True)
+            if args.vip_escort:
+                print(format_vip_escort_line(report), flush=True)
             if args.once:
                 return 0 if report["ok"] else 1
             if args.max_cycles > 0 and cycle >= args.max_cycles:

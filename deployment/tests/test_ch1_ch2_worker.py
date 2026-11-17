@@ -271,6 +271,57 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(bad["ok"])
             self.assertEqual(bad["plaintext_oauth_files_detected"], 1)
 
+    def test_khattri_vip_escort_gate_clears_when_all_guards_pass_and_halts_on_breach(self):
+        # Clean run with --vip-escort clears Khattri-Gate and emits VIP baton callout
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                str(WORKER_SCRIPT),
+                "--root",
+                str(ROOT),
+                "--once",
+                "--summary-only",
+                "--vip-escort",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("khattri_gate=cleared", proc.stdout)
+        self.assertIn("[KHATTRI-GATE CLEARED]", proc.stdout)
+        self.assertIn("VIP VIP — Babu Ji Khattri Sahab ka VIP maal nikal raha hai, rasta do aur salute maaro!", proc.stdout)
+        self.assertIn("publish_authorized=false", proc.stdout)
+        self.assertNotRegex(proc.stdout, r"[0-9a-fA-F]{16,}")
+
+        # Any guard breach (e.g. missing/invalid vault path) MUST engage Khattri-Gate stopper
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_vault = Path(tmp) / "missing.vault.enc"
+            halted = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(WORKER_SCRIPT),
+                    "--root",
+                    str(ROOT),
+                    "--once",
+                    "--summary-only",
+                    "--vip-escort",
+                    "--vault-path",
+                    str(missing_vault),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(halted.returncode, 1)
+            self.assertIn("khattri_gate=halted", halted.stdout)
+            self.assertIn("[KHATTRI-GATE HALTED] STOPPER ENGAGED", halted.stdout)
+            self.assertNotIn("rasta do aur salute maaro", halted.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

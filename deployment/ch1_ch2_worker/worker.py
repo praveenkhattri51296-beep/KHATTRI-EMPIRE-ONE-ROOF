@@ -49,6 +49,7 @@ CH2_TEAM_ACCOUNTABILITY_REL = Path("toonbaazi/production/team-accountability-sys
 CH2_REALITY_BOARD_REL = Path("toonbaazi/production/reality-check-board.json")
 CH2_REF_LEDGER_REL = Path("toonbaazi/production/reference-intake-ledger.json")
 CH2_VOICE_LOCK_REL = Path("toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json")
+CH2_VOICE_EMOTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/voice-emotion-direction.json")
 RUNTIME_AGENTS_MODULE_REL = Path("autopilot/agents.py")
 REQUIRED_DISSENTERS = frozenset({
     "red_team",
@@ -57,11 +58,24 @@ REQUIRED_DISSENTERS = frozenset({
     "character_director",
     "final_editor",
 })
+REQUIRED_CHIEF_DIRECTOR_TRIAD = frozenset({
+    "showrunner",
+    "cinematic_director",
+    "animation_director",
+})
+REQUIRED_VOICE_QC_SQUAD = frozenset({
+    "voice_performance",
+    "indian_authenticity_editor",
+    "sound_director",
+    "continuity_editor",
+    "red_team",
+})
 REQUIRED_RUNTIME_GUARDIANS = frozenset({
     "integrity_agent",
     "rights_agent",
     "policy_agent",
 })
+ACTIVE_PILLARS = ("youtube_ch1", "youtube_ch2")
 
 MIN_INTERVAL_SECONDS = 60
 MAX_INTERVAL_SECONDS = 3600
@@ -853,21 +867,28 @@ def probe_ch2(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
-def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
+def probe_agent_inspector(root: Path = ROOT, voice_qc_path: Path | None = None) -> dict[str, Any]:
     """24/7 read-only fail-closed anti-tamper & anti-cheating inspector for all 34 agents.
 
     Audits 22 creative agents + 12 runtime agents without creating any self-approving
     super-agent:
       - Always checks scoped receipt contract integrity when present.
       - Whenever any full-repo governance file is present, requires all five governance
-        files to exist and pass: exact 22 creative + 12 runtime roster match, mandatory
-        independent dissenters & runtime guardians intact, zero retired-family ghosts,
-        zero fake execution/reference scores, release_ready=False, and voice lock intact.
+        files to exist and pass: exact 22 creative + 12 runtime roster match, Chief
+        Film/Animation Director Triad (showrunner, cinematic_director, animation_director),
+        5-Agent Voice QC Squad, mandatory independent dissenters & runtime guardians
+        intact, zero retired-family ghosts, zero fake execution/reference scores,
+        release_ready=False, and voice lock intact.
+      - Audits strict CH2 voice anti-similarity, studio polish, and multi-emotion
+        direction contract when configured via outside-repo --voice-qc-path or
+        repo-local voice-emotion-direction.json.
     """
     failures: list[str] = []
     verified_creative = 0
     verified_runtime = 0
     full_suite_checked = False
+    director_triad_intact = False
+    voice_qc_squad_intact = False
 
     receipt_path = root / CH2_RECEIPT_CONTRACT_REL
     if receipt_path.exists() or receipt_path.is_symlink():
@@ -930,6 +951,14 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
                 actual_set = set(actual_ids)
                 if not REQUIRED_DISSENTERS.issubset(actual_set):
                     failures.append("mandatory_dissenter_removed_from_agents")
+                if not REQUIRED_CHIEF_DIRECTOR_TRIAD.issubset(actual_set):
+                    failures.append("chief_director_triad_removed_from_agents")
+                else:
+                    director_triad_intact = True
+                if not REQUIRED_VOICE_QC_SQUAD.issubset(actual_set):
+                    failures.append("voice_qc_squad_removed_from_agents")
+                else:
+                    voice_qc_squad_intact = True
                 if any(aid.lower() in retired_families for aid in actual_ids):
                     failures.append("retired_family_smuggled_into_creative_agents")
 
@@ -1002,6 +1031,64 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             failures.append(f"voice_lock_error:{type(exc).__name__}")
 
+    voice_emotion_target: Path | None = None
+    if voice_qc_path is not None:
+        try:
+            voice_emotion_target = _ensure_outside_repo(voice_qc_path, root)
+        except ValueError as exc:
+            failures.append(f"voice_qc_path_invalid:{exc}")
+    else:
+        repo_ve = root / CH2_VOICE_EMOTION_REL
+        if repo_ve.exists() or repo_ve.is_symlink():
+            voice_emotion_target = repo_ve
+
+    strict_voice_qc_verified = False
+    if voice_emotion_target is not None:
+        try:
+            if voice_emotion_target.is_symlink() or not voice_emotion_target.is_file():
+                failures.append("voice_emotion_contract_missing_or_symlink")
+            else:
+                ved = _load_json(voice_emotion_target)
+                th = ved.get("strict_thresholds")
+                profs = ved.get("character_profiles")
+                ebounds = ved.get("boundaries")
+                if not isinstance(th, dict) or not isinstance(profs, dict) or not isinstance(ebounds, dict):
+                    failures.append("voice_emotion_contract_malformed")
+                else:
+                    if float(th.get("min_pairwise_f0_gap_hz", 0)) < 20.0:
+                        failures.append("voice_anti_similarity_f0_weakened")
+                    if float(th.get("min_pairwise_formant_distance", 0)) < 0.22:
+                        failures.append("voice_anti_similarity_formant_weakened")
+                    if float(th.get("min_emotion_f0_iqr_hz", 22.0)) < 22.0:
+                        failures.append("voice_emotion_iqr_weakened")
+                    if int(th.get("min_emotion_modes_per_lead", 0)) < 4:
+                        failures.append("voice_emotion_diversity_weakened")
+                    if int(th.get("min_sample_rate_hz", 44100)) < 44100:
+                        failures.append("voice_sample_rate_weakened")
+                    if float(th.get("max_true_peak_dbtp", -0.9)) > -0.9:
+                        failures.append("voice_true_peak_weakened")
+                    if float(th.get("max_noise_floor_db", -48.0)) > -48.0:
+                        failures.append("voice_noise_floor_weakened")
+                    if th.get("zero_voice_id_overlap") is not True:
+                        failures.append("voice_zero_overlap_disabled")
+                    forbidden_v = set(th.get("forbidden_cross_pillar_voices", []))
+                    if "voice-02" not in forbidden_v:
+                        failures.append("voice_ch1_isolation_missing")
+                    seen_v: set[str] = set()
+                    for cname, cprof in profs.items():
+                        for vid in cprof.get("shortlisted_voice_ids", []):
+                            if vid in forbidden_v:
+                                failures.append(f"voice_cross_pillar_breach:{cname}:{vid}")
+                            if vid in seen_v:
+                                failures.append(f"voice_overlap_breach:{cname}:{vid}")
+                            seen_v.add(vid)
+                    if any(v is not False for v in ebounds.values()):
+                        failures.append("voice_emotion_boundary_breach")
+                    if not any(f.startswith("voice_") for f in failures):
+                        strict_voice_qc_verified = True
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"voice_emotion_error:{type(exc).__name__}")
+
     ok = not failures
     total_verified = verified_creative + verified_runtime
     if not ok:
@@ -1019,8 +1106,13 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
         "verified_creative_agents": verified_creative,
         "verified_runtime_agents": verified_runtime,
         "verified_agents": total_verified,
+        "chief_director_triad": sorted(REQUIRED_CHIEF_DIRECTOR_TRIAD),
+        "director_triad_intact": ok and (full_suite_checked is False or director_triad_intact),
+        "voice_qc_squad_intact": ok and (full_suite_checked is False or voice_qc_squad_intact),
         "required_dissenters_intact": ok and (full_suite_checked is False or verified_creative == 22),
         "required_runtime_guardians_intact": ok and (full_suite_checked is False or verified_runtime == 12),
+        "strict_voice_qc_verified": strict_voice_qc_verified,
+        "owner_final_clip_gate": True,
         "self_approving_super_agent": False,
         "publish_authorized": False,
         "failures": failures,
@@ -1115,6 +1207,7 @@ def evaluate_once(
     owner_attestation_path: Path | None = None,
     owner_signature_path: Path | None = None,
     require_owner_signature: bool = False,
+    voice_qc_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
     ch1 = probe_ch1(root)
@@ -1130,7 +1223,7 @@ def evaluate_once(
         root,
         require=require_owner_signature,
     )
-    agent_inspector = probe_agent_inspector(root)
+    agent_inspector = probe_agent_inspector(root, voice_qc_path=voice_qc_path)
     dead_man = evaluate_dead_man_switch(root)
     khattri_gate = evaluate_khattri_vip_gate(
         root,
@@ -1146,12 +1239,14 @@ def evaluate_once(
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 6,
+        "schema_version": 7,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
         "state": "READY_MONITORING_PUBLISH_LOCKED" if ok else "ATTENTION_REQUIRED",
         "air_gapped_ch1_ch2": True,
+        "active_pillars": list(ACTIVE_PILLARS),
+        "owner_final_clip_gate": True,
         "publish_authorized": False,
         "auto_upload_enabled": False,
         "zero_touch_youtube_push_enabled": False,
@@ -1274,6 +1369,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             elif self.path == "/inspector":
                 with lock:
                     snap = {
+                        "schema_version": 7,
                         "live": True,
                         "ok": bool(state_ref.get("ok")),
                         "cycle": int(state_ref.get("cycle", 0)),
@@ -1281,6 +1377,13 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "verified_agents": int(state_ref.get("verified_agents", 0)),
                         "verified_creative_agents": int(state_ref.get("verified_creative_agents", 0)),
                         "verified_runtime_agents": int(state_ref.get("verified_runtime_agents", 0)),
+                        "chief_director_triad": sorted(REQUIRED_CHIEF_DIRECTOR_TRIAD),
+                        "director_triad_intact": bool(state_ref.get("director_triad_intact", False)),
+                        "voice_qc_squad_intact": bool(state_ref.get("voice_qc_squad_intact", False)),
+                        "strict_voice_qc_verified": bool(state_ref.get("strict_voice_qc_verified", False)),
+                        "active_pillars": list(ACTIVE_PILLARS),
+                        "deferred_pillars_blocked": list(EXCLUDED_PILLARS),
+                        "owner_final_clip_gate": True,
                         "khattri_gate": str(state_ref.get("khattri_gate", "HALTED")),
                         "publish_authorized": False,
                         "auto_upload_enabled": False,
@@ -1317,6 +1420,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--owner-attestation", type=Path, default=None, help="Optional outside-repo signed owner attestation JSON")
     parser.add_argument("--owner-signature", type=Path, default=None, help="Optional outside-repo Ed25519 detached signature file")
     parser.add_argument("--require-owner-signature", action="store_true", help="Fail closed unless valid Ed25519 owner signature is verified")
+    parser.add_argument("--voice-qc-path", type=Path, default=None, help="Optional outside-repo CH2 strict voice anti-similarity & emotion direction JSON")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
 
@@ -1380,6 +1484,7 @@ def main(argv: list[str] | None = None) -> int:
                 owner_attestation_path=args.owner_attestation,
                 owner_signature_path=args.owner_signature,
                 require_owner_signature=args.require_owner_signature,
+                voice_qc_path=args.voice_qc_path,
             )
             if ledger_path is not None:
                 try:
@@ -1412,6 +1517,9 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["verified_agents"] = insp["verified_agents"]
                 state_ref["verified_creative_agents"] = insp["verified_creative_agents"]
                 state_ref["verified_runtime_agents"] = insp["verified_runtime_agents"]
+                state_ref["director_triad_intact"] = insp["director_triad_intact"]
+                state_ref["voice_qc_squad_intact"] = insp["voice_qc_squad_intact"]
+                state_ref["strict_voice_qc_verified"] = insp["strict_voice_qc_verified"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

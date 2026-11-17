@@ -213,29 +213,46 @@ def probe_contract_isolation(
     root: Path = ROOT,
     env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Fail-closed enforcement of YouTube-only modular isolation (zero trading/Meta/publish)."""
+    """Fail-closed enforcement of YouTube-only modular isolation (zero trading/Meta/publish).
+
+    Always validates the core CH1 control contract (present in sparse CI & container builds)
+    and rejects forbidden trading/Meta/direct-publish environment hooks. When the optional
+    Trinetra mesh contract is present on disk, also enforces every boundary fail-closed.
+    """
     failures: list[str] = []
     source_env = os.environ if env is None else env
+    trinetra_checked = False
+
     try:
-        contract = _load_json(root / TRINETRA_CONTRACT_REL)
-        forbidden = contract.get("forbidden")
-        boundaries = contract.get("boundaries")
-        if not isinstance(forbidden, list) or "trading or finance access" not in forbidden:
-            failures.append("contract_missing_trading_prohibition")
-        if not isinstance(boundaries, dict):
-            failures.append("contract_boundaries_invalid")
-        else:
-            for key in (
-                "publish_capability",
-                "trading_finance_access",
-                "drive_command_channel",
-                "password_collection",
-                "wipe_capability",
-            ):
-                if boundaries.get(key) is not False:
-                    failures.append(f"contract_boundary_breach:{key}")
+        ch1_ctrl = _load_json(root / CH1_CONTROL_REL)
+        if ch1_ctrl.get("allow_publish") is True or ch1_ctrl.get("publish_authorized") is True:
+            failures.append("ch1_control_publish_boundary_breach")
     except (OSError, ValueError, json.JSONDecodeError) as exc:
-        failures.append(f"trinetra_contract_error:{type(exc).__name__}")
+        failures.append(f"ch1_control_contract_error:{type(exc).__name__}")
+
+    contract_path = root / TRINETRA_CONTRACT_REL
+    if contract_path.exists() or contract_path.is_symlink():
+        trinetra_checked = True
+        try:
+            contract = _load_json(contract_path)
+            forbidden = contract.get("forbidden")
+            boundaries = contract.get("boundaries")
+            if not isinstance(forbidden, list) or "trading or finance access" not in forbidden:
+                failures.append("contract_missing_trading_prohibition")
+            if not isinstance(boundaries, dict):
+                failures.append("contract_boundaries_invalid")
+            else:
+                for key in (
+                    "publish_capability",
+                    "trading_finance_access",
+                    "drive_command_channel",
+                    "password_collection",
+                    "wipe_capability",
+                ):
+                    if boundaries.get(key) is not False:
+                        failures.append(f"contract_boundary_breach:{key}")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"trinetra_contract_error:{type(exc).__name__}")
 
     for var in UNAUTHORIZED_ENV_HOOKS:
         val = source_env.get(var, "").strip().lower()
@@ -245,6 +262,7 @@ def probe_contract_isolation(
     return {
         "ok": not failures,
         "state": "ISOLATED_YOUTUBE_ONLY" if not failures else "CONTRACT_BREACH",
+        "trinetra_contract_checked": trinetra_checked,
         "allowed_channels": ["CH1", "CH2"],
         "excluded_pillars": list(EXCLUDED_PILLARS),
         "publish_capability": False,

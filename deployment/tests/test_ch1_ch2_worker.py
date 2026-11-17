@@ -329,13 +329,28 @@ class CH1CH2WorkerTests(unittest.TestCase):
         self.assertIs(iso["trading_finance_access"], False)
         self.assertIs(iso["publish_capability"], False)
 
-        # Tampered contract claiming trading_finance_access=True MUST fail closed
+        # Tampered Trinetra contract claiming trading_finance_access=True MUST fail closed
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "config"
             cfg.mkdir(parents=True, exist_ok=True)
-            contract = json.loads((ROOT / worker.TRINETRA_CONTRACT_REL).read_text(encoding="utf-8"))
-            contract["boundaries"]["trading_finance_access"] = True
-            (cfg / "trinetra-sovereign-mesh-contract.json").write_text(json.dumps(contract), encoding="utf-8")
+            (cfg / "ch1-control-contract.json").write_text(
+                json.dumps({"allow_publish": False, "publish_authorized": False}),
+                encoding="utf-8",
+            )
+            tampered_contract = {
+                "forbidden": ["trading or finance access"],
+                "boundaries": {
+                    "publish_capability": False,
+                    "trading_finance_access": True,
+                    "drive_command_channel": False,
+                    "password_collection": False,
+                    "wipe_capability": False,
+                },
+            }
+            (cfg / "trinetra-sovereign-mesh-contract.json").write_text(
+                json.dumps(tampered_contract),
+                encoding="utf-8",
+            )
             bad_iso = worker.probe_contract_isolation(Path(tmp))
             self.assertFalse(bad_iso["ok"])
             self.assertEqual(bad_iso["state"], "CONTRACT_BREACH")

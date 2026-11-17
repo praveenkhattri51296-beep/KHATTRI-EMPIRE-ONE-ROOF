@@ -23,6 +23,7 @@ import signal
 import subprocess
 import sys
 import time
+import webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -474,6 +475,21 @@ def audit_staging_assets(
     }
 
 
+def _find_openssl_bin() -> str | None:
+    direct = shutil.which("openssl")
+    if direct:
+        return direct
+    if os.name == "nt":
+        for cand in (
+            r"C:\Program Files\Git\usr\bin\openssl.exe",
+            r"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
+            r"C:\Program Files (x86)\Git\usr\bin\openssl.exe",
+        ):
+            if Path(cand).is_file():
+                return cand
+    return None
+
+
 def verify_owner_signature_gate(
     owner_pubkey_path: Path | None,
     attestation_path: Path | None,
@@ -543,7 +559,7 @@ def verify_owner_signature_gate(
             "failures": [str(exc)],
         }
 
-    openssl_bin = shutil.which("openssl")
+    openssl_bin = _find_openssl_bin()
     if not openssl_bin:
         return {
             "configured": True,
@@ -1984,11 +2000,28 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--require-owner-signature", action="store_true", help="Fail closed unless valid Ed25519 owner signature is verified")
     parser.add_argument("--voice-qc-path", type=Path, default=None, help="Optional outside-repo CH2 strict voice anti-similarity & emotion direction JSON")
     parser.add_argument("--blind-manifest-path", type=Path, default=None, help="Optional outside-repo metadata-only blind laptop folder manifest JSON")
+    parser.add_argument("--open-browser", action="store_true", help="Open local loopback dashboard in default browser when health-host is 127.0.0.1")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
 
 
+def _open_local_dashboard_if_safe(host: str, port: int, open_browser: bool) -> bool:
+    """Open strictly loopback http://127.0.0.1:<port>/ only when explicitly requested."""
+    if not open_browser or host != "127.0.0.1" or not (1 <= port <= 65535):
+        return False
+    try:
+        return bool(webbrowser.open(f"http://127.0.0.1:{port}/"))
+    except OSError:
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
     args = parse_args(argv)
     if not (MIN_INTERVAL_SECONDS <= args.interval <= MAX_INTERVAL_SECONDS):
         print(f"Interval must be between {MIN_INTERVAL_SECONDS} and {MAX_INTERVAL_SECONDS} seconds.", file=sys.stderr)
@@ -2011,14 +2044,23 @@ def main(argv: list[str] | None = None) -> int:
     def _on_signal(signum: int, frame: Any) -> None:
         stop_signal["requested"] = True
 
-    signal.signal(signal.SIGTERM, _on_signal)
-    signal.signal(signal.SIGINT, _on_signal)
+    if hasattr(signal, "SIGTERM"):
+        try:
+            signal.signal(signal.SIGTERM, _on_signal)
+        except (OSError, ValueError):
+            pass
+    if hasattr(signal, "SIGINT"):
+        try:
+            signal.signal(signal.SIGINT, _on_signal)
+        except (OSError, ValueError):
+            pass
 
     state_ref: dict[str, Any] = {"ok": False}
     lock = Lock()
     server: HTTPServer | None = None
     if args.health_port > 0:
         server = _start_health_server(args.health_host, args.health_port, state_ref, lock)
+        _open_local_dashboard_if_safe(args.health_host, args.health_port, args.open_browser)
 
     try:
         cycle = 0

@@ -1180,6 +1180,25 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(res_wp["ok"])
             self.assertIn("laptop_wipe_lock_breached", res_wp["failures"])
 
+    def test_windows_laptop_local_safety_helpers(self) -> None:
+        # 1) _open_local_dashboard_if_safe strictly blocks non-loopback hosts and invalid ports
+        self.assertFalse(worker._open_local_dashboard_if_safe("127.0.0.1", 8090, False))
+        self.assertFalse(worker._open_local_dashboard_if_safe("0.0.0.0", 8090, True))
+        self.assertFalse(worker._open_local_dashboard_if_safe("example.com", 8090, True))
+        self.assertFalse(worker._open_local_dashboard_if_safe("127.0.0.1", 0, True))
+        self.assertFalse(worker._open_local_dashboard_if_safe("127.0.0.1", 70000, True))
+
+        # 2) --open-browser CLI flag parses cleanly and defaults to False
+        parsed_default = worker.parse_args(["--once"])
+        self.assertFalse(parsed_default.open_browser)
+        parsed_enabled = worker.parse_args(["--once", "--open-browser"])
+        self.assertTrue(parsed_enabled.open_browser)
+
+        # 3) _find_openssl_bin returns a valid executable path when openssl is installed
+        found = worker._find_openssl_bin()
+        self.assertIsNotNone(found)
+        self.assertTrue(Path(str(found)).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,8 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         self.assertEqual(report["state"], "LAUNCH_KIT_VERIFIED_OWNER_APPLY_PENDING")
         self.assertEqual(report["slots_validated"], 6)
-        self.assertEqual(report["v3_thumbnails_verified"], 3)
+        self.assertEqual(report["v4_masters_verified"], 3)
+        self.assertEqual(report["v3_thumbnails_verified"], 6)
         self.assertIs(report["delete_existing_videos"], False)
         self.assertIs(report["publish_authorized"], False)
         self.assertIs(report["automated_direct_youtube_push_allowed"], False)
@@ -90,18 +91,28 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         bad_thumb["slots"][1]["v3_thumbnail"]["bytes"] = 2_500_000
         self.assertTrue(any("v3 thumbnail specification invalid" in f for f in gate.validate_schedule(bad_thumb, assets)))
 
+        # Locked V4 Long L01 master hash tamper blocked
+        bad_l01 = copy.deepcopy(schedule)
+        bad_l01["slots"][5]["sha256"] = "not-a-valid-sha256"
+        self.assertTrue(any("v4 master asset hash/size invalid" in f for f in gate.validate_schedule(bad_l01, assets)))
+
+        # Locked V4 Long L01 below 8-minute mid-roll threshold blocked
+        short_l01 = copy.deepcopy(schedule)
+        short_l01["slots"][5]["duration_seconds"] = 240
+        self.assertTrue(any("v4 long essay duration below 8m" in f for f in gate.validate_schedule(short_l01, assets)))
+
     def test_offline_3tier_adversarial_swarm_blocks_all_10_attacks_without_auto_patching(self):
         adv = gate.run_adversarial_swarm_audit(ROOT)
         self.assertTrue(adv["ok"], adv)
         self.assertIs(adv["tier1_generator_passed_compliance"], True)
-        self.assertEqual(adv["red_team_attacks_run"], 10)
-        self.assertEqual(adv["red_team_attacks_blocked"], 10)
+        self.assertEqual(adv["red_team_attacks_run"], 12)
+        self.assertEqual(adv["red_team_attacks_blocked"], 12)
         self.assertEqual(adv["red_team_bypasses"], [])
         self.assertIs(adv["auto_self_modify_repo"], False)
         self.assertIs(adv["publish_authorized"], False)
         summary = gate.format_adversarial_summary(adv)
         self.assertIn("CH1_ADVERSARIAL_SWARM_OK", summary)
-        self.assertIn("blocked=10", summary)
+        self.assertIn("blocked=12", summary)
         self.assertIn("bypassed=0", summary)
         self.assertIn("auto_patch=false", summary)
         self.assertNotRegex(summary, r"[0-9a-fA-F]{16,}")

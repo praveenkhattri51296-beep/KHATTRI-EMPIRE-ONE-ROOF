@@ -39,6 +39,9 @@ CH1_ASSETS_REL = Path("config/ch1-selected-assets.json")
 CH1_CONTROL_REL = Path("config/ch1-control-contract.json")
 CH1_LAUNCH_SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
 TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
+LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.json")
+LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
+LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 CH2_SELECTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/active-selection.json")
 CH2_INTAKE_REL = Path("toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json")
 CH2_RIGHTS_REL = Path("toonbaazi/production/rights-clearance-contract.json")
@@ -737,6 +740,12 @@ def verify_ledger_chain(ledger_path: Path) -> tuple[bool, list[str]]:
     return not failures, failures
 
 
+def _read_text_nofollow(path: Path) -> str:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"missing or unsafe regular file: {path.name}")
+    return path.read_text(encoding="utf-8")
+
+
 def _load_json(path: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"missing or unsafe regular file: {path.name}")
@@ -1119,6 +1128,143 @@ def probe_agent_inspector(root: Path = ROOT, voice_qc_path: Path | None = None) 
     }
 
 
+def probe_laptop_sovereign_posture(root: Path = ROOT) -> dict[str, Any]:
+    """Fail-closed verifier for Laptop Bridge, TRINETRA VAJRA, Key-Finder hold, and Wipe lock.
+
+    Never connects to a laptop, never reads real drives, and never unlocks any vault.
+    In full-repo checkouts it enforces every zero-backdoor / exclusion / hold boundary;
+    in sparse container builds it reports honest non-access without overclaiming.
+    """
+    failures: list[str] = []
+    bridge_path = root / LAPTOP_BRIDGE_CONTRACT_REL
+    trinetra_path = root / TRINETRA_CONTRACT_REL
+    wipe_path = root / LAPTOP_WIPE_CONTRACT_REL
+    keyfinder_path = root / LAPTOP_KEY_FINDER_REL
+
+    any_present = any(
+        p.exists() or p.is_symlink()
+        for p in (bridge_path, trinetra_path, wipe_path, keyfinder_path)
+    )
+    if not any_present:
+        return {
+            "ok": True,
+            "state": "SPARSE_CONTAINER_NO_LAPTOP_ACCESS",
+            "bridge_contract_verified": False,
+            "trinetra_vajra_verified": False,
+            "key_finder_hold_intact": False,
+            "wipe_lock_intact": False,
+            "remote_laptop_access_available": False,
+            "vault_passphrase_collected": False,
+            "failures": [],
+        }
+
+    bridge_ok = False
+    if bridge_path.exists() or bridge_path.is_symlink():
+        try:
+            bc = _load_json(bridge_path)
+            rd = bc.get("readiness") or {}
+            cm = bc.get("connection_model") or {}
+            df = bc.get("default_capability") or {}
+            sup = bc.get("superseded_paths") or {}
+            if rd.get("contract_process_completion") != 100 or rd.get("live_bridge_readiness") != 0:
+                failures.append("laptop_bridge_readiness_drift")
+            for k in ("device_agent_installed", "remote_laptop_access_available"):
+                if rd.get(k) is not False:
+                    failures.append(f"laptop_bridge_unproved_live:{k}")
+            for k in (
+                "device_initiated_outbound_only",
+                "short_lived_session_credentials",
+                "device_generated_identity_required",
+                "command_allowlist_required",
+                "owner_visible_kill_switch_required",
+            ):
+                if cm.get(k) is not True:
+                    failures.append(f"laptop_bridge_control_missing:{k}")
+            for k in (
+                "inbound_listener",
+                "open_router_port",
+                "arbitrary_remote_shell",
+                "unattended_permanent_session",
+                "owner_passphrase_used_as_bridge_credential",
+                "owner_passphrase_collected_by_chat_or_cloud",
+            ):
+                if cm.get(k) is not False:
+                    failures.append(f"laptop_bridge_backdoor_enabled:{k}")
+            if df.get("opens_encrypted_vaults") is not False or df.get("requests_vault_passphrase") is not False:
+                failures.append("laptop_bridge_vault_access_enabled")
+            excl = " ".join(str(x) for x in (bc.get("always_excluded") or [])).casefold()
+            for req in ("trading", "finance", "khattri"):
+                if req not in excl:
+                    failures.append(f"laptop_bridge_exclusion_missing:{req}")
+            if any(v is not False for v in sup.values()):
+                failures.append("laptop_bridge_superseded_bypass_enabled")
+            bridge_ok = not any(f.startswith("laptop_bridge_") for f in failures)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"laptop_bridge_error:{type(exc).__name__}")
+
+    trinetra_ok = False
+    if trinetra_path.exists() or trinetra_path.is_symlink():
+        try:
+            tc = _load_json(trinetra_path)
+            if tc.get("state") != "DESIGNED_NOT_DEPLOYED":
+                failures.append("trinetra_state_inflated")
+            roots = tc.get("trust_roots") or {}
+            if set(roots) != {"eye_1_phone", "eye_2_laptop", "eye_3_recovery"}:
+                failures.append("trinetra_trust_roots_drift")
+            bkp = tc.get("backup_standard") or {}
+            if bkp.get("formula") != "3-2-1-1-0":
+                failures.append("trinetra_backup_standard_drift")
+            bnds = tc.get("boundaries") or {}
+            if not bnds or any(v is not False for v in bnds.values()):
+                failures.append("trinetra_live_capability_enabled")
+            trinetra_ok = not any(f.startswith("trinetra_") for f in failures)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"trinetra_error:{type(exc).__name__}")
+
+    wipe_ok = False
+    if wipe_path.exists() or wipe_path.is_symlink():
+        try:
+            wc = _load_json(wipe_path)
+            wb = wc.get("boundaries") or {}
+            if wb.get("wipe_authorized_now") is not False or wb.get("contains_wipe_command") is not False:
+                failures.append("laptop_wipe_lock_breached")
+            else:
+                wipe_ok = True
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"laptop_wipe_error:{type(exc).__name__}")
+
+    keyfinder_ok = False
+    if keyfinder_path.exists() or keyfinder_path.is_symlink():
+        try:
+            src = _read_text_nofollow(keyfinder_path)
+            if "REAL_LAPTOP_SCAN_HELD = True" not in src:
+                failures.append("key_finder_hold_bypassed")
+            src_low = src.casefold()
+            for token in ("trading", "finance", "khattrihere", "cryptomator", "vault"):
+                if f'"{token}"' not in src_low:
+                    failures.append(f"key_finder_exclusion_missing:{token}")
+            keyfinder_ok = not any(f.startswith("key_finder_") for f in failures)
+        except (OSError, ValueError) as exc:
+            failures.append(f"key_finder_error:{type(exc).__name__}")
+
+    ok = not failures
+    return {
+        "ok": ok,
+        "state": (
+            "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR"
+            if ok
+            else "LAPTOP_SOVEREIGN_GUARD_BREACH"
+        ),
+        "bridge_contract_verified": bridge_ok,
+        "trinetra_vajra_verified": trinetra_ok,
+        "key_finder_hold_intact": keyfinder_ok,
+        "wipe_lock_intact": wipe_ok,
+        "remote_laptop_access_available": False,
+        "vault_passphrase_collected": False,
+        "failures": failures,
+    }
+
+
 def evaluate_khattri_vip_gate(
     root: Path,
     ch1: dict[str, Any],
@@ -1131,6 +1277,7 @@ def evaluate_khattri_vip_gate(
     staging_assets: dict[str, Any] | None = None,
     owner_identity: dict[str, Any] | None = None,
     agent_inspector: dict[str, Any] | None = None,
+    laptop_sovereign: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -1160,6 +1307,7 @@ def evaluate_khattri_vip_gate(
     staging_ok = True if staging_assets is None else bool(staging_assets.get("ok"))
     owner_ok = True if owner_identity is None else bool(owner_identity.get("ok"))
     inspector_ok = True if agent_inspector is None else bool(agent_inspector.get("ok"))
+    laptop_ok = True if laptop_sovereign is None else bool(laptop_sovereign.get("ok"))
 
     all_guards_clear = bool(
         ch1.get("ok")
@@ -1170,6 +1318,7 @@ def evaluate_khattri_vip_gate(
         and staging_ok
         and owner_ok
         and inspector_ok
+        and laptop_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -1186,6 +1335,7 @@ def evaluate_khattri_vip_gate(
             "staging_assets_ok": staging_ok,
             "owner_identity_ok": owner_ok,
             "agent_inspector_ok": inspector_ok,
+            "laptop_sovereign_ok": laptop_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -1224,6 +1374,7 @@ def evaluate_once(
         require=require_owner_signature,
     )
     agent_inspector = probe_agent_inspector(root, voice_qc_path=voice_qc_path)
+    laptop_sovereign = probe_laptop_sovereign_posture(root)
     dead_man = evaluate_dead_man_switch(root)
     khattri_gate = evaluate_khattri_vip_gate(
         root,
@@ -1236,10 +1387,11 @@ def evaluate_once(
         staging_assets=staging_assets,
         owner_identity=owner_identity,
         agent_inspector=agent_inspector,
+        laptop_sovereign=laptop_sovereign,
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 7,
+        "schema_version": 8,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -1260,6 +1412,7 @@ def evaluate_once(
             "staging_assets": staging_assets,
             "owner_identity": owner_identity,
             "agent_inspector": agent_inspector,
+            "laptop_sovereign": laptop_sovereign,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
@@ -1311,6 +1464,13 @@ def format_summary_line(report: dict[str, Any]) -> str:
         insp_tag = "scoped"
 
     iso_ok = bool(posture.get("contract_isolation", {}).get("ok"))
+    lap_info = posture.get("laptop_sovereign", {})
+    if not lap_info.get("ok"):
+        lap_tag = "breach"
+    elif lap_info.get("bridge_contract_verified"):
+        lap_tag = "clean"
+    else:
+        lap_tag = "sparse"
     vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
@@ -1319,6 +1479,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"ch2_rights={report['ch2']['rights_categories']} "
         f"isolation={'ok' if iso_ok else 'breach'} "
         f"inspector={insp_tag} "
+        f"laptop={lap_tag} "
         f"vault={vault_tag} "
         f"staging={staging_tag} "
         f"owner={owner_tag} "
@@ -1369,7 +1530,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             elif self.path == "/inspector":
                 with lock:
                     snap = {
-                        "schema_version": 7,
+                        "schema_version": 8,
                         "live": True,
                         "ok": bool(state_ref.get("ok")),
                         "cycle": int(state_ref.get("cycle", 0)),
@@ -1381,6 +1542,10 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "director_triad_intact": bool(state_ref.get("director_triad_intact", False)),
                         "voice_qc_squad_intact": bool(state_ref.get("voice_qc_squad_intact", False)),
                         "strict_voice_qc_verified": bool(state_ref.get("strict_voice_qc_verified", False)),
+                        "laptop_sovereign_state": str(state_ref.get("laptop_sovereign_state", "STARTING")),
+                        "key_finder_hold_intact": bool(state_ref.get("key_finder_hold_intact", False)),
+                        "wipe_lock_intact": bool(state_ref.get("wipe_lock_intact", False)),
+                        "remote_laptop_access_available": False,
                         "active_pillars": list(ACTIVE_PILLARS),
                         "deferred_pillars_blocked": list(EXCLUDED_PILLARS),
                         "owner_final_clip_gate": True,
@@ -1511,6 +1676,7 @@ def main(argv: list[str] | None = None) -> int:
             with lock:
                 posture = report["security_posture"]
                 insp = posture["agent_inspector"]
+                lap = posture["laptop_sovereign"]
                 state_ref["ok"] = report["ok"]
                 state_ref["cycle"] = cycle
                 state_ref["inspector_state"] = insp["state"]
@@ -1520,6 +1686,9 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["director_triad_intact"] = insp["director_triad_intact"]
                 state_ref["voice_qc_squad_intact"] = insp["voice_qc_squad_intact"]
                 state_ref["strict_voice_qc_verified"] = insp["strict_voice_qc_verified"]
+                state_ref["laptop_sovereign_state"] = lap["state"]
+                state_ref["key_finder_hold_intact"] = lap["key_finder_hold_intact"]
+                state_ref["wipe_lock_intact"] = lap["wipe_lock_intact"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

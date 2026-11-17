@@ -864,15 +864,25 @@ class CH1CH2WorkerTests(unittest.TestCase):
             "owner_signature_bound": True,
             "owner_identity_state": "OWNER_ED25519_VERIFIED",
             "manifest_verified": True,
+            "perimeter_shield_state": "OUTER_SHIELD_GREEN_OWNER_CENTERED",
+            "legal_compliance_clean": True,
             "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
         }
         server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
         try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/", timeout=5) as dash_resp:
+                self.assertEqual(dash_resp.status, 200)
+                dash_html = dash_resp.read().decode("utf-8")
+            self.assertIn("KHATTRI SOVEREIGN CORE v10", dash_html)
+            self.assertIn("./inspector", dash_html)
+            self.assertNotIn("127.0.0.1", dash_html)
+
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(payload["schema_version"], 9)
-            self.assertEqual(payload["kingdom_mode"], "SOVEREIGN_OWNER_SIGNED_BLIND_LOOP")
+            self.assertEqual(payload["schema_version"], 10)
+            self.assertEqual(payload["kingdom_mode"], "SOVEREIGN_OWNER_CENTERED_OUTER_SHIELD")
+            self.assertEqual(payload["owner_friction_mode"], "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER")
             self.assertTrue(payload["live"])
             self.assertTrue(payload["ok"])
             self.assertEqual(payload["verified_agents"], 34)
@@ -886,6 +896,11 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertTrue(payload["zero_content_read_enforced"])
             self.assertTrue(payload["owner_signature_bound"])
             self.assertTrue(payload["manifest_verified"])
+            self.assertEqual(payload["perimeter_shield_state"], "OUTER_SHIELD_GREEN_OWNER_CENTERED")
+            self.assertTrue(payload["legal_compliance_clean"])
+            self.assertEqual(payload["sacred_exclusion_zones_count"], 9)
+            self.assertIs(payload["delete_existing_videos"], False)
+            self.assertEqual(payload["dead_man_advisory_window_hours"], 72)
             self.assertIs(payload["remote_laptop_access_available"], False)
             self.assertEqual(payload["active_pillars"], ["youtube_ch1", "youtube_ch2"])
             self.assertEqual(payload["deferred_pillars_blocked"], ["instagram", "facebook", "trading"])
@@ -895,6 +910,71 @@ class CH1CH2WorkerTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_sovereign_perimeter_shield_outer_legal_wall_zero_false_blocks(self) -> None:
+        import shutil
+
+        # 1) Default zero-arg run produces ZERO false blocks for Owner at center
+        rep = worker.evaluate_once(ROOT)
+        self.assertEqual(rep["schema_version"], 10)
+        self.assertTrue(rep["ok"], rep)
+        shield = rep["security_posture"]["perimeter_shield"]
+        self.assertEqual(shield["state"], "OUTER_SHIELD_GREEN_OWNER_CENTERED")
+        self.assertEqual(shield["owner_friction_mode"], "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER")
+        self.assertTrue(shield["legal_compliance_clean"])
+        self.assertEqual(shield["sacred_exclusion_zones_count"], 9)
+        self.assertIn("personal_vault", shield["sacred_exclusion_zones"])
+        self.assertIn("crypto_wallets", shield["sacred_exclusion_zones"])
+        self.assertIs(shield["delete_existing_videos"], False)
+        self.assertIs(shield["wipe_authorized"], False)
+        self.assertIs(shield["publish_authorized"], False)
+        self.assertIs(shield["local_laptop_thermal_control"], False)
+        self.assertEqual(shield["dead_man_advisory_window_hours"], 72)
+        self.assertIn("shield=green", worker.format_summary_line(rep))
+
+        # 2) Expanded sacred zones (personal_vault & crypto_wallets) fail closed in blind manifests
+        with tempfile.TemporaryDirectory() as tmp:
+            mp = Path(tmp) / "m.json"
+            for zone_name in ("personal_vault_backup", "crypto_wallets_2026"):
+                mp.write_text(
+                    json.dumps(
+                        {
+                            "schema": "khattri-blind-laptop-manifest-v1",
+                            "blind_mode": True,
+                            "zero_file_content_read": True,
+                            "remote_execution_enabled": False,
+                            "vault_opened": False,
+                            "drives_checked": ["G:"],
+                            "important_folders": [{"drive": "G:", "name": zone_name, "item_count": 1}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                res = worker.probe_kingdom_blind_inspector(ROOT, blind_manifest_path=mp)
+                self.assertFalse(res["ok"])
+
+        # 3) Legal/delete lock tamper in launch schedule or integrations MUST halt perimeter shield
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            sp = troot / "config/ch1-youtube-launch-schedule.json"
+            sp.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sp)
+            sched = json.loads(sp.read_text(encoding="utf-8"))
+            sched["boundaries"]["permanent_delete_authorized"] = True
+            sp.write_text(json.dumps(sched), encoding="utf-8")
+
+            ok_stub = {"ok": True}
+            bad_del = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertFalse(bad_del["ok"])
+            self.assertFalse(bad_del["legal_compliance_clean"])
+            self.assertIn("legal_shield_ch1_delete_lock_breached", bad_del["failures"])
+
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sp)
+            ip = troot / "config/integrations.json"
+            ip.write_text(json.dumps({"youtube": {"enabled": True}}), encoding="utf-8")
+            bad_yt = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertFalse(bad_yt["ok"])
+            self.assertIn("legal_shield_youtube_integration_enabled_without_unlock", bad_yt["failures"])
 
     def test_kingdom_blind_laptop_inspector_owner_ed25519_binding_and_fail_closed(self) -> None:
         import hashlib
@@ -966,7 +1046,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
                 require_owner_signature=True,
                 blind_manifest_path=manifest_path,
             )
-            self.assertEqual(rep["schema_version"], 9)
+            self.assertEqual(rep["schema_version"], 10)
             self.assertTrue(rep["ok"], rep)
             blind = rep["security_posture"]["kingdom_blind_inspector"]
             self.assertEqual(blind["state"], "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED")

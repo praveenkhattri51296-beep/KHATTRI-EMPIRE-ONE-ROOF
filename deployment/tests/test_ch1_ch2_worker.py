@@ -860,6 +860,10 @@ class CH1CH2WorkerTests(unittest.TestCase):
             "laptop_sovereign_state": "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR",
             "key_finder_hold_intact": True,
             "wipe_lock_intact": True,
+            "blind_inspector_state": "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED",
+            "owner_signature_bound": True,
+            "owner_identity_state": "OWNER_ED25519_VERIFIED",
+            "manifest_verified": True,
             "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
         }
         server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
@@ -867,7 +871,8 @@ class CH1CH2WorkerTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(payload["schema_version"], 8)
+            self.assertEqual(payload["schema_version"], 9)
+            self.assertEqual(payload["kingdom_mode"], "SOVEREIGN_OWNER_SIGNED_BLIND_LOOP")
             self.assertTrue(payload["live"])
             self.assertTrue(payload["ok"])
             self.assertEqual(payload["verified_agents"], 34)
@@ -877,6 +882,10 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(payload["laptop_sovereign_state"], "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR")
             self.assertTrue(payload["key_finder_hold_intact"])
             self.assertTrue(payload["wipe_lock_intact"])
+            self.assertEqual(payload["blind_inspector_state"], "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED")
+            self.assertTrue(payload["zero_content_read_enforced"])
+            self.assertTrue(payload["owner_signature_bound"])
+            self.assertTrue(payload["manifest_verified"])
             self.assertIs(payload["remote_laptop_access_available"], False)
             self.assertEqual(payload["active_pillars"], ["youtube_ch1", "youtube_ch2"])
             self.assertEqual(payload["deferred_pillars_blocked"], ["instagram", "facebook", "trading"])
@@ -886,6 +895,122 @@ class CH1CH2WorkerTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_kingdom_blind_laptop_inspector_owner_ed25519_binding_and_fail_closed(self) -> None:
+        import hashlib
+        import shutil
+        import subprocess
+
+        # 1) Unconfigured reports armed blind state honestly (no remote access)
+        armed = worker.probe_kingdom_blind_inspector(ROOT)
+        self.assertTrue(armed["ok"])
+        self.assertEqual(armed["state"], "BLIND_INSPECTOR_ARMED_AWAITING_OWNER_SIGN")
+        self.assertTrue(armed["blind_mode_enforced"])
+        self.assertTrue(armed["zero_content_read_enforced"])
+        self.assertIs(armed["remote_laptop_access_available"], False)
+
+        openssl_bin = shutil.which("openssl")
+        self.assertIsNotNone(openssl_bin, "openssl required for real Ed25519 owner signature binding test")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            manifest_path = tdir / "blind-manifest.json"
+            valid_manifest = {
+                "schema": "khattri-blind-laptop-manifest-v1",
+                "blind_mode": True,
+                "zero_file_content_read": True,
+                "remote_execution_enabled": False,
+                "vault_opened": False,
+                "drives_checked": ["C:", "D:", "E:"],
+                "important_folders": [
+                    {"drive": "D:", "name": "YouTube-Projects", "item_count": 12},
+                    {"drive": "E:", "name": "Studio-Renders", "item_count": 4},
+                ],
+            }
+            manifest_bytes = json.dumps(valid_manifest, indent=2).encode("utf-8")
+            manifest_path.write_bytes(manifest_bytes)
+            manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
+
+            # Real Ed25519 keygen + attestation signing
+            priv = tdir / "owner-priv.pem"
+            pub = tdir / "owner-pub.pem"
+            att = tdir / "owner-attestation.json"
+            sig = tdir / "owner-attestation.sig"
+            subprocess.run([openssl_bin, "genpkey", "-algorithm", "ED25519", "-out", str(priv)], check=True, capture_output=True)
+            subprocess.run([openssl_bin, "pkey", "-in", str(priv), "-pubout", "-out", str(pub)], check=True, capture_output=True)
+            att.write_text(
+                json.dumps(
+                    {
+                        "owner_id": "Parveen-Puri-Khattri-Owner",
+                        "publish_authorized": False,
+                        "auto_upload_enabled": False,
+                        "trading_finance_access": False,
+                        "allowed_channels": ["CH1", "CH2"],
+                        "blind_manifest_sha256": manifest_sha,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [openssl_bin, "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(att), "-out", str(sig)],
+                check=True,
+                capture_output=True,
+            )
+
+            # 2) Full evaluate_once with real Ed25519 signature + blind manifest CLEARS KHATTRI-GATE
+            rep = worker.evaluate_once(
+                ROOT,
+                owner_pubkey_path=pub,
+                owner_attestation_path=att,
+                owner_signature_path=sig,
+                require_owner_signature=True,
+                blind_manifest_path=manifest_path,
+            )
+            self.assertEqual(rep["schema_version"], 9)
+            self.assertTrue(rep["ok"], rep)
+            blind = rep["security_posture"]["kingdom_blind_inspector"]
+            self.assertEqual(blind["state"], "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED")
+            self.assertTrue(blind["owner_signature_bound"])
+            self.assertTrue(blind["manifest_verified"])
+            self.assertEqual(blind["folder_count"], 2)
+            self.assertIn("blind=bound", worker.format_summary_line(rep))
+
+            # 3) Tamper 1 byte in blind manifest after Owner signed -> hash mismatch MUST HALT
+            tampered = dict(valid_manifest, drives_checked=["C:", "D:", "E:", "F:"])
+            manifest_path.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
+            rep_tamper = worker.evaluate_once(
+                ROOT,
+                owner_pubkey_path=pub,
+                owner_attestation_path=att,
+                owner_signature_path=sig,
+                require_owner_signature=True,
+                blind_manifest_path=manifest_path,
+            )
+            self.assertFalse(rep_tamper["ok"])
+            self.assertIn(
+                "blind_manifest_signature_hash_mismatch",
+                rep_tamper["security_posture"]["kingdom_blind_inspector"]["failures"],
+            )
+
+            # 4) Protected zone leak (trading / KHATTRI / My-Vault-01) MUST FAIL CLOSED
+            bad_zone = dict(
+                valid_manifest,
+                important_folders=[{"drive": "D:", "name": "KHATTRI-Private", "item_count": 3}],
+            )
+            manifest_path.write_text(json.dumps(bad_zone), encoding="utf-8")
+            res_zone = worker.probe_kingdom_blind_inspector(ROOT, blind_manifest_path=manifest_path)
+            self.assertFalse(res_zone["ok"])
+            self.assertIn("blind_manifest_protected_zone_breach:khattri", res_zone["failures"])
+
+            # 5) Secret marker leak inside manifest MUST FAIL CLOSED
+            bad_secret = dict(
+                valid_manifest,
+                important_folders=[{"drive": "D:", "name": "BEGIN PRIVATE KEY leak", "item_count": 1}],
+            )
+            manifest_path.write_text(json.dumps(bad_secret), encoding="utf-8")
+            res_sec = worker.probe_kingdom_blind_inspector(ROOT, blind_manifest_path=manifest_path)
+            self.assertFalse(res_sec["ok"])
+            self.assertIn("blind_manifest_secret_leak:BEGIN PRIVATE KEY", res_sec["failures"])
 
     def test_laptop_sovereign_posture_bridge_vajra_keyfinder_and_wipe_lock_fail_closed(self) -> None:
         import shutil

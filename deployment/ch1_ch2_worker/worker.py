@@ -27,8 +27,14 @@ from threading import Lock, Thread
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from autopilot.secret_vault import VaultError, locked_status as vault_locked_status
+
 CH1_ASSETS_REL = Path("config/ch1-selected-assets.json")
 CH1_CONTROL_REL = Path("config/ch1-control-contract.json")
+CH1_LAUNCH_SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
 CH2_SELECTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/active-selection.json")
 CH2_INTAKE_REL = Path("toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json")
 CH2_RIGHTS_REL = Path("toonbaazi/production/rights-clearance-contract.json")
@@ -43,6 +49,26 @@ FORBIDDEN_PLAINTEXT_SECRET_GLOBS = (
     "token.json",
     "youtube_token*.json",
     "oauth_token*.json",
+    "ch1_token.json",
+    "ch2_token.json",
+    "ch1_creds.json",
+    "ch2_creds.json",
+    "trading_keys.json",
+    "trading_api*.json",
+    "instagram_token*.json",
+    "facebook_token*.json",
+    "github_token.json",
+)
+PLAINTEXT_SCAN_SUBDIRS = (
+    Path("."),
+    Path("autopilot"),
+    Path("autopilot/tokens"),
+    Path("autopilot/secure_vault_store"),
+    Path("config"),
+    Path("credentials"),
+    Path("deployment"),
+    Path("scripts"),
+    Path("toonbaazi"),
 )
 UNAUTHORIZED_ENV_HOOKS = (
     "YOUTUBE_WRITE_AUTHORIZED",
@@ -52,6 +78,60 @@ UNAUTHORIZED_ENV_HOOKS = (
     "ZERO_TOUCH_YOUTUBE_PUSH",
 )
 GENESIS_LEDGER_HASH = "0" * 64
+
+
+class LedgerIntegrityError(RuntimeError):
+    """Raised when an existing offline hash-chained audit ledger fails verification."""
+
+
+def _ensure_outside_repo(path: Path, root: Path) -> Path:
+    """Validate an external runtime path: no traversal, no symlink leaf, outside repo root."""
+    candidate = Path(path).expanduser()
+    if ".." in candidate.parts:
+        raise ValueError("parent_traversal_not_permitted")
+    absolute = candidate if candidate.is_absolute() else (Path.cwd() / candidate)
+    if absolute.is_symlink():
+        raise ValueError("symlink_runtime_path_rejected")
+    root_resolved = root.resolve()
+    parent_resolved = absolute.parent.resolve(strict=False)
+    if parent_resolved == root_resolved or root_resolved in parent_resolved.parents:
+        raise ValueError("runtime_path_must_be_outside_repo")
+    return absolute
+
+
+def probe_secret_vault(vault_path: Path | None, root: Path = ROOT) -> dict[str, Any]:
+    """Read-only native autopilot.secret_vault lock/permission probe (never decrypts secrets)."""
+    if vault_path is None:
+        return {
+            "configured": False,
+            "ok": True,
+            "state": "NOT_CONFIGURED_OPTIONAL",
+            "vault_present": False,
+            "permissions_ok": False,
+            "secret_values_exposed": False,
+        }
+    try:
+        checked_path = _ensure_outside_repo(vault_path, root)
+        exists, permissions_ok = vault_locked_status(checked_path)
+        ok = bool(exists and permissions_ok)
+        return {
+            "configured": True,
+            "ok": ok,
+            "state": "VAULT_LOCKED_VERIFIED" if ok else "VAULT_PERMISSIONS_INVALID",
+            "vault_present": bool(exists),
+            "permissions_ok": bool(permissions_ok),
+            "secret_values_exposed": False,
+        }
+    except (VaultError, ValueError, OSError) as exc:
+        return {
+            "configured": True,
+            "ok": False,
+            "state": "VAULT_INTEGRITY_FAILED",
+            "vault_present": False,
+            "permissions_ok": False,
+            "secret_values_exposed": False,
+            "reason": type(exc).__name__,
+        }
 
 
 def kill_switch_active(root: Path = ROOT) -> bool:
@@ -66,26 +146,34 @@ def kill_switch_active(root: Path = ROOT) -> bool:
 
 
 def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
-    """Honest runtime probe for TPM/HSM presence and plaintext OAuth leakage.
+    """Honest runtime probe for TPM/HSM presence and plaintext OAuth/excluded-key leakage.
 
     Never claims hardware attestation when /dev/tpm* is absent.
     """
     tpm_present = any(p.exists() for p in TPM_DEVICE_PATHS)
     local_vault_available = (root / "autopilot/secret_vault.py").is_file()
-    leaked_files: list[str] = []
-    for pattern in FORBIDDEN_PLAINTEXT_SECRET_GLOBS:
-        for match in sorted(root.glob(pattern)):
-            if match.is_file() or match.is_symlink():
-                leaked_files.append(match.name)
+    leaked_count = 0
+    seen: set[Path] = set()
+    for rel_dir in PLAINTEXT_SCAN_SUBDIRS:
+        scan_dir = root / rel_dir
+        if not scan_dir.is_dir() or scan_dir.is_symlink():
+            continue
+        for pattern in FORBIDDEN_PLAINTEXT_SECRET_GLOBS:
+            for match in sorted(scan_dir.glob(pattern)):
+                if match in seen:
+                    continue
+                if match.is_file() or match.is_symlink():
+                    seen.add(match)
+                    leaked_count += 1
     return {
-        "ok": len(leaked_files) == 0,
+        "ok": leaked_count == 0,
         "hardware_tpm_present": tpm_present,
         "hardware_enclave_bound": False,
         "local_openssl_vault_module_present": local_vault_available,
-        "plaintext_oauth_files_detected": len(leaked_files),
+        "plaintext_oauth_files_detected": leaked_count,
         "truth": (
             "Honest hardware probe only. Physical TPM/HSM is not bound in this sandbox; "
-            "zero plaintext OAuth tokens are permitted on disk."
+            "zero plaintext OAuth or excluded-pillar secret files are permitted in the repository."
         ),
     }
 
@@ -122,14 +210,27 @@ def evaluate_dead_man_switch(
     }
 
 
-def append_ledger_entry(ledger_path: Path, event: dict[str, Any]) -> dict[str, Any]:
-    """Append a tamper-evident SHA-256 hash-chained read-only audit record."""
-    if ledger_path.is_symlink():
-        raise ValueError("refusing symlink ledger path")
+def append_ledger_entry(
+    ledger_path: Path,
+    event: dict[str, Any],
+    *,
+    root: Path | None = None,
+) -> dict[str, Any]:
+    """Append a tamper-evident SHA-256 hash-chained read-only audit record.
+
+    Verifies full existing chain integrity before appending; refuses tampered ledgers
+    or paths inside the repository tree.
+    """
+    target = _ensure_outside_repo(ledger_path, root) if root is not None else ledger_path
+    if target.is_symlink():
+        raise LedgerIntegrityError("refusing symlink ledger path")
     prev_hash = GENESIS_LEDGER_HASH
     seq = 0
-    if ledger_path.exists():
-        lines = [ln for ln in ledger_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if target.exists():
+        chain_ok, failures = verify_ledger_chain(target)
+        if not chain_ok:
+            raise LedgerIntegrityError(f"existing_ledger_tampered:{','.join(failures)}")
+        lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
         if lines:
             last = json.loads(lines[-1])
             prev_hash = str(last.get("entry_hash", ""))
@@ -142,8 +243,8 @@ def append_ledger_entry(ledger_path: Path, event: dict[str, Any]) -> dict[str, A
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     payload["entry_hash"] = hashlib.sha256(canonical).hexdigest()
-    ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    with ledger_path.open("a", encoding="utf-8") as fh:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(payload, sort_keys=True) + "\n")
     return payload
 
@@ -218,6 +319,29 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         failures.append(f"ch1_control_error:{type(exc).__name__}")
 
+    schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    if schedule_path.exists() or schedule_path.is_symlink():
+        try:
+            sched_doc = _load_json(schedule_path)
+            guard = sched_doc.get("lifetime_guardrails")
+            channel = sched_doc.get("channel")
+            vision = sched_doc.get("vision_and_retention_rules")
+            if not isinstance(guard, dict) or guard.get("publish_authorized") is not False:
+                failures.append("ch1_schedule_publish_lock_breached")
+            if not isinstance(guard, dict) or guard.get("automated_direct_youtube_push_allowed") is not False:
+                failures.append("ch1_schedule_direct_push_lock_breached")
+            if not isinstance(guard, dict) or guard.get("delete_existing_videos_allowed") is not False:
+                failures.append("ch1_schedule_delete_lock_breached")
+            if (
+                not isinstance(channel, dict)
+                or channel.get("dubbing_allowed") is not False
+                or not isinstance(vision, dict)
+                or vision.get("english_only_no_dubbing") is not True
+            ):
+                failures.append("ch1_schedule_english_only_drift")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"ch1_schedule_error:{type(exc).__name__}")
+
     return {
         "pillar": "youtube_ch1",
         "ok": not failures,
@@ -284,15 +408,20 @@ def probe_ch2(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
-def evaluate_once(root: Path = ROOT, cycle: int = 1) -> dict[str, Any]:
+def evaluate_once(
+    root: Path = ROOT,
+    cycle: int = 1,
+    vault_path: Path | None = None,
+) -> dict[str, Any]:
     """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
     enclave = probe_hardware_enclave(root)
+    vault = probe_secret_vault(vault_path, root)
     dead_man = evaluate_dead_man_switch(root)
-    ok = bool(ch1["ok"] and ch2["ok"] and enclave["ok"] and not dead_man["triggered"])
+    ok = bool(ch1["ok"] and ch2["ok"] and enclave["ok"] and vault["ok"] and not dead_man["triggered"])
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -306,25 +435,34 @@ def evaluate_once(root: Path = ROOT, cycle: int = 1) -> dict[str, Any]:
         "excluded_pillars": list(EXCLUDED_PILLARS),
         "security_posture": {
             "hardware_enclave": enclave,
+            "secret_vault": vault,
             "dead_man_switch": dead_man,
         },
         "ch1": ch1,
         "ch2": ch2,
         "truth": (
-            "Read-only CH1 and CH2 pipeline readiness monitor and local defense probe only. "
-            "Does not render live uploads, mutate Drive/Dropbox, claim hardware TPM binding when absent, "
-            "bypass owner green-signal locks, or publish to YouTube."
+            "Read-only CH1 and CH2 pipeline readiness monitor and native vault lock probe only. "
+            "Does not decrypt secrets, render live uploads, mutate Drive/Dropbox, claim hardware TPM "
+            "binding when absent, bypass owner green-signal locks, or publish to YouTube."
         ),
     }
 
 
 def format_summary_line(report: dict[str, Any]) -> str:
     """Scanner-safe single-line status with zero raw hashes or private IDs."""
+    vault_info = report.get("security_posture", {}).get("secret_vault", {})
+    if not vault_info.get("configured"):
+        vault_tag = "optional"
+    elif vault_info.get("ok"):
+        vault_tag = "verified"
+    else:
+        vault_tag = "failed"
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
         f"cycle={report.get('cycle')} "
         f"ch1_assets={report['ch1']['pinned_assets']} "
         f"ch2_rights={report['ch2']['rights_categories']} "
+        f"vault={vault_tag} "
         f"air_gapped=true "
         f"publish_authorized=false "
         f"auto_upload=false"
@@ -377,6 +515,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-cycles", type=int, default=0, help="0 = continuous 24/7 loop")
     parser.add_argument("--health-host", default="127.0.0.1", help="Health bind host (127.0.0.1 or 0.0.0.0)")
     parser.add_argument("--health-port", type=int, default=0, help="Optional loopback health server port")
+    parser.add_argument("--vault-path", type=Path, default=None, help="Optional outside-repo autopilot.secret_vault file to monitor read-only")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Optional outside-repo hash-chained JSONL audit ledger path")
     return parser.parse_args(argv)
 
@@ -391,6 +530,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     root = args.root.resolve()
+    ledger_path: Path | None = None
+    if args.ledger_path is not None:
+        try:
+            ledger_path = _ensure_outside_repo(args.ledger_path, root)
+        except ValueError as exc:
+            print(f"Invalid --ledger-path: {exc}", file=sys.stderr)
+            return 1
+
     stop_signal = {"requested": False}
 
     def _on_signal(signum: int, frame: Any) -> None:
@@ -410,20 +557,36 @@ def main(argv: list[str] | None = None) -> int:
         while True:
             dead_man = evaluate_dead_man_switch(root)
             if kill_switch_active(root) or dead_man["triggered"] or stop_signal["requested"]:
-                if args.ledger_path is not None:
-                    append_ledger_entry(
-                        args.ledger_path,
-                        {"kind": "dead_man_or_kill_switch", "reasons": dead_man["reasons"], "publish_authorized": False},
-                    )
+                if ledger_path is not None:
+                    try:
+                        append_ledger_entry(
+                            ledger_path,
+                            {"kind": "dead_man_or_kill_switch", "reasons": dead_man["reasons"], "publish_authorized": False},
+                            root=root,
+                        )
+                    except LedgerIntegrityError:
+                        print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
+                        return 2
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                 return 2
             cycle += 1
-            report = evaluate_once(root, cycle=cycle)
-            if args.ledger_path is not None:
-                append_ledger_entry(
-                    args.ledger_path,
-                    {"kind": "readiness_cycle", "cycle": cycle, "ok": report["ok"], "publish_authorized": False},
-                )
+            report = evaluate_once(root, cycle=cycle, vault_path=args.vault_path)
+            if ledger_path is not None:
+                try:
+                    append_ledger_entry(
+                        ledger_path,
+                        {
+                            "kind": "readiness_cycle",
+                            "cycle": cycle,
+                            "ok": report["ok"],
+                            "vault_state": report["security_posture"]["secret_vault"]["state"],
+                            "publish_authorized": False,
+                        },
+                        root=root,
+                    )
+                except LedgerIntegrityError:
+                    print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
+                    return 2
             with lock:
                 state_ref["ok"] = report["ok"]
             if args.summary_only:

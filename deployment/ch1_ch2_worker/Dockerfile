@@ -3,7 +3,8 @@
 FROM python:3.12-slim
 WORKDIR /app
 COPY --chown=65532:65532 deployment/ch1_ch2_worker/worker.py /app/deployment/ch1_ch2_worker/worker.py
-COPY --chown=65532:65532 config/ch1-selected-assets.json config/ch1-control-contract.json /app/config/
+COPY --chown=65532:65532 autopilot/__init__.py autopilot/secret_vault.py /app/autopilot/
+COPY --chown=65532:65532 config/ch1-selected-assets.json config/ch1-control-contract.json config/ch1-youtube-launch-schedule.json /app/config/
 COPY --chown=65532:65532 toonbaazi/production/rights-clearance-contract.json /app/toonbaazi/production/
 COPY --chown=65532:65532 toonbaazi/production/episodes/tb-s01e01/active-selection.json toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json /app/toonbaazi/production/episodes/tb-s01e01/
 COPY --chown=65532:65532 toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md /app/toonbaazi/production/episodes/tb-s01e01/ultimate-battle/

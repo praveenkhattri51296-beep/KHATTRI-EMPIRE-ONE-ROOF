@@ -106,6 +106,15 @@ class DisasterRecoveryDrillTests(unittest.TestCase):
                 drill.execute_isolated_restore(archive_bytes, manifest, dest)
             self.assertEqual(marker.read_text(encoding="utf-8"), "original")
 
+    def test_summary_only_output_is_scanner_safe_without_long_hex_digests(self):
+        receipt, failures = drill.run_synthetic_drill(ROOT)
+        self.assertEqual(failures, [])
+        line = drill.format_summary_line(receipt)
+        self.assertIn("DR_SYNTHETIC_DRILL_OK", line)
+        self.assertIn("protected_source_read=false", line)
+        self.assertIn("live_restore_performed=false", line)
+        self.assertNotRegex(line, r"[0-9a-fA-F]{16,}")
+
 
 if __name__ == "__main__":
     unittest.main()

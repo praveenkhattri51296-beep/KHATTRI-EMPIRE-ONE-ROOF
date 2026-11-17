@@ -18,6 +18,7 @@ import json
 import os
 import re
 import stat
+import sys
 import tempfile
 import zipfile
 from datetime import datetime, timezone
@@ -271,9 +272,27 @@ def run_synthetic_drill(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
     return receipt, failures
 
 
-def main() -> int:
+def format_summary_line(receipt: dict[str, Any]) -> str:
+    """Render a scanner-safe single-line drill summary without raw hex digests."""
+    restored = receipt["drill_result"]["restored_file_count"] if receipt.get("drill_result") else 0
+    return (
+        f"DR_SYNTHETIC_DRILL_{'OK' if receipt.get('ok') else 'BLOCKED'} "
+        f"state={receipt.get('state')} "
+        f"steps={receipt.get('steps_verified')} "
+        f"restored={restored} "
+        f"protected_source_read={str(bool(receipt.get('protected_source_read'))).lower()} "
+        f"live_restore_performed={str(bool(receipt.get('live_restore_performed'))).lower()}"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    summary_only = "--summary-only" in args
     receipt, failures = run_synthetic_drill(ROOT)
-    print(json.dumps(receipt, indent=2, ensure_ascii=False))
+    if summary_only:
+        print(format_summary_line(receipt))
+    else:
+        print(json.dumps(receipt, indent=2, ensure_ascii=False))
     return 1 if failures else 0
 
 

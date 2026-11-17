@@ -40,32 +40,24 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #83 merge).
-# Only this exact pull_request identity may add the scoped main-push audit lane,
-# isolated synthetic DR drill harness, and synced handoff docs to SCOPED_PATHS
-# while verifying live base control blobs.
-BOOTSTRAP_PR = 84
-BOOTSTRAP_BRANCH = 'arena/9859e954-youtube-uploader'
-BOOTSTRAP_BASE = '8a7d99817c7f745ddf0e066d74288be5e001034a'
+# Dedicated bootstrap branch originating strictly from main (PR #84 merge).
+# Only this exact pull_request identity may switch scoped_main's synthetic DR
+# drill output to --summary-only so the offline log secret scanner passes cleanly.
+BOOTSTRAP_PR = 85
+BOOTSTRAP_BRANCH = 'arena/24c087f9-youtube-uploader'
+BOOTSTRAP_BASE = '5488b144b026030d43d960a47454197ba587290e'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '0ef07da31104128205a6c347ed7e856e30bb482e'),
+    WORKFLOW: ('100644', 'blob', 'b4fbbe58de18172609e25268634b1544cbb70c01'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', '0cd868fb30732ac21f3122a70ec12faac7dcbcf3'),
+    VERIFIER: ('100644', 'blob', '21756062fdc6a6cdf9b23eea68dbd77b124c1b3f'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'docs/CONTINUE-HERE.md',
-    'docs/DISASTER-RECOVERY-DRILL.md',
-    'scripts/control_plane_coverage_gate.py',
     'scripts/disaster_recovery_drill.py',
-    'scripts/main_scoped_audit.py',
-    'tests/test_control_plane_coverage_gate.py',
     'tests/test_disaster_recovery_drill.py',
-    'tests/test_main_scoped_audit.py',
-    'tests/test_scoped_pr_validation.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')

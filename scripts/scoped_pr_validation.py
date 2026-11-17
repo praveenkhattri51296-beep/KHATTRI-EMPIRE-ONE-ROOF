@@ -40,31 +40,27 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #85 merge).
-# Only this exact pull_request identity may enable 6-hour 24/7 scheduled
-# scoped_main monitoring and add the publish-locked CH1+CH2 readiness worker
-# template to SCOPED_PATHS while verifying live base control blobs.
-BOOTSTRAP_PR = 86
-BOOTSTRAP_BRANCH = 'arena/60f96dd4-youtube-uploader'
-BOOTSTRAP_BASE = '4291a6bdecb116bb5dacba6c3fe3eecf2fcc0f55'
+# Dedicated bootstrap branch originating strictly from main (PR #86 merge).
+# Only this exact pull_request identity may add the CH1 live YouTube setup,
+# unlist-before-schedule contract, fail-closed validator, tests, and runbook
+# to SCOPED_PATHS while verifying live base control blobs.
+BOOTSTRAP_PR = 87
+BOOTSTRAP_BRANCH = 'arena/6046d4c0-youtube-uploader'
+BOOTSTRAP_BASE = '33d349fdba5b91347ce1add917ea1ad66f637fc8'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '00630690c61951450c06bf2a029b79bff5bea303'),
+    WORKFLOW: ('100644', 'blob', 'c87fd19af147f084dab5d0e7c6bb14e1ab667583'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', '649a427259ba40e0de0ad8f63e16aa01488d1594'),
+    VERIFIER: ('100644', 'blob', 'f99d95a1530dda74261a46b86412825447c0f138'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'deployment/ch1_ch2_worker/.dockerignore',
-    'deployment/ch1_ch2_worker/Dockerfile',
-    'deployment/ch1_ch2_worker/worker.py',
-    'deployment/railway/ch1-ch2-worker.ts',
-    'deployment/tests/test_ch1_ch2_worker.py',
-    'deployment/vps/ch1-ch2-worker.service.example',
-    'scripts/main_scoped_audit.py',
-    'tests/test_main_scoped_audit.py',
+    'config/ch1-youtube-launch-schedule.json',
+    'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
+    'scripts/ch1_launch_schedule_gate.py',
+    'tests/test_ch1_launch_schedule_gate.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -128,6 +124,7 @@ SCOPED_PATHS = frozenset({
     'config/ch1-candidate.example.json',
     'config/ch1-control-contract.json',
     'config/ch1-selected-assets.json',
+    'config/ch1-youtube-launch-schedule.json',
     'config/ci-secret-scan-requirements.txt',
     'config/disaster-recovery-plan.json',
     'config/laptop-owner-approval-bridge-contract.json',
@@ -162,6 +159,7 @@ SCOPED_PATHS = frozenset({
     'deployment/vps/ch1-local-observer.service.example',
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',
+    'docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md',
     'docs/CH2-EP01-REV4-PRODUCTION-BRIEF.md',
     'docs/CONTINUE-HERE.md',
     'docs/DISASTER-RECOVERY-DRILL.md',
@@ -199,6 +197,7 @@ SCOPED_PATHS = frozenset({
     'scripts/build_ep01_rough_timing_player.py',
     'scripts/build_rights_intake_board.py',
     'scripts/ch1_continuity.py',
+    'scripts/ch1_launch_schedule_gate.py',
     'scripts/ch1_owner_receipt_gate.py',
     'scripts/ch1_provider_observations.py',
     'scripts/ch1_session_observer.py',
@@ -227,6 +226,7 @@ SCOPED_PATHS = frozenset({
     'scripts/validate_project.py',
     'scripts/vault_control.py',
     'tests/test_ch1_continuity.py',
+    'tests/test_ch1_launch_schedule_gate.py',
     'tests/test_ch1_owner_receipt_gate.py',
     'tests/test_ch1_policy_diagnostic.py',
     'tests/test_ch1_provider_observations.py',

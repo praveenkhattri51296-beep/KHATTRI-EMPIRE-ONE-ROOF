@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "channel": {
+    "name": "Unfortunately Human",
+    "handle": "@unfortunatelyhuman_",
+    "language": "en-US",
+    "dubbing_allowed": false,
+    "translated_captions_allowed": false,
+    "english_captions_enabled": true,
+    "visual_dna": "DP-matched textured black, warm ivory, deep burgundy, restrained blue accent; dark psychology self-defense tone without diagnosis or fearbait"
+  },
+  "clean_branding_derivatives": {
+    "originals_untouched": true,
+    "profile_dp": {
+      "filename": "unfortunately-human-profile-800-CLEAN-RELEASE.png",
+      "width": 800,
+      "height": 800,
+      "bytes": 905029,
+      "sha256": "28bdf1d5f262c2a3a4e16d7a1a938fc387a26c6f41e5a2d8f1c9b0007055685d",
+      "metadata_scrubbed": true,
+      "removed_chunks": ["tIME", "tEXt"]
+    },
+    "channel_banner": {
+      "filename": "unfortunately-human-banner-2560x1440-CLEAN-RELEASE.png",
+      "width": 2560,
+      "height": 1440,
+      "safe_crop": "1235x338",
+      "bytes": 2762198,
+      "sha256": "460472f7df4076950c3d3dc7b450fe6e50f415db6f352a9f0e5cfa64981fccb1",
+      "metadata_scrubbed": true,
+      "removed_chunks": ["tIME", "tEXt"]
+    }
+  },
+  "pre_launch_order": [
+    {
+      "order": 1,
+      "id": "verify_channel_and_backup_current_branding",
+      "action": "Confirm authenticated YouTube Studio session is @unfortunatelyhuman_ only and capture current branding backup before changes.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 2,
+      "id": "unlist_legacy_offbrand_videos",
+      "action": "Set older legacy/pre-V3 videos to Unlisted (never permanently delete) before applying new branding and launch schedule.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 3,
+      "id": "apply_clean_dp_banner_about_playlists",
+      "action": "Upload metadata-scrubbed clean DP (800x800) and Banner (2560x1440), set English-only About copy, and create the 5 channel playlists.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 4,
+      "id": "complete_rights_and_playback_qc",
+      "action": "Verify exact-asset rights evidence and human mobile playback on each cut before switching scheduled items to Public.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 5,
+      "id": "schedule_prime_time_uploads",
+      "action": "Upload and schedule Shorts A, B V3, C V3 (then S04, S05 and L01 once rendered) in the 19:30-22:00 IST / 14:00-16:30 UTC Global Crossover window.",
+      "automatic_from_sandbox": false
+    }
+  ],
+  "schedule_policy": {
+    "timezone_display": "Asia/Kolkata",
+    "prime_time_ist": "19:30-22:00",
+    "prime_time_utc": "14:00-16:30",
+    "shorts_cadence_hours": 48,
+    "delete_existing_videos": false,
+    "unlist_legacy_videos_before_schedule": true
+  },
+  "slots": [
+    {
+      "slot_id": "S01_A",
+      "format": "short",
+      "day_offset": 1,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "A_video",
+      "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+      "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
+      "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
+      "pinned_comment": "What helps you hold a calm boundary without over-explaining?",
+      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+    },
+    {
+      "slot_id": "S02_B",
+      "format": "short",
+      "day_offset": 3,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "B_video",
+      "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+      "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Pause | You Don't Owe an Immediate Reply #shorts",
+      "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
+      "pinned_comment": "How do you give yourself space before replying to urgent pressure?",
+      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+    },
+    {
+      "slot_id": "S03_C",
+      "format": "short",
+      "day_offset": 5,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "C_video",
+      "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+      "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Exit | Step Away Before a Conversation Turns Toxic #shorts",
+      "backup_title": "When to Walk Away Calmly | The Exit #shorts",
+      "pinned_comment": "What is your signal that it is time to calmly step away from a conversation?",
+      "playlists": ["Unfortunately Human Shorts", "Social Signals & Misunderstandings"]
+    },
+    {
+      "slot_id": "S04_NEW",
+      "format": "short",
+      "day_offset": 7,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": null,
+      "filename": null,
+      "sha256": null,
+      "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
+      "primary_title": "When No Is Not Enough | Real Boundaries Are Actions #shorts",
+      "backup_title": "They Ignored Your No — Do This Next #shorts",
+      "pinned_comment": "What action works best when someone keeps testing your no?",
+      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+    },
+    {
+      "slot_id": "S05_NEW",
+      "format": "short",
+      "day_offset": 9,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": null,
+      "filename": null,
+      "sha256": null,
+      "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
+      "primary_title": "Why I Said Sorry Isn't Enough | A Better Apology #shorts",
+      "backup_title": "Real Apology vs Guilt Trap #shorts",
+      "pinned_comment": "What makes an apology feel genuinely trustworthy to you?",
+      "playlists": ["Unfortunately Human Shorts", "Relationships: Patterns, Not Diagnoses"]
+    },
+    {
+      "slot_id": "L01_NEW",
+      "format": "long",
+      "day_offset": 12,
+      "publish_time_ist": "20:00",
+      "publish_time_utc": "14:30",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": null,
+      "filename": null,
+      "sha256": null,
+      "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
+      "primary_title": "The Quiet No: Why Calm Boundaries Beat Over-Explaining",
+      "backup_title": "Why Explaining Your Boundaries Invites Manipulation",
+      "pinned_comment": "Which part of setting a quiet boundary feels hardest in everyday life?",
+      "playlists": ["Start Here: Human Behavior Without the Hype", "Boundaries You Can Actually Use"]
+    }
+  ],
+  "boundaries": {
+    "youtube_api_executed_from_sandbox": false,
+    "auto_publish_without_oauth": false,
+    "youtube_branding_applied_live": false,
+    "legacy_videos_unlisted_live": false,
+    "permanent_delete_authorized": false
+  },
+  "truth": "Launch schedule, metadata-scrubbed DP/Banner hashes, and unlist-before-schedule order are verified locally. No YouTube Studio write, unlist, branding apply, or upload has been executed from this sandbox."
+}

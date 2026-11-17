@@ -36,7 +36,7 @@ SHA = scoped.SHA
 WORKFLOW = scoped.WORKFLOW
 ScopeError = scoped.ScopeError
 MAIN_REF = 'refs/heads/main'
-ALLOWED_MAIN_EVENTS = frozenset({'push', 'workflow_dispatch'})
+ALLOWED_MAIN_EVENTS = frozenset({'push', 'workflow_dispatch', 'schedule'})
 
 
 @dataclass(frozen=True)

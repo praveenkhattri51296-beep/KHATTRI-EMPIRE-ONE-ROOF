@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "channel": {
     "name": "Unfortunately Human",
     "handle": "@unfortunatelyhuman_",
@@ -8,6 +8,26 @@
     "translated_captions_allowed": false,
     "english_captions_enabled": true,
     "visual_dna": "DP-matched textured black, warm ivory, deep burgundy, restrained blue accent; dark psychology self-defense tone without diagnosis or fearbait"
+  },
+  "lifetime_guardrails": {
+    "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17)",
+    "publish_authorized": false,
+    "automated_direct_youtube_push_allowed": false,
+    "owner_manual_review_and_green_signal_required": true,
+    "delete_existing_videos_allowed": false,
+    "unlist_only_policy": true,
+    "locked_originals_immutable": true
+  },
+  "vision_and_retention_rules": {
+    "shorts_target_retention_seconds": {
+      "min": 30,
+      "max": 35,
+      "applies_to": "new_upcoming_shorts",
+      "locked_abc_preserved_untouched": true
+    },
+    "psychological_hook_policy": "you_your_direct_address_required",
+    "diagnostic_fearbait_forbidden": true,
+    "english_only_no_dubbing": true
   },
   "clean_branding_derivatives": {
     "originals_untouched": true,
@@ -41,25 +61,25 @@
     {
       "order": 2,
       "id": "unlist_legacy_offbrand_videos",
-      "action": "Set older legacy/pre-V3 videos to Unlisted (never permanently delete) before applying new branding and launch schedule.",
+      "action": "Set older legacy/off-brand videos to Unlisted (never permanently delete) before applying new branding and launch schedule.",
       "automatic_from_sandbox": false
     },
     {
       "order": 3,
       "id": "apply_clean_dp_banner_about_playlists",
-      "action": "Upload metadata-scrubbed clean DP (800x800) and Banner (2560x1440), set English-only About copy, and create the 5 channel playlists.",
+      "action": "Upload metadata-scrubbed clean DP (800x800) and Banner (2560x1440, safe crop 1235x338), set English-only About copy, and create the 5 channel playlists.",
       "automatic_from_sandbox": false
     },
     {
       "order": 4,
       "id": "complete_rights_and_playback_qc",
-      "action": "Verify exact-asset rights evidence and human mobile playback on each cut before switching scheduled items to Public.",
+      "action": "Verify exact-asset rights evidence and human mobile playback on each cut before Owner green-signals switching scheduled items to Public.",
       "automatic_from_sandbox": false
     },
     {
       "order": 5,
       "id": "schedule_prime_time_uploads",
-      "action": "Upload and schedule Shorts A, B V3, C V3 (then S04, S05 and L01 once rendered) in the 19:30-22:00 IST / 14:00-16:30 UTC Global Crossover window.",
+      "action": "Upload and schedule Shorts A, B V3, C V3 with clean 1280x720 V3 thumbnails (then 30-35s S04, S05 and L01 once rendered) in the 19:30-22:00 IST / 14:00-16:30 UTC Global Crossover window.",
       "automatic_from_sandbox": false
     }
   ],
@@ -83,9 +103,18 @@
       "asset_key": "A_video",
       "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
       "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+      "v3_thumbnail": {
+        "filename": "EP01-A-the-quiet-no-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1304428,
+        "sha256": "dd329ec7c80ea2577315fa8c54bce1a8ac4bfc7ea2582dd41f466f959e06e1f3",
+        "metadata_scrubbed": true
+      },
       "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
       "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
       "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
+      "description": "Every extra excuse you give invites negotiation. A quiet no protects your boundary without raising your voice. Unfortunately Human explores everyday human behavior, dark psychology patterns, and practical calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #humanbehavior #psychology #shorts",
       "pinned_comment": "What helps you hold a calm boundary without over-explaining?",
       "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
     },
@@ -100,9 +129,18 @@
       "asset_key": "B_video",
       "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
       "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+      "v3_thumbnail": {
+        "filename": "EP01-B-the-pause-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1265514,
+        "sha256": "d7d4bf865cdc8b2ce5f0527629e26fa16f27838615c296948a4009b9abb80483",
+        "metadata_scrubbed": true
+      },
       "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
       "primary_title": "The Pause | You Don't Owe an Immediate Reply #shorts",
       "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
+      "description": "When a message demands an answer right now, someone else's urgency does not automatically become your obligation. Your pause is where your clarity lives. Unfortunately Human explores everyday human behavior, pressure tactics, and calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #manipulation #boundaries #humanbehavior #shorts",
       "pinned_comment": "How do you give yourself space before replying to urgent pressure?",
       "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
     },
@@ -117,9 +155,18 @@
       "asset_key": "C_video",
       "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
       "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+      "v3_thumbnail": {
+        "filename": "EP01-C-the-exit-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1246235,
+        "sha256": "759b233c9718711019d10631e300a6f597d4838e17c4625f6adc9cdded73bfe5",
+        "metadata_scrubbed": true
+      },
       "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
-      "primary_title": "The Exit | Step Away Before a Conversation Turns Toxic #shorts",
-      "backup_title": "When to Walk Away Calmly | The Exit #shorts",
+      "primary_title": "The Exit | Walk Away Before Disrespect Drains Your Clarity #shorts",
+      "backup_title": "When You Should Walk Away Calmly | The Exit #shorts",
+      "description": "When a conversation shifts from discussion to disrespect, staying longer rarely fixes it—your calm exit protects your clarity. Next up: When Your No Isn't Enough. Unfortunately Human explores everyday human behavior and practical self-defense boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #communication #humanbehavior #shorts",
       "pinned_comment": "What is your signal that it is time to calmly step away from a conversation?",
       "playlists": ["Unfortunately Human Shorts", "Social Signals & Misunderstandings"]
     },
@@ -131,12 +178,15 @@
       "publish_time_utc": "15:00",
       "language": "en-US",
       "dubbing": false,
+      "target_duration_seconds": "30-35",
       "asset_key": null,
       "filename": null,
       "sha256": null,
+      "v3_thumbnail": null,
       "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
-      "primary_title": "When No Is Not Enough | Real Boundaries Are Actions #shorts",
-      "backup_title": "They Ignored Your No — Do This Next #shorts",
+      "primary_title": "When Your No Isn't Enough | Real Boundaries Are Actions #shorts",
+      "backup_title": "They Ignored Your No — What You Do Next #shorts",
+      "description": "If someone keeps testing your words, repeating yourself won't change their behavior—your follow-through action is the real boundary. Paced for 30-35s retention. Unfortunately Human explores everyday human behavior and practical self-defense boundaries. Educational content only. #darkpsychology #boundaries #humanbehavior #shorts",
       "pinned_comment": "What action works best when someone keeps testing your no?",
       "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
     },
@@ -148,12 +198,15 @@
       "publish_time_utc": "15:00",
       "language": "en-US",
       "dubbing": false,
+      "target_duration_seconds": "30-35",
       "asset_key": null,
       "filename": null,
       "sha256": null,
+      "v3_thumbnail": null,
       "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
-      "primary_title": "Why I Said Sorry Isn't Enough | A Better Apology #shorts",
-      "backup_title": "Real Apology vs Guilt Trap #shorts",
+      "primary_title": "How You Know an Apology Is Real (Not a Guilt Trap) #shorts",
+      "backup_title": "Why 'Sorry' Without Change Wastes Your Trust #shorts",
+      "description": "Notice whether an apology owns the impact on you or subtly flips the blame back onto your reaction. Paced for 30-35s retention. Unfortunately Human explores everyday relationship patterns without armchair diagnosis or fearbait. Educational content only. #darkpsychology #relationships #boundaries #humanbehavior #shorts",
       "pinned_comment": "What makes an apology feel genuinely trustworthy to you?",
       "playlists": ["Unfortunately Human Shorts", "Relationships: Patterns, Not Diagnoses"]
     },
@@ -168,19 +221,22 @@
       "asset_key": null,
       "filename": null,
       "sha256": null,
+      "v3_thumbnail": null,
       "asset_status": "SCRIPT_DRAFT_RENDER_PENDING",
-      "primary_title": "The Quiet No: Why Calm Boundaries Beat Over-Explaining",
-      "backup_title": "Why Explaining Your Boundaries Invites Manipulation",
-      "pinned_comment": "Which part of setting a quiet boundary feels hardest in everyday life?",
+      "primary_title": "The Quiet No: Why Over-Explaining Weakens Your Boundaries",
+      "backup_title": "How Your Calm Silence Stops Emotional Pressure",
+      "description": "Why do people push harder the moment you start explaining your refusal? In this full episode, Unfortunately Human breaks down how over-explaining hands away your leverage and how you can hold calm, practical boundaries in everyday life—without diagnosis or fearbait. Educational content only.",
+      "pinned_comment": "Which part of setting a quiet boundary feels hardest in your everyday life?",
       "playlists": ["Start Here: Human Behavior Without the Hype", "Boundaries You Can Actually Use"]
     }
   ],
   "boundaries": {
+    "publish_authorized": false,
     "youtube_api_executed_from_sandbox": false,
     "auto_publish_without_oauth": false,
     "youtube_branding_applied_live": false,
     "legacy_videos_unlisted_live": false,
     "permanent_delete_authorized": false
   },
-  "truth": "Launch schedule, metadata-scrubbed DP/Banner hashes, and unlist-before-schedule order are verified locally. No YouTube Studio write, unlist, branding apply, or upload has been executed from this sandbox."
+  "truth": "Drive 01-YouTube-CH1 clutter archived (15 old superseded files moved to 99-ARCHIVE-OLD-DRAFTS), 3 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, You/Your hook titles/descriptions & 30-35s retention pacing locked, and publish_authorized=false lifetime guardrail enforced. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox."
 }

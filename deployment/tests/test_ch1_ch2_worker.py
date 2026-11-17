@@ -722,6 +722,116 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(res["ok"])
             self.assertIn("voice_lock_publish_breach", res["failures"])
 
+        # 6b) Strict voice anti-similarity tamper or character voice overlap MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            ve = troot / "toonbaazi/production/episodes/tb-s01e01/voice-emotion-direction.json"
+            ve.parent.mkdir(parents=True, exist_ok=True)
+            ve.write_text(
+                json.dumps(
+                    {
+                        "strict_thresholds": {
+                            "min_pairwise_f0_gap_hz": 5.0,
+                            "min_pairwise_formant_distance": 0.22,
+                            "min_emotion_modes_per_lead": 4,
+                            "zero_voice_id_overlap": True,
+                            "forbidden_cross_pillar_voices": ["voice-02"],
+                        },
+                        "character_profiles": {
+                            "GOLU": {"shortlisted_voice_ids": ["voice-46"]},
+                            "ROCKY": {"shortlisted_voice_ids": ["voice-46"]},
+                        },
+                        "boundaries": {"authorizes_external_publish": False},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("voice_anti_similarity_f0_weakened", res["failures"])
+            self.assertIn("voice_overlap_breach:ROCKY:voice-46", res["failures"])
+
+        # 6c) Chief Film/Animation Director Triad & 5-Agent Voice QC Squad removal MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            ca_path = troot / "toonbaazi/creative-agents.json"
+            ca_doc = json.loads(ca_path.read_text(encoding="utf-8"))
+            ca_doc["agents"] = [
+                {"id": "rogue_director", "owns": "x", "must_produce": ["y"]}
+                if a["id"] == "animation_director"
+                else a
+                for a in ca_doc["agents"]
+            ]
+            ca_path.write_text(json.dumps(ca_doc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("chief_director_triad_removed_from_agents", res["failures"])
+
+        # 6d) Outside-repo --voice-qc-path verifies strict anti-similarity & emotion direction cleanly
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as ext_tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            vqc = Path(ext_tmp) / "voice_qc.json"
+            vqc.write_text(
+                json.dumps(
+                    {
+                        "strict_thresholds": {
+                            "min_pairwise_f0_gap_hz": 20.0,
+                            "min_pairwise_formant_distance": 0.22,
+                            "min_emotion_f0_iqr_hz": 22.0,
+                            "min_emotion_modes_per_lead": 4,
+                            "min_sample_rate_hz": 44100,
+                            "max_true_peak_dbtp": -0.9,
+                            "max_noise_floor_db": -48.0,
+                            "zero_voice_id_overlap": True,
+                            "forbidden_cross_pillar_voices": ["voice-02"],
+                        },
+                        "character_profiles": {
+                            "GOLU": {"shortlisted_voice_ids": ["voice-46"]},
+                            "ROCKY": {"shortlisted_voice_ids": ["voice-55"]},
+                            "KHATTRI": {"shortlisted_voice_ids": ["voice-54"]},
+                        },
+                        "boundaries": {
+                            "claims_final_cast_locked": False,
+                            "authorizes_external_publish": False,
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ok_res = worker.probe_agent_inspector(troot, voice_qc_path=vqc)
+            self.assertTrue(ok_res["ok"], ok_res)
+            self.assertTrue(ok_res["director_triad_intact"])
+            self.assertTrue(ok_res["voice_qc_squad_intact"])
+            self.assertTrue(ok_res["strict_voice_qc_verified"])
+            self.assertTrue(ok_res["owner_final_clip_gate"])
+
+            # Cross-pillar CH1 voice-02 leak MUST fail closed
+            bad_vqc = Path(ext_tmp) / "voice_qc_bad.json"
+            bad_vqc.write_text(
+                json.dumps(
+                    {
+                        "strict_thresholds": {
+                            "min_pairwise_f0_gap_hz": 20.0,
+                            "min_pairwise_formant_distance": 0.22,
+                            "min_emotion_modes_per_lead": 4,
+                            "zero_voice_id_overlap": True,
+                            "forbidden_cross_pillar_voices": ["voice-02"],
+                        },
+                        "character_profiles": {
+                            "GOLU": {"shortlisted_voice_ids": ["voice-02"]},
+                        },
+                        "boundaries": {"authorizes_external_publish": False},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            bad_res = worker.probe_agent_inspector(troot, voice_qc_path=bad_vqc)
+            self.assertFalse(bad_res["ok"])
+            self.assertIn("voice_cross_pillar_breach:GOLU:voice-02", bad_res["failures"])
+
         # 7) Sparse container mode (only scoped receipt-contract present) passes cleanly
         with tempfile.TemporaryDirectory() as tmp:
             troot = Path(tmp)
@@ -733,7 +843,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(sparse["state"], "SCOPED_GOVERNANCE_VERIFIED")
             self.assertIs(sparse["full_suite_checked"], False)
 
-        # 8) Live HTTP /inspector endpoint serves scanner-safe status with publish locked off
+        # 8) Live HTTP /inspector endpoint serves schema v7 scanner-safe status with publish locked off
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", 0))
             free_port = sock.getsockname()[1]
@@ -744,6 +854,9 @@ class CH1CH2WorkerTests(unittest.TestCase):
             "verified_agents": 34,
             "verified_creative_agents": 22,
             "verified_runtime_agents": 12,
+            "director_triad_intact": True,
+            "voice_qc_squad_intact": True,
+            "strict_voice_qc_verified": True,
             "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
         }
         server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
@@ -751,9 +864,16 @@ class CH1CH2WorkerTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(payload["schema_version"], 7)
             self.assertTrue(payload["live"])
             self.assertTrue(payload["ok"])
             self.assertEqual(payload["verified_agents"], 34)
+            self.assertTrue(payload["director_triad_intact"])
+            self.assertTrue(payload["voice_qc_squad_intact"])
+            self.assertTrue(payload["strict_voice_qc_verified"])
+            self.assertEqual(payload["active_pillars"], ["youtube_ch1", "youtube_ch2"])
+            self.assertEqual(payload["deferred_pillars_blocked"], ["instagram", "facebook", "trading"])
+            self.assertTrue(payload["owner_final_clip_gate"])
             self.assertIs(payload["publish_authorized"], False)
             self.assertIs(payload["auto_upload_enabled"], False)
         finally:

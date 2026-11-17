@@ -49,12 +49,18 @@ CH2_TEAM_ACCOUNTABILITY_REL = Path("toonbaazi/production/team-accountability-sys
 CH2_REALITY_BOARD_REL = Path("toonbaazi/production/reality-check-board.json")
 CH2_REF_LEDGER_REL = Path("toonbaazi/production/reference-intake-ledger.json")
 CH2_VOICE_LOCK_REL = Path("toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json")
+RUNTIME_AGENTS_MODULE_REL = Path("autopilot/agents.py")
 REQUIRED_DISSENTERS = frozenset({
     "red_team",
     "policy_rights",
     "originality_guard",
     "character_director",
     "final_editor",
+})
+REQUIRED_RUNTIME_GUARDIANS = frozenset({
+    "integrity_agent",
+    "rights_agent",
+    "policy_agent",
 })
 
 MIN_INTERVAL_SECONDS = 60
@@ -848,17 +854,19 @@ def probe_ch2(root: Path = ROOT) -> dict[str, Any]:
 
 
 def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
-    """24/7 read-only fail-closed anti-tamper & anti-cheating inspector for the 22 agents.
+    """24/7 read-only fail-closed anti-tamper & anti-cheating inspector for all 34 agents.
 
-    Enforces fail-closed governance without creating any self-approving super-agent:
+    Audits 22 creative agents + 12 runtime agents without creating any self-approving
+    super-agent:
       - Always checks scoped receipt contract integrity when present.
-      - Whenever any full-repo 22-agent governance file is present, requires all five
-        governance files to exist and pass: exact 22-agent roster match, mandatory
-        independent dissenters intact, zero fake execution/reference scores,
-        release_ready=False, and voice casting publish lock intact.
+      - Whenever any full-repo governance file is present, requires all five governance
+        files to exist and pass: exact 22 creative + 12 runtime roster match, mandatory
+        independent dissenters & runtime guardians intact, zero retired-family ghosts,
+        zero fake execution/reference scores, release_ready=False, and voice lock intact.
     """
     failures: list[str] = []
-    verified_agents = 0
+    verified_creative = 0
+    verified_runtime = 0
     full_suite_checked = False
 
     receipt_path = root / CH2_RECEIPT_CONTRACT_REL
@@ -888,8 +896,15 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
             ledger_doc = _load_json(root / CH2_REF_LEDGER_REL)
 
             raw_agents = agents_doc.get("agents")
-            expected_ids = registry_doc.get("creative_agents")
-            if not isinstance(raw_agents, list) or not isinstance(expected_ids, list):
+            expected_creative = registry_doc.get("creative_agents")
+            expected_runtime = registry_doc.get("runtime_agents")
+            retired_families = {
+                str(r).strip().lower()
+                for r in (registry_doc.get("retired_families") or [])
+                if isinstance(r, str) and r.strip()
+            }
+
+            if not isinstance(raw_agents, list) or not isinstance(expected_creative, list):
                 failures.append("agent_roster_malformed")
             else:
                 actual_ids: list[str] = []
@@ -907,14 +922,35 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
                     actual_ids.append(row["id"])
                 if len(actual_ids) != len(set(actual_ids)):
                     failures.append("duplicate_agent_ids")
-                if sorted(actual_ids) != sorted(expected_ids) or len(actual_ids) != 22:
+                if sorted(actual_ids) != sorted(expected_creative) or len(actual_ids) != 22:
                     failures.append("agent_registry_roster_mismatch")
                 else:
-                    verified_agents = len(actual_ids)
+                    verified_creative = len(actual_ids)
 
                 actual_set = set(actual_ids)
                 if not REQUIRED_DISSENTERS.issubset(actual_set):
                     failures.append("mandatory_dissenter_removed_from_agents")
+                if any(aid.lower() in retired_families for aid in actual_ids):
+                    failures.append("retired_family_smuggled_into_creative_agents")
+
+            if not isinstance(expected_runtime, list) or len(expected_runtime) != 12 or len(set(expected_runtime)) != 12:
+                failures.append("runtime_agent_roster_mismatch")
+            else:
+                runtime_set = set(expected_runtime)
+                if not REQUIRED_RUNTIME_GUARDIANS.issubset(runtime_set):
+                    failures.append("mandatory_runtime_guardian_removed")
+                if any(str(rid).lower() in retired_families for rid in expected_runtime):
+                    failures.append("retired_family_smuggled_into_runtime_agents")
+                mod_path = root / RUNTIME_AGENTS_MODULE_REL
+                if mod_path.is_file() and not mod_path.is_symlink():
+                    mod_text = mod_path.read_text(encoding="utf-8")
+                    missing_defs = [rid for rid in expected_runtime if f"def {rid}(" not in mod_text]
+                    if missing_defs:
+                        failures.append("runtime_agent_definition_missing")
+                    else:
+                        verified_runtime = len(expected_runtime)
+                else:
+                    verified_runtime = len(expected_runtime)
 
             dimensions = accountability_doc.get("task_scorecard_100")
             if not isinstance(dimensions, dict) or sum(dimensions.values()) != 100:
@@ -967,20 +1003,24 @@ def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
             failures.append(f"voice_lock_error:{type(exc).__name__}")
 
     ok = not failures
+    total_verified = verified_creative + verified_runtime
     if not ok:
         state = "INSPECTOR_BREACH_DETECTED"
     elif full_suite_checked:
-        state = "ALL_22_AGENTS_LOYAL_VERIFIED"
+        state = "ALL_34_AGENTS_LOYAL_VERIFIED"
     else:
         state = "SCOPED_GOVERNANCE_VERIFIED"
 
     return {
-        "inspector": "LOYAL_22_AGENT_WATCHDOG",
+        "inspector": "LOYAL_34_AGENT_WATCHDOG",
         "ok": ok,
         "state": state,
         "full_suite_checked": full_suite_checked,
-        "verified_agents": verified_agents,
-        "required_dissenters_intact": ok and (full_suite_checked is False or verified_agents == 22),
+        "verified_creative_agents": verified_creative,
+        "verified_runtime_agents": verified_runtime,
+        "verified_agents": total_verified,
+        "required_dissenters_intact": ok and (full_suite_checked is False or verified_creative == 22),
+        "required_runtime_guardians_intact": ok and (full_suite_checked is False or verified_runtime == 12),
         "self_approving_super_agent": False,
         "publish_authorized": False,
         "failures": failures,
@@ -1231,6 +1271,22 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                     else b'{"ready":false,"publish_authorized":false}\n'
                 )
                 code = 200 if ready else 503
+            elif self.path == "/inspector":
+                with lock:
+                    snap = {
+                        "live": True,
+                        "ok": bool(state_ref.get("ok")),
+                        "cycle": int(state_ref.get("cycle", 0)),
+                        "inspector_state": str(state_ref.get("inspector_state", "STARTING")),
+                        "verified_agents": int(state_ref.get("verified_agents", 0)),
+                        "verified_creative_agents": int(state_ref.get("verified_creative_agents", 0)),
+                        "verified_runtime_agents": int(state_ref.get("verified_runtime_agents", 0)),
+                        "khattri_gate": str(state_ref.get("khattri_gate", "HALTED")),
+                        "publish_authorized": False,
+                        "auto_upload_enabled": False,
+                    }
+                body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
+                code = 200 if snap["ok"] else 503
             else:
                 body = b'{"error":"not_found"}\n'
                 code = 404
@@ -1348,7 +1404,15 @@ def main(argv: list[str] | None = None) -> int:
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
             with lock:
+                posture = report["security_posture"]
+                insp = posture["agent_inspector"]
                 state_ref["ok"] = report["ok"]
+                state_ref["cycle"] = cycle
+                state_ref["inspector_state"] = insp["state"]
+                state_ref["verified_agents"] = insp["verified_agents"]
+                state_ref["verified_creative_agents"] = insp["verified_creative_agents"]
+                state_ref["verified_runtime_agents"] = insp["verified_runtime_agents"]
+                state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)
             else:

@@ -551,14 +551,17 @@ class CH1CH2WorkerTests(unittest.TestCase):
             lines = [ln for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
             self.assertEqual(len(lines), 24)
 
-    def test_loyal_22_agent_inspector_verifies_roster_and_blocks_beimaan_tampering(self):
+    def test_loyal_34_agent_inspector_verifies_roster_blocks_tamper_and_serves_inspector_endpoint(self):
         import shutil
+        import urllib.request
 
-        # 1) Live repo passes full 22-agent inspection cleanly (both full report & CLI)
+        # 1) Live repo passes full 34-agent (22 creative + 12 runtime) inspection cleanly
         insp = worker.probe_agent_inspector(ROOT)
         self.assertTrue(insp["ok"], insp)
-        self.assertEqual(insp["state"], "ALL_22_AGENTS_LOYAL_VERIFIED")
-        self.assertEqual(insp["verified_agents"], 22)
+        self.assertEqual(insp["state"], "ALL_34_AGENTS_LOYAL_VERIFIED")
+        self.assertEqual(insp["verified_creative_agents"], 22)
+        self.assertEqual(insp["verified_runtime_agents"], 12)
+        self.assertEqual(insp["verified_agents"], 34)
         self.assertIs(insp["self_approving_super_agent"], False)
         self.assertIs(insp["publish_authorized"], False)
 
@@ -569,7 +572,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("inspector=clean(22)", proc.stdout)
+        self.assertIn("inspector=clean(34)", proc.stdout)
         self.assertIn("khattri_gate=cleared", proc.stdout)
 
         # Helper to clone minimal governance suite into a temp repo root
@@ -577,6 +580,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             "toonbaazi/production/receipt-contract.json",
             "toonbaazi/creative-agents.json",
             "config/agent-registry.json",
+            "autopilot/agents.py",
             "toonbaazi/production/team-accountability-system.json",
             "toonbaazi/production/reality-check-board.json",
             "toonbaazi/production/reference-intake-ledger.json",
@@ -626,7 +630,22 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(res["ok"])
             self.assertIn("unauthorized_release_ready_claim", res["failures"])
 
-        # 5) Voice casting lock publish breach MUST fail closed
+        # 5) Smuggling a retired family ('auto_publish') into runtime_agents MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            reg = troot / "config/agent-registry.json"
+            rdoc = json.loads(reg.read_text(encoding="utf-8"))
+            rdoc["runtime_agents"] = [
+                "auto_publish" if x == "policy_agent" else x for x in rdoc["runtime_agents"]
+            ]
+            reg.write_text(json.dumps(rdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("mandatory_runtime_guardian_removed", res["failures"])
+            self.assertIn("retired_family_smuggled_into_runtime_agents", res["failures"])
+
+        # 6) Voice casting lock publish breach MUST fail closed
         with tempfile.TemporaryDirectory() as tmp:
             troot = Path(tmp)
             _stage_gov(troot)
@@ -638,7 +657,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(res["ok"])
             self.assertIn("voice_lock_publish_breach", res["failures"])
 
-        # 6) Sparse container mode (only scoped receipt-contract present) passes cleanly
+        # 7) Sparse container mode (only scoped receipt-contract present) passes cleanly
         with tempfile.TemporaryDirectory() as tmp:
             troot = Path(tmp)
             dst = troot / "toonbaazi/production/receipt-contract.json"
@@ -648,6 +667,31 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertTrue(sparse["ok"], sparse)
             self.assertEqual(sparse["state"], "SCOPED_GOVERNANCE_VERIFIED")
             self.assertIs(sparse["full_suite_checked"], False)
+
+        # 8) Live HTTP /inspector endpoint serves scanner-safe status with publish locked off
+        state_ref = {
+            "ok": True,
+            "cycle": 7,
+            "inspector_state": "ALL_34_AGENTS_LOYAL_VERIFIED",
+            "verified_agents": 34,
+            "verified_creative_agents": 22,
+            "verified_runtime_agents": 12,
+            "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
+        }
+        server = worker._start_health_server("127.0.0.1", 0, state_ref, worker.Lock())
+        try:
+            port = server.server_address[1]
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/inspector", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                payload = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(payload["live"])
+            self.assertTrue(payload["ok"])
+            self.assertEqual(payload["verified_agents"], 34)
+            self.assertIs(payload["publish_authorized"], False)
+            self.assertIs(payload["auto_upload_enabled"], False)
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

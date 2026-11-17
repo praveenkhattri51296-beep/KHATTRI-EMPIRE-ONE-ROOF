@@ -148,10 +148,26 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
             if not YOU_HOOK_RE.search(title) or not YOU_HOOK_RE.search(backup):
                 failures.append(f"slot missing You/Your psychological hook: {sid}")
             akey = slot.get("asset_key")
+            status = str(slot.get("asset_status", ""))
             if akey is not None:
                 ref = assets_by_key.get(akey)
                 if not ref or slot.get("sha256") != ref.get("sha256") or slot.get("filename") != ref.get("name"):
                     failures.append(f"locked asset hash/name mismatch for slot: {sid}")
+            elif status.startswith("LOCKED_V4_"):
+                fname = str(slot.get("filename") or "")
+                fbytes = slot.get("bytes")
+                if (
+                    not fname.endswith(".mp4")
+                    or type(fbytes) is not int
+                    or fbytes <= 0
+                    or not SHA256_RE.fullmatch(str(slot.get("sha256", "")))
+                ):
+                    failures.append(f"v4 master asset hash/size invalid for slot: {sid}")
+                if slot.get("format") == "long":
+                    dur = slot.get("duration_seconds")
+                    if type(dur) is not int or dur < 480:
+                        failures.append(f"v4 long essay duration below 8m mid-roll threshold: {sid}")
+            if akey is not None or status.startswith("LOCKED_V4_"):
                 thumb = slot.get("v3_thumbnail")
                 if (
                     not isinstance(thumb, dict)
@@ -180,13 +196,21 @@ def run_gate(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
     assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
     failures = validate_schedule(schedule, assets)
+    slots = schedule.get("slots", []) if isinstance(schedule, dict) else []
+    v3_thumbs = sum(
+        1 for s in slots if isinstance(s, dict) and isinstance(s.get("v3_thumbnail"), dict)
+    )
+    v4_masters = sum(
+        1 for s in slots if isinstance(s, dict) and str(s.get("asset_status", "")).startswith("LOCKED_V4_")
+    )
     report = {
         "ok": not failures,
         "state": "LAUNCH_KIT_VERIFIED_OWNER_APPLY_PENDING" if not failures else "BLOCKED",
-        "slots_validated": len(schedule.get("slots", [])) if isinstance(schedule, dict) else 0,
+        "slots_validated": len(slots),
+        "v4_masters_verified": v4_masters,
         "english_only_no_dubbing": True,
         "clean_branding_scrubbed": True,
-        "v3_thumbnails_verified": 3,
+        "v3_thumbnails_verified": v3_thumbs,
         "delete_existing_videos": False,
         "publish_authorized": False,
         "automated_direct_youtube_push_allowed": False,
@@ -200,6 +224,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
     return (
         f"CH1_LAUNCH_KIT_{'OK' if report.get('ok') else 'BLOCKED'} "
         f"slots={report.get('slots_validated')} "
+        f"v4_masters={report.get('v4_masters_verified')} "
         f"v3_thumbs={report.get('v3_thumbnails_verified')} "
         f"english_only=true dubbing=false delete_existing=false "
         f"publish_authorized=false direct_push=false live_applied=false"
@@ -269,6 +294,8 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
             ),
         ),
         ("claim_live_youtube_boundary", lambda s: s["boundaries"].__setitem__("youtube_api_executed_from_sandbox", True)),
+        ("tamper_v4_long_master_sha", lambda s: s["slots"][5].__setitem__("sha256", "badhash")),
+        ("tamper_v4_long_thumbnail_oversize", lambda s: s["slots"][5]["v3_thumbnail"].__setitem__("bytes", 2_500_000)),
     ]
 
     blocked: list[str] = []

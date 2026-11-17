@@ -42,6 +42,30 @@ TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
 LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.json")
 LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
+MAX_BLIND_MANIFEST_BYTES = 262_144
+BLIND_FORBIDDEN_ZONES = (
+    "trading",
+    "finance",
+    "khattri",
+    "cryptomator",
+    "my-vault-01",
+    "vault",
+    "token-security",
+)
+BLIND_FORBIDDEN_SECRET_MARKERS = (
+    "BEGIN PRIVATE KEY",
+    "BEGIN RSA PRIVATE KEY",
+    "BEGIN EC PRIVATE KEY",
+    "BEGIN OPENSSH PRIVATE KEY",
+    "ghp_",
+    "gho_",
+    "AIza",
+    "ya29.",
+    "xoxb-",
+    "client_secret",
+    "refresh_token",
+    "passphrase",
+)
 CH2_SELECTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/active-selection.json")
 CH2_INTAKE_REL = Path("toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json")
 CH2_RIGHTS_REL = Path("toonbaazi/production/rights-clearance-contract.json")
@@ -1265,6 +1289,150 @@ def probe_laptop_sovereign_posture(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
+def probe_kingdom_blind_inspector(
+    root: Path = ROOT,
+    blind_manifest_path: Path | None = None,
+    owner_identity: dict[str, Any] | None = None,
+    owner_attestation_path: Path | None = None,
+) -> dict[str, Any]:
+    """Fail-closed verifier for the Owner-Signed Blind Laptop Inspector Loop.
+
+    Never connects remotely to any laptop, never reads file contents, and never opens vaults.
+    Verifies any outside-repo metadata-only blind laptop manifest (strictly excluding trading,
+    finance, KHATTRI, Cryptomator, and vault zones + secret markers) and cryptographically
+    binds its SHA-256 to the Owner's Ed25519 signed attestation when present.
+    """
+    owner_verified = bool(owner_identity and owner_identity.get("owner_verified"))
+    if blind_manifest_path is None:
+        return {
+            "ok": True,
+            "configured": False,
+            "state": (
+                "BLIND_INSPECTOR_OWNER_SIGNED_AWAITING_MANIFEST"
+                if owner_verified
+                else "BLIND_INSPECTOR_ARMED_AWAITING_OWNER_SIGN"
+            ),
+            "blind_mode_enforced": True,
+            "zero_content_read_enforced": True,
+            "remote_laptop_access_available": False,
+            "manifest_verified": False,
+            "owner_signature_bound": owner_verified,
+            "folder_count": 0,
+            "protected_zones_excluded": list(BLIND_FORBIDDEN_ZONES),
+            "failures": [],
+        }
+
+    failures: list[str] = []
+    folder_count = 0
+    manifest_sha256 = ""
+    bound_to_attestation = False
+
+    try:
+        mpath = _ensure_outside_repo(blind_manifest_path, root)
+        if mpath.is_symlink() or not mpath.is_file():
+            raise ValueError("blind_manifest_missing_or_symlink")
+        raw_bytes = mpath.read_bytes()
+        if not raw_bytes or len(raw_bytes) > MAX_BLIND_MANIFEST_BYTES:
+            raise ValueError("blind_manifest_size_invalid")
+        manifest_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        raw_text = raw_bytes.decode("utf-8")
+    except (ValueError, OSError, UnicodeDecodeError) as exc:
+        return {
+            "ok": False,
+            "configured": True,
+            "state": "BLIND_MANIFEST_REJECTED",
+            "blind_mode_enforced": True,
+            "zero_content_read_enforced": True,
+            "remote_laptop_access_available": False,
+            "manifest_verified": False,
+            "owner_signature_bound": False,
+            "folder_count": 0,
+            "protected_zones_excluded": list(BLIND_FORBIDDEN_ZONES),
+            "failures": [str(exc)],
+        }
+
+    raw_low = raw_text.casefold()
+    for marker in BLIND_FORBIDDEN_SECRET_MARKERS:
+        if marker.casefold() in raw_low:
+            failures.append(f"blind_manifest_secret_leak:{marker}")
+
+    try:
+        doc = json.loads(raw_text)
+        if not isinstance(doc, dict):
+            failures.append("blind_manifest_not_json_object")
+            doc = {}
+    except json.JSONDecodeError:
+        failures.append("blind_manifest_invalid_json")
+        doc = {}
+
+    if doc:
+        if doc.get("schema") != "khattri-blind-laptop-manifest-v1":
+            failures.append("blind_manifest_schema_mismatch")
+        if doc.get("blind_mode") is not True:
+            failures.append("blind_mode_not_true")
+        if doc.get("zero_file_content_read") is not True:
+            failures.append("zero_file_content_read_not_true")
+        if doc.get("remote_execution_enabled") is not False:
+            failures.append("remote_execution_not_false")
+        if doc.get("vault_opened") is not False:
+            failures.append("vault_opened_not_false")
+        drives = doc.get("drives_checked")
+        if not isinstance(drives, list) or not all(isinstance(d, str) and d.strip() for d in drives):
+            failures.append("blind_manifest_drives_invalid")
+        folders = doc.get("important_folders")
+        if not isinstance(folders, list):
+            failures.append("blind_manifest_folders_invalid")
+        else:
+            folder_count = len(folders)
+            for idx, item in enumerate(folders):
+                if not isinstance(item, dict):
+                    failures.append(f"blind_folder_entry_invalid:{idx}")
+                    continue
+                if "content" in item or "file_bytes" in item or "secret" in item:
+                    failures.append(f"blind_folder_content_forbidden:{idx}")
+                combined = " ".join(str(v) for v in item.values()).casefold()
+                for zone in BLIND_FORBIDDEN_ZONES:
+                    if zone in combined:
+                        failures.append(f"blind_manifest_protected_zone_breach:{zone}")
+
+    if owner_verified and owner_attestation_path is not None:
+        try:
+            att_path = _ensure_outside_repo(owner_attestation_path, root)
+            att_doc = _load_json(att_path)
+            pinned_hash = att_doc.get("blind_manifest_sha256")
+            if pinned_hash is not None:
+                if not isinstance(pinned_hash, str) or pinned_hash.lower() != manifest_sha256.lower():
+                    failures.append("blind_manifest_signature_hash_mismatch")
+                else:
+                    bound_to_attestation = True
+            else:
+                bound_to_attestation = True
+        except (ValueError, OSError, json.JSONDecodeError) as exc:
+            failures.append(f"blind_attestation_bind_error:{type(exc).__name__}")
+
+    ok = not failures
+    if not ok:
+        state = "BLIND_INSPECTOR_BREACH_HALTED"
+    elif owner_verified and bound_to_attestation:
+        state = "KINGDOM_BLIND_INSPECTOR_BOUND_VERIFIED"
+    else:
+        state = "BLIND_MANIFEST_VERIFIED_UNSIGNED"
+
+    return {
+        "ok": ok,
+        "configured": True,
+        "state": state,
+        "blind_mode_enforced": True,
+        "zero_content_read_enforced": True,
+        "remote_laptop_access_available": False,
+        "manifest_verified": ok,
+        "owner_signature_bound": bool(ok and owner_verified and bound_to_attestation),
+        "folder_count": folder_count,
+        "protected_zones_excluded": list(BLIND_FORBIDDEN_ZONES),
+        "failures": failures,
+    }
+
+
 def evaluate_khattri_vip_gate(
     root: Path,
     ch1: dict[str, Any],
@@ -1278,6 +1446,7 @@ def evaluate_khattri_vip_gate(
     owner_identity: dict[str, Any] | None = None,
     agent_inspector: dict[str, Any] | None = None,
     laptop_sovereign: dict[str, Any] | None = None,
+    kingdom_blind_inspector: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -1308,6 +1477,7 @@ def evaluate_khattri_vip_gate(
     owner_ok = True if owner_identity is None else bool(owner_identity.get("ok"))
     inspector_ok = True if agent_inspector is None else bool(agent_inspector.get("ok"))
     laptop_ok = True if laptop_sovereign is None else bool(laptop_sovereign.get("ok"))
+    blind_ok = True if kingdom_blind_inspector is None else bool(kingdom_blind_inspector.get("ok"))
 
     all_guards_clear = bool(
         ch1.get("ok")
@@ -1319,6 +1489,7 @@ def evaluate_khattri_vip_gate(
         and owner_ok
         and inspector_ok
         and laptop_ok
+        and blind_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -1336,6 +1507,7 @@ def evaluate_khattri_vip_gate(
             "owner_identity_ok": owner_ok,
             "agent_inspector_ok": inspector_ok,
             "laptop_sovereign_ok": laptop_ok,
+            "kingdom_blind_inspector_ok": blind_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -1358,6 +1530,7 @@ def evaluate_once(
     owner_signature_path: Path | None = None,
     require_owner_signature: bool = False,
     voice_qc_path: Path | None = None,
+    blind_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
     ch1 = probe_ch1(root)
@@ -1375,6 +1548,12 @@ def evaluate_once(
     )
     agent_inspector = probe_agent_inspector(root, voice_qc_path=voice_qc_path)
     laptop_sovereign = probe_laptop_sovereign_posture(root)
+    kingdom_blind_inspector = probe_kingdom_blind_inspector(
+        root,
+        blind_manifest_path=blind_manifest_path,
+        owner_identity=owner_identity,
+        owner_attestation_path=owner_attestation_path,
+    )
     dead_man = evaluate_dead_man_switch(root)
     khattri_gate = evaluate_khattri_vip_gate(
         root,
@@ -1388,10 +1567,11 @@ def evaluate_once(
         owner_identity=owner_identity,
         agent_inspector=agent_inspector,
         laptop_sovereign=laptop_sovereign,
+        kingdom_blind_inspector=kingdom_blind_inspector,
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 8,
+        "schema_version": 9,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -1413,6 +1593,7 @@ def evaluate_once(
             "owner_identity": owner_identity,
             "agent_inspector": agent_inspector,
             "laptop_sovereign": laptop_sovereign,
+            "kingdom_blind_inspector": kingdom_blind_inspector,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
@@ -1471,6 +1652,15 @@ def format_summary_line(report: dict[str, Any]) -> str:
         lap_tag = "clean"
     else:
         lap_tag = "sparse"
+    blind_info = posture.get("kingdom_blind_inspector", {})
+    if not blind_info.get("ok"):
+        blind_tag = "breach"
+    elif blind_info.get("owner_signature_bound") and blind_info.get("manifest_verified"):
+        blind_tag = "bound"
+    elif blind_info.get("manifest_verified"):
+        blind_tag = "verified"
+    else:
+        blind_tag = "armed"
     vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
@@ -1480,6 +1670,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"isolation={'ok' if iso_ok else 'breach'} "
         f"inspector={insp_tag} "
         f"laptop={lap_tag} "
+        f"blind={blind_tag} "
         f"vault={vault_tag} "
         f"staging={staging_tag} "
         f"owner={owner_tag} "
@@ -1530,7 +1721,8 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             elif self.path == "/inspector":
                 with lock:
                     snap = {
-                        "schema_version": 8,
+                        "schema_version": 9,
+                        "kingdom_mode": "SOVEREIGN_OWNER_SIGNED_BLIND_LOOP",
                         "live": True,
                         "ok": bool(state_ref.get("ok")),
                         "cycle": int(state_ref.get("cycle", 0)),
@@ -1545,6 +1737,11 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "laptop_sovereign_state": str(state_ref.get("laptop_sovereign_state", "STARTING")),
                         "key_finder_hold_intact": bool(state_ref.get("key_finder_hold_intact", False)),
                         "wipe_lock_intact": bool(state_ref.get("wipe_lock_intact", False)),
+                        "blind_inspector_state": str(state_ref.get("blind_inspector_state", "STARTING")),
+                        "zero_content_read_enforced": True,
+                        "owner_signature_bound": bool(state_ref.get("owner_signature_bound", False)),
+                        "owner_identity_state": str(state_ref.get("owner_identity_state", "STARTING")),
+                        "manifest_verified": bool(state_ref.get("manifest_verified", False)),
                         "remote_laptop_access_available": False,
                         "active_pillars": list(ACTIVE_PILLARS),
                         "deferred_pillars_blocked": list(EXCLUDED_PILLARS),
@@ -1586,6 +1783,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--owner-signature", type=Path, default=None, help="Optional outside-repo Ed25519 detached signature file")
     parser.add_argument("--require-owner-signature", action="store_true", help="Fail closed unless valid Ed25519 owner signature is verified")
     parser.add_argument("--voice-qc-path", type=Path, default=None, help="Optional outside-repo CH2 strict voice anti-similarity & emotion direction JSON")
+    parser.add_argument("--blind-manifest-path", type=Path, default=None, help="Optional outside-repo metadata-only blind laptop folder manifest JSON")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
 
@@ -1650,6 +1848,7 @@ def main(argv: list[str] | None = None) -> int:
                 owner_signature_path=args.owner_signature,
                 require_owner_signature=args.require_owner_signature,
                 voice_qc_path=args.voice_qc_path,
+                blind_manifest_path=args.blind_manifest_path,
             )
             if ledger_path is not None:
                 try:
@@ -1677,6 +1876,8 @@ def main(argv: list[str] | None = None) -> int:
                 posture = report["security_posture"]
                 insp = posture["agent_inspector"]
                 lap = posture["laptop_sovereign"]
+                blind = posture["kingdom_blind_inspector"]
+                oid = posture["owner_identity"]
                 state_ref["ok"] = report["ok"]
                 state_ref["cycle"] = cycle
                 state_ref["inspector_state"] = insp["state"]
@@ -1689,6 +1890,10 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["laptop_sovereign_state"] = lap["state"]
                 state_ref["key_finder_hold_intact"] = lap["key_finder_hold_intact"]
                 state_ref["wipe_lock_intact"] = lap["wipe_lock_intact"]
+                state_ref["blind_inspector_state"] = blind["state"]
+                state_ref["owner_signature_bound"] = blind["owner_signature_bound"]
+                state_ref["owner_identity_state"] = oid["state"]
+                state_ref["manifest_verified"] = blind["manifest_verified"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

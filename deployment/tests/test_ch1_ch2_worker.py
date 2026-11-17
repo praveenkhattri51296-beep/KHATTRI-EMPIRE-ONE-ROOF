@@ -322,6 +322,220 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertIn("[KHATTRI-GATE HALTED] STOPPER ENGAGED", halted.stdout)
             self.assertNotIn("rasta do aur salute maaro", halted.stdout)
 
+    def test_contract_isolation_enforces_youtube_only_and_halts_trading_or_publish_env_hooks(self):
+        iso = worker.probe_contract_isolation(ROOT)
+        self.assertTrue(iso["ok"], iso)
+        self.assertEqual(iso["state"], "ISOLATED_YOUTUBE_ONLY")
+        self.assertIs(iso["trading_finance_access"], False)
+        self.assertIs(iso["publish_capability"], False)
+
+        # Tampered contract claiming trading_finance_access=True MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config"
+            cfg.mkdir(parents=True, exist_ok=True)
+            contract = json.loads((ROOT / worker.TRINETRA_CONTRACT_REL).read_text(encoding="utf-8"))
+            contract["boundaries"]["trading_finance_access"] = True
+            (cfg / "trinetra-sovereign-mesh-contract.json").write_text(json.dumps(contract), encoding="utf-8")
+            bad_iso = worker.probe_contract_isolation(Path(tmp))
+            self.assertFalse(bad_iso["ok"])
+            self.assertEqual(bad_iso["state"], "CONTRACT_BREACH")
+            self.assertIn("contract_boundary_breach:trading_finance_access", bad_iso["failures"])
+
+        # Forbidden trading / Meta / direct-publish env flags MUST trip dead-man exit code 2
+        for var in ("PUBLISH_AUTHORIZED", "AUTO_UPLOAD", "ALLOW_TRADING", "ENABLE_TRADING", "ENABLE_INSTAGRAM_AUTO"):
+            env = dict(os.environ, **{var: "true"})
+            proc = subprocess.run(
+                [sys.executable, "-I", "-B", str(WORKER_SCRIPT), "--root", str(ROOT), "--once", "--summary-only"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2, f"{var} failed to trigger dead-man switch")
+
+    def test_staging_asset_guard_blocks_zero_byte_duplicates_secrets_symlinks_and_repo_paths(self):
+        # Inside-repo staging path MUST be rejected
+        inside = worker.audit_staging_assets(ROOT / "config", ROOT)
+        self.assertFalse(inside["ok"])
+        self.assertEqual(inside["state"], "STAGING_PATH_REJECTED")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stage = Path(tmp) / "staging"
+            stage.mkdir()
+            (stage / "s04.mp4").write_bytes(b"unique-ch1-short-s04-bytes")
+            (stage / "s05.mp4").write_bytes(b"unique-ch1-short-s05-bytes")
+            clean = worker.audit_staging_assets(stage, ROOT)
+            self.assertTrue(clean["ok"], clean)
+            self.assertEqual(clean["state"], "STAGING_ASSETS_CLEAN")
+            self.assertEqual(clean["scanned_files"], 2)
+            self.assertEqual(clean["unique_hashes"], 2)
+
+            # CLI pass with --staging-dir + --vip-escort
+            ok_proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only", "--vip-escort",
+                    "--staging-dir", str(stage),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
+            self.assertIn("staging=clean(2)", ok_proc.stdout)
+            self.assertIn("khattri_gate=cleared", ok_proc.stdout)
+
+            # 1) Zero-byte file MUST fail closed & halt Khattri-Gate
+            empty_file = stage / "corrupt_empty.mp4"
+            empty_file.write_bytes(b"")
+            bad_zero = worker.audit_staging_assets(stage, ROOT)
+            self.assertFalse(bad_zero["ok"])
+            self.assertEqual(bad_zero["zero_byte_files"], 1)
+            empty_file.unlink()
+
+            # 2) Duplicate SHA-256 content MUST fail closed
+            dup_file = stage / "s04_duplicate.mp4"
+            dup_file.write_bytes(b"unique-ch1-short-s04-bytes")
+            bad_dup = worker.audit_staging_assets(stage, ROOT)
+            self.assertFalse(bad_dup["ok"])
+            self.assertEqual(bad_dup["duplicate_hashes"], 1)
+            dup_proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only", "--vip-escort",
+                    "--staging-dir", str(stage),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(dup_proc.returncode, 1)
+            self.assertIn("staging=failed", dup_proc.stdout)
+            self.assertIn("[KHATTRI-GATE HALTED] STOPPER ENGAGED", dup_proc.stdout)
+            dup_file.unlink()
+
+            # 3) Leaked .env / secret file MUST fail closed
+            env_leak = stage / ".env"
+            env_leak.write_text("SECRET=1\n", encoding="utf-8")
+            bad_secret = worker.audit_staging_assets(stage, ROOT)
+            self.assertFalse(bad_secret["ok"])
+            self.assertEqual(bad_secret["secret_leaks"], 1)
+            env_leak.unlink()
+
+            # 4) Symlink entry inside staging MUST fail closed
+            sym = stage / "escape_link.mp4"
+            sym.symlink_to(stage / "s04.mp4")
+            bad_sym = worker.audit_staging_assets(stage, ROOT)
+            self.assertFalse(bad_sym["ok"])
+            self.assertEqual(bad_sym["symlink_violations"], 1)
+
+    def test_real_ed25519_owner_signature_gate_verifies_valid_proof_and_blocks_tamper(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            priv = tdir / "owner_ed25519_priv.pem"
+            pub = tdir / "owner_ed25519_pub.pem"
+            att = tdir / "owner_attestation.json"
+            sig = tdir / "owner_attestation.sig"
+
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)], check=True, capture_output=True)
+            subprocess.run(["openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)], check=True, capture_output=True)
+
+            valid_payload = {
+                "owner_id": "OWNER_KHATTRI",
+                "publish_authorized": False,
+                "auto_upload_enabled": False,
+                "trading_finance_access": False,
+                "allowed_channels": ["CH1", "CH2"],
+                "expires_at_utc": "2099-12-31T23:59:59Z",
+            }
+            att.write_text(json.dumps(valid_payload, sort_keys=True), encoding="utf-8")
+            subprocess.run(
+                ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(att), "-out", str(sig)],
+                check=True,
+                capture_output=True,
+            )
+
+            # 1) Valid Ed25519 signature clears Khattri-Gate with owner=verified
+            ok_proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only", "--vip-escort",
+                    "--owner-pubkey", str(pub),
+                    "--owner-attestation", str(att),
+                    "--owner-signature", str(sig),
+                    "--require-owner-signature",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
+            self.assertIn("owner=verified", ok_proc.stdout)
+            self.assertIn("khattri_gate=cleared", ok_proc.stdout)
+            self.assertNotRegex(ok_proc.stdout, r"[0-9a-fA-F]{16,}")
+
+            # 2) --require-owner-signature without proof MUST fail closed
+            missing_proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only", "--vip-escort",
+                    "--require-owner-signature",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(missing_proc.returncode, 1)
+            self.assertIn("owner=failed", missing_proc.stdout)
+            self.assertIn("[KHATTRI-GATE HALTED]", missing_proc.stdout)
+
+            # 3) Single-byte tamper of signed attestation MUST fail Ed25519 verify
+            att.write_text(att.read_text(encoding="utf-8").replace("OWNER_KHATTRI", "FAKE_INTRUDER"), encoding="utf-8")
+            tamper_res = worker.verify_owner_signature_gate(pub, att, sig, ROOT, require=True)
+            self.assertFalse(tamper_res["ok"])
+            self.assertEqual(tamper_res["state"], "OWNER_SIGNATURE_INVALID")
+
+            # 4) Signed attestation that tries to unlock publish_authorized=True MUST be rejected by policy
+            bad_policy = dict(valid_payload, publish_authorized=True)
+            att.write_text(json.dumps(bad_policy, sort_keys=True), encoding="utf-8")
+            subprocess.run(
+                ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(att), "-out", str(sig)],
+                check=True,
+                capture_output=True,
+            )
+            pol_res = worker.verify_owner_signature_gate(pub, att, sig, ROOT, require=True)
+            self.assertFalse(pol_res["ok"])
+            self.assertEqual(pol_res["state"], "OWNER_ATTESTATION_POLICY_VIOLATION")
+
+            # 5) Signed expired attestation MUST be rejected
+            expired_payload = dict(valid_payload, expires_at_utc="2020-01-01T00:00:00Z")
+            att.write_text(json.dumps(expired_payload, sort_keys=True), encoding="utf-8")
+            subprocess.run(
+                ["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin", "-in", str(att), "-out", str(sig)],
+                check=True,
+                capture_output=True,
+            )
+            exp_res = worker.verify_owner_signature_gate(pub, att, sig, ROOT, require=True)
+            self.assertFalse(exp_res["ok"])
+            self.assertEqual(exp_res["state"], "OWNER_ATTESTATION_EXPIRED")
+
+    def test_concurrent_ledger_writes_preserve_sha256_hash_chain(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "concurrent_audit.jsonl"
+
+            def _write(i: int) -> None:
+                worker.append_ledger_entry(ledger, {"kind": "concurrent_test", "idx": i, "publish_authorized": False})
+
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                list(pool.map(_write, range(24)))
+
+            ok, failures = worker.verify_ledger_chain(ledger)
+            self.assertTrue(ok, failures)
+            lines = [ln for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(lines), 24)
+
 
 if __name__ == "__main__":
     unittest.main()

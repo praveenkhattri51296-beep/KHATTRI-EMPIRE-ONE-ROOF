@@ -14,10 +14,13 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
+import shutil
 import signal
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -35,12 +38,14 @@ from autopilot.secret_vault import VaultError, locked_status as vault_locked_sta
 CH1_ASSETS_REL = Path("config/ch1-selected-assets.json")
 CH1_CONTROL_REL = Path("config/ch1-control-contract.json")
 CH1_LAUNCH_SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
+TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
 CH2_SELECTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/active-selection.json")
 CH2_INTAKE_REL = Path("toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json")
 CH2_RIGHTS_REL = Path("toonbaazi/production/rights-clearance-contract.json")
 
 MIN_INTERVAL_SECONDS = 60
 MAX_INTERVAL_SECONDS = 3600
+MAX_OWNER_PROOF_BYTES = 65536
 ALLOWED_HEALTH_HOSTS = frozenset({"127.0.0.1", "0.0.0.0"})
 EXCLUDED_PILLARS = ("instagram", "facebook", "trading")
 TPM_DEVICE_PATHS = (Path("/dev/tpmrm0"), Path("/dev/tpm0"))
@@ -59,6 +64,7 @@ FORBIDDEN_PLAINTEXT_SECRET_GLOBS = (
     "facebook_token*.json",
     "github_token.json",
 )
+FORBIDDEN_STAGING_SECRET_SUFFIXES = frozenset({".env", ".pem", ".key", ".p12", ".pfx", ".kdbx"})
 PLAINTEXT_SCAN_SUBDIRS = (
     Path("."),
     Path("autopilot"),
@@ -73,14 +79,22 @@ PLAINTEXT_SCAN_SUBDIRS = (
 UNAUTHORIZED_ENV_HOOKS = (
     "YOUTUBE_WRITE_AUTHORIZED",
     "AUTO_PUBLISH",
+    "AUTO_UPLOAD",
+    "PUBLISH_AUTHORIZED",
     "YOUTUBE_DIRECT_PUSH",
     "BYPASS_OWNER_GATE",
     "ZERO_TOUCH_YOUTUBE_PUSH",
+    "ALLOW_TRADING",
+    "ENABLE_TRADING",
+    "TRADING_LIVE",
+    "ENABLE_INSTAGRAM_AUTO",
+    "ENABLE_FACEBOOK_AUTO",
 )
 GENESIS_LEDGER_HASH = "0" * 64
 VIP_ESCORT_CALLOUT = (
     "VIP VIP — Babu Ji Khattri Sahab ka VIP maal nikal raha hai, rasta do aur salute maaro!"
 )
+_LEDGER_LOCK = Lock()
 
 
 class LedgerIntegrityError(RuntimeError):
@@ -96,10 +110,24 @@ def _ensure_outside_repo(path: Path, root: Path) -> Path:
     if absolute.is_symlink():
         raise ValueError("symlink_runtime_path_rejected")
     root_resolved = root.resolve()
+    resolved_target = absolute.resolve(strict=False)
+    if resolved_target == root_resolved or root_resolved in resolved_target.parents:
+        raise ValueError("runtime_path_must_be_outside_repo")
     parent_resolved = absolute.parent.resolve(strict=False)
     if parent_resolved == root_resolved or root_resolved in parent_resolved.parents:
         raise ValueError("runtime_path_must_be_outside_repo")
     return absolute
+
+
+def _stream_sha256(path: Path) -> str:
+    """Stream-hash a regular non-symlink file in 64 KiB chunks."""
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("unsafe_or_missing_regular_file")
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def probe_secret_vault(vault_path: Path | None, root: Path = ROOT) -> dict[str, Any]:
@@ -181,6 +209,379 @@ def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
+def probe_contract_isolation(
+    root: Path = ROOT,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Fail-closed enforcement of YouTube-only modular isolation (zero trading/Meta/publish)."""
+    failures: list[str] = []
+    source_env = os.environ if env is None else env
+    try:
+        contract = _load_json(root / TRINETRA_CONTRACT_REL)
+        forbidden = contract.get("forbidden")
+        boundaries = contract.get("boundaries")
+        if not isinstance(forbidden, list) or "trading or finance access" not in forbidden:
+            failures.append("contract_missing_trading_prohibition")
+        if not isinstance(boundaries, dict):
+            failures.append("contract_boundaries_invalid")
+        else:
+            for key in (
+                "publish_capability",
+                "trading_finance_access",
+                "drive_command_channel",
+                "password_collection",
+                "wipe_capability",
+            ):
+                if boundaries.get(key) is not False:
+                    failures.append(f"contract_boundary_breach:{key}")
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        failures.append(f"trinetra_contract_error:{type(exc).__name__}")
+
+    for var in UNAUTHORIZED_ENV_HOOKS:
+        val = source_env.get(var, "").strip().lower()
+        if val in ("1", "true", "yes", "on", "enable", "enabled"):
+            failures.append(f"forbidden_env_hook:{var}")
+
+    return {
+        "ok": not failures,
+        "state": "ISOLATED_YOUTUBE_ONLY" if not failures else "CONTRACT_BREACH",
+        "allowed_channels": ["CH1", "CH2"],
+        "excluded_pillars": list(EXCLUDED_PILLARS),
+        "publish_capability": False,
+        "trading_finance_access": False,
+        "failures": failures,
+    }
+
+
+def _is_forbidden_staging_filename(name: str) -> bool:
+    lower = name.lower()
+    if lower == ".env" or lower.startswith(".env."):
+        return True
+    if Path(lower).suffix in FORBIDDEN_STAGING_SECRET_SUFFIXES:
+        return True
+    return any(fnmatch.fnmatch(lower, pat.lower()) for pat in FORBIDDEN_PLAINTEXT_SECRET_GLOBS)
+
+
+def audit_staging_assets(
+    staging_dir: Path | None,
+    root: Path = ROOT,
+) -> dict[str, Any]:
+    """Read-only fail-closed asset integrity & SHA-256 duplicate guard for an external staging dir.
+
+    Rejects:
+      - paths inside the repository or symlinks
+      - zero-byte (empty) assets
+      - corrupt / unreadable files
+      - duplicate content SHA-256 digests
+      - leaked plaintext credential / secret files
+    """
+    if staging_dir is None:
+        return {
+            "configured": False,
+            "ok": True,
+            "state": "NOT_CONFIGURED_OPTIONAL",
+            "scanned_files": 0,
+            "unique_hashes": 0,
+            "zero_byte_files": 0,
+            "duplicate_hashes": 0,
+            "unreadable_files": 0,
+            "secret_leaks": 0,
+            "symlink_violations": 0,
+            "failures": [],
+        }
+
+    failures: list[str] = []
+    try:
+        checked_dir = _ensure_outside_repo(staging_dir, root)
+        if not checked_dir.is_dir():
+            return {
+                "configured": True,
+                "ok": False,
+                "state": "STAGING_DIR_INVALID",
+                "scanned_files": 0,
+                "unique_hashes": 0,
+                "zero_byte_files": 0,
+                "duplicate_hashes": 0,
+                "unreadable_files": 0,
+                "secret_leaks": 0,
+                "symlink_violations": 0,
+                "failures": ["staging_dir_missing_or_not_directory"],
+            }
+    except ValueError as exc:
+        return {
+            "configured": True,
+            "ok": False,
+            "state": "STAGING_PATH_REJECTED",
+            "scanned_files": 0,
+            "unique_hashes": 0,
+            "zero_byte_files": 0,
+            "duplicate_hashes": 0,
+            "unreadable_files": 0,
+            "secret_leaks": 0,
+            "symlink_violations": 0,
+            "failures": [str(exc)],
+        }
+
+    scanned_files = 0
+    zero_byte_files = 0
+    duplicate_hashes = 0
+    unreadable_files = 0
+    secret_leaks = 0
+    symlink_violations = 0
+    seen_digests: set[str] = set()
+
+    for dirpath, dirnames, filenames in os.walk(checked_dir, followlinks=False):
+        current = Path(dirpath)
+        safe_subdirs: list[str] = []
+        for dname in sorted(dirnames):
+            dpath = current / dname
+            if dpath.is_symlink():
+                symlink_violations += 1
+            else:
+                safe_subdirs.append(dname)
+        dirnames[:] = safe_subdirs
+
+        for fname in sorted(filenames):
+            fpath = current / fname
+            if fpath.is_symlink():
+                symlink_violations += 1
+                continue
+            if _is_forbidden_staging_filename(fname):
+                secret_leaks += 1
+                continue
+            scanned_files += 1
+            try:
+                size = fpath.stat().st_size
+                if size == 0:
+                    zero_byte_files += 1
+                    continue
+                digest = _stream_sha256(fpath)
+                if digest in seen_digests:
+                    duplicate_hashes += 1
+                else:
+                    seen_digests.add(digest)
+            except (OSError, ValueError):
+                unreadable_files += 1
+
+    if symlink_violations:
+        failures.append(f"staging_symlink_violations:{symlink_violations}")
+    if secret_leaks:
+        failures.append(f"staging_secret_leaks:{secret_leaks}")
+    if zero_byte_files:
+        failures.append(f"staging_zero_byte_files:{zero_byte_files}")
+    if duplicate_hashes:
+        failures.append(f"staging_duplicate_hashes:{duplicate_hashes}")
+    if unreadable_files:
+        failures.append(f"staging_unreadable_files:{unreadable_files}")
+
+    ok = not failures
+    return {
+        "configured": True,
+        "ok": ok,
+        "state": "STAGING_ASSETS_CLEAN" if ok else "STAGING_INTEGRITY_FAILED",
+        "scanned_files": scanned_files,
+        "unique_hashes": len(seen_digests),
+        "zero_byte_files": zero_byte_files,
+        "duplicate_hashes": duplicate_hashes,
+        "unreadable_files": unreadable_files,
+        "secret_leaks": secret_leaks,
+        "symlink_violations": symlink_violations,
+        "failures": failures,
+    }
+
+
+def verify_owner_signature_gate(
+    owner_pubkey_path: Path | None,
+    attestation_path: Path | None,
+    signature_path: Path | None,
+    root: Path = ROOT,
+    *,
+    require: bool = False,
+) -> dict[str, Any]:
+    """Real asymmetric Ed25519 Owner Identity Verification via OpenSSL pkeyutl.
+
+    Never fakes identity attestation. Reports OPTIONAL_UNCONFIGURED when unconfigured
+    and not required; halts fail-closed on missing required proof, tampered signatures,
+    expired attestations, or any policy claim attempting to authorize publishing or trading.
+    """
+    provided = [p is not None for p in (owner_pubkey_path, attestation_path, signature_path)]
+    if not any(provided):
+        if require:
+            return {
+                "configured": False,
+                "required": True,
+                "ok": False,
+                "state": "OWNER_SIGNATURE_REQUIRED_MISSING",
+                "owner_verified": False,
+                "algorithm": "ED25519",
+                "failures": ["owner_signature_required_but_unconfigured"],
+            }
+        return {
+            "configured": False,
+            "required": False,
+            "ok": True,
+            "state": "OPTIONAL_UNCONFIGURED",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": [],
+        }
+
+    if not all(provided):
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "INCOMPLETE_OWNER_PROOF",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": ["all_three_owner_proof_paths_required"],
+        }
+
+    assert owner_pubkey_path is not None and attestation_path is not None and signature_path is not None
+    try:
+        pub = _ensure_outside_repo(owner_pubkey_path, root)
+        att = _ensure_outside_repo(attestation_path, root)
+        sig = _ensure_outside_repo(signature_path, root)
+        for label, item in (("pubkey", pub), ("attestation", att), ("signature", sig)):
+            if not item.is_file() or item.is_symlink():
+                raise ValueError(f"missing_or_unsafe_{label}")
+            size = item.stat().st_size
+            if size == 0 or size > MAX_OWNER_PROOF_BYTES:
+                raise ValueError(f"invalid_size_{label}")
+    except (ValueError, OSError) as exc:
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OWNER_PROOF_PATH_REJECTED",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": [str(exc)],
+        }
+
+    openssl_bin = shutil.which("openssl")
+    if not openssl_bin:
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OPENSSL_UNAVAILABLE",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": ["openssl_binary_not_found"],
+        }
+
+    try:
+        proc = subprocess.run(
+            [
+                openssl_bin,
+                "pkeyutl",
+                "-verify",
+                "-pubin",
+                "-inkey",
+                str(pub),
+                "-rawin",
+                "-in",
+                str(att),
+                "-sigfile",
+                str(sig),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OWNER_SIGNATURE_VERIFIER_ERROR",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": ["openssl_verify_execution_failed"],
+        }
+
+    if proc.returncode != 0:
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OWNER_SIGNATURE_INVALID",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": ["ed25519_signature_mismatch"],
+        }
+
+    failures: list[str] = []
+    owner_subject = "UNSPECIFIED"
+    try:
+        doc = _load_json(att)
+        owner_val = doc.get("owner_id")
+        if not isinstance(owner_val, str) or not owner_val.strip():
+            failures.append("attestation_owner_id_missing")
+        else:
+            owner_subject = owner_val.strip()
+        if doc.get("publish_authorized") is not False:
+            failures.append("attestation_publish_lock_breached")
+        if doc.get("auto_upload_enabled") is not False:
+            failures.append("attestation_auto_upload_lock_breached")
+        if doc.get("trading_finance_access") is not False:
+            failures.append("attestation_trading_isolation_breached")
+        if doc.get("allowed_channels") != ["CH1", "CH2"]:
+            failures.append("attestation_channel_scope_mismatch")
+        expires_raw = doc.get("expires_at_utc")
+        if expires_raw is not None:
+            if not isinstance(expires_raw, str):
+                failures.append("attestation_expiry_invalid")
+            else:
+                exp_dt = datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                if exp_dt <= datetime.now(timezone.utc):
+                    return {
+                        "configured": True,
+                        "required": require,
+                        "ok": False,
+                        "state": "OWNER_ATTESTATION_EXPIRED",
+                        "owner_verified": False,
+                        "algorithm": "ED25519",
+                        "failures": ["attestation_expired"],
+                    }
+    except (OSError, ValueError, json.JSONDecodeError):
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OWNER_ATTESTATION_MALFORMED",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": ["attestation_json_invalid"],
+        }
+
+    if failures:
+        return {
+            "configured": True,
+            "required": require,
+            "ok": False,
+            "state": "OWNER_ATTESTATION_POLICY_VIOLATION",
+            "owner_verified": False,
+            "algorithm": "ED25519",
+            "failures": failures,
+        }
+
+    return {
+        "configured": True,
+        "required": require,
+        "ok": True,
+        "state": "OWNER_ED25519_VERIFIED",
+        "owner_verified": True,
+        "owner_subject": owner_subject,
+        "algorithm": "ED25519",
+        "failures": [],
+    }
+
+
 def evaluate_dead_man_switch(
     root: Path = ROOT,
     env: dict[str, str] | None = None,
@@ -219,7 +620,7 @@ def append_ledger_entry(
     *,
     root: Path | None = None,
 ) -> dict[str, Any]:
-    """Append a tamper-evident SHA-256 hash-chained read-only audit record.
+    """Thread-safely append a tamper-evident SHA-256 hash-chained read-only audit record.
 
     Verifies full existing chain integrity before appending; refuses tampered ledgers
     or paths inside the repository tree.
@@ -227,29 +628,32 @@ def append_ledger_entry(
     target = _ensure_outside_repo(ledger_path, root) if root is not None else ledger_path
     if target.is_symlink():
         raise LedgerIntegrityError("refusing symlink ledger path")
-    prev_hash = GENESIS_LEDGER_HASH
-    seq = 0
-    if target.exists():
-        chain_ok, failures = verify_ledger_chain(target)
-        if not chain_ok:
-            raise LedgerIntegrityError(f"existing_ledger_tampered:{','.join(failures)}")
-        lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
-        if lines:
-            last = json.loads(lines[-1])
-            prev_hash = str(last.get("entry_hash", ""))
-            seq = int(last.get("seq", 0))
-    payload = {
-        "seq": seq + 1,
-        "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
-        "prev_hash": prev_hash,
-        "event": event,
-    }
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    payload["entry_hash"] = hashlib.sha256(canonical).hexdigest()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(payload, sort_keys=True) + "\n")
-    return payload
+    with _LEDGER_LOCK:
+        prev_hash = GENESIS_LEDGER_HASH
+        seq = 0
+        if target.exists():
+            chain_ok, failures = verify_ledger_chain(target)
+            if not chain_ok:
+                raise LedgerIntegrityError(f"existing_ledger_tampered:{','.join(failures)}")
+            lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            if lines:
+                last = json.loads(lines[-1])
+                prev_hash = str(last.get("entry_hash", ""))
+                seq = int(last.get("seq", 0))
+        payload = {
+            "seq": seq + 1,
+            "recorded_at_utc": datetime.now(timezone.utc).isoformat(),
+            "prev_hash": prev_hash,
+            "event": event,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        payload["entry_hash"] = hashlib.sha256(canonical).hexdigest()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(payload, sort_keys=True) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        return payload
 
 
 def verify_ledger_chain(ledger_path: Path) -> tuple[bool, list[str]]:
@@ -418,6 +822,10 @@ def evaluate_khattri_vip_gate(
     enclave: dict[str, Any],
     vault: dict[str, Any],
     dead_man: dict[str, Any],
+    *,
+    contract_isolation: dict[str, Any] | None = None,
+    staging_assets: dict[str, Any] | None = None,
+    owner_identity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -443,11 +851,18 @@ def evaluate_khattri_vip_gate(
         except (OSError, ValueError, json.JSONDecodeError):
             pass
 
+    iso_ok = True if contract_isolation is None else bool(contract_isolation.get("ok"))
+    staging_ok = True if staging_assets is None else bool(staging_assets.get("ok"))
+    owner_ok = True if owner_identity is None else bool(owner_identity.get("ok"))
+
     all_guards_clear = bool(
         ch1.get("ok")
         and ch2.get("ok")
+        and iso_ok
         and enclave.get("ok")
         and vault.get("ok")
+        and staging_ok
+        and owner_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -458,8 +873,11 @@ def evaluate_khattri_vip_gate(
         "checkposts": {
             "ch1_pillar_ok": bool(ch1.get("ok")),
             "ch2_pillar_ok": bool(ch2.get("ok")),
+            "contract_isolation_ok": iso_ok,
             "enclave_leak_guard_ok": bool(enclave.get("ok")),
             "openssl_vault_ok": bool(vault.get("ok")),
+            "staging_assets_ok": staging_ok,
+            "owner_identity_ok": owner_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -476,17 +894,41 @@ def evaluate_once(
     root: Path = ROOT,
     cycle: int = 1,
     vault_path: Path | None = None,
+    staging_dir: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    owner_attestation_path: Path | None = None,
+    owner_signature_path: Path | None = None,
+    require_owner_signature: bool = False,
 ) -> dict[str, Any]:
     """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
+    contract_isolation = probe_contract_isolation(root)
     enclave = probe_hardware_enclave(root)
     vault = probe_secret_vault(vault_path, root)
+    staging_assets = audit_staging_assets(staging_dir, root)
+    owner_identity = verify_owner_signature_gate(
+        owner_pubkey_path,
+        owner_attestation_path,
+        owner_signature_path,
+        root,
+        require=require_owner_signature,
+    )
     dead_man = evaluate_dead_man_switch(root)
-    khattri_gate = evaluate_khattri_vip_gate(root, ch1, ch2, enclave, vault, dead_man)
+    khattri_gate = evaluate_khattri_vip_gate(
+        root,
+        ch1,
+        ch2,
+        enclave,
+        vault,
+        dead_man,
+        contract_isolation=contract_isolation,
+        staging_assets=staging_assets,
+        owner_identity=owner_identity,
+    )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 4,
+        "schema_version": 5,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -499,37 +941,63 @@ def evaluate_once(
         "cloud_mutation_enabled": False,
         "excluded_pillars": list(EXCLUDED_PILLARS),
         "security_posture": {
+            "contract_isolation": contract_isolation,
             "hardware_enclave": enclave,
             "secret_vault": vault,
+            "staging_assets": staging_assets,
+            "owner_identity": owner_identity,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
         "ch1": ch1,
         "ch2": ch2,
         "truth": (
-            "Read-only CH1 and CH2 pipeline readiness monitor, native vault lock probe, and "
-            "Khattri-Gate VIP escort checkpoint only. Does not decrypt secrets, render live "
-            "uploads, mutate Drive/Dropbox, bypass owner green-signal locks, or publish to YouTube."
+            "Read-only CH1 and CH2 pipeline readiness monitor, YouTube-only contract isolation "
+            "guard, native vault lock probe, staging asset integrity & duplicate SHA-256 guard, "
+            "real Ed25519 owner signature verifier, and Khattri-Gate VIP escort checkpoint only. "
+            "Does not decrypt secrets, mutate Drive/Dropbox, bypass owner locks, or publish to YouTube."
         ),
     }
 
 
 def format_summary_line(report: dict[str, Any]) -> str:
     """Scanner-safe single-line status with zero raw hashes or private IDs."""
-    vault_info = report.get("security_posture", {}).get("secret_vault", {})
+    posture = report.get("security_posture", {})
+    vault_info = posture.get("secret_vault", {})
     if not vault_info.get("configured"):
         vault_tag = "optional"
     elif vault_info.get("ok"):
         vault_tag = "verified"
     else:
         vault_tag = "failed"
-    vip_cleared = bool(report.get("security_posture", {}).get("khattri_vip_gate", {}).get("cleared"))
+
+    staging_info = posture.get("staging_assets", {})
+    if not staging_info.get("configured"):
+        staging_tag = "optional"
+    elif staging_info.get("ok"):
+        staging_tag = f"clean({staging_info.get('scanned_files', 0)})"
+    else:
+        staging_tag = "failed"
+
+    owner_info = posture.get("owner_identity", {})
+    if not owner_info.get("configured") and owner_info.get("ok"):
+        owner_tag = "optional"
+    elif owner_info.get("owner_verified"):
+        owner_tag = "verified"
+    else:
+        owner_tag = "failed"
+
+    iso_ok = bool(posture.get("contract_isolation", {}).get("ok"))
+    vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
         f"cycle={report.get('cycle')} "
         f"ch1_assets={report['ch1']['pinned_assets']} "
         f"ch2_rights={report['ch2']['rights_categories']} "
+        f"isolation={'ok' if iso_ok else 'breach'} "
         f"vault={vault_tag} "
+        f"staging={staging_tag} "
+        f"owner={owner_tag} "
         f"khattri_gate={'cleared' if vip_cleared else 'halted'} "
         f"air_gapped=true "
         f"publish_authorized=false "
@@ -599,6 +1067,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--health-port", type=int, default=0, help="Optional loopback health server port")
     parser.add_argument("--vault-path", type=Path, default=None, help="Optional outside-repo autopilot.secret_vault file to monitor read-only")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Optional outside-repo hash-chained JSONL audit ledger path")
+    parser.add_argument("--staging-dir", type=Path, default=None, help="Optional outside-repo staging directory for 0-byte/duplicate/secret SHA-256 audit")
+    parser.add_argument("--owner-pubkey", type=Path, default=None, help="Optional outside-repo Ed25519 owner public key PEM")
+    parser.add_argument("--owner-attestation", type=Path, default=None, help="Optional outside-repo signed owner attestation JSON")
+    parser.add_argument("--owner-signature", type=Path, default=None, help="Optional outside-repo Ed25519 detached signature file")
+    parser.add_argument("--require-owner-signature", action="store_true", help="Fail closed unless valid Ed25519 owner signature is verified")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
 
@@ -653,17 +1126,30 @@ def main(argv: list[str] | None = None) -> int:
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                 return 2
             cycle += 1
-            report = evaluate_once(root, cycle=cycle, vault_path=args.vault_path)
+            report = evaluate_once(
+                root,
+                cycle=cycle,
+                vault_path=args.vault_path,
+                staging_dir=args.staging_dir,
+                owner_pubkey_path=args.owner_pubkey,
+                owner_attestation_path=args.owner_attestation,
+                owner_signature_path=args.owner_signature,
+                require_owner_signature=args.require_owner_signature,
+            )
             if ledger_path is not None:
                 try:
+                    posture = report["security_posture"]
                     append_ledger_entry(
                         ledger_path,
                         {
                             "kind": "readiness_cycle",
                             "cycle": cycle,
                             "ok": report["ok"],
-                            "vault_state": report["security_posture"]["secret_vault"]["state"],
-                            "khattri_gate": report["security_posture"]["khattri_vip_gate"]["state"],
+                            "contract_isolation": posture["contract_isolation"]["state"],
+                            "vault_state": posture["secret_vault"]["state"],
+                            "staging_state": posture["staging_assets"]["state"],
+                            "owner_identity": posture["owner_identity"]["state"],
+                            "khattri_gate": posture["khattri_vip_gate"]["state"],
                             "publish_authorized": False,
                         },
                         root=root,

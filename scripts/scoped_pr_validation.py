@@ -40,24 +40,31 @@ CONTROL_PATHS = frozenset({
     VERIFIER,
     SCANNER_REQUIREMENTS,
 })
-# Dedicated bootstrap branch originating strictly from main (PR #84 merge).
-# Only this exact pull_request identity may switch scoped_main's synthetic DR
-# drill output to --summary-only so the offline log secret scanner passes cleanly.
-BOOTSTRAP_PR = 85
-BOOTSTRAP_BRANCH = 'arena/24c087f9-youtube-uploader'
-BOOTSTRAP_BASE = '5488b144b026030d43d960a47454197ba587290e'
+# Dedicated bootstrap branch originating strictly from main (PR #85 merge).
+# Only this exact pull_request identity may enable 6-hour 24/7 scheduled
+# scoped_main monitoring and add the publish-locked CH1+CH2 readiness worker
+# template to SCOPED_PATHS while verifying live base control blobs.
+BOOTSTRAP_PR = 86
+BOOTSTRAP_BRANCH = 'arena/60f96dd4-youtube-uploader'
+BOOTSTRAP_BASE = '4291a6bdecb116bb5dacba6c3fe3eecf2fcc0f55'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', 'b4fbbe58de18172609e25268634b1544cbb70c01'),
+    WORKFLOW: ('100644', 'blob', '00630690c61951450c06bf2a029b79bff5bea303'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', '6c8694f9e5bca5b1b9ac8f06cdc61aaa818cf57b'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '1fb7e922023f0d5234f41fa8eabc47d3f9c39875'),
-    VERIFIER: ('100644', 'blob', '21756062fdc6a6cdf9b23eea68dbd77b124c1b3f'),
+    VERIFIER: ('100644', 'blob', '649a427259ba40e0de0ad8f63e16aa01488d1594'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '673af63fef63320a93205d91623505be68a01fe5'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     WORKFLOW,
     VERIFIER,
-    'scripts/disaster_recovery_drill.py',
-    'tests/test_disaster_recovery_drill.py',
+    'deployment/ch1_ch2_worker/.dockerignore',
+    'deployment/ch1_ch2_worker/Dockerfile',
+    'deployment/ch1_ch2_worker/worker.py',
+    'deployment/railway/ch1-ch2-worker.ts',
+    'deployment/tests/test_ch1_ch2_worker.py',
+    'deployment/vps/ch1-ch2-worker.service.example',
+    'scripts/main_scoped_audit.py',
+    'tests/test_main_scoped_audit.py',
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -135,17 +142,23 @@ SCOPED_PATHS = frozenset({
     'dashboard/rough-timing-player.html',
     'dashboard/table-read.html',
     'deployment/README.md',
+    'deployment/ch1_ch2_worker/.dockerignore',
+    'deployment/ch1_ch2_worker/Dockerfile',
+    'deployment/ch1_ch2_worker/worker.py',
     'deployment/ch1_observer/.dockerignore',
     'deployment/ch1_observer/Dockerfile',
     'deployment/ch1_observer/stage_context.py',
     'deployment/legacy/railway.toml.example',
+    'deployment/railway/ch1-ch2-worker.ts',
     'deployment/railway/ch1-observer.ts',
     'deployment/railway/railway.ts',
     'deployment/shadow/.dockerignore',
     'deployment/shadow/Dockerfile',
     'deployment/shadow/shadow_probe.py',
+    'deployment/tests/test_ch1_ch2_worker.py',
     'deployment/tests/test_ch1_observer_context.py',
     'deployment/tests/test_shadow_probe.py',
+    'deployment/vps/ch1-ch2-worker.service.example',
     'deployment/vps/ch1-local-observer.service.example',
     'deployment/vps/creator-shadow.service.example',
     'docs/CH1-CONTINUITY.md',

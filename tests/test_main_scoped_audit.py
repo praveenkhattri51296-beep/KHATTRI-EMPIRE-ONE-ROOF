@@ -19,7 +19,7 @@ WORKFLOW = ROOT / '.github/workflows/control-plane.yml'
 class MainScopedAuditTests(unittest.TestCase):
     def test_identity_validation_enforces_exact_main_push_or_dispatch(self):
         sha = 'a' * 40
-        for event in ('push', 'workflow_dispatch'):
+        for event in ('push', 'workflow_dispatch', 'schedule'):
             main_audit.validate_main_identity(main_audit.MainIdentity('refs/heads/main', sha, sha, event))
 
         bad_cases = [
@@ -27,7 +27,7 @@ class MainScopedAuditTests(unittest.TestCase):
             main_audit.MainIdentity('refs/heads/main', sha, 'b' * 40, 'push'),
             main_audit.MainIdentity('refs/heads/main', 'not-a-sha', 'not-a-sha', 'push'),
             main_audit.MainIdentity('refs/heads/main', sha, sha, 'pull_request'),
-            main_audit.MainIdentity('refs/heads/main', sha, sha, 'schedule'),
+            main_audit.MainIdentity('refs/heads/main', sha, sha, 'pull_request_target'),
         ]
         for ident in bad_cases:
             with self.subTest(ident=ident):
@@ -56,6 +56,7 @@ class MainScopedAuditTests(unittest.TestCase):
         main_job = workflow.split('\n  scoped_main:\n', 1)[1]
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", main_job)
         self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", main_job)
+        self.assertIn("github.event_name == 'schedule' && github.ref == 'refs/heads/main'", main_job)
         self.assertIn('runs-on: ubuntu-24.04', main_job)
         self.assertIn('timeout-minutes: 10', main_job)
         self.assertIn('contents: read', main_job)
@@ -63,7 +64,8 @@ class MainScopedAuditTests(unittest.TestCase):
         self.assertIn('unset auth GH_TOKEN', main_job)
         self.assertIn('env -i PATH=', main_job)
         self.assertIn('python3 scripts/main_scoped_audit.py', main_job)
-        self.assertIn('python3 scripts/disaster_recovery_drill.py', main_job)
+        self.assertIn('python3 scripts/disaster_recovery_drill.py --summary-only', main_job)
+        self.assertIn('python3 deployment/ch1_ch2_worker/worker.py --once --summary-only', main_job)
         self.assertIn('detect_secrets', main_job)
         self.assertNotIn('GH_TOKEN', main_job.split('      - name: Run main scoped safety regressions', 1)[1])
         self.assertNotRegex(main_job, r'(?m)^\s*-\s*uses:')

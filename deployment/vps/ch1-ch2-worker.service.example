@@ -1,0 +1,44 @@
+# Unapplied hardened systemd template for the 24/7 CH1 + CH2 readiness worker.
+# Read-only monitoring only; YouTube publish stays permanently locked off.
+[Unit]
+Description=CH1 + CH2 Air-Gapped Readiness Monitor (Publish-Locked)
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=creator-worker
+Group=creator-worker
+WorkingDirectory=/opt/creator-ch1-ch2
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -I -B /opt/creator-ch1-ch2/deployment/ch1_ch2_worker/worker.py --root /opt/creator-ch1-ch2 --interval 300 --summary-only
+# Exit code 2 (STOP / PAUSE.flag / CONTROL_PLANE_STOP) stays stopped.
+Restart=on-abnormal
+RestartPreventExitStatus=2
+SuccessExitStatus=2
+RestartSec=10s
+TimeoutStopSec=10s
+KillMode=control-group
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+PrivateNetwork=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/creator-ch1-ch2
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+TasksMax=32
+LimitNOFILE=256
+
+[Install]
+WantedBy=multi-user.target

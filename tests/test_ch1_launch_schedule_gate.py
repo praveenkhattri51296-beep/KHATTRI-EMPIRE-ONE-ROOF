@@ -117,6 +117,86 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         self.assertIn("auto_patch=false", summary)
         self.assertNotRegex(summary, r"[0-9a-fA-F]{16,}")
 
+    def test_legal_least_privilege_youtube_oauth_scope_firewall_and_ch1_upload_plan(self):
+        import io
+        from contextlib import redirect_stdout
+        import main as cli_main
+
+        # 1) Exact least-privilege YouTube scopes pass
+        ok_scopes = cli_main.audit_youtube_oauth_scopes([
+            "https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly",
+        ])
+        self.assertTrue(ok_scopes["ok"], ok_scopes)
+        self.assertEqual(ok_scopes["state"], "LEAST_PRIVILEGE_YT_SCOPES_VERIFIED")
+        self.assertIs(ok_scopes["delete_video_possible"], False)
+        self.assertIs(ok_scopes["personal_google_data_accessible"], False)
+
+        # 2) Broad/delete/personal scopes (Gmail, Drive, force-ssl, bare youtube delete) MUST fail closed
+        for bad_scope in (
+            "https://www.googleapis.com/auth/youtube",
+            "https://www.googleapis.com/auth/youtube.force-ssl",
+            "https://www.googleapis.com/auth/gmail.readonly",
+            "https://www.googleapis.com/auth/drive",
+            "https://www.googleapis.com/auth/cloud-platform",
+            "https://www.googleapis.com/auth/userinfo.email",
+            "https://www.googleapis.com/auth/contacts.readonly",
+        ):
+            res = cli_main.audit_youtube_oauth_scopes([
+                "https://www.googleapis.com/auth/youtube.upload",
+                bad_scope,
+            ])
+            self.assertFalse(res["ok"], f"Dangerous scope was not blocked: {bad_scope}")
+            self.assertEqual(res["state"], "OAUTH_SCOPE_FIREWALL_BLOCKED")
+
+        # 3) All 6 locked CH1 slots build clean private/unlisted/scheduled API v3 plans
+        for sid in ("S01_A", "S02_B", "S03_C", "S04_NEW", "S05_NEW", "L01_NEW"):
+            plan = cli_main.build_legal_ch1_upload_plan(
+                ROOT,
+                slot_id=sid,
+                privacy="private",
+                publish_at="2026-11-24T20:30:00+05:30",
+            )
+            self.assertTrue(plan["dry_run_only"])
+            self.assertIs(plan["network_call_executed"], False)
+            self.assertIs(plan["direct_public_allowed"], False)
+            self.assertIs(plan["delete_video_supported"], False)
+            self.assertEqual(plan["youtube_api_v3_payload"]["status"]["privacyStatus"], "private")
+            self.assertEqual(plan["youtube_api_v3_payload"]["status"]["publishAt"], "2026-11-24T20:30:00+05:30")
+            self.assertEqual(plan["youtube_api_v3_payload"]["snippet"]["defaultLanguage"], "en-US")
+
+        # Unlisted without publishAt passes
+        unlisted = cli_main.build_legal_ch1_upload_plan(ROOT, slot_id="S04_NEW", privacy="unlisted")
+        self.assertEqual(unlisted["youtube_api_v3_payload"]["status"]["privacyStatus"], "unlisted")
+
+        # 4) Direct public publish, unlisted+publishAt, bad timestamp, and bad channel ID MUST fail closed
+        with self.assertRaisesRegex(ValueError, "direct_public_publish_blocked"):
+            cli_main.build_legal_ch1_upload_plan(ROOT, slot_id="S04_NEW", privacy="public")
+        with self.assertRaisesRegex(ValueError, "youtube_schedule_requires_private"):
+            cli_main.build_legal_ch1_upload_plan(
+                ROOT, slot_id="S04_NEW", privacy="unlisted", publish_at="2026-11-24T20:30:00+05:30"
+            )
+        with self.assertRaisesRegex(ValueError, "timezone"):
+            cli_main.build_legal_ch1_upload_plan(
+                ROOT, slot_id="S04_NEW", privacy="private", publish_at="2026-11-24T20:30:00"
+            )
+        with self.assertRaisesRegex(ValueError, "expected_channel_id"):
+            cli_main.build_legal_ch1_upload_plan(
+                ROOT, slot_id="S04_NEW", privacy="private", expected_channel_id="bad-channel"
+            )
+
+        # 5) CLI yt-plan works with --dry-run and rejects missing --dry-run
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = cli_main.cli(["yt-plan", "--slot", "L01_NEW", "--privacy", "private", "--publish-at", "2026-11-26T20:30:00+05:30", "--dry-run"])
+        self.assertEqual(rc, 0)
+        out = json.loads(buf.getvalue())
+        self.assertEqual(out["slot_id"], "L01_NEW")
+        self.assertIs(out["delete_video_supported"], False)
+        with self.assertRaises(SystemExit) as ctx:
+            cli_main.cli(["yt-plan", "--slot", "S04_NEW", "--privacy", "private"])
+        self.assertEqual(ctx.exception.code, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

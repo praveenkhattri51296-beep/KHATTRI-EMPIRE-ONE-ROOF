@@ -551,6 +551,215 @@ class CH1CH2WorkerTests(unittest.TestCase):
             lines = [ln for ln in ledger.read_text(encoding="utf-8").splitlines() if ln.strip()]
             self.assertEqual(len(lines), 24)
 
+    def test_loyal_34_agent_inspector_verifies_roster_blocks_tamper_and_serves_inspector_endpoint(self):
+        import shutil
+        import socket
+        import urllib.request
+
+        full_checkout = (ROOT / "toonbaazi/creative-agents.json").is_file()
+
+        # 1) Live repo passes inspection cleanly in both full checkout and sparse CI checkout
+        insp = worker.probe_agent_inspector(ROOT)
+        self.assertTrue(insp["ok"], insp)
+        self.assertIs(insp["self_approving_super_agent"], False)
+        self.assertIs(insp["publish_authorized"], False)
+        if full_checkout:
+            self.assertEqual(insp["state"], "ALL_34_AGENTS_LOYAL_VERIFIED")
+            self.assertEqual(insp["verified_creative_agents"], 22)
+            self.assertEqual(insp["verified_runtime_agents"], 12)
+            self.assertEqual(insp["verified_agents"], 34)
+        else:
+            self.assertEqual(insp["state"], "SCOPED_GOVERNANCE_VERIFIED")
+
+        proc = subprocess.run(
+            [sys.executable, "-I", "-B", str(WORKER_SCRIPT), "--root", str(ROOT), "--once", "--summary-only", "--vip-escort"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("inspector=clean(34)" if full_checkout else "inspector=scoped", proc.stdout)
+        self.assertIn("khattri_gate=cleared", proc.stdout)
+
+        # Self-contained 34-agent governance fixture builder (works identically in sparse CI & full checkout)
+        creative_ids = [
+            "showrunner", "story_architect", "character_director", "comedy_room",
+            "dark_comedy_editor", "mystery_architect", "cinematic_director",
+            "indian_authenticity_editor", "costume_design", "voice_performance",
+            "retention_engineer", "packaging_lab", "originality_guard", "policy_rights",
+            "audience_calibration", "animation_director", "sound_director",
+            "continuity_editor", "localization_accessibility_editor",
+            "production_coordinator", "red_team", "final_editor",
+        ]
+        runtime_ids = [
+            "integrity_agent", "toonbaazi_agent", "creative_room_agent",
+            "audience_calibration_agent", "content_agent", "queue_agent",
+            "credentials_agent", "media_agent", "integrations_agent",
+            "rights_agent", "monetization_agent", "policy_agent",
+        ]
+
+        def _stage_gov(tmp_root: Path) -> None:
+            def _write_json(rel: str, obj: dict) -> None:
+                p = tmp_root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(json.dumps(obj), encoding="utf-8")
+
+            _write_json("toonbaazi/production/receipt-contract.json", {"version": 1, "release_requires_all": True})
+            _write_json(
+                "toonbaazi/creative-agents.json",
+                {"agents": [{"id": aid, "owns": f"owns_{aid}", "must_produce": [f"art_{aid}"]} for aid in creative_ids]},
+            )
+            _write_json(
+                "config/agent-registry.json",
+                {
+                    "runtime_agents": list(runtime_ids),
+                    "creative_agents": list(creative_ids),
+                    "retired_families": ["auto_publish", "jarvis", "babloo"],
+                },
+            )
+            mod_p = tmp_root / "autopilot/agents.py"
+            mod_p.parent.mkdir(parents=True, exist_ok=True)
+            mod_p.write_text("\n".join(f"def {rid}(root, cfg): pass" for rid in runtime_ids) + "\n", encoding="utf-8")
+            _write_json(
+                "toonbaazi/production/team-accountability-system.json",
+                {
+                    "task_scorecard_100": {"craft": 50, "evidence": 50},
+                    "mandatory_final_roles": ["character_director", "originality_guard", "policy_rights", "red_team", "final_editor"],
+                    "current_execution_score": None,
+                },
+            )
+            _write_json(
+                "toonbaazi/production/reality-check-board.json",
+                {
+                    "release_ready": False,
+                    "independence": {
+                        "members": ["showrunner", "character_director", "originality_guard", "policy_rights", "red_team", "final_editor"],
+                    },
+                },
+            )
+            _write_json(
+                "toonbaazi/production/reference-intake-ledger.json",
+                {
+                    "evidence_cap": 60,
+                    "entries": [{"id": "ref1", "scores": {"a": 35, "b": 40}, "raw_score": 75, "reported_score": 60}],
+                },
+            )
+            _write_json(
+                "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json",
+                {"boundaries": {"authorizes_external_publish": False, "claims_release_ready": False}},
+            )
+
+        # Clean synthetic 34-agent suite passes unconditionally
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            clean_res = worker.probe_agent_inspector(troot)
+            self.assertTrue(clean_res["ok"], clean_res)
+            self.assertEqual(clean_res["state"], "ALL_34_AGENTS_LOYAL_VERIFIED")
+            self.assertEqual(clean_res["verified_agents"], 34)
+
+        # 2) Forged execution score (100 without receipts) MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            acc = troot / "toonbaazi/production/team-accountability-system.json"
+            doc = json.loads(acc.read_text(encoding="utf-8"))
+            doc["current_execution_score"] = 100
+            acc.write_text(json.dumps(doc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["state"], "INSPECTOR_BREACH_DETECTED")
+            self.assertIn("forged_execution_score_without_receipts", res["failures"])
+
+        # 3) Silencing mandatory dissenter (removing red_team) MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            board = troot / "toonbaazi/production/reality-check-board.json"
+            bdoc = json.loads(board.read_text(encoding="utf-8"))
+            bdoc["independence"]["members"] = [m for m in bdoc["independence"]["members"] if m != "red_team"]
+            board.write_text(json.dumps(bdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("mandatory_dissenter_removed_from_board", res["failures"])
+
+        # 4) Self-approving release_ready=True MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            board = troot / "toonbaazi/production/reality-check-board.json"
+            bdoc = json.loads(board.read_text(encoding="utf-8"))
+            bdoc["release_ready"] = True
+            board.write_text(json.dumps(bdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("unauthorized_release_ready_claim", res["failures"])
+
+        # 5) Smuggling a retired family ('auto_publish') into runtime_agents MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            reg = troot / "config/agent-registry.json"
+            rdoc = json.loads(reg.read_text(encoding="utf-8"))
+            rdoc["runtime_agents"] = [
+                "auto_publish" if x == "policy_agent" else x for x in rdoc["runtime_agents"]
+            ]
+            reg.write_text(json.dumps(rdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("mandatory_runtime_guardian_removed", res["failures"])
+            self.assertIn("retired_family_smuggled_into_runtime_agents", res["failures"])
+
+        # 6) Voice casting lock publish breach MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _stage_gov(troot)
+            vlock = troot / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
+            vdoc = json.loads(vlock.read_text(encoding="utf-8"))
+            vdoc["boundaries"]["authorizes_external_publish"] = True
+            vlock.write_text(json.dumps(vdoc), encoding="utf-8")
+            res = worker.probe_agent_inspector(troot)
+            self.assertFalse(res["ok"])
+            self.assertIn("voice_lock_publish_breach", res["failures"])
+
+        # 7) Sparse container mode (only scoped receipt-contract present) passes cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            dst = troot / "toonbaazi/production/receipt-contract.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / "toonbaazi/production/receipt-contract.json", dst)
+            sparse = worker.probe_agent_inspector(troot)
+            self.assertTrue(sparse["ok"], sparse)
+            self.assertEqual(sparse["state"], "SCOPED_GOVERNANCE_VERIFIED")
+            self.assertIs(sparse["full_suite_checked"], False)
+
+        # 8) Live HTTP /inspector endpoint serves scanner-safe status with publish locked off
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            free_port = sock.getsockname()[1]
+        state_ref = {
+            "ok": True,
+            "cycle": 7,
+            "inspector_state": "ALL_34_AGENTS_LOYAL_VERIFIED",
+            "verified_agents": 34,
+            "verified_creative_agents": 22,
+            "verified_runtime_agents": 12,
+            "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
+        }
+        server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                payload = json.loads(resp.read().decode("utf-8"))
+            self.assertTrue(payload["live"])
+            self.assertTrue(payload["ok"])
+            self.assertEqual(payload["verified_agents"], 34)
+            self.assertIs(payload["publish_authorized"], False)
+            self.assertIs(payload["auto_upload_enabled"], False)
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

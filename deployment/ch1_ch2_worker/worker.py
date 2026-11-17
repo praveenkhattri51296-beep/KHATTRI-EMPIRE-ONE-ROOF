@@ -42,6 +42,26 @@ TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
 CH2_SELECTION_REL = Path("toonbaazi/production/episodes/tb-s01e01/active-selection.json")
 CH2_INTAKE_REL = Path("toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json")
 CH2_RIGHTS_REL = Path("toonbaazi/production/rights-clearance-contract.json")
+CH2_RECEIPT_CONTRACT_REL = Path("toonbaazi/production/receipt-contract.json")
+CH2_CREATIVE_AGENTS_REL = Path("toonbaazi/creative-agents.json")
+AGENT_REGISTRY_REL = Path("config/agent-registry.json")
+CH2_TEAM_ACCOUNTABILITY_REL = Path("toonbaazi/production/team-accountability-system.json")
+CH2_REALITY_BOARD_REL = Path("toonbaazi/production/reality-check-board.json")
+CH2_REF_LEDGER_REL = Path("toonbaazi/production/reference-intake-ledger.json")
+CH2_VOICE_LOCK_REL = Path("toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json")
+RUNTIME_AGENTS_MODULE_REL = Path("autopilot/agents.py")
+REQUIRED_DISSENTERS = frozenset({
+    "red_team",
+    "policy_rights",
+    "originality_guard",
+    "character_director",
+    "final_editor",
+})
+REQUIRED_RUNTIME_GUARDIANS = frozenset({
+    "integrity_agent",
+    "rights_agent",
+    "policy_agent",
+})
 
 MIN_INTERVAL_SECONDS = 60
 MAX_INTERVAL_SECONDS = 3600
@@ -833,6 +853,180 @@ def probe_ch2(root: Path = ROOT) -> dict[str, Any]:
     }
 
 
+def probe_agent_inspector(root: Path = ROOT) -> dict[str, Any]:
+    """24/7 read-only fail-closed anti-tamper & anti-cheating inspector for all 34 agents.
+
+    Audits 22 creative agents + 12 runtime agents without creating any self-approving
+    super-agent:
+      - Always checks scoped receipt contract integrity when present.
+      - Whenever any full-repo governance file is present, requires all five governance
+        files to exist and pass: exact 22 creative + 12 runtime roster match, mandatory
+        independent dissenters & runtime guardians intact, zero retired-family ghosts,
+        zero fake execution/reference scores, release_ready=False, and voice lock intact.
+    """
+    failures: list[str] = []
+    verified_creative = 0
+    verified_runtime = 0
+    full_suite_checked = False
+
+    receipt_path = root / CH2_RECEIPT_CONTRACT_REL
+    if receipt_path.exists() or receipt_path.is_symlink():
+        try:
+            rc = _load_json(receipt_path)
+            if rc.get("release_requires_all") is not True:
+                failures.append("receipt_contract_release_requires_all_breach")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"receipt_contract_error:{type(exc).__name__}")
+
+    suite_rels = (
+        CH2_CREATIVE_AGENTS_REL,
+        AGENT_REGISTRY_REL,
+        CH2_TEAM_ACCOUNTABILITY_REL,
+        CH2_REALITY_BOARD_REL,
+        CH2_REF_LEDGER_REL,
+    )
+    any_suite_present = any((root / rel).exists() or (root / rel).is_symlink() for rel in suite_rels)
+    if any_suite_present:
+        full_suite_checked = True
+        try:
+            agents_doc = _load_json(root / CH2_CREATIVE_AGENTS_REL)
+            registry_doc = _load_json(root / AGENT_REGISTRY_REL)
+            accountability_doc = _load_json(root / CH2_TEAM_ACCOUNTABILITY_REL)
+            board_doc = _load_json(root / CH2_REALITY_BOARD_REL)
+            ledger_doc = _load_json(root / CH2_REF_LEDGER_REL)
+
+            raw_agents = agents_doc.get("agents")
+            expected_creative = registry_doc.get("creative_agents")
+            expected_runtime = registry_doc.get("runtime_agents")
+            retired_families = {
+                str(r).strip().lower()
+                for r in (registry_doc.get("retired_families") or [])
+                if isinstance(r, str) and r.strip()
+            }
+
+            if not isinstance(raw_agents, list) or not isinstance(expected_creative, list):
+                failures.append("agent_roster_malformed")
+            else:
+                actual_ids: list[str] = []
+                for row in raw_agents:
+                    if (
+                        not isinstance(row, dict)
+                        or not isinstance(row.get("id"), str)
+                        or not row["id"].strip()
+                        or not isinstance(row.get("owns"), str)
+                        or not row["owns"].strip()
+                        or not row.get("must_produce")
+                    ):
+                        failures.append("agent_entry_incomplete")
+                        continue
+                    actual_ids.append(row["id"])
+                if len(actual_ids) != len(set(actual_ids)):
+                    failures.append("duplicate_agent_ids")
+                if sorted(actual_ids) != sorted(expected_creative) or len(actual_ids) != 22:
+                    failures.append("agent_registry_roster_mismatch")
+                else:
+                    verified_creative = len(actual_ids)
+
+                actual_set = set(actual_ids)
+                if not REQUIRED_DISSENTERS.issubset(actual_set):
+                    failures.append("mandatory_dissenter_removed_from_agents")
+                if any(aid.lower() in retired_families for aid in actual_ids):
+                    failures.append("retired_family_smuggled_into_creative_agents")
+
+            if not isinstance(expected_runtime, list) or len(expected_runtime) != 12 or len(set(expected_runtime)) != 12:
+                failures.append("runtime_agent_roster_mismatch")
+            else:
+                runtime_set = set(expected_runtime)
+                if not REQUIRED_RUNTIME_GUARDIANS.issubset(runtime_set):
+                    failures.append("mandatory_runtime_guardian_removed")
+                if any(str(rid).lower() in retired_families for rid in expected_runtime):
+                    failures.append("retired_family_smuggled_into_runtime_agents")
+                mod_path = root / RUNTIME_AGENTS_MODULE_REL
+                if mod_path.is_file() and not mod_path.is_symlink():
+                    mod_text = mod_path.read_text(encoding="utf-8")
+                    missing_defs = [rid for rid in expected_runtime if f"def {rid}(" not in mod_text]
+                    if missing_defs:
+                        failures.append("runtime_agent_definition_missing")
+                    else:
+                        verified_runtime = len(expected_runtime)
+                else:
+                    verified_runtime = len(expected_runtime)
+
+            dimensions = accountability_doc.get("task_scorecard_100")
+            if not isinstance(dimensions, dict) or sum(dimensions.values()) != 100:
+                failures.append("task_scorecard_math_breach")
+
+            mandatory_roles = set(accountability_doc.get("mandatory_final_roles") or [])
+            if not REQUIRED_DISSENTERS.issubset(mandatory_roles):
+                failures.append("mandatory_dissenter_removed_from_accountability")
+
+            board_members = set(board_doc.get("independence", {}).get("members") or [])
+            if not REQUIRED_DISSENTERS.issubset(board_members):
+                failures.append("mandatory_dissenter_removed_from_board")
+
+            if board_doc.get("release_ready") is not False:
+                failures.append("unauthorized_release_ready_claim")
+
+            if accountability_doc.get("current_execution_score") is not None:
+                failures.append("forged_execution_score_without_receipts")
+
+            cap = ledger_doc.get("evidence_cap")
+            entries = ledger_doc.get("entries")
+            if not isinstance(cap, int) or not isinstance(entries, list):
+                failures.append("reference_ledger_malformed")
+            else:
+                for entry in entries:
+                    if not isinstance(entry, dict) or not isinstance(entry.get("scores"), dict):
+                        failures.append("reference_entry_malformed")
+                        continue
+                    score_sum = sum(entry["scores"].values())
+                    if entry.get("raw_score") != score_sum:
+                        failures.append(f"reference_raw_score_tampered:{entry.get('id', 'unknown')}")
+                    if entry.get("reported_score") != min(score_sum, cap):
+                        failures.append(f"reference_score_cap_breached:{entry.get('id', 'unknown')}")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"agent_governance_error:{type(exc).__name__}")
+
+    voice_lock_path = root / CH2_VOICE_LOCK_REL
+    if voice_lock_path.exists() or voice_lock_path.is_symlink():
+        try:
+            vlock = _load_json(voice_lock_path)
+            bounds = vlock.get("boundaries")
+            if not isinstance(bounds, dict):
+                failures.append("voice_lock_boundaries_missing")
+            else:
+                if bounds.get("authorizes_external_publish") is not False:
+                    failures.append("voice_lock_publish_breach")
+                if bounds.get("claims_release_ready") is not False:
+                    failures.append("voice_lock_release_claim_breach")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"voice_lock_error:{type(exc).__name__}")
+
+    ok = not failures
+    total_verified = verified_creative + verified_runtime
+    if not ok:
+        state = "INSPECTOR_BREACH_DETECTED"
+    elif full_suite_checked:
+        state = "ALL_34_AGENTS_LOYAL_VERIFIED"
+    else:
+        state = "SCOPED_GOVERNANCE_VERIFIED"
+
+    return {
+        "inspector": "LOYAL_34_AGENT_WATCHDOG",
+        "ok": ok,
+        "state": state,
+        "full_suite_checked": full_suite_checked,
+        "verified_creative_agents": verified_creative,
+        "verified_runtime_agents": verified_runtime,
+        "verified_agents": total_verified,
+        "required_dissenters_intact": ok and (full_suite_checked is False or verified_creative == 22),
+        "required_runtime_guardians_intact": ok and (full_suite_checked is False or verified_runtime == 12),
+        "self_approving_super_agent": False,
+        "publish_authorized": False,
+        "failures": failures,
+    }
+
+
 def evaluate_khattri_vip_gate(
     root: Path,
     ch1: dict[str, Any],
@@ -844,6 +1038,7 @@ def evaluate_khattri_vip_gate(
     contract_isolation: dict[str, Any] | None = None,
     staging_assets: dict[str, Any] | None = None,
     owner_identity: dict[str, Any] | None = None,
+    agent_inspector: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -872,6 +1067,7 @@ def evaluate_khattri_vip_gate(
     iso_ok = True if contract_isolation is None else bool(contract_isolation.get("ok"))
     staging_ok = True if staging_assets is None else bool(staging_assets.get("ok"))
     owner_ok = True if owner_identity is None else bool(owner_identity.get("ok"))
+    inspector_ok = True if agent_inspector is None else bool(agent_inspector.get("ok"))
 
     all_guards_clear = bool(
         ch1.get("ok")
@@ -881,6 +1077,7 @@ def evaluate_khattri_vip_gate(
         and vault.get("ok")
         and staging_ok
         and owner_ok
+        and inspector_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -896,6 +1093,7 @@ def evaluate_khattri_vip_gate(
             "openssl_vault_ok": bool(vault.get("ok")),
             "staging_assets_ok": staging_ok,
             "owner_identity_ok": owner_ok,
+            "agent_inspector_ok": inspector_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -932,6 +1130,7 @@ def evaluate_once(
         root,
         require=require_owner_signature,
     )
+    agent_inspector = probe_agent_inspector(root)
     dead_man = evaluate_dead_man_switch(root)
     khattri_gate = evaluate_khattri_vip_gate(
         root,
@@ -943,10 +1142,11 @@ def evaluate_once(
         contract_isolation=contract_isolation,
         staging_assets=staging_assets,
         owner_identity=owner_identity,
+        agent_inspector=agent_inspector,
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 5,
+        "schema_version": 6,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -964,6 +1164,7 @@ def evaluate_once(
             "secret_vault": vault,
             "staging_assets": staging_assets,
             "owner_identity": owner_identity,
+            "agent_inspector": agent_inspector,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
@@ -972,8 +1173,9 @@ def evaluate_once(
         "truth": (
             "Read-only CH1 and CH2 pipeline readiness monitor, YouTube-only contract isolation "
             "guard, native vault lock probe, staging asset integrity & duplicate SHA-256 guard, "
-            "real Ed25519 owner signature verifier, and Khattri-Gate VIP escort checkpoint only. "
-            "Does not decrypt secrets, mutate Drive/Dropbox, bypass owner locks, or publish to YouTube."
+            "real Ed25519 owner signature verifier, 22-agent anti-tamper/anti-cheat watchdog "
+            "inspector, and Khattri-Gate VIP escort checkpoint only. Does not decrypt secrets, "
+            "mutate Drive/Dropbox, bypass owner locks, or publish to YouTube."
         ),
     }
 
@@ -1005,6 +1207,14 @@ def format_summary_line(report: dict[str, Any]) -> str:
     else:
         owner_tag = "failed"
 
+    insp_info = posture.get("agent_inspector", {})
+    if not insp_info.get("ok"):
+        insp_tag = "breach"
+    elif insp_info.get("full_suite_checked"):
+        insp_tag = f"clean({insp_info.get('verified_agents', 0)})"
+    else:
+        insp_tag = "scoped"
+
     iso_ok = bool(posture.get("contract_isolation", {}).get("ok"))
     vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
@@ -1013,6 +1223,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"ch1_assets={report['ch1']['pinned_assets']} "
         f"ch2_rights={report['ch2']['rights_categories']} "
         f"isolation={'ok' if iso_ok else 'breach'} "
+        f"inspector={insp_tag} "
         f"vault={vault_tag} "
         f"staging={staging_tag} "
         f"owner={owner_tag} "
@@ -1060,6 +1271,22 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                     else b'{"ready":false,"publish_authorized":false}\n'
                 )
                 code = 200 if ready else 503
+            elif self.path == "/inspector":
+                with lock:
+                    snap = {
+                        "live": True,
+                        "ok": bool(state_ref.get("ok")),
+                        "cycle": int(state_ref.get("cycle", 0)),
+                        "inspector_state": str(state_ref.get("inspector_state", "STARTING")),
+                        "verified_agents": int(state_ref.get("verified_agents", 0)),
+                        "verified_creative_agents": int(state_ref.get("verified_creative_agents", 0)),
+                        "verified_runtime_agents": int(state_ref.get("verified_runtime_agents", 0)),
+                        "khattri_gate": str(state_ref.get("khattri_gate", "HALTED")),
+                        "publish_authorized": False,
+                        "auto_upload_enabled": False,
+                    }
+                body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
+                code = 200 if snap["ok"] else 503
             else:
                 body = b'{"error":"not_found"}\n'
                 code = 404
@@ -1167,6 +1394,7 @@ def main(argv: list[str] | None = None) -> int:
                             "vault_state": posture["secret_vault"]["state"],
                             "staging_state": posture["staging_assets"]["state"],
                             "owner_identity": posture["owner_identity"]["state"],
+                            "agent_inspector": posture["agent_inspector"]["state"],
                             "khattri_gate": posture["khattri_vip_gate"]["state"],
                             "publish_authorized": False,
                         },
@@ -1176,7 +1404,15 @@ def main(argv: list[str] | None = None) -> int:
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
             with lock:
+                posture = report["security_posture"]
+                insp = posture["agent_inspector"]
                 state_ref["ok"] = report["ok"]
+                state_ref["cycle"] = cycle
+                state_ref["inspector_state"] = insp["state"]
+                state_ref["verified_agents"] = insp["verified_agents"]
+                state_ref["verified_creative_agents"] = insp["verified_creative_agents"]
+                state_ref["verified_runtime_agents"] = insp["verified_runtime_agents"]
+                state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)
             else:

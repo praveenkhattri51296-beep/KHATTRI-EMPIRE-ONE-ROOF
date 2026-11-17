@@ -843,7 +843,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(sparse["state"], "SCOPED_GOVERNANCE_VERIFIED")
             self.assertIs(sparse["full_suite_checked"], False)
 
-        # 8) Live HTTP /inspector endpoint serves schema v7 scanner-safe status with publish locked off
+        # 8) Live HTTP /inspector endpoint serves schema v8 scanner-safe status with publish locked off
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.bind(("127.0.0.1", 0))
             free_port = sock.getsockname()[1]
@@ -857,6 +857,9 @@ class CH1CH2WorkerTests(unittest.TestCase):
             "director_triad_intact": True,
             "voice_qc_squad_intact": True,
             "strict_voice_qc_verified": True,
+            "laptop_sovereign_state": "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR",
+            "key_finder_hold_intact": True,
+            "wipe_lock_intact": True,
             "khattri_gate": "KHATTRI_GATE_ESCORT_CLEARED",
         }
         server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
@@ -864,13 +867,17 @@ class CH1CH2WorkerTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(payload["schema_version"], 7)
+            self.assertEqual(payload["schema_version"], 8)
             self.assertTrue(payload["live"])
             self.assertTrue(payload["ok"])
             self.assertEqual(payload["verified_agents"], 34)
             self.assertTrue(payload["director_triad_intact"])
             self.assertTrue(payload["voice_qc_squad_intact"])
             self.assertTrue(payload["strict_voice_qc_verified"])
+            self.assertEqual(payload["laptop_sovereign_state"], "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR")
+            self.assertTrue(payload["key_finder_hold_intact"])
+            self.assertTrue(payload["wipe_lock_intact"])
+            self.assertIs(payload["remote_laptop_access_available"], False)
             self.assertEqual(payload["active_pillars"], ["youtube_ch1", "youtube_ch2"])
             self.assertEqual(payload["deferred_pillars_blocked"], ["instagram", "facebook", "trading"])
             self.assertTrue(payload["owner_final_clip_gate"])
@@ -879,6 +886,74 @@ class CH1CH2WorkerTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_laptop_sovereign_posture_bridge_vajra_keyfinder_and_wipe_lock_fail_closed(self) -> None:
+        import shutil
+
+        # 1) Live repo posture passes cleanly with zero remote backdoor
+        live = worker.probe_laptop_sovereign_posture(ROOT)
+        self.assertTrue(live["ok"], live)
+        self.assertEqual(live["state"], "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR")
+        self.assertTrue(live["bridge_contract_verified"])
+        self.assertTrue(live["trinetra_vajra_verified"])
+        self.assertTrue(live["key_finder_hold_intact"])
+        self.assertTrue(live["wipe_lock_intact"])
+        self.assertIs(live["remote_laptop_access_available"], False)
+        self.assertIs(live["vault_passphrase_collected"], False)
+
+        # 2) Sparse container mode reports honest non-access without overclaiming
+        with tempfile.TemporaryDirectory() as tmp:
+            sparse = worker.probe_laptop_sovereign_posture(Path(tmp))
+            self.assertTrue(sparse["ok"])
+            self.assertEqual(sparse["state"], "SPARSE_CONTAINER_NO_LAPTOP_ACCESS")
+            self.assertIs(sparse["remote_laptop_access_available"], False)
+
+        # 3) Backdoor, key-finder hold bypass, exclusion drop, and wipe unlock MUST fail closed
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            for rel in (
+                "config/laptop-owner-approval-bridge-contract.json",
+                "config/trinetra-sovereign-mesh-contract.json",
+                "config/laptop-wipe-readiness-contract.json",
+                "scripts/laptop_secret_candidates.py",
+            ):
+                dst = troot / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / rel, dst)
+
+            # 3a) Enable inbound listener backdoor
+            bp = troot / "config/laptop-owner-approval-bridge-contract.json"
+            bc = json.loads(bp.read_text(encoding="utf-8"))
+            bc["connection_model"]["inbound_listener"] = True
+            bp.write_text(json.dumps(bc), encoding="utf-8")
+            res_bd = worker.probe_laptop_sovereign_posture(troot)
+            self.assertFalse(res_bd["ok"])
+            self.assertIn("laptop_bridge_backdoor_enabled:inbound_listener", res_bd["failures"])
+            shutil.copy2(ROOT / "config/laptop-owner-approval-bridge-contract.json", bp)
+
+            # 3b) Bypass key-finder real-device hold
+            kp = troot / "scripts/laptop_secret_candidates.py"
+            orig_k = kp.read_text(encoding="utf-8")
+            kp.write_text(orig_k.replace("REAL_LAPTOP_SCAN_HELD = True", "REAL_LAPTOP_SCAN_HELD = False"), encoding="utf-8")
+            res_kf = worker.probe_laptop_sovereign_posture(troot)
+            self.assertFalse(res_kf["ok"])
+            self.assertIn("key_finder_hold_bypassed", res_kf["failures"])
+
+            # 3c) Drop protected khattri exclusion
+            kp.write_text(orig_k.replace('"khattrihere"', '"removed"'), encoding="utf-8")
+            res_ex = worker.probe_laptop_sovereign_posture(troot)
+            self.assertFalse(res_ex["ok"])
+            self.assertIn("key_finder_exclusion_missing:khattrihere", res_ex["failures"])
+            kp.write_text(orig_k, encoding="utf-8")
+
+            # 3d) Enable wipe authorization
+            wp = troot / "config/laptop-wipe-readiness-contract.json"
+            wc = json.loads(wp.read_text(encoding="utf-8"))
+            wc["boundaries"]["wipe_authorized_now"] = True
+            wp.write_text(json.dumps(wc), encoding="utf-8")
+            res_wp = worker.probe_laptop_sovereign_posture(troot)
+            self.assertFalse(res_wp["ok"])
+            self.assertIn("laptop_wipe_lock_breached", res_wp["failures"])
 
 
 if __name__ == "__main__":

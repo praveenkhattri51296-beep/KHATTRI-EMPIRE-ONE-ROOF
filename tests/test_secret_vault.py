@@ -536,6 +536,84 @@ class SecretVaultTests(unittest.TestCase):
         self.assertFalse(second.exists())
         self.assertFalse(marker.exists())
 
+    def test_peak_crypto_stress_50_entries_ind_cpa_and_zero_plaintext_leakage(self):
+        # 1) IND-CPA semantic security: two identical vaults produce distinct salt, ciphertext & mac
+        v1 = self.base / ".s1" / "vault.enc"
+        v2 = self.base / ".s2" / "vault.enc"
+        initialize(v1, self.passphrase)
+        initialize(v2, self.passphrase)
+        d1 = json.loads(v1.read_text(encoding="utf-8"))
+        d2 = json.loads(v2.read_text(encoding="utf-8"))
+        self.assertNotEqual(d1["mac_salt"], d2["mac_salt"])
+        self.assertNotEqual(d1["ciphertext"], d2["ciphertext"])
+        self.assertNotEqual(d1["mac"], d2["mac"])
+
+        # 2) Store 50 realistic secrets (YouTube OAuth JSON, Ed25519 PEM, unicode, binary 32 KiB)
+        initialize(self.vault, self.passphrase)
+        expected: dict[str, bytes] = {
+            "youtube.ch1.oauth_client": b'{"installed":{"client_id":"synthetic-client-id","client_secret":"synthetic-secret-val"}}',
+            "youtube.ch1.oauth_token": b'{"refresh_token":"synthetic-refresh-token","scope":"https://www.googleapis.com/auth/youtube.upload"}',
+            "owner.ed25519.privkey": b"-----BEGIN SYNTHETIC PRIVATE KEY-----\nMC4CAQAwBQYDK2Vw\n-----END SYNTHETIC PRIVATE KEY-----\n",
+            "binary.32k.blob": os.urandom(32768),
+            "unicode.hinglish.note": "Khattri Sovereign Owner Vault 2026 — बिलकुल सुरक्षित".encode("utf-8"),
+        }
+        for idx in range(45):
+            expected[f"stress.entry.{idx:02d}"] = f"secret-payload-{idx}-alpha-beta-gamma".encode("utf-8")
+
+        for name, val in expected.items():
+            put(self.vault, self.passphrase, name, val)
+
+        self.assertEqual(len(list_entries(self.vault, self.passphrase)), 50)
+        raw_vault = self.vault.read_bytes()
+        for leak_probe in (
+            b"synthetic-client-id",
+            b"synthetic-secret-val",
+            b"synthetic-refresh-token",
+            b"SYNTHETIC PRIVATE KEY",
+            b"secret-payload-44",
+        ):
+            self.assertNotIn(leak_probe, raw_vault)
+
+        for name, val in expected.items():
+            self.assertEqual(get(self.vault, self.passphrase, name), val)
+
+    def test_peak_adversarial_single_bit_flip_across_all_envelope_fields(self):
+        import base64
+
+        initialize(self.vault, self.passphrase)
+        put(self.vault, self.passphrase, "youtube.ch1.pin", b"UC_SYNTHETIC_PIN_TEST")
+        original_doc = json.loads(self.vault.read_text(encoding="utf-8"))
+
+        # 1-bit flip in EVERY cryptographic byte field MUST fail closed
+        for field in ("mac_salt", "ciphertext", "mac"):
+            raw = bytearray(base64.b64decode(original_doc[field]))
+            raw[len(raw) // 2] ^= 0x01
+            mutated = dict(original_doc)
+            mutated[field] = base64.b64encode(bytes(raw)).decode("ascii")
+            self.vault.write_text(json.dumps(mutated), encoding="utf-8")
+            os.chmod(self.vault, 0o600)
+            with self.assertRaises(VaultError, msg=f"1-bit flip in {field} was not rejected"):
+                get(self.vault, self.passphrase, "youtube.ch1.pin")
+
+        # Downgrade & structural attacks MUST fail closed
+        for bad_patch in (
+            {"version": 0},
+            {"cipher": "aes-128-ecb"},
+            {"pbkdf2_iterations": 1000},
+            {"extra_injected_field": True},
+        ):
+            mutated = dict(original_doc, **bad_patch)
+            self.vault.write_text(json.dumps(mutated), encoding="utf-8")
+            os.chmod(self.vault, 0o600)
+            with self.assertRaises(VaultError, msg=f"Downgrade patch {bad_patch} was not rejected"):
+                list_entries(self.vault, self.passphrase)
+
+        # Truncated vault MUST fail closed
+        self.vault.write_bytes(json.dumps(original_doc).encode("utf-8")[:-15])
+        os.chmod(self.vault, 0o600)
+        with self.assertRaises(VaultError):
+            list_entries(self.vault, self.passphrase)
+
 
 if __name__ == "__main__":
     unittest.main()

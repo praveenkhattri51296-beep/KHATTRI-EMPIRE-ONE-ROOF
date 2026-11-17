@@ -154,6 +154,123 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(ok_after)
             self.assertTrue(any("entry_hash_tampered" in f for f in failures_after))
 
+            # Pre-append tamper defense: CLI must halt with exit code 2 without appending
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(WORKER_SCRIPT),
+                    "--root",
+                    str(ROOT),
+                    "--once",
+                    "--summary-only",
+                    "--ledger-path",
+                    str(ledger),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("reason=ledger_integrity_tamper_detected", proc.stdout)
+            self.assertEqual(len(ledger.read_text(encoding="utf-8").splitlines()), 2)
+
+    def test_real_openssl_secret_vault_integration_and_permission_tamper_fails_closed(self):
+        from autopilot import secret_vault
+
+        with tempfile.TemporaryDirectory() as tmp:
+            vault = Path(tmp) / ".secure" / "ch1_ch2.vault.enc"
+            ledger = Path(tmp) / "audit.jsonl"
+            passphrase = b"sovereign-native-openssl-vault-passphrase-2026"
+            secret_vault.initialize(vault, passphrase)
+            secret_vault.put(vault, passphrase, "ch1.oauth.placeholder", b'{"scope":"read_only_test"}')
+
+            # Isolated-mode CLI (-I -B, matching Dockerfile) passes with real vault + clean ledger
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(WORKER_SCRIPT),
+                    "--root",
+                    str(ROOT),
+                    "--once",
+                    "--summary-only",
+                    "--vault-path",
+                    str(vault),
+                    "--ledger-path",
+                    str(ledger),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("CH1_CH2_WORKER_OK", proc.stdout)
+            self.assertIn("vault=verified", proc.stdout)
+            self.assertNotIn("read_only_test", proc.stdout)
+            ok_chain, chain_failures = worker.verify_ledger_chain(ledger)
+            self.assertTrue(ok_chain, chain_failures)
+
+            # Loosening vault permissions from 0600 -> 0644 MUST fail closed
+            os.chmod(vault, 0o644)
+            bad_probe = worker.probe_secret_vault(vault, ROOT)
+            self.assertFalse(bad_probe["ok"])
+            self.assertIs(bad_probe["secret_values_exposed"], False)
+            bad_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(WORKER_SCRIPT),
+                    "--root",
+                    str(ROOT),
+                    "--once",
+                    "--summary-only",
+                    "--vault-path",
+                    str(vault),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(bad_proc.returncode, 1)
+            self.assertIn("vault=failed", bad_proc.stdout)
+
+    def test_runtime_paths_inside_repo_and_nested_excluded_pillar_leaks_fail_closed(self):
+        # Vault or ledger inside repository root must be rejected
+        inside_vault = ROOT / "autopilot" / "fake.enc"
+        self.assertFalse(worker.probe_secret_vault(inside_vault, ROOT)["ok"])
+        inside_ledger = ROOT / "audit.jsonl"
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                str(WORKER_SCRIPT),
+                "--root",
+                str(ROOT),
+                "--once",
+                "--ledger-path",
+                str(inside_ledger),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("runtime_path_must_be_outside_repo", proc.stderr)
+
+        # Nested plaintext excluded-pillar key file in repo subdir must fail enclave probe
+        with tempfile.TemporaryDirectory() as tmp:
+            nested = Path(tmp) / "autopilot" / "tokens"
+            nested.mkdir(parents=True, exist_ok=True)
+            (nested / "trading_api_keys.json").write_text("{}", encoding="utf-8")
+            bad = worker.probe_hardware_enclave(Path(tmp))
+            self.assertFalse(bad["ok"])
+            self.assertEqual(bad["plaintext_oauth_files_detected"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

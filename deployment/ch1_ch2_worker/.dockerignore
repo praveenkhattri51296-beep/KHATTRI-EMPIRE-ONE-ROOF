@@ -1,7 +1,10 @@
 *
 !deployment/ch1_ch2_worker/worker.py
+!autopilot/__init__.py
+!autopilot/secret_vault.py
 !config/ch1-selected-assets.json
 !config/ch1-control-contract.json
+!config/ch1-youtube-launch-schedule.json
 !toonbaazi/production/rights-clearance-contract.json
 !toonbaazi/production/episodes/tb-s01e01/active-selection.json
 !toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json

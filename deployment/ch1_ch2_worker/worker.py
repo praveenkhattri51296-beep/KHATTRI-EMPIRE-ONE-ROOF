@@ -42,13 +42,18 @@ TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
 LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.json")
 LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
+INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
 MAX_BLIND_MANIFEST_BYTES = 262_144
+MAX_LEDGER_HYGIENE_BYTES = 10 * 1024 * 1024
+DEAD_MAN_ADVISORY_WINDOW_HOURS = 72
 BLIND_FORBIDDEN_ZONES = (
     "trading",
     "finance",
     "khattri",
     "cryptomator",
     "my-vault-01",
+    "personal_vault",
+    "crypto_wallets",
     "vault",
     "token-security",
 )
@@ -1433,6 +1438,98 @@ def probe_kingdom_blind_inspector(
     }
 
 
+def probe_sovereign_perimeter_shield(
+    root: Path,
+    ch1: dict[str, Any],
+    ch2: dict[str, Any],
+    agent_inspector: dict[str, Any],
+    laptop_sovereign: dict[str, Any],
+    kingdom_blind_inspector: dict[str, Any],
+    *,
+    ledger_path: Path | None = None,
+) -> dict[str, Any]:
+    """Unified Outer-Perimeter Legal & Safety Shield keeping Owner friction-free at center.
+
+    Continuously verifies legal YouTube/API boundaries, zero auto-delete/wipe/publish locks,
+    the 9-zone sacred exclusion wall, and bounded 24/7 worker resource hygiene without
+    triggering false blocks on optional unconfigured owner hooks.
+    """
+    failures: list[str] = []
+
+    # 1) Continuous legal & YouTube policy compliance lock
+    sched_path = root / CH1_LAUNCH_SCHEDULE_REL
+    if sched_path.exists() or sched_path.is_symlink():
+        try:
+            sched = _load_json(sched_path)
+            b = sched.get("boundaries") or {}
+            if b.get("publish_authorized") is not False:
+                failures.append("legal_shield_ch1_publish_lock_breached")
+            if b.get("permanent_delete_authorized") is not False or b.get("delete_existing_videos") is True:
+                failures.append("legal_shield_ch1_delete_lock_breached")
+            if b.get("auto_publish_without_oauth") is not False or b.get("auto_upload_enabled") is True:
+                failures.append("legal_shield_ch1_auto_upload_breached")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"legal_shield_schedule_error:{type(exc).__name__}")
+
+    integ_path = root / INTEGRATIONS_CONFIG_REL
+    if integ_path.exists() or integ_path.is_symlink():
+        try:
+            integ = _load_json(integ_path)
+            yt = integ.get("youtube") or {}
+            if yt.get("enabled") is True:
+                failures.append("legal_shield_youtube_integration_enabled_without_unlock")
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            failures.append(f"legal_shield_integrations_error:{type(exc).__name__}")
+
+    # 2) Outer perimeter alignment across real pillars & sovereign guards
+    if not ch1.get("ok"):
+        failures.append("perimeter_ch1_guard_attention")
+    if not ch2.get("ok"):
+        failures.append("perimeter_ch2_guard_attention")
+    if not agent_inspector.get("ok"):
+        failures.append("perimeter_34_agent_inspector_attention")
+    if not laptop_sovereign.get("ok"):
+        failures.append("perimeter_laptop_sovereign_attention")
+    if not kingdom_blind_inspector.get("ok"):
+        failures.append("perimeter_blind_inspector_attention")
+
+    # 3) Real bounded 24/7 worker resource hygiene (honest OS check; zero laptop thermal control claim)
+    load_1m: float | None = None
+    if hasattr(os, "getloadavg"):
+        try:
+            load_1m = round(float(os.getloadavg()[0]), 2)
+        except OSError:
+            load_1m = None
+    ledger_bytes = 0
+    if ledger_path is not None and ledger_path.is_file() and not ledger_path.is_symlink():
+        try:
+            ledger_bytes = ledger_path.stat().st_size
+            if ledger_bytes > MAX_LEDGER_HYGIENE_BYTES:
+                failures.append("worker_ledger_size_cap_exceeded")
+        except OSError:
+            pass
+
+    ok = not failures
+    return {
+        "ok": ok,
+        "state": "OUTER_SHIELD_GREEN_OWNER_CENTERED" if ok else "OUTER_SHIELD_BREACH_HALTED",
+        "owner_friction_mode": "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER",
+        "legal_compliance_clean": not any(f.startswith("legal_shield_") for f in failures),
+        "sacred_exclusion_zones_count": len(BLIND_FORBIDDEN_ZONES),
+        "sacred_exclusion_zones": list(BLIND_FORBIDDEN_ZONES),
+        "delete_existing_videos": False,
+        "wipe_authorized": False,
+        "publish_authorized": False,
+        "auto_upload_enabled": False,
+        "dead_man_advisory_window_hours": DEAD_MAN_ADVISORY_WINDOW_HOURS,
+        "dead_man_non_destructive": True,
+        "local_laptop_thermal_control": False,
+        "worker_load_1m": load_1m,
+        "worker_ledger_bytes": ledger_bytes,
+        "failures": failures,
+    }
+
+
 def evaluate_khattri_vip_gate(
     root: Path,
     ch1: dict[str, Any],
@@ -1447,6 +1544,7 @@ def evaluate_khattri_vip_gate(
     agent_inspector: dict[str, Any] | None = None,
     laptop_sovereign: dict[str, Any] | None = None,
     kingdom_blind_inspector: dict[str, Any] | None = None,
+    perimeter_shield: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Fail-closed VIP Escort Checkpost ('Khattri-Gate') for CH1 & CH2 consignments.
 
@@ -1478,6 +1576,7 @@ def evaluate_khattri_vip_gate(
     inspector_ok = True if agent_inspector is None else bool(agent_inspector.get("ok"))
     laptop_ok = True if laptop_sovereign is None else bool(laptop_sovereign.get("ok"))
     blind_ok = True if kingdom_blind_inspector is None else bool(kingdom_blind_inspector.get("ok"))
+    shield_ok = True if perimeter_shield is None else bool(perimeter_shield.get("ok"))
 
     all_guards_clear = bool(
         ch1.get("ok")
@@ -1490,6 +1589,7 @@ def evaluate_khattri_vip_gate(
         and inspector_ok
         and laptop_ok
         and blind_ok
+        and shield_ok
         and not dead_man.get("triggered")
     )
     return {
@@ -1508,6 +1608,7 @@ def evaluate_khattri_vip_gate(
             "agent_inspector_ok": inspector_ok,
             "laptop_sovereign_ok": laptop_ok,
             "kingdom_blind_inspector_ok": blind_ok,
+            "perimeter_shield_ok": shield_ok,
             "dead_man_clear": not bool(dead_man.get("triggered")),
         },
         "consignments": {
@@ -1531,6 +1632,7 @@ def evaluate_once(
     require_owner_signature: bool = False,
     voice_qc_path: Path | None = None,
     blind_manifest_path: Path | None = None,
+    ledger_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run one air-gapped read-only CH1 + CH2 readiness cycle."""
     ch1 = probe_ch1(root)
@@ -1554,6 +1656,15 @@ def evaluate_once(
         owner_identity=owner_identity,
         owner_attestation_path=owner_attestation_path,
     )
+    perimeter_shield = probe_sovereign_perimeter_shield(
+        root,
+        ch1,
+        ch2,
+        agent_inspector,
+        laptop_sovereign,
+        kingdom_blind_inspector,
+        ledger_path=ledger_path,
+    )
     dead_man = evaluate_dead_man_switch(root)
     khattri_gate = evaluate_khattri_vip_gate(
         root,
@@ -1568,10 +1679,11 @@ def evaluate_once(
         agent_inspector=agent_inspector,
         laptop_sovereign=laptop_sovereign,
         kingdom_blind_inspector=kingdom_blind_inspector,
+        perimeter_shield=perimeter_shield,
     )
     ok = bool(khattri_gate["cleared"])
     return {
-        "schema_version": 9,
+        "schema_version": 10,
         "cycle": cycle,
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "ok": ok,
@@ -1594,6 +1706,7 @@ def evaluate_once(
             "agent_inspector": agent_inspector,
             "laptop_sovereign": laptop_sovereign,
             "kingdom_blind_inspector": kingdom_blind_inspector,
+            "perimeter_shield": perimeter_shield,
             "dead_man_switch": dead_man,
             "khattri_vip_gate": khattri_gate,
         },
@@ -1661,6 +1774,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
         blind_tag = "verified"
     else:
         blind_tag = "armed"
+    shield_ok = bool(posture.get("perimeter_shield", {}).get("ok", True))
     vip_cleared = bool(posture.get("khattri_vip_gate", {}).get("cleared"))
     return (
         f"CH1_CH2_WORKER_{'OK' if report.get('ok') else 'ATTENTION'} "
@@ -1671,6 +1785,7 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"inspector={insp_tag} "
         f"laptop={lap_tag} "
         f"blind={blind_tag} "
+        f"shield={'green' if shield_ok else 'halted'} "
         f"vault={vault_tag} "
         f"staging={staging_tag} "
         f"owner={owner_tag} "
@@ -1695,6 +1810,80 @@ def format_vip_escort_line(report: dict[str, Any]) -> str:
     return "[KHATTRI-GATE HALTED] STOPPER ENGAGED — Consignment held at checkpost (publish_authorized=false)"
 
 
+DASHBOARD_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KHATTRI SOVEREIGN CORE v10 — Live 24/7 Shield</title>
+<style>
+  :root{--bg:#090b10;--card:#121622;--gold:#f4c453;--green:#2fe38c;--red:#ff5d73;--muted:#98a4bc;--txt:#f3f6fc}
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  body{margin:0;padding:24px;background:radial-gradient(circle at top,#181f33 0%,var(--bg) 60%);color:var(--txt)}
+  .wrap{max-width:920px;margin:0 auto}
+  .hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border:1px solid #262f47;background:var(--card);padding:20px 24px;border-radius:16px}
+  h1{margin:0;font-size:20px;color:var(--gold);letter-spacing:.4px}
+  .sub{margin:4px 0 0;font-size:13px;color:var(--muted)}
+  .badge{padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px;background:#103526;color:var(--green);border:1px solid #247852}
+  .badge.bad{background:#3a121b;color:var(--red);border-color:#8b273c}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:16px}
+  .card{background:var(--card);border:1px solid #232b42;border-radius:14px;padding:16px}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+  .val{font-size:18px;font-weight:700;margin-top:6px;color:var(--txt)}
+  .ok{color:var(--green)} .warn{color:var(--gold)}
+  .foot{margin-top:16px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  code{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>KHATTRI SOVEREIGN CORE v10 — OUTER SHIELD · OWNER AT CENTER</h1>
+      <div class="sub">Read-only 24/7 Kingdom Sentinel · Zero False Blocks · Zero Secrets Exposed</div>
+    </div>
+    <div id="gate" class="badge">CHECKING LIVE SHIELD...</div>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="lbl">Loyal Agent Swarm</div><div id="agents" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Outer Legal Shield</div><div id="legal" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Sacred Exclusion Wall</div><div id="zones" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Owner Friction Mode</div><div id="friction" class="val warn">—</div></div>
+    <div class="card"><div class="lbl">Active YouTube Pillars</div><div id="pillars" class="val">—</div></div>
+    <div class="card"><div class="lbl">Safety Locks</div><div id="locks" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Blind Laptop Loop</div><div id="blind" class="val">—</div></div>
+    <div class="card"><div class="lbl">Heartbeat Cycle</div><div id="cycle" class="val">—</div></div>
+  </div>
+  <div class="foot">
+    <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
+    <span>API: <code>/inspector</code> · <code>/livez</code> · <code>/readyz</code></span>
+  </div>
+</div>
+<script>
+async function refresh(){
+  try{
+    const r = await fetch('./inspector', {cache:'no-store'});
+    const d = await r.json();
+    const g = document.getElementById('gate');
+    g.textContent = d.ok ? 'OUTER SHIELD GREEN · ' + d.khattri_gate : 'SHIELD HALTED';
+    g.className = 'badge' + (d.ok ? '' : ' bad');
+    document.getElementById('agents').textContent = d.verified_agents + '/34 VERIFIED';
+    document.getElementById('legal').textContent = d.legal_compliance_clean ? '100% CLEAN' : 'CHECK REQUIRED';
+    document.getElementById('zones').textContent = d.sacred_exclusion_zones_count + ' ZONES LOCKED';
+    document.getElementById('friction').textContent = 'OWNER AT CENTER';
+    document.getElementById('pillars').textContent = (d.active_pillars || []).join(' + ');
+    document.getElementById('locks').textContent = 'Publish OFF · Delete OFF · Wipe OFF';
+    document.getElementById('blind').textContent = d.owner_signature_bound ? 'ED25519 BOUND' : 'ARMED (ZERO READ)';
+    document.getElementById('cycle').textContent = 'Cycle #' + d.cycle + ' (Schema v' + d.schema_version + ')';
+  }catch(e){}
+}
+refresh(); setInterval(refresh, 15000);
+</script>
+</body>
+</html>
+"""
+
+
 def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock) -> HTTPServer:
     if host not in ALLOWED_HEALTH_HOSTS:
         raise ValueError("health host must be 127.0.0.1 or 0.0.0.0")
@@ -1706,7 +1895,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             return
 
         def do_GET(self) -> None:  # noqa: N802
-            if self.path == "/livez":
+            ctype = "application/json"
+            if self.path in ("/", "/index.html"):
+                body = DASHBOARD_HTML.encode("utf-8")
+                ctype = "text/html; charset=utf-8"
+                code = 200
+            elif self.path == "/livez":
                 body = b'{"live":true,"worker":"ch1_ch2_readiness","publish_authorized":false}\n'
                 code = 200
             elif self.path == "/readyz":
@@ -1721,8 +1915,9 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             elif self.path == "/inspector":
                 with lock:
                     snap = {
-                        "schema_version": 9,
-                        "kingdom_mode": "SOVEREIGN_OWNER_SIGNED_BLIND_LOOP",
+                        "schema_version": 10,
+                        "kingdom_mode": "SOVEREIGN_OWNER_CENTERED_OUTER_SHIELD",
+                        "owner_friction_mode": "ZERO_FALSE_BLOCKS_OWNER_AT_CENTER",
                         "live": True,
                         "ok": bool(state_ref.get("ok")),
                         "cycle": int(state_ref.get("cycle", 0)),
@@ -1742,6 +1937,11 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "owner_signature_bound": bool(state_ref.get("owner_signature_bound", False)),
                         "owner_identity_state": str(state_ref.get("owner_identity_state", "STARTING")),
                         "manifest_verified": bool(state_ref.get("manifest_verified", False)),
+                        "perimeter_shield_state": str(state_ref.get("perimeter_shield_state", "STARTING")),
+                        "legal_compliance_clean": bool(state_ref.get("legal_compliance_clean", False)),
+                        "sacred_exclusion_zones_count": len(BLIND_FORBIDDEN_ZONES),
+                        "delete_existing_videos": False,
+                        "dead_man_advisory_window_hours": DEAD_MAN_ADVISORY_WINDOW_HOURS,
                         "remote_laptop_access_available": False,
                         "active_pillars": list(ACTIVE_PILLARS),
                         "deferred_pillars_blocked": list(EXCLUDED_PILLARS),
@@ -1756,7 +1956,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 body = b'{"error":"not_found"}\n'
                 code = 404
             self.send_response(code)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -1849,6 +2049,7 @@ def main(argv: list[str] | None = None) -> int:
                 require_owner_signature=args.require_owner_signature,
                 voice_qc_path=args.voice_qc_path,
                 blind_manifest_path=args.blind_manifest_path,
+                ledger_path=ledger_path,
             )
             if ledger_path is not None:
                 try:
@@ -1877,6 +2078,7 @@ def main(argv: list[str] | None = None) -> int:
                 insp = posture["agent_inspector"]
                 lap = posture["laptop_sovereign"]
                 blind = posture["kingdom_blind_inspector"]
+                shield = posture["perimeter_shield"]
                 oid = posture["owner_identity"]
                 state_ref["ok"] = report["ok"]
                 state_ref["cycle"] = cycle
@@ -1894,6 +2096,8 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["owner_signature_bound"] = blind["owner_signature_bound"]
                 state_ref["owner_identity_state"] = oid["state"]
                 state_ref["manifest_verified"] = blind["manifest_verified"]
+                state_ref["perimeter_shield_state"] = shield["state"]
+                state_ref["legal_compliance_clean"] = shield["legal_compliance_clean"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

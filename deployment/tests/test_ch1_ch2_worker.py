@@ -890,12 +890,12 @@ class CH1CH2WorkerTests(unittest.TestCase):
     def test_laptop_sovereign_posture_bridge_vajra_keyfinder_and_wipe_lock_fail_closed(self) -> None:
         import shutil
 
-        # 1) Live repo posture passes cleanly with zero remote backdoor
+        # 1) Live repo (and sparse SCOPED_PATHS checkout) passes cleanly with zero remote backdoor
         live = worker.probe_laptop_sovereign_posture(ROOT)
         self.assertTrue(live["ok"], live)
         self.assertEqual(live["state"], "SOVEREIGN_LAPTOP_POSTURE_VERIFIED_NO_REMOTE_BACKDOOR")
         self.assertTrue(live["bridge_contract_verified"])
-        self.assertTrue(live["trinetra_vajra_verified"])
+        self.assertEqual(live["trinetra_vajra_verified"], (ROOT / worker.TRINETRA_CONTRACT_REL).exists())
         self.assertTrue(live["key_finder_hold_intact"])
         self.assertTrue(live["wipe_lock_intact"])
         self.assertIs(live["remote_laptop_access_available"], False)
@@ -908,18 +908,30 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(sparse["state"], "SPARSE_CONTAINER_NO_LAPTOP_ACCESS")
             self.assertIs(sparse["remote_laptop_access_available"], False)
 
-        # 3) Backdoor, key-finder hold bypass, exclusion drop, and wipe unlock MUST fail closed
+        # 3) Backdoor, TRINETRA inflation, key-finder hold bypass, exclusion drop, and wipe unlock MUST fail closed
         with tempfile.TemporaryDirectory() as tmp:
             troot = Path(tmp)
             for rel in (
                 "config/laptop-owner-approval-bridge-contract.json",
-                "config/trinetra-sovereign-mesh-contract.json",
                 "config/laptop-wipe-readiness-contract.json",
                 "scripts/laptop_secret_candidates.py",
             ):
                 dst = troot / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / rel, dst)
+
+            # Synthetic TRINETRA VAJRA fixture so full verification runs even in sparse SCOPED_PATHS CI
+            tp = troot / "config/trinetra-sovereign-mesh-contract.json"
+            valid_trinetra = {
+                "state": "DESIGNED_NOT_DEPLOYED",
+                "trust_roots": {"eye_1_phone": {}, "eye_2_laptop": {}, "eye_3_recovery": {}},
+                "backup_standard": {"formula": "3-2-1-1-0"},
+                "boundaries": {"remote_access_live": False, "wipe_capability": False},
+            }
+            tp.write_text(json.dumps(valid_trinetra), encoding="utf-8")
+            res_ok = worker.probe_laptop_sovereign_posture(troot)
+            self.assertTrue(res_ok["ok"], res_ok)
+            self.assertTrue(res_ok["trinetra_vajra_verified"])
 
             # 3a) Enable inbound listener backdoor
             bp = troot / "config/laptop-owner-approval-bridge-contract.json"
@@ -931,7 +943,15 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertIn("laptop_bridge_backdoor_enabled:inbound_listener", res_bd["failures"])
             shutil.copy2(ROOT / "config/laptop-owner-approval-bridge-contract.json", bp)
 
-            # 3b) Bypass key-finder real-device hold
+            # 3b) Inflate TRINETRA state beyond DESIGNED_NOT_DEPLOYED
+            bad_t = dict(valid_trinetra, state="LIVE_DEPLOYED")
+            tp.write_text(json.dumps(bad_t), encoding="utf-8")
+            res_tr = worker.probe_laptop_sovereign_posture(troot)
+            self.assertFalse(res_tr["ok"])
+            self.assertIn("trinetra_state_inflated", res_tr["failures"])
+            tp.write_text(json.dumps(valid_trinetra), encoding="utf-8")
+
+            # 3c) Bypass key-finder real-device hold
             kp = troot / "scripts/laptop_secret_candidates.py"
             orig_k = kp.read_text(encoding="utf-8")
             kp.write_text(orig_k.replace("REAL_LAPTOP_SCAN_HELD = True", "REAL_LAPTOP_SCAN_HELD = False"), encoding="utf-8")
@@ -939,14 +959,14 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertFalse(res_kf["ok"])
             self.assertIn("key_finder_hold_bypassed", res_kf["failures"])
 
-            # 3c) Drop protected khattri exclusion
+            # 3d) Drop protected khattri exclusion
             kp.write_text(orig_k.replace('"khattrihere"', '"removed"'), encoding="utf-8")
             res_ex = worker.probe_laptop_sovereign_posture(troot)
             self.assertFalse(res_ex["ok"])
             self.assertIn("key_finder_exclusion_missing:khattrihere", res_ex["failures"])
             kp.write_text(orig_k, encoding="utf-8")
 
-            # 3d) Enable wipe authorization
+            # 3e) Enable wipe authorization
             wp = troot / "config/laptop-wipe-readiness-contract.json"
             wc = json.loads(wp.read_text(encoding="utf-8"))
             wc["boundaries"]["wipe_authorized_now"] = True

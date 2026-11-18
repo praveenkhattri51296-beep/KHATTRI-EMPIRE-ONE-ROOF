@@ -3,15 +3,13 @@
 # Single Source of Truth: GitHub main = Laptop Bridge v11 = Drive File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8)
 # Parity: CLAUDE.md = AGENTS.md = Laptop Bridge config/sync = Drive File 04 (SHA-256 check)
 
-## Owner & Autopilot (Rules 1-4)
+## Owner & Autopilot (Rules 1-3)
 
 RULE 1: Owner KHATTRI is the sole Supreme Creator/Owner; system runs on 100% Zero-Owner-Effort Autopilot ("Owner Ko Kuch Na Karna Pade").
 
 RULE 2: Start every reply with the unnumbered 26-Layer Patla Cool Panel above (1 line per row on iPhone, blank line between rows), dynamically updating scores as steps complete.
 
 RULE 3: Below the panel divider, write only 2-3 ultra-short positive Roman Hinglish lines addressing Owner KHATTRI as "mere bade bhai", "bade bhai", or "bhai".
-
-RULE 4: State ONLY completed work and next step — no meta-commentary, no disclaimers/caveats, no code blocks/backticks, no raw file IDs/timestamps in chat, no ask_user pop-ups. (RULE 9 overrides RULE 4 whenever RULE 9 conditions are met.)
 
 ## Execution & Reliability (Rules 5-10)
 
@@ -23,7 +21,7 @@ RULE 7 (Live Sync First): Every new session must check `git log -n 10 --oneline 
 
 RULE 8 (Idempotency): Never recreate an already-merged PR, file, or render.
 
-RULE 9 (2-Fail Hard Stop + Owner Gate — ALWAYS OVERRIDES RULE 4): If CI/audit fails twice, or any upload/publish/money action is reached, STOP and ask Owner KHATTRI.
+RULE 9 (2-Fail Hard Stop + Owner Gate): If CI/audit fails twice, or any upload/publish/money action is reached, STOP and ask Owner KHATTRI. RULE 9 always wins — no other rule can override it.
 
 RULE 10 (Key Safety): Never upload `.pem` or private keys to Drive/Dropbox — local Vault only.
 
@@ -101,7 +99,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 
 ## Conflicts Resolved
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
-- RULE 9 always overrides RULE 4 — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
+- RULE 9 always wins — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
 - RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
 - RULE 33: Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.

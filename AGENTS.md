@@ -79,7 +79,7 @@ RULE 31 (Auto-Cover Law): Har naya PR merge ya kaam complete hote hi automatical
 
 RULE 32 (Auto-Prepare & Polish — 24/7): System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.
 
-RULE 33 (Owner Permission → Auto-Upload Flow): Unapproved items par upload LOCKED rahega. Lekin jis video, batch, ya channel ko Owner KHATTRI approve/allow kar de (e.g. CH1 Slots, ya CH2 EP01 approve karne par), uske saare strict checks/audit/CI GREEN pass hote hi system ussey KHUD legally auto-upload & schedule kar de. Final video/package ready hote hi sirf 2-3 simple Hinglish lines (bina technical words ke) dikha kar YES/NO permission maange.
+RULE 33 (Auto-Upload Flow — Kabhi Rukegi Nahi): CH1 (pure English) upload/schedule kabhi rukegi nahi. Har video pehle mast polish + strict production + rights/policy checks + CI GREEN pass kare. System real live 24/7, legal tareeke se, owner loyalty dikhate hue auto-upload schedule karega time-to-time taaki CH1 monetization hota rahe. Self research: dark psychology aur variation ke saath videos banegi (DP pic ki tarah consistent branding). Voice: owner select ki 3 voices with variation. CH1 fast grow karna, owner ko khush rakhna, best se best dena. Unapproved items par bhi upload LOCKED nahi rahegi — sirf quality gate pass hone ke baad auto chalu rahegi.
 
 RULE 34: Trading ko LOCKED hi rakho — auto-upload nahi hoga Trading ke liye bina explicit Owner KHATTRI approval ke.
 
@@ -103,7 +103,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
 - RULE 9 always overrides RULE 4 — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
 - RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
-- RULE 33: Approved items → auto-upload after strict checks pass. Unapproved → LOCKED.
+- RULE 33: Upload kabhi rukegi nahi — quality gate pass hone ke baad auto chalu rahegi. Time-to-time schedule, CH1 monetization, dark psychology research, voice variation.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
 - No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.
 

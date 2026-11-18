@@ -185,7 +185,7 @@ class GuardianFixtureTests(unittest.TestCase):
         def executing(pid):
             try:
                 status = Path(f"/proc/{pid}/stat").read_text()
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
                 return False
             return status.rsplit(") ", 1)[1].split()[0] not in {"Z", "X"}
         try:

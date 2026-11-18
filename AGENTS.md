@@ -73,7 +73,7 @@ RULE 30: CH2 ToonBaaZi production: Exact Take Selection, Table-Read, Animatic QC
 
 RULE 31 (Auto-Cover Law): Har naya PR merge ya kaam complete hote hi automatically `SECTION 0A`, `SECTION 0E`, `CLAUDE.md`, `AGENTS.md`, Laptop Bridge config/sync, aur Drive `File 04` ek saath update honge taaki kabhi kuch uncover ya mismatch na ho. Zero mismatch, zero duplicate confusion.
 
-## Auto-Prepare & Owner Workflow Rules (Rules 32-37)
+## Auto-Prepare & Owner Workflow Rules (Rules 32-38)
 
 RULE 32 (Auto-Prepare & Polish — 24/7): System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.
 
@@ -86,6 +86,8 @@ RULE 35 (Safe Self-Improve): System background mein kamiyan dhoondh kar fix kart
 RULE 36: Auto-Cleaner sirf /tmp aur duplicate drafts saaf kare, main/locked files kabhi nahi.
 
 RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein sync karke tests green rakho.
+
+RULE 38 (Laptop Bridge Live 24/7): Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
 
 ## Current Execution Queue (Section 0E)
 
@@ -102,6 +104,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 - RULE 9: Owner Gate + Zero-Fail Auto-Upload 24/7 — owner legal loyal agents strict check green pass ke baad CH1 ki 5 videos daily set time par auto upload, kabhi rukega nahi.
 - RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
 - RULE 33: Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
+- RULE 38: Laptop Bridge live 24/7 — laptop pe Drive/GitHub ki tarah sab real-time updates dikhti rahengi.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
 - No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.
 

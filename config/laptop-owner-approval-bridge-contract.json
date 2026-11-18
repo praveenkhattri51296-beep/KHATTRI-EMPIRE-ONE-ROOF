@@ -87,5 +87,24 @@
     "laptop_c_d_e_f_g_inventory_observed": false,
     "trading_material_touched": false
   },
-  "truth": "The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation."
+  "ch2_laptop_sync": {
+    "sync_enabled": false,
+    "sync_mode": "READ_ONLY_INVENTORY",
+    "target_pillar": "CH2",
+    "target_episode": "tb-s01e01",
+    "exact_take_state": "PENDING",
+    "voice_cast_locked": true,
+    "laptop_24_7_capable": false,
+    "sync_status": "NO_DEVICE_AGENT_NO_REMOTE_ACCESS",
+    "owner_approval_required": true,
+    "always_excluded": [
+      "trading and finance material",
+      "password stores",
+      "browser profiles and cookies",
+      "OAuth credentials and tokens",
+      "private keys",
+      "the protected KHATTRI folder without fresh exact permission"
+    ]
+  },
+  "truth": "The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation. CH2 laptop sync remains PENDING until owner approval and device-initiated session."
 }

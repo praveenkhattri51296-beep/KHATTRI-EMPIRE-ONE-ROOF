@@ -72,12 +72,42 @@ def main():
             or evidence.get("trading_material_touched") is not False):
         failures.append("unobserved laptop evidence overstated")
 
+    ch2 = contract.get("ch2_laptop_sync", {})
+    ch2_required_keys = (
+        "sync_enabled", "sync_mode", "target_pillar", "target_episode",
+        "exact_take_state", "voice_cast_locked", "laptop_24_7_capable",
+        "sync_status", "owner_approval_required", "always_excluded",
+    )
+    for key in ch2_required_keys:
+        if key not in ch2:
+            failures.append("ch2 laptop sync missing key: " + key)
+    if ch2.get("sync_enabled") is not False:
+        failures.append("ch2 laptop sync must remain disabled without owner session")
+    if ch2.get("sync_mode") != "READ_ONLY_INVENTORY":
+        failures.append("ch2 sync mode must be READ_ONLY_INVENTORY")
+    if ch2.get("target_pillar") != "CH2":
+        failures.append("ch2 sync target pillar must be CH2")
+    if ch2.get("target_episode") != "tb-s01e01":
+        failures.append("ch2 sync target episode must be tb-s01e01")
+    if ch2.get("exact_take_state") != "PENDING":
+        failures.append("ch2 exact take state must remain PENDING")
+    if ch2.get("voice_cast_locked") is not True:
+        failures.append("ch2 voice cast must be locked")
+    if ch2.get("laptop_24_7_capable") is not False:
+        failures.append("ch2 laptop 24/7 must remain false without device agent")
+    if ch2.get("sync_status") != "NO_DEVICE_AGENT_NO_REMOTE_ACCESS":
+        failures.append("ch2 sync status must reflect no device agent")
+    if ch2.get("owner_approval_required") is not True:
+        failures.append("ch2 sync owner approval required must be true")
+
     report = {
         "ok": not failures,
         "state": contract.get("state"),
         "contract_process_completion": readiness.get("contract_process_completion"),
         "live_bridge_readiness": readiness.get("live_bridge_readiness"),
         "remote_laptop_access_available": readiness.get("remote_laptop_access_available"),
+        "ch2_sync_status": ch2.get("sync_status"),
+        "ch2_exact_take_state": ch2.get("exact_take_state"),
         "failures": failures,
         "truth": contract.get("truth"),
     }

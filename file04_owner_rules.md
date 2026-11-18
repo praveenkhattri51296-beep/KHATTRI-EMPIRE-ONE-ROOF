@@ -15,11 +15,13 @@
 
 ---
 
-## CH1 Setup Instructions (Historical — Reference Only)
+## ⏸️ CH1 Setup Instructions — HOLD
 
-1. ZIP ko Extract All karo—compressed folder ke andar se run mat karo.
-2. Extracted folder mein START-HERE.cmd; READY aaye toh APPROVE-READONLY.cmd.
-3. Sirf exact youtube.readonly consent approve karo; generated receipt yahan attach karo.
+Neethee 3 points HOLD par hain — owner permission ke baad hi chalega:
+
+1. ⏸️ ZIP ko Extract All karo — HOLD
+2. ⏸️ Extracted folder mein START-HERE.cmd; READY aaye toh APPROVE-READONLY.cmd — HOLD
+3. ⏸️ Sirf exact youtube.readonly consent approve karo — HOLD
 
 ---
 

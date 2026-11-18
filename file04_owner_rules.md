@@ -2,16 +2,11 @@
 
 ## Owner Rules — Supreme Priority (Sabse Upar)
 
-1. 👑 Owner = Supreme · Legal · Priority · Loyalty sirf KHATTRI — Owner ka kehna final
-2. 🔓 Owner ki di hui permission sab chalegi — background bhi, owner sign-off zaroori
-3. 🔒 Sab private — koi paid cloud, koi external access nahi
-4. 🔄 V1 system complete under OWNER KHATTRI — auto-upgrade hota rahega, real live 24/7
-5. 🧪 Test · Audit · Verified · CI Green — sab chalte rahenge, owner maujood na ho toh bhi, gap khud fix
-6. 🚫 Kaam rukega nahi — 24/7 live real sab jagah
-7. 💻 Laptop + Bridge + Cloud + Drive + GitHub — sab V1 ke under, backup dono par, koi data loss nahi
-8. 📊 26 Layers · Pipelines · Pillars — update upgrade hote rahenge requirement ke hisab se
-9. 🎬 CH2 EP01 production — Exact Take Selection, Table-Read, Animatic QC, Rights Clearance — owner approve ke bina nahi
-10. ✅ Upload se pehle sab strict check — test, audit, verified, CI green — sab pillars ke liye, koi galti नहीं
+1. 👑 Owner = Supreme · Legal · Priority · Loyalty sirf KHATTRI — Owner ka kehna final, owner ki di hui permission sab chalegi — background bhi, owner sign-off zaroori
+2. 🔒 Sab private — koi paid cloud, koi external access nahi, V1 system complete under OWNER KHATTRI — auto-upgrade hota rahega, real live 24/7
+3. 🧪 Test · Audit · Verified · CI Green — sab chalte rahenge, owner maujood na ho toh bhi, gap khud fix, kaam rukega nahi — 24/7 live real sab jagah
+4. 💻 Laptop + Bridge + Cloud + Drive + GitHub — sab V1 ke under, backup dono par, koi data loss nahi, 26 Layers · Pipelines · Pillars — update upgrade hote rahenge requirement ke hisab se
+5. 🎬 CH2 EP01 production — Exact Take Selection, Table-Read, Animatic QC, Rights Clearance — owner approve ke bina nahi, upload se pehle sab strict check — test, audit, verified, CI green — sab pillars ke liye, koi galti नहीं
 
 ---
 

@@ -19,7 +19,7 @@ RULE 3: Below the panel divider, write only 2-3 short natural Roman Hinglish lin
 
 ---
 
-## Point 3: Never Stop / Idempotency
+## Point 3: Execution Reliability & Idempotency
 
 RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in <90s.
 
@@ -103,9 +103,7 @@ RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — System self-improve k
 
 ---
 
-## Point 12: Systems Sync + Laptop Bridge Live 24/7 + Self-Improve
-
-RULE 7: Every new session must check `git log -n 10 --oneline origin/main`, `gh pr list --state all`, and Drive `heartbeat.json` before acting. PR #104 and PR #106 are recorded DONE — never repeat.
+## Point 12: Systems Sync + Auto-Cleaner
 
 RULE 27: Keep Drive and Dropbox synced in place; delete obsolete/duplicate drafts automatically.
 
@@ -113,13 +111,21 @@ RULE 28: Keep local CLAUDE.md and AGENTS.md synced with File 04 on GitHub main; 
 
 RULE 31: Har naya PR merge ya kaam complete hote hi automatically `SECTION 0A`, `SECTION 0E`, `CLAUDE.md`, `AGENTS.md`, Laptop Bridge config/sync, aur Drive `File 04` ek saath update honge taaki kabhi kuch uncover ya mismatch na ho. Zero mismatch, zero duplicate confusion.
 
+RULE 36: Auto-Cleaner sirf /tmp aur duplicate drafts saaf kare, main/locked files kabhi nahi.
+
+RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein sync karke tests green rakho.
+
+---
+
+## Point 13: Self-Improve & Self-Heal (24/7)
+
 RULE 32: System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.
 
 RULE 35: System background mein kamiyan dhoondh kar fix karta rahe, par har fix PR + strict CI/audit green hone ke baad hi live ho.
 
-RULE 36: Auto-Cleaner sirf /tmp aur duplicate drafts saaf kare, main/locked files kabhi nahi.
+---
 
-RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein sync karke tests green rakho.
+## Point 14: Laptop Bridge Live 24/7
 
 RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
 
@@ -149,7 +155,7 @@ LINE 6: IN PROGRESS — Trading Self-Improve & 0.1% Elite Trader Path — system
 - Point 5: Owner Gate + Zero-Fail Auto-Upload 24/7 — owner legal loyal agents strict check green pass ke baad CH1 ki 5 videos daily set time par auto upload, kabhi rukega nahi.
 - Point 11: Trading Self-Improve & 0.1% Elite Trader Path — RULE 22 aur RULE 23 ke trading rules RULE 34 ke saath align hain; system self-improve, self-test, self-audit, self-heal, self-research team; 100% traders mein se 0.1% elite banne ka goal; real 24/7 strictly verified; owner personal trading ke liye taiyaar.
 - Point 5 (RULE 33): Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
-- Point 12 (RULE 38): Laptop Bridge live 24/7 — laptop pe Drive/GitHub ki tarah sab real-time updates dikhti rahengi.
+- Point 14 (RULE 38): Laptop Bridge live 24/7 — laptop pe Drive/GitHub ki tarah sab real-time updates dikhti rahengi.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
 - No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.
 

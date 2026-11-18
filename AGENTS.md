@@ -21,7 +21,7 @@ RULE 3: Below the panel divider, write only 2-3 short natural Roman Hinglish lin
 
 ## Point 3: Execution Reliability & Idempotency
 
-RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in <90s.
+RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in <90s. Jab online wapas aaye, system automatically sync karega aur pending kaam resume karega — kabhi rukna nahi, online/offline dono mode mein 24/7 chalta rahega.
 
 RULE 8: Never recreate an already-merged PR, file, or render.
 
@@ -75,9 +75,9 @@ RULE 17: Turn any 3-word Owner idea for a specific pillar into a complete 10x Be
 
 ## Point 9: Instagram + Facebook (CH3 Standby)
 
-RULE 18: Instagram: 100% Faceless AI Female Model ₹199/Month Subscription Funnel with Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Instagram-only Comment-to-DM closer, Zero-Name-Leak Payment Shield.
+RULE 18: Instagram: 100% Faceless AI Female Model ₹199/Month Subscription Funnel with Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Instagram-only Comment-to-DM closer, Zero-Name-Leak Payment Shield. Owner legal loyal agents ki strict check green pass hone ke baad hi Instagram pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Instagram pe bhi auto upload/schedule kabhi rukega nahi.
 
-RULE 19: Facebook: 100% standalone in its own dedicated niche with 100% Auto 4-Engine Mega-Payout Unlocker; CH3 parked cleanly on Standby.
+RULE 19: Facebook: 100% standalone in its own dedicated niche with 100% Auto 4-Engine Mega-Payout Unlocker; CH3 parked cleanly on Standby. Owner legal loyal agents ki strict check green pass hone ke baad hi Facebook pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Facebook pe bhi auto upload/schedule kabhi rukega nahi.
 
 ---
 
@@ -127,7 +127,7 @@ RULE 35: System background mein kamiyan dhoondh kar fix karta rahe, par har fix 
 
 ## Point 14: Laptop Bridge Live 24/7
 
-RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
+RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. CH1, CH2, Instagram, aur Facebook sabhi platforms ka publish status, publish_authorized = owner legal loyal agents green pass, aur upload queue ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
 
 ---
 
@@ -146,6 +146,53 @@ LINE 4: EXCLUDED / ON HOLD — OWNER DIRECTED (Instagram).
 LINE 5: EXCLUDED / ON HOLD — OWNER DIRECTED (Facebook).
 
 LINE 6: IN PROGRESS — Trading Self-Improve & 0.1% Elite Trader Path — system self-improve, self-test, self-audit, self-heal, self-research team ke saath real 24/7 strictly verified trading taiyaar kar raha hai Owner KHATTRI ke personal account ke liye.
+
+---
+
+## 🤖 34 LOYAL AGENTS — FULL ROSTER (ALL ACTIVE, NO SELF-APPROVE)
+
+| # | Agent | Role | Status |
+|---|-------|------|--------|
+| 1 | integrity_agent | Integrity check | ✅ Active |
+| 2 | toonbaazi_agent | CH2 production | ✅ Active |
+| 3 | creative_room_agent | Creative ideas | ✅ Active |
+| 4 | audience_calibration_agent | Audience insights | ✅ Active |
+| 5 | content_agent | Content creation | ✅ Active |
+| 6 | queue_agent | Queue management | ✅ Active |
+| 7 | credentials_agent | Credentials | ✅ Active |
+| 8 | media_agent | Media handling | ✅ Active |
+| 9 | integrations_agent | Integrations | ✅ Active |
+| 10 | rights_agent | Rights/policy | ✅ Active |
+| 11 | monetization_agent | Monetization | ✅ Active |
+| 12 | policy_agent | Policy compliance | ✅ Active |
+| 13 | showrunner | Show management | ✅ Active |
+| 14 | story_architect | Story creation | ✅ Active |
+| 15 | character_director | Character direction | ✅ Active |
+| 16 | comedy_room | Comedy writing | ✅ Active |
+| 17 | dark_comedy_editor | Dark comedy | ✅ Active |
+| 18 | mystery_architect | Mystery content | ✅ Active |
+| 19 | cinematic_director | Cinematic direction | ✅ Active |
+| 20 | indian_authenticity_editor | Indian authenticity | ✅ Active |
+| 21 | costume_design | Costume design | ✅ Active |
+| 22 | voice_performance | Voice performance | ✅ Active |
+| 23 | retention_engineer | Audience retention | ✅ Active |
+| 24 | packaging_lab | Packaging | ✅ Active |
+| 25 | originality_guard | Originality guard | ✅ Active |
+| 26 | policy_rights | Policy rights | ✅ Active |
+| 27 | animation_director | Animation | ✅ Active |
+| 28 | sound_director | Sound | ✅ Active |
+| 29 | continuity_editor | Continuity | ✅ Active |
+| 30 | localization_accessibility_editor | Localization | ✅ Active |
+| 31 | production_coordinator | Production coordination | ✅ Active |
+| 32 | red_team | Red team testing | ✅ Active |
+| 33 | final_editor | Final editing | ✅ Active |
+| 34 | owner_guardian_agent | Owner protection | ✅ Active |
+
+**Agent Rules:**
+- Koi agent self-approve nahi karega ✅
+- Koi agent bina Owner green pass ke publish nahi karega 🔒
+- Retired families (babloo, jarvis, dark_channel, cloud_autopilot, ecosystem_lock, panel_vault, auto_publish, render_queue, short_from_long, tool_scout) wapas nahi ayengi 🚫
+- Har agent ka kaam owner legal loyal agents green pass ke baad hi live hoga
 
 ---
 

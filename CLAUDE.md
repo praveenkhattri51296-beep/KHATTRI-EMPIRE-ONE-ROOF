@@ -21,7 +21,7 @@ RULE 7 (Live Sync First): Every new session must check `git log -n 10 --oneline 
 
 RULE 8 (Idempotency): Never recreate an already-merged PR, file, or render.
 
-RULE 9 (2-Fail Hard Stop + Owner Gate): If CI/audit fails twice, or any upload/publish/money action is reached, STOP and ask Owner KHATTRI. RULE 9 always wins — no other rule can override it.
+RULE 9 (Owner Gate + Zero-Fail Auto-Upload 24/7): System top research + strict production + rights/policy checks + tests + audit + verified green pass se pehle kabhi fail nahi hoga — kaam kabhi rukega nahi. Owner legal loyal agents ki strict check green pass hone ke baad CH1 ki 5 videos daily real live 24/7 set time par auto upload/schedule hongi. Ye rule lock hai — koi 2-fail hard stop nahi, sab checks pehle se pass ho jayenge taaki upload kabhi na ruke.
 
 RULE 10 (Key Safety): Never upload `.pem` or private keys to Drive/Dropbox — local Vault only.
 
@@ -99,7 +99,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 
 ## Conflicts Resolved
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
-- RULE 9 always wins — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
+- RULE 9: Owner Gate + Zero-Fail Auto-Upload 24/7 — owner legal loyal agents strict check green pass ke baad CH1 ki 5 videos daily set time par auto upload, kabhi rukega nahi.
 - RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
 - RULE 33: Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.

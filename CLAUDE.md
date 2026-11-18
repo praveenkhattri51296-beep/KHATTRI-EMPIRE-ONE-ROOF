@@ -1,5 +1,5 @@
 # UNIFIED MASTER RULESET — KHATTRI SUPREME V1
-# Merged: 25 Drive Immortal Laws (File 04 Section 0D) + 5 Owner Rules + 4 Safety Rules + Auto-Cover Law
+# Merged: 25 Drive Immortal Laws (File 04 Section 0D) + 5 Owner Rules + 4 Safety Rules + Auto-Cover Law + Owner Workflow Rules
 # Single Source of Truth: GitHub main = Laptop Bridge v11 = Drive File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8)
 # Parity: CLAUDE.md = AGENTS.md = Laptop Bridge config/sync = Drive File 04 (SHA-256 check)
 
@@ -59,7 +59,7 @@ RULE 23: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) -> Stage 2 
 
 RULE 24: Protect Owner KHATTRI's best interest 24/7 (Zero-Harm Veto + Mistake Cushion) even while he sleeps; lock a row to 100/100 🟢 ✅ IMMORTAL only when Owner says IMMORTAL / LOCK.
 
-## Infrastructure (Rules 25-30)
+## Infrastructure (Rules 25-31)
 
 RULE 25: Owner's real name, email, phone, UPI ID, and identity stay 100% hidden across all channels, payment checkouts, metadata, and public URLs.
 
@@ -73,25 +73,39 @@ RULE 29: CH1 receipt (1vAYq6z5keUXqx1Wtbcxr8fsZJQ2tnRO6) and @unfortunatelyhuman
 
 RULE 30: CH2 ToonBaaZi production: Exact Take Selection, Table-Read, Animatic QC, Rights Clearance — Owner approve before render.
 
-## Auto-Cover Law (RULE 31)
+RULE 31 (Auto-Cover Law): Har naya PR merge ya kaam complete hote hi automatically `SECTION 0A`, `SECTION 0E`, `CLAUDE.md`, `AGENTS.md`, Laptop Bridge config/sync, aur Drive `File 04` ek saath update honge taaki kabhi kuch uncover ya mismatch na ho. Zero mismatch, zero duplicate confusion.
 
-RULE 31 (Time-to-Time Auto-Cover Law): Har naya PR merge ya kaam complete hote hi automatically `SECTION 0A`, `SECTION 0E`, `CLAUDE.md`, `AGENTS.md`, Laptop Bridge config/sync, aur Drive `File 04` ek saath update honge taaki kabhi kuch uncover ya mismatch na ho. Zero mismatch, zero duplicate confusion.
+## Auto-Prepare & Owner Workflow Rules (Rules 32-37)
+
+RULE 32 (Auto-Prepare & Polish — 24/7): System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.
+
+RULE 33 (Owner Permission → Auto-Upload Flow): Unapproved items par upload LOCKED rahega. Lekin jis video, batch, ya channel ko Owner KHATTRI approve/allow kar de (e.g. CH1 Slots, ya CH2 EP01 approve karne par), uske saare strict checks/audit/CI GREEN pass hote hi system ussey KHUD legally auto-upload & schedule kar de. Final video/package ready hote hi sirf 2-3 simple Hinglish lines (bina technical words ke) dikha kar YES/NO permission maange.
+
+RULE 34: Trading ko LOCKED hi rakho — auto-upload nahi hoga Trading ke liye bina explicit Owner KHATTRI approval ke.
+
+RULE 35 (Safe Self-Improve): System background mein kamiyan dhoondh kar fix karta rahe, par har fix PR + strict CI/audit green hone ke baad hi live ho.
+
+RULE 36: Auto-Cleaner sirf /tmp aur duplicate drafts saaf kare, main/locked files kabhi nahi.
+
+RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein sync karke tests green rakho.
 
 ## Current Execution Queue (Section 0E)
 
 LINE 1: DONE ✅ — GitHub Brain Sync + CH1 Voices/Videos + Owner A & B Selection + VOICE-A-DARK-REFINED Lock.
-INFRASTRUCTURE & SECURITY: DONE ✅ — PRs #74–#106 merged green (PR #104 & #106 DONE), 554/554 scoped CI tests PASS, post-merge scoped-main 44028055843 PASS, 0 open PRs. publish_authorized=false strictly locked.
+INFRASTRUCTURE & SECURITY: DONE ✅ — PRs #74–#107 merged green (PR #104, #106 & #107 DONE), 554/554 scoped CI tests PASS, post-merge scoped-main PASS, 0 open PRs. publish_authorized=false strictly locked.
 LINE 2: IN PROGRESS ⚡ — PILLAR 1 ONLY (CH1 Launch + S04/S05 Shorts + L01 Long Essay Render). Remaining: S04/S05/L01 render with VOICE-A-DARK-REFINED + rights clearance + mobile playback QC.
 LINE 3: ON HOLD — OWNER PAUSED (CH2 ToonBaaZi tb-s01e01, 84→95/100 READY FOR LOCK).
 LINE 4: EXCLUDED / ON HOLD — OWNER DIRECTED (Instagram).
 LINE 5: EXCLUDED / ON HOLD — OWNER DIRECTED (Facebook).
-LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading).
+LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 
 ## Conflicts Resolved
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
 - RULE 9 always overrides RULE 4 — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
+- RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
+- RULE 33: Approved items → auto-upload after strict checks pass. Unapproved → LOCKED.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
 - No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.
 
 ## PR Status (Section 0A)
-PRs #91–#106: DONE — PR #104 & #106 recorded as merged/completed. Never repeat.
+PRs #91–#107: DONE — PR #104, #106 & #107 recorded as merged/completed. Never repeat.

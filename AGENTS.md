@@ -93,7 +93,7 @@ RULE 26: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY Fi
 
 ---
 
-## Point 11: Trading Locked
+## Point 11: Trading Self-Improve & 0.1% Elite Trader Path
 
 RULE 22: Trading: Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% Realized Profit Safe-Sweep Lock + Crash/Maintenance Volatility Armor + 2-Loss Cooldown + 3-exchange confirmation + 95%+ Sniper Gate + defined-risk options straddles.
 
@@ -139,7 +139,7 @@ LINE 4: EXCLUDED / ON HOLD — OWNER DIRECTED (Instagram).
 
 LINE 5: EXCLUDED / ON HOLD — OWNER DIRECTED (Facebook).
 
-LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
+LINE 6: IN PROGRESS — Trading Self-Improve & 0.1% Elite Trader Path — system self-improve, self-test, self-audit, self-heal, self-research team ke saath real 24/7 strictly verified trading taiyaar kar raha hai Owner KHATTRI ke personal account ke liye.
 
 ---
 
@@ -147,7 +147,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
 - Point 5: Owner Gate + Zero-Fail Auto-Upload 24/7 — owner legal loyal agents strict check green pass ke baad CH1 ki 5 videos daily set time par auto upload, kabhi rukega nahi.
-- Point 11: Trading Self-Improve & 0.1% Elite Trader Path — system self-improve, self-test, self-audit, self-heal, self-research team; 100% traders mein se 0.1% elite banne ka goal; real 24/7 strictly verified; owner personal trading ke liye taiyaar.
+- Point 11: Trading Self-Improve & 0.1% Elite Trader Path — RULE 22 aur RULE 23 ke trading rules RULE 34 ke saath align hain; system self-improve, self-test, self-audit, self-heal, self-research team; 100% traders mein se 0.1% elite banne ka goal; real 24/7 strictly verified; owner personal trading ke liye taiyaar.
 - Point 5 (RULE 33): Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
 - Point 12 (RULE 38): Laptop Bridge live 24/7 — laptop pe Drive/GitHub ki tarah sab real-time updates dikhti rahengi.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.

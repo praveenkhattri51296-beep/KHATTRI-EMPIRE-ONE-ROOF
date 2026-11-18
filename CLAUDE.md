@@ -79,7 +79,7 @@ RULE 31 (Auto-Cover Law): Har naya PR merge ya kaam complete hote hi automatical
 
 RULE 32 (Auto-Prepare & Polish — 24/7): System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.
 
-RULE 33 (Auto-Upload Flow — Kabhi Rukegi Nahi): CH1 (pure English) upload/schedule kabhi rukegi nahi. Har video pehle mast polish + strict production + rights/policy checks + CI GREEN pass kare. System real live 24/7, legal tareeke se, owner loyalty dikhate hue auto-upload schedule karega time-to-time taaki CH1 monetization hota rahe. Self research: dark psychology aur variation ke saath videos banegi (DP pic ki tarah consistent branding). Voice: owner select ki 3 voices with variation. CH1 fast grow karna, owner ko khush rakhna, best se best dena. Unapproved items par bhi upload LOCKED nahi rahegi — sirf quality gate pass hone ke baad auto chalu rahegi.
+RULE 33 (Auto-Upload Flow — Kabhi Rukegi Nahi, Owner Legal Loyal Agents Green Pass): CH1 (pure English) upload/schedule kabhi rukegi nahi. Har video pehle top research se best monetization script, strict production, rights/policy checks, tests + audit + verified green pass kare. Production voices, visuals, SFX — jo bhi video ke liye zaruri hai, sab monetization ke liye green pass dega. CH1 ki theme dark psychology ke hisaab se check hoti rahegi aur strict pass karke kaam nahi rukega, supreme level tak le jaega. Owner legal loyal agents owner ki gair maujudgi mein production chalaayenge. Real live 24/7, legal tareeke se, CH1 ki 5 videos daily upload hongi auto check pe owner ki manzuri ke baad. publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. Ye rule lock hai — koi confusion nahi. Unapproved items par bhi upload quality gate pass hone ke baad auto chalu rahegi.
 
 RULE 34: Trading ko LOCKED hi rakho — auto-upload nahi hoga Trading ke liye bina explicit Owner KHATTRI approval ke.
 
@@ -92,7 +92,7 @@ RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein s
 ## Current Execution Queue (Section 0E)
 
 LINE 1: DONE ✅ — GitHub Brain Sync + CH1 Voices/Videos + Owner A & B Selection + VOICE-A-DARK-REFINED Lock.
-INFRASTRUCTURE & SECURITY: DONE ✅ — PRs #74–#107 merged green (PR #104, #106 & #107 DONE), 554/554 scoped CI tests PASS, post-merge scoped-main PASS, 0 open PRs. publish_authorized=false strictly locked.
+INFRASTRUCTURE & SECURITY: DONE ✅ — PRs #74–#107 merged green (PR #104, #106 & #107 DONE), 554/554 scoped CI tests PASS, post-merge scoped-main PASS, 0 open PRs. publish_authorized = owner legal loyal agents green pass (false lock deleted, rule locked).
 LINE 2: IN PROGRESS ⚡ — PILLAR 1 ONLY (CH1 Launch + S04/S05 Shorts + L01 Long Essay Render). Remaining: S04/S05/L01 render with VOICE-A-DARK-REFINED + rights clearance + mobile playback QC.
 LINE 3: ON HOLD — OWNER PAUSED (CH2 ToonBaaZi tb-s01e01, 84→95/100 READY FOR LOCK).
 LINE 4: EXCLUDED / ON HOLD — OWNER DIRECTED (Instagram).
@@ -103,7 +103,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
 - RULE 9 always overrides RULE 4 — on 2-fail CI/audit, upload/publish, or money step: STOP and ask Owner KHATTRI.
 - RULE 34: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
-- RULE 33: Upload kabhi rukegi nahi — quality gate pass hone ke baad auto chalu rahegi. Time-to-time schedule, CH1 monetization, dark psychology research, voice variation.
+- RULE 33: Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
 - No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.
 

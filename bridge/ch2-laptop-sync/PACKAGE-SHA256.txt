@@ -1,0 +1,6 @@
+bridge-config.json:  placeholder-compute-at-release
+bridge-verifier.py:  placeholder-compute-at-release
+START-HERE.cmd:      placeholder-compute-at-release
+README.md:           placeholder-compute-at-release
+Khattri-Sovereign-Core-v11-Laptop-Kit.zip: 37d4db9c3c1edee71e3072584ee9f536e28fb9ce295dfb2f7425b5a3273e54bc
+Khattri-YouTube-Legal-Uploader-v1.zip: bd5c3d96589ed43651e536a7d861c52eebaca58e31661f2389b9ddc89c96ea9b

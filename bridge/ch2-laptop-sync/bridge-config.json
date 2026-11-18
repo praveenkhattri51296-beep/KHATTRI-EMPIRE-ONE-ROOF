@@ -1,0 +1,66 @@
+{
+  "version": "v11",
+  "episode": "tb-s01e01",
+  "bridge_type": "ch2-laptop-sync",
+  "created_utc": "2026-11-18T06:06:00Z",
+  "owner": "Parveen-Puri-Khattri-Owner",
+  "security_priority": "OWNER_LOYALTY_KHATTRI_EXCLUSIVE",
+  "publish_authorized": false,
+  "auto_upload_enabled": false,
+  "private_mode": true,
+  "sides": {
+    "cloud_backend": {
+      "endpoint": "0.0.0.0:8090",
+      "schema_version": 11,
+      "status": "LIVE",
+      "owner_verified": "OWNER_ED25519_VERIFIED",
+      "agents": "34/34",
+      "self_defense": "SELF_DEFENSE_ARMED_GREEN",
+      "voice_qc": "verified",
+      "publish_authorized": false
+    },
+    "laptop_side": {
+      "kit_version": "v11",
+      "kit_zip": "Khattri-Sovereign-Core-v11-Laptop-Kit.zip",
+      "kit_sha256": "37d4db9c3c1edee71e3072584ee9f536e28fb9ce295dfb2f7425b5a3273e54bc",
+      "status": "READY_FOR_DOWNLOAD",
+      "drive_folder": "00-KHATTRI-LAPTOP-24X7-CORE-V11",
+      "drive_folder_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
+      "owner_locked": true
+    },
+    "drive_backup": {
+      "folder": "00-KHATTRI-YOUTUBE-LEGAL-UPLOADER",
+      "folder_id": "1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0",
+      "kit_zip": "Khattri-YouTube-Legal-Uploader-v1.zip",
+      "kit_sha256": "bd5c3d96589ed43651e536a7d861c52eebaca58e31661f2389b9ddc89c96ea9b",
+      "status": "BACKED_UP"
+    }
+  },
+  "sync_rules": {
+    "auto_sync": false,
+    "owner_approval_required": true,
+    "laptop_can_push_to_cloud": false,
+    "cloud_can_push_to_laptop": false,
+    "drive_as_truth": true,
+    "private_only": true
+  },
+  "voice_cast_lock": {
+    "GOLU": "voice-46",
+    "KHATTRI": "voice-54",
+    "ROCKY": "voice-55",
+    "PROFESSOR": "voice-59",
+    "status": "FULL_CAST_IDENTITY_LOCK",
+    "exact_takes": "PENDING_OWNER_SELECTION"
+  },
+  "boundaries": {
+    "claims_full_cast_locked": true,
+    "claims_golu_performance_take_locked": false,
+    "claims_table_read_passed": false,
+    "claims_final_voice_rights": false,
+    "claims_release_ready": false,
+    "authorizes_external_publish": false,
+    "laptop_24x7_requires_manual_start": true,
+    "cloud_24x7_requires_vps_deploy": true
+  },
+  "truth": "Bridge connects laptop side + Drive backup + cloud :8090 backend. Owner loyalty = Parveen Khattri exclusive. Publish permanently locked. Nothing is public. 24/7 real live requires VPS deployment on cloud side OR laptop kept running continuously."
+}

@@ -99,7 +99,7 @@ RULE 22: Trading: Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% R
 
 RULE 23: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) -> Stage 2 (₹4,000 Profit ➡️ ₹4L–₹8L Prop Account) -> Stage 3 (12.5%–15% on ₹8L Prop = ₹1,00,000+ before 30 Nov, then ₹4L–₹8L/month).
 
-RULE 34: Trading ko LOCKED hi rakho — auto-upload nahi hoga Trading ke liye bina explicit Owner KHATTRI approval ke.
+RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — System self-improve karta rahe, self-test kare, self-audit kare, self-heal kare, aur self-research team ke saath kaam kare. 100% traders mein se sirf 0.1% elite trader banne ke hisaab se har kaam strict tareeke se kiya jaye — step by step, jaise YouTube pe arrange hota hai, waise hi trading ke liye. Sab kuch real 24/7, strictly verified ho. Jab bhi real trade karni pade mere Owner KHATTRI ke personal account ke liye, system uss hisaab se taiyaar rahe. Koi guesswork nahi, koi fake data nahi — sirf verified, real, aur strictly verify kiya hua. RULE 34 lock hai.
 
 ---
 
@@ -147,7 +147,7 @@ LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading — LOCKED).
 
 - CH1: English-only, NO auto-dubbing, NO multi-language audio tracks (removed from SECTION 0C Point 0).
 - Point 5: Owner Gate + Zero-Fail Auto-Upload 24/7 — owner legal loyal agents strict check green pass ke baad CH1 ki 5 videos daily set time par auto upload, kabhi rukega nahi.
-- Point 11: Trading stays LOCKED — no auto-upload without explicit Owner KHATTRI approval.
+- Point 11: Trading Self-Improve & 0.1% Elite Trader Path — system self-improve, self-test, self-audit, self-heal, self-research team; 100% traders mein se 0.1% elite banne ka goal; real 24/7 strictly verified; owner personal trading ke liye taiyaar.
 - Point 5 (RULE 33): Auto-Upload Flow kabhi rukegi nahi — strict production, top research, best monetization script, dark psychology theme check, tests+audit+verified green, owner legal loyal agents green pass, publish_authorized = owner green pass (false lock deleted, rule locked), 5 videos daily CH1, voices/visuals/SFX sab green pass, owner absence mein loyal agents chalaayenge.
 - Point 12 (RULE 38): Laptop Bridge live 24/7 — laptop pe Drive/GitHub ki tarah sab real-time updates dikhti rahengi.
 - A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.

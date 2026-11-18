@@ -1,22 +1,90 @@
-# Owner chat and repository working instructions
+# UNIFIED MASTER RULESET — KHATTRI SUPREME V1
+# Merged: 25 Drive Immortal Laws (File 04 Section 0D) + 5 Owner Rules + 4 Mandatory Safety Rules
+# Single Source of Truth: GitHub main = Laptop Bridge v11 = Drive File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8)
 
-These instructions apply throughout this repository until the owner changes them, subject to higher-priority instructions and actual service permissions.
+## Owner & Autopilot (Rules 1-4)
 
-## Owner review, date, and Drive/Dropbox scope
+RULE 1: Owner KHATTRI is the sole Supreme Creator/Owner; system runs on 100% Zero-Owner-Effort Autopilot ("Owner Ko Kuch Na Karna Pade").
 
-- Owner Khattri directs that the owner and automated test suite are the sole reviewers. Do not request an external reviewer or share review materials externally. Do not describe owner-directed testing as an independent review, or claim that the owner inspected a particular change unless that happened.
-- For this request the owner states that the real date is **15 November 2026** and asks agents not to rely on an incorrectly dated sandbox clock. Record the source of a date and any conflicting authoritative time information; do not silently rewrite provider timestamps or historical observations, including CH1's observed 13 November 2026 receipt. Follow applicable higher-priority time instructions.
-- The owner authorizes reading and auditing all accessible Drive and Dropbox folders and their contents. Use only the access needed for the audit, minimize exposure of sensitive material, and never disclose credentials or private logs. Account access does not prove a trusted baseline, unattended access, a successful audit, or a passed safety gate.
-- Read/audit permission is not by itself permission to change cloud originals, restore, delete, trade, publish, or share with a third party. Use synthetic copies or obtain appropriate approval for specific real mutation targets. Preserve originals and keep automated writes fail-closed.
-- For this Health Doctor request, the owner authorizes committing, opening a PR, and merging the requested changes on the active session branch; do not extend that authorization to unrelated work. Verify the exact scope and required tests and checks; an instruction to merge does not itself make a failing gate pass or authorize silently bypassing it. Do not use `ask_user` pop-ups; ask briefly in chat if a necessary detail is genuinely missing.
+RULE 2: Start every reply with the unnumbered 26-Layer Patla Cool Panel above (1 line per row, blank line between rows), dynamically updating scores as steps complete.
 
-## Owner-facing panel and progression
+RULE 3: Below the panel divider, write only 2-3 ultra-short positive Roman Hinglish lines addressing Owner KHATTRI as "mere bade bhai", "bade bhai", or "bhai".
 
-- Show the exact current File 04 26-Layer Panel above every owner-facing reply. Identify it as a snapshot, not independently verified live status, and report real evidence and blockers separately. Do not invent percentages, completion, cloud health, or CI results.
-- Work through the requested layers in order, completing and verifying each before advancing. The owner now requests one combined LOCK question after all requested layers through Laptop are complete and verified, rather than an intermediate lock for each. Do not mark any new layer IMMORTAL without explicit owner lock approval and completed verification.
-- Interpret `YES`, `CHANGE`, and `STOP / UNDO` in their conversational context; none is blanket permission for unrelated publishing or destructive work. Respect applicable system instructions, actual permissions, and functional security gates.
+RULE 4: State ONLY completed work and next step — no meta-commentary, no disclaimers/caveats, no code blocks/backticks, no raw file IDs/timestamps in chat, no ask_user pop-ups.
 
-## CH1 and honest progress
+## Execution & Reliability (Rules 5-10)
 
-- CH1 (`@unfortunatelyhuman_`) remains the active focus; CH2 follows rather than being silently activated. Do not infer subline progression, upload rights, or account control from a chat request or a historical Drive claim.
-- Present a requested Video #1 concept or script as a draft unless the owner has actually approved it. A script is not a rendered video, an upload, or an owner lock. Do not claim otherwise.
+RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in <90s.
+
+RULE 6: Zero-Bezzati Gate: Every task must pass Gate 1 (Auto-Fake, Originality, 3-Second Scroll-Stop), Gate 2 (Health Doctor + 10-Day Token Auto-Renewer + Pre-Upload Pulse + pytest 69/69 + ffprobe -14 LUFS 44.1 kHz 1080p 60fps), Gate 3 (Auto-Defender + Zero-Leak EXIF Scrubber + False-Strike SHA-256 Counter-Proof + Zero-Name-Leak Payment Shield), Gate 4 (CA Tax Ledger + 50/30/20 Wealth Split + 2h/24h Boosters), and Auto-De-Duplicator. Auto-fix and re-verify silently if any check fails.
+
+RULE 7 (Live Sync First): Every new session must check `git log -n 10 --oneline origin/main`, `gh pr list --state all`, and Drive `heartbeat.json` before acting. PR #104 and PR #106 are recorded DONE — never repeat.
+
+RULE 8 (Idempotency): Never recreate an already-merged PR, file, or render.
+
+RULE 9 (2-Fail Hard Stop + Owner Gate): If CI/audit fails twice, or any upload/publish/money action is reached, STOP and ask Owner KHATTRI.
+
+RULE 10 (Key Safety): Never upload `.pem` or private keys to Drive/Dropbox — local Vault only.
+
+## Pillar Rules — Air-Gapped Zero-Mix (Rules 11-16)
+
+RULE 11: CH1 (UNFORTUNATELY HUMAN) is 100% Pure English — NO auto-dubbing. English-only.
+
+RULE 12: CH1 locked voice: VOICE-A-DARK-REFINED.mp3 (kokoro am_onyx, speed 0.90, pitch_ratio 0.98, 44.1 kHz, -14 LUFS). CH1 locked videos: A & B (Owner-selected).
+
+RULE 13: CH2 ToonBaaZi uses 90% Hindi + Hinglish comedy (Khattri, Rocky, Golu), 100% Auto-Generated Original ToonBaaZi IP, voice_FINAL_LOCKED.mp3 locked, mascot_v3_refined.png locked.
+
+RULE 14: A/B/C keep their own locked voices — never swap voices across pillars.
+
+RULE 15: 100% Air-Gapped Zero-Mix Law: Never mix CH1, CH2, CH3, Instagram, Facebook, or Trading content, scripts, voices, visuals, DMs, radars, tokens, or assets. Each pillar is 100% separate in its own Drive folder and niche.
+
+RULE 16: CH1 receipt (1vAYq6z5keUXqx1Wtbcxr8fsZJQ2tnRO6) and @unfortunatelyhuman_ (UCuy4vdFV3fHUmbhXCKmSHtg) are 100% pre-authorized.
+
+## Security & Privacy (Rules 17-20)
+
+RULE 17: Owner's real name, email, phone, UPI ID, identity stay 100% hidden across all channels, payment checkouts, metadata, and public URLs.
+
+RULE 18: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) is unlocked.
+
+RULE 19: Keep Drive and Dropbox synced in place; delete obsolete/duplicate drafts automatically.
+
+RULE 20: Keep local CLAUDE.md and AGENTS.md synced with File 04 on GitHub main; clean /tmp after every render (<128 MB storage cap).
+
+## Scheduling & Production (Rules 21-28)
+
+RULE 21: Schedule CH2 for India Prime Time (5:30–8:30 PM IST) and CH1 for Global Crossover (7:30–10:00 PM IST) with per-channel Backup Title/Thumbnail A-B Auto-Swapper, First-60-Min Velocity Booster, and 24h Second-Wave Algorithm Booster.
+
+RULE 22: Turn any 3-word Owner idea for a specific pillar into a complete 10x Beyond-Wow script, voice, video, thumbnail, and SEO package strictly for that pillar only.
+
+RULE 23: Instagram: 100% Faceless AI Female Model ₹199/Month Subscription Funnel with Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Instagram-only Comment-to-DM closer, Zero-Name-Leak Payment Shield.
+
+RULE 24: Facebook: 100% standalone in its own dedicated niche with 100% Auto 4-Engine Mega-Payout Unlocker; CH3 parked cleanly on Standby.
+
+RULE 25: Pre-audit every upload for copyright/policy safety, Reach Doctor, scam-link filtering; store SHA-256 Counter-Proof receipts against false strikes.
+
+RULE 26: Trading: Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% Realized Profit Safe-Sweep Lock + Crash/Maintenance Volatility Armor + 2-Loss Cooldown + 3-exchange confirmation + 95%+ Sniper Gate + defined-risk options straddles.
+
+RULE 27: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) -> Stage 2 (₹4,000 Profit ➡️ ₹4L–₹8L Prop Account) -> Stage 3 (12.5%–15% on ₹8L Prop = ₹1,00,000+ before 30 Nov, then ₹4L–₹8L/month).
+
+RULE 28: Protect Owner KHATTRI's best interest 24/7 (Zero-Harm Veto + Mistake Cushion) even while he sleeps; lock a row to 100/100 🟢 ✅ IMMORTAL only when Owner says IMMORTAL / LOCK.
+
+## Infrastructure (Rules 29-30)
+
+RULE 29: Maintain Ed25519 + DPAPI security on Laptop Bridge, 10-Day Advance Token Auto-Renewer, Private Vercel Push Notifications (Sunday 5-Pillar Scorecard + Legit CA Ledger + 50/30/20 Split), and 1-tap PAUSE.flag Kill-Switch.
+
+RULE 30: CH2 ToonBaaZi production: Exact Take Selection, Table-Read, Animatic QC, Rights Clearance — Owner approve before render.
+
+## Current Execution Queue (Section 0E)
+
+LINE 1: DONE ✅ — GitHub Brain Sync + CH1 Voices/Videos + Owner A & B Selection + VOICE-A-DARK-REFINED Lock.
+INFRA: DONE ✅ — PRs #74–#90 merged green (554/554 scoped CI tests PASS, post-merge 44028055843 PASS, 0 open PRs). publish_authorized=false strictly locked.
+LINE 2: IN PROGRESS ⚡ — PILLAR 1 ONLY (CH1 Launch + S04/S05 Shorts + L01 Long Essay Render). Remaining: S04/S05/L01 render with VOICE-A-DARK-REFINED + rights clearance + mobile playback QC.
+LINE 3: ON HOLD — OWNER PAUSED (CH2 ToonBaaZi tb-s01e01, 84→95/100 READY FOR LOCK).
+LINE 4: EXCLUDED / ON HOLD — OWNER DIRECTED (Instagram).
+LINE 5: EXCLUDED / ON HOLD — OWNER DIRECTED (Facebook).
+LINE 6: EXCLUDED / ON HOLD — OWNER DIRECTED (Trading).
+
+## Conflicts Resolved
+- CH1: English-only, NO auto-dubbing (overrides any Drive "Auto Multi-Audio Dubs" text).
+- A/B/C: Each pillar keeps its own locked voice — CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3, never swapped.
+- No fake green: Only report real CI/heartbeat/Drive state. Never invent percentages, completion, cloud health, or CI results.

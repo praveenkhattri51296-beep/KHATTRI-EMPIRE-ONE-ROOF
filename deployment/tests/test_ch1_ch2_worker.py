@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1416,6 +1417,100 @@ class CH1CH2WorkerTests(unittest.TestCase):
             ):
                 rc_tamper = worker.main(["--root", str(ROOT), "--interval", "60", "--max-cycles", "2"])
             self.assertEqual(rc_tamper, 2)
+
+class CH1PublishConsentScopePhase1Tests(unittest.TestCase):
+    """PHASE 1: the Ed25519 gate proves identity; this decides reach. Default-deny."""
+
+    @staticmethod
+    def _slot():
+        schedule = json.loads((ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text(encoding="utf-8"))
+        return schedule["slots"][0]
+
+    def _scope(self, **over):
+        slot = self._slot()
+        now = datetime.now(timezone.utc)
+        doc = {
+            "authorization_id": "AUTH-TEST-0001",
+            "owner_id": "KHATTRI",
+            "channel_id": "UCuy4vdFV3fHUmbhXCKmSHtg",
+            "slot_ids": [slot["slot_id"]],
+            "not_before_utc": (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "expires_at_utc": (now + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "max_uploads": 1,
+            "per_slot_sha256": {slot["slot_id"]: slot["sha256"]},
+            "per_slot_thumbnail_sha256": {slot["slot_id"]: slot["v3_thumbnail"]["sha256"]},
+            "trading_finance_access": False,
+            "delete_authorized": False,
+            "wipe_authorized": False,
+            "cross_pillar_assets": False,
+        }
+        doc.update(over)
+        return doc
+
+    def test_absent_attestation_never_grants_reach(self):
+        report = worker.evaluate_publish_consent_scope(None)
+        self.assertIs(report["may_publish"], False)
+        self.assertIs(report["upload_executed"], False)
+        self.assertIs(report["delete_capable"], False)
+        self.assertIs(report["network_call_executed"], False)
+
+    def test_plain_owner_attestation_grants_no_publish_reach(self):
+        # The current unconfigured state: identity proof with no slot scope.
+        report = worker.evaluate_publish_consent_scope(
+            {
+                "owner_id": "KHATTRI",
+                "publish_authorized": False,
+                "auto_upload_enabled": False,
+                "trading_finance_access": False,
+                "allowed_channels": ["CH1", "CH2"],
+            },
+            slot_id=self._slot()["slot_id"],
+        )
+        self.assertIs(report["may_publish"], False)
+        self.assertEqual(report["state"], "CONSENT_SCOPE_ABSENT_NO_PUBLISH_REACH")
+
+    def test_correctly_scoped_authorization_is_accepted_in_dry_run(self):
+        slot_id = self._slot()["slot_id"]
+        report = worker.evaluate_publish_consent_scope(self._scope(), slot_id=slot_id)
+        self.assertIs(report["may_publish"], True, report)
+        self.assertEqual(report["state"], "CONSENT_SCOPE_VERIFIED_DRY_RUN")
+        self.assertIs(report["upload_executed"], False)
+        self.assertIs(report["delete_capable"], False)
+
+    def test_expired_or_future_window_grants_nothing(self):
+        slot_id = self._slot()["slot_id"]
+        past = datetime.now(timezone.utc) - timedelta(days=30)
+        expired = self._scope(
+            not_before_utc=(past - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            expires_at_utc=(past - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+        self.assertIs(worker.evaluate_publish_consent_scope(expired, slot_id=slot_id)["may_publish"], False)
+
+        future = datetime.now(timezone.utc) + timedelta(days=30)
+        not_yet = self._scope(
+            not_before_utc=future.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            expires_at_utc=(future + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+        self.assertIs(worker.evaluate_publish_consent_scope(not_yet, slot_id=slot_id)["may_publish"], False)
+
+    def test_other_slot_or_wrong_hash_grants_nothing(self):
+        slot_id = self._slot()["slot_id"]
+        other = self._scope(slot_ids=["S99_ZZ"])
+        report = worker.evaluate_publish_consent_scope(other, slot_id=slot_id)
+        self.assertIs(report["may_publish"], False)
+        self.assertIn("consent_slot_not_authorized", report["failures"])
+
+        wrong_hash = self._scope(per_slot_sha256={slot_id: "0" * 64})
+        report = worker.evaluate_publish_consent_scope(wrong_hash, slot_id=slot_id)
+        self.assertIs(report["may_publish"], False)
+        self.assertIn("consent_video_hash_differs_from_locked_schedule", report["failures"])
+
+    def test_trading_delete_wipe_or_cross_pillar_claims_are_fatal(self):
+        slot_id = self._slot()["slot_id"]
+        for key in ("trading_finance_access", "delete_authorized", "wipe_authorized", "cross_pillar_assets"):
+            report = worker.evaluate_publish_consent_scope(self._scope(**{key: True}), slot_id=slot_id)
+            self.assertIs(report["may_publish"], False, key)
+
 
 
 if __name__ == "__main__":

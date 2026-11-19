@@ -767,6 +767,11 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
 
 
 def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
+    """Run offline 3-tier Generator -> Compliance Auditor -> Red-Team audit.
+
+    Never auto-modifies repository code or publishes to YouTube; any red-team
+    bypass fails closed so Owner reviews and fixes rules explicitly.
+    """
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
     assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
 

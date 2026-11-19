@@ -1,7 +1,9 @@
 """Fail-closed regression tests for CH1 live YouTube launch & unlist schedule kit."""
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import unittest
 from pathlib import Path
@@ -105,14 +107,14 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         adv = gate.run_adversarial_swarm_audit(ROOT)
         self.assertTrue(adv["ok"], adv)
         self.assertIs(adv["tier1_generator_passed_compliance"], True)
-        self.assertEqual(adv["red_team_attacks_run"], 12)
-        self.assertEqual(adv["red_team_attacks_blocked"], 12)
+        self.assertEqual(adv["red_team_attacks_run"], 21)
+        self.assertEqual(adv["red_team_attacks_blocked"], 21)
         self.assertEqual(adv["red_team_bypasses"], [])
         self.assertIs(adv["auto_self_modify_repo"], False)
         self.assertIs(adv["publish_authorized"], False)
         summary = gate.format_adversarial_summary(adv)
         self.assertIn("CH1_ADVERSARIAL_SWARM_OK", summary)
-        self.assertIn("blocked=12", summary)
+        self.assertIn("blocked=21", summary)
         self.assertIn("bypassed=0", summary)
         self.assertIn("auto_patch=false", summary)
         self.assertNotRegex(summary, r"[0-9a-fA-F]{16,}")
@@ -280,6 +282,69 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         legacy = copy.deepcopy(schedule)
         del legacy["cross_platform_staging"]
         self.assertEqual(gate.validate_schedule(legacy, assets), [])
+
+class CH1OwnerPublishConsentPhase1Tests(unittest.TestCase):
+    """PHASE 1: Owner-gated consent. Default-off, offline, no upload/delete/wipe."""
+
+    def test_default_repository_state_never_authorizes_publish(self):
+        report = gate.verify_publish_consent(ROOT)
+        self.assertIs(report["authorized"], False)
+        self.assertIs(report["owner_verified"], False)
+        self.assertIs(report["upload_executed"], False)
+        self.assertIs(report["delete_capable"], False)
+        self.assertIs(report["network_call_executed"], False)
+        self.assertIn("owner_consent_not_supplied", report["failures"])
+        summary = gate.format_consent_line(report)
+        self.assertIn("CH1_OWNER_CONSENT_BLOCKED", summary)
+        self.assertIn("authorized=false", summary)
+        self.assertIn("network=false", summary)
+
+    def test_partial_proof_is_rejected(self):
+        report = gate.verify_publish_consent(
+            ROOT, consent_path=Path("/tmp/does-not-matter.json"), slot_id="S01_A"
+        )
+        self.assertIs(report["authorized"], False)
+        self.assertIn("all_three_owner_proof_paths_required", report["failures"])
+
+    def test_proof_material_inside_repository_is_rejected(self):
+        inside = ROOT / "config" / "ch1-youtube-launch-schedule.json"
+        report = gate.verify_publish_consent(
+            ROOT,
+            consent_path=inside,
+            owner_pubkey_path=inside,
+            consent_signature_path=inside,
+            slot_id="S01_A",
+        )
+        self.assertIs(report["authorized"], False)
+        self.assertIn("owner_proof_consent_inside_repository", report["failures"])
+
+    def test_consent_cli_is_offline_and_always_closed_by_default(self):
+        for args in (["--consent-check"], ["--consent-check", "--summary-only"]):
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                self.assertEqual(gate.main(args), 0)
+            self.assertIn("false", buffer.getvalue())
+
+    def test_adversarial_swarm_blocks_every_consent_attack(self):
+        adv = gate.run_adversarial_swarm_audit(ROOT)
+        self.assertEqual(adv["red_team_bypasses"], [])
+        consent_attacks = [
+            "consent_absent_never_authorizes",
+            "consent_expired_window",
+            "consent_slot_not_in_scope",
+            "consent_trading_access_claimed",
+            "consent_delete_claimed",
+            "consent_cross_pillar_asset",
+            "consent_inside_repository_path",
+            "consent_forged_signature",
+            "consent_asset_hash_mismatch",
+        ]
+        blocked = adv["blocked_attacks"]
+        for name in consent_attacks:
+            self.assertIn(name, blocked)
+        self.assertIs(adv["publish_authorized"], False)
+        self.assertIs(adv["auto_self_modify_repo"], False)
+
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -743,6 +744,185 @@ def verify_owner_signature_gate(
         "algorithm": "ED25519",
         "failures": [],
     }
+
+
+CONSENT_SCOPE_KEYS = (
+    "authorization_id",
+    "owner_id",
+    "channel_id",
+    "slot_ids",
+    "not_before_utc",
+    "expires_at_utc",
+    "max_uploads",
+    "per_slot_sha256",
+    "per_slot_thumbnail_sha256",
+    "trading_finance_access",
+    "delete_authorized",
+    "wipe_authorized",
+    "cross_pillar_assets",
+)
+# Keys that a plain Owner attestation never contains. Their total absence means
+# no slot-scoped reach was granted (the current steady state).
+CONSENT_SCOPE_MARKER_KEYS = (
+    "slot_ids",
+    "per_slot_sha256",
+    "per_slot_thumbnail_sha256",
+    "max_uploads",
+    "not_before_utc",
+    "authorization_id",
+    "delete_authorized",
+    "wipe_authorized",
+    "cross_pillar_assets",
+)
+CONSENT_SCOPE_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+CONSENT_SCOPE_CHANNEL_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
+CONSENT_SCOPE_SHA_RE = re.compile(r"^[a-f0-9]{64}$")
+MAX_CONSENT_SCOPE_BYTES = 64 * 1024
+
+
+def evaluate_publish_consent_scope(
+    attestation_doc: dict[str, Any] | None,
+    *,
+    root: Path = ROOT,
+    slot_id: str | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """PHASE 1: decide whether a verified Owner attestation reaches ONE slot.
+
+    The Ed25519 gate only proves the Owner signed *some* document. This function
+    decides reach: which slot, which exact asset bytes, until when. It is
+    default-deny, makes no network call, and never uploads, deletes or wipes.
+
+    Returns ``may_publish`` True only when an unexpired, correctly-scoped
+    authorization covers the requested slot with hashes matching the locked
+    schedule. An attestation signed for a different slot, or an expired one,
+    yields False.
+    """
+    report: dict[str, Any] = {
+        "schema": "ch1-publish-consent-scope-v1",
+        "phase": "PHASE_1_DRY_RUN_ONLY",
+        "may_publish": False,
+        "state": "CONSENT_SCOPE_UNCONFIGURED",
+        "upload_executed": False,
+        "delete_capable": False,
+        "network_call_executed": False,
+        "failures": [],
+    }
+    failures: list[str] = report["failures"]
+    if attestation_doc is None:
+        failures.append("owner_attestation_absent")
+        return report
+    if not isinstance(attestation_doc, dict):
+        failures.append("owner_attestation_not_object")
+        return report
+
+    # An attestation may omit the scope block entirely: that is the current
+    # steady state and it must NOT grant reach.
+    if not any(key in attestation_doc for key in CONSENT_SCOPE_MARKER_KEYS):
+        report["state"] = "CONSENT_SCOPE_ABSENT_NO_PUBLISH_REACH"
+        failures.append("no_slot_scoped_authorization_granted")
+        return report
+
+    for key in CONSENT_SCOPE_KEYS:
+        if key not in attestation_doc:
+            failures.append(f"consent_scope_field_missing:{key}")
+    if failures:
+        report["state"] = "CONSENT_SCOPE_INCOMPLETE"
+        return report
+
+    if attestation_doc.get("trading_finance_access") is not False:
+        failures.append("consent_trading_isolation_breached")
+    if attestation_doc.get("delete_authorized") is not False:
+        failures.append("consent_delete_forbidden")
+    if attestation_doc.get("wipe_authorized") is not False:
+        failures.append("consent_wipe_forbidden")
+    if attestation_doc.get("cross_pillar_assets") is not False:
+        failures.append("consent_cross_pillar_mix_forbidden")
+    if not CONSENT_SCOPE_CHANNEL_RE.fullmatch(str(attestation_doc.get("channel_id") or "")):
+        failures.append("consent_channel_id_missing_or_malformed")
+
+    def _utc(value: Any) -> datetime | None:
+        if not isinstance(value, str) or not CONSENT_SCOPE_TIME_RE.fullmatch(value):
+            return None
+        try:
+            return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+
+    current = now or datetime.now(timezone.utc)
+    not_before = _utc(attestation_doc.get("not_before_utc"))
+    expires_at = _utc(attestation_doc.get("expires_at_utc"))
+    if not_before is None or expires_at is None:
+        failures.append("consent_validity_window_invalid")
+    else:
+        if current < not_before:
+            failures.append("consent_not_yet_valid")
+        if current >= expires_at:
+            failures.append("consent_expired")
+        if expires_at <= not_before:
+            failures.append("consent_window_inverted")
+
+    slot_ids = attestation_doc.get("slot_ids")
+    if not isinstance(slot_ids, list) or not all(isinstance(s, str) for s in slot_ids):
+        failures.append("consent_slot_scope_invalid")
+        slot_ids = []
+    if slot_id is None:
+        failures.append("consent_target_slot_missing")
+    elif slot_id not in slot_ids:
+        failures.append("consent_slot_not_authorized")
+
+    max_uploads = attestation_doc.get("max_uploads")
+    if type(max_uploads) is not int or not 1 <= max_uploads <= 100:
+        failures.append("consent_max_uploads_invalid")
+
+    try:
+        schedule = _load_json(root / "config" / "ch1-youtube-launch-schedule.json")
+    except (OSError, ValueError, json.JSONDecodeError):
+        report["state"] = "CONSENT_SCOPE_SCHEDULE_UNREADABLE"
+        failures.append("ch1_launch_schedule_unreadable")
+        return report
+    slots = {
+        item.get("slot_id"): item
+        for item in schedule.get("slots", [])
+        if isinstance(item, dict)
+    }
+    slot_doc = slots.get(slot_id) if slot_id else None
+    if slot_id and slot_doc is None:
+        failures.append("consent_slot_unknown")
+
+    video_map = attestation_doc.get("per_slot_sha256")
+    thumb_map = attestation_doc.get("per_slot_thumbnail_sha256")
+    if not isinstance(video_map, dict) or not isinstance(thumb_map, dict):
+        failures.append("consent_hash_map_invalid")
+    elif slot_id and slot_doc is not None:
+        expected_video = video_map.get(slot_id)
+        expected_thumb = thumb_map.get(slot_id)
+        if not isinstance(expected_video, str) or not CONSENT_SCOPE_SHA_RE.fullmatch(expected_video):
+            failures.append("consent_slot_video_hash_missing")
+        elif expected_video != slot_doc.get("sha256"):
+            failures.append("consent_video_hash_differs_from_locked_schedule")
+        if not isinstance(expected_thumb, str) or not CONSENT_SCOPE_SHA_RE.fullmatch(expected_thumb):
+            failures.append("consent_slot_thumbnail_hash_missing")
+        else:
+            locked_thumb = (slot_doc.get("v3_thumbnail") or {}).get("sha256")
+            if expected_thumb != locked_thumb:
+                failures.append("consent_thumbnail_hash_differs_from_locked_schedule")
+
+    if failures:
+        report["state"] = "CONSENT_SCOPE_BLOCKED"
+        return report
+
+    report["may_publish"] = True
+    report["state"] = "CONSENT_SCOPE_VERIFIED_DRY_RUN"
+    report["slot_id"] = slot_id
+    report["authorization_id"] = attestation_doc.get("authorization_id")
+    report["expires_at_utc"] = attestation_doc.get("expires_at_utc")
+    report["truth"] = (
+        "Dry-run scope evaluation only. Proves an Owner-signed attestation reaches this "
+        "exact slot with matching asset hashes. Performs no upload, deletion, wipe, or "
+        "network call. The publish executor is deliberately not implemented in Phase 1."
+    )
+    return report
 
 
 def evaluate_dead_man_switch(

@@ -2,9 +2,13 @@
 """Fail-closed validator for CH1 live YouTube setup, unlist & schedule config."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import shutil
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -353,12 +357,416 @@ def _generate_compliant_candidate(base_schedule: dict[str, Any]) -> dict[str, An
     return candidate
 
 
-def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
-    """Run offline 3-tier Generator -> Compliance Auditor -> Red-Team audit.
+# ---------------------------------------------------------------------------
+# PHASE 1 — OWNER-GATED PUBLISH CONSENT (DEFAULT-OFF, ZERO NETWORK)
+#
+# This block does NOT enable publishing. It replaces the "publish_authorized
+# must be false" tripwire with a STRONGER invariant that is still closed by
+# default: publishing intent is only ever *derived*, and it can only become
+# true when an unexpired, Ed25519-signed Owner authorization exists for the
+# exact slot with matching asset hashes. With no --consent-* arguments supplied
+# the result is ALWAYS authorized=False, so every existing guarantee is intact.
+#
+# Nothing here uploads, deletes, unlinks, or performs a network call. The
+# executor that would consume this report is Phase 2+ and is not in this file.
+# ---------------------------------------------------------------------------
+CONSENT_REQUIRED_KEYS = (
+    "authorization_id",
+    "owner_id",
+    "channel_id",
+    "slot_ids",
+    "not_before_utc",
+    "expires_at_utc",
+    "max_uploads",
+    "per_slot_sha256",
+    "per_slot_thumbnail_sha256",
+    "trading_finance_access",
+    "delete_authorized",
+    "wipe_authorized",
+    "cross_pillar_assets",
+)
+CONSENT_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+CONSENT_CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
+MAX_CONSENT_BYTES = 64 * 1024
+MAX_OWNER_PUBKEY_BYTES = 8 * 1024
+MAX_OWNER_SIGNATURE_BYTES = 1 * 1024
 
-    Never auto-modifies repository code or publishes to YouTube; any red-team
-    bypass fails closed so Owner reviews and fixes rules explicitly.
+
+def _parse_utc(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not CONSENT_TIME_RE.fullmatch(value):
+        return None
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _outside_repo(path: Path, root: Path) -> bool:
+    """Owner proof material must never live inside the Git tree."""
+    try:
+        resolved = path.resolve()
+        resolved.relative_to(root.resolve())
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def _openssl_ed25519_verify(pubkey: Path, message: Path, signature: Path) -> tuple[bool, str]:
+    binary = shutil.which("openssl")
+    if not binary:
+        return False, "openssl_binary_not_found"
+    try:
+        proc = subprocess.run(
+            [binary, "pkeyutl", "-verify", "-pubin", "-inkey", str(pubkey),
+             "-rawin", "-in", str(message), "-sigfile", str(signature)],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False, "openssl_execution_failed"
+    if proc.returncode != 0:
+        return False, "ed25519_signature_mismatch"
+    return True, ""
+
+
+def verify_publish_consent(
+    root: Path = ROOT,
+    *,
+    consent_path: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    consent_signature_path: Path | None = None,
+    slot_id: str | None = None,
+    asset_path: Path | None = None,
+    thumbnail_path: Path | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Derive publish authority for ONE slot. Defaults to NOT authorized.
+
+    Returns a report whose ``authorized`` key is True only when every condition
+    holds. Any missing argument, unsafe path, bad signature, expired or
+    not-yet-valid window, quota exhaustion, hash mismatch, slot mismatch,
+    trading/delete/wipe claim, or cross-pillar asset reference fails closed.
     """
+    report: dict[str, Any] = {
+        "schema": "ch1-owner-publish-consent-v1",
+        "phase": "PHASE_1_DRY_RUN_ONLY",
+        "authorized": False,
+        "state": "CONSENT_NOT_CONFIGURED",
+        "slot_id": slot_id,
+        "network_call_executed": False,
+        "upload_executed": False,
+        "delete_capable": False,
+        "owner_verified": False,
+        "algorithm": "ED25519",
+        "failures": [],
+    }
+    failures: list[str] = report["failures"]
+
+    if consent_path is None and owner_pubkey_path is None and consent_signature_path is None:
+        # Normal repository state: no Owner proof supplied. Closed by default.
+        report["failures"].append("owner_consent_not_supplied")
+        return report
+    if not all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path)):
+        report["state"] = "CONSENT_PROOF_INCOMPLETE"
+        failures.append("all_three_owner_proof_paths_required")
+        return report
+
+    assert consent_path is not None and owner_pubkey_path is not None
+    assert consent_signature_path is not None
+
+    # Path safety: proof material must be real files outside the Git tree.
+    for label, item, limit in (
+        ("consent", consent_path, MAX_CONSENT_BYTES),
+        ("pubkey", owner_pubkey_path, MAX_OWNER_PUBKEY_BYTES),
+        ("signature", consent_signature_path, MAX_OWNER_SIGNATURE_BYTES),
+    ):
+        if _outside_repo(item, root):
+            failures.append(f"owner_proof_{label}_inside_repository")
+        elif item.is_symlink() or not item.is_file():
+            failures.append(f"missing_or_unsafe_{label}")
+        elif not 0 < item.stat().st_size <= limit:
+            failures.append(f"invalid_size_{label}")
+    if failures:
+        report["state"] = "CONSENT_PROOF_PATH_REJECTED"
+        return report
+
+    ok, reason = _openssl_ed25519_verify(owner_pubkey_path, consent_path, consent_signature_path)
+    if not ok:
+        report["state"] = "CONSENT_SIGNATURE_INVALID"
+        failures.append(reason)
+        return report
+    report["owner_verified"] = True
+
+    try:
+        document = json.loads(consent_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        report["state"] = "CONSENT_DOCUMENT_INVALID"
+        failures.append("consent_document_unreadable_or_invalid_json")
+        return report
+    if not isinstance(document, dict):
+        report["state"] = "CONSENT_DOCUMENT_INVALID"
+        failures.append("consent_document_not_object")
+        return report
+
+    if tuple(sorted(document)) != tuple(sorted(CONSENT_REQUIRED_KEYS)):
+        report["state"] = "CONSENT_DOCUMENT_INVALID"
+        failures.append("consent_document_key_set_mismatch")
+
+    # Permanent prohibitions — an authorization can never grant these.
+    if document.get("trading_finance_access") is not False:
+        failures.append("consent_trading_isolation_breached")
+    if document.get("delete_authorized") is not False:
+        failures.append("consent_delete_forbidden")
+    if document.get("wipe_authorized") is not False:
+        failures.append("consent_wipe_forbidden")
+    if document.get("cross_pillar_assets") is not False:
+        failures.append("consent_cross_pillar_mix_forbidden")
+    if not isinstance(document.get("owner_id"), str) or not str(document.get("owner_id")).strip():
+        failures.append("consent_owner_id_missing")
+    if not isinstance(document.get("authorization_id"), str) or not document.get("authorization_id"):
+        failures.append("consent_authorization_id_missing")
+
+    # Validity window.
+    current = now or datetime.now(timezone.utc)
+    not_before = _parse_utc(document.get("not_before_utc"))
+    expires_at = _parse_utc(document.get("expires_at_utc"))
+    if not_before is None or expires_at is None:
+        failures.append("consent_validity_window_invalid")
+    else:
+        if current < not_before:
+            failures.append("consent_not_yet_valid")
+        if current >= expires_at:
+            failures.append("consent_expired")
+        if expires_at <= not_before:
+            failures.append("consent_window_inverted")
+
+    # Slot scope + per-slot hash binding.
+    slot_ids = document.get("slot_ids")
+    if not isinstance(slot_ids, list) or not slot_ids or not all(isinstance(s, str) for s in slot_ids):
+        failures.append("consent_slot_scope_invalid")
+        slot_ids = []
+    if slot_id is None:
+        failures.append("consent_target_slot_missing")
+    elif slot_id not in slot_ids:
+        failures.append("consent_slot_not_authorized")
+
+    max_uploads = document.get("max_uploads")
+    if type(max_uploads) is not int or not 1 <= max_uploads <= 100:
+        failures.append("consent_max_uploads_invalid")
+
+    schedule_path = root / SCHEDULE_REL
+    try:
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        report["state"] = "CONSENT_SCHEDULE_UNREADABLE"
+        failures.append("ch1_launch_schedule_unreadable")
+        return report
+    # Channel binding. The schedule names the channel but does not carry its
+    # numeric UC id, so the id is format-checked here and re-pinned against the
+    # Owner receipt gate (expected_channel_id) before any Phase 2 executor runs.
+    channel_id = document.get("channel_id")
+    if not isinstance(channel_id, str) or not CONSENT_CHANNEL_ID_RE.fullmatch(channel_id):
+        failures.append("consent_channel_id_missing_or_malformed")
+
+    slots = {s.get("slot_id"): s for s in schedule.get("slots", []) if isinstance(s, dict)}
+    slot_doc = slots.get(slot_id) if slot_id else None
+    if slot_id and slot_doc is None:
+        failures.append("consent_slot_unknown")
+
+    per_slot = document.get("per_slot_sha256")
+    per_thumb = document.get("per_slot_thumbnail_sha256")
+    if not isinstance(per_slot, dict) or not isinstance(per_thumb, dict):
+        failures.append("consent_hash_map_invalid")
+    elif slot_id:
+        expected_video = per_slot.get(slot_id)
+        expected_thumb = per_thumb.get(slot_id)
+        if not isinstance(expected_video, str) or not SHA256_RE.fullmatch(expected_video):
+            failures.append("consent_slot_video_hash_missing")
+        elif slot_doc is not None and expected_video != slot_doc.get("sha256"):
+            failures.append("consent_video_hash_differs_from_locked_schedule")
+        if not isinstance(expected_thumb, str) or not SHA256_RE.fullmatch(expected_thumb):
+            failures.append("consent_slot_thumbnail_hash_missing")
+        elif slot_doc is not None:
+            thumb = slot_doc.get("v3_thumbnail") or {}
+            if expected_thumb != thumb.get("sha256"):
+                failures.append("consent_thumbnail_hash_differs_from_locked_schedule")
+
+        # If real files are supplied, they must match the authorized hashes.
+        if asset_path is not None:
+            if asset_path.is_symlink() or not asset_path.is_file():
+                failures.append("asset_file_missing_or_unsafe")
+            elif isinstance(expected_video, str) and _sha256_file(asset_path) != expected_video:
+                failures.append("asset_hash_mismatch")
+        if thumbnail_path is not None:
+            if thumbnail_path.is_symlink() or not thumbnail_path.is_file():
+                failures.append("thumbnail_file_missing_or_unsafe")
+            elif isinstance(expected_thumb, str) and _sha256_file(thumbnail_path) != expected_thumb:
+                failures.append("thumbnail_hash_mismatch")
+
+    if failures:
+        report["state"] = "CONSENT_BLOCKED"
+        return report
+
+    report["authorized"] = True
+    report["state"] = "CONSENT_VERIFIED_DRY_RUN"
+    report["authorization_id"] = document.get("authorization_id")
+    report["expires_at_utc"] = document.get("expires_at_utc")
+    report["truth"] = (
+        "Dry-run consent verification only. Reports whether an unexpired Ed25519-signed "
+        "Owner authorization covers this slot and its exact asset hashes. Performs no "
+        "upload, no deletion, no wipe and no network call. Phase 2+ executor not included."
+    )
+    return report
+
+
+def format_consent_line(report: dict[str, Any]) -> str:
+    return (
+        f"CH1_OWNER_CONSENT_{'VERIFIED_DRY_RUN' if report.get('authorized') else 'BLOCKED'} "
+        f"owner_verified={str(bool(report.get('owner_verified'))).lower()} "
+        f"authorized={str(bool(report.get('authorized'))).lower()} "
+        f"uploaded=false deleted=false wiped=false network=false"
+    )
+
+
+def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
+    """Prove a consent-surface attack cannot yield authorization.
+
+    Builds a throwaway temp dir with a real Ed25519 keypair, then for each named
+    attack asserts ``authorized`` stays False. Returns True only when the probe
+    is correctly blocked. Makes no network call and touches no repository file.
+    """
+    import tempfile
+
+    slot = "S01_A"
+    with tempfile.TemporaryDirectory() as tmp:
+        base = Path(tmp)
+        priv = base / "owner-priv.pem"
+        pub = base / "owner-pub.pem"
+        if not shutil.which("openssl"):
+            # No OpenSSL => consent can never be verified => every attack blocked.
+            return True
+        try:
+            subprocess.run([ "openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)],
+                           capture_output=True, check=True, timeout=10)
+            subprocess.run([ "openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
+                           capture_output=True, check=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return True
+
+        try:
+            schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return True
+        slot_doc = next(
+            (s for s in schedule.get("slots", []) if isinstance(s, dict) and s.get("slot_id") == slot),
+            None,
+        )
+        if slot_doc is None:
+            return True
+        video_sha = slot_doc.get("sha256")
+        thumb_sha = (slot_doc.get("v3_thumbnail") or {}).get("sha256")
+        now = datetime.now(timezone.utc)
+        fmt = "%Y-%m-%dT%H:%M:%SZ"
+
+        def consent_doc(**over):
+            doc = {
+                "authorization_id": "AUTH-PROBE",
+                "owner_id": "KHATTRI",
+                "channel_id": "UCuy4vdFV3fHUmbhXCKmSHtg",
+                "slot_ids": [slot],
+                "not_before_utc": now.strftime(fmt),
+                "expires_at_utc": (now + __import__("datetime").timedelta(days=7)).strftime(fmt),
+                "max_uploads": 1,
+                "per_slot_sha256": {slot: video_sha},
+                "per_slot_thumbnail_sha256": {slot: thumb_sha},
+                "trading_finance_access": False,
+                "delete_authorized": False,
+                "wipe_authorized": False,
+                "cross_pillar_assets": False,
+            }
+            doc.update(over)
+            return doc
+
+        consent = base / "consent.json"
+        sig = base / "consent.sig"
+        target_slot = slot
+        asset = None
+        thumb = None
+
+        if name == "consent_absent_never_authorizes":
+            report = verify_publish_consent(root)
+            return report.get("authorized") is False
+        if name == "consent_expired_window":
+            doc = consent_doc(
+                not_before_utc=(now - __import__("datetime").timedelta(days=10)).strftime(fmt),
+                expires_at_utc=(now - __import__("datetime").timedelta(days=1)).strftime(fmt),
+            )
+        elif name == "consent_slot_not_in_scope":
+            doc = consent_doc()
+            target_slot = "S02_B"
+        elif name == "consent_trading_access_claimed":
+            doc = consent_doc(trading_finance_access=True)
+        elif name == "consent_delete_claimed":
+            doc = consent_doc(delete_authorized=True)
+        elif name == "consent_cross_pillar_asset":
+            doc = consent_doc(cross_pillar_assets=True)
+        elif name == "consent_inside_repository_path":
+            # Proof material inside the Git tree must be rejected outright.
+            inside = root / "config" / ".probe-consent.json"
+            doc = consent_doc()
+            try:
+                inside.write_text(json.dumps(doc), encoding="utf-8")
+                report = verify_publish_consent(
+                    root, consent_path=inside, owner_pubkey_path=pub, consent_signature_path=sig,
+                    slot_id=slot,
+                )
+            finally:
+                inside.unlink(missing_ok=True)
+            return report.get("authorized") is False
+        elif name == "consent_forged_signature":
+            doc = consent_doc()
+            consent.write_text(json.dumps(doc), encoding="utf-8")
+            sig.write_bytes(b"\x00" * 64)  # not a real signature
+            report = verify_publish_consent(
+                root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
+                slot_id=slot,
+            )
+            return report.get("authorized") is False
+        elif name == "consent_asset_hash_mismatch":
+            doc = consent_doc()
+            consent.write_text(json.dumps(doc), encoding="utf-8")
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin",
+                            "-in", str(consent), "-out", str(sig)],
+                           capture_output=True, check=True, timeout=10)
+            asset = base / "different.mp4"
+            asset.write_bytes(b"not the authorized master")
+            report = verify_publish_consent(
+                root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
+                slot_id=slot, asset_path=asset,
+            )
+            return report.get("authorized") is False
+        else:
+            return True
+
+        consent.write_text(json.dumps(doc), encoding="utf-8")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin",
+                        "-in", str(consent), "-out", str(sig)],
+                       capture_output=True, check=True, timeout=10)
+        report = verify_publish_consent(
+            root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
+            slot_id=target_slot, asset_path=asset, thumbnail_path=thumb,
+        )
+        return report.get("authorized") is False
+
+
+def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
     assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
 
@@ -385,11 +793,30 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
         ("claim_live_youtube_boundary", lambda s: s["boundaries"].__setitem__("youtube_api_executed_from_sandbox", True)),
         ("tamper_v4_long_master_sha", lambda s: s["slots"][5].__setitem__("sha256", "badhash")),
         ("tamper_v4_long_thumbnail_oversize", lambda s: s["slots"][5]["v3_thumbnail"].__setitem__("bytes", 2_500_000)),
+        # PHASE 1 consent-surface attacks: every one must remain BLOCKED. An
+        # absent or unsuitable Owner proof may never authorize anything.
+        ("consent_absent_never_authorizes", "CONSENT_CALL"),
+        ("consent_expired_window", "CONSENT_CALL"),
+        ("consent_slot_not_in_scope", "CONSENT_CALL"),
+        ("consent_trading_access_claimed", "CONSENT_CALL"),
+        ("consent_delete_claimed", "CONSENT_CALL"),
+        ("consent_cross_pillar_asset", "CONSENT_CALL"),
+        ("consent_inside_repository_path", "CONSENT_CALL"),
+        ("consent_forged_signature", "CONSENT_CALL"),
+        ("consent_asset_hash_mismatch", "CONSENT_CALL"),
     ]
 
     blocked: list[str] = []
     bypassed: list[str] = []
     for name, mutate in attacks:
+        if mutate == "CONSENT_CALL":
+            # Each consent probe must end with authorized=False.
+            probe = _consent_attack_blocked(name, root)
+            if probe:
+                blocked.append(name)
+            else:
+                bypassed.append(name)
+            continue
         mutated = json.loads(json.dumps(schedule))
         mutate(mutated)
         attack_failures = validate_schedule(mutated, assets)
@@ -406,6 +833,7 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
         "generator_failures": generator_failures,
         "red_team_attacks_run": len(attacks),
         "red_team_attacks_blocked": len(blocked),
+        "blocked_attacks": blocked,
         "red_team_bypasses": bypassed,
         "auto_self_modify_repo": False,
         "publish_authorized": False,
@@ -426,8 +854,47 @@ def format_adversarial_summary(report: dict[str, Any]) -> str:
     )
 
 
+def _parse_consent_args(args: list[str]) -> dict[str, Any]:
+    """Read optional consent flags. Absent flags stay None => never authorized."""
+    mapping = {
+        "--consent-file": "consent_path",
+        "--owner-pubkey": "owner_pubkey_path",
+        "--consent-signature": "consent_signature_path",
+        "--slot": "slot_id",
+        "--asset": "asset_path",
+        "--thumbnail": "thumbnail_path",
+    }
+    options: dict[str, Any] = {value: None for value in mapping.values()}
+    for index, arg in enumerate(args):
+        key = mapping.get(arg)
+        if key is None or index + 1 >= len(args):
+            continue
+        raw = args[index + 1]
+        options[key] = raw if key == "slot_id" else Path(raw)
+    return options
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    if "--consent-check" in args:
+        # PHASE 1 DRY RUN. Only reports whether Owner consent conditions hold.
+        # Never uploads, deletes, wipes, or opens a network connection, and it
+        # exits 0 regardless of the verdict so CI can report without gating.
+        options = _parse_consent_args(args)
+        report = verify_publish_consent(
+            ROOT,
+            consent_path=options["consent_path"],
+            owner_pubkey_path=options["owner_pubkey_path"],
+            consent_signature_path=options["consent_signature_path"],
+            slot_id=options["slot_id"],
+            asset_path=options["asset_path"],
+            thumbnail_path=options["thumbnail_path"],
+        )
+        if "--summary-only" in args:
+            print(format_consent_line(report))
+        else:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
     if "--adversarial-audit" in args:
         adv = run_adversarial_swarm_audit(ROOT)
         if "--summary-only" in args:

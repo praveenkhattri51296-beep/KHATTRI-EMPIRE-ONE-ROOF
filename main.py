@@ -8,7 +8,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -837,6 +837,306 @@ def run_stock_daemon(
     }
 
 
+# ---------------------------------------------------------------------------
+# STRICT DAEMON RULES — modelled on blind_inspector.py, governed by FILE 04.
+#
+# Every rule below names the FILE 04 RULE it enforces, so a future reader can
+# trace a refusal back to the Owner's own words instead of guessing.
+#
+# Fail-closed contract: a rule either passes silently or records a refusal with
+# its rule id. Nothing here writes, signs, uploads or deletes on its own.
+# ---------------------------------------------------------------------------
+class DaemonRuleViolation(RuntimeError):
+    """A strict rule refused the run. Carries the rule id, no secret material."""
+
+
+DAEMON_RULES: dict[str, str] = {
+    "R-PAUSE": "RULE 21: 1-tap PAUSE.flag kill-switch honoured before any other work",
+    "R-AIRGAP": "RULE 15: CH1 only; no CH2/IG/FB/Trading/Root, zero cross-pillar asset",
+    "R-ENGLISH": "RULE 11: CH1 is 100% pure English; dubbing and non-en-US slots refused",
+    "R-PRIVACY": "RULE 16 + schedule: private/unlisted only; public publish impossible",
+    "R-CONSENT": "RULE 33: real Owner signature per slot; the daemon never signs",
+    "R-VAULT": "RULE 10: credentials only from the local private vault, never Drive",
+    "R-HASH": "RULE 20: exact SHA-256 counter-proof binding for video and thumbnail",
+    "R-TIME": "RULE 16: a slot is not attempted before its own publish time",
+    "R-BUDGET": "RULE 24: bounded attempts per run so a loop can never storm",
+    "R-NODELETE": "RULE 33: no delete, no wipe, no re-upload path exists at all",
+    "R-OWNER": "RULE 24: Owner laptop, real TTY, explicit acknowledgement only",
+    "R-CI": "RULE 9: a CI runner may verify but must never publish",
+}
+PAUSE_FLAG_FILENAME = "PAUSE.flag"
+STOCK_LEDGER_FILENAME = "ch1-stock-ledger.json"
+DAEMON_MAX_ATTEMPTS_HARD_CAP = 5
+
+
+def _daemon_rule_failure(rule_id: str, detail: str) -> dict[str, str]:
+    return {"rule": rule_id, "detail": detail, "rule_text": DAEMON_RULES.get(rule_id, "")}
+
+
+def _slot_publish_moment(slot: dict[str, Any]) -> datetime | None:
+    """Resolve a slot's publish moment from its schedule day offset and UTC time."""
+    day_offset = slot.get("day_offset")
+    publish_utc = slot.get("publish_time_utc")
+    if type(day_offset) is not int or not isinstance(publish_utc, str):
+        return None
+    try:
+        hour, minute = (int(part) for part in publish_utc.split(":"))
+        base = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        return base + timedelta(days=day_offset, hours=hour, minutes=minute)
+    except (ValueError, TypeError):
+        return None
+
+
+def audit_daemon_run(
+    root: Path = ROOT,
+    *,
+    vault: Path | None = None,
+    slot_id: str,
+    now: datetime | None = None,
+    max_attempts: int = 1,
+) -> list[dict[str, str]]:
+    """Run every applicable strict rule for one slot. Returns refusals.
+
+    An empty list means the slot passed every rule that can be judged offline.
+    This never touches the network and never reads credential contents.
+    """
+    refusals: list[dict[str, str]] = []
+    current = now or datetime.now(timezone.utc)
+
+    # R-OWNER / R-CI first: never do real work in the wrong place.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        refusals.append(_daemon_rule_failure("R-CI", "github_actions_runner_detected"))
+        return refusals
+    if os.environ.get("KHATTRI_ENGINE_ALLOW") != "YES_I_AM_THE_OWNER":
+        refusals.append(_daemon_rule_failure("R-OWNER", "owner_acknowledgement_absent"))
+        return refusals
+
+    # R-PAUSE: the Owner's one-tap kill switch wins over everything else.
+    for candidate in ((vault or default_private_vault()), root):
+        try:
+            if (candidate / PAUSE_FLAG_FILENAME).exists():
+                refusals.append(_daemon_rule_failure("R-PAUSE", f"pause_flag_present:{candidate.name}"))
+                return refusals
+        except OSError:
+            refusals.append(_daemon_rule_failure("R-PAUSE", "pause_flag_unreadable_fail_closed"))
+            return refusals
+
+    # R-BUDGET
+    if type(max_attempts) is not int or not 1 <= max_attempts <= DAEMON_MAX_ATTEMPTS_HARD_CAP:
+        refusals.append(_daemon_rule_failure("R-BUDGET", "attempt_budget_out_of_bounds"))
+        return refusals
+
+    schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    try:
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        refusals.append(_daemon_rule_failure("R-CONSENT", "launch_schedule_unreadable"))
+        return refusals
+
+    slots = [s for s in schedule.get("slots", []) if isinstance(s, dict)]
+    slot = next((s for s in slots if s.get("slot_id") == slot_id), None)
+    if slot is None:
+        refusals.append(_daemon_rule_failure("R-AIRGAP", f"slot_not_in_ch1_schedule:{slot_id}"))
+        return refusals
+
+    # R-AIRGAP: the slot must be a CH1 slot and must not reference another pillar.
+    pillar = str(slot.get("pillar", "CH1")).upper()
+    if pillar != "CH1":
+        refusals.append(_daemon_rule_failure("R-AIRGAP", f"non_ch1_pillar:{pillar}"))
+    asset_key = str(slot.get("asset_key") or "")
+    for foreign in ("ch2", "toonbaazi", "instagram", "facebook", "trading", "root"):
+        if foreign in asset_key.casefold() or foreign in str(slot.get("filename") or "").casefold():
+            refusals.append(_daemon_rule_failure("R-AIRGAP", f"cross_pillar_asset_reference:{foreign}"))
+
+    # R-ENGLISH
+    if slot.get("language") != "en-US" or slot.get("dubbing") is not False:
+        refusals.append(_daemon_rule_failure("R-ENGLISH", "slot_is_not_pure_english"))
+
+    # R-PRIVACY: guardrails must still lock public publishing off.
+    guard = schedule.get("lifetime_guardrails") or {}
+    if guard.get("delete_existing_videos_allowed") is not False:
+        refusals.append(_daemon_rule_failure("R-NODELETE", "delete_guardrail_not_locked"))
+    if guard.get("unlist_only_policy") is not True:
+        refusals.append(_daemon_rule_failure("R-PRIVACY", "unlist_only_policy_absent"))
+
+    # R-VAULT
+    try:
+        assert_vault_is_private(vault or default_private_vault(), root)
+    except ValueError as exc:
+        refusals.append(_daemon_rule_failure("R-VAULT", str(exc)))
+
+    # R-TIME: a slot is never pushed before its own moment.
+    moment = _slot_publish_moment(slot)
+    if moment is None:
+        refusals.append(_daemon_rule_failure("R-TIME", "slot_publish_moment_unresolvable"))
+    elif current < moment:
+        refusals.append(_daemon_rule_failure(
+            "R-TIME", "slot_window_not_open:" + moment.strftime("%Y-%m-%dT%H:%M:%SZ")))
+
+    return refusals
+
+
+def read_daemon_ledger(vault: Path | None = None) -> dict[str, Any]:
+    """Read the upload ledger so a slot is never uploaded twice."""
+    path = (vault or default_private_vault()) / STOCK_LEDGER_FILENAME
+    if not path.is_file():
+        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}}
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}, "unreadable": True}
+    if not isinstance(document, dict) or not isinstance(document.get("uploads"), dict):
+        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}, "unreadable": True}
+    return document
+
+
+def _record_upload(vault: Path, slot_id: str, video_id: str) -> bool:
+    ledger = read_daemon_ledger(vault)
+    uploads = dict(ledger.get("uploads") or {})
+    uploads[slot_id] = {
+        "video_id": video_id,
+        "recorded_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    try:
+        vault.mkdir(parents=True, exist_ok=True)
+        (vault / STOCK_LEDGER_FILENAME).write_text(
+            json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": uploads},
+                       indent=2, sort_keys=True),
+            encoding="utf-8",
+        )
+    except OSError:
+        return False
+    return True
+
+
+def _audit_asset_hashes(root: Path, slot_id: str, video: Path, thumb: Path) -> list[dict[str, str]]:
+    """R-HASH: prove the exact files match the locked schedule before any attempt."""
+    try:
+        schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [_daemon_rule_failure("R-HASH", "launch_schedule_unreadable")]
+    slot = next((s for s in schedule.get("slots", [])
+                 if isinstance(s, dict) and s.get("slot_id") == slot_id), None)
+    if slot is None:
+        return [_daemon_rule_failure("R-HASH", "slot_not_found")]
+    refusals: list[dict[str, str]] = []
+    expected_video = slot.get("sha256")
+    expected_thumb = (slot.get("v3_thumbnail") or {}).get("sha256")
+    for label, path, expected in (("video", video, expected_video), ("thumbnail", thumb, expected_thumb)):
+        if path.is_symlink() or not path.is_file():
+            refusals.append(_daemon_rule_failure("R-HASH", f"{label}_missing_or_unsafe"))
+            continue
+        try:
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            refusals.append(_daemon_rule_failure("R-HASH", f"{label}_unreadable"))
+            continue
+        if not isinstance(expected, str) or actual != expected:
+            refusals.append(_daemon_rule_failure("R-HASH", f"{label}_hash_mismatch"))
+    return refusals
+
+
+def run_strict_daemon(
+    root: Path = ROOT,
+    *,
+    vault: Path | None = None,
+    slots: list[str] | None = None,
+    masters: dict[str, tuple[Path, Path]] | None = None,
+    consent_dir: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    max_attempts: int = 1,
+    clock=None,
+) -> dict[str, Any]:
+    """The strict, schedule-driven CH1 daemon.
+
+    ``masters`` maps a slot id to its (video, thumbnail) paths. That is the only
+    way a file enters the daemon: it never guesses, never imports and never
+    pulls from another pillar. A slot with no master is reported, not uploaded.
+    """
+    _engine_guard()
+    current = (clock or (lambda: datetime.now(timezone.utc)))()
+    masters = masters or {}
+    consent_dir = consent_dir
+    vault_dir = vault or default_private_vault()
+    schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+    wanted = slots or [s.get("slot_id") for s in schedule.get("slots", []) if isinstance(s, dict)]
+    ledger = read_daemon_ledger(vault_dir)
+    uploads = ledger.get("uploads") or {}
+
+    receipts: list[dict[str, Any]] = []
+    uploaded = 0
+    attempted = 0
+    for slot_id in wanted:
+        refusals = audit_daemon_run(
+            root, vault=vault_dir, slot_id=slot_id, now=current, max_attempts=max_attempts,
+        )
+        if refusals:
+            receipts.append({"slot_id": slot_id, "state": "REFUSED", "refusals": refusals})
+            if any(item["rule"] in ("R-CI", "R-OWNER", "R-PAUSE", "R-BUDGET") for item in refusals):
+                break
+            continue
+        if slot_id in uploads:
+            receipts.append({"slot_id": slot_id, "state": "ALREADY_UPLOADED",
+                             "video_id": uploads[slot_id].get("video_id")})
+            continue
+        if attempted >= max_attempts:
+            receipts.append({"slot_id": slot_id, "state": "DEFERRED_ATTEMPT_BUDGET"})
+            continue
+        if slot_id not in masters:
+            receipts.append({"slot_id": slot_id, "state": "AWAITING_MASTER_FILE"})
+            continue
+        video, thumb = masters[slot_id]
+        consent = (consent_dir / f"{slot_id}.consent.json") if consent_dir else None
+        signature = (consent_dir / f"{slot_id}.consent.sig") if consent_dir else None
+        if consent is None or not consent.is_file() or not signature.is_file():
+            receipts.append({"slot_id": slot_id, "state": "AWAITING_OWNER_CONSENT"})
+            continue
+        # R-HASH: named explicitly so a receipt says which rule stopped it,
+        # rather than a generic upload refusal later. The gate re-checks too.
+        hash_refusals = _audit_asset_hashes(root, slot_id, video, thumb)
+        if hash_refusals:
+            receipts.append({"slot_id": slot_id, "state": "REFUSED", "refusals": hash_refusals})
+            continue
+        attempted += 1
+        try:
+            result = run_ch1_upload(
+                root, slot_id=slot_id, asset_path=video, thumbnail_path=thumb,
+                vault=vault_dir, consent_path=consent,
+                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                consent_signature_path=signature,
+            )
+        except UploadRefused as exc:
+            receipts.append({"slot_id": slot_id, "state": "UPLOAD_REFUSED",
+                             "reason": str(exc)})
+            continue
+        uploaded += 1
+        _record_upload(vault_dir, slot_id, str(result.get("video_id")))
+        receipts.append({
+            "slot_id": slot_id, "state": "UPLOADED",
+            "video_id": result.get("video_id"),
+            "privacy": result.get("privacy"),
+            "thumbnail_set": result.get("thumbnail_set"),
+        })
+
+    return {
+        "schema": "khattri-strict-daemon-run-v1",
+        "rules_applied": DAEMON_RULES,
+        "slots_considered": len(wanted),
+        "attempts": attempted,
+        "uploaded": uploaded,
+        "receipts": receipts,
+        "delete_executed": False,
+        "wipe_executed": False,
+        "signed_anything": False,
+        "truth": (
+            "Strict schedule-driven CH1 daemon. It uploads only a slot whose window is open, "
+            "whose assets hash-match the locked schedule, whose Owner signature is valid, and "
+            "which has not been uploaded before. It never signs, never deletes, never wipes and "
+            "never publishes publicly."
+        ),
+    }
+
+
 def build_legal_ch1_upload_plan(
     root: Path = ROOT,
     *,
@@ -985,6 +1285,18 @@ def cli(argv: list[str] | None = None) -> int:
     stock.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs (repeatable)")
     stock.add_argument("--max-attempts", type=int, default=STOCK_MAX_ATTEMPTS_PER_RUN)
     stock.add_argument("--check", action="store_true", help="Readiness report only; upload nothing")
+    strict = sub.add_parser(
+        "ch1-daemon",
+        help="strict schedule-driven CH1 daemon (FILE 04 rules; Owner laptop only)",
+    )
+    strict.add_argument("--vault", default=None, help="Owner private vault dir")
+    strict.add_argument("--consent-dir", default=None, help="Folder of <SLOT>.consent.json + .sig")
+    strict.add_argument("--owner-pubkey", default=None, help="Owner Ed25519 public key")
+    strict.add_argument("--master", action="append", default=None,
+                        metavar="SLOT=VIDEO=THUMB", help="Bind a slot to its master file and thumbnail")
+    strict.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs")
+    strict.add_argument("--max-attempts", type=int, default=1)
+    strict.add_argument("--audit-only", action="store_true", help="Report refusals; upload nothing")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -1036,6 +1348,51 @@ def cli(argv: list[str] | None = None) -> int:
                               "failures": [f"gate_error:{type(exc).__name__}"],
                               "state": "BLOCKED_ERROR"}, indent=2))
             return 2
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+    if command == "ch1-daemon":
+        masters: dict[str, tuple[Path, Path]] = {}
+        for item in (args.master or []):
+            parts = item.split("=")
+            if len(parts) != 3 or not all(parts):
+                print(json.dumps({"schema": "khattri-strict-daemon-run-v1", "ok": False,
+                                  "refused": "master_argument_must_be_SLOT=VIDEO=THUMB"}, indent=2))
+                return 3
+            masters[parts[0]] = (Path(parts[1]), Path(parts[2]))
+        try:
+            if args.audit_only:
+                schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+                wanted = args.slot or [s.get("slot_id") for s in schedule.get("slots", [])
+                                       if isinstance(s, dict)]
+                report = {
+                    "schema": "khattri-strict-daemon-audit-v1",
+                    "rules_applied": DAEMON_RULES,
+                    "slots": [{"slot_id": slot,
+                               "refusals": audit_daemon_run(ROOT,
+                                                            vault=Path(args.vault) if args.vault else None,
+                                                            slot_id=slot,
+                                                            max_attempts=args.max_attempts)}
+                              for slot in wanted],
+                    "upload_executed": False,
+                }
+            else:
+                report = run_strict_daemon(
+                    ROOT,
+                    vault=Path(args.vault) if args.vault else None,
+                    slots=args.slot,
+                    masters=masters,
+                    consent_dir=Path(args.consent_dir) if args.consent_dir else None,
+                    owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
+                    max_attempts=args.max_attempts,
+                )
+        except UploadRefused as exc:
+            print(json.dumps({"schema": "khattri-strict-daemon-run-v1", "ok": False,
+                              "refused": str(exc), "upload_executed": False}, indent=2))
+            return 3
+        except (ValueError, OSError, TypeError):
+            print(json.dumps({"schema": "khattri-strict-daemon-run-v1", "ok": False,
+                              "refused": "daemon_error_fail_closed"}, indent=2))
+            return 3
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if report.get("upload_authorized") else 1
     if command == "ch1-upload":

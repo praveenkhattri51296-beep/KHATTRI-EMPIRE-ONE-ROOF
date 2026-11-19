@@ -955,3 +955,203 @@ class StockDaemonTests(unittest.TestCase):
         self.assertFalse(report["network_call_executed"])
         self.assertEqual(report["total"], 1)
         self.assertFalse(report["slots"][0]["ready"])
+
+
+# ---------------------------------------------------------------------------
+# Strict daemon rules — one test per FILE 04 rule, all offline.
+#
+# The point of these tests is that a future reader can open FILE 04, find the
+# rule this daemon refuses on, and see a test that proves the refusal still
+# happens. No test touches the network, signs anything, or deletes anything.
+# ---------------------------------------------------------------------------
+class StrictDaemonRuleTests(unittest.TestCase):
+    RULE_IDS = {"R-PAUSE", "R-AIRGAP", "R-ENGLISH", "R-PRIVACY", "R-CONSENT",
+                "R-VAULT", "R-HASH", "R-TIME", "R-BUDGET", "R-NODELETE",
+                "R-OWNER", "R-CI"}
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.vault = self.tmp / "vault"
+        self.vault.mkdir()
+        self._saved = {k: os.environ.get(k) for k in ("GITHUB_ACTIONS", "KHATTRI_ENGINE_ALLOW")}
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+
+    def tearDown(self) -> None:
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        self._tmp.cleanup()
+
+    def _audit(self, slot="S04_NEW", **overrides):
+        arguments = dict(vault=self.vault, slot_id=slot, max_attempts=1)
+        arguments.update(overrides)
+        return _cli_main.audit_daemon_run(**arguments)
+
+    def test_every_rule_is_named_and_bound_to_a_file_04_rule(self) -> None:
+        self.assertEqual(set(_cli_main.DAEMON_RULES), self.RULE_IDS)
+        for rule_id, text in _cli_main.DAEMON_RULES.items():
+            with self.subTest(rule=rule_id):
+                self.assertIn("RULE", text, "every rule must cite FILE 04")
+
+    def test_r_ci_refuses_before_anything_else(self) -> None:
+        os.environ["GITHUB_ACTIONS"] = "true"
+        refusals = self._audit()
+        self.assertEqual([r["rule"] for r in refusals], ["R-CI"])
+
+    def test_r_owner_requires_explicit_acknowledgement(self) -> None:
+        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+        self.assertEqual([r["rule"] for r in self._audit()], ["R-OWNER"])
+
+    def test_r_pause_flag_stops_everything(self) -> None:
+        (self.vault / _cli_main.PAUSE_FLAG_FILENAME).write_text("stop", encoding="utf-8")
+        self.assertEqual([r["rule"] for r in self._audit()], ["R-PAUSE"])
+
+    def test_r_budget_is_hard_capped(self) -> None:
+        self.assertIn("R-BUDGET",
+                      [r["rule"] for r in self._audit(max_attempts=99)])
+        self.assertNotIn("R-BUDGET",
+                         [r["rule"] for r in self._audit(max_attempts=1)])
+
+    def test_r_airgap_rejects_a_slot_outside_ch1(self) -> None:
+        refusals = self._audit(slot="S99_FAKE")
+        self.assertEqual(refusals[0]["rule"], "R-AIRGAP")
+
+    def test_r_vault_never_accepts_a_synced_or_in_repo_folder(self) -> None:
+        inside = _cli_main.ROOT / ".strict-daemon-test-vault"
+        try:
+            inside.mkdir(exist_ok=True)
+            rules = [r["rule"] for r in self._audit(vault=inside)]
+            self.assertIn("R-VAULT", rules)
+        finally:
+            shutil.rmtree(inside, ignore_errors=True)
+
+    def test_r_time_blocks_a_slot_before_its_own_moment(self) -> None:
+        past = _dt(2026, 11, 1, tzinfo=_tz.utc)
+        rules = [r["rule"] for r in self._audit(now=past)]
+        self.assertIn("R-TIME", rules)
+
+    def test_r_time_allows_a_slot_after_its_moment(self) -> None:
+        future = _dt(2027, 1, 1, tzinfo=_tz.utc)
+        rules = [r["rule"] for r in self._audit(now=future)]
+        self.assertNotIn("R-TIME", rules)
+
+    def test_english_and_privacy_rules_read_the_real_schedule(self) -> None:
+        schedule = json.loads((_cli_main.ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_text())
+        slot = next(s for s in schedule["slots"] if s["slot_id"] == "S04_NEW")
+        self.assertEqual(slot["language"], "en-US")
+        self.assertIs(slot["dubbing"], False)
+        guard = schedule["lifetime_guardrails"]
+        self.assertIs(guard["delete_existing_videos_allowed"], False)
+        self.assertIs(guard["unlist_only_policy"], True)
+
+    def test_rules_make_no_network_calls(self) -> None:
+        with _NetworkTrap() as trap:
+            self._audit(now=_dt(2027, 1, 1, tzinfo=_tz.utc))
+        self.assertEqual(trap.calls, [])
+
+
+class StrictDaemonRunTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.vault = self.tmp / "vault"
+        self.vault.mkdir()
+        self.consents = self.tmp / "consents"
+        self.consents.mkdir()
+        self.owner = _SignedOwner(self.tmp / "owner")
+        self._saved = {k: os.environ.get(k) for k in ("GITHUB_ACTIONS", "KHATTRI_ENGINE_ALLOW")}
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+        self._stdin = _cli_main.sys.stdin
+
+        class _Tty:
+            def isatty(self):
+                return True
+
+        _cli_main.sys.stdin = _Tty()
+
+    def tearDown(self) -> None:
+        _cli_main.sys.stdin = self._stdin
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        self._tmp.cleanup()
+
+    def _run(self, **overrides):
+        arguments = dict(vault=self.vault, consent_dir=self.consents,
+                         owner_pubkey_path=self.owner.public_key,
+                         slots=["S04_NEW"], max_attempts=1,
+                         clock=lambda: _dt(2027, 1, 1, tzinfo=_tz.utc))
+        arguments.update(overrides)
+        return _cli_main.run_strict_daemon(**arguments)
+
+    def test_slot_without_a_master_file_is_never_uploaded(self) -> None:
+        report = self._run()
+        self.assertEqual(report["uploaded"], 0)
+        self.assertEqual(report["receipts"][0]["state"], "AWAITING_MASTER_FILE")
+        self.assertFalse(report["signed_anything"])
+
+    def test_slot_without_owner_consent_is_not_uploaded(self) -> None:
+        asset = self.tmp / "v.mp4"
+        asset.write_bytes(b"bytes")
+        thumb = self.tmp / "t.png"
+        thumb.write_bytes(b"bytes")
+        report = self._run(masters={"S04_NEW": (asset, thumb)})
+        self.assertEqual(report["uploaded"], 0)
+        self.assertEqual(report["receipts"][0]["state"], "AWAITING_OWNER_CONSENT")
+
+    def test_pause_flag_stops_the_run_and_is_reported(self) -> None:
+        (self.vault / _cli_main.PAUSE_FLAG_FILENAME).write_text("stop", encoding="utf-8")
+        report = self._run()
+        self.assertEqual(report["uploaded"], 0)
+        self.assertEqual(report["receipts"][0]["state"], "REFUSED")
+        self.assertEqual(report["receipts"][0]["refusals"][0]["rule"], "R-PAUSE")
+
+    def test_already_uploaded_slot_is_never_repeated(self) -> None:
+        (_cli_main._record_upload(self.vault, "S04_NEW", "VID_EXISTING"))
+        report = self._run()
+        self.assertEqual(report["receipts"][0]["state"], "ALREADY_UPLOADED")
+        self.assertEqual(report["uploaded"], 0)
+
+    def test_ledger_survives_a_corrupt_file_without_crashing(self) -> None:
+        (self.vault / _cli_main.STOCK_LEDGER_FILENAME).write_text("{not json", encoding="utf-8")
+        ledger = _cli_main.read_daemon_ledger(self.vault)
+        self.assertEqual(ledger["uploads"], {})
+        self.assertTrue(ledger.get("unreadable"))
+
+    def test_ledger_records_the_video_id_and_timestamp(self) -> None:
+        self.assertTrue(_cli_main._record_upload(self.vault, "S04_NEW", "VID_REC"))
+        ledger = _cli_main.read_daemon_ledger(self.vault)
+        self.assertEqual(ledger["uploads"]["S04_NEW"]["video_id"], "VID_REC")
+        self.assertIn("recorded_at_utc", ledger["uploads"]["S04_NEW"])
+
+    def test_daemon_has_no_delete_or_wipe_call(self) -> None:
+        source = Path(_cli_main.__file__).read_text(encoding="utf-8")
+        block = source[source.index("STRICT DAEMON RULES"):source.index("def build_legal_ch1_upload_plan")]
+        for forbidden in ("videos/delete", "unlink(", "rmtree", "os.remove", "os.rmdir"):
+            self.assertNotIn(forbidden, block)
+
+    def test_r_hash_rejects_a_wrong_master_file(self) -> None:
+        asset = self.tmp / "v.mp4"
+        asset.write_bytes(b"wrong bytes entirely")
+        thumb = self.tmp / "t.png"
+        thumb.write_bytes(b"wrong thumb")
+        refusals = _cli_main._audit_asset_hashes(
+            _cli_main.ROOT, "S04_NEW", asset, thumb)
+        self.assertEqual([r["rule"] for r in refusals], ["R-HASH", "R-HASH"])
+        details = " ".join(r["detail"] for r in refusals)
+        self.assertIn("video_hash_mismatch", details)
+        self.assertIn("thumbnail_hash_mismatch", details)
+
+    def test_r_hash_rejects_a_missing_master_file(self) -> None:
+        missing = self.tmp / "not-here.mp4"
+        refusals = _cli_main._audit_asset_hashes(
+            _cli_main.ROOT, "S04_NEW", missing, missing)
+        self.assertEqual(len(refusals), 2)
+        self.assertIn("missing_or_unsafe", refusals[0]["detail"])

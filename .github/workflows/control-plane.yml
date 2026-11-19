@@ -45,13 +45,13 @@ jobs:
             test "$PR_NUMBER" = 64
             test "$PR_HEAD_REF" = 'arena/7ddb0b1d-youtube-uploader'
             test "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY"
-            [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+            [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$GITHUB_WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]
             repo="$GITHUB_REPOSITORY"
             gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-before.json" 2>/dev/null
             gh api "repos/$repo/issues/comments/6879441618" --jq '{id,author:.user.login,issue_url,body}' > "$RUNNER_TEMP/owner-comment.json" 2>/dev/null
             gh api "repos/$repo/compare/fe2f4b5cc8e18ba29e88efd6bd501f6e2316595b...$PR_HEAD" --jq '{status,base_sha:.base_commit.sha,merge_sha:.merge_base_commit.sha}' > "$RUNNER_TEMP/owner-ancestry.json" 2>/dev/null
             gh api "repos/$repo/git/trees/$PR_HEAD?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-head-workflow.json" 2>/dev/null
-            gh api "repos/$repo/git/trees/$GITHUB_SHA?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-running-workflow.json" 2>/dev/null
+            gh api "repos/$repo/git/trees/$GITHUB_WORKFLOW_SHA?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-running-workflow.json" 2>/dev/null
             gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-after.json" 2>/dev/null
             python3 - <<'PY'
           import hashlib, json, os, pathlib, re
@@ -1072,7 +1072,7 @@ jobs:
               allowed_trees = {
                   f'/repos/{REPOSITORY}/git/trees/{sha}?recursive=1'
                   for sha in (os.environ.get('PR_HEAD', ''), os.environ.get('PR_BASE', ''),
-                              os.environ.get('GITHUB_SHA', ''))
+                              os.environ.get('GITHUB_WORKFLOW_SHA', ''))
                   if SHA.fullmatch(sha)
               }
               is_graphql = path == '/graphql' and isinstance(payload, dict)
@@ -1277,7 +1277,7 @@ jobs:
               if not number.isascii() or not number.isdecimal() or number.startswith('0') or len(number) > 10:
                   raise ScopeError('event unavailable')
               identity = Identity(int(number), os.environ.get('PR_HEAD_REF', ''), os.environ.get('PR_BASE', ''),
-                                  os.environ.get('PR_HEAD', ''), os.environ.get('GITHUB_SHA', ''),
+                                  os.environ.get('PR_HEAD', ''), os.environ.get('GITHUB_WORKFLOW_SHA', ''),
                                   os.environ.get('GITHUB_EVENT_NAME', ''))
               validate_identity(identity)
               if (os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REPOSITORY') != REPOSITORY
@@ -1490,7 +1490,7 @@ jobs:
           import base64, hashlib, json, os, re, sys, types, urllib.request
           from pathlib import Path
           repo = 'praveenkhattri51296-beep/youtube-uploader'
-          sha = os.environ.get('GITHUB_SHA', '')
+          sha = os.environ.get('GITHUB_WORKFLOW_SHA', '')
           token = os.environ.get('GH_TOKEN', '')
           if not re.fullmatch(r'[0-9a-f]{40}', sha) or not token or any(c in token for c in '\r\n'):
               raise SystemExit('Scoped control source unavailable.')
@@ -1570,7 +1570,7 @@ jobs:
           import base64, hashlib, json, os, re, sys, types, urllib.request
           from pathlib import Path
           repo = 'praveenkhattri51296-beep/youtube-uploader'
-          sha = os.environ.get('GITHUB_SHA', '')
+          sha = os.environ.get('GITHUB_WORKFLOW_SHA', '')
           token = os.environ.get('GH_TOKEN', '')
           if not re.fullmatch(r'[0-9a-f]{40}', sha) or not token or any(c in token for c in '\r\n'):
               raise SystemExit('Scoped control source unavailable.')
@@ -1864,7 +1864,7 @@ jobs:
                   or os.environ.get('GITHUB_WORKFLOW_REF') != REPOSITORY + '/' + WORKFLOW + '@' + MAIN_REF):
               fail('environment mismatch')
           sha = os.environ.get('GITHUB_SHA', '')
-          wf_sha = os.environ.get('GITHUB_SHA', '')
+          wf_sha = os.environ.get('GITHUB_WORKFLOW_SHA', '')
           if not SHA.fullmatch(sha) or sha != wf_sha:
               fail('sha mismatch')
           ver = subprocess.run(['git', '--version'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

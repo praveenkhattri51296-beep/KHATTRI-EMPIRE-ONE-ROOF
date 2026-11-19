@@ -49,7 +49,7 @@ jobs:
             repo="$GITHUB_REPOSITORY"
             gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-before.json" 2>/dev/null
             gh api "repos/$repo/issues/comments/6879441618" --jq '{id,author:.user.login,issue_url,body}' > "$RUNNER_TEMP/owner-comment.json" 2>/dev/null
-            gh api "repos/$repo/compare/fe2f4b5cc8e18ba29e88efd6bd501f6e2316595b...$PR_HEAD" --jq '{status,base_sha:.base_commit.sha,merge_sha:.merge_base_commit.sha}' > "$RUNNER_TEMP/owner-ancestry.json" 2>/dev/null
+            gh api "repos/$repo/compare/1a6e8e722cc35b2f47dd3fa3525e998525d92b46...$PR_HEAD" --jq '{status,base_sha:.base_commit.sha,merge_sha:.merge_base_commit.sha}' > "$RUNNER_TEMP/owner-ancestry.json" 2>/dev/null
             gh api "repos/$repo/git/trees/$PR_HEAD?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-head-workflow.json" 2>/dev/null
             gh api "repos/$repo/git/trees/$GITHUB_WORKFLOW_SHA?recursive=1" --jq '{truncated,entries:[.tree[] | select(.path==".github/workflows/control-plane.yml") | {mode,type,sha}]}' > "$RUNNER_TEMP/owner-running-workflow.json" 2>/dev/null
             gh api "repos/$repo/pulls/64" --jq '{number,state,head_sha:.head.sha,head_ref:.head.ref,head_repo:.head.repo.full_name,base_ref:.base.ref,base_repo:.base.repo.full_name}' > "$RUNNER_TEMP/owner-pr-after.json" 2>/dev/null
@@ -68,7 +68,7 @@ jobs:
                       'base_ref': 'main', 'base_repo': repo}
           assert re.fullmatch(r'[0-9a-f]{40}', expected['head_sha'])
           assert before == after == expected
-          initial = 'fe2f4b5cc8e18ba29e88efd6bd501f6e2316595b'
+          initial = '1a6e8e722cc35b2f47dd3fa3525e998525d92b46'
           assert ancestry == {'status': 'identical' if expected['head_sha'] == initial else 'ahead',
                               'base_sha': initial, 'merge_sha': initial}
           assert head_workflow == running_workflow and head_workflow['truncated'] is False
@@ -77,7 +77,7 @@ jobs:
           assert re.fullmatch(r'[0-9a-f]{40}', entries[0]['sha'])
           assert comment['id'] == 6879441618 and comment['author'] == 'praveenkhattri51296-beep'
           assert comment['issue_url'] == 'https://api.github.com/repos/' + repo + '/issues/64'
-          assert hashlib.sha256(comment['body'].encode()).hexdigest() == '61ba75d7a080cd7937649e7dcaf7f2e14d673bf89f3fe6436d0e7ee869db3dad'
+          assert hashlib.sha256(comment['body'].encode()).hexdigest() == '040202d257833d4d33f038f0adf0b2939979c9fa47f3362ca1b7ffac9e60bca1'
           PY
           elif [[ "$GITHUB_EVENT_NAME" =~ ^(push|schedule|workflow_dispatch)$ ]]; then
             # Main-ref identity alone is not a protected/history-read grant.

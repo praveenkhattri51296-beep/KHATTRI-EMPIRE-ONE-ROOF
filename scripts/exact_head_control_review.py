@@ -126,7 +126,7 @@ def assess_json(raw, binding_raw=None, allowlist_raw=None):
 # sources or controls, an independent attestation, or the current HEAD.
 OWNER_PROPOSAL_SHA256 = "52e9f1a0ed32c528972670834ef6a7643c1da1a6b01b71cd0c52496826c77a1a"
 OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c8433feb9ff49238d2009ba"
-OWNER_BINDING_SHA256 = "c028650bba1fcb5b6f67eda055f24cef853ca85752c077166748b54500fc1a16"
+OWNER_BINDING_SHA256 = "3a04258b45839a220770e07993a67054d6e7c6870b074888d771413abe41aef4"
 OWNER_BINDING_PATH = "config/owner-control-binding.json"
 OWNER_PROPOSAL_PATH = "config/unattested-control-binding-proposals.json"
 OWNER_WORKFLOW_PATH = ".github/workflows/control-plane.yml"

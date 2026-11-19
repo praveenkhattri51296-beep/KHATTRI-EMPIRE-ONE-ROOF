@@ -3,10 +3,10 @@
   "episode": "tb-s01e01",
   "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
   "audio_root": "toonbaazi/output/tb-s01e01/voice-auditions",
-  "status": "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING",
+  "status": "READY_TO_PRESERVE_OWNER_AUDITIONS_NO_AUDIO_RECORDED",
   "roles": {
     "GOLU": {
-      "identity_voice_id": "voice-46",
+      "identity_voice_id": "voice-05",
       "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
@@ -65,5 +65,5 @@
     "claims_final_voice_score": false,
     "authorizes_publish": false
   },
-  "truth": "Full cast identity locked. GOLU voice-46, KHATTRI voice-54, ROCKY voice-55 identity confirmed. PROFESSOR voice-59 audition pending for 1-cue. Exact takes pending owner selection."
+  "truth": "Full cast identity locked. GOLU voice-05, KHATTRI voice-54, ROCKY voice-55 identity confirmed. PROFESSOR voice-59 audition pending for 1-cue. Exact takes pending owner selection."
 }

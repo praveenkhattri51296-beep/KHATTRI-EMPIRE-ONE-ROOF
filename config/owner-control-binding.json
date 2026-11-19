@@ -7,12 +7,12 @@
   "original_paths_sha256": "eb325e571ed004d48afdac02499ccc39f400034b4d0ca25f4797ee143db15238",
   "proposal_sha256": "52e9f1a0ed32c528972670834ef6a7643c1da1a6b01b71cd0c52496826c77a1a",
   "protected_zip_access_authorized": false,
-  "revised_allowlist_sha256": "2666534c3d212dc5175033e3f39fff8701d59ab6578c354bc19ca48a60540b4d",
+  "revised_allowlist_sha256": "b75332cd49c4deda6f5c38c619437b02de4efef0e81c3a2bc42a5893be89226e",
   "schema": "candidate-control-binding-v1",
   "source_checkout_authorized": false,
   "workflow_base_git_oid": "b6fcdbb7df5c862116cd19fcaac71b644ce968e8",
-  "workflow_git_oid": "eb12e3885259d441ad46e0bf612c41ddd6736817",
+  "workflow_git_oid": "d1494b7175a4bfb1aabfbcc0a4a068b2af5fea9d",
   "workflow_mode": "100644",
   "workflow_path": ".github/workflows/control-plane.yml",
-  "workflow_sha256": "0f6e2d9f6f7c960a4fb1157c6a6b48b33f26e5d72ccaf0bf7ff61372aee9f16c"
+  "workflow_sha256": "c59a5dbc7f94d636067f6fe8834e87cc5070bd65892ba119e9987b8d4a30c190"
 }

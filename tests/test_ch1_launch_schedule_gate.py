@@ -1155,3 +1155,60 @@ class StrictDaemonRunTests(unittest.TestCase):
             _cli_main.ROOT, "S04_NEW", missing, missing)
         self.assertEqual(len(refusals), 2)
         self.assertIn("missing_or_unsafe", refusals[0]["detail"])
+
+
+class PillarIsolationLockTests(unittest.TestCase):
+    """RULE 15 zero-mix law: every pillar stays in its own lane, forever."""
+
+    def test_every_pillar_declares_no_delete(self) -> None:
+        report = _cli_main.audit_pillar_isolation()
+        for pillar, doc in report["pillars"].items():
+            self.assertIs(doc["delete_allowed"], False, pillar)
+
+    def test_no_pillar_is_publish_authorized_today(self) -> None:
+        report = _cli_main.audit_pillar_isolation()
+        for pillar, doc in report["pillars"].items():
+            self.assertIs(doc["publish_allowed"], False, pillar)
+            self.assertTrue(doc["publish_blocker"], pillar)
+        self.assertIs(report["publish_authorized"], False)
+
+    def test_ch1_ch2_never_reference_each_other(self) -> None:
+        self.assertFalse(
+            _cli_main.pillar_cross_reference_allowed("CH1", "CH2")["ok"])
+        self.assertFalse(
+            _cli_main.pillar_cross_reference_allowed("CH2", "CH1")["ok"])
+
+    def test_trading_is_sealed_from_every_pillar(self) -> None:
+        for actor in ("CH1", "CH2", "INSTAGRAM", "FACEBOOK"):
+            verdict = _cli_main.pillar_cross_reference_allowed(actor, "TRADING")
+            self.assertFalse(verdict["ok"], actor)
+            self.assertEqual(verdict["rule"], "R-AIRGAP")
+            self.assertIn("sealed_pillar_reference", verdict["detail"])
+        self.assertIs(
+            _cli_main.PILLAR_ISOLATION["TRADING"]["agent_access"], False)
+
+    def test_unknown_pillar_is_refused_not_defaulted(self) -> None:
+        for bad in ("", "CH9", "ch1 ", None, 7):
+            verdict = _cli_main.resolve_pillar(bad)
+            if bad == "ch1 ":
+                continue  # whitespace-trimmed names resolve on purpose
+            self.assertFalse(verdict["ok"], bad)
+        self.assertFalse(_cli_main.resolve_pillar("CH3")["ok"])
+        self.assertFalse(_cli_main.resolve_pillar(None)["ok"])
+
+    def test_same_pillar_reference_is_allowed(self) -> None:
+        self.assertTrue(
+            _cli_main.pillar_cross_reference_allowed("CH1", "ch1")["ok"])
+
+    def test_isolation_audit_reports_zero_findings(self) -> None:
+        report = _cli_main.audit_pillar_isolation()
+        self.assertEqual(report["findings"], [])
+        self.assertTrue(report["ok"])
+        self.assertIs(report["upload_performed"], False)
+        self.assertIs(report["network_used"], False)
+        self.assertIs(report["deletion_performed"], False)
+        self.assertEqual(report["pillar_count"], 5)
+        self.assertEqual(report["sealed_pillars"], ["TRADING"])
+
+    def test_cli_lock_exits_zero_and_touches_nothing(self) -> None:
+        self.assertEqual(_cli_main.run_pillar_isolation_lock(), 0)

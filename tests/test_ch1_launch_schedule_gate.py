@@ -1309,3 +1309,86 @@ class Ch1GoPackTests(unittest.TestCase):
             slot_id="S01_A",
         )
         self.assertFalse(verdict["authorized"])
+
+
+class DaemonAuditSeesRealFilesTests(unittest.TestCase):
+    """An audit must judge the real files, never report clean for a missing master."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        # The audit asks for the Owner's explicit acknowledgement before it judges
+        # anything real; without this every test would stop at R-OWNER.
+        self._prev_allow = os.environ.get("KHATTRI_ENGINE_ALLOW")
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+
+    def tearDown(self) -> None:
+        if self._prev_allow is None:
+            os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+        else:
+            os.environ["KHATTRI_ENGINE_ALLOW"] = self._prev_allow
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _audit(self, **kwargs):
+        return _cli_main.audit_daemon_run(
+            _cli_main.ROOT, slot_id="S01_A", master=kwargs.pop("master", None), **kwargs)
+
+    def test_missing_master_is_reported_not_hidden(self) -> None:
+        refusals = self._audit(master=(self.tmp / "gone.mp4", self.tmp / "gone.png"))
+        rules = [r["rule"] for r in refusals]
+        self.assertIn("R-HASH", rules)
+        details = " ".join(r["detail"] for r in refusals)
+        self.assertIn("video_missing_or_unsafe", details)
+        self.assertIn("thumbnail_missing_or_unsafe", details)
+
+    def test_wrong_bytes_are_reported_as_a_hash_mismatch(self) -> None:
+        video = self.tmp / "v.mp4"
+        video.write_bytes(b"not the locked master")
+        thumb = self.tmp / "t.png"
+        thumb.write_bytes(b"not the locked thumb")
+        refusals = self._audit(master=(video, thumb))
+        details = " ".join(r["detail"] for r in refusals if r["rule"] == "R-HASH")
+        self.assertIn("video_hash_mismatch", details)
+
+    def test_absent_consent_is_reported_as_not_supplied(self) -> None:
+        refusals = self._audit(consent_dir=self.tmp)
+        self.assertIn("R-CONSENT", [r["rule"] for r in refusals])
+        self.assertIn("owner_consent_not_supplied",
+                      " ".join(r["detail"] for r in refusals))
+
+    def test_a_real_owner_signature_stops_being_a_consent_refusal(self) -> None:
+        if not shutil.which("openssl"):
+            self.skipTest("openssl not available")
+        key = self.tmp / "k.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True)
+        pub = self.tmp / "k.pub"
+        subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(pub)],
+                       check=True, capture_output=True)
+        pack = _cli_main.build_ch1_go_pack(self.tmp / "pack")
+        consent = Path(pack["consent_file"])
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                        "-in", str(consent), "-out", str(self.tmp / "S01_A.consent.sig")],
+                       check=True, capture_output=True)
+        shutil.copy(consent, self.tmp / "S01_A.consent.json")
+        refusals = self._audit(consent_dir=self.tmp, owner_pubkey_path=pub)
+        self.assertNotIn("R-CONSENT", [r["rule"] for r in refusals])
+
+    def test_tampered_consent_is_refused(self) -> None:
+        if not shutil.which("openssl"):
+            self.skipTest("openssl not available")
+        key = self.tmp / "k.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True)
+        pub = self.tmp / "k.pub"
+        subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(pub)],
+                       check=True, capture_output=True)
+        pack = _cli_main.build_ch1_go_pack(self.tmp / "pack")
+        consent = Path(pack["consent_file"])
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                        "-in", str(consent), "-out", str(self.tmp / "S01_A.consent.sig")],
+                       check=True, capture_output=True)
+        doc = json.loads(consent.read_text())
+        doc["max_uploads"] = 99
+        (self.tmp / "S01_A.consent.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+        refusals = self._audit(consent_dir=self.tmp, owner_pubkey_path=pub)
+        self.assertIn("R-CONSENT", [r["rule"] for r in refusals])

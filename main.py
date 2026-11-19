@@ -1081,11 +1081,20 @@ def audit_daemon_run(
     slot_id: str,
     now: datetime | None = None,
     max_attempts: int = 1,
+    master: tuple[Path, Path] | None = None,
+    consent_dir: Path | None = None,
+    owner_pubkey_path: Path | None = None,
 ) -> list[dict[str, str]]:
     """Run every applicable strict rule for one slot. Returns refusals.
 
     An empty list means the slot passed every rule that can be judged offline.
     This never touches the network and never reads credential contents.
+
+    When ``master`` and ``consent_dir`` are supplied, the audit judges the real
+    files instead of only the labels: R-HASH compares the actual SHA-256 of the
+    video and thumbnail, and R-CONSENT verifies the Owner signature for this
+    exact slot. Supplying them changes nothing about authorization -- an audit
+    still never uploads and an unsigned slot is still refused.
     """
     refusals: list[dict[str, str]] = []
     current = now or datetime.now(timezone.utc)
@@ -1159,6 +1168,37 @@ def audit_daemon_run(
     elif current < moment:
         refusals.append(_daemon_rule_failure(
             "R-TIME", "slot_window_not_open:" + moment.strftime("%Y-%m-%dT%H:%M:%SZ")))
+
+    # R-HASH: when the real files are named, prove them. Without this an audit
+    # could report "clean" for a slot whose master is missing entirely, which is
+    # exactly the fake-green the rules forbid.
+    if master is not None:
+        video_path, thumb_path = master
+        refusals.extend(_audit_asset_hashes(root, slot_id, video_path, thumb_path))
+
+    # R-CONSENT: when the Owner's proof is named, verify it for this exact slot.
+    # An absent signature is reported as awaiting, never as authorized.
+    if consent_dir is not None:
+        consent_path = Path(consent_dir) / f"{slot_id}.consent.json"
+        signature_path = Path(consent_dir) / f"{slot_id}.consent.sig"
+        if not consent_path.is_file() or not signature_path.is_file():
+            refusals.append(_daemon_rule_failure(
+                "R-CONSENT", f"owner_consent_not_supplied:{slot_id}"))
+        else:
+            try:
+                verdict = verify_owner_consent_for_slot(
+                    root,
+                    slot_id=slot_id,
+                    consent_path=consent_path,
+                    owner_pubkey_path=Path(owner_pubkey_path or os.devnull),
+                    consent_signature_path=signature_path,
+                )
+            except (OSError, ValueError) as exc:
+                refusals.append(_daemon_rule_failure("R-CONSENT", f"consent_check_failed:{exc}"))
+            else:
+                if not verdict.get("authorized"):
+                    detail = ",".join(verdict.get("failures") or ["consent_not_authorized"])
+                    refusals.append(_daemon_rule_failure("R-CONSENT", detail))
 
     return refusals
 
@@ -1716,7 +1756,10 @@ def cli(argv: list[str] | None = None) -> int:
                                "refusals": audit_daemon_run(ROOT,
                                                             vault=Path(args.vault) if args.vault else None,
                                                             slot_id=slot,
-                                                            max_attempts=args.max_attempts)}
+                                                            max_attempts=args.max_attempts,
+                                                            master=masters.get(slot),
+                                                            consent_dir=Path(args.consent_dir) if args.consent_dir else None,
+                                                            owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None)}
                               for slot in wanted],
                     "upload_executed": False,
                 }

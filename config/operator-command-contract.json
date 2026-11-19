@@ -60,7 +60,7 @@
     "drive_verified_utc": "2026-11-19T11:30:22Z",
     "canonical_source_of_truth": {
       "owner_rules_document": {
-        "drive_file_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+        "drive_file_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
         "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
         "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
       },
@@ -69,7 +69,7 @@
       "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
     },
     "parity": {
-      "drive_file_04": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+      "drive_file_04": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
       "repo_config": "config/ecosystem-index.json",
       "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
       "precedence": "If this repo mirror ever disagrees with Drive FILE 04, FILE 04 wins and this mirror is corrected.",
@@ -234,12 +234,14 @@
       },
       {
         "row": "B2",
-        "drive_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+        "drive_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
         "resolves": true,
-        "observed": "text/plain, 17652 bytes before this index, modified 2026-11-19T10:45:23Z",
-        "observed_sha256_before_index": "874794ffe8df192dce3473bdac3bdc123e002caa0b46adfa8b15da501d89c1a0",
+        "observed": "text/plain, 33143 bytes, modified 2026-11-19T16:53:13Z",
+        "observed_sha256": "88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946",
         "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
-        "action": "A Drive search for 'FILE 04' returns exactly one file. This is it. Never create a second FILE 04."
+        "action": "A Drive search for 'FILE 04' returns exactly one file. This is it. Never create a second FILE 04.",
+        "superseded_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+        "supersession_note": "The previous FILE 04 id 1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn was trashed on 2026-11-19 by Owner instruction after a content-damaging write was caught by byte-for-byte verification. The intact content (original 414 lines preserved byte-for-byte + new Point 15 RULE 39/40) was re-uploaded as this id and verified by re-download (sha256 match). The new id is FINAL; the old id stays in Trash and must not be restored or reused."
       },
       {
         "row": "B3",

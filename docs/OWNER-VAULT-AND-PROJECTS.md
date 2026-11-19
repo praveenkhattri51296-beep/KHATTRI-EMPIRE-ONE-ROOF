@@ -179,7 +179,7 @@ Written 2026-11-19. Every `drive_id` below was resolved **live** through the Dri
 API that day; each row carries the name and timestamp actually returned. Rows that
 could not be verified say so instead of guessing. This block is a read-only map:
 **it flips no flag and grants no authority.** Drive FILE 04
-(`1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn`) is the canonical original; this page and
+(`1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`) is the canonical original; this page and
 `config/operator-command-contract.json` are the repo mirrors, and FILE 04 wins if
 they ever disagree. Old Dropbox copies are superseded and are never written to.
 
@@ -195,8 +195,14 @@ they ever disagree. Old Dropbox copies are superseded and are never written to.
 
 **Stale identifier (do not "fix" by creating a second file):** the ID
 `1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8` that appears in FILE 04's own header and in
-RULE 26 does **not** resolve (Drive API 404). The ID that actually holds the rules
-starts `1UHE3UtR` and is the only FILE 04 in existence.
+RULE 26 does **not** resolve (Drive API 404). Treat it as stale.
+
+**Current FILE 04 id (final, 2026-11-19):** `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`
+— 33,143 bytes, sha256 `88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946`,
+verified by re-download. It is the only FILE 04 in existence (a Drive search for
+`FILE 04` returns exactly one file). The previous id `1UHE3UtR…` now sits in Trash
+and is superseded; it must not be restored or reused, and no third copy may be
+created.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and

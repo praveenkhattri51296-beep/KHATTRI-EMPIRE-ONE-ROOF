@@ -226,11 +226,11 @@
         "resolves": false,
         "observed": "Drive API returns 404",
         "appears_in": [
-          "FILE 04 original header",
-          "RULE 26"
+          "FILE 04 historical text only (no longer the header or RULE 26)"
         ],
-        "status": "STALE_PENDING_OWNER_CONFIRMATION",
-        "action": "Treat as stale until the Owner confirms the canonical ID. Do not create a replacement file to 'fix' it."
+        "status": "RETIRED_SUPERSEDED_BY_CANONICAL_ID",
+        "canonical_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+        "action": "History only. The Owner replaced this ID in place with 1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ (header, B1/B2, RULE 26). Never restore it and never create a replacement file to 'fix' it."
       },
       {
         "row": "B2",

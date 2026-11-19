@@ -355,6 +355,7 @@ class CH1OwnerPublishConsentPhase1Tests(unittest.TestCase):
 # openssl binary; nothing here performs an upload, a deletion or a wipe.
 # ---------------------------------------------------------------------------
 import hashlib
+import os
 import shutil
 import subprocess
 import tempfile
@@ -598,6 +599,189 @@ class VaultPathTests(unittest.TestCase):
     def test_environment_override_cannot_point_into_the_repository(self) -> None:
         with self.assertRaises(ValueError):
             _cli_main.assert_vault_is_private(ROOT)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# CH1 upload engine — the only code that may reach the network.
+#
+# These tests never contact YouTube. They prove the process guards fail closed
+# (CI, non-TTY, missing owner acknowledgement), that the engine refuses public,
+# and that when the offline gate is closed the engine performs ZERO network
+# calls. The upload work itself is driven directly through run_ch1_upload so
+# the closed-gate behaviour is testable without a TTY.
+# ---------------------------------------------------------------------------
+class _NetworkTrap:
+    """Patch main.urlopen and record any attempt.
+
+    Any call is recorded before it is refused, so a zero count is real proof
+    that the engine never tried to reach the network.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[object] = []
+
+    def __enter__(self) -> "_NetworkTrap":
+        self._original = _cli_main.urlopen
+
+        def trap(*args, **kwargs):
+            self.calls.append(args[0] if args else None)
+            raise AssertionError("the engine attempted a network call")
+
+        _cli_main.urlopen = trap
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        _cli_main.urlopen = self._original
+
+
+class UploadEngineGuardTests(unittest.TestCase):
+    """Process guards: there is no override, by design."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.asset = self.tmp / "video.mp4"
+        self.asset.write_bytes(b"not the real master")
+        self.thumbnail = self.tmp / "thumb.png"
+        self.thumbnail.write_bytes(b"not the real thumbnail")
+        self.owner = _SignedOwner(self.tmp / "owner")
+        self.vault = self.tmp / "private-vault"
+        _write_session(self.vault)
+        self._saved = {k: os.environ.get(k) for k in ("GITHUB_ACTIONS", "KHATTRI_ENGINE_ALLOW")}
+
+    def tearDown(self) -> None:
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        self._tmp.cleanup()
+
+    def _guarded(self, **overrides):
+        arguments = dict(slot_id=UPLOAD_SLOT, asset_path=self.asset,
+                         thumbnail_path=self.thumbnail, vault=self.vault,
+                         consent_path=self.owner.consent,
+                         owner_pubkey_path=self.owner.public_key,
+                         consent_signature_path=self.owner.signature)
+        arguments.update(overrides)
+        return _cli_main.execute_ch1_upload(**arguments)
+
+    def test_engine_refuses_ci_runners(self) -> None:
+        os.environ["GITHUB_ACTIONS"] = "true"
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+        with self.assertRaises(_cli_main.UploadRefused) as caught:
+            self._guarded()
+        self.assertIn("engine_refuses_ci_runners", str(caught.exception))
+
+    def test_engine_requires_an_interactive_owner_terminal(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+        with self.assertRaises(_cli_main.UploadRefused) as caught:
+            self._guarded()
+        self.assertIn("engine_requires_an_interactive_owner_terminal", str(caught.exception))
+
+    def test_engine_requires_explicit_owner_acknowledgement(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+
+        # Pretend a real terminal so the check order reaches the ack stage.
+        class _Tty:
+            def isatty(self):
+                return True
+
+        original = _cli_main.sys.stdin
+        _cli_main.sys.stdin = _Tty()
+        try:
+            with self.assertRaises(_cli_main.UploadRefused) as caught:
+                self._guarded()
+        finally:
+            _cli_main.sys.stdin = original
+        self.assertIn("engine_requires_explicit_owner_confirmation_env", str(caught.exception))
+
+    def test_guard_is_reached_before_any_network_work(self) -> None:
+        os.environ["GITHUB_ACTIONS"] = "true"
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+        with _NetworkTrap() as trap:
+            with self.assertRaises(_cli_main.UploadRefused):
+                self._guarded()
+        self.assertEqual(trap.calls, [])
+
+
+class UploadEngineFailClosedTests(unittest.TestCase):
+    """The upload work itself: closed gate means zero network calls."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.asset = self.tmp / "video.mp4"
+        self.asset.write_bytes(b"not the real master")
+        self.thumbnail = self.tmp / "thumb.png"
+        self.thumbnail.write_bytes(b"not the real thumbnail")
+        self.owner = _SignedOwner(self.tmp / "owner")
+        self.vault = self.tmp / "private-vault"
+        _write_session(self.vault)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def _run(self, **overrides):
+        arguments = dict(slot_id=UPLOAD_SLOT, asset_path=self.asset,
+                         thumbnail_path=self.thumbnail, vault=self.vault,
+                         consent_path=self.owner.consent,
+                         owner_pubkey_path=self.owner.public_key,
+                         consent_signature_path=self.owner.signature)
+        arguments.update(overrides)
+        return _cli_main.run_ch1_upload(**arguments)
+
+    def test_engine_refuses_public_privacy(self) -> None:
+        with self.assertRaises(_cli_main.UploadRefused) as caught:
+            self._run(privacy="public")
+        self.assertIn("direct_public_publish_blocked", str(caught.exception))
+
+    def test_asset_hash_mismatch_makes_zero_network_calls(self) -> None:
+        with _NetworkTrap() as trap:
+            with self.assertRaises(_cli_main.UploadRefused) as caught:
+                self._run()
+        self.assertIn("offline_gate_closed", str(caught.exception))
+        self.assertEqual(trap.calls, [], "the engine reached for the network while blocked")
+
+    def test_forged_consent_makes_zero_network_calls(self) -> None:
+        attacker = _SignedOwner(self.tmp / "attacker", _consent_document())
+        with _NetworkTrap() as trap:
+            with self.assertRaises(_cli_main.UploadRefused):
+                self._run(consent_path=attacker.consent,
+                          consent_signature_path=attacker.signature)
+        self.assertEqual(trap.calls, [])
+
+    def test_missing_vault_session_makes_zero_network_calls(self) -> None:
+        empty = self.tmp / "empty-vault"
+        empty.mkdir()
+        with _NetworkTrap() as trap:
+            with self.assertRaises(_cli_main.UploadRefused) as caught:
+                self._run(vault=empty)
+        self.assertIn("offline_gate_closed", str(caught.exception))
+        self.assertEqual(trap.calls, [])
+
+    def test_expired_consent_makes_zero_network_calls(self) -> None:
+        past = _dt.now(_tz.utc) - _td(days=2)
+        self.owner.sign(_consent_document(
+            not_before_utc=past.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            expires_at_utc=(past + _td(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ))
+        with _NetworkTrap() as trap:
+            with self.assertRaises(_cli_main.UploadRefused):
+                self._run()
+        self.assertEqual(trap.calls, [])
+
+    def test_engine_has_no_delete_or_wipe_path(self) -> None:
+        source = Path(_cli_main.__file__).read_text(encoding="utf-8")
+        engine = source[source.index("CH1 UPLOAD ENGINE"):]
+        for forbidden in ("videos/delete", "unlink(", "shutil.rmtree", "os.remove", "os.rmdir"):
+            self.assertNotIn(forbidden, engine, f"engine must not contain {forbidden}")
 
 
 if __name__ == "__main__":

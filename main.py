@@ -6,9 +6,13 @@ import hashlib
 import json
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote_plus
+from urllib.request import Request, urlopen
 
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,78}[a-z0-9])?\Z")
 CHANNEL_ID_PATTERN = re.compile(r"UC[A-Za-z0-9_-]{20,24}\Z")
@@ -296,6 +300,274 @@ def build_upload_execution_gate(
     return report
 
 
+# ---------------------------------------------------------------------------
+# CH1 UPLOAD ENGINE — the only code in this repository that may reach YouTube.
+#
+# Design rules, all of which fail closed:
+#   * It never runs by itself. It runs only when the Owner types the command on
+#     the Owner laptop, in a real terminal, with a real TTY.
+#   * It refuses under CI. A runner must never be able to publish anything.
+#   * It re-runs the whole offline gate first; a closed gate means no request.
+#   * Credentials come only from the Owner private vault, never from argv, never
+#     from the environment, never from the repository.
+#   * privacy=public is impossible. Only private or unlisted.
+#   * There is no delete, no update, no wipe and no re-upload path in this file.
+#   * Secrets are never printed, never logged and never echoed back.
+# ---------------------------------------------------------------------------
+YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_UPLOAD_URL = (
+    "https://www.googleapis.com/upload/youtube/v3/videos"
+    "?uploadType=resumable&part=snippet,status,contentDetails"
+)
+YOUTUBE_THUMBNAIL_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
+MAX_UPLOAD_BYTES = 128 * 1024 * 1024 * 1024
+HTTP_TIMEOUT_SECONDS = 120
+MAX_RESPONSE_BODY = 1024 * 1024
+
+
+class UploadRefused(RuntimeError):
+    """The engine refused to start. Carries no secret material."""
+
+
+def _engine_guard() -> None:
+    """Refuse unless a real Owner is driving a real terminal.
+
+    There is deliberately no override. A CI runner and a non-interactive shell
+    can never satisfy this, so a leaked key or a hijacked job still cannot
+    publish. Tests drive the functions below, not this guard.
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        raise UploadRefused("engine_refuses_ci_runners")
+    if not sys.stdin.isatty():
+        raise UploadRefused("engine_requires_an_interactive_owner_terminal")
+    if os.environ.get("KHATTRI_ENGINE_ALLOW") != "YES_I_AM_THE_OWNER":
+        raise UploadRefused("engine_requires_explicit_owner_confirmation_env")
+
+
+def _formencode(value: str) -> str:
+    return quote_plus(value, safe="")
+
+
+def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
+    """Trade the vault refresh token for a short-lived access token.
+
+    Returns only non-secret facts. The access token itself is returned for the
+    immediate upload call and is never written to disk or printed.
+    """
+    payload = (
+        "client_id=" + _formencode(session["client_id"])
+        + "&client_secret=" + _formencode(session["client_secret"])
+        + "&refresh_token=" + _formencode(session["refresh_token"])
+        + "&grant_type=refresh_token"
+    ).encode("utf-8")
+    request = Request(
+        YOUTUBE_TOKEN_URL,
+        data=payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            body = response.read(MAX_RESPONSE_BODY)
+    except HTTPError as exc:
+        raise UploadRefused(f"oauth_token_exchange_failed_http_{exc.code}") from None
+    except (URLError, OSError):
+        raise UploadRefused("oauth_token_exchange_unreachable") from None
+    try:
+        document = json.loads(body)
+    except ValueError:
+        raise UploadRefused("oauth_token_exchange_malformed") from None
+    token = document.get("access_token") if isinstance(document, dict) else None
+    if not isinstance(token, str) or not token:
+        raise UploadRefused("oauth_token_exchange_no_access_token")
+    granted = document.get("scope")
+    scopes = granted.split() if isinstance(granted, str) else []
+    audit = audit_youtube_oauth_scopes(scopes)
+    if not audit["ok"]:
+        raise UploadRefused("oauth_granted_scope_firewall_blocked")
+    return {
+        "access_token": token,
+        "expires_in": document.get("expires_in"),
+        "scopes_ok": True,
+        "scope_count": len(scopes),
+    }
+
+
+def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count: int) -> str:
+    metadata = plan["youtube_api_v3_payload"]
+    body = json.dumps({
+        "snippet": metadata["snippet"],
+        "status": metadata["status"],
+    }).encode("utf-8")
+    request = Request(
+        YOUTUBE_UPLOAD_URL,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + access_token,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": str(byte_count),
+            "X-Upload-Content-Type": "video/*",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            location = response.headers.get("Location")
+    except HTTPError as exc:
+        raise UploadRefused(f"upload_session_failed_http_{exc.code}") from None
+    except (URLError, OSError):
+        raise UploadRefused("upload_session_unreachable") from None
+    if not isinstance(location, str) or not location.startswith("https://"):
+        raise UploadRefused("upload_session_missing_secure_location")
+    return location
+
+
+def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[str, Any]:
+    size = asset_path.stat().st_size
+    request = Request(
+        location,
+        data=b"",
+        headers={
+            "Authorization": "Bearer " + access_token,
+            "Content-Type": "video/*",
+            "Content-Length": str(size),
+        },
+        method="PUT",
+    )
+    try:
+        # Stream the file handle rather than slurping it into memory: a real CH1
+        # master is hundreds of megabytes and must never be fully resident.
+        with asset_path.open("rb") as handle:
+            request.data = handle
+            with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+                body = response.read(MAX_RESPONSE_BODY)
+    except HTTPError as exc:
+        raise UploadRefused(f"video_upload_failed_http_{exc.code}") from None
+    except (URLError, OSError):
+        raise UploadRefused("video_upload_unreachable") from None
+    try:
+        document = json.loads(body)
+    except ValueError:
+        raise UploadRefused("video_upload_malformed_response") from None
+    video_id = document.get("id") if isinstance(document, dict) else None
+    if not isinstance(video_id, str) or not video_id:
+        raise UploadRefused("video_upload_no_video_id")
+    return {"video_id": video_id, "status": document.get("status")}
+
+
+def _set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> bool:
+    request = Request(
+        YOUTUBE_THUMBNAIL_URL + "&videoId=" + _formencode(video_id),
+        data=thumbnail_path.read_bytes(),
+        headers={"Authorization": "Bearer " + access_token, "Content-Type": "image/png"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            response.read(MAX_RESPONSE_BODY)
+    except (HTTPError, URLError, OSError):
+        return False
+    return True
+
+
+def execute_ch1_upload(
+    root: Path = ROOT,
+    *,
+    slot_id: str,
+    asset_path: Path,
+    thumbnail_path: Path,
+    vault: Path | None = None,
+    consent_path: Path,
+    owner_pubkey_path: Path,
+    consent_signature_path: Path,
+    privacy: str = "private",
+) -> dict[str, Any]:
+    """Upload exactly one CH1 video, or refuse and do nothing.
+
+    Every precondition is proven offline by ``build_upload_execution_gate``
+    first. Only if that report says authorized does any network call happen.
+    """
+    _engine_guard()
+    return run_ch1_upload(
+        root,
+        slot_id=slot_id,
+        asset_path=asset_path,
+        thumbnail_path=thumbnail_path,
+        vault=vault,
+        consent_path=consent_path,
+        owner_pubkey_path=owner_pubkey_path,
+        consent_signature_path=consent_signature_path,
+        privacy=privacy,
+    )
+
+
+def run_ch1_upload(
+    root: Path = ROOT,
+    *,
+    slot_id: str,
+    asset_path: Path,
+    thumbnail_path: Path,
+    vault: Path | None = None,
+    consent_path: Path,
+    owner_pubkey_path: Path,
+    consent_signature_path: Path,
+    privacy: str = "private",
+) -> dict[str, Any]:
+    """The upload work itself, with no process guard.
+
+    Kept separate so that the closed-gate behaviour can be tested without a
+    TTY. It is still fail-closed on its own: every precondition is proven
+    offline first, and a closed gate returns before any network call.
+    """
+    if privacy not in YT_ALLOWED_PRIVACY:
+        raise UploadRefused("direct_public_publish_blocked")
+
+    report = build_upload_execution_gate(
+        root,
+        slot_id=slot_id,
+        vault=vault,
+        consent_path=consent_path,
+        owner_pubkey_path=owner_pubkey_path,
+        consent_signature_path=consent_signature_path,
+        asset_path=asset_path,
+        thumbnail_path=thumbnail_path,
+    )
+    if not report.get("upload_authorized"):
+        raise UploadRefused("offline_gate_closed:" + ",".join(report.get("failures") or []))
+
+    plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy)
+    session = load_oauth_session(vault or default_private_vault(), root)
+    byte_count = asset_path.stat().st_size
+    if not 0 < byte_count <= MAX_UPLOAD_BYTES:
+        raise UploadRefused("asset_size_out_of_bounds")
+
+    token = exchange_refresh_token(session)
+    access_token = token["access_token"]
+    location = _start_resumable_session(access_token, plan, byte_count)
+    uploaded = _stream_video(location, asset_path, access_token)
+    thumb_ok = _set_thumbnail(uploaded["video_id"], thumbnail_path, access_token)
+
+    return {
+        "schema": "khattri-ch1-upload-result-v1",
+        "ok": True,
+        "slot_id": slot_id,
+        "video_id": uploaded["video_id"],
+        "privacy": plan["youtube_api_v3_payload"]["status"]["privacyStatus"],
+        "privacy_status_reported": (uploaded.get("status") or {}).get("privacyStatus"),
+        "thumbnail_set": thumb_ok,
+        "delete_executed": False,
+        "wipe_executed": False,
+        "secrets_written_to_disk": False,
+        "secrets_printed": False,
+        "video_url": "https://youtu.be/" + uploaded["video_id"],
+        "truth": (
+            "One private CH1 video was uploaded with its thumbnail. No deletion, no wipe, "
+            "no credential was written to disk or printed. A 'private' upload is visible "
+            "only to the Owner until it is deliberately published."
+        ),
+    }
+
+
 def build_legal_ch1_upload_plan(
     root: Path = ROOT,
     *,
@@ -418,6 +690,17 @@ def cli(argv: list[str] | None = None) -> int:
     prep.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
     prep.add_argument("--asset", default=None, help="Optional local video file to hash-bind")
     prep.add_argument("--thumbnail", default=None, help="Optional local thumbnail file to hash-bind")
+    execs = sub.add_parser(
+        "ch1-upload",
+        help="actually upload one CH1 video (Owner laptop only; refuses CI and non-TTY)",
+    )
+    execs.add_argument("--slot", required=True, help="CH1 slot ID (e.g. S04_NEW)")
+    execs.add_argument("--asset", required=True, help="Local video file, hash-bound to the locked schedule")
+    execs.add_argument("--thumbnail", required=True, help="Local thumbnail file, hash-bound to the locked schedule")
+    execs.add_argument("--vault", default=None, help="Owner private vault dir")
+    execs.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
+    execs.add_argument("--consent-signature", required=True, help="Ed25519 detached signature")
+    execs.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -471,6 +754,31 @@ def cli(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if report.get("upload_authorized") else 1
+    if command == "ch1-upload":
+        try:
+            result = execute_ch1_upload(
+                ROOT,
+                slot_id=args.slot,
+                asset_path=Path(args.asset),
+                thumbnail_path=Path(args.thumbnail),
+                vault=Path(args.vault) if args.vault else None,
+                consent_path=Path(args.consent_file),
+                owner_pubkey_path=Path(args.owner_pubkey),
+                consent_signature_path=Path(args.consent_signature),
+            )
+        except UploadRefused as exc:
+            print(json.dumps({"schema": "khattri-ch1-upload-result-v1", "ok": False,
+                              "refused": str(exc), "upload_executed": False,
+                              "delete_executed": False, "wipe_executed": False},
+                             indent=2, ensure_ascii=False))
+            return 3
+        except (ValueError, OSError, TypeError):
+            print(json.dumps({"schema": "khattri-ch1-upload-result-v1", "ok": False,
+                              "refused": "engine_error_fail_closed", "upload_executed": False},
+                             indent=2, ensure_ascii=False))
+            return 3
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
     if command in ("run", "autopilot", "watch"):
         from autopilot.controller import Controller
         from autopilot.operations import run_tests

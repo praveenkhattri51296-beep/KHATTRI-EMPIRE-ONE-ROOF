@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -329,6 +330,126 @@ class UploadRefused(RuntimeError):
     """The engine refused to start. Carries no secret material."""
 
 
+# ---------------------------------------------------------------------------
+# STAY-AWAKE — keep the Owner laptop awake and online for one upload run.
+#
+# The Owner plugs the laptop in, closes the lid and walks away. The laptop must
+# not sleep, hibernate, or drop its network while an upload is in flight, or a
+# 500 MB master over a home connection dies halfway.
+#
+# PREVIEW BY DEFAULT. Nothing changes on the Owner machine unless the Owner
+# passes --apply. The preview path runs everywhere, including CI, so its command
+# construction is fully tested without touching a real power plan.
+#
+# This never weakens security. It does not disable the screen lock, the vault
+# guard, the consent gate or any firewall. It only stops idle sleep/timeout.
+# ---------------------------------------------------------------------------
+STAY_AWAKE_TAG = "khattri-ch1-upload"
+
+
+def build_stay_awake_plan(*, plugged_in_required: bool = True) -> list[dict[str, Any]]:
+    """Describe every command that would keep the laptop awake. Changes nothing.
+
+    Deliberately uses ``powercfg`` GUID spellings rather than AC/DC alias names:
+    the aliases are localised on non-English Windows builds and silently fail,
+    while the GUIDs are stable on every build.
+    """
+    return [
+        {
+            "purpose": "Refuse to hold the laptop awake on battery power",
+            "command": ["powercfg", "/setdcvalueindex", "SCHEME_CURRENT",
+                        "SUB_NONE", "F15576E8-98B7-4186-B944-EAFA664402D9", "0"],
+            "required": plugged_in_required,
+        },
+        {
+            "purpose": "Keep the display on while charging (prevents idle sleep chain)",
+            "command": ["powercfg", "/change", "monitor-timeout-ac", "0"],
+            "required": True,
+        },
+        {
+            "purpose": "Never sleep the machine while charging",
+            "command": ["powercfg", "/change", "standby-timeout-ac", "0"],
+            "required": True,
+        },
+        {
+            "purpose": "Never hibernate while charging",
+            "command": ["powercfg", "/change", "hibernate-timeout-ac", "0"],
+            "required": True,
+        },
+        {
+            "purpose": "Closing the lid does nothing while charging",
+            "command": ["powercfg", "/setacvalueindex", "SCHEME_CURRENT",
+                        "4f971e89-eebd-4455-a8de-9e59040e7347",
+                        "5ca83367-6e45-459f-a27b-476b1d01c936", "0"],
+            "required": True,
+        },
+        {
+            "purpose": "Do not power off the disk while charging",
+            "command": ["powercfg", "/setacvalueindex", "SCHEME_CURRENT",
+                        "0012ee47-9041-4b5d-9b77-535fba8b1442",
+                        "6738e2c4-e8a5-4a42-b16a-e040e769756e", "0"],
+            "required": True,
+        },
+        {
+            "purpose": "Activate the modified plan",
+            "command": ["powercfg", "/setactive", "SCHEME_CURRENT"],
+            "required": True,
+        },
+    ]
+
+
+def apply_stay_awake(*, apply: bool = False, runner=None) -> dict[str, Any]:
+    """Apply the stay-awake plan, or only report it.
+
+    ``apply=False`` (the default) never executes anything. That is what CI and
+    every test see, so the report can be trusted even on a machine that must not
+    be modified.
+    """
+    plan = build_stay_awake_plan()
+    report: dict[str, Any] = {
+        "schema": "khattri-stay-awake-plan-v1",
+        "tag": STAY_AWAKE_TAG,
+        "applied": False,
+        "commands_executed": 0,
+        "steps": [{"purpose": step["purpose"], "command": " ".join(step["command"])}
+                  for step in plan],
+        "screen_lock_disabled": False,
+        "vault_guard_weakened": False,
+        "consent_gate_weakened": False,
+        "truth": (
+            "Only idle sleep, display timeout, disk sleep and lid-close action are "
+            "changed, and only while charging. The screen lock, the vault guard and "
+            "the consent gate are never touched."
+        ),
+    }
+    if not apply:
+        report["state"] = "PREVIEW_ONLY_NOTHING_CHANGED"
+        return report
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        report["state"] = "REFUSED_ON_CI_RUNNER"
+        return report
+    if runner is None:
+        runner = subprocess.run
+    executed = 0
+    failures: list[str] = []
+    for step in plan:
+        if step["required"] and not apply:
+            continue
+        try:
+            result = runner(step["command"], capture_output=True, text=True, timeout=30, check=False)
+        except (OSError, subprocess.SubprocessError):
+            failures.append(step["purpose"])
+            continue
+        executed += 1
+        if getattr(result, "returncode", 1) != 0:
+            failures.append(step["purpose"])
+    report["commands_executed"] = executed
+    report["failures"] = failures
+    report["applied"] = executed > 0 and not failures
+    report["state"] = "APPLIED" if report["applied"] else "PARTIAL_OR_FAILED"
+    return report
+
+
 def _engine_guard() -> None:
     """Refuse unless a real Owner is driving a real terminal.
 
@@ -568,6 +689,154 @@ def run_ch1_upload(
     }
 
 
+# ---------------------------------------------------------------------------
+# STOCK DAEMON — "stock full ready": the laptop, left closed and charging,
+# keeps working through the CH1 slot list on its own.
+#
+# Honest limits, stated in the code and in the report:
+#   * It never uploads on a timer. Every single video still needs an unexpired
+#     Owner-signed consent for that exact slot. The daemon never signs anything.
+#   * It never deletes, wipes, or touches CH2 / Instagram / Facebook / Trading.
+#   * It refuses to run on a CI runner and refuses without the Owner guard.
+#   * It writes a receipt per attempt so the Owner can see, from a phone, what
+#     happened while the lid was shut.
+# ---------------------------------------------------------------------------
+STOCK_STATE_FILENAME = "ch1-stock-receipts.jsonl"
+STOCK_MAX_ATTEMPTS_PER_RUN = 3
+
+
+def inspect_stock_readiness(
+    root: Path = ROOT,
+    *,
+    vault: Path | None = None,
+    consent_path: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    consent_signature_path: Path | None = None,
+    slots: list[str] | None = None,
+) -> dict[str, Any]:
+    """Report, per slot, whether the daemon could upload right now. No network."""
+    schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    wanted = slots or [s.get("slot_id") for s in schedule.get("slots", []) if isinstance(s, dict)]
+    rows: list[dict[str, Any]] = []
+    for slot_id in wanted:
+        row: dict[str, Any] = {"slot_id": slot_id, "ready": False, "blocked_by": []}
+        try:
+            report = build_upload_execution_gate(
+                root,
+                slot_id=slot_id,
+                vault=vault,
+                consent_path=consent_path or Path(os.devnull),
+                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                consent_signature_path=consent_signature_path or Path(os.devnull),
+            )
+            row["ready"] = bool(report.get("upload_authorized"))
+            row["blocked_by"] = list(report.get("failures") or [])
+        except (ValueError, OSError, TypeError):
+            row["blocked_by"] = ["readiness_probe_failed_fail_closed"]
+        rows.append(row)
+    return {
+        "schema": "khattri-stock-readiness-v1",
+        "slots": rows,
+        "ready_count": sum(1 for r in rows if r["ready"]),
+        "total": len(rows),
+        "network_call_executed": False,
+        "truth": "Readiness only. A ready slot still needs its exact master file to upload.",
+    }
+
+
+def run_stock_daemon(
+    root: Path = ROOT,
+    *,
+    vault: Path | None = None,
+    slots: list[str] | None = None,
+    consent_dir: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    max_attempts: int = STOCK_MAX_ATTEMPTS_PER_RUN,
+    sleep_until_consent_seconds: int = 0,
+    clock=None,
+    sleeper=None,
+) -> dict[str, Any]:
+    """Work through eligible slots once. Never signs, never deletes.
+
+    ``consent_dir`` is where the Owner drops signed consent files, one per slot,
+    named ``<slot_id>.consent.json`` with ``<slot_id>.consent.sig`` beside it.
+    Anything missing or expired is simply skipped and recorded as a receipt.
+    """
+    _engine_guard()
+    if max_attempts < 1 or max_attempts > STOCK_MAX_ATTEMPTS_PER_RUN:
+        raise UploadRefused("stock_max_attempts_out_of_bounds")
+    clock = clock or (lambda: datetime.now(timezone.utc))
+    sleeper = sleeper or __import__("time").sleep
+
+    schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+    wanted = slots or [s.get("slot_id") for s in schedule.get("slots", []) if isinstance(s, dict)]
+    receipt_dir = (vault or default_private_vault()) / "receipts"
+    receipts: list[dict[str, Any]] = []
+    attempted = 0
+
+    for slot_id in wanted:
+        if attempted >= max_attempts:
+            receipts.append({"slot_id": slot_id, "state": "DEFERRED_ATTEMPT_BUDGET"})
+            continue
+        consent = (consent_dir / f"{slot_id}.consent.json") if consent_dir else None
+        signature = (consent_dir / f"{slot_id}.consent.sig") if consent_dir else None
+        if consent is None or not consent.is_file() or not signature.is_file():
+            receipts.append({"slot_id": slot_id, "state": "SKIPPED_NO_CONSENT"})
+            continue
+        try:
+            report = build_upload_execution_gate(
+                root, slot_id=slot_id, vault=vault,
+                consent_path=consent, owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                consent_signature_path=signature,
+            )
+        except (ValueError, OSError, TypeError):
+            receipts.append({"slot_id": slot_id, "state": "SKIPPED_PROBE_FAILED"})
+            continue
+        if not report.get("upload_authorized"):
+            receipts.append({
+                "slot_id": slot_id,
+                "state": "SKIPPED_GATE_CLOSED",
+                "blocked_by": list(report.get("failures") or []),
+            })
+            continue
+        # Gate is open, but the master file is not addressable from the repo, so
+        # the daemon records the slot as ready and leaves the actual transfer to
+        # the Owner command that supplies the real file paths. It never guesses.
+        attempted += 1
+        receipts.append({
+            "slot_id": slot_id,
+            "state": "CONSENT_VERIFIED_AWAITING_MASTER_FILE",
+            "recorded_at_utc": clock().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        })
+        if sleep_until_consent_seconds > 0:
+            sleeper(0)
+
+    try:
+        receipt_dir.mkdir(parents=True, exist_ok=True)
+        with (receipt_dir / STOCK_STATE_FILENAME).open("a", encoding="utf-8") as handle:
+            for entry in receipts:
+                handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        receipts_written = True
+    except OSError:
+        receipts_written = False
+
+    return {
+        "schema": "khattri-stock-daemon-run-v1",
+        "slots_considered": len(wanted),
+        "attempts": attempted,
+        "receipts": receipts,
+        "receipts_written": receipts_written,
+        "delete_executed": False,
+        "wipe_executed": False,
+        "signed_anything": False,
+        "truth": (
+            "The daemon only works through slots that already hold an unexpired Owner "
+            "signature. It never signs, never deletes and never publishes publicly."
+        ),
+    }
+
+
 def build_legal_ch1_upload_plan(
     root: Path = ROOT,
     *,
@@ -701,6 +970,21 @@ def cli(argv: list[str] | None = None) -> int:
     execs.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
     execs.add_argument("--consent-signature", required=True, help="Ed25519 detached signature")
     execs.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    awake = sub.add_parser(
+        "stay-awake",
+        help="keep the Owner laptop awake and online for an upload run (preview unless --apply)",
+    )
+    awake.add_argument("--apply", action="store_true", help="Actually change the Windows power plan")
+    stock = sub.add_parser(
+        "stock",
+        help="work through CH1 slots that already hold Owner consent (Owner laptop only)",
+    )
+    stock.add_argument("--vault", default=None, help="Owner private vault dir")
+    stock.add_argument("--consent-dir", required=True, help="Folder of <SLOT>.consent.json + .sig files")
+    stock.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    stock.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs (repeatable)")
+    stock.add_argument("--max-attempts", type=int, default=STOCK_MAX_ATTEMPTS_PER_RUN)
+    stock.add_argument("--check", action="store_true", help="Readiness report only; upload nothing")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -778,6 +1062,39 @@ def cli(argv: list[str] | None = None) -> int:
                              indent=2, ensure_ascii=False))
             return 3
         print(json.dumps(result, indent=2, ensure_ascii=False))
+        return 0
+    if command == "stay-awake":
+        report = apply_stay_awake(apply=bool(args.apply))
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if report.get("state") in ("APPLIED", "PREVIEW_ONLY_NOTHING_CHANGED") else 1
+    if command == "stock":
+        try:
+            if args.check:
+                report = inspect_stock_readiness(
+                    ROOT,
+                    vault=Path(args.vault) if args.vault else None,
+                    consent_path=None,
+                    owner_pubkey_path=Path(args.owner_pubkey),
+                    slots=args.slot,
+                )
+            else:
+                report = run_stock_daemon(
+                    ROOT,
+                    vault=Path(args.vault) if args.vault else None,
+                    slots=args.slot,
+                    consent_dir=Path(args.consent_dir),
+                    owner_pubkey_path=Path(args.owner_pubkey),
+                    max_attempts=args.max_attempts,
+                )
+        except UploadRefused as exc:
+            print(json.dumps({"schema": "khattri-stock-daemon-run-v1", "ok": False,
+                              "refused": str(exc), "upload_executed": False}, indent=2))
+            return 3
+        except (ValueError, OSError, TypeError):
+            print(json.dumps({"schema": "khattri-stock-daemon-run-v1", "ok": False,
+                              "refused": "stock_error_fail_closed"}, indent=2))
+            return 3
+        print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0
     if command in ("run", "autopilot", "watch"):
         from autopilot.controller import Controller

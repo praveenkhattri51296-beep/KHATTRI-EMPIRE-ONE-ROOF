@@ -1430,6 +1430,36 @@ class AllPillarStrictRulesTests(unittest.TestCase):
         self.assertIn("no_locked_asset_hash",
                       " ".join(r["detail"] for r in refusals))
 
+    def test_r_hash_never_borrows_another_pillars_evidence(self) -> None:
+        """The bug this closes: R-HASH only ever looked at CH1's own slot hashes.
+
+        CH1's six slot hashes are real, so a version of this test that reads
+        them for CH2 would silently mark CH2 proven. Each pillar must be judged
+        on its own declaration only.
+        """
+        schedule = json.loads(
+            (_cli_main.ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+        self.assertTrue(_cli_main._pillar_declares_locked_hash("CH1", schedule),
+                        "CH1 must be proven by its own slot hashes")
+        for pillar in ("CH2", "INSTAGRAM", "FACEBOOK"):
+            self.assertFalse(_cli_main._pillar_declares_locked_hash(pillar, schedule),
+                             f"{pillar} must not inherit CH1 evidence")
+
+    def test_a_pillar_without_asset_roots_is_never_asked_for_a_hash(self) -> None:
+        """TRADING is sealed and owns no asset roots, so R-HASH must stay silent."""
+        self.assertEqual(_cli_main.PILLAR_ISOLATION["TRADING"]["asset_roots"], ())
+        rules = [r["rule"] for r in _cli_main.apply_strict_rules_to_pillar("TRADING")]
+        self.assertNotIn("R-HASH", rules)
+
+    def test_a_fake_or_truncated_hash_is_not_proof(self) -> None:
+        for bad in (None, "", "f" * 63, "F" * 64, "z" * 64, "f" * 65,
+                    "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f064",
+                    0, 12345, ["f" * 64], {"sha256": "f" * 64}):
+            self.assertFalse(_cli_main._is_sha256(bad), repr(bad))
+        self.assertTrue(_cli_main._is_sha256("f" * 64))
+        self.assertTrue(_cli_main._is_sha256(
+            "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641"))
+
     def test_an_unknown_pillar_is_refused_not_guessed(self) -> None:
         refusals = _cli_main.apply_strict_rules_to_pillar("CH9")
         self.assertEqual(len(refusals), 1)

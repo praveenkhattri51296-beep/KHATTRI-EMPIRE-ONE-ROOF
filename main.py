@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,78}[a-z0-9])?\Z")
 CHANNEL_ID_PATTERN = re.compile(r"UC[A-Za-z0-9_-]{20,24}\Z")
+# R-HASH evidence shape: a real lowercase sha256 digest, nothing shorter.
+_SHA256_RE = re.compile(r"[0-9a-f]{64}\Z")
 ROOT = Path(__file__).resolve().parent
 CH1_LAUNCH_SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
 YT_ALLOWED_SCOPES = frozenset({
@@ -1094,6 +1096,35 @@ def _pillar_staging_doc(pillar: str) -> dict[str, Any] | None:
         ((schedule.get(source["slots_key"]) or {}).get("platforms") or {}).get(pillar)
 
 
+def _pillar_declares_locked_hash(pillar: str, schedule: dict[str, Any]) -> bool:
+    """True only when `pillar` itself declares a real sha256 asset hash.
+
+    This is the R-HASH evidence test. It never falls back to another pillar's
+    hashes: CH1 is proven by its own slot hashes, every other pillar only by a
+    `sha256`/`locked_sha256` field inside its own staging declaration. Anything
+    missing, non-ASCII-hex or wrong-length is not proof, so the caller reports a
+    refusal instead of assuming a pass.
+    """
+    if not isinstance(schedule, dict):
+        return False
+    if pillar == "CH1":
+        slots = schedule.get("slots")
+        if not isinstance(slots, list):
+            return False
+        return any(_is_sha256(slot.get("sha256"))
+                   for slot in slots if isinstance(slot, dict))
+    staging = _pillar_staging_doc(pillar)
+    if not isinstance(staging, dict):
+        return False
+    return any(_is_sha256(staging.get(field))
+               for field in ("sha256", "locked_sha256"))
+
+
+def _is_sha256(value: Any) -> bool:
+    """True only for a 64-character lowercase hexadecimal digest."""
+    return isinstance(value, str) and _SHA256_RE.fullmatch(value) is not None
+
+
 def apply_strict_rules_to_pillar(pillar: str) -> list[dict[str, str]]:
     """Run all 12 strict rules against one pillar. Returns refusals.
 
@@ -1148,14 +1179,18 @@ def apply_strict_rules_to_pillar(pillar: str) -> list[dict[str, str]]:
     except OSError:
         pass
 
-    # R-HASH: a pillar with no locked asset hash cannot be proven.
+    # R-HASH: a pillar with no locked asset hash cannot be proven. The test is
+    # the same evidence test for every pillar that owns asset roots: a declared
+    # hash that is a real lowercase sha256. Reading CH1's slot hashes for CH2,
+    # Instagram or Facebook would have marked them proven on another channel's
+    # evidence, so each pillar is judged on its own declared hash only. A pillar
+    # with no asset roots (a sealed one) is never asked, so it yields no false
+    # finding.
     if declared["asset_roots"]:
         has_locked = False
         try:
             schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
-            if key == "CH1":
-                has_locked = any(isinstance(s, dict) and s.get("sha256")
-                                 for s in schedule.get("slots", []))
+            has_locked = _pillar_declares_locked_hash(key, schedule)
         except (OSError, ValueError):
             has_locked = False
         if not has_locked:

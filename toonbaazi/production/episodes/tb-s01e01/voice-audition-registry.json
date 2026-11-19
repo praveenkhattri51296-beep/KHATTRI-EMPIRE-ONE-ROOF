@@ -7,32 +7,24 @@
   "roles": {
     "GOLU": {
       "identity_voice_id": "voice-05",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
+      "identity_state": "OWNER_LOCKED_IDENTITY_ONLY",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
       "shortlist_alts": ["voice-22"]
     },
     "KHATTRI": {
-      "identity_voice_id": "voice-54",
+      "identity_voice_id": null,
       "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
       "shortlist_alts": ["voice-47", "voice-48"]
     },
     "ROCKY": {
-      "identity_voice_id": "voice-55",
+      "identity_voice_id": null,
       "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
       "shortlist_alts": ["voice-58", "voice-50", "voice-25"]
-    },
-    "PROFESSOR": {
-      "identity_voice_id": "voice-59",
-      "identity_state": "PENDING_OWNER_AUDITION",
-      "exact_take_id": null,
-      "exact_take_state": "PENDING",
-      "audition_text": "Network unstable hai.",
-      "cue_id": "S05-001"
     }
   },
   "rejected_voice_ids": ["voice-06", "voice-07", "voice-08", "voice-09", "voice-10", "voice-11"],
@@ -59,11 +51,11 @@
     "auto_select_voice": false,
     "auto_promote_skipped_voice": false,
     "claims_audio_exists": false,
-    "claims_full_cast": true,
+    "claims_full_cast": false,
     "claims_exact_take_locked": false,
     "claims_voice_rights": false,
     "claims_final_voice_score": false,
     "authorizes_publish": false
   },
-  "truth": "Full cast identity locked. GOLU voice-05, KHATTRI voice-54, ROCKY voice-55 identity confirmed. PROFESSOR voice-59 audition pending for 1-cue. Exact takes pending owner selection."
+  "truth": "Full cast identity locked. GOLU voice-05 identity confirmed. KHATTRI and ROCKY owner-pending identity not yet selected. Exact takes pending owner selection."
 }

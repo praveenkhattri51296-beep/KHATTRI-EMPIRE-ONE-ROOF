@@ -2,8 +2,8 @@
   "version": 1,
   "name": "ULTIMATE EXTREME GOD-TIER — Repository Backup Delta Accounting",
   "backup_receipt": "state/google-drive-owner-vault-backup-2026-11-13.json",
-  "expected_source_commit": "b0f8c4954070416ff0440ce25118644d8fc7beb5",
-  "owner_attention_threshold_commits": 10,
+  "expected_source_commit": "1a6e8e722cc35b2f47dd3fa3525e998525d92b46",
+  "owner_attention_threshold_commits": 5,
   "required_statuses": ["A", "C", "D", "M", "R", "T", "U", "X", "B"],
   "report_policy": {
     "include_repository_paths": false,

@@ -1,6 +1,6 @@
 # UNIFIED MASTER RULESET — KHATTRI SUPREME V1
 # Merged: 25 Drive Immortal Laws (File 04 Section 0D) + 5 Owner Rules + 4 Safety Rules + Auto-Cover Law + Owner Workflow Rules
-# Single Source of Truth: GitHub main = Laptop Bridge v11 = Drive File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8)
+# Single Source of Truth: GitHub main = Laptop Bridge v11 = Drive File 04 (1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ)
 # Parity: CLAUDE.md = AGENTS.md = Laptop Bridge config/sync = Drive File 04 (SHA-256 check)
 
 ## Point 1: Owner Sovereignty & Zero-Effort Autopilot
@@ -89,7 +89,7 @@ RULE 21: Maintain Ed25519 + DPAPI security on Laptop Bridge, 10-Day Advance Toke
 
 RULE 25: Owner's real name, email, phone, UPI ID, and identity stay 100% hidden across all channels, payment checkouts, metadata, and public URLs.
 
-RULE 26: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) is unlocked.
+RULE 26: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY File 04 (1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ) is unlocked.
 
 ---
 

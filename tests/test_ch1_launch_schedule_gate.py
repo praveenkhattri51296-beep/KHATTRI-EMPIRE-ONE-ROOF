@@ -1212,3 +1212,100 @@ class PillarIsolationLockTests(unittest.TestCase):
 
     def test_cli_lock_exits_zero_and_touches_nothing(self) -> None:
         self.assertEqual(_cli_main.run_pillar_isolation_lock(), 0)
+
+
+class Ch1GoPackTests(unittest.TestCase):
+    """FILE 04 Section E4: the pack is prepared, the Owner signs, nothing else moves."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_pack_builds_an_unsigned_consent_document(self) -> None:
+        report = _cli_main.build_ch1_go_pack(self.tmp)
+        self.assertTrue(report["ok"], report.get("reason"))
+        self.assertIs(report["signed_here"], False)
+        self.assertIs(report["private_key_read"], False)
+        self.assertIs(report["upload_executed"], False)
+        self.assertIs(report["network_call_executed"], False)
+        doc = json.loads(Path(report["consent_file"]).read_text())
+        self.assertEqual(tuple(sorted(doc)), tuple(sorted(_cli_main.GO_PACK_CONSENT_KEYS)))
+
+    def test_pack_never_grants_trading_delete_wipe_or_mix(self) -> None:
+        report = _cli_main.build_ch1_go_pack(self.tmp)
+        doc = report["consent"]
+        for key in ("trading_finance_access", "delete_authorized",
+                    "wipe_authorized", "cross_pillar_assets"):
+            self.assertIs(doc[key], False, key)
+
+    def test_pack_binds_the_locked_schedule_hashes(self) -> None:
+        report = _cli_main.build_ch1_go_pack(self.tmp, slots=["S01_A", "S04_NEW"])
+        self.assertTrue(report["ok"], report.get("reason"))
+        self.assertEqual(set(report["consent"]["slot_ids"]), {"S01_A", "S04_NEW"})
+        for item in report["slots"]:
+            self.assertRegex(item["sha256"], r"^[0-9a-f]{64}$")
+            self.assertRegex(item["thumbnail_sha256"], r"^[0-9a-f]{64}$")
+
+    def test_pack_refuses_to_write_inside_the_repository(self) -> None:
+        report = _cli_main.build_ch1_go_pack(_cli_main.ROOT / "tmp-go-pack")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["reason"], "out_dir_inside_repository_forbidden")
+
+    def test_pack_refuses_an_unknown_slot(self) -> None:
+        report = _cli_main.build_ch1_go_pack(self.tmp, slots=["S99_NOPE"])
+        self.assertFalse(report["ok"])
+        self.assertIn("unknown_slot", report["reason"])
+
+    def test_pack_document_passes_the_real_consent_verifier(self) -> None:
+        """End-to-end: build, sign with a throwaway key, verify through the gate."""
+        if not shutil.which("openssl"):
+            self.skipTest("openssl not available")
+        key = self.tmp / "k.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True)
+        pub = self.tmp / "k.pub"
+        subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(pub)],
+                       check=True, capture_output=True)
+        report = _cli_main.build_ch1_go_pack(self.tmp)
+        consent = Path(report["consent_file"])
+        sig = Path(str(consent) + ".sig")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                        "-in", str(consent), "-out", str(sig)], check=True, capture_output=True)
+        verdict = _cli_main.verify_owner_consent_for_slot(
+            _cli_main.ROOT,
+            consent_path=consent,
+            owner_pubkey_path=pub,
+            consent_signature_path=sig,
+            slot_id="S01_A",
+        )
+        self.assertTrue(verdict["authorized"], verdict.get("failures"))
+        self.assertTrue(verdict["owner_verified"])
+        self.assertIs(verdict["upload_executed"], False)
+
+    def test_a_tampered_pack_fails_verification(self) -> None:
+        if not shutil.which("openssl"):
+            self.skipTest("openssl not available")
+        key = self.tmp / "k.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True)
+        pub = self.tmp / "k.pub"
+        subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(pub)],
+                       check=True, capture_output=True)
+        report = _cli_main.build_ch1_go_pack(self.tmp)
+        consent = Path(report["consent_file"])
+        sig = Path(str(consent) + ".sig")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                        "-in", str(consent), "-out", str(sig)], check=True, capture_output=True)
+        doc = json.loads(consent.read_text())
+        doc["max_uploads"] = 99
+        consent.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+        verdict = _cli_main.verify_owner_consent_for_slot(
+            _cli_main.ROOT,
+            consent_path=consent,
+            owner_pubkey_path=pub,
+            consent_signature_path=sig,
+            slot_id="S01_A",
+        )
+        self.assertFalse(verdict["authorized"])

@@ -1423,6 +1423,144 @@ def build_legal_ch1_upload_plan(
     }
 
 
+# ---------------------------------------------------------------------------
+# CH1 GO PACK — everything the Owner must sign, prepared but never signed here.
+# ---------------------------------------------------------------------------
+# FILE 04 Section E4 is explicit: a real CH1 GO needs the flag flip, the gate
+# rewrite, matching worker/test expectations, and real OAuth. This builder does
+# NONE of those. It only assembles the one document the Owner signs, plus the
+# exact commands to sign and verify it. Building a pack performs no upload, no
+# network call, and writes nothing into the Git tree.
+
+GO_PACK_CONSENT_KEYS = (
+    "authorization_id", "owner_id", "channel_id", "slot_ids",
+    "not_before_utc", "expires_at_utc", "max_uploads",
+    "per_slot_sha256", "per_slot_thumbnail_sha256",
+    "trading_finance_access", "delete_authorized", "wipe_authorized",
+    "cross_pillar_assets",
+)
+
+
+def build_ch1_go_pack(
+    out_dir: Path,
+    *,
+    slots: list[str] | None = None,
+    owner_id: str = "KHATTRI",
+    channel_id: str = "UCuy4vdFV3fHUmbhXCKmSHtg",
+    max_uploads: int = 1,
+    validity_hours: int = 72,
+    created_at: datetime | None = None,
+) -> dict[str, Any]:
+    """Assemble the unsigned CH1 consent document plus the Owner sign/verify steps.
+
+    Nothing is signed here. Signing needs the Owner's private key, which by
+    RULE 10 stays on the Owner's laptop and never enters this process. The output
+    directory must be OUTSIDE the repository so consent material can never be
+    committed.
+    """
+    try:
+        schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "reason": f"schedule_unreadable:{exc}"}
+
+    slot_docs = {s.get("slot_id"): s for s in schedule.get("slots", []) if isinstance(s, dict)}
+    wanted = slots or ["S01_A"]
+    unknown = [s for s in wanted if s not in slot_docs]
+    if unknown:
+        return {"ok": False, "reason": f"unknown_slot:{','.join(unknown)}"}
+
+    target = Path(out_dir).expanduser().resolve()
+    try:
+        target.relative_to(ROOT)
+        return {"ok": False, "reason": "out_dir_inside_repository_forbidden"}
+    except ValueError:
+        pass
+
+    now = (created_at or datetime.now(timezone.utc)).replace(microsecond=0)
+    expires = now + timedelta(hours=max(1, min(int(validity_hours), 24 * 30)))
+
+    per_slot: dict[str, str] = {}
+    per_thumb: dict[str, str] = {}
+    preview: list[dict[str, Any]] = []
+    for slot_id in wanted:
+        doc = slot_docs[slot_id]
+        thumb = doc.get("v3_thumbnail") or {}
+        per_slot[slot_id] = doc.get("sha256")
+        per_thumb[slot_id] = thumb.get("sha256")
+        preview.append({
+            "slot_id": slot_id,
+            "filename": doc.get("filename"),
+            "sha256": doc.get("sha256"),
+            "thumbnail_filename": thumb.get("filename"),
+            "thumbnail_sha256": thumb.get("sha256"),
+            "publish_time_utc": doc.get("publish_time_utc"),
+            "primary_title": doc.get("primary_title"),
+            "asset_status": doc.get("asset_status"),
+        })
+
+    consent = {
+        "authorization_id": f"CH1-GO-{now.strftime('%Y%m%dT%H%M%SZ')}",
+        "owner_id": owner_id,
+        "channel_id": channel_id,
+        "slot_ids": wanted,
+        "not_before_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at_utc": expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "max_uploads": max(1, min(int(max_uploads), 100)),
+        "per_slot_sha256": per_slot,
+        "per_slot_thumbnail_sha256": per_thumb,
+        "trading_finance_access": False,
+        "delete_authorized": False,
+        "wipe_authorized": False,
+        "cross_pillar_assets": False,
+    }
+    assert tuple(sorted(consent)) == tuple(sorted(GO_PACK_CONSENT_KEYS))
+
+    target.mkdir(parents=True, exist_ok=True)
+    consent_file = target / "ch1-go-consent.json"
+    consent_file.write_text(json.dumps(consent, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    return {
+        "version": 1,
+        "ok": True,
+        "rule_text": "FILE 04 Section E4 + RULE 33: the Owner signs; the daemon never signs",
+        "consent_file": str(consent_file),
+        "consent": consent,
+        "slots": preview,
+        "owner_steps": [
+            "1. Private key laptop pe ho — Drive/Dropbox pe NEVER (RULE 10)",
+            "2. Public key alag file me: OWNER-PUBLIC-KEY.pem",
+            f"3. Sign: openssl pkeyutl -sign -inkey OWNER-PRIVATE-KEY.pem -rawin -in {consent_file} -out {consent_file}.sig",
+            f"4. Verify: openssl pkeyutl -verify -pubin -inkey OWNER-PUBLIC-KEY.pem -rawin -in {consent_file} -sigfile {consent_file}.sig",
+            f"5. Audit first: python main.py ch1-daemon --vault VAULT --consent-dir {target} --owner-pubkey OWNER-PUBLIC-KEY.pem --slot {wanted[0]} --master {wanted[0]}=VIDEO.mp4=THUMB.png --max-attempts 1 --audit-only",
+        ],
+        "upload_executed": False,
+        "network_call_executed": False,
+        "signed_here": False,
+        "private_key_read": False,
+    }
+
+
+def run_ch1_go_pack(out_dir: str, as_json: bool = False, slots: list[str] | None = None) -> int:
+    """CLI entry for the GO pack builder. Exit 1 if the pack could not be built."""
+    report = build_ch1_go_pack(Path(out_dir), slots=slots)
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    elif report["ok"]:
+        print("CH1 GO PACK — ready for OWNER SIGNATURE (nothing signed here)")
+        for item in report["slots"]:
+            print(f"  {item['slot_id']:8} {item['publish_time_utc']} UTC  {item['filename']}")
+        print(f"  consent file: {report['consent_file']}")
+        window = report["consent"]
+        print(f"  valid: {window['not_before_utc']} -> {window['expires_at_utc']}")
+        print("  OWNER STEPS")
+        for step in report["owner_steps"]:
+            print(f"    {step}")
+        print("  RESULT: READY_FOR_SIGNATURE")
+    else:
+        print(f"CH1 GO PACK REFUSED: {report['reason']}")
+    return 0 if report["ok"] else 1
+
+
 def cli(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Secure creator control plane")
     sub = parser.add_subparsers(dest="command")
@@ -1489,6 +1627,13 @@ def cli(argv: list[str] | None = None) -> int:
         help="prove the RULE 15 zero-mix boundary for every pillar (read-only, no upload)",
     )
     airgap.add_argument("--json", action="store_true", help="Machine-readable report")
+    gopack = sub.add_parser(
+        "ch1-go-pack",
+        help="prepare the unsigned CH1 GO consent doc + Owner sign steps (never signs)",
+    )
+    gopack.add_argument("--out-dir", required=True, help="Folder OUTSIDE the repo for the consent doc")
+    gopack.add_argument("--slot", action="append", default=None, help="Slot IDs (default S01_A)")
+    gopack.add_argument("--json", action="store_true")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -1544,6 +1689,12 @@ def cli(argv: list[str] | None = None) -> int:
         return 0
     if command == "pillar-lock":
         return run_pillar_isolation_lock(as_json=bool(getattr(args, "json", False)))
+    if command == "ch1-go-pack":
+        return run_ch1_go_pack(
+            args.out_dir,
+            as_json=bool(getattr(args, "json", False)),
+            slots=args.slot,
+        )
     if command == "ch1-daemon":
         masters: dict[str, tuple[Path, Path]] = {}
         for item in (args.master or []):

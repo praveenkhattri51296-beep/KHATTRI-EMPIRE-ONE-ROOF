@@ -91,3 +91,17 @@ For `selection` A, B or C, set the two hashes to that selection's pinned video a
 6. Establish a genuinely running CH1 production queue, actual generation/render resources, exact-asset provenance, rights, complete playback/caption/visual review and exact-candidate owner approval. Separately authorize any YouTube action and confirm cadence; no publishing or scheduling has been enabled here.
 
 No universal score, continuous uptime, AI content generation, channel installation or release readiness is asserted by this prototype.
+
+## Single Source of Truth — Drive FILE 04 (2026-11-19, live-verified)
+
+The only authoritative owner-rules original is the single Drive item titled `FILE 04 — OWNER RULES (KHATTRI SUPREME V1)`. A full Drive search (`name contains 'FILE 04'`, including all shared drives, trash included) returns **exactly one** result, so there is no duplicate to trash and none to adopt. That original is read and rewritten **in place only**.
+
+Rules that follow from that, and that no future session may relax:
+
+- **Never create a second FILE 04.** No `Copy of FILE 04`, no `FILE 04 v2`, no root-level restatement. A second copy is the exact mechanism that produces chat-to-chat drift, so it is forbidden even when a rewrite seems easier.
+- **The Drive ID is deliberately not committed to Git.** `docs/CONTINUE-HERE.md` already records "no Drive IDs committed to Git"; resolve the original by its exact title at the start of each session and verify there is still exactly one match before writing.
+- **This repository never writes to Drive.** Repo-side state lives only in `SCOPED_PATHS` files. A Drive rewrite is a separate, explicitly owner-authorized action; a PR merge does not imply it.
+- **`file04_owner_rules.md` in the repo root mirrors the short owner-rules summary only.** It is not in `SCOPED_PATHS` and is intentionally not edited by scoped PRs. Treat it as a read-only mirror.
+- **Locked state in that original stays as written until the Owner changes it.** PR and queue status lines are historical records; on 2026-11-19 the live GitHub state was reconciled against them and `PR #114` is confirmed merged (`f81382f9`) while `PR #115` is confirmed closed without merge (it touched a `CONTROL_PATHS` workflow file). Record new status by appending an in-place revision, never by branching a new file.
+
+Recording rules like these in Drive is a documentation action. It never grants publishing authority: `publish_authorized` stays `false` and `automated_direct_youtube_push_allowed` stays `false` in `config/ch1-youtube-launch-schedule.json` until the Owner gives the explicit GO.

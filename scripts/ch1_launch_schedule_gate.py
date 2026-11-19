@@ -189,6 +189,95 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
     ):
         failures.append("schedule boundary overclaim detected")
 
+    failures.extend(_staging_failures(schedule.get("cross_platform_staging")))
+    return failures
+
+
+# Documented values for the pre-staged, not-yet-authorized CH2 / Instagram /
+# Facebook queues. Absent section = nothing to check (older configs stay valid);
+# Present section = fail closed on any drift from these exact values.
+STAGED_PLATFORMS = {
+    "CH2": {
+        "platform": "youtube",
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "language": "hi-IN",
+    },
+    "Instagram": {"queue_status": "PRE_STAGED_NOT_AUTHORIZED", "standby": True},
+    "Facebook": {"queue_status": "PRE_STAGED_NOT_AUTHORIZED", "standby": True},
+}
+STAGED_SAFETY_FALSE_KEYS = (
+    "publish_authorized",
+    "auto_upload_enabled",
+    "scheduler_active",
+    "performance_tracking_active",
+    "cross_channel_mix_allowed",
+    "credential_shared_across_platforms",
+)
+STAGED_SAFETY_TRUE_KEYS = ("manual_review_required",)
+# Scheduled slots for non-CH1 platforms are validated with the general 24h
+# clock, not CH1's Global Crossover window, which is CH1-only.
+STAGED_TIME_UTC_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
+def _staging_failures(staging: Any) -> list[str]:
+    """Validate optional cross-platform staging without granting authority."""
+    if staging is None:
+        return []
+    if not isinstance(staging, dict):
+        return ["cross_platform_staging must be a JSON object"]
+
+    failures: list[str] = []
+    if staging.get("staging_is_documentation_only") is not True:
+        failures.append("cross-platform staging must stay documentation-only")
+
+    safety = staging.get("safety")
+    if not isinstance(safety, dict):
+        failures.append("cross-platform staging safety block missing")
+    else:
+        for key in STAGED_SAFETY_FALSE_KEYS:
+            if safety.get(key) is not False:
+                failures.append(f"cross-platform staging must keep {key}=false")
+        for key in STAGED_SAFETY_TRUE_KEYS:
+            if safety.get(key) is not True:
+                failures.append(f"cross-platform staging must keep {key}=true")
+
+    platforms = staging.get("platforms")
+    if not isinstance(platforms, dict):
+        failures.append("cross-platform staging platforms block missing")
+        return failures
+
+    for name, expected in STAGED_PLATFORMS.items():
+        entry = platforms.get(name)
+        if not isinstance(entry, dict):
+            failures.append(f"cross-platform staging missing platform: {name}")
+            continue
+        for key, value in expected.items():
+            if entry.get(key) != value:
+                failures.append(f"cross-platform staging drift for {name}:{key}")
+        for key in ("publish_authorized", "auto_upload_enabled", "scheduler_active"):
+            if entry.get(key) is not False:
+                failures.append(f"cross-platform staging must keep {name}:{key}=false")
+        slot = entry.get("time_slot")
+        if not isinstance(slot, dict):
+            failures.append(f"cross-platform staging missing time_slot: {name}")
+        elif slot.get("publish_authorized") is not False:
+            failures.append(f"cross-platform staging must not authorize slot publish: {name}")
+
+    entry_slots = staging.get("aligned_time_slots")
+    if entry_slots is not None:
+        if not isinstance(entry_slots, list) or not entry_slots:
+            failures.append("cross-platform staging aligned_time_slots invalid")
+        else:
+            for slot in entry_slots:
+                if not isinstance(slot, dict):
+                    failures.append("cross-platform staging slot malformed")
+                    continue
+                if slot.get("platform") not in platforms:
+                    failures.append("cross-platform staging slot names unknown platform")
+                if not STAGED_TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
+                    failures.append("cross-platform staging slot has invalid UTC time")
+                if slot.get("publish_authorized") is not False:
+                    failures.append("cross-platform staging slot must not authorize publish")
     return failures
 
 

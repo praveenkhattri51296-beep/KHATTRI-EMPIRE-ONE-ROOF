@@ -1392,3 +1392,55 @@ class DaemonAuditSeesRealFilesTests(unittest.TestCase):
         (self.tmp / "S01_A.consent.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
         refusals = self._audit(consent_dir=self.tmp, owner_pubkey_path=pub)
         self.assertIn("R-CONSENT", [r["rule"] for r in refusals])
+
+
+class AllPillarStrictRulesTests(unittest.TestCase):
+    """RULE 15: the same 12 strict rules bind every pillar, not just CH1."""
+
+    def test_every_pillar_is_judged_by_all_twelve_rules(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        self.assertEqual(report["rule_count"], 12)
+        self.assertEqual(set(report["pillars"]), set(_cli_main.PILLAR_ISOLATION))
+
+    def test_no_pillar_is_ever_authorized_to_publish(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        self.assertIs(report["publish_authorized"], False)
+        for pillar, doc in report["pillars"].items():
+            for refusal in doc["refusals"]:
+                self.assertNotEqual(refusal["rule"], "R-PRIVACY",
+                                    f"{pillar} leaked publish authority")
+
+    def test_no_pillar_can_delete(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        for pillar, doc in report["pillars"].items():
+            rules = [r["rule"] for r in doc["refusals"]]
+            self.assertNotIn("R-NODELETE", rules, pillar)
+
+    def test_trading_stays_sealed_and_free_of_false_findings(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        self.assertEqual(report["pillars"]["TRADING"]["refusals"], [])
+        self.assertIn("TRADING", report["sealed_pillars"] if "sealed_pillars" in report
+                      else _cli_main.audit_pillar_isolation()["sealed_pillars"])
+
+    def test_ch2_reports_the_honest_gap_it_really_has(self) -> None:
+        """CH2 has no locked asset hash yet — that must surface, not be hidden."""
+        refusals = _cli_main.apply_strict_rules_to_pillar("CH2")
+        rules = [r["rule"] for r in refusals]
+        self.assertIn("R-HASH", rules)
+        self.assertIn("no_locked_asset_hash",
+                      " ".join(r["detail"] for r in refusals))
+
+    def test_an_unknown_pillar_is_refused_not_guessed(self) -> None:
+        refusals = _cli_main.apply_strict_rules_to_pillar("CH9")
+        self.assertEqual(len(refusals), 1)
+        self.assertEqual(refusals[0]["rule"], "R-AIRGAP")
+
+    def test_the_audit_never_uploads_networks_or_deletes(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        for key in ("upload_performed", "network_used", "deletion_performed"):
+            self.assertIs(report[key], False, key)
+
+    def test_cli_exits_nonzero_while_a_real_gap_exists(self) -> None:
+        report = _cli_main.audit_all_pillars_strict()
+        expected = 0 if not report["total_refusals"] else 1
+        self.assertEqual(_cli_main.run_all_pillar_strict_audit(), expected)

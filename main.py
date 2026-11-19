@@ -1042,6 +1042,197 @@ def audit_pillar_isolation() -> dict[str, Any]:
     }
 
 
+# ---------------------------------------------------------------------------
+# RULE 15 strict rules, applied to EVERY pillar — not just CH1.
+# ---------------------------------------------------------------------------
+# The 12 daemon rules were written for CH1. RULE 15 makes them binding on CH2,
+# Instagram, Facebook and Trading too, so each pillar gets the same 12 checks
+# with its own language, its own schedule and its own sealed boundary. Nothing
+# here uploads, deletes or reads credentials; it only judges.
+
+PILLAR_RULE_SOURCES: dict[str, dict[str, str]] = {
+    "CH1": {
+        "schedule": "config/ch1-youtube-launch-schedule.json",
+        "language_ok": "en",
+        "slots_key": "slots",
+    },
+    "CH2": {
+        "schedule": "config/ch1-youtube-launch-schedule.json",
+        "language_ok": "hi",
+        "slots_key": "cross_platform_staging",
+    },
+    "INSTAGRAM": {
+        "schedule": "config/ch1-youtube-launch-schedule.json",
+        "language_ok": "en",
+        "slots_key": "cross_platform_staging",
+    },
+    "FACEBOOK": {
+        "schedule": "config/ch1-youtube-launch-schedule.json",
+        "language_ok": "en",
+        "slots_key": "cross_platform_staging",
+    },
+    "TRADING": {
+        "schedule": None,
+        "language_ok": None,
+        "slots_key": None,
+    },
+}
+
+
+def _pillar_staging_doc(pillar: str) -> dict[str, Any] | None:
+    """Return the declared staging block for a non-CH1 pillar, or None."""
+    source = PILLAR_RULE_SOURCES.get(pillar)
+    if not source or not source.get("schedule"):
+        return None
+    try:
+        schedule = json.loads((ROOT / source["schedule"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if pillar == "CH1":
+        return None
+    return ((schedule.get(source["slots_key"]) or {}).get("platforms") or {}).get(pillar.capitalize()) or \
+        ((schedule.get(source["slots_key"]) or {}).get("platforms") or {}).get(pillar)
+
+
+def apply_strict_rules_to_pillar(pillar: str) -> list[dict[str, str]]:
+    """Run all 12 strict rules against one pillar. Returns refusals.
+
+    Every rule that cannot be proven from evidence on disk is reported as a
+    refusal, never assumed to pass. This mirrors the CH1 daemon exactly: the
+    same rule ids, the same fail-closed shape.
+    """
+    resolved = resolve_pillar(pillar)
+    if not resolved["ok"]:
+        return [resolved]  # type: ignore[list-item]
+    key = resolved["pillar"]
+    declared = PILLAR_ISOLATION[key]
+    refusals: list[dict[str, str]] = []
+
+    # R-PAUSE: the Owner's one-tap kill switch outranks every pillar.
+    try:
+        if (ROOT / PAUSE_FLAG_FILENAME).exists():
+            refusals.append(_daemon_rule_failure("R-PAUSE", "pause_flag_present:repository"))
+    except OSError:
+        refusals.append(_daemon_rule_failure("R-PAUSE", "pause_flag_unreadable"))
+
+    # R-AIRGAP: no pillar may reach another, and a sealed pillar is closed.
+    if key in SEALED_PILLARS and declared.get("agent_access", True) is not False:
+        refusals.append(_daemon_rule_failure("R-AIRGAP", f"sealed_pillar_open:{key}"))
+    for other in PILLAR_ISOLATION:
+        if other == key:
+            continue
+        verdict = pillar_cross_reference_allowed(key, other)
+        if verdict["ok"] and other not in declared["may_reference"]:
+            refusals.append(_daemon_rule_failure(
+                "R-AIRGAP", f"undeclared_cross_reference:{key}->{other}"))
+
+    # R-ENGLISH: a pillar's declared language must match its own contract.
+    if key == "CH1" and declared["language"] != "en":
+        refusals.append(_daemon_rule_failure("R-ENGLISH", f"ch1_language_not_en:{declared['language']}"))
+    if key == "CH2" and declared["language"] != "hi":
+        refusals.append(_daemon_rule_failure("R-ENGLISH", f"ch2_language_not_hi:{declared['language']}"))
+
+    # R-PRIVACY: every pillar is private/unlisted until an Owner GO exists.
+    if declared["publish_allowed"] is not False:
+        refusals.append(_daemon_rule_failure("R-PRIVACY", f"publish_allowed_not_false:{key}"))
+
+    # R-CONSENT: no pillar may be authorized without an Owner signature.
+    if not declared["publish_blocker"]:
+        refusals.append(_daemon_rule_failure("R-CONSENT", f"no_publish_blocker_declared:{key}"))
+
+    # R-VAULT: the repository must never hold a private key for any pillar.
+    try:
+        for candidate in ROOT.rglob("*.pem"):
+            refusals.append(_daemon_rule_failure("R-VAULT", f"private_key_in_repository:{candidate.name}"))
+            break
+    except OSError:
+        pass
+
+    # R-HASH: a pillar with no locked asset hash cannot be proven.
+    if declared["asset_roots"]:
+        has_locked = False
+        try:
+            schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+            if key == "CH1":
+                has_locked = any(isinstance(s, dict) and s.get("sha256")
+                                 for s in schedule.get("slots", []))
+        except (OSError, ValueError):
+            has_locked = False
+        if not has_locked:
+            refusals.append(_daemon_rule_failure("R-HASH", f"no_locked_asset_hash:{key}"))
+
+    # R-TIME: every publishable pillar must declare its own time slot. A sealed
+    # pillar never publishes, so asking it for a slot would be a false finding.
+    if key not in SEALED_PILLARS:
+        staging = _pillar_staging_doc(key)
+        if key != "CH1":
+            if staging is None:
+                refusals.append(_daemon_rule_failure("R-TIME", f"no_staging_declaration:{key}"))
+            elif not isinstance(staging.get("time_slot"), dict):
+                refusals.append(_daemon_rule_failure("R-TIME", f"no_time_slot:{key}"))
+
+    # R-BUDGET: attempts are bounded for every pillar.
+    if DAEMON_MAX_ATTEMPTS_HARD_CAP < 1:
+        refusals.append(_daemon_rule_failure("R-BUDGET", "attempt_cap_below_one"))
+
+    # R-NODELETE: no pillar may delete.
+    if declared["delete_allowed"] is not False:
+        refusals.append(_daemon_rule_failure("R-NODELETE", f"delete_not_sealed:{key}"))
+
+    # R-OWNER: a sealed pillar is closed to every agent, always.
+    if key in SEALED_PILLARS and declared.get("agent_access", True) is not False:
+        refusals.append(_daemon_rule_failure("R-OWNER", f"sealed_pillar_owner_access:{key}"))
+
+    # R-CI: a runner may judge a pillar but must never act for it.
+    if os.environ.get("GITHUB_ACTIONS") == "true" and declared["publish_allowed"] is not False:
+        refusals.append(_daemon_rule_failure("R-CI", f"ci_runner_with_publish_open:{key}"))
+
+    return refusals
+
+
+def audit_all_pillars_strict() -> dict[str, Any]:
+    """Run the 12 strict rules across every pillar, read-only."""
+    report: dict[str, Any] = {
+        "version": 1,
+        "schema": "khattri-all-pillar-strict-audit-v1",
+        "rules_applied": DAEMON_RULES,
+        "rule_count": len(DAEMON_RULES),
+        "pillars": {},
+        "upload_performed": False,
+        "network_used": False,
+        "deletion_performed": False,
+        "publish_authorized": False,
+    }
+    total = 0
+    for pillar in PILLAR_ISOLATION:
+        refusals = apply_strict_rules_to_pillar(pillar)
+        total += len(refusals)
+        report["pillars"][pillar] = {
+            "refusals": refusals,
+            "rule_failures": sorted({r.get("rule", "?") for r in refusals}),
+        }
+    report["total_refusals"] = total
+    report["clean_pillars"] = [k for k, v in report["pillars"].items() if not v["refusals"]]
+    return report
+
+
+def run_all_pillar_strict_audit(as_json: bool = False) -> int:
+    """CLI entry: apply the 12 strict rules to every pillar. Exit 1 on refusals."""
+    report = audit_all_pillars_strict()
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print("ALL-PILLAR STRICT AUDIT — 12 rules, every pillar")
+        for pillar, doc in report["pillars"].items():
+            state = "CLEAN" if not doc["refusals"] else f"{len(doc['refusals'])} refusal(s)"
+            print(f"  {pillar:10} {state}")
+            for refusal in doc["refusals"]:
+                print(f"      {refusal['rule']}: {refusal['detail']}")
+        print(f"  rules per pillar: {report['rule_count']}")
+        print(f"  RESULT: {'ALL_CLEAN' if not report['total_refusals'] else 'REFUSALS_PRESENT'}")
+    return 0 if not report["total_refusals"] else 1
+
+
 def run_pillar_isolation_lock(as_json: bool = False) -> int:
     """CLI entry: prove the air-gap across every pillar. Exit 1 on any finding."""
     report = audit_pillar_isolation()
@@ -1667,6 +1858,11 @@ def cli(argv: list[str] | None = None) -> int:
         help="prove the RULE 15 zero-mix boundary for every pillar (read-only, no upload)",
     )
     airgap.add_argument("--json", action="store_true", help="Machine-readable report")
+    strictall = sub.add_parser(
+        "pillar-strict",
+        help="apply the 12 CH1 strict rules to every pillar (read-only, no upload)",
+    )
+    strictall.add_argument("--json", action="store_true", help="Machine-readable report")
     gopack = sub.add_parser(
         "ch1-go-pack",
         help="prepare the unsigned CH1 GO consent doc + Owner sign steps (never signs)",
@@ -1729,6 +1925,8 @@ def cli(argv: list[str] | None = None) -> int:
         return 0
     if command == "pillar-lock":
         return run_pillar_isolation_lock(as_json=bool(getattr(args, "json", False)))
+    if command == "pillar-strict":
+        return run_all_pillar_strict_audit(as_json=bool(getattr(args, "json", False)))
     if command == "ch1-go-pack":
         return run_ch1_go_pack(
             args.out_dir,

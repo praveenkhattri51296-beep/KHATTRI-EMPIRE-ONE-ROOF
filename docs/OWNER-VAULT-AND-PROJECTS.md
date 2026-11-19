@@ -172,3 +172,44 @@ Official references: [desktop vault creation](https://github.com/cryptomator/doc
 [Google Drive support](https://github.com/cryptomator/docs/blob/main/docs/misc/supported-cloud-services.mdx),
 [desktop recovery and keychains](https://github.com/cryptomator/docs/blob/main/docs/desktop/password-and-recovery-key.mdx),
 and [sync conflicts](https://github.com/cryptomator/docs/blob/main/docs/desktop/sync-conflicts.mdx).
+
+## Master Ecosystem Index & Canonical Vault (OWNER_SCOPED_PR_VALIDATION_V1)
+
+Written 2026-11-19. Every `drive_id` below was resolved **live** through the Drive
+API that day; each row carries the name and timestamp actually returned. Rows that
+could not be verified say so instead of guessing. This block is a read-only map:
+**it flips no flag and grants no authority.** Drive FILE 04
+(`1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn`) is the canonical original; this page and
+`config/operator-command-contract.json` are the repo mirrors, and FILE 04 wins if
+they ever disagree. Old Dropbox copies are superseded and are never written to.
+
+| Row | Vault | Drive ID | Live name | Status |
+| --- | --- | --- | --- | --- |
+| A1 | Active Laptop Kit v11 (single active kit) | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `00-KHATTRI-LAPTOP-24X7-CORE-V11` | ACTIVE — the only laptop kit to use |
+| A2 | Old Laptop Kit v10 | `15RNnX42GuburSAECYrmq0Kb5sovql6X2` | `00-KHATTRI-LAPTOP-24X7-CORE-V10` | ARCHIVED / SUPERSEDED — do not use |
+| A3 | Legal YouTube Uploader Kit | `1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0` | `00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` | ACTIVE reference kit |
+| A4 | Master Continuity Vault (KHATTRI HERE) | `14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy` | `🚫 DO NOT TOUCH — KHATTRI HERE 🧿` | OWNER-PROTECTED — read only |
+| A5 | Sleep-Income & Niche Research Lab | `1CkRlFYDDu7gzrjxOBtuQmO0w0bLxlJxv` | `06-LEGIT-AUTOPILOT-INCOME-LAB` | ACTIVE research only |
+| A6 | Trading Bot Vault | `1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH` | `🚫 DO NOT TOUCH — MONEY TRADING BOT` | LOCKED — `trading_finance_access: false` |
+| A7 | Personal Encrypted Vault | `1ovqUh0ggImpPeYDOcJ1aBaJ44mfYVdUh` | `PERSONAL_ENCRYPTED_VAULT` | OWNER-PRIVATE |
+
+**Stale identifier (do not "fix" by creating a second file):** the ID
+`1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8` that appears in FILE 04's own header and in
+RULE 26 does **not** resolve (Drive API 404). The ID that actually holds the rules
+starts `1UHE3UtR` and is the only FILE 04 in existence.
+
+**Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
+`00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and
+`ULTIMATE-EXTREME-GOD-TIER-MASTER-HANDOFF-POST-PR62.txt`,
+`TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py` (inside A4). The parent folder IDs are
+verified; list the folders before acting on those inner names.
+
+**What stays locked regardless of this index:** CH1, CH2, Instagram and Facebook all
+keep `publish_authorized: false`; delete and wipe stay OFF; trading/finance access
+stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies
+across every row. A CH1 `publish_authorized` flip is treated as a **failure** by
+`scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
+worker and the hygiene gate — and no code in this repository uploads to YouTube
+anyway, so the honest status today is **CH1 fully pre-staged, publish is a manual
+Owner step**. See `config/operator-command-contract.json` → `ecosystem_index` for the
+machine-readable form, including the four Owner-GO items a real live-auto needs.

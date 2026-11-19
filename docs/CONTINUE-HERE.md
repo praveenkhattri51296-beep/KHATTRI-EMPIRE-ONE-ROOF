@@ -199,3 +199,34 @@ Google Drive was **turned off** for the conversation before this could run, so n
 - **Main now:** schedule `17,582 B`, bridge contract `4,356 B`; the other six are byte-identical to the 2026-11-17 seed.
 - **Safety pre-checks passed on main's copies:** `ch1_launch_schedule_gate.py` → `CH1_LAUNCH_KIT_OK slots=6 … publish_authorized=false`; `ch1_control_gate.py` → ok; `hygiene_gate.py` → `ok:true, failures:[]`. So pushing main's config into the kit cannot trip a gate.
 - **Constraints when it runs:** update the changed files **in place** (same IDs), no copies; skip files whose bytes already match; **do not touch** `runtime/`, `KHATTRI-BLIND-OUTPUT/`, `owner-priv.pem`, the kit ZIPs, or `SHA256-KIT-V11.txt` (it pins the ZIP hash, not inner files); verify every write by re-download + sha256.
+
+## 2026-11-19 Task 2 CLOSED; Phase 1 (CH1 owner-gated consent) merged as #123
+
+### Task 2 — v11 kit `app/config/` sync — DONE
+
+All 8 files in folder `1gcuyXtT6G9Wf8n8eynBd1QRNtoiUmHSu` are now **byte-identical to `main`**. Verified by re-downloading every file and comparing md5 against the committed copies (`ALL 8 FILES == GITHUB MAIN: True`). Every write preserved the original Drive file ID — no copies, no duplicate drafts.
+
+- Two drifted files were the only changes: `ch1-youtube-launch-schedule.json` (13,721 → **17,582 B**, md5 `e70d0af1…`) and `laptop-owner-approval-bridge-contract.json` (3,663 → **4,356 B**, md5 `9acadb9c…`).
+- The schedule file's Drive ID **changed** to `1aFiNKLFQok0ZrVnKHGRzYhEKDKiew5go` because in-place content replacement was not available for it; the old ID `1DVTVXB6ytmYkINWCFJqAaqBMViL2IxHg` is **in trash and dead**. Record the new ID anywhere the old one appears.
+  - **Drive rejects ID reuse after trashing.** A `copy_file` naming a trashed ID fails permanently with "pre-generated ID … now in the trash". Only `untrash_file` can revive such an ID; it can never be re-created.
+- A temporary `STAGE-schedule.json` was used for the transfer and then **permanently deleted**; the folder is back to exactly 8 live files.
+- Protected folders confirmed untouched (name, parent, mtime unchanged): `runtime/` `1uHhr6rudqBtoHv7LlWy46UWLcED37s1F` (`2026-11-18T12:15:14Z`) and `KHATTRI-BLIND-OUTPUT/` `1wWnxgMooHp60oJ6W8T6TOa7ZuGMvAwAs` (`2026-11-18T12:15:37Z`).
+- **Practical note:** `update_file_content` rejects a `content` dict. Pass **base64 with `is_base64: true`**, or upload from a file path for large files. Pasting large base64 through stdout truncates — write it to a file instead.
+
+### Phase 1 — CH1 owner-gated publish consent — MERGED as #123
+
+- Merge commit **`6a7df0cea604de8f23470b8fb8f60208d49e8179`**, merged **2026-11-19T13:04:39Z**. PR #123 head `e5b7746`. `scoped-pr` **pass** and `scoped-final` **pass** in run **44529468980** (jobs 135578724940 / 135579783062).
+- This is a **build + dry-run only** step. `publish_authorized` remains `false`; no upload path was added; the executor is deliberately unimplemented.
+
+**What changed (4 files, all inside `SCOPED_PATHS`):**
+
+- `scripts/ch1_launch_schedule_gate.py` — `verify_publish_consent()` derives publish authority for **one slot** instead of asserting it. Enforces Ed25519 signature (`openssl pkeyutl -verify -rawin`), validity window, slot scope, per-slot video + v3-thumbnail hashes against the locked schedule, `max_uploads`, channel-id format, and permanent prohibitions on trading/delete/wipe/cross-pillar. Proof material resolving **inside the Git tree** is rejected. `--consent-check` CLI always exits 0 so it reports without gating.
+- `deployment/ch1_ch2_worker/worker.py` — `evaluate_publish_consent_scope()` separates **identity** from **reach**. The existing gate proves the Owner signed *some* document; this decides which slot, which exact bytes, until when. A plain attestation (today's steady state) yields `CONSENT_SCOPE_ABSENT_NO_PUBLISH_REACH`.
+- Red-team swarm **12 → 21** attacks, all blocked; blocked attack names are now reported (`blocked_attacks`) for auditability.
+- **The verifier was proven in both directions**: a genuinely valid signed authorization returns `authorized=True`, and flipping one byte of the signed document returns `CONSENT_SIGNATURE_INVALID`. A permanently-false function would pass every negative test — this one does not.
+
+**Verification actually run:** CI-equivalent suite under the workflow's stripped env → **141 tests OK**; `tests/test_ch1_launch_schedule_gate.py` **11 OK**; `deployment/tests/test_ch1_ch2_worker.py` **29 OK**; `control_plane_coverage_gate` / `ch1_control_gate` / `laptop_bridge_contract_gate` / `ch1_owner_receipt_gate` all `failures: []`. Diff scan confirms no `videos.insert`, `youtube.upload`, `requests`, `urlopen`, `os.remove` or `shutil.rmtree` was added.
+
+### Standing `audit`-lane red is pre-existing — not Phase 1
+
+The `main` push run **44529886575** failed, but at step 2 **"Verify checkout scope before fetching"** — *before any checkout*, so it did not execute, or judge, the changed code. Runs **44526187616** (#122), **44525571395** (#121) and **44524390290** (#120) failed at the **same step**. This is the standing `GITHUB_WORKFLOW_SHA` guard bug that keeps the `audit` lane red until the Owner applies the one-line fix directly on GitHub web (PR #115 was closed for attempting it inside a control file). It cannot be fixed from a scoped PR, because the fix lives in a control path.

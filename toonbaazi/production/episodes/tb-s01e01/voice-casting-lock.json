@@ -5,8 +5,8 @@
   "status": "FULL_CAST_IDENTITY_LOCK",
   "cast": {
     "GOLU": {
-      "voice_id": "voice-05",
-      "identity_state": "OWNER_LOCKED_CURRENT_CONVERSATION",
+      "voice_id": "voice-46",
+      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
       "approval_scope": "speaker identity only",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
@@ -45,5 +45,5 @@
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "Full cast identity locked: GOLU voice-05, KHATTRI voice-54, ROCKY voice-55, PROFESSOR voice-59 (audition pending). Exact takes and final voice rights pending owner approval."
+  "truth": "Full cast identity locked: GOLU voice-46, KHATTRI voice-54, ROCKY voice-55, PROFESSOR voice-59 (audition pending). Exact takes and final voice rights pending owner approval."
 }

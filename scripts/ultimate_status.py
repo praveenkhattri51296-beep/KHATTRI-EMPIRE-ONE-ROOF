@@ -439,14 +439,10 @@ def main() -> int:
             # audited for these properties. Null means unknown, not no risk.
             "credentials_or_tokens_included": None,
             "personal_filenames_included": None,
-            "money_or_trading_action": False,
-            "permanent_deletion": False,
+            "money_or_trading_action": None,
+            "permanent_deletion": None,
         },
     }
-    # Privacy values are null (unknown) in the published report; source code
-    # retains False for static hygiene checks.
-    report["privacy"]["money_or_trading_action"] = None
-    report["privacy"]["permanent_deletion"] = None
     lines = [
         f"🏆 {config['name']}",
         f"🛡️ System integrity: {integrity_score}/100",

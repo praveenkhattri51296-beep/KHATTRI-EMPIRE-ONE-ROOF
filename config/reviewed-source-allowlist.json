@@ -35,10 +35,10 @@
       "sha256": "3c98604d478a977f0b5be2c8c8bf09a236574dc0db74e16a7a9a11a466b4f48a"
     },
     {
-      "git_oid": "0381eebb04957b3c4b9dbd993dcec67bb2556d7c",
+      "git_oid": "fce2c19fedb958d038e321e8cb5d969c420c0a68",
       "mode": "100644",
       "path": "scripts/recovery_delta_gate.py",
-      "sha256": "8296df8bcf25fd26de2b647a44fd69c63c755437b597b45662a5108efb39ea71"
+      "sha256": "9e1a9382cf6c6573f57caba05b1166ccbca563d434706282c1e4d5469ab0557f"
     },
     {
       "git_oid": "e60a6e20c7c7a470be2a30e780e74b13c4f12739",
@@ -59,10 +59,10 @@
       "sha256": "ee030e1fdf7cc7f1fcc72f4a6036f33989cf61388f40d3e1e3286332ef155b2d"
     },
     {
-      "git_oid": "282bfe587d167bfdf58a7a08402e76c5e5e35ed4",
+      "git_oid": "6d428b3db7ad69e981036fab31808022fd781447",
       "mode": "100644",
       "path": "scripts/safe_improvement_runner.py",
-      "sha256": "5a0af0166cecd35e0b521bc6275dc7e03b41c156f207eeef3856c440768de6eb"
+      "sha256": "7e8cd4c16e807616ce88e1e91bd84cfbc1d40063d2021e631211d86dd04f44fa"
     },
     {
       "git_oid": "f8c933a45c1a5315bf7ed0e0e8c671224b8d59b5",
@@ -71,16 +71,16 @@
       "sha256": "8215bff6d4e6dac2d6f7864904fddb545843f1f86b9baef3c902e1ad8b7acd51"
     },
     {
-      "git_oid": "4328ab43ff8ed4bf899c27f59252f3a81230a9ff",
+      "git_oid": "d34635c70fe862c2032bb084e14ba6440d097103",
       "mode": "100644",
       "path": "scripts/validate_project.py",
-      "sha256": "ff888e9c3714e5a1358fd7c90a62ca878fe4b33042d935c320c202681a1f34cc"
+      "sha256": "85633a15049aacdc8182d16fcc95267892cf805b8f8d10a43eb0e3234706a972"
     },
     {
-      "git_oid": "40585415280bcf2ed9f4437c5a32d6cee6c6defd",
+      "git_oid": "cfa797ed6135d9147443dc52993bc2cb7809054a",
       "mode": "100644",
       "path": "tests/test_ci_checkout_scope.py",
-      "sha256": "268063e0b53ea2e2f588bfa210939e1663e5b1ff70db1deacd689d1e8810c4a8"
+      "sha256": "c402679925f0e35cb6c74e31f90893aa2912b64f5c11aa2274875136e78d66dc"
     },
     {
       "git_oid": "67d333f87b6f25c079c2e8d0127b4ef0564d5e3b",
@@ -101,10 +101,10 @@
       "sha256": "aeac628eaf0e1cbe33eb5da40c7e7481be9c71b38c3af7f57766e604b4f2e9a7"
     },
     {
-      "git_oid": "bef8752fd4d99c76f72f2e3bb9a2dbfd1d2dffd8",
+      "git_oid": "2adcd836ba6275a42e63fe3bb86e48cffe0f1e45",
       "mode": "100644",
       "path": "tests/test_recovery_delta_gate.py",
-      "sha256": "47066bdf979e3cb5ec8cdcb3b3253361902bec9ac7c2b9b3d3cbcc0887354eea"
+      "sha256": "4d972d948fc6baa1fca57674087dc308f35bab054a8d6592c0cef75a8aad7e9a"
     },
     {
       "git_oid": "a7684ee5e726a02051289ecdc449b05a6554d148",
@@ -119,16 +119,16 @@
       "sha256": "330c3c84704bfc8494c1db056811d045d3a2a71ba77d30523e8d39e3a94f0380"
     },
     {
-      "git_oid": "44f225996e5996551df0caaff491d1f179026155",
+      "git_oid": "5a1636b2039739fb502f0702aa3dbb4665608a45",
       "mode": "100644",
       "path": "tests/test_snapshot_budget_gate.py",
-      "sha256": "a38c714d4409dd79d5bb2860d7c01f6caf520999feb98c6480eb30d9b93c468f"
+      "sha256": "3dfd7e046cdd8a8d51251b1af6058def855ea7de305e7118cfef687001c7d319"
     },
     {
-      "git_oid": "c83bf44f45981e703494b743fa50cfb8a0594747",
+      "git_oid": "bd28c9367655f8059980a825627465f8584cc1fe",
       "mode": "100644",
       "path": "tests/test_validate_project.py",
-      "sha256": "fe129492a110092d4aa1774b06e56d3e3750dc5749a3029057b2574ed1695ad0"
+      "sha256": "879ea89039f94a0853ab529a5f742df5d685b4a23b613319adca2ca085abb607"
     }
   ]
 }

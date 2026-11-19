@@ -2,6 +2,8 @@
 
 For every new repository session, read `config/continuity-contract.json`, `config/ultimate-extreme-god-tier.json` and every authoritative file before acting.
 
+- **FILE 04 re-uploaded under a NEW final id `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`** (2026-11-19T16:53:13Z, 33,143 bytes, sha256 `88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946`). **What went wrong first, stated plainly:** an in-place content write to the old id `1UHE3UtR…` damaged the text — characters were lost inside the file (405 lines came back instead of 447: `ar`→`a`, `e`→`Ə`, `1`→`3`, `·`→`¶`). Byte-for-byte verification caught it immediately, so the damaged copy was never presented as good. The intact content was rebuilt from the pre-change backup, uploaded byte-exactly, and proven by re-download: sha256 matched, all **414/414** original lines present in the same order, plus the new **Point 15 · RULE 39 (Loyal Cool Simple Hinglish) · RULE 40 (Elite Coder & Problem-Solver)**. The damaged file was trashed and the old id stays there; the new id is FINAL. A post-write Drive search for `FILE 04` returns **exactly one** file. Lesson locked: a long base64 content write is not trusted on its own — always re-download and compare the hash.
+
 ## Owner commands
 
 - `Status` means a fresh zero-to-current full status: history, changes, automation health, failures, drift, pending work and `⚙️ Backend sudhar`.

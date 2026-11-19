@@ -38,7 +38,10 @@
       "bytes": 905029,
       "sha256": "28bdf1d5f262c2a3a4e16d7a1a938fc387a26c6f41e5a2d8f1c9b0007055685d",
       "metadata_scrubbed": true,
-      "removed_chunks": ["tIME", "tEXt"]
+      "removed_chunks": [
+        "tIME",
+        "tEXt"
+      ]
     },
     "channel_banner": {
       "filename": "unfortunately-human-banner-2560x1440-CLEAN-RELEASE.png",
@@ -48,7 +51,10 @@
       "bytes": 2762198,
       "sha256": "460472f7df4076950c3d3dc7b450fe6e50f415db6f352a9f0e5cfa64981fccb1",
       "metadata_scrubbed": true,
-      "removed_chunks": ["tIME", "tEXt"]
+      "removed_chunks": [
+        "tIME",
+        "tEXt"
+      ]
     }
   },
   "pre_launch_order": [
@@ -117,7 +123,10 @@
       "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
       "description": "Every extra excuse you give invites negotiation. A quiet no protects your boundary without raising your voice. Unfortunately Human explores everyday human behavior, dark psychology patterns, and practical calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #humanbehavior #psychology #shorts",
       "pinned_comment": "What helps you hold a calm boundary without over-explaining?",
-      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ]
     },
     {
       "slot_id": "S02_B",
@@ -143,7 +152,10 @@
       "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
       "description": "When a message demands an answer right now, someone else's urgency does not automatically become your obligation. Your pause is where your clarity lives. Unfortunately Human explores everyday human behavior, pressure tactics, and calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #manipulation #boundaries #humanbehavior #shorts",
       "pinned_comment": "How do you give yourself space before replying to urgent pressure?",
-      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ]
     },
     {
       "slot_id": "S03_C",
@@ -169,7 +181,10 @@
       "backup_title": "When You Should Walk Away Calmly | The Exit #shorts",
       "description": "When a conversation shifts from discussion to disrespect, staying longer rarely fixes it—your calm exit protects your clarity. Next up: When Your No Isn't Enough. Unfortunately Human explores everyday human behavior and practical self-defense boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #communication #humanbehavior #shorts",
       "pinned_comment": "What is your signal that it is time to calmly step away from a conversation?",
-      "playlists": ["Unfortunately Human Shorts", "Social Signals & Misunderstandings"]
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Social Signals & Misunderstandings"
+      ]
     },
     {
       "slot_id": "S04_NEW",
@@ -197,7 +212,10 @@
       "backup_title": "They Ignored Your No — What You Do Next #shorts",
       "description": "If someone keeps testing your words, repeating yourself won't change their behavior—your follow-through action is the real boundary. Paced for 30-35s retention. Unfortunately Human explores everyday human behavior and practical self-defense boundaries. Educational content only. #darkpsychology #boundaries #humanbehavior #shorts",
       "pinned_comment": "What action works best when someone keeps testing your no?",
-      "playlists": ["Unfortunately Human Shorts", "Boundaries You Can Actually Use"]
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ]
     },
     {
       "slot_id": "S05_NEW",
@@ -225,7 +243,10 @@
       "backup_title": "Why 'Sorry' Without Change Wastes Your Trust #shorts",
       "description": "Notice whether an apology owns the impact on you or subtly flips the blame back onto your reaction. Paced for 30-35s retention. Unfortunately Human explores everyday relationship patterns without armchair diagnosis or fearbait. Educational content only. #darkpsychology #relationships #boundaries #humanbehavior #shorts",
       "pinned_comment": "What makes an apology feel genuinely trustworthy to you?",
-      "playlists": ["Unfortunately Human Shorts", "Relationships: Patterns, Not Diagnoses"]
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Relationships: Patterns, Not Diagnoses"
+      ]
     },
     {
       "slot_id": "L01_NEW",
@@ -253,7 +274,10 @@
       "backup_title": "How Your Calm Silence Stops Emotional Pressure",
       "description": "Why do people push harder the moment you start explaining your refusal? In this full episode, Unfortunately Human breaks down how over-explaining hands away your leverage and how you can hold calm, practical boundaries in everyday life—without diagnosis or fearbait. Educational content only.\n\n0:00 The Moment Your \"No\" Turns Into a Debate\n0:52 Why Over-Explaining Signals Negotiability\n2:20 The Three Hidden Traps Behind Long Excuses\n4:10 How Calm Leverage Actually Works (The Quiet No Formula)\n5:55 What to Do When Someone Pushes Through Your Silence\n7:20 Protecting Your Clarity Without Raising Your Voice\n\n#darkpsychology #boundaries #humanbehavior #psychology #selfdefense",
       "pinned_comment": "Which part of setting a quiet boundary feels hardest in your everyday life?",
-      "playlists": ["Start Here: Human Behavior Without the Hype", "Boundaries You Can Actually Use"]
+      "playlists": [
+        "Start Here: Human Behavior Without the Hype",
+        "Boundaries You Can Actually Use"
+      ]
     }
   ],
   "boundaries": {
@@ -263,6 +287,109 @@
     "youtube_branding_applied_live": false,
     "legacy_videos_unlisted_live": false,
     "permanent_delete_authorized": false
+  },
+  "cross_platform_staging": {
+    "schema_version": 1,
+    "note": "Documentation-only pre-staging of the CH2 / Instagram / Facebook queues. This block grants nothing: it exists so each platform's format, metadata, language, air-gap, thumbnail and time-slot rules are reviewed before any GO.",
+    "staging_is_documentation_only": true,
+    "owner_go_required_before_publish": true,
+    "safety": {
+      "publish_authorized": false,
+      "auto_upload_enabled": false,
+      "scheduler_active": false,
+      "performance_tracking_active": false,
+      "manual_review_required": true,
+      "cross_channel_mix_allowed": false,
+      "credential_shared_across_platforms": false
+    },
+    "platforms": {
+      "CH2": {
+        "display_name": "Toonbaazi",
+        "platform": "youtube",
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "hi-IN",
+        "language_mix": "90% Hindi + 10% Hinglish comedy",
+        "dubbing": false,
+        "air_gap": "CH2 assets, voices, scripts and tokens never touch CH1 or Trading",
+        "locked_voice": "voice_FINAL_LOCKED.mp3",
+        "locked_visual": "mascot_v3_refined.png",
+        "episode": "tb-s01e01",
+        "gates_before_publish": [
+          "exact take selection",
+          "table read",
+          "animatic QC",
+          "rights clearance",
+          "owner final clip review"
+        ],
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "prime_time": "17:30-20:30",
+          "cadence": "per episode, owner-approved slot",
+          "publish_time_utc": "12:00",
+          "publish_authorized": false
+        }
+      },
+      "Instagram": {
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "standby": true,
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "en-US",
+        "air_gap": "faceless AI model pillar; zero asset reuse from CH1/CH2/Trading",
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "cadence": "3 daily story teasers, owner-approved slot",
+          "publish_time_utc": "14:00",
+          "publish_authorized": false
+        }
+      },
+      "Facebook": {
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "standby": true,
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "en-US",
+        "air_gap": "standalone niche; zero asset reuse from CH1/CH2/Trading",
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "cadence": "owner-approved slot",
+          "publish_time_utc": "15:00",
+          "publish_authorized": false
+        }
+      }
+    },
+    "aligned_time_slots": [
+      {
+        "slot_id": "CH2_PRIME_1",
+        "platform": "CH2",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "18:30",
+        "publish_time_utc": "13:00",
+        "publish_authorized": false
+      },
+      {
+        "slot_id": "FB_STANDBY_1",
+        "platform": "Facebook",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "publish_authorized": false
+      },
+      {
+        "slot_id": "IG_STANDBY_1",
+        "platform": "Instagram",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "19:30",
+        "publish_time_utc": "14:00",
+        "publish_authorized": false
+      }
+    ],
+    "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
   },
   "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish_authorized=false lifetime guardrail enforced. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox."
 }

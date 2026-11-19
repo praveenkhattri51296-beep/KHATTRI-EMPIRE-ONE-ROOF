@@ -197,6 +197,90 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
             cli_main.cli(["yt-plan", "--slot", "S04_NEW", "--privacy", "private"])
         self.assertEqual(ctx.exception.code, 2)
 
+    def test_cross_platform_staging_stays_pre_staged_and_unauthorized(self):
+        """CH2/Instagram/Facebook may be pre-staged but never authorized here."""
+        schedule = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_text())
+        assets = json.loads((ROOT / "config/ch1-selected-assets.json").read_text())
+        staging = schedule["cross_platform_staging"]
+        self.assertIs(staging["staging_is_documentation_only"], True)
+        self.assertIs(staging["owner_go_required_before_publish"], True)
+        safety = staging["safety"]
+        for key in ("publish_authorized", "auto_upload_enabled", "scheduler_active",
+                    "performance_tracking_active", "cross_channel_mix_allowed",
+                    "credential_shared_across_platforms"):
+            self.assertIs(safety[key], False, f"{key} must stay false")
+        self.assertIs(safety["manual_review_required"], True)
+        for name in ("CH2", "Instagram", "Facebook"):
+            entry = staging["platforms"][name]
+            self.assertEqual(entry["queue_status"], "PRE_STAGED_NOT_AUTHORIZED")
+            self.assertIs(entry["publish_authorized"], False)
+            self.assertIs(entry["auto_upload_enabled"], False)
+            self.assertIs(entry["scheduler_active"], False)
+            self.assertIs(entry["time_slot"]["publish_authorized"], False)
+        self.assertEqual(staging["platforms"]["CH2"]["language"], "hi-IN")
+        for slot in staging["aligned_time_slots"]:
+            self.assertIn(slot["platform"], staging["platforms"])
+            self.assertIs(slot["publish_authorized"], False)
+
+        def mutated(fn):
+            data = copy.deepcopy(schedule)
+            fn(data)
+            return gate.validate_schedule(data, assets)
+
+        def set_nested(*keys):
+            def apply(data):
+                node = data["cross_platform_staging"]
+                for key in keys[:-1]:
+                    node = node[key]
+                node[keys[-1]] = True
+            return apply
+
+        self.assertEqual(gate.validate_schedule(schedule, assets), [])
+        for keys in (
+            ("safety", "auto_upload_enabled"),
+            ("safety", "publish_authorized"),
+            ("safety", "scheduler_active"),
+            ("safety", "performance_tracking_active"),
+            ("platforms", "CH2", "publish_authorized"),
+            ("platforms", "Instagram", "auto_upload_enabled"),
+            ("platforms", "Facebook", "scheduler_active"),
+        ):
+            self.assertTrue(mutated(set_nested(*keys)), f"{keys} must fail closed")
+
+        def flip_language(data):
+            data["cross_platform_staging"]["platforms"]["CH2"]["language"] = "en-US"
+
+        def drop_manual_review(data):
+            data["cross_platform_staging"]["safety"]["manual_review_required"] = False
+
+        def claim_doc_only_false(data):
+            data["cross_platform_staging"]["staging_is_documentation_only"] = False
+
+        def slot_authorizes(data):
+            data["cross_platform_staging"]["aligned_time_slots"][0]["publish_authorized"] = True
+
+        def slot_unknown_platform(data):
+            data["cross_platform_staging"]["aligned_time_slots"][0]["platform"] = "Trading"
+
+        def slot_bad_time(data):
+            data["cross_platform_staging"]["aligned_time_slots"][0]["publish_time_utc"] = "25:99"
+
+        def slot_ch1_window_only(data):
+            data["cross_platform_staging"]["aligned_time_slots"][0]["publish_time_utc"] = "13:00"
+
+        for fn in (flip_language, drop_manual_review, claim_doc_only_false,
+                   slot_authorizes, slot_unknown_platform, slot_bad_time):
+            self.assertTrue(mutated(fn), f"{fn.__name__} must fail closed")
+
+        # A CH2 slot at 13:00 UTC is outside CH1's Crossover window but valid for
+        # the non-CH1 platform, so staging must not borrow CH1's window rule.
+        self.assertEqual(mutated(slot_ch1_window_only), [])
+
+        # Older configs without the section stay valid: the block is additive.
+        legacy = copy.deepcopy(schedule)
+        del legacy["cross_platform_staging"]
+        self.assertEqual(gate.validate_schedule(legacy, assets), [])
+
 
 if __name__ == "__main__":
     unittest.main()

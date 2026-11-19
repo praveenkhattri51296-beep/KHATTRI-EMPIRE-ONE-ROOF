@@ -46,3 +46,33 @@ python3 scripts/vault_control.py init --vault "$HOME/.ch1_ch2_vault/vault.enc" -
 # 2. Run air-gapped CH1+CH2 readiness monitor verifying real vault lock + hash-chained ledger (zero passphrase in worker)
 python3 -I -B deployment/ch1_ch2_worker/worker.py --vault-path "$HOME/.ch1_ch2_vault/vault.enc" --ledger-path "$HOME/.ch1_ch2_vault/audit.jsonl" --summary-only
 ```
+
+## Platform Schedule Table (as committed, 2026-11-19)
+
+CH1 times are the live values in `config/ch1-youtube-launch-schedule.json` (Global Crossover window, `19:30–22:00 IST` / `14:00–16:30 UTC`). CH2, Instagram and Facebook rows come from the new `cross_platform_staging` block and are **pre-staged only** — they are not scheduled, not authorized, and no scheduler will act on them.
+
+| Channel / platform | Slot | Format | Day offset | IST | UTC | Language | Authorized |
+|---|---|---|---|---|---|---|---|
+| CH1 | `S01_A` | short | +1 | 20:30 | 15:00 | en-US | no |
+| CH1 | `S02_B` | short | +3 | 20:30 | 15:00 | en-US | no |
+| CH1 | `S03_C` | short | +5 | 20:30 | 15:00 | en-US | no |
+| CH1 | `S04_NEW` | short (30–35s) | +7 | 20:30 | 15:00 | en-US | no |
+| CH1 | `S05_NEW` | short (30–35s) | +9 | 20:30 | 15:00 | en-US | no |
+| CH1 | `L01_NEW` | long (8:06) | +12 | 20:30 | 15:00 | en-US | no |
+| CH2 | `CH2_PRIME_1` | episode | — | 18:30 | 13:00 | hi-IN | no |
+| Facebook | `FB_STANDBY_1` | standby | — | 20:30 | 15:00 | en-US | no |
+| Instagram | `IG_STANDBY_1` | standby | — | 19:30 | 14:00 | en-US | no |
+
+Cadence: CH1 `1 long → next day 2 shorts`, `shorts_cadence_hours = 48`. CH2 stays gated on exact take selection, table read, animatic QC, rights clearance and Owner final clip review.
+
+### What "pre-staged" does and does not mean
+
+Pre-staged means format, metadata, language/air-gap rules, thumbnails and target time-slots are written down, validated and drift-checked. It does **not** mean a queue exists that will fire on its own:
+
+- `publish_authorized`, `auto_upload_enabled`, `scheduler_active` and `performance_tracking_active` are `false` for every non-CH1 platform, and `scripts/ch1_launch_schedule_gate.py` fails closed if any of them flips.
+- No always-on scheduler process is deployed. `docs/CH1-CONTINUITY.md` records that GitHub scheduled runs are best-effort and the Arena workspace is not durable hosting; a real 24/7 scheduler needs a separately authorized host.
+- Authorization is a single Owner action: an explicit GO that flips the flags for one named platform. A merged PR never flips them.
+
+### If any of this drifts
+
+Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1_LAUNCH_KIT_OK` when every locked value matches and `CH1_LAUNCH_KIT_BLOCKED` otherwise, and it never prints hashes. Blocked means stop and fix the config — never weaken the gate to clear the message.

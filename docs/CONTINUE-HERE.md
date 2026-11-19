@@ -182,3 +182,20 @@ All entries below come from live `gh`/`git`/Drive reads performed on 2026-11-19,
 
 - Full suite before and after: **17 failed, 938 passed, 3 skipped, 1171 subtests passed** — the failure set is **byte-identical before and after** (`diff` of the sorted FAILED lists is empty). The 17 are **pre-existing on the clean base commit** and include `test_voice_*`, `test_canon_continuity_gate`, `test_ultimate_workboard`, `test_strict_line_progression_gate`, `test_recovery_delta_gate`, `test_repository_hygiene`, `test_ch2_prevoice_board`, `test_owner_control_pages`, `test_ci_checkout_scope`, `test_exact_head_control_review`, `test_archive_provenance_gate`. They were **not** introduced here and are **not** reported as fixed.
 - Targeted `tests/test_ch1_launch_schedule_gate.py`, `tests/test_config_safety.py` and `tests/test_control_plane_coverage_gate.py`: **23 passed, 13 subtests passed** both before and after.
+
+## 2026-11-19 PRs #120 + #121 merged; Task 2 (v11 config sync) BLOCKED on Drive
+
+- **PR #120 MERGED** as `755810a4adf6ceb84bf246781065710c2c191429`. Owner `OWNER_SCOPED_PR_VALIDATION_V1` comment posted on head `71f18cc`; then `scoped-pr` **pass** and `scoped-final` **pass** in run **44517275730** (jobs 135559661131 / 135560470117). Merged only after both were green.
+  - Earlier run 44517275877 still failed at `scoped-target-metadata` → "Revalidate live scoped metadata on a clean runner": the known `GITHUB_WORKFLOW_SHA` bug, **not** this change. That lane stays red until the Owner applies the one-line fix directly on the GitHub web (PR #115 was closed for trying it inside a control file).
+  - `workflow_dispatch` run 44523947209 only executes the `audit` lane, so it cannot be used to validate `scoped-pr`. Re-running the `pull_request` run is the correct way to re-evaluate an existing authorization comment.
+- **PR #121 MERGED** as `cb990eccce2019f3e0d6b050b9ffb33e67a96ca2`. Authorization comment on head `30e12e1`; `scoped-pr` **pass** + `scoped-final` **pass** in run **44525188180** (jobs 135563875359 / 135564770206). Adds the CH1 live-auto activation plan to `docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md` — design only, every flag still `false`.
+
+### Task 2 — v11 kit `app/config/` sync — NOT DONE, blocked
+
+Google Drive was **turned off** for the conversation before this could run, so nothing in Drive was read or written. Recorded here so it survives a sandbox reset (`/tmp` was wiped once this session).
+
+- **Target:** `00-KHATTRI-LAPTOP-24X7-CORE-V11` (`1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0`) → `Khattri-Sovereign-Core-v11-Laptop-Kit/` → `Khattri-Sovereign-Core-v11/` → `app/config/` (folder `1gcuyXtT6G9Wf8n8eynBd1QRNtoiUmHSu`).
+- **Observed:** 8 files, all `2026-11-17T09:55:58Z` (seeded from the kit ZIP). File IDs: `agent-registry` `1ZXaBnYw…`, `ch1-control-contract` `1A1tugrG…`, `ch1-selected-assets` `12af9ngr…`, `ch1-youtube-launch-schedule` `1DVTVXB6…` (**13,721 B — stale**), `integrations` `14ifQYpb…`, `laptop-owner-approval-bridge-contract` `1zDucjJO…` (**3,663 B — stale**), `laptop-wipe-readiness-contract` `1aqWYDCm…`, `trinetra-sovereign-mesh-contract` `1QUr1xh_…`.
+- **Main now:** schedule `17,582 B`, bridge contract `4,356 B`; the other six are byte-identical to the 2026-11-17 seed.
+- **Safety pre-checks passed on main's copies:** `ch1_launch_schedule_gate.py` → `CH1_LAUNCH_KIT_OK slots=6 … publish_authorized=false`; `ch1_control_gate.py` → ok; `hygiene_gate.py` → `ok:true, failures:[]`. So pushing main's config into the kit cannot trip a gate.
+- **Constraints when it runs:** update the changed files **in place** (same IDs), no copies; skip files whose bytes already match; **do not touch** `runtime/`, `KHATTRI-BLIND-OUTPUT/`, `owner-priv.pem`, the kit ZIPs, or `SHA256-KIT-V11.txt` (it pins the ZIP hash, not inner files); verify every write by re-download + sha256.

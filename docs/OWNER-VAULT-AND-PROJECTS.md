@@ -193,9 +193,10 @@ they ever disagree. Old Dropbox copies are superseded and are never written to.
 | A6 | Trading Bot Vault | `1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH` | `🚫 DO NOT TOUCH — MONEY TRADING BOT` | LOCKED — `trading_finance_access: false` |
 | A7 | Personal Encrypted Vault | `1ovqUh0ggImpPeYDOcJ1aBaJ44mfYVdUh` | `PERSONAL_ENCRYPTED_VAULT` | OWNER-PRIVATE |
 
-**Stale identifier (do not "fix" by creating a second file):** the ID
-`1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8` that appears in FILE 04's own header and in
-RULE 26 does **not** resolve (Drive API 404). Treat it as stale.
+**Retired identifier (do not "fix" by creating a second file):** the ID
+`1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8` never resolved (Drive API 404) and is now
+**RETIRED**. It no longer appears in FILE 04's header or in RULE 26 — on
+2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
 **Current FILE 04 id (final, 2026-11-19):** `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`
 — 33,143 bytes, sha256 `88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946`,

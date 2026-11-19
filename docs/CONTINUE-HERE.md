@@ -148,3 +148,10 @@ All entries below come from live `gh`/`git`/Drive reads performed on 2026-11-19,
 - **Authority flags are unchanged and were not touched this pass:** `publish_authorized: false`, `auto_upload_enabled: false`, `trading_finance_access: false`, `automated_direct_youtube_push_allowed: false`, `youtube_applied_live: false`. `scripts/ch1_launch_schedule_gate.py` passes with `slots=6`, `english_only=true`.
 - **Baseline refresh:** full suite on this branch is `939 passed, 16 failed, 3 skipped, 1171 subtests passed`. All 16 failures are the known pre-existing unscoped set (`test_voice_system_gate`, `test_ultimate_workboard`, `test_voice_audition_registry`, `test_recovery_delta_gate`, `test_strict_line_progression_gate`, `test_exact_head_control_review`, `test_owner_control_pages`, `test_repository_hygiene`). The in-scope gate suite `tests/test_ch1_launch_schedule_gate.py` is `6 passed`.
 - **No scheduler was deployed.** Pre-staging is documentation plus a fail-closed gate, not an always-on publisher. The per-slot 24/7 publishing the Owner asked for can only start after an explicit Owner GO flips one named platform at a time.
+
+## 2026-11-19 Addendum — PR #117 opened and merged (corrects the line above)
+
+- This branch's final sync record shipped as **PR #117**, merged into `main` as `0c663fcea46e3c9d6eefaed5885f711ac2e937ea` (head `b8453187f36efa79319a1c643f1e5272a240ff71`).
+- Verified runs on PR #117: `pull_request_target` **44504978647 success**; `pull_request` **44504978369 success** (`scoped-pr` + `scoped-final` green after the Owner-scoped authorization comment `OWNER_SCOPED_PR_VALIDATION_V1` was posted on head `b845318`).
+- PR tally therefore becomes **117 total — 105 merged, 12 closed, 0 open**. Any earlier line stating "PR #117 does not exist" was true only up to the moment this branch opened it.
+- Post-merge `push` run on `main` still fails at the `audit` job by documented fail-closed design; **`main` is not green** and must not be reported as green.

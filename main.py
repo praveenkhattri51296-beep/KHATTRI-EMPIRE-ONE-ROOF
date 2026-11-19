@@ -868,9 +868,196 @@ PAUSE_FLAG_FILENAME = "PAUSE.flag"
 STOCK_LEDGER_FILENAME = "ch1-stock-ledger.json"
 DAEMON_MAX_ATTEMPTS_HARD_CAP = 5
 
+# RULE 15 (100% Air-Gapped Zero-Mix Law). Every pillar is declared here with the
+# exact boundary it may never cross. This table is the single machine-readable
+# answer to "is this pillar allowed to publish, and what may it touch?".
+# Anything not listed is treated as an unknown pillar and is refused, never
+# guessed. A pillar listed with publish_allowed=False has no publish path at all.
+PILLAR_ISOLATION: dict[str, dict[str, Any]] = {
+    "CH1": {
+        "name": "Unfortunately Human",
+        "rule": "RULE 11 + RULE 14 + RULE 15",
+        "language": "en",
+        "publish_allowed": False,
+        "publish_blocker": "awaiting_owner_receipt_and_owner_go",
+        "may_reference": ("CH1",),
+        "asset_roots": ("channel1-dark-v3",),
+        "delete_allowed": False,
+    },
+    "CH2": {
+        "name": "TOONBAAZI",
+        "rule": "RULE 13 + RULE 14 + RULE 15",
+        "language": "hi",
+        "publish_allowed": False,
+        "publish_blocker": "production_evidence_pending",
+        "may_reference": ("CH2",),
+        "asset_roots": ("toonbaazi",),
+        "delete_allowed": False,
+    },
+    "INSTAGRAM": {
+        "name": "Instagram (CH3 standby)",
+        "rule": "RULE 18 + RULE 15",
+        "language": "en",
+        "publish_allowed": False,
+        "publish_blocker": "pre_staged_not_authorized",
+        "may_reference": ("INSTAGRAM",),
+        "asset_roots": (),
+        "delete_allowed": False,
+    },
+    "FACEBOOK": {
+        "name": "Facebook",
+        "rule": "RULE 19 + RULE 15",
+        "language": "en",
+        "publish_allowed": False,
+        "publish_blocker": "pre_staged_not_authorized",
+        "may_reference": ("FACEBOOK",),
+        "asset_roots": (),
+        "delete_allowed": False,
+    },
+    "TRADING": {
+        "name": "Trading (owner personal account, permanently locked)",
+        "rule": "RULE 15 + RULE 22 + RULE 34",
+        "language": "en",
+        "publish_allowed": False,
+        "publish_blocker": "permanently_locked_no_agent_access",
+        "may_reference": (),
+        "asset_roots": (),
+        "delete_allowed": False,
+        "agent_access": False,
+    },
+}
+
+# Pillars that may never be referenced from any code path that acts on another
+# pillar. Trading is here because FILE 04 I4 locks it for every agent.
+SEALED_PILLARS = frozenset({"TRADING"})
+
 
 def _daemon_rule_failure(rule_id: str, detail: str) -> dict[str, str]:
     return {"rule": rule_id, "detail": detail, "rule_text": DAEMON_RULES.get(rule_id, "")}
+
+
+def resolve_pillar(raw: Any) -> dict[str, Any]:
+    """Resolve a pillar name to its declared boundary, or refuse it.
+
+    This is the only sanctioned way to learn what a pillar may do. An unknown or
+    unlisted pillar is refused outright; it is never defaulted to CH1.
+    """
+    if not isinstance(raw, str):
+        return {"ok": False, "rule": "R-AIRGAP", "detail": f"pillar_not_a_string:{type(raw).__name__}"}
+    key = raw.strip().upper()
+    if not key:
+        return {"ok": False, "rule": "R-AIRGAP", "detail": "pillar_empty"}
+    declared = PILLAR_ISOLATION.get(key)
+    if declared is None:
+        return {"ok": False, "rule": "R-AIRGAP", "detail": f"unknown_pillar:{key}"}
+    return {"ok": True, "pillar": key, **declared}
+
+
+def pillar_cross_reference_allowed(actor: str, target: str) -> dict[str, Any]:
+    """R-AIRGAP: may `actor` reference assets/state belonging to `target`?"""
+    actor_doc = resolve_pillar(actor)
+    target_doc = resolve_pillar(target)
+    if not actor_doc["ok"]:
+        return actor_doc
+    if not target_doc["ok"]:
+        return target_doc
+    actor_key = actor_doc["pillar"]
+    target_key = target_doc["pillar"]
+    if target_key in SEALED_PILLARS:
+        return {
+            "ok": False,
+            "rule": "R-AIRGAP",
+            "detail": f"sealed_pillar_reference:{actor_key}->{target_key}",
+        }
+    if actor_key == target_key:
+        return {"ok": True, "detail": "same_pillar"}
+    allowed = actor_doc["may_reference"]
+    if target_key in allowed:
+        return {"ok": True, "detail": "declared_reference"}
+    return {
+        "ok": False,
+        "rule": "R-AIRGAP",
+        "detail": f"cross_pillar_reference:{actor_key}->{target_key}",
+    }
+
+
+def audit_pillar_isolation() -> dict[str, Any]:
+    """R-AIRGAP + R-NODELETE: report the permanent boundary for every pillar.
+
+    Read-only. This function never uploads, never deletes, never mutates a config.
+    It exists so one command can prove the air-gap is intact across all pillars.
+    """
+    findings: list[dict[str, Any]] = []
+    pillars: dict[str, Any] = {}
+
+    for key, doc in PILLAR_ISOLATION.items():
+        entry: dict[str, Any] = {
+            "name": doc["name"],
+            "rule": doc["rule"],
+            "language": doc["language"],
+            "publish_allowed": doc["publish_allowed"],
+            "publish_blocker": doc["publish_blocker"],
+            "delete_allowed": doc["delete_allowed"],
+            "agent_access": doc.get("agent_access", True),
+        }
+        pillars[key] = entry
+
+        # R-NODELETE: no pillar may delete. A declared True is a hard finding.
+        if doc["delete_allowed"] is not False:
+            findings.append({"rule": "R-NODELETE", "detail": f"delete_not_sealed:{key}"})
+
+        # R-AIRGAP: a pillar may never reference itself through another pillar.
+        for other in PILLAR_ISOLATION:
+            if other == key:
+                continue
+            verdict = pillar_cross_reference_allowed(key, other)
+            if verdict["ok"] and other not in doc["may_reference"]:
+                findings.append(
+                    {"rule": "R-AIRGAP", "detail": f"undeclared_cross_reference:{key}->{other}"}
+                )
+
+        # R-AIRGAP: a sealed pillar must be closed to every agent.
+        if key in SEALED_PILLARS and doc.get("agent_access", True) is not False:
+            findings.append({"rule": "R-AIRGAP", "detail": f"sealed_pillar_open:{key}"})
+
+        # R-AIRGAP: a pillar that is allowed to publish must not be silently
+        # flipping on; publishing requires an explicit owner receipt, so any
+        # publish_allowed True without a blocker is a finding.
+        if doc["publish_allowed"] is True and not doc["publish_blocker"]:
+            findings.append({"rule": "R-AIRGAP", "detail": f"publish_without_blocker:{key}"})
+
+    return {
+        "version": 1,
+        "rule_text": DAEMON_RULES.get("R-AIRGAP", ""),
+        "six_pillar_boundary": "no_pillar_may_reach_another",
+        "pillar_count": len(PILLAR_ISOLATION),
+        "pillars": pillars,
+        "sealed_pillars": sorted(SEALED_PILLARS),
+        "findings": findings,
+        "ok": not findings,
+        "publish_authorized": False,
+        "upload_performed": False,
+        "network_used": False,
+        "deletion_performed": False,
+    }
+
+
+def run_pillar_isolation_lock(as_json: bool = False) -> int:
+    """CLI entry: prove the air-gap across every pillar. Exit 1 on any finding."""
+    report = audit_pillar_isolation()
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print("PILLAR ISOLATION — RULE 15 ZERO-MIX LAW")
+        for key, doc in report["pillars"].items():
+            gate = "OPEN" if doc["publish_allowed"] else "LOCKED"
+            print(f"  {key:10} {gate:7} lang={doc['language']:3} delete={doc['delete_allowed']}")
+        print(f"  sealed: {', '.join(report['sealed_pillars']) or 'none'}")
+        print(f"  findings: {len(report['findings'])}")
+        for finding in report["findings"]:
+            print(f"    {finding['rule']}: {finding['detail']}")
+        print(f"  RESULT: {'OK' if report['ok'] else 'REFUSED'}")
+    return 0 if report["ok"] else 1
 
 
 def _slot_publish_moment(slot: dict[str, Any]) -> datetime | None:
@@ -1297,6 +1484,11 @@ def cli(argv: list[str] | None = None) -> int:
     strict.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs")
     strict.add_argument("--max-attempts", type=int, default=1)
     strict.add_argument("--audit-only", action="store_true", help="Report refusals; upload nothing")
+    airgap = sub.add_parser(
+        "pillar-lock",
+        help="prove the RULE 15 zero-mix boundary for every pillar (read-only, no upload)",
+    )
+    airgap.add_argument("--json", action="store_true", help="Machine-readable report")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -1350,6 +1542,8 @@ def cli(argv: list[str] | None = None) -> int:
             return 2
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0
+    if command == "pillar-lock":
+        return run_pillar_isolation_lock(as_json=bool(getattr(args, "json", False)))
     if command == "ch1-daemon":
         masters: dict[str, tuple[Path, Path]] = {}
         for item in (args.master or []):

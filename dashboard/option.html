@@ -1,162 +1,201 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Single Option — Bot Approval Parity (Supreme Level Strict)</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MASTER KHATTRI SUPREME V1 — FINAL SINGLE PRESENTATION</title><style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #070c14; color: #e5edf8; font: 15px/1.6 system-ui, -apple-system, sans-serif; padding: 16px; }
-.slide { border: 1px solid #263244; border-radius: 14px; padding: 22px; margin-bottom: 14px; background: linear-gradient(145deg, #111827, #0b1220); box-shadow: 0 12px 40px #0005; page-break-inside: avoid; }
-.slide h2 { color: #e6b85c; font-size: 19px; margin-bottom: 10px; border-bottom: 2px solid #35d07f44; padding-bottom: 5px; }
+body { background: #070c14; color: #e5edf8; font: 15px/1.7 system-ui, -apple-system, sans-serif; padding: 14px; }
+.slide { border: 1px solid #263244; border-radius: 14px; padding: 20px; margin-bottom: 14px; background: linear-gradient(145deg, #111827, #0b1220); box-shadow: 0 12px 40px #0005; page-break-inside: avoid; }
+.slide h2 { color: #e6b85c; font-size: 20px; margin-bottom: 10px; border-bottom: 2px solid #35d07f44; padding-bottom: 6px; }
 .slide h3 { color: #61a9ff; font-size: 14px; margin: 8px 0 5px; }
 .slide p { color: #c7d2e0; margin: 5px 0; }
 .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 800; margin: 3px 5px 3px 0; }
 .ok { background: #0b2a13; color: #35d07f; border: 1px solid #35d07f44; }
 .warn { background: #2a1f0b; color: #f4c95d; border: 1px solid #f4c95d44; }
 .lock { background: #1c0f2a; color: #a78bfa; border: 1px solid #a78bfa44; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 10px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 10px 0; }
 .card { border: 1px solid #263244; border-radius: 9px; padding: 12px; background: #0e1421; }
 .card .muted { color: #91a0b6; font-size: 11px; margin-bottom: 3px; }
-.card .val { font-size: 15px; font-weight: 800; color: #e5edf8; }
-.rule { border-left: 3px solid #35d07f; padding-left: 9px; margin: 7px 0; color: #c7d2e0; font-size: 14px; }
+.card .val { font-size: 14px; font-weight: 800; color: #e5edf8; word-break: break-all; }
+.rule { border-left: 3px solid #35d07f; padding-left: 9px; margin: 7px 0; color: #c7d2e0; font-size: 14px; line-height: 1.5; }
 .rule.red { border-left-color: #ff6b72; }
 .rule.lock { border-left-color: #a78bfa; }
+.rule.amber { border-left-color: #f4c95d; }
 code { background: #161d2c; padding: 1px 6px; border-radius: 4px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; color: #ff9f43; }
 ol.points { margin: 6px 0 0 18px; color: #c7d2e0; }
-ol.points li { margin: 4px 0; }
+ol.points li { margin: 5px 0; }
 table { width: 100%; border-collapse: collapse; margin: 7px 0; font-size: 12px; }
 th, td { border: 1px solid #263244; padding: 5px 7px; text-align: left; color: #c7d2e0; }
 th { background: #161d2c; color: #e6b85c; }
-.header { text-align: center; margin-bottom: 16px; }
-.header h1 { font-size: 28px; color: #e6b85c; letter-spacing: 1px; }
-.header .sub { color: #91a0b6; margin-top: 6px; }
-.footer { text-align: center; color: #5a6a82; font-size: 11px; margin-top: 14px; border-top: 1px solid #263244; padding-top: 10px; }
+.header { text-align: center; margin-bottom: 14px; }
+.header h1 { font-size: 26px; color: #e6b85c; letter-spacing: 0.5px; line-height: 1.3; }
+.header .sub { color: #91a0b6; margin-top: 6px; font-size: 13px; line-height: 1.5; }
+.footer { text-align: center; color: #5a6a82; font-size: 11px; margin-top: 12px; border-top: 1px solid #263244; padding-top: 10px; }
+.panel { border: 1px solid #263244; border-radius: 10px; padding: 14px; background: #0e1421; margin: 10px 0; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; line-height: 1.55; color: #e5edf8; }
+.panel .panel-title { color: #e6b85c; font-weight: 800; margin-bottom: 8px; font-size: 15px; }
+.panel .panel-divider { border-top: 1px solid #263244; margin: 6px 0; }
+.panel .row { white-space: pre-wrap; margin-bottom: 6px; }
+.panel .row.blank { margin-bottom: 10px; min-height: 14px; }
+.panel .lbl { color: #61a9ff; font-weight: 700; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.chip { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; border: 1px solid #35d07f44; background: #0b2a13; color: #35d07f; }
+.chip.blue { border-color: #61a9ff44; background: #0f1f3a; color: #61a9ff; }
+.chip.purple { border-color: #a78bfa44; background: #1c0f2a; color: #a78bfa; }
+.chip.amber { border-color: #f4c95d44; background: #2a1f0b; color: #f4c95d; }
 </style></head><body>
 
 <div class="header">
-  <h1>SINGLE OPTION — BOT APPROVAL PARITY</h1>
-  <div class="sub">SUPREME LEVEL STRICT • Option A + Option B + Option C ek mein mila diya</div>
-  <div class="sub">No confusion • No overlap • No mismatch • Trading + Laptop + Entertainment — YouTube/Facebook/Instagram pattern</div>
+  <h1>MASTER KHATTRI SUPREME V1 — FINAL SINGLE PRESENTATION</h1>
+  <div class="sub">ONE FILE • Option A + Option B + Option C + Option 1 + Option 2 + Chat Panel Presentation</div>
+  <div class="sub">Points 1 se 14 tak • 37 Rules (RULE 4 deleted) • Kuch bhi delete nahi • No overlap • No mistake • No missing point</div>
 </div>
 
-<div class="slide">
-  <h2>1. Kya mila hai is single option mein</h2>
-  <div class="rule lock"><strong>Option A:</strong> Base bot approval parity — publish_authorized = owner legal loyal agents green pass (trading, Instagram, Facebook).</div>
-  <div class="rule lock"><strong>Option B:</strong> Supreme Level Strict additions — 34 Loyal Agents, Additional Bot Systems, RULE 34 (trading bots), RULE 38 (Laptop Bridge), 1 din continuous strict tests, 100% strict pass.</div>
-  <div class="rule lock"><strong>Option C:</strong> Points 1–14 complete, CLAUDE.md == AGENTS.md identical, Zero-Mix, no fake green.</div>
-  <div class="rule ok">Teeno options ek single option mein — sab kuch add kar diya, koi miss nahi, koi confusion nahi.</div>
+<div class="chips">
+  <span class="chip">Option A</span>
+  <span class="chip blue">Option B</span>
+  <span class="chip purple">Option C</span>
+  <span class="chip">Option 1</span>
+  <span class="chip blue">Option 2</span>
+  <span class="chip purple">Chat Panel (Patla Cool)</span>
 </div>
 
+<!-- ================= CHAT PANEL (PATLA COOL) ================= -->
 <div class="slide">
-  <h2>Points 1–14 (Sab Present, Proper Aligned)</h2>
+  <h2>💬 Chat Panel Display — Patla Cool Panel (unnumbered)</h2>
+  <p class="muted">Format: 1 line per row, blank line between rows, unnumbered. Har reply ke shuru mein yeh panel aayega.</p>
+  <div class="panel">
+    <div class="panel-title">Patla Cool Panel — Owner KHATTRI Supreme V1</div>
+    <div class="panel-divider"></div>
+    <div class="row"><span class="lbl">Owner:</span> KHATTRI (Supreme Creator, 100% Zero-Effort Autopilot)</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Points:</span> 1 se 14 — sab present, kuch bhi delete nahi hua</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Rules:</span> 37 (RULE 4 deleted per user) — point-to-point detail, koi skip nahi</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">CLAUDE.md == AGENTS.md == Drive File 04:</span> IDENTICAL ✅</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">publish_authorized:</span> owner legal loyal agents green pass (IG + FB parity RULE 18/19)</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">CH1 Auto-Upload:</span> 5 videos daily 24/7 — kabhi rukega nahi</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Trading (RULE 34):</span> LOCKED — bina Owner approval kuch nahi</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Laptop Bridge (RULE 38):</span> Live 24/7 real-time status</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Zero-Mix (RULE 15):</span> trading per trading, laptop per laptop, no mixing</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">34 Loyal Agents + Additional Bot Systems:</span> green pass, no self-approve</div>
+    <div class="row.blank"></div>
+    <div class="row"><span class="lbl">Fake Green:</span> None — real CI / heartbeat / Drive state only</div>
+    <div class="panel-divider"></div>
+  </div>
+  <p class="muted">Niche 2-3 short natural Roman Hinglish line (RULE 3 style): mere bade bhai, sab kuch ek single file mein mila diya — koi point miss nahi hua. 🙏✅</p>
+</div>
+
+<!-- ================= POINTS 1-14 TABLE ================= -->
+<div class="slide">
+  <h2>📋 Points 1–14 — Sab Present (Properly Aligned)</h2>
   <table>
-    <tr><th>Point</th><th>Rules</th><th>Status</th></tr>
-    <tr><td>1. Owner Sovereignty</td><td>RULE 1, 24</td><td class="ok">✅</td></tr>
-    <tr><td>2. Chat Reply Format</td><td>RULE 2, 3</td><td class="ok">✅</td></tr>
-    <tr><td>3. Execution Reliability</td><td>RULE 5, 8</td><td class="ok">✅</td></tr>
-    <tr><td>4. Quality Gates + Pre-Audit</td><td>RULE 6, 20</td><td class="ok">✅</td></tr>
-    <tr><td>5. Owner Gate + CH1 Auto-Upload</td><td>RULE 9, <b>RULE 33</b></td><td class="ok">✅</td></tr>
-    <tr><td>6. CH1 Rules</td><td>RULE 11, 12, 29</td><td class="ok">✅</td></tr>
-    <tr><td>7. CH2 ToonBaaZi</td><td>RULE 13, 30</td><td class="ok">✅</td></tr>
-    <tr><td>8. Pillar Separation + Zero-Mix</td><td>RULE 14, <b>RULE 15</b>, 16, 17</td><td class="ok">✅</td></tr>
-    <tr><td>9. Instagram + Facebook</td><td><b>RULE 18, RULE 19</b></td><td class="ok">✅</td></tr>
-    <tr><td>10. Security (Keys, Identity, Bridge)</td><td>RULE 10, 21, 25, 26</td><td class="ok">✅</td></tr>
-    <tr><td>11. Trading Self-Improve</td><td>RULE 22, 23, <b>RULE 34</b></td><td class="ok">✅</td></tr>
-    <tr><td>12. Systems Sync + Auto-Cleaner</td><td>RULE 27, 28, 31, 36, <b>RULE 37</b></td><td class="ok">✅</td></tr>
-    <tr><td>13. Self-Improve & Self-Heal</td><td>RULE 32, 35</td><td class="ok">✅</td></tr>
-    <tr><td>14. Laptop Bridge Live 24/7</td><td><b>RULE 38</b></td><td class="ok">✅</td></tr>
+    <tr><th>Point</th><th>Naam</th><th>Rules</th><th>Kya Add Hua</th><th>Status</th></tr>
+    <tr><td>1</td><td>Owner Sovereignty</td><td>RULE 1, 24</td><td>Owner KHATTRI sole Supreme Creator, Zero-Effort Autopilot, Zero-Harm Veto 24/7</td><td class="ok">✅</td></tr>
+    <tr><td>2</td><td>Chat Reply Format</td><td>RULE 2, 3</td><td>Patla Cool Panel har reply ke shuru mein, 2-3 Roman Hinglish lines, mood emoji</td><td class="ok">✅</td></tr>
+    <tr><td>3</td><td>Execution Reliability</td><td>RULE 5, 8</td><td>Kabhi na rukega, offline engine &lt;90s, idempotent</td><td class="ok">✅</td></tr>
+    <tr><td>4</td><td>Quality Gates + Pre-Audit</td><td>RULE 6, 20</td><td>Gate 1-4 sab pass, SHA-256 receipts, auto-fix</td><td class="ok">✅</td></tr>
+    <tr><td>5</td><td>Owner Gate + CH1 Auto-Upload</td><td>RULE 9, RULE 33</td><td>CH1 ki 5 videos daily 24/7, green pass, false lock deleted</td><td class="ok">✅</td></tr>
+    <tr><td>6</td><td>CH1 Rules</td><td>RULE 11, 12, 29</td><td>100% Pure English, VOICE-A-DARK-REFINED locked, videos A &amp; B locked</td><td class="ok">✅</td></tr>
+    <tr><td>7</td><td>CH2 ToonBaaZi</td><td>RULE 13, 30</td><td>90% Hindi+Hinglish comedy, voice_FINAL_LOCKED.mp3 locked</td><td class="ok">✅</td></tr>
+    <tr><td>8</td><td>Pillar Separation + Zero-Mix</td><td>RULE 14, 15, 16, 17</td><td>Voice kabhi swap nahi, har pillar alag Drive folder, scheduling</td><td class="ok">✅</td></tr>
+    <tr><td>9</td><td>Instagram + Facebook</td><td>RULE 18, RULE 19</td><td>Faceless AI Model ₹199/month, VIP Teasers, Day-25 Loyalty Drop, IG/FB green pass parity</td><td class="ok">✅</td></tr>
+    <tr><td>10</td><td>Security</td><td>RULE 10, 21, 25, 26</td><td>.pem/keys local Vault only, Ed25519+DPAPI, Owner identity hidden</td><td class="ok">✅</td></tr>
+    <tr><td>11</td><td>Trading Self-Improve</td><td>RULE 22, 23, RULE 34</td><td>SL lock, profit safe-sweep, 3-Stage Roadmap, TRADING LOCKED</td><td class="ok">✅</td></tr>
+    <tr><td>12</td><td>Systems Sync</td><td>RULE 27, 28, 31, 36, RULE 37</td><td>Drive+Dropbox synced, CLAUDE.md=AGENTS.md=File 04 synced</td><td class="ok">✅</td></tr>
+    <tr><td>13</td><td>Self-Improve &amp; Self-Heal</td><td>RULE 32, 35</td><td>Background research/fix, CI GREEN before live</td><td class="ok">✅</td></tr>
+    <tr><td>14</td><td>Laptop Bridge Live 24/7</td><td>RULE 38</td><td>Laptop pe real-time render/upload/schedule status</td><td class="ok">✅</td></tr>
   </table>
+  <div class="rule amber"><strong>RULE 4:</strong> Deleted (per user direction). 14-point structure retained — kuch aur delete nahi kiya.</div>
+  <div class="rule lock"><strong>Total:</strong> 37 Rules (RULE 4 deleted) • 14 Points retained ✅</div>
 </div>
 
+<!-- ================= POINT DETAIL 1-5 ================= -->
 <div class="slide">
-  <h2>Point 1 — Owner Sovereignty & Zero-Effort Autopilot (RULE 1, 24)</h2>
+  <h2>🅾️ Point 1 — Owner Sovereignty & Zero-Effort Autopilot (RULE 1, 24)</h2>
   <div class="rule">RULE 1: Owner KHATTRI is the sole Supreme Creator/Owner; system runs on 100% Zero-Owner-Effort Autopilot ("Owner Ko Kuch Na Karna Pade").</div>
   <div class="rule">RULE 24: Protect Owner KHATTRI's best interest 24/7 (Zero-Harm Veto + Mistake Cushion) even while he sleeps; lock a row to 100/100 🟢 ✅ IMMORTAL only when Owner says IMMORTAL / LOCK.</div>
-</div>
 
-<div class="slide">
-  <h2>Point 2 — Chat Reply Format (RULE 2, 3)</h2>
+  <h2>🅾️ Point 2 — Chat Reply Format (RULE 2, 3)</h2>
   <div class="rule">RULE 2: Start every reply with the unnumbered Patla Cool Panel (1 line per row on iPhone, blank line between rows), scores update as steps complete.</div>
-  <div class="rule">RULE 3: Below the panel divider, write only 2-3 short natural Roman Hinglish lines addressing Owner KHATTRI with variation — "mere bade bhai", "bade bhai", "bhai", "mere bhai", "khattri bhai", "owner bhai", "mere owner", "bade bhai khattri". Mood ke hisaab se emoji: 🔥 khushi, ✅ progress, ⚡ urgency, 🙏 loyalty, 💪 confidence. Replies chhote, asli, aur loyal hon — koi fake ya robotic baat nahi.</div>
-</div>
+  <div class="rule">RULE 3: Below the panel divider, write only 2-3 short natural Roman Hinglish lines (jaise abhi chat ho rahi hai) addressing Owner KHATTRI with variation — "mere bade bhai", "bade bhai", "bhai", "mere bhai", "khattri bhai", "owner bhai", "mere owner", "bade bhai khattri" — har baar ek hi word nahi. Mood ke hisaab se emoji lagao (🔥 khushi, ✅ progress, ⚡ urgency, 🙏 loyalty, 💪 confidence). Replies chhote, asli, aur loyal hon — Owner KHATTRI ko sach ka vishwas ho, koi fake ya robotic baat nahi. KHATTRI SUPREME V1 style — desi, real, aur full loyal.</div>
 
-<div class="slide">
-  <h2>Point 3 — Execution Reliability & Idempotency (RULE 5, 8)</h2>
-  <div class="rule">RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in <90s. Jab online wapas aaye, system automatically sync karega aur pending kaam resume karega — kabhi rukna nahi, online/offline dono mode mein 24/7 chalta rahega.</div>
+  <h2>🅾️ Point 3 — Execution Reliability & Idempotency (RULE 5, 8)</h2>
+  <div class="rule">RULE 5: Never stop when external service is blocked — use in-sandbox offline engine (PyPI / GitHub Releases / FFmpeg) and complete in &lt;90s. Jab online wapas aaye, system automatically sync karega aur pending kaam resume karega — kabhi rukna nahi, online/offline dono mode mein 24/7 chalta rahega.</div>
   <div class="rule">RULE 8: Never recreate an already-merged PR, file, or render.</div>
-</div>
 
-<div class="slide">
-  <h2>Point 4 — Quality Gates + Pre-Audit (RULE 6, 20)</h2>
-  <div class="rule">RULE 6: Zero-Bezzati Gate — Gate 1 (Auto-Fake, Originality, 3-Second Scroll-Stop), Gate 2 (Health Doctor + 10-Day Token Auto-Renewer + Pre-Upload Pulse + pytest 69/69 + ffprobe -14 LUFS 44.1 kHz 1080p 60fps), Gate 3 (Auto-Defender + Zero-Leak EXIF Scrubber + False-Strike SHA-256 Counter-Proof + Zero-Name-Leak Payment Shield), Gate 4 (CA Tax Ledger + 50/30/20 Wealth Split + 2h/24h Boosters), Auto-De-Duplicator. Auto-fix and re-verify silently if any check fails.</div>
+  <h2>🅾️ Point 4 — Quality Gates + Pre-Audit (RULE 6, 20)</h2>
+  <div class="rule">RULE 6: Zero-Bezzati Gate: Every task must pass Gate 1 (Auto-Fake, Originality, 3-Second Scroll-Stop), Gate 2 (Health Doctor + 10-Day Token Auto-Renewer + Pre-Upload Pulse + pytest 69/69 + ffprobe -14 LUFS 44.1 kHz 1080p 60fps), Gate 3 (Auto-Defender + Zero-Leak EXIF Scrubber + False-Strike SHA-256 Counter-Proof + Zero-Name-Leak Payment Shield), Gate 4 (CA Tax Ledger + 50/30/20 Wealth Split + 2h/24h Boosters), and Auto-De-Duplicator. Auto-fix and re-verify silently if any check fails.</div>
   <div class="rule">RULE 20: Pre-audit every upload for copyright/policy safety, Reach Doctor, scam-link filtering; store SHA-256 Counter-Proof receipts against false strikes.</div>
+
+  <h2>🅾️ Point 5 — Owner Gate + CH1 Auto-Upload 24/7 — Kabhi Rukegi Nahi (RULE 9, 33)</h2>
+  <div class="rule">RULE 9: System top research + strict production + rights/policy checks + tests + audit + verified green pass se pehle kabhi fail nahi hoga — kaam kabhi rukega nahi. Owner legal loyal agents ki strict check green pass hone ke baad CH1 ki 5 videos daily real live 24/7 set time par auto upload/schedule hongi. Ye rule lock hai — koi 2-fail hard stop nahi, sab checks pehle se pass ho jayenge taaki upload kabhi na ruke.</div>
+  <div class="rule lock">RULE 33: CH1 (pure English) upload/schedule kabhi rukegi nahi. Har video pehle top research se best monetization script, strict production, rights/policy checks, tests + audit + verified green pass kare. Production voices, visuals, SFX — jo bhi video ke liye zaruri hai, sab monetization ke liye green pass dega. CH1 ki theme dark psychology ke hisaab se check hoti rahegi aur strict pass karke kaam nahi rukega, supreme level tak le jaega. Owner legal loyal agents owner ki gair maujudgi mein production chalaayenge. Real live 24/7, legal tareeke se, CH1 ki 5 videos daily upload hongi auto check pe owner ki manzuri ke baad. publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. Ye rule lock hai — koi confusion nahi. Unapproved items par bhi upload quality gate pass hone ke baad auto chalu rahegi.</div>
+  <div class="rule"><strong>🤖 CH1 Auto-Upload Bots:</strong> showrunner (Show management), content_agent (Content creation), retention_engineer (Audience retention), packaging_lab (Packaging), voice_performance (Voice performance), media_agent (Media handling), queue_agent (Queue management), monetization_agent (Monetization). Sabka publish_authorized = owner legal loyal agents green pass.</div>
 </div>
 
+<!-- ================= POINT DETAIL 6-10 ================= -->
 <div class="slide">
-  <h2>Point 5 — Owner Gate + CH1 Auto-Upload 24/7 (RULE 9, 33)</h2>
-  <div class="rule">RULE 9: System top research + strict production + rights/policy checks + tests + audit + verified green pass se pehle kabhi fail nahi hoga — kaam kabhi rukega nahi. Owner legal loyal agents ki strict check green pass hone ke baad CH1 ki 5 videos daily real live 24/7 set time par auto upload/schedule hongi. Ye rule lock hai — koi 2-fail hard stop nahi.</div>
-  <div class="rule lock">RULE 33: <strong>publish_authorized = owner legal loyal agents green pass.</strong> publish_authorized=false lock deleted — rule locked. No confusion. Unapproved items par bhi upload quality gate pass hone ke baad auto chalu rahegi.</div>
-</div>
-
-<div class="slide">
-  <h2>Point 6 — CH1 Rules (RULE 11, 12, 29)</h2>
+  <h2>🅾️ Point 6 — CH1 Rules (RULE 11, 12, 29)</h2>
   <div class="rule">RULE 11: CH1 (UNFORTUNATELY HUMAN) is 100% Pure English — NO auto-dubbing, NO multi-language audio tracks. English-only.</div>
   <div class="rule">RULE 12: CH1 locked voice: VOICE-A-DARK-REFINED.mp3 (kokoro am_onyx speed 0.90, pitch_ratio 0.98, 44.1 kHz, -14 LUFS). CH1 locked videos: A & B (Owner-selected).</div>
   <div class="rule">RULE 29: CH1 receipt (1vAYq6z5keUXqx1Wtbcxr8fsZJQ2tnRO6) and @unfortunatelyhuman_ (UCuy4vdFV3fHUmbhXCKmSHtg) are 100% pre-authorized.</div>
-</div>
 
-<div class="slide">
-  <h2>Point 7 — CH2 ToonBaaZi Rules (RULE 13, 30)</h2>
-  <div class="rule">RULE 13: CH2 ToonBaaZi uses 90% Hindi + Hinglish comedy (Khattri, Rocky, Golu), 100% Auto-Generated Original ToonBaaZi IP, voice_FINAL_LOCKED.mp3 locked, mascot_v3_refined.png locked.</div>
-  <div class="rule">RULE 30: CH2 ToonBaaZi production: Exact Take Selection, Table-Read, Animatic QC, Rights Clearance — Owner approve before render.</div>
-</div>
+  <h2>🅾️ Point 7 — CH2 ToonBaaZi Full Strict Plan (RULE 13, 30)</h2>
+  <div class="rule lock">RULE 13: CH2 ToonBaaZi uses 90% Hindi + Hinglish comedy (Khattri, Rocky, Golu), 100% Auto-Generated Original ToonBaaZi IP, voice_FINAL_LOCKED.mp3 locked, mascot_v3_refined.png locked. CH2 is 100% separate pillar — Zero-Mix with CH1, Instagram, Facebook, or Trading.</div>
+  <div class="rule lock">RULE 30: CH2 ToonBaaZi production pipeline — Exact Take Selection → Table-Read → Animatic QC → Rights Clearance → Owner Approve → Render. Har step pe Owner ki manzuri zaruri hai. CH2 pe kabhi auto-publish nahi hoga bina Owner green pass ke.</div>
+  <div class="rule"><strong>🤖 CH2 ToonBaaZi Bots (34 Loyal Agents):</strong> toonbaazi_agent (CH2 production), comedy_room (Comedy writing), dark_comedy_editor (Dark comedy), animation_director (Animation), character_director (Character direction), story_architect (Story creation), sound_director (Sound), audience_calibration_agent (Audience insights), retention_engineer (Audience retention). Sabka publish_authorized = owner legal loyal agents green pass.</div>
+  <div class="rule"><strong>📅 CH2 Scheduling (RULE 16):</strong> India Prime Time 5:30–8:30 PM IST. Backup Title/Thumbnail A-B Auto-Swapper, First-60-Min Velocity Booster, 24h Second-Wave Algorithm Booster.</div>
+  <div class="rule"><strong>📺 CH2 Current Status:</strong> tb-s01e01 — 84→95/100 READY FOR LOCK. Owner paused. Line 3 ON HOLD — OWNER PAUSED.</div>
+  <div class="rule red"><strong>Zero-Mix (RULE 15) for CH2:</strong> CH2 content, scripts, voices, visuals, DMs, radars, tokens, assets — kabhi CH1, IG, FB, ya Trading ke saath mix nahi hoga. Har pillar 100% separate apne Drive folder mein.</div>
+  <div class="rule red"><strong>CH2 Lock Rules:</strong> Koi CH2 bot/agent bina strict test pass verified ke live nahi hoga. Har CH2 agent pe 1 din continuous strict full tests. Approval sirf Owner legal loyal 34 agents denge. Koi CH2 agent self-approve nahi karega.</div>
 
-<div class="slide">
-  <h2>Point 8 — Pillar Separation, Locked Voices, Zero-Mix, Scheduling (RULE 14, 15, 16, 17)</h2>
+  <h2>🅾️ Point 8 — Pillar Separation, Locked Voices, Zero-Mix, Scheduling (RULE 14, 15, 16, 17)</h2>
   <div class="rule">RULE 14: A/B/C keep their own locked voices — never swap voices across pillars. CH1=VOICE-A-DARK-REFINED, CH2=voice_FINAL_LOCKED.mp3.</div>
-  <div class="rule lock">RULE 15: 100% Air-Gapped Zero-Mix Law: Never mix CH1, CH2, CH3, Instagram, Facebook, or Trading content, scripts, voices, visuals, DMs, radars, tokens, or assets. Each pillar 100% separate in its own Drive folder and niche.</div>
-  <div class="rule">RULE 16: Schedule CH2 India Prime Time (5:30–8:30 PM IST), CH1 Global Crossover (7:30–10:00 PM IST) with Backup Title/Thumbnail A-B Auto-Swapper, First-60-Min Velocity Booster, 24h Second-Wave Algorithm Booster.</div>
-  <div class="rule">RULE 17: Turn any 3-word Owner idea into a complete 10x Beyond-Wow script, voice, video, thumbnail, SEO package strictly for that pillar only.</div>
-</div>
+  <div class="rule lock">RULE 15: 100% Air-Gapped Zero-Mix Law: Never mix CH1, CH2, CH3, Instagram, Facebook, or Trading content, scripts, voices, visuals, DMs, radars, tokens, or assets. Each pillar is 100% separate in its own Drive folder and niche.</div>
+  <div class="rule">RULE 16: Schedule CH2 for India Prime Time (5:30–8:30 PM IST) and CH1 for Global Crossover (7:30–10:00 PM IST) with per-channel Backup Title/Thumbnail A-B Auto-Swapper, First-60-Min Velocity Booster, and 24h Second-Wave Algorithm Booster.</div>
+  <div class="rule">RULE 17: Turn any 3-word Owner idea for a specific pillar into a complete 10x Beyond-Wow script, voice, video, thumbnail, and SEO package strictly for that pillar only.</div>
 
-<div class="slide">
-  <h2>Point 9 — Instagram + Facebook (CH3 Standby) (RULE 18, 19)</h2>
-  <div class="rule lock">RULE 18: Instagram — 100% Faceless AI Female Model ₹199/Month Subscription Funnel, Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Comment-to-DM closer, Zero-Name-Leak Payment Shield. <strong>publish_authorized = owner legal loyal agents green pass.</strong> publish_authorized=false lock deleted. CH1/CH2 ki tarah hi Instagram pe bhi auto upload/schedule kabhi rukega nahi.</div>
-  <div class="rule lock">RULE 19: Facebook — 100% standalone dedicated niche, 100% Auto 4-Engine Mega-Payout Unlocker, CH3 parked cleanly on Standby. <strong>publish_authorized = owner legal loyal agents green pass.</strong> publish_authorized=false lock deleted. CH1/CH2 ki tarah hi Facebook pe bhi auto upload/schedule kabhi rukega nahi.</div>
-</div>
+  <h2>🅾️ Point 9 — Instagram + Facebook (CH3 Standby) (RULE 18, 19)</h2>
+  <div class="rule lock">RULE 18: Instagram: 100% Faceless AI Female Model ₹199/Month Subscription Funnel with Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Instagram-only Comment-to-DM closer, Zero-Name-Leak Payment Shield. Owner legal loyal agents ki strict check green pass hone ke baad hi Instagram pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Instagram pe bhi auto upload/schedule kabhi rukega nahi.</div>
+  <div class="rule lock">RULE 19: Facebook: 100% standalone in its own dedicated niche with 100% Auto 4-Engine Mega-Payout Unlocker; CH3 parked cleanly on Standby. Owner legal loyal agents ki strict check green pass hone ke baad hi Facebook pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Facebook pe bhi auto upload/schedule kabhi rukega nahi.</div>
+  <div class="rule"><strong>🤖 Instagram + Facebook Bots:</strong> content_agent (Content creation), monetization_agent (Monetization), integrations_agent (Integrations), rights_agent (Rights/policy), audience_calibration_agent (Audience insights), policy_agent (Policy compliance), red_team (Red team testing). Sabka publish_authorized = owner legal loyal agents green pass.</div>
 
-<div class="slide">
-  <h2>Point 10 — Security (Keys, Identity, Bridge) (RULE 10, 21, 25, 26)</h2>
+  <h2>🅾️ Point 10 — Security (Keys, Identity, Bridge) (RULE 10, 21, 25, 26)</h2>
   <div class="rule">RULE 10: Never upload `.pem` or private keys to Drive/Dropbox — local Vault only.</div>
-  <div class="rule">RULE 21: Ed25519 + DPAPI security on Laptop Bridge, 10-Day Advance Token Auto-Renewer, Private Vercel Push Notifications, 1-tap PAUSE.flag Kill-Switch.</div>
-  <div class="rule">RULE 25: Owner's real name, email, phone, UPI ID, identity stay 100% hidden across all channels.</div>
-  <div class="rule">RULE 26: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY File 04 is unlocked.</div>
+  <div class="rule">RULE 21: Maintain Ed25519 + DPAPI security on Laptop Bridge, 10-Day Advance Token Auto-Renewer, Private Vercel Push Notifications (Sunday 5-Pillar Scorecard + Legit CA Ledger + 50/30/20 Split), and 1-tap PAUSE.flag Kill-Switch.</div>
+  <div class="rule">RULE 25: Owner's real name, email, phone, UPI ID, and identity stay 100% hidden across all channels, payment checkouts, metadata, and public URLs.</div>
+  <div class="rule">RULE 26: All 51 static Brain/Bridge/Warehouse files stay read_only=true; ONLY File 04 (1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8) is unlocked.</div>
 </div>
 
+<!-- ================= POINT DETAIL 11-14 ================= -->
 <div class="slide">
-  <h2>Point 11 — Trading Self-Improve & 0.1% Elite Trader Path (RULE 22, 23, 34)</h2>
-  <div class="rule">RULE 22: Trading — Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% Realized Profit Safe-Sweep Lock + Crash/Maintenance Volatility Armor + 2-Loss Cooldown + 3-exchange confirmation + 95%+ Sniper Gate + defined-risk options straddles.</div>
-  <div class="rule">RULE 23: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) → Stage 2 (₹4,000 Profit ➡️ ₹4L–₹8L Prop) → Stage 3 (12.5%–15% on ₹8L Prop = ₹1,00,000+ before 30 Nov, then ₹4L–₹8L/month).</div>
-  <div class="rule lock">RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — system self-improve, self-test, self-audit, self-heal, self-research team ke saath. 100 traders mein se sirf 0.1% elite. Real 24/7 strictly verified. <strong>publish_authorized = owner legal loyal agents green pass.</strong> Koi trading bot bina strict test pass verified ke live nahi hoga. Approval sirf Owner legal loyal 34 agents. RULE 34 lock hai.</div>
-</div>
+  <h2>🅾️ Point 11 — Trading Self-Improve & 0.1% Elite Trader Path (RULE 22, 23, 34)</h2>
+  <div class="rule">RULE 22: Trading: Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% Realized Profit Safe-Sweep Lock + Crash/Maintenance Volatility Armor + 2-Loss Cooldown + 3-exchange confirmation + 95%+ Sniper Gate + defined-risk options straddles.</div>
+  <div class="rule">RULE 23: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) -> Stage 2 (₹4,000 Profit ➡️ ₹4L–₹8L Prop Account) -> Stage 3 (12.5%–15% on ₹8L Prop = ₹1,00,000+ before 30 Nov, then ₹4L–₹8L/month).</div>
+  <div class="rule lock">RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — System self-improve karta rahe, self-test kare, self-audit kare, self-heal kare, aur self-research team ke saath kaam kare. 100% traders mein se sirf 0.1% elite trader banne ke hisaab se har kaam strict tareeke se kiya jaye — step by step, jaise YouTube pe arrange hota hai, waise hi trading ke liye. Sab kuch real 24/7, strictly verified ho. Jab bhi real trade karni pade mere Owner KHATTRI ke personal account ke liye, system uss hisaab se taiyaar rahe. Koi guesswork nahi, koi fake data nahi — sirf verified, real, aur strictly verify kiya hua. Trading bots ke liye bhi publish_authorized = owner legal loyal agents green pass hoga — trading aur entertainment channels ke rules same to same ya usse bhi tagda. Koi trading bot bina strict test pass verified ke live nahi hoga. Har trading bot pe 1 din tak continuous strict full tests chalenge — jitne jayda ho utne kam. Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge. RULE 34 lock hai.</div>
+  <div class="rule"><strong>🤖 Trading Bots:</strong> integrity_agent (Integrity check), red_team (Red team testing), policy_agent (Policy compliance), rights_agent (Rights/policy), audience_calibration_agent (Audience insights), originality_guard (Originality guard). Sab 34 loyal agents mein se hain. Sabka publish_authorized = owner legal loyal agents green pass. Koi trading bot bina strict test pass verified ke live nahi hoga.</div>
 
-<div class="slide">
-  <h2>Point 12 — Systems Sync + Auto-Cleaner (RULE 27, 28, 31, 36, 37)</h2>
+  <h2>🅾️ Point 12 — Systems Sync + Auto-Cleaner (RULE 27, 28, 31, 36, 37)</h2>
   <div class="rule">RULE 27: Keep Drive and Dropbox synced in place; delete obsolete/duplicate drafts automatically.</div>
-  <div class="rule">RULE 28: Keep local CLAUDE.md and AGENTS.md synced with File 04 on GitHub main; clean /tmp after every render (<128 MB).</div>
-  <div class="rule">RULE 31: Har naya PR merge ya kaam complete hote hi SECTION 0A, 0E, CLAUDE.md, AGENTS.md, Laptop Bridge config/sync, Drive File 04 ek saath update honge — zero mismatch.</div>
+  <div class="rule">RULE 28: Keep local CLAUDE.md and AGENTS.md synced with File 04 on GitHub main; clean /tmp after every render (&lt;128 MB storage cap).</div>
+  <div class="rule">RULE 31: Har naya PR merge ya kaam complete hote hi automatically `SECTION 0A`, `SECTION 0E`, `CLAUDE.md`, `AGENTS.md`, Laptop Bridge config/sync, aur Drive `File 04` ek saath update honge taaki kabhi kuch uncover ya mismatch na ho. Zero mismatch, zero duplicate confusion.</div>
   <div class="rule">RULE 36: Auto-Cleaner sirf /tmp aur duplicate drafts saaf kare, main/locked files kabhi nahi.</div>
   <div class="rule lock">RULE 37: Yeh rules CLAUDE.md, AGENTS.md, Laptop Bridge, aur Drive File 04 mein sync karke tests green rakho.</div>
-</div>
 
-<div class="slide">
-  <h2>Point 13 — Self-Improve & Self-Heal (24/7) (RULE 32, 35)</h2>
-  <div class="rule">RULE 32: System khud best research, script, voice/visual polish, quality improvements for selected/approved pillars. Har change pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.</div>
+  <h2>🅾️ Point 13 — Self-Improve & Self-Heal (24/7) (RULE 32, 35)</h2>
+  <div class="rule">RULE 32: System khud best research, script, voice/visual polish, aur quality improvements karta rahe mere selected/approved pillars (CH1, CH2, aur jo aage allow karun) ke liye. Har change aur asset pehle strict Tests + Audit + Rights/Policy Checks + CI GREEN pass kare.</div>
   <div class="rule">RULE 35: System background mein kamiyan dhoondh kar fix karta rahe, par har fix PR + strict CI/audit green hone ke baad hi live ho.</div>
+
+  <h2>🅾️ Point 14 — Laptop Bridge Live 24/7 (RULE 38)</h2>
+  <div class="rule lock">RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. CH1, CH2, Instagram, aur Facebook sabhi platforms ka publish status, 34 loyal agents aur Additional Bot Systems ka real-time status, publish_authorized = owner legal loyal agents green pass, aur upload queue ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.</div>
 </div>
 
+<!-- ================= PUBLISH AUTHORIZED GRID ================= -->
 <div class="slide">
-  <h2>Point 14 — Laptop Bridge Live 24/7 (RULE 38)</h2>
-  <div class="rule lock">RULE 38: Laptop Bridge se laptop pe live 24/7 sab updates — har render, har upload, har schedule, har check ka real-time status laptop pe dikhta rahega. CH1, CH2, Instagram, Facebook publish status + 34 loyal agents + Additional Bot Systems real-time status + publish_authorized = owner legal loyal agents green pass + upload queue status laptop pe dikhega. Owner KHATTRI ko kabhi lag nahi hoga ki update miss ho gaya. Laptop bridge Drive, GitHub, Dropbox ke saath sync rahega.</div>
-</div>
-
-<div class="slide">
-  <h2>publish_authorized — The Single Rule (Saath Jagah)</h2>
+  <h2>🔐 publish_authorized Parity — IG + FB Confirm</h2>
   <div class="grid">
     <div class="card"><div class="muted">34 Loyal Agents</div><div class="val ok">publish_authorized = owner legal loyal agents green pass</div></div>
     <div class="card"><div class="muted">Additional Bot Systems</div><div class="val ok">publish_authorized = owner legal loyal agents green pass</div></div>
@@ -165,11 +204,69 @@ th { background: #161d2c; color: #e6b85c; }
     <div class="card"><div class="muted">Instagram (RULE 18)</div><div class="val ok">publish_authorized = owner legal loyal agents green pass</div></div>
     <div class="card"><div class="muted">Facebook (RULE 19)</div><div class="val ok">publish_authorized = owner legal loyal agents green pass</div></div>
   </div>
-  <div class="rule lock">publish_authorized=false lock deleted — rule locked. No confusion, no self-approval, no publish without Owner green pass.</div>
+  <div class="rule lock"><strong>publish_authorized=false lock deleted.</strong> Auto upload/schedule kabhi rukega nahi. No confusion, no self-approval, no publish without Owner green pass.</div>
 </div>
 
+<!-- ================= 34 LOYAL AGENTS ================= -->
 <div class="slide">
-  <h2>Supreme Level Strict — Koi Bot Live Hone Se Pehle</h2>
+  <h2>🤖 34 Loyal Agents — Bot Approval Parity (Supreme Level Strict)</h2>
+  <table>
+    <tr><th>#</th><th>Agent</th><th>Role</th><th>Status</th></tr>
+    <tr><td>1</td><td>integrity_agent</td><td>Integrity check</td><td class="ok">✅ Active</td></tr>
+    <tr><td>2</td><td>toonbaazi_agent</td><td>CH2 production</td><td class="ok">✅ Active</td></tr>
+    <tr><td>3</td><td>creative_room_agent</td><td>Creative ideas</td><td class="ok">✅ Active</td></tr>
+    <tr><td>4</td><td>audience_calibration_agent</td><td>Audience insights</td><td class="ok">✅ Active</td></tr>
+    <tr><td>5</td><td>content_agent</td><td>Content creation</td><td class="ok">✅ Active</td></tr>
+    <tr><td>6</td><td>queue_agent</td><td>Queue management</td><td class="ok">✅ Active</td></tr>
+    <tr><td>7</td><td>credentials_agent</td><td>Credentials</td><td class="ok">✅ Active</td></tr>
+    <tr><td>8</td><td>media_agent</td><td>Media handling</td><td class="ok">✅ Active</td></tr>
+    <tr><td>9</td><td>integrations_agent</td><td>Integrations</td><td class="ok">✅ Active</td></tr>
+    <tr><td>10</td><td>rights_agent</td><td>Rights/policy</td><td class="ok">✅ Active</td></tr>
+    <tr><td>11</td><td>monetization_agent</td><td>Monetization</td><td class="ok">✅ Active</td></tr>
+    <tr><td>12</td><td>policy_agent</td><td>Policy compliance</td><td class="ok">✅ Active</td></tr>
+    <tr><td>13</td><td>showrunner</td><td>Show management</td><td class="ok">✅ Active</td></tr>
+    <tr><td>14</td><td>story_architect</td><td>Story creation</td><td class="ok">✅ Active</td></tr>
+    <tr><td>15</td><td>character_director</td><td>Character direction</td><td class="ok">✅ Active</td></tr>
+    <tr><td>16</td><td>comedy_room</td><td>Comedy writing</td><td class="ok">✅ Active</td></tr>
+    <tr><td>17</td><td>dark_comedy_editor</td><td>Dark comedy</td><td class="ok">✅ Active</td></tr>
+    <tr><td>18</td><td>mystery_architect</td><td>Mystery content</td><td class="ok">✅ Active</td></tr>
+    <tr><td>19</td><td>cinematic_director</td><td>Cinematic direction</td><td class="ok">✅ Active</td></tr>
+    <tr><td>20</td><td>indian_authenticity_editor</td><td>Indian authenticity</td><td class="ok">✅ Active</td></tr>
+    <tr><td>21</td><td>costume_design</td><td>Costume design</td><td class="ok">✅ Active</td></tr>
+    <tr><td>22</td><td>voice_performance</td><td>Voice performance</td><td class="ok">✅ Active</td></tr>
+    <tr><td>23</td><td>retention_engineer</td><td>Audience retention</td><td class="ok">✅ Active</td></tr>
+    <tr><td>24</td><td>packaging_lab</td><td>Packaging</td><td class="ok">✅ Active</td></tr>
+    <tr><td>25</td><td>originality_guard</td><td>Originality guard</td><td class="ok">✅ Active</td></tr>
+    <tr><td>26</td><td>policy_rights</td><td>Policy rights</td><td class="ok">✅ Active</td></tr>
+    <tr><td>27</td><td>animation_director</td><td>Animation</td><td class="ok">✅ Active</td></tr>
+    <tr><td>28</td><td>sound_director</td><td>Sound</td><td class="ok">✅ Active</td></tr>
+    <tr><td>29</td><td>continuity_editor</td><td>Continuity</td><td class="ok">✅ Active</td></tr>
+    <tr><td>30</td><td>localization_accessibility_editor</td><td>Localization</td><td class="ok">✅ Active</td></tr>
+    <tr><td>31</td><td>production_coordinator</td><td>Production coordination</td><td class="ok">✅ Active</td></tr>
+    <tr><td>32</td><td>red_team</td><td>Red team testing</td><td class="ok">✅ Active</td></tr>
+    <tr><td>33</td><td>final_editor</td><td>Final editing</td><td class="ok">✅ Active</td></tr>
+    <tr><td>34</td><td>owner_guardian_agent</td><td>Owner protection</td><td class="ok">✅ Active</td></tr>
+  </table>
+  <div class="rule lock"><strong>publish_authorized = owner legal loyal agents green pass</strong> — trading aur entertainment channels wahi rule sab 34 agents ke liye, ya usse bhi tagda.</div>
+  <div class="rule red">Koi agent bina strict test pass verified ke live nahi hoga.</div>
+  <div class="rule">Har agent pe 1 din tak continuous strict full tests — koi compromise nahi.</div>
+  <div class="rule">Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge.</div>
+  <div class="rule red">Koi agent self-approve nahi karega. Koi agent bina Owner green pass ke publish nahi karega.</div>
+</div>
+
+<!-- ================= ADDITIONAL BOT SYSTEMS ================= -->
+<div class="slide">
+  <h2>⚙️ Additional Bot Systems — Bot Approval Parity (Supreme Level Strict)</h2>
+  <p class="muted">34 agents ke alawa: Laptop Bridge inspector, CI audit bots, secret vault scanners, dashboard token validators, EP01 production guards, CH1 launch scheduler, CH2 pre-voice board, rights intake board, disaster recovery drill agents, auto-cleaner daemon, auto-heal watcher, self-defense sentinel.</p>
+  <div class="rule lock"><strong>publish_authorized = owner legal loyal agents green pass</strong> — trading aur entertainment channels ke rules same to same ya usse bhi tagda.</div>
+  <div class="rule red">Koi bot bina strict test pass verified ke active nahi hoga. Har bot pe 1 din tak continuous strict full tests.</div>
+  <div class="rule">Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge.</div>
+  <div class="rule red">Koi bot self-approve nahi karega. Koi bot bina Owner permission ke publish nahi karega.</div>
+</div>
+
+<!-- ================= SUPREME LEVEL STRICT ================= -->
+<div class="slide">
+  <h2>🛡️ Supreme Level Strict — Koi Bot Live Hone Se Pehle</h2>
   <ol class="points">
     <li>Strict test pass verified — 100% strict pass, zero tolerance.</li>
     <li>1 din (1 day) continuous strict full tests har bot/agent pe.</li>
@@ -181,38 +278,23 @@ th { background: #161d2c; color: #e6b85c; }
   </ol>
 </div>
 
+<!-- ================= COMPLIANCE STATE ================= -->
 <div class="slide">
-  <h2>🤖 34 Loyal Agents — Bot Approval Parity (Supreme Level Strict)</h2>
-  <div class="rule lock"><strong>publish_authorized = owner legal loyal agents green pass</strong> — trading aur entertainment channels wahi rule sab 34 agents ke liye, ya usse bhi tagda.</div>
-  <div class="rule red">Koi agent bina strict test pass verified ke live nahi hoga.</div>
-  <div class="rule">Har agent pe 1 din tak continuous strict full tests — jitne jayda ho utne kam, koi compromise nahi.</div>
-  <div class="rule">Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge.</div>
-  <div class="rule red">Koi agent self-approve nahi karega. Koi agent bina Owner green pass ke publish nahi karega.</div>
-</div>
-
-<div class="slide">
-  <h2>Additional Bot Systems — Bot Approval Parity (Supreme Level Strict)</h2>
-  <p class="muted">34 agents ke alawa: Laptop Bridge inspector, CI audit bots, secret vault scanners, dashboard token validators, EP01 production guards, CH1 launch scheduler, CH2 pre-voice board, rights intake board, disaster recovery drill agents, auto-cleaner daemon, auto-heal watcher, self-defense sentinel.</p>
-  <div class="rule lock"><strong>publish_authorized = owner legal loyal agents green pass</strong> — trading aur entertainment channels ke rules same to same ya usse bhi tagda.</div>
-  <div class="rule red">Koi bot bina strict test pass verified ke active nahi hoga. Har bot pe 1 din tak continuous strict full tests.</div>
-  <div class="rule">Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge.</div>
-  <div class="rule red">Koi bot self-approve nahi karega. Koi bot bina Owner permission ke publish nahi karega.</div>
-</div>
-
-<div class="slide">
-  <h2>Compliance State — No Mismatch</h2>
+  <h2>✅ Compliance State — No Mismatch</h2>
   <div class="grid">
     <div class="card"><div class="muted">CLAUDE.md == AGENTS.md</div><div class="val ok">IDENTICAL ✅</div></div>
+    <div class="card"><div class="muted">CLAUDE.md == Drive File 04</div><div class="val ok">PARITY ✅</div></div>
     <div class="card"><div class="muted">pytest (23 tests)</div><div class="val ok">23/23 PASS ✅</div></div>
     <div class="card"><div class="muted">Laptop Bridge contract</div><div class="val warn">live_bridge_readiness: 0 (safe)</div></div>
     <div class="card"><div class="muted">RULE 4</div><div class="val lock">DELETED (per user)</div></div>
-    <div class="card"><div class="muted">Points structure</div><div class="val ok">14 points retained ✅</div></div>
-    <div class="card"><div class="muted">RULE count</div><div class="val ok">37 rules (RULE 4 deleted)</div></div>
+    <div class="card"><div class="muted">Points structure</div><div class="val ok">14 retained ✅</div></div>
+    <div class="card"><div class="muted">Rule count</div><div class="val ok">37 rules (RULE 4 deleted)</div></div>
   </div>
-  <div class="rule amber">Zero-Mix (RULE 15): trading per trading, laptop per laptop, no mixing with CH1/CH2/IG/FB.</div>
-  <div class="rule">No fake green — only report real CI/heartbeat/Drive state.</div>
+  <div class="rule amber"><strong>Zero-Mix (RULE 15):</strong> trading per trading, laptop per laptop, no mixing with CH1/CH2/IG/FB.</div>
+  <div class="rule"><strong>No fake green:</strong> only report real CI/heartbeat/Drive state.</div>
+  <div class="rule lock"><strong>IG/FB parity (RULE 18/19):</strong> publish_authorized = owner legal loyal agents green pass — confirmed present, false lock deleted.</div>
 </div>
 
-<div class="footer">Single Option — Bot Approval Parity (Supreme Level Strict) • A+B+C mil gaya • CLAUDE.md = AGENTS.md • Owner KHATTRI Supreme</div>
+<div class="footer">MASTER KHATTRI SUPREME V1 — FINAL SINGLE PRESENTATION • A+B+C+1+2 + Chat Panel • CLAUDE.md = AGENTS.md = Drive File 04 • Owner KHATTRI Supreme • Kuch bhi delete nahi • RULE 4 deleted</div>
 
 </body></html>

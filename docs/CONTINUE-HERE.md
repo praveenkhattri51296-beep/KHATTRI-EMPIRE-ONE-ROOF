@@ -153,5 +153,5 @@ All entries below come from live `gh`/`git`/Drive reads performed on 2026-11-19,
 
 - This branch's final sync record shipped as **PR #117**, merged into `main` as `0c663fcea46e3c9d6eefaed5885f711ac2e937ea` (head `b8453187f36efa79319a1c643f1e5272a240ff71`).
 - Verified runs on PR #117: `pull_request_target` **44504978647 success**; `pull_request` **44504978369 success** (`scoped-pr` + `scoped-final` green after the Owner-scoped authorization comment `OWNER_SCOPED_PR_VALIDATION_V1` was posted on head `b845318`).
-- PR tally therefore becomes **117 total — 105 merged, 12 closed, 0 open**. Any earlier line stating "PR #117 does not exist" was true only up to the moment this branch opened it.
+- PR tally therefore becomes **117 total — 105 merged, 12 closed, 0 open** *as of commit `0c663fc`*. PR counts are point-in-time only and must always be re-derived from `gh pr list --state all --limit 200`; never quote a stored count as current. Any earlier line stating "PR #117 does not exist" was true only up to the moment this branch opened it.
 - Post-merge `push` run on `main` still fails at the `audit` job by documented fail-closed design; **`main` is not green** and must not be reported as green.

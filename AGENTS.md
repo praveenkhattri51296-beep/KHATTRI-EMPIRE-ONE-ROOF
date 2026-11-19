@@ -99,7 +99,7 @@ RULE 22: Trading: Point #14 Instant Zero-Loss Cost-to-Cost SL lock + Daily 50% R
 
 RULE 23: Trading 3-Stage Roadmap: Stage 1 (₹1,000 ➡️ ₹4,500) -> Stage 2 (₹4,000 Profit ➡️ ₹4L–₹8L Prop Account) -> Stage 3 (12.5%–15% on ₹8L Prop = ₹1,00,000+ before 30 Nov, then ₹4L–₹8L/month).
 
-RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — System self-improve karta rahe, self-test kare, self-audit kare, self-heal kare, aur self-research team ke saath kaam kare. 100% traders mein se sirf 0.1% elite trader banne ke hisaab se har kaam strict tareeke se kiya jaye — step by step, jaise YouTube pe arrange hota hai, waise hi trading ke liye. Sab kuch real 24/7, strictly verified ho. Jab bhi real trade karni pade mere Owner KHATTRI ke personal account ke liye, system uss hisaab se taiyaar rahe. Koi guesswork nahi, koi fake data nahi — sirf verified, real, aur strictly verify kiya hua. Trading bots ke liye bhi publish_authorized = owner legal loyal agents green pass hoga — trading aur entertainment channels ke rules same to same ya usse bhi tagda. Koi trading bot bina strict test pass verified ke live nahi hoga. Har trading bot pe 1 din tak continuous strict full tests chalenge — jitne jayda ho utne kam. Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge. RULE 34 lock hai.
+RULE 34: Trading Self-Improve & 0.1% Elite Trader Path — System self-improve karta rahe, self-test kare, self-audit kare, self-heal kare, aur self-research team ke saath kaam kare. 100% traders mein se sirf 0.1% elite trader banne ke hisaab se har kaam strict tareeke se kiya jaye — step by step, jaise YouTube pe arrange hota hai, waise hi trading ke liye. Sab kuch real 24/7, strictly verified ho. Jab bhi real trade karni pade mere Owner KHATTRI ke personal account ke liye, system uss hisaab se taiyaar rahe. Koi guesswork nahi, koi fake data nahi — sirf verified, real, aur strictly verify kiya hua. RULE 34 lock hai.
 
 ---
 
@@ -127,7 +127,7 @@ RULE 35: System background mein kamiyan dhoondh kar fix karta rahe, par har fix 
 
 ## Point 14: Laptop Bridge Live 24/7
 
-RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. CH1, CH2, Instagram, aur Facebook sabhi platforms ka publish status, 34 loyal agents aur Additional Bot Systems ka real-time status, publish_authorized = owner legal loyal agents green pass, aur upload queue ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
+RULE 38: Laptop Bridge se bhi laptop pe live 24/7 sab updates hote rahenge jese Drive aur GitHub pe hote hain — har render, har upload, har schedule, aur har check ka real-time status laptop pe dikhta rahega. CH1, CH2, Instagram, aur Facebook sabhi platforms ka publish status, publish_authorized = owner legal loyal agents green pass, aur upload queue ka real-time status laptop pe dikhta rahega. Owner KHATTRI ko kabhi lag nahi hoga ki koi update miss ho gaya. Laptop bridge Drive, GitHub, aur Dropbox ke saath sync rahega.
 
 ---
 
@@ -193,14 +193,6 @@ LINE 6: IN PROGRESS — Trading Self-Improve & 0.1% Elite Trader Path — system
 - Koi agent bina Owner green pass ke publish nahi karega 🔒
 - Retired families (babloo, jarvis, dark_channel, cloud_autopilot, ecosystem_lock, panel_vault, auto_publish, render_queue, short_from_long, tool_scout) wapas nahi ayengi 🚫
 - Har agent ka kaam owner legal loyal agents green pass ke baad hi live hoga
-
-**34 Loyal Agents — Bot Approval Parity (Supreme Level Strict):**
-Sab 34 loyal agents ke liye publish_authorized = owner legal loyal agents green pass hoga — yehi rule jo trading aur entertainment channels (CH1, CH2, Instagram, Facebook) ke liye hai, wahi rule sab 34 agents ke liye bhi, ya usse bhi tagda. Koi agent bina strict test pass verified ke live nahi hoga. Har agent pe 1 din tak continuous strict full tests chalenge — jitne jayda ho utne kam, koi compromise nahi. Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge. Laptop Bridge se leke sab jagah pe yeh rule lagu hoga. Koi agent self-approve nahi karega. Koi agent bina Owner green pass ke publish nahi karega.
-
-**Additional Bot Systems (34 agents ke alawa):** 34 loyal agents ke alawa system mein aur bhi bot/automation systems hain — Laptop Bridge inspector, CI audit bots, secret vault scanners, dashboard token validators, EP01 production guards, CH1 launch scheduler, CH2 pre-voice board, rights intake board, disaster recovery drill agents, auto-cleaner daemon, auto-heal watcher, and self-defense sentinel. Ye sab bhi owner legal loyal agents green pass ke baad hi active hote hain.
-
-**Additional Bot Systems — Bot Approval Parity (Supreme Level Strict):**
-34 agents ke alawa sab additional bot systems ke liye publish_authorized = owner legal loyal agents green pass hoga — trading aur entertainment channels ke rules same to same ya usse bhi tagda. Koi bot bina strict test pass verified ke active nahi hoga. Har bot pe 1 din tak continuous strict full tests chalenge — jitne jayda ho utne kam. Sirf 100% strict pass hone ke baad hi approval milega. Approval sirf Owner legal loyal 34 agents denge. Laptop Bridge se leke sab jagah pe yeh rule lagu hoga. Koi bot self-approve nahi karega. Koi bot bina Owner permission ke publish nahi karega.
 
 ---
 

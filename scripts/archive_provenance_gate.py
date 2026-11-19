@@ -7,8 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / 'state/tracked-archive-provenance-2026-11-13.json'
-RECORD_SHA256 = 'b64d95cdcf2165ce36cc3689acffedffc8f300979afc9478f9e4522a6d914ae3'
-SOURCE_COMMIT = '1a6e8e722cc35b2f47dd3fa3525e998525d92b46'
+RECORD_SHA256 = '0d0c5a3b2eb707fecb323552795903702bc51cb202525634505c2cf5eb10ff90'
+SOURCE_COMMIT = 'd419535788676ddc40608d18de9eb55330549738'
 
 
 def evaluate(path=RECORD, root=ROOT):

@@ -786,3 +786,172 @@ class UploadEngineFailClosedTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------------------
+# Stay-awake and stock daemon.
+#
+# These never touch a real Windows power plan and never reach the network. The
+# preview path is what CI sees; the apply path is driven with an injected runner
+# so command construction is verified without changing any machine.
+# ---------------------------------------------------------------------------
+class StayAwakeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._saved = os.environ.get("GITHUB_ACTIONS")
+
+    def tearDown(self) -> None:
+        if self._saved is None:
+            os.environ.pop("GITHUB_ACTIONS", None)
+        else:
+            os.environ["GITHUB_ACTIONS"] = self._saved
+
+    def test_preview_changes_nothing_by_default(self) -> None:
+        report = _cli_main.apply_stay_awake()
+        self.assertEqual(report["state"], "PREVIEW_ONLY_NOTHING_CHANGED")
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["commands_executed"], 0)
+        self.assertGreaterEqual(len(report["steps"]), 6)
+
+    def test_never_weakens_security_surfaces(self) -> None:
+        report = _cli_main.apply_stay_awake()
+        self.assertFalse(report["screen_lock_disabled"])
+        self.assertFalse(report["vault_guard_weakened"])
+        self.assertFalse(report["consent_gate_weakened"])
+
+    def test_plan_uses_stable_guids_not_localised_aliases(self) -> None:
+        plan = _cli_main.build_stay_awake_plan()
+        joined = " ".join(" ".join(step["command"]) for step in plan).lower()
+        for alias in (" standby-timeout-dc", " monitor-timeout-dc", " hibernate-timeout-dc"):
+            self.assertNotIn(alias, joined)
+        self.assertIn("5ca83367-6e45-459f-a27b-476b1d01c936", joined)  # lid close
+        self.assertIn("f15576e8-98b7-4186-b944-eafa664402d9", joined)  # away mode
+
+    def test_apply_refuses_on_ci(self) -> None:
+        os.environ["GITHUB_ACTIONS"] = "true"
+        executed: list[object] = []
+
+        def runner(*args, **kwargs):
+            executed.append(args)
+            raise AssertionError("power change attempted on CI")
+
+        report = _cli_main.apply_stay_awake(apply=True, runner=runner)
+        self.assertEqual(report["state"], "REFUSED_ON_CI_RUNNER")
+        self.assertFalse(report["applied"])
+        self.assertEqual(executed, [])
+
+    def test_apply_runs_only_the_planned_commands(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        seen: list[list[str]] = []
+
+        class _Ok:
+            returncode = 0
+
+        def runner(command, **kwargs):
+            seen.append(command)
+            return _Ok()
+
+        report = _cli_main.apply_stay_awake(apply=True, runner=runner)
+        self.assertTrue(report["applied"], report)
+        self.assertEqual(report["state"], "APPLIED")
+        planned = [step["command"] for step in _cli_main.build_stay_awake_plan()]
+        self.assertEqual(seen, planned)
+        for command in seen:
+            self.assertEqual(command[0], "powercfg")
+
+    def test_failure_is_reported_not_hidden(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+
+        class _Fail:
+            returncode = 1
+
+        report = _cli_main.apply_stay_awake(apply=True, runner=lambda c, **k: _Fail())
+        self.assertFalse(report["applied"])
+        self.assertEqual(report["state"], "PARTIAL_OR_FAILED")
+        self.assertTrue(report["failures"])
+
+
+class StockDaemonTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.consents = self.tmp / "consents"
+        self.consents.mkdir()
+        self.owner = _SignedOwner(self.tmp / "owner")
+        self._saved = {k: os.environ.get(k) for k in ("GITHUB_ACTIONS", "KHATTRI_ENGINE_ALLOW")}
+
+    def tearDown(self) -> None:
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        self._tmp.cleanup()
+
+    def _tty(self):
+        class _Tty:
+            def isatty(self):
+                return True
+
+        original = _cli_main.sys.stdin
+        _cli_main.sys.stdin = _Tty()
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ["KHATTRI_ENGINE_ALLOW"] = "YES_I_AM_THE_OWNER"
+        return original
+
+    def test_refuses_without_the_owner_guard(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+        with self.assertRaises(_cli_main.UploadRefused):
+            _cli_main.run_stock_daemon(vault=self.tmp / "vault", consent_dir=self.consents)
+
+    def test_skips_every_slot_without_consent_and_never_signs(self) -> None:
+        original = self._tty()
+        try:
+            report = _cli_main.run_stock_daemon(
+                vault=self.tmp / "vault", consent_dir=self.consents,
+                owner_pubkey_path=self.owner.public_key,
+            )
+        finally:
+            _cli_main.sys.stdin = original
+        self.assertFalse(report["signed_anything"])
+        self.assertFalse(report["delete_executed"])
+        self.assertFalse(report["wipe_executed"])
+        self.assertEqual(report["attempts"], 0)
+        states = {row["state"] for row in report["receipts"]}
+        self.assertEqual(states, {"SKIPPED_NO_CONSENT"})
+        self.assertTrue(report["receipts_written"])
+
+    def test_attempt_budget_is_bounded(self) -> None:
+        original = self._tty()
+        try:
+            with self.assertRaises(_cli_main.UploadRefused):
+                _cli_main.run_stock_daemon(vault=self.tmp / "vault", consent_dir=self.consents,
+                                           max_attempts=999)
+        finally:
+            _cli_main.sys.stdin = original
+
+    def test_writes_one_receipt_line_per_slot(self) -> None:
+        original = self._tty()
+        try:
+            report = _cli_main.run_stock_daemon(
+                vault=self.tmp / "vault", consent_dir=self.consents,
+                owner_pubkey_path=self.owner.public_key, slots=["S04_NEW", "S05_NEW"],
+            )
+        finally:
+            _cli_main.sys.stdin = original
+        path = self.tmp / "vault" / "receipts" / _cli_main.STOCK_STATE_FILENAME
+        self.assertTrue(path.is_file())
+        lines = [line for line in path.read_text().splitlines() if line.strip()]
+        self.assertEqual(len(lines), len(report["receipts"]))
+        for line in lines:
+            self.assertIn(json.loads(line)["slot_id"], {"S04_NEW", "S05_NEW"})
+
+    def test_readiness_probe_makes_no_network_call(self) -> None:
+        with _NetworkTrap() as trap:
+            report = _cli_main.inspect_stock_readiness(
+                owner_pubkey_path=self.owner.public_key, slots=["S04_NEW"],
+            )
+        self.assertEqual(trap.calls, [])
+        self.assertFalse(report["network_call_executed"])
+        self.assertEqual(report["total"], 1)
+        self.assertFalse(report["slots"][0]["ready"])

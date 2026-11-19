@@ -76,3 +76,160 @@ Pre-staged means format, metadata, language/air-gap rules, thumbnails and target
 ### If any of this drifts
 
 Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1_LAUNCH_KIT_OK` when every locked value matches and `CH1_LAUNCH_KIT_BLOCKED` otherwise, and it never prints hashes. Blocked means stop and fix the config — never weaken the gate to clear the message.
+
+---
+
+# CH1 Live-Auto Activation Plan — Owner-Gated, NOT ACTIVE
+
+**Status: PHASE 0 — design only. Nothing in this section is enabled.** Every flag
+stays `false` today. This section exists so the Owner KHATTRI can approve a real,
+legal auto-upload path in one reviewed step instead of an unsafe boolean flip.
+Written 2026-11-19 against the code as it actually is, not against the aspiration.
+
+## 0. Why a flag flip alone cannot work (the honest starting point)
+
+CH1 cannot go live-auto by editing one `true`. Three independent facts, all verified
+in this repository:
+
+1. **The flag is a tripwire, not a switch.** `scripts/ch1_launch_schedule_gate.py`
+   requires `publish_authorized is False`, and its 12-attack red-team swarm opens
+   with `escalate_publish_authorized`, which must be **blocked** for the swarm to
+   pass. `deployment/ch1_ch2_worker/worker.py` raises `ch1_publish_lock_breached` and
+   `ch1_schedule_publish_lock_breached` on `true`. `tests/` and the hygiene gate all
+   assert `false`. Flipping it turns the safety system RED.
+2. **No publisher exists.** `main.py::build_legal_ch1_upload_plan` is explicitly
+   `dry_run_only: true` / `network_call_executed: false`. The worker is a read-only
+   readiness monitor whose normal state is `MONITORING_READY_PUBLISH_LOCKED`. There is
+   no `videos.insert` call anywhere in the tree.
+3. **No always-on host.** The only scheduled job is `control-plane.yml` at
+   `cron "17 */6 * * *"`, a read-only audit. GitHub cron is best-effort, can be
+   delayed or dropped, and must never hold a long-lived publishing credential.
+
+So live-auto is a **capability to be built**, not a switch to be found. The plan below
+builds it while keeping every current guarantee intact.
+
+## 1. The central design decision: replace "must be false" with "cannot be true without proof"
+
+The naive GO flips the invariant from *false* to *true*, which weakens safety. The
+correct GO **moves the invariant** to something stronger:
+
+> `publish_authorized: true` is acceptable **only if** an unexpired, Ed25519-signed,
+> asset-hash-bound Owner authorization exists for that exact slot — and every other
+> precondition is also green. Otherwise it is still a hard failure.
+
+That keeps the red-team swarm meaningful instead of deleting it. The swarm's attacks
+get **rewritten**, not removed. New required attacks (each must be BLOCKED):
+
+| New attack | Must remain blocked |
+| --- | --- |
+| set `publish_authorized: true` with no authorization file | yes |
+| valid authorization, but `asset_sha256` mismatch | yes |
+| valid authorization, but expired | yes |
+| valid authorization for slot A, used to publish slot B | yes |
+| valid signature, but replayed for a second upload (RULE 8) | yes |
+| valid authorization, but kill switch / dead-man tripped | yes |
+| authorization present, but `privacyStatus: public` requested directly | yes |
+| authorization present, but delete/wipe attempted | yes |
+| authorization present, but CH2/IG/FB/trading asset referenced | yes |
+
+Net effect: **more** enforced checks than today, and auto-upload becomes possible only
+with cryptographic Owner consent.
+
+## 2. The six layers
+
+### L1 — Owner GO artifact (signed, not a boolean)
+A single file `config/ch1-publish-authorization.json` (new, scoped path), containing:
+`slot_ids[]` (exact, whitelist), per-slot `asset_sha256` + `thumbnail_sha256`,
+`channel_id` (pinned), `not_before` / `expires_at` (short window, e.g. 30 days),
+`max_uploads`, and an **Ed25519 `signature`** over the canonical JSON.
+Reuses the existing `verify_owner_signature_gate` machinery already in
+`deployment/ch1_ch2_worker/worker.py`. Signing happens **on the Owner's laptop** with
+`owner-priv.pem`, which never leaves the personal encrypted vault (RULE 10).
+Anything unsigned, expired, over-limit or hash-mismatched = BLOCKED.
+
+### L2 — Gate semantics rewrite (`scripts/ch1_launch_schedule_gate.py`)
+`publish_authorized` becomes a **derived** value:
+`authorization_valid AND assets_match AND rights_clear AND kill_switch_off AND schedule_sane`.
+The 9 attacks above are added to the swarm. `delete`, `wipe`, `direct public push`
+and `auto_publish_without_oauth` stay permanently false and are never derived.
+Existing guarantees preserved: English-only (RULE 11), 30–35 s Shorts retention,
+`'You/Your'` hooks, zero-mix (RULE 15), locked originals immutable.
+
+### L3 — Credential isolation
+OAuth **refresh token** lives only in the Owner's local encrypted vault via the
+existing `autopilot/secret_vault.py` + `scripts/vault_control.py` (OpenSSL AES-256 +
+HMAC, `0700`/`0600`, `O_NOFOLLOW`). Scopes stay exactly
+`youtube.upload` + `youtube.readonly` — `main.py::audit_youtube_oauth_scopes` already
+makes Gmail/Drive/Contacts/Photos and `force-ssl` (delete-capable) *mathematically*
+unreachable. Never in Git, never in Drive text, never in a container image, never
+echoed in logs.
+
+### L4 — A real always-on host (the genuine blocker)
+| Option | Verdict |
+| --- | --- |
+| GitHub Actions cron | ❌ best-effort, drops runs, unsafe for publish creds |
+| **Laptop Bridge v11** (`1X952KgV…AcdW0`) | ✅ **recommended** — Owner's own machine, vault already local, RULE 38 |
+| VPS + systemd (`deployment/vps/ch1-ch2-worker.service.example`) | ✅ optional standby, needs its own vault copy |
+Publishing requires the laptop awake at slot time. Honest limitation to accept or
+mitigate with wake timers; a VPS standby is the only true 24/7 option.
+
+### L5 — Publisher (`scripts/ch1_publish_executor.py`, new)
+One slot per invocation. Order is mandatory and fail-closed:
+1. verify signed authorization → 2. verify asset + thumbnail SHA-256 → 3. verify
+kill switch + dead-man → 4. verify quota → 5. **resumable upload with
+`privacyStatus: private` + `publishAt`** (schedule only, never direct `public`) →
+6. verify official API read-back (channel id, title, privacy) → 7. append receipt
+(video id, asset sha256, slot id, timestamp) to the hash-chained ledger.
+Idempotent per RULE 8: an existing receipt for that slot **hard-refuses** a second
+upload. No delete capability, ever.
+
+### L6 — Legal & policy compliance at publish time
+`selfDeclaredMadeForKids: false`, `categoryId: 27`, en-US only, no dubbing, no
+translated captions, rights-clearance receipt present for the exact asset SHA-256,
+official policy review current, no copyright/synthetic-media misrepresentation, YPP
+compliance. These are the existing gates — they must be **green at the moment of
+upload**, not at the moment of planning.
+
+## 3. Phased activation (each phase separately Owner-approved)
+
+| Phase | Content | Publish state |
+| --- | --- | --- |
+| **0 (now)** | this plan; everything false | all `false` |
+| **1** | build L1/L2/L5 + tests + rewritten 21-attack swarm, `--dry-run` only | all `false` |
+| **2** | Owner loads refresh token into local vault; one manual rehearsal upload as **private, unscheduled** | all `false` |
+| **3** | Owner signs authorization for **ONE** slot (`S01_A`) | that slot only |
+| **4** | expand slot-by-slot to the 6-slot cadence | per-slot authorization |
+
+Phase 1 is safe to build now: it changes no behaviour with `publish_authorized: false`
+and can be proven by the full suite + swarm. Phases 2–4 need the Owner's physical
+laptop, vault and signature — they cannot be done from this sandbox, and will not be
+claimed as done.
+
+## 4. Risk register
+
+| Risk | Mitigation |
+| --- | --- |
+| Token leak | vault-only, least-privilege scopes, no logs, no Git/Drive |
+| Double upload (RULE 8) | per-slot receipt hard-refuse + idempotency key |
+| Wrong channel | pinned `channel_id` + API read-back before/after |
+| Policy strike / demonetisation | policy + rights + originality gates must be green at upload time |
+| Quota exhaustion | pre-flight quota check, `max_uploads` in authorization |
+| Laptop asleep at slot | wake timer, or VPS standby |
+| Silent drift | gate fails closed; 6-hourly read-only audit stays green |
+| Scope creep into other pillars | authorization is CH1-only; zero-mix assertion in executor |
+
+## 5. What this plan deliberately does NOT change
+
+Delete **OFF**, wipe **OFF**, `trading_finance_access: false`, CH2 / Instagram /
+Facebook `publish_authorized: false`, 100% air-gapped zero-mix (RULE 15),
+`automated_direct_youtube_push_allowed` stays `false` (schedule-only, never instant
+public push), `unlist_only_policy` stays `true` (never permanent delete).
+
+## 6. Blast radius note
+
+`scripts/ch1_launch_schedule_gate.py`, `deployment/ch1_ch2_worker/worker.py`,
+`config/ch1-youtube-launch-schedule.json` and their tests **are** in `SCOPED_PATHS`,
+so Phase 1 is technically eligible for a scoped PR. Because it rewrites a
+safety-critical validator, it should still be treated as a reviewed bootstrap and
+land with the Owner's `OWNER_SCOPED_PR_VALIDATION_V1` authorization — and the swarm
+must be seen to grow, not shrink.

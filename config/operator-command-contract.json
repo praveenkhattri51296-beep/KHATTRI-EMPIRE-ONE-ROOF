@@ -47,5 +47,289 @@
     "Babloo or retired-channel upload paths",
     "private signing keys or old token bundles"
   ],
-  "truth": "This contract hardens the existing local safe-cycle endpoint. It does not create remote laptop control, authorize publishing, prove OAuth, or revive the retired bridge."
+  "truth": "This contract hardens the existing local safe-cycle endpoint. It does not create remote laptop control, authorize publishing, prove OAuth, or revive the retired bridge.",
+  "ecosystem_index": {
+    "schema": "OWNER_SCOPED_PR_VALIDATION_V1",
+    "marker": "OWNER_SCOPED_PR_VALIDATION_V1",
+    "version": 1,
+    "name": "MASTER ECOSYSTEM INDEX & CANONICAL VAULT",
+    "owner": "KHATTRI",
+    "authority": "Owner KHATTRI Supreme V1",
+    "index_revision": 1,
+    "written_utc": "2026-11-19T11:30:22Z",
+    "drive_verified_utc": "2026-11-19T11:30:22Z",
+    "canonical_source_of_truth": {
+      "owner_rules_document": {
+        "drive_file_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+        "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
+        "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
+      },
+      "repository": "praveenkhattri51296-beep/youtube-uploader",
+      "branch": "main",
+      "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
+    },
+    "parity": {
+      "drive_file_04": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+      "repo_config": "config/ecosystem-index.json",
+      "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
+      "precedence": "If this repo mirror ever disagrees with Drive FILE 04, FILE 04 wins and this mirror is corrected.",
+      "verification": "Drive IDs resolved live through the Drive API on 2026-11-19 before this record was written; each verified entry carries the returned name and timestamp."
+    },
+    "hard_rules": [
+      "I1. This index is a READ-ONLY map. A row existing here grants NO publishing, trading, deletion or wipe authority (CANON-DRIVE, CANON-ACTIONS).",
+      "I2. Never create a second FILE 04 and never create a second index. Update in place only; a duplicate is exactly the drift this record prevents.",
+      "I3. Only Google Drive FILE 04 and GitHub main are authoritative for owner rules. Any old Dropbox copy is superseded and must not be written to.",
+      "I4. Trading/finance access is LOCKED for every agent on every row below, including the Trading Bot Vault row itself (RULE 15, CANON-FINANCE)."
+    ],
+    "vaults": [
+      {
+        "row": "A1",
+        "key": "laptop_kit_v11",
+        "drive_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
+        "name": "00-KHATTRI-LAPTOP-24X7-CORE-V11",
+        "type": "folder",
+        "status": "ACTIVE_SINGLE_ACTIVE_KIT",
+        "in_use": true,
+        "use": "The only laptop kit to use.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_modified_utc": "2026-11-17T16:02:33Z",
+        "holds": [
+          "Khattri-Sovereign-Core-v11-Laptop-Kit.zip",
+          "Khattri-Sovereign-Core-v11-Laptop-Kit/",
+          "README-START-HERE-V11.txt",
+          "SHA256-KIT-V11.txt",
+          "blind_inspector.py",
+          "1-START-LIVE-24X7-CORE-V11.cmd",
+          "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
+          "3-INSTALL-WINDOWS-AUTOSTART.cmd",
+          "4-REMOVE-WINDOWS-AUTOSTART.cmd",
+          "app/",
+          "runtime/",
+          "KHATTRI-BLIND-OUTPUT/"
+        ],
+        "note": "Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes). GitHub main has since moved ahead; GitHub main wins on any disagreement. Never upload this older inner config back over main.",
+        "fail_closed": false
+      },
+      {
+        "row": "A2",
+        "key": "laptop_kit_v10",
+        "drive_id": "15RNnX42GuburSAECYrmq0Kb5sovql6X2",
+        "name": "00-KHATTRI-LAPTOP-24X7-CORE-V10",
+        "type": "folder",
+        "status": "ARCHIVED_SUPERSEDED_DO_NOT_USE",
+        "in_use": false,
+        "superseded_by": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
+        "use": "ARCHIVED. Kept only so no past work is lost. Never install, never patch, never delete.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_parent": "0ACm4InNHDVQyUk9PVA",
+        "holds": [
+          "previous laptop generation (v10); contents not enumerated in this pass"
+        ],
+        "fail_closed": true
+      },
+      {
+        "row": "A3",
+        "key": "legal_youtube_uploader_kit",
+        "drive_id": "1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0",
+        "name": "00-KHATTRI-YOUTUBE-LEGAL-UPLOADER",
+        "type": "folder",
+        "status": "ACTIVE_REFERENCE_KIT",
+        "in_use": true,
+        "use": "Active reference kit for the legal CH1 upload workflow. The kit is the procedure; it does not authorize upload.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_modified_utc": "2026-11-17T16:21:28Z",
+        "holds": [
+          "Khattri-YouTube-Legal-Uploader-v1.zip",
+          "README-YOUTUBE-LEGAL-UPLOADER.txt",
+          "SHA256-YT-LEGAL-UPLOADER-V1.txt"
+        ],
+        "fail_closed": false
+      },
+      {
+        "row": "A4",
+        "key": "master_continuity_vault",
+        "drive_id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
+        "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+        "type": "folder",
+        "status": "OWNER_PROTECTED_DO_NOT_TOUCH",
+        "in_use": true,
+        "use": "Owner-protected master continuity record. Read only, and only on explicit Owner permission. Never write into it from a PR. Never delete, move or rename it.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_modified_utc": "2026-11-15T08:55:59Z",
+        "holds": [
+          "ULTIMATE-EXTREME-GOD-TIER-MASTER-HANDOFF-POST-PR62.txt",
+          "TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py"
+        ],
+        "note": "The Trading Bot Vault (A6) physically lives INSIDE this folder, so any write here risks touching a trading path. Treat as sealed.",
+        "fail_closed": true
+      },
+      {
+        "row": "A5",
+        "key": "sleep_income_niche_research_lab",
+        "drive_id": "1CkRlFYDDu7gzrjxOBtuQmO0w0bLxlJxv",
+        "name": "06-LEGIT-AUTOPILOT-INCOME-LAB",
+        "type": "folder",
+        "status": "ACTIVE_RESEARCH_ONLY",
+        "in_use": true,
+        "use": "Active research reference. Backend research only — no live action.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_parent": "1FWDJ9aoi-eHlvy8UyWd0CzxTU6vJToUl",
+        "holds": [
+          "00-SUPREME-LOYALTY",
+          "00-DELTA-EXCHANGE-RESEARCH-LAB"
+        ],
+        "holds_verified": false,
+        "note": "The folder ID is verified; the two inner names are Owner-supplied and were not re-enumerated in this pass. Verify by listing before acting on them.",
+        "fail_closed": false
+      },
+      {
+        "row": "A6",
+        "key": "trading_bot_vault",
+        "drive_id": "1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH",
+        "name": "🚫 DO NOT TOUCH — MONEY TRADING BOT",
+        "type": "folder",
+        "status": "LOCKED",
+        "in_use": false,
+        "use": "LOCKED — trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_parent": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
+        "trading_finance_access": false,
+        "note": "Listed for completeness of the map only. RULE 22/23/34 describe Owner-side trading intent; they grant no agent access (CANON-FINANCE).",
+        "fail_closed": true
+      },
+      {
+        "row": "A7",
+        "key": "personal_encrypted_vault",
+        "drive_id": "1ovqUh0ggImpPeYDOcJ1aBaJ44mfYVdUh",
+        "name": "PERSONAL_ENCRYPTED_VAULT",
+        "type": "folder",
+        "status": "OWNER_PRIVATE",
+        "in_use": true,
+        "use": "Owner-private Cryptomator container target. The only permitted home for owner-priv.pem and any private key material (RULE 10). Never upload a .pem to Drive, Dropbox or GitHub; never place key material in a text file.",
+        "verified": true,
+        "verified_utc": "2026-11-19T11:30:22Z",
+        "observed_modified_utc": "2026-11-15T08:55:59Z",
+        "note": "The passphrase and recovery key exist ONLY on the Owner's laptop; they are never requested, stored or echoed in chat, Git or logs.",
+        "fail_closed": true
+      }
+    ],
+    "unverified_or_stale": [
+      {
+        "row": "B1",
+        "drive_id": "1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8",
+        "resolves": false,
+        "observed": "Drive API returns 404",
+        "appears_in": [
+          "FILE 04 original header",
+          "RULE 26"
+        ],
+        "status": "STALE_PENDING_OWNER_CONFIRMATION",
+        "action": "Treat as stale until the Owner confirms the canonical ID. Do not create a replacement file to 'fix' it."
+      },
+      {
+        "row": "B2",
+        "drive_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+        "resolves": true,
+        "observed": "text/plain, 17652 bytes before this index, modified 2026-11-19T10:45:23Z",
+        "observed_sha256_before_index": "874794ffe8df192dce3473bdac3bdc123e002caa0b46adfa8b15da501d89c1a0",
+        "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
+        "action": "A Drive search for 'FILE 04' returns exactly one file. This is it. Never create a second FILE 04."
+      },
+      {
+        "row": "B3",
+        "items": [
+          "00-SUPREME-LOYALTY",
+          "00-DELTA-EXCHANGE-RESEARCH-LAB",
+          "ULTIMATE-EXTREME-GOD-TIER-MASTER-HANDOFF-POST-PR62.txt",
+          "TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py"
+        ],
+        "status": "OWNER_SUPPLIED_LABELS_NOT_RE_ENUMERATED",
+        "action": "Parent folder IDs are verified; inner entries were not re-enumerated in this pass. Verify by listing before acting on them."
+      }
+    ],
+    "platform_authority": {
+      "CH1": {
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "delete_existing_videos_allowed": false,
+        "wipe_authorized": false,
+        "automated_direct_youtube_push_allowed": false,
+        "status": "PRE_STAGED_VERIFIED_PUBLISH_IS_MANUAL_OWNER_STEP"
+      },
+      "CH2": {
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "trading_finance_access": false,
+        "status": "PRE_STAGED_NOT_AUTHORIZED"
+      },
+      "Instagram": {
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "trading_finance_access": false,
+        "status": "PRE_STAGED_NOT_AUTHORIZED"
+      },
+      "Facebook": {
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "trading_finance_access": false,
+        "status": "PRE_STAGED_NOT_AUTHORIZED"
+      },
+      "Trading": {
+        "publish_authorized": false,
+        "trading_finance_access": false,
+        "status": "LOCKED"
+      },
+      "activation_rule": "Only an explicit Owner GO flips one named platform at a time."
+    },
+    "locks": {
+      "air_gapped_zero_mix": true,
+      "zero_mix_rule": "RULE 15",
+      "delete_off": true,
+      "wipe_off": true,
+      "trading_finance_access": false,
+      "credentials_never_in_repo_or_drive_text": true,
+      "second_file_04_forbidden": true,
+      "dropbox_write_forbidden": true
+    },
+    "ch1_live_auto_reality": {
+      "flag_is_not_the_publisher": true,
+      "repository_contains_publish_call": false,
+      "main_py_mode": "DRY_RUN_UPLOAD_PLAN_ONLY",
+      "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
+      "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
+      "true_flag_treated_as": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
+      "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
+      "what_remains_manual": "the final human upload — by design, and that is the legal posture",
+      "owner_go_requires_all_of": [
+        "flag flip in config/ch1-youtube-launch-schedule.json",
+        "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
+        "matching worker + test expectations",
+        "a genuinely deployed always-on scheduler with real OAuth (none exists today)"
+      ],
+      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · PUBLISH = MANUAL OWNER STEP",
+      "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the Owner GO items exist"
+    },
+    "boundaries": {
+      "mutates_laptop": false,
+      "mutates_cloud": false,
+      "publishes_content": false,
+      "authorizes_publish": false,
+      "authorizes_trading": false,
+      "authorizes_deletion": false,
+      "authorizes_wipe": false,
+      "accepts_owner_consent": false,
+      "claims_live_drive_reads_beyond_verified_utc": false
+    },
+    "truth": "Read-only ecosystem map. Every drive_id marked verified was resolved live on 2026-11-19. This record flips no flag and grants no authority; it does not prove Owner consent, laptop connectivity, rights clearance, publication or audience outcome."
+  }
 }

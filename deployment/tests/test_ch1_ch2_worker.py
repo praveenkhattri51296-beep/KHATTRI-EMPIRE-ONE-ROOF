@@ -877,6 +877,28 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertIn("KHATTRI SOVEREIGN CORE v11", dash_html)
             self.assertIn("./inspector", dash_html)
             self.assertNotIn("127.0.0.1", dash_html)
+            # The page used to render twelve fixed tiles and print string
+            # literals such as a hardcoded safety row. Every tile now reads a
+            # named field off /inspector, so the page cannot show a stale green.
+            for tile_id in ("lock_publish", "lock_delete", "lock_wipe",
+                            "lock_upload", "ch1_state", "ch1_next", "ch1_ready",
+                            "ch1_assets", "ch2_state", "ch2_ep", "bridge",
+                            "vajra", "remote", "vault_locks", "blind_state",
+                            "blind_read", "blind_zones", "blind_sig",
+                            "blind_manifest", "agents", "agents_split", "triad",
+                            "voice_qc", "cleaner", "defense", "heal", "legal",
+                            "cycle", "loyalty"):
+                with self.subTest(tile=tile_id):
+                    self.assertIn(f'id="{tile_id}"', dash_html)
+            for field in ("publish_authorized", "delete_existing_videos",
+                          "auto_upload_enabled", "ch1_queue_next_slot",
+                          "ch1_queue_ready", "bridge_contract_verified",
+                          "trinetra_vajra_verified", "blind_zero_content_read",
+                          "blind_protected_zones", "ch1_state", "ch2_episode"):
+                with self.subTest(field=field):
+                    self.assertIn(field, dash_html)
+            # A fixed safety string would hide a real flip; it must be absent.
+            self.assertNotIn("'Publish OFF · Delete OFF · Wipe OFF'", dash_html)
 
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)

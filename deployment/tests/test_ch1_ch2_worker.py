@@ -2469,3 +2469,57 @@ class E4DExecutorResultTests(unittest.TestCase):
                 json.dumps({"ok": False}), encoding="utf-8")
             ops = worker.summarize_stage1_ops(ledger)
             self.assertEqual(ops["e4d_executor_result"]["state"], "report_invalid")
+
+
+class ThermalThrottleTests(unittest.TestCase):
+    """Kit v11.10+: the worker honors the thermal guard's THROTTLE.flag."""
+
+    def test_no_flag_means_not_throttled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            self.assertFalse(worker._throttle_active(ledger))
+            self.assertFalse(worker._throttle_active(None))
+
+    def test_flag_file_means_throttled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            (Path(tmp) / worker.THROTTLE_FLAG_NAME).write_text("THROTTLED test\n", encoding="utf-8")
+            self.assertTrue(worker._throttle_active(ledger))
+
+    def test_throttled_cycle_skips_staging_audit_keeps_gate_green(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            (staging / "big.bin").write_bytes(b"\x00" * 1024)
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=True)
+            staging_assets = report["security_posture"]["staging_assets"]
+            self.assertEqual(staging_assets["state"], "SKIPPED_THROTTLED")
+            self.assertTrue(staging_assets["ok"])
+            self.assertTrue(report["throttled"])
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(report["state"], "READY_MONITORING_PUBLISH_LOCKED")
+
+    def test_unthrottled_cycle_still_audits_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            (staging / "big.bin").write_bytes(b"\x00" * 1024)
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=False)
+            self.assertNotEqual(
+                report["security_posture"]["staging_assets"]["state"], "SKIPPED_THROTTLED")
+            self.assertFalse(report["throttled"])
+
+    def test_skip_stub_keeps_keys_every_consumer_reads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=True)
+            stub = report["security_posture"]["staging_assets"]
+            for key in ("state", "ok", "configured"):
+                self.assertIn(key, stub)
+            # Consumer paths used in heartbeat + escort line must not crash.
+            self.assertTrue(report["ok"])
+            line = worker.format_vip_escort_line(report)
+            self.assertIn("throttled", line)

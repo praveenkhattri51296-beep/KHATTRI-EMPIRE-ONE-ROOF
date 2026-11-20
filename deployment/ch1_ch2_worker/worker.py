@@ -3528,6 +3528,31 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Invalid --heartbeat-path: {exc}", file=sys.stderr)
             return 1
 
+    # Preflight the two runtime sinks BEFORE the loop starts. If either is not
+    # writable (permission-denied, read-only drive, missing parent, invalid path),
+    # say so loudly with the exact path and an actionable hint, instead of letting
+    # the loop die later or the heartbeat vanish silently.
+    preflight_failures: list[str] = []
+    for label, target in (("heartbeat", heartbeat_path), ("ledger", ledger_path)):
+        if target is None:
+            continue
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            probe = target.parent / f".{target.name}.preflight.tmp"
+            probe.write_text("probe", encoding="utf-8")
+            probe.unlink()
+            print(f"CH1_CH2_WORKER_PREFLIGHT_OK sink={label} path={target}", flush=True)
+        except OSError as exc:
+            preflight_failures.append(f"{label}={target} err={type(exc).__name__}")
+            print(
+                f"CH1_CH2_WORKER_PREFLIGHT_FAILED sink={label} path={target} "
+                f"err={type(exc).__name__} "
+                f"hint=choose_a_writable_folder_that_is_not_read_only",
+                flush=True,
+            )
+    if preflight_failures and args.once:
+        return 1
+
     stop_signal = {"requested": False}
 
     def _on_signal(signum: int, frame: Any) -> None:
@@ -3653,6 +3678,17 @@ def main(argv: list[str] | None = None) -> int:
                 except LedgerIntegrityError:
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
+                except OSError as exc:
+                    # A locked, full, removed or permission-denied runtime path (common on
+                    # an external drive) must not kill the 24/7 loop. Integrity errors above
+                    # still stop the worker; a transient write failure does not.
+                    auto_heal_stats["ledger_write_errors"] = (
+                        auto_heal_stats.get("ledger_write_errors", 0) + 1)
+                    print(
+                        f"CH1_CH2_WORKER_LEDGER_WRITE_SKIPPED cycle={cycle} "
+                        f"err={type(exc).__name__} count={auto_heal_stats['ledger_write_errors']}",
+                        flush=True,
+                    )
 
             posture = report["security_posture"]
             insp = posture["agent_inspector"]
@@ -3740,8 +3776,16 @@ def main(argv: list[str] | None = None) -> int:
                         },
                         root=root,
                     )
-                except (ValueError, OSError):
-                    pass
+                except (ValueError, OSError) as exc:
+                    # Never silent: a heartbeat that stops updating is the exact symptom
+                    # that made cycle 83 look alive when it was not.
+                    hb_errors = state_ref.get("heartbeat_errors", 0) + 1
+                    state_ref["heartbeat_errors"] = hb_errors
+                    print(
+                        f"CH1_CH2_WORKER_HEARTBEAT_WRITE_FAILED cycle={cycle} "
+                        f"err={type(exc).__name__} path={heartbeat_path} count={hb_errors}",
+                        flush=True,
+                    )
 
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

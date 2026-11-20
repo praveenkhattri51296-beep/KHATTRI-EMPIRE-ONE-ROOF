@@ -33,3 +33,6 @@ toonbaazi/output/*
 /state/analytics.json
 /state/.analytics-import-*
 /google_drive/
+
+# Built kit zips are release artifacts, never committed source
+kit-release/*.zip

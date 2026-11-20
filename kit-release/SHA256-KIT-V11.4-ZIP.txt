@@ -1,0 +1,5 @@
+KHATTRI SOVEREIGN CORE v11.4 - LAPTOP KIT ZIP
+Built from GitHub main: da71f74
+Size (bytes): 167935
+SHA256: 814b49bfbab120a17c21c9200b6ff965c91d1e1bacef2736a4b557a64dbc8e0e
+Verify on Windows: certutil -hashfile Khattri-Sovereign-Core-v11.4-Laptop-Kit.zip SHA256

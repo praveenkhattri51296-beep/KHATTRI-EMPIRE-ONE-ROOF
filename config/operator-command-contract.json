@@ -55,13 +55,13 @@
     "name": "MASTER ECOSYSTEM INDEX & CANONICAL VAULT",
     "owner": "KHATTRI",
     "authority": "Owner KHATTRI Supreme V1",
-    "index_revision": 1,
+    "index_revision": 2,
     "written_utc": "2026-11-19T11:30:22Z",
     "drive_verified_utc": "2026-11-19T11:30:22Z",
     "canonical_source_of_truth": {
       "owner_rules_document": {
-        "drive_file_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-        "name": "FILE 04 \u2014 OWNER RULES (KHATTRI SUPREME V1)",
+        "drive_file_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
+        "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
         "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
       },
       "repository": "praveenkhattri51296-beep/youtube-uploader",
@@ -69,7 +69,7 @@
       "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
     },
     "parity": {
-      "drive_file_04": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+      "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
       "repo_config": "config/ecosystem-index.json",
       "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
       "precedence": "If this repo mirror ever disagrees with Drive FILE 04, FILE 04 wins and this mirror is corrected.",
@@ -137,8 +137,8 @@
           "built_from_commit": "d8ab6b2",
           "verified": "md5 re-read from Drive after upload: 3/3 files match local bytes",
           "adds": [
-            "keep_awake.py \u2014 SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED, prevents sleep, cannot wake",
-            "safe_cleanup.py \u2014 dry-run default, archive + SHA-256 manifest, rollback, refuses secrets by name and content"
+            "keep_awake.py — SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED, prevents sleep, cannot wake",
+            "safe_cleanup.py — dry-run default, archive + SHA-256 manifest, rollback, refuses secrets by name and content"
           ],
           "still_no_uploader": "publish_authorized=false; no videos.insert in tree; token.local.json is not a repo concept and token.json is on FORBIDDEN_PLAINTEXT_SECRET_GLOBS",
           "supersedes_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF"
@@ -185,7 +185,7 @@
         "row": "A4",
         "key": "master_continuity_vault",
         "drive_id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
-        "name": "\ud83d\udeab DO NOT TOUCH \u2014 KHATTRI HERE \ud83e\uddff",
+        "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
         "type": "folder",
         "status": "OWNER_PROTECTED_DO_NOT_TOUCH",
         "in_use": true,
@@ -208,7 +208,7 @@
         "type": "folder",
         "status": "ACTIVE_RESEARCH_ONLY",
         "in_use": true,
-        "use": "Active research reference. Backend research only \u2014 no live action.",
+        "use": "Active research reference. Backend research only — no live action.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "1FWDJ9aoi-eHlvy8UyWd0CzxTU6vJToUl",
@@ -224,11 +224,11 @@
         "row": "A6",
         "key": "trading_bot_vault",
         "drive_id": "1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH",
-        "name": "\ud83d\udeab DO NOT TOUCH \u2014 MONEY TRADING BOT",
+        "name": "🚫 DO NOT TOUCH — MONEY TRADING BOT",
         "type": "folder",
         "status": "LOCKED",
         "in_use": false,
-        "use": "LOCKED \u2014 trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
+        "use": "LOCKED — trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
@@ -261,20 +261,33 @@
         "appears_in": [
           "FILE 04 historical text only (no longer the header or RULE 26)"
         ],
-        "status": "RETIRED_SUPERSEDED_BY_CANONICAL_ID",
-        "canonical_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-        "action": "History only. The Owner replaced this ID in place with 1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ (header, B1/B2, RULE 26). Never restore it and never create a replacement file to 'fix' it."
+        "status": "RETIRED_NEVER_RESOLVED",
+        "canonical_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
+        "action": "History only. This id never resolved (404). Do not use it, and never create a replacement file to 'fix' it. The canonical id is 153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ."
       },
       {
         "row": "B2",
-        "drive_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+        "resolved_utc": "2026-11-20",
+        "drive_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "resolves": true,
-        "observed": "text/plain, 33143 bytes, modified 2026-11-19T16:53:13Z",
-        "observed_sha256": "88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946",
+        "observed": "text/plain, 31431 bytes, modified 2026-11-20T18:06:07Z, version 5",
         "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
-        "action": "A Drive search for 'FILE 04' returns exactly one file. This is it. Never create a second FILE 04.",
-        "superseded_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
-        "supersession_note": "The previous FILE 04 id 1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn was trashed on 2026-11-19 by Owner instruction after a content-damaging write was caught by byte-for-byte verification. The intact content (original 414 lines preserved byte-for-byte + new Point 15 RULE 39/40) was re-uploaded as this id and verified by re-download (sha256 match). The new id is FINAL; the old id stays in Trash and must not be restored or reused."
+        "action": "A Drive search for 'FILE 04' with trashed = false returns exactly one file. This is it. Never create a second FILE 04; it is rewritten IN PLACE only.",
+        "no_hash_pinned_here": "FILE 04 is rewritten in place, so no sha256 is pinned in this repo mirror. Read the live value from Drive instead of trusting a stored hash.",
+        "retired_ids": [
+          {
+            "id": "1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8",
+            "reason": "Never resolved (Drive API 404). Stale from the original header and RULE 26."
+          },
+          {
+            "id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+            "reason": "Canonical until 2026-11-20. Retired: 987 invalid UTF-8 byte sequences and a 3,573-character garbled block; no Drive text write could round-trip it. Trashed."
+          },
+          {
+            "id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+            "reason": "Interim id created 2026-11-19. Retired 2026-11-20 and trashed: it still carried the 987 invalid UTF-8 sequences and the garbled block."
+          }
+        ]
       },
       {
         "row": "B3",
@@ -350,7 +363,7 @@
         "matching worker + test expectations",
         "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED \u00b7 HOST = OWNER LAPTOP 24/7 \u00b7 PUBLISH POLICY = AUTHORIZED BY RULE 9/33 \u00b7 UPLOADER = NOT BUILT YET",
+      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · HOST = OWNER LAPTOP 24/7 · PUBLISH POLICY = AUTHORIZED BY RULE 9/33 · UPLOADER = NOT BUILT YET",
       "never_report": "CH1 as 'already auto-uploading' before build_blockers_remaining is done. The policy blocker is gone; the code blocker is not.",
       "owner_order_2026_11_20": "Section D and Section E of FILE 04 replaced by RULE 9 + RULE 33. CH1 auto-upload/schedule after strict green pass. publish_authorized is the GREEN-PASS RESULT, not a false-lock.",
       "build_blockers_remaining": [

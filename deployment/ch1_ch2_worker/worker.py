@@ -2144,7 +2144,10 @@ def evaluate_khattri_vip_gate(
                     continue
                 sid = str(slot.get("slot_id", "unknown"))
                 status = str(slot.get("asset_status", ""))
-                if status.startswith("LOCKED_"):
+                # A prefix test on "LOCKED_" called all six slots ready, including
+                # the three whose state carries RIGHTS_QC_PENDING. The queue plan
+                # had the same defect. Readiness is the state set, never a prefix.
+                if status in QUEUE_SLOT_STATES_READY:
                     ch1_ready_slots.append(sid)
                 else:
                     ch1_pending_slots.append(sid)
@@ -2445,77 +2448,185 @@ DASHBOARD_HTML = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KHATTRI SOVEREIGN CORE v11 — Auto-Cleaner · Auto-Heal · Self-Defense</title>
+<title>KHATTRI SOVEREIGN CORE v11 — Live Chain · Bridge · Channels</title>
 <style>
-  :root{--bg:#090b10;--card:#121622;--gold:#f4c453;--green:#2fe38c;--red:#ff5d73;--muted:#98a4bc;--txt:#f3f6fc}
+  :root{--bg:#090b10;--card:#121622;--gold:#f4c453;--green:#2fe38c;--red:#ff5d73;--muted:#98a4bc;--txt:#f3f6fc;--line:#232b42}
   *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
   body{margin:0;padding:24px;background:radial-gradient(circle at top,#181f33 0%,var(--bg) 60%);color:var(--txt)}
-  .wrap{max-width:960px;margin:0 auto}
+  .wrap{max-width:1100px;margin:0 auto}
   .hero{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border:1px solid #262f47;background:var(--card);padding:20px 24px;border-radius:16px}
   h1{margin:0;font-size:20px;color:var(--gold);letter-spacing:.4px}
   .sub{margin:4px 0 0;font-size:13px;color:var(--muted)}
   .badge{padding:8px 14px;border-radius:999px;font-weight:700;font-size:13px;background:#103526;color:var(--green);border:1px solid #247852}
   .badge.bad{background:#3a121b;color:var(--red);border-color:#8b273c}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:16px}
-  .card{background:var(--card);border:1px solid #232b42;border-radius:14px;padding:16px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--gold);margin:22px 0 8px;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
   .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-  .val{font-size:17px;font-weight:700;margin-top:6px;color:var(--txt)}
-  .ok{color:var(--green)} .warn{color:var(--gold)}
-  .foot{margin-top:16px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .val{font-size:15px;font-weight:700;margin-top:6px;color:var(--txt);word-break:break-word}
+  .ok{color:var(--green)} .warn{color:var(--gold)} .bad{color:var(--red)}
+  .foot{margin-top:20px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
   code{color:var(--gold)}
+  .stamp{margin-top:10px;font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>KHATTRI SOVEREIGN CORE v11 — AUTO-CLEANER · AUTO-HEAL · SELF-DEFENSE</h1>
+      <h1>KHATTRI SOVEREIGN CORE v11 — LIVE CHAIN · BRIDGE · CHANNELS</h1>
       <div class="sub">Single-Owner Exclusive Loyalty · Read-Only Outer Legal Shield · Zero Secrets Exposed</div>
+      <div class="stamp">Schema v<span id="schema">11</span> · refreshed <span id="stamp">—</span></div>
     </div>
     <div id="gate" class="badge">CHECKING LIVE SHIELD...</div>
   </div>
+
+  <h2>Safety — the four that must never flip</h2>
   <div class="grid">
-    <div class="card"><div class="lbl">Single-Owner Loyalty</div><div id="loyalty" class="val warn">—</div></div>
-    <div class="card"><div class="lbl">Loyal Agent Swarm</div><div id="agents" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">24/7 Safe Auto-Cleaner</div><div id="cleaner" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Auto-Self-Defense</div><div id="defense" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Auto-Heal Watchdog</div><div id="heal" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Outer Legal Shield</div><div id="legal" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Sacred Exclusion Wall</div><div id="zones" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Blind Laptop Loop</div><div id="blind" class="val">—</div></div>
-    <div class="card"><div class="lbl">Active YouTube Pillars</div><div id="pillars" class="val">—</div></div>
-    <div class="card"><div class="lbl">Safety Locks</div><div id="locks" class="val ok">—</div></div>
-    <div class="card"><div class="lbl">Owner Friction Mode</div><div id="friction" class="val warn">—</div></div>
-    <div class="card"><div class="lbl">Heartbeat Cycle</div><div id="cycle" class="val">—</div></div>
+    <div class="card"><div class="lbl">Publish</div><div id="lock_publish" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Delete</div><div id="lock_delete" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Wipe</div><div id="lock_wipe" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Auto upload</div><div id="lock_upload" class="val ok">—</div></div>
   </div>
+
+  <h2>CH1 — Unfortunately Human · queue right now</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Channel state</div><div id="ch1_state" class="val">—</div></div>
+    <div class="card"><div class="lbl">Next slot</div><div id="ch1_next" class="val warn">—</div></div>
+    <div class="card"><div class="lbl">Ready / blocked</div><div id="ch1_ready" class="val">—</div></div>
+    <div class="card"><div class="lbl">Pinned assets</div><div id="ch1_assets" class="val">—</div></div>
+  </div>
+
+  <h2>CH2 — ToonBaaZi</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Channel state</div><div id="ch2_state" class="val">—</div></div>
+    <div class="card"><div class="lbl">Active episode</div><div id="ch2_ep" class="val">—</div></div>
+  </div>
+
+  <h2>Bridge · TRINETRA · VAJRA</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Laptop bridge contract</div><div id="bridge" class="val">—</div></div>
+    <div class="card"><div class="lbl">TRINETRA + VAJRA mesh</div><div id="vajra" class="val">—</div></div>
+    <div class="card"><div class="lbl">Remote laptop access</div><div id="remote" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Wipe lock · key-finder hold</div><div id="vault_locks" class="val">—</div></div>
+  </div>
+
+  <h2>Blind Inspector v11.1</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Loop state</div><div id="blind_state" class="val">—</div></div>
+    <div class="card"><div class="lbl">File content read</div><div id="blind_read" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Protected zones</div><div id="blind_zones" class="val">—</div></div>
+    <div class="card"><div class="lbl">Owner signature</div><div id="blind_sig" class="val">—</div></div>
+    <div class="card"><div class="lbl">Manifest verified</div><div id="blind_manifest" class="val">—</div></div>
+  </div>
+
+  <h2>Agent swarm</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Verified agents</div><div id="agents" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Creative / runtime split</div><div id="agents_split" class="val">—</div></div>
+    <div class="card"><div class="lbl">Director triad</div><div id="triad" class="val">—</div></div>
+    <div class="card"><div class="lbl">Voice QC squad</div><div id="voice_qc" class="val">—</div></div>
+  </div>
+
+  <h2>Cleaning · healing · shield · heartbeat</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Auto-cleaner</div><div id="cleaner" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Self-defense</div><div id="defense" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Auto-heal</div><div id="heal" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Outer legal shield</div><div id="legal" class="val ok">—</div></div>
+    <div class="card"><div class="lbl">Heartbeat cycle</div><div id="cycle" class="val">—</div></div>
+    <div class="card"><div class="lbl">Single-owner loyalty</div><div id="loyalty" class="val warn">—</div></div>
+  </div>
+
   <div class="foot">
     <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
     <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/livez</code> · <code>/readyz</code></span>
   </div>
 </div>
 <script>
+function set(id, text, cls){
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'val' + (cls ? ' ' + cls : '');
+}
+function yes(v){ return v ? 'YES' : 'NO'; }
+function yesCls(v, invert){ const good = invert ? !v : v; return good ? 'ok' : 'bad'; }
 async function refresh(){
   try{
     const r = await fetch('./inspector', {cache:'no-store'});
     const d = await r.json();
+
     const g = document.getElementById('gate');
-    g.textContent = d.ok ? 'SOVEREIGN v11 GREEN · ' + d.khattri_gate : 'SHIELD HALTED';
+    g.textContent = d.ok ? 'SOVEREIGN GREEN · ' + d.khattri_gate : 'SHIELD HALTED';
     g.className = 'badge' + (d.ok ? '' : ' bad');
-    document.getElementById('loyalty').textContent = 'OWNER ONLY LOCKED';
-    document.getElementById('agents').textContent = d.verified_agents + '/34 VERIFIED';
-    document.getElementById('cleaner').textContent = d.auto_cleaner_state || 'CLEAN';
-    document.getElementById('defense').textContent = d.self_defense_ok ? 'SHA256 + CHAIN ARMED' : 'HALTED';
-    document.getElementById('heal').textContent = 'ARMED (Rec:' + (d.auto_heal_recovered_errors || 0) + ')';
-    document.getElementById('legal').textContent = d.legal_compliance_clean ? '100% CLEAN' : 'CHECK REQUIRED';
-    document.getElementById('zones').textContent = d.sacred_exclusion_zones_count + ' ZONES LOCKED';
-    document.getElementById('friction').textContent = 'OWNER AT CENTER';
-    document.getElementById('pillars').textContent = (d.active_pillars || []).join(' + ');
-    document.getElementById('locks').textContent = 'Publish OFF · Delete OFF · Wipe OFF';
-    document.getElementById('blind').textContent = d.owner_signature_bound ? 'ED25519 BOUND' : 'ARMED (ZERO READ)';
-    document.getElementById('cycle').textContent = 'Cycle #' + d.cycle + ' (Schema v' + d.schema_version + ')';
-  }catch(e){}
+
+    // Safety locks: read the booleans, do not print a fixed string.
+    set('lock_publish', d.publish_authorized ? 'ON — BREACH' : 'OFF',
+        yesCls(d.publish_authorized, true));
+    set('lock_delete', d.delete_existing_videos ? 'ON — BREACH' : 'OFF',
+        yesCls(d.delete_existing_videos, true));
+    set('lock_wipe', d.wipe_authorized ? 'ON — BREACH' : 'OFF',
+        yesCls(d.wipe_authorized, true));
+    set('lock_upload', d.auto_upload_enabled ? 'ON — BREACH' : 'OFF',
+        yesCls(d.auto_upload_enabled, true));
+
+    set('ch1_state', d.ch1_state || 'unknown');
+    set('ch1_next', d.ch1_queue_next_slot || 'none ready',
+        d.ch1_queue_next_slot ? 'warn' : 'bad');
+    set('ch1_ready', (d.ch1_queue_ready || 0) + ' ready · ' +
+        (d.ch1_queue_blocked || 0) + ' blocked of ' + (d.ch1_queue_total || 0),
+        (d.ch1_queue_blocked || 0) ? 'warn' : 'ok');
+    set('ch1_assets', (d.ch1_pinned_assets == null ? '—' : d.ch1_pinned_assets) + ' pinned');
+
+    set('ch2_state', d.ch2_state || 'unknown');
+    set('ch2_ep', d.ch2_episode || '—');
+
+    set('bridge', d.bridge_contract_verified ? 'VERIFIED' : 'NOT VERIFIED',
+        yesCls(d.bridge_contract_verified));
+    set('vajra', d.trinetra_vajra_verified ? 'VERIFIED' : 'NOT VERIFIED',
+        yesCls(d.trinetra_vajra_verified));
+    set('remote', d.remote_laptop_access_available ? 'OPEN — BREACH' : 'NONE',
+        yesCls(d.remote_laptop_access_available, true));
+    set('vault_locks', (d.wipe_lock_intact ? 'wipe HOLD' : 'wipe OPEN') + ' · ' +
+        (d.key_finder_hold_intact ? 'key-finder HOLD' : 'key-finder OPEN'),
+        (d.wipe_lock_intact && d.key_finder_hold_intact) ? 'ok' : 'bad');
+
+    set('blind_state', d.blind_inspector_state || 'unknown');
+    set('blind_read', d.blind_zero_content_read ? 'ZERO READ' : 'READING — BREACH',
+        yesCls(d.blind_zero_content_read));
+    set('blind_zones', (d.blind_protected_zones || 0) + ' excluded');
+    set('blind_sig', d.owner_signature_bound ? 'ED25519 BOUND' : 'not bound',
+        d.owner_signature_bound ? 'ok' : 'warn');
+    set('blind_manifest', d.manifest_verified ? 'VERIFIED' : 'awaiting',
+        d.manifest_verified ? 'ok' : 'warn');
+
+    set('agents', (d.verified_agents || 0) + ' verified');
+    set('agents_split', (d.verified_creative_agents || 0) + ' creative · ' +
+        (d.verified_runtime_agents || 0) + ' runtime');
+    set('triad', d.director_triad_intact ? 'INTACT' : 'BROKEN',
+        yesCls(d.director_triad_intact));
+    set('voice_qc', d.voice_qc_squad_intact ? 'INTACT' : 'BROKEN',
+        yesCls(d.voice_qc_squad_intact));
+
+    set('cleaner', d.auto_cleaner_state || 'CLEAN', d.auto_cleaner_ok ? 'ok' : 'bad');
+    set('defense', d.self_defense_state || 'ARMED', d.self_defense_ok ? 'ok' : 'bad');
+    set('heal', 'recovered ' + (d.auto_heal_recovered_errors || 0) +
+        ' · restarts ' + (d.auto_heal_http_restarts || 0));
+    set('legal', d.legal_compliance_clean ? '100% CLEAN' : 'CHECK REQUIRED',
+        d.legal_compliance_clean ? 'ok' : 'warn');
+    set('cycle', 'Cycle #' + d.cycle + ' · schema v' + d.schema_version);
+    set('loyalty', 'OWNER ONLY LOCKED', 'warn');
+
+    document.getElementById('schema').textContent = d.schema_version;
+    document.getElementById('stamp').textContent = new Date().toLocaleTimeString();
+  }catch(e){
+    const g = document.getElementById('gate');
+    g.textContent = 'INSPECTOR UNREACHABLE';
+    g.className = 'badge bad';
+  }
 }
-refresh(); setInterval(refresh, 15000);
+refresh(); setInterval(refresh, 5000);
 </script>
 </body>
 </html>
@@ -2664,6 +2775,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "auto_heal_http_restarts": int(state_ref.get("auto_heal_http_restarts", 0)),
                         "sacred_exclusion_zones_count": len(BLIND_FORBIDDEN_ZONES),
                         "delete_existing_videos": False,
+                        "wipe_authorized": False,
                         "dead_man_advisory_window_hours": DEAD_MAN_ADVISORY_WINDOW_HOURS,
                         "remote_laptop_access_available": False,
                         "active_pillars": list(ACTIVE_PILLARS),
@@ -2672,6 +2784,25 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "khattri_gate": str(state_ref.get("khattri_gate", "HALTED")),
                         "publish_authorized": False,
                         "auto_upload_enabled": False,
+                        # --- live detail the old twelve tiles could not show ---
+                        "bridge_contract_verified": bool(
+                            state_ref.get("bridge_contract_verified", False)),
+                        "trinetra_vajra_verified": bool(
+                            state_ref.get("trinetra_vajra_verified", False)),
+                        "blind_zero_content_read": bool(
+                            state_ref.get("blind_zero_content_read", True)),
+                        "blind_mode_enforced": bool(
+                            state_ref.get("blind_mode_enforced", True)),
+                        "blind_protected_zones": int(
+                            state_ref.get("blind_protected_zones", 0)),
+                        "ch1_state": state_ref.get("ch1_state"),
+                        "ch1_pinned_assets": state_ref.get("ch1_pinned_assets"),
+                        "ch2_state": state_ref.get("ch2_state"),
+                        "ch2_episode": state_ref.get("ch2_episode"),
+                        "ch1_queue_next_slot": state_ref.get("ch1_queue_next_slot"),
+                        "ch1_queue_ready": int(state_ref.get("ch1_queue_ready", 0) or 0),
+                        "ch1_queue_blocked": int(state_ref.get("ch1_queue_blocked", 0) or 0),
+                        "ch1_queue_total": int(state_ref.get("ch1_queue_total", 0) or 0),
                     }
                 body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if snap["ok"] else 503
@@ -3562,6 +3693,32 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["auto_heal_recovered_errors"] = auto_heal_stats["recovered_errors"]
                 state_ref["auto_heal_http_restarts"] = auto_heal_stats["http_restarts"]
                 state_ref["khattri_gate"] = posture["khattri_vip_gate"]["state"]
+                # The dashboard used to show twelve tiles and none of them could
+                # say whether the bridge, the blind loop or either channel was
+                # actually current. These come from probes that already ran in
+                # this same cycle, plus one queue read; nothing new is computed.
+                state_ref["bridge_contract_verified"] = bool(
+                    lap.get("bridge_contract_verified"))
+                state_ref["trinetra_vajra_verified"] = bool(
+                    lap.get("trinetra_vajra_verified"))
+                state_ref["blind_zero_content_read"] = bool(
+                    blind.get("zero_content_read_enforced"))
+                state_ref["blind_mode_enforced"] = bool(
+                    blind.get("blind_mode_enforced"))
+                state_ref["blind_protected_zones"] = len(
+                    blind.get("protected_zones_excluded") or ())
+                queue = queue_advance_plan(root=root)
+                state_ref["ch1_queue_next_slot"] = queue["next_slot_id"]
+                state_ref["ch1_queue_ready"] = queue["slots_ready"]
+                state_ref["ch1_queue_total"] = queue["slots_evaluated"]
+                state_ref["ch1_queue_blocked"] = (
+                    queue["slots_evaluated"] - queue["slots_ready"])
+                ch1 = report.get("ch1") or {}
+                ch2 = report.get("ch2") or {}
+                state_ref["ch1_state"] = ch1.get("state")
+                state_ref["ch1_pinned_assets"] = ch1.get("pinned_assets")
+                state_ref["ch2_state"] = ch2.get("state")
+                state_ref["ch2_episode"] = ch2.get("episode")
 
             if heartbeat_path is not None:
                 try:

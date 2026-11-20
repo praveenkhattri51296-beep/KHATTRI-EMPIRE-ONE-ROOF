@@ -392,6 +392,39 @@ def clear_security_halt_marker(ledger_path: Any) -> bool:
     return False
 
 
+# The bridge auto-updater (app/scripts/auto_updater.py, kit v11.7+) swaps the kit
+# code in place and then drops this flag next to the ledger. The worker polls for
+# it each cycle and, when present, clears it and exits with code 2 so the START
+# watchdog restarts it with the NEW code. This is not a kill switch and not a
+# security halt: no STOP/PAUSE.flag and no SECURITY-HALT.flag are involved, so
+# the watchdog takes its normal auto-heal restart path. The flag carries no
+# payload; the audit trail lives in runtime/AUTO-UPDATE-APPLIED.json.
+UPDATE_RESTART_MARKER_NAME = "RESTART-FOR-UPDATE.flag"
+
+
+def _update_restart_marker_path(ledger_path: Any) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(UPDATE_RESTART_MARKER_NAME)
+    except (TypeError, ValueError):
+        return None
+
+
+def clear_update_restart_marker(ledger_path: Any) -> bool:
+    """Remove the auto-update restart flag. Returns True when one was present."""
+    marker = _update_restart_marker_path(ledger_path)
+    if marker is None:
+        return False
+    try:
+        if marker.is_symlink() or marker.is_file():
+            marker.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
+
 
 def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
     """Honest runtime probe for TPM/HSM presence and plaintext OAuth/excluded-key leakage.
@@ -3707,6 +3740,14 @@ def main(argv: list[str] | None = None) -> int:
                     # not an interrupted window. That is a security halt: mark it.
                     write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
+                return 2
+
+            # Bridge auto-updater restart hook (kit v11.7+): the updater swapped the
+            # kit code and dropped RESTART-FOR-UPDATE.flag next to the ledger. Clear
+            # it and exit cleanly (code 2, no STOP/PAUSE/SECURITY-HALT) so the START
+            # watchdog restarts this worker with the new code. Not a halt, not a pause.
+            if clear_update_restart_marker(ledger_path):
+                print("CH1_CH2_WORKER_RESTART_FOR_UPDATE reason=auto_updater_applied", flush=True)
                 return 2
 
             # Auto-Heal HTTP Dashboard Watchdog

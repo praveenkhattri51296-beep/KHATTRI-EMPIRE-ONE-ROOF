@@ -2266,3 +2266,57 @@ class SecurityHaltMarkerTests(unittest.TestCase):
             # A freeform reason can never reach disk: only fixed tokens are written.
             self.assertEqual(doc["reason"], "ledger_integrity_tamper_detected")
             self.assertNotIn("secret", marker.read_text(encoding="utf-8"))
+
+
+class UpdateRestartMarkerTests(unittest.TestCase):
+    """The bridge auto-updater drops RESTART-FOR-UPDATE.flag; the worker must
+    clear it and exit 2 so the START watchdog restarts it with the new code."""
+
+    def test_restart_flag_cleared_and_worker_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            marker = Path(tmp) / worker.UPDATE_RESTART_MARKER_NAME
+            marker.write_text("auto_updater_applied\n", encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2, proc.stderr + proc.stdout)
+            self.assertIn("RESTART_FOR_UPDATE", proc.stdout)
+            self.assertFalse(marker.exists(), "the worker must clear the restart flag it acted on")
+            # A restart-for-update is not a security halt: no halt marker may appear.
+            self.assertFalse((Path(tmp) / worker.SECURITY_HALT_MARKER_NAME).exists())
+
+    def test_no_flag_means_normal_cycle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertNotIn("RESTART_FOR_UPDATE", proc.stdout)
+
+    def test_clear_helper_never_raises_without_ledger(self):
+        self.assertFalse(worker.clear_update_restart_marker(None))
+        self.assertIsNone(worker._update_restart_marker_path(None))

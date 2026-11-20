@@ -434,6 +434,7 @@ def clear_update_restart_marker(ledger_path: Any) -> bool:
 # only yields an explicit pending state — never a failure, never a claim.
 STAGE1_SUITE_REPORT_NAME = "stage1-suite.json"
 E4D_HOOK_REPORT_NAME = "legal-uploader-hook.json"
+E4D_RESULT_NAME = "legal-uploader-result.json"
 _OPS_SIDECAR_MAX_BYTES = 256 * 1024
 
 
@@ -470,6 +471,7 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
     """
     suite = _read_ops_sidecar(ledger_path, STAGE1_SUITE_REPORT_NAME)
     hook = _read_ops_sidecar(ledger_path, E4D_HOOK_REPORT_NAME)
+    result = _read_ops_sidecar(ledger_path, E4D_RESULT_NAME)
     if suite is None:
         suite_summary: dict[str, Any] = {"state": "report_missing", "modules": {}}
     else:
@@ -498,10 +500,29 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
             "hook_claims_executed": bool(hook.get("upload_executed")),
             "worker_publish_authorized": False,
         }
+    # Kit v11.9+: the Phase-2 executor writes its result receipt next to the
+    # ledger on success. Surfaced for Owner review like any other claim; a
+    # missing receipt is the honest normal state (0 uploads to date).
+    if result is None:
+        result_summary: dict[str, Any] = {
+            "state": "report_missing",
+            "slot_id": None,
+            "video_id": None,
+            "uploaded_utc": None,
+        }
+    else:
+        result_summary = {
+            "state": "receipt_present" if result.get("ok") is True else "report_invalid",
+            "slot_id": result.get("slot_id"),
+            "video_id": result.get("video_id"),
+            "uploaded_utc": result.get("uploaded_utc"),
+            "privacy": result.get("privacy"),
+        }
     return {
         "schema": "khattri-worker-stage1-ops-v1",
         "stage1_suite": suite_summary,
         "e4d_legal_hook": hook_summary,
+        "e4d_executor_result": result_summary,
         "review_only": True,
     }
 
@@ -4012,6 +4033,7 @@ def main(argv: list[str] | None = None) -> int:
                             "publish_authorized": False,
                             "stage1_suite": (report.get("stage1_ops") or {}).get("stage1_suite"),
                             "e4d_legal_hook": (report.get("stage1_ops") or {}).get("e4d_legal_hook"),
+                            "e4d_executor_result": (report.get("stage1_ops") or {}).get("e4d_executor_result"),
                         },
                         root=root,
                     )

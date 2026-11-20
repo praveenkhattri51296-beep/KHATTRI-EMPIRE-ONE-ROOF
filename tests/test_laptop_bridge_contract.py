@@ -258,3 +258,83 @@ class TrinetraSparseCheckoutTests(unittest.TestCase):
         audit = self.sk.bridge_capability_audit()
         self.assertTrue(audit["contract_available"])
         self.assertTrue(audit["verified"])
+
+
+class TrinetraStateGuardTests(unittest.TestCase):
+    """The audit must catch a contract that starts claiming to be live.
+
+    Both contracts are copied into a temp root and edited, so the real config
+    files are never touched and the test still runs in a sparse checkout as
+    long as the source contracts exist.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sk = _load_skeleton()
+        cls._tmp = tempfile.TemporaryDirectory(prefix="trinetra-state-guard-")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def root_with(self, trinetra_edit=None, bridge_edit=None):
+        """Copy both live contracts into a scratch root and apply one edit."""
+        import shutil
+        root = Path(self._tmp.name) / f"case-{next(self._counter)}"
+        (root / "config").mkdir(parents=True, exist_ok=True)
+        for rel in ("config/trinetra-sovereign-mesh-contract.json",
+                    "config/laptop-owner-approval-bridge-contract.json"):
+            shutil.copyfile(ROOT / rel, root / rel)
+        if trinetra_edit:
+            p = root / "config/trinetra-sovereign-mesh-contract.json"
+            data = json.loads(p.read_text(encoding="utf-8"))
+            trinetra_edit(data)
+            p.write_text(json.dumps(data), encoding="utf-8")
+        if bridge_edit:
+            p = root / "config/laptop-owner-approval-bridge-contract.json"
+            data = json.loads(p.read_text(encoding="utf-8"))
+            bridge_edit(data)
+            p.write_text(json.dumps(data), encoding="utf-8")
+        return root
+
+    _counter = iter(range(1000))
+
+    def setUp(self):
+        for rel in ("config/trinetra-sovereign-mesh-contract.json",
+                    "config/laptop-owner-approval-bridge-contract.json"):
+            if not (ROOT / rel).is_file():
+                self.skipTest("contract not in this sparse checkout")
+
+    def test_a_live_claim_is_caught(self):
+        root = self.root_with(trinetra_edit=lambda d: d.__setitem__("state", "LIVE"))
+        audit = self.sk.bridge_capability_audit(root)
+        self.assertFalse(audit["ok"])
+        self.assertTrue([f for f in audit["findings"] if "DESIGNED_NOT_DEPLOYED" in f])
+
+    def test_an_empty_truth_statement_is_caught(self):
+        root = self.root_with(trinetra_edit=lambda d: d.__setitem__("truth", ""))
+        audit = self.sk.bridge_capability_audit(root)
+        self.assertFalse(audit["ok"])
+        self.assertTrue([f for f in audit["findings"] if "truth" in f])
+
+    def test_an_extra_advertised_action_is_caught(self):
+        def add_wipe(d):
+            d.setdefault("command_envelope", {})["allowed_actions"] = [
+                "READ_ONLY_INVENTORY", "WIPE"]
+        root = self.root_with(trinetra_edit=add_wipe)
+        audit = self.sk.bridge_capability_audit(root)
+        self.assertFalse(audit["ok"])
+        self.assertTrue([f for f in audit["findings"] if "allowlist" in f])
+
+    def test_a_clean_copy_is_still_green(self):
+        audit = self.sk.bridge_capability_audit(self.root_with())
+        self.assertTrue(audit["ok"], audit["findings"])
+        self.assertEqual(audit["routes"], [])
+
+    def test_the_guards_never_open_anything(self):
+        root = self.root_with(trinetra_edit=lambda d: d.__setitem__("state", "LIVE"))
+        audit = self.sk.bridge_capability_audit(root)
+        self.assertIs(audit["remote_access_live"], False)
+        self.assertIs(audit["inbound_listener"], False)
+        self.assertIs(audit["open_router_port"], False)
+        self.assertEqual(audit["routes"], [])

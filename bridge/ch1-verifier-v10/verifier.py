@@ -514,6 +514,27 @@ def bridge_capability_audit(root: Path = ROOT) -> dict[str, Any]:
     for key, want in (("dangerous_offline_queueing", False),):
         if envelope_rules.get(key) is not want:
             findings.append(f"command envelope drift: {key}")
+
+    # TRINETRA must still describe itself as designed-not-deployed. If the
+    # contract ever claims to be live while no device agent exists, the two
+    # documents disagree and this audit must report it instead of trusting the
+    # friendlier of the two.
+    trinetra_state = trinetra.get("state")
+    if trinetra_state != "DESIGNED_NOT_DEPLOYED":
+        findings.append(
+            f"trinetra state is not DESIGNED_NOT_DEPLOYED: {trinetra_state}")
+    if not trinetra.get("truth"):
+        findings.append("trinetra contract carries no truth statement")
+
+    # The three allowlisted actions are the only verbs this bridge may ever
+    # carry. A contract that advertises more has outgrown the skeleton.
+    advertised = trinetra.get("command_envelope", {}).get("allowed_actions")
+    if isinstance(advertised, list):
+        extra = sorted(set(advertised) - set(BRIDGE_ALLOWED_ACTIONS))
+        if extra:
+            findings.append(
+                "trinetra advertises actions outside the allowlist: "
+                + ", ".join(extra))
     return {
         "ok": not findings,
         "verified": True,

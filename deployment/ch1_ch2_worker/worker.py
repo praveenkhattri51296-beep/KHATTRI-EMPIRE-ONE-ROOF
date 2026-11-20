@@ -2924,12 +2924,36 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
     if not credentials["ready"]:
         refusals.append("credentials not supplied: " + ", ".join(credentials["missing"]))
 
+    # RULE 15: the slot must belong to the pillar being planned. Without this a
+    # CH1 master could be handed to the CH2 planner and uploaded under the
+    # Toonbaazi channel -- the exact cross-pillar reuse the air gap forbids.
+    slot_pillar = slot.get("pillar")
+    if slot_pillar is not None and slot_pillar != pillar:
+        refusals.append(
+            f"slot belongs to {slot_pillar}, not {pillar} (RULE 15 zero-mix)")
+
     # RULE 11: CH1 is English only, no dubbing, no translated captions.
+    # IG and FB are en-US too and are held to the same language lock; CH2 is the
+    # only pillar that may carry Hindi, and it may never be dubbed.
     if pillar == "CH1":
         if slot.get("language") not in (None, "en-US"):
             refusals.append("CH1 language must stay en-US (RULE 11)")
         if slot.get("dubbing") is True:
             refusals.append("CH1 dubbing must stay false (RULE 11)")
+    elif pillar in ("INSTAGRAM", "FACEBOOK"):
+        if slot.get("language") not in (None, "en-US"):
+            refusals.append(f"{pillar} language must stay en-US (RULE 11)")
+        if slot.get("dubbing") is True:
+            refusals.append(f"{pillar} dubbing must stay false (RULE 11)")
+    elif pillar == "CH2":
+        if slot.get("dubbing") is True:
+            refusals.append("CH2 dubbing must stay false (RULE 11)")
+
+    # A slot scheduled for the past must not be planned: firing a stale slot
+    # would publish behind the Owner's back rather than at the approved time.
+    scheduled = _parse_slot_datetime(slot)
+    if scheduled is not None and scheduled < datetime.now(timezone.utc):
+        refusals.append("slot publish time is already in the past")
 
     plan = {
         "schema": "CLOUD_PUBLISHER_DRY_RUN_PLAN_V1",
@@ -2962,6 +2986,35 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
 
 def _well_formed_digest(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def _parse_slot_datetime(slot: dict[str, Any]) -> datetime | None:
+    """Resolve a slot's approved publish moment, or None when it cannot be read.
+
+    Accepts an explicit ISO-8601 instant, or `publish_date` plus
+    `publish_time_utc` (the shape the schedule uses: `publish_time_utc` is
+    HH:MM in UTC). Returning None is not a pass -- the caller only uses it to
+    refuse a slot that is provably already in the past. An unparseable time is
+    reported separately so a plan can never look complete on a bad date.
+    """
+    iso = slot.get("publish_at") or slot.get("publish_time_iso")
+    if isinstance(iso, str) and iso.strip():
+        text = iso.strip().replace("Z", "+00:00")
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+    day = slot.get("publish_date")
+    clock = slot.get("publish_time_utc")
+    if isinstance(day, str) and isinstance(clock, str):
+        try:
+            combined = datetime.strptime(f"{day.strip()}T{clock.strip()}", "%Y-%m-%dT%H:%M")
+        except ValueError:
+            return None
+        return combined.replace(tzinfo=timezone.utc)
+    return None
 
 
 def publisher_readiness_report(root: Path = ROOT,

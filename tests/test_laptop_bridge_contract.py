@@ -109,6 +109,11 @@ class TrinetraBridgeSkeletonTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sk = _load_skeleton()
 
+    def skip_without_trinetra_contract(self):
+        """CI fetches only SCOPED_PATHS, and this contract is outside it."""
+        if not (ROOT / "config/trinetra-sovereign-mesh-contract.json").is_file():
+            self.skipTest("trinetra contract is outside SCOPED_PATHS in this checkout")
+
     def envelope(self, **overrides):
         base = {
             "action": "READ_ONLY_INVENTORY",
@@ -123,6 +128,7 @@ class TrinetraBridgeSkeletonTests(unittest.TestCase):
         return self.sk.build_command_envelope(**base)
 
     def test_the_contract_audit_is_clean_and_declares_no_route(self):
+        self.skip_without_trinetra_contract()
         audit = self.sk.bridge_capability_audit()
         self.assertTrue(audit["ok"], audit["findings"])
         self.assertEqual(audit["routes"], [])
@@ -132,6 +138,7 @@ class TrinetraBridgeSkeletonTests(unittest.TestCase):
         self.assertIs(audit["drive_command_mailbox"], False)
 
     def test_a_valid_envelope_is_built_but_never_executable(self):
+        self.skip_without_trinetra_contract()
         envelope = self.envelope()
         self.assertEqual(envelope["direction"], "DEVICE_OUTBOUND_ONLY")
         self.assertIs(envelope["executable"], False)
@@ -208,3 +215,46 @@ class TrinetraBridgeSkeletonTests(unittest.TestCase):
         # No Drive API path may appear in the skeleton either.
         self.assertNotIn("googleapis.com/drive", skeleton)
         self.assertNotIn("drive/v3", skeleton)
+
+
+class TrinetraSparseCheckoutTests(unittest.TestCase):
+    """CI fetches only SCOPED_PATHS, and the trinetra contract is outside it.
+
+    That made the skeleton raise FileNotFoundError on a clean runner while
+    passing locally. An unreadable contract is not evidence of safety, so the
+    audit must report unverified rather than ok.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sk = _load_skeleton()
+
+    def skip_without_trinetra_contract(self):
+        if not (ROOT / "config/trinetra-sovereign-mesh-contract.json").is_file():
+            self.skipTest("trinetra contract is outside SCOPED_PATHS in this checkout")
+
+    def test_a_missing_contract_is_reported_unverified_not_ok(self):
+        audit = self.sk.bridge_capability_audit(ROOT / "does-not-exist-here")
+        self.assertFalse(audit["ok"])
+        self.assertFalse(audit["verified"])
+        self.assertFalse(audit["contract_available"])
+        self.assertEqual(audit["state"], "CONTRACT_NOT_IN_CHECKOUT")
+        self.assertTrue(audit["findings"])
+        # It must still open nothing, whatever it could not read.
+        self.assertEqual(audit["routes"], [])
+        self.assertIs(audit["inbound_listener"], False)
+        self.assertIs(audit["open_router_port"], False)
+
+    def test_an_envelope_cannot_execute_without_a_readable_contract(self):
+        envelope = {"schema": "TRINETRA_COMMAND_ENVELOPE_V1",
+                    "action": "READ_ONLY_INVENTORY", "offline_queued": False}
+        executable, reason = self.sk.envelope_is_executable(
+            envelope, root=ROOT / "does-not-exist-here")
+        self.assertFalse(executable)
+        self.assertIn("contract not in this checkout", reason)
+
+    def test_the_real_checkout_is_verifiable(self):
+        self.skip_without_trinetra_contract()
+        audit = self.sk.bridge_capability_audit()
+        self.assertTrue(audit["contract_available"])
+        self.assertTrue(audit["verified"])

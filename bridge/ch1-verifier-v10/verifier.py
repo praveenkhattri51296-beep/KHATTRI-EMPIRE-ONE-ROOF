@@ -443,14 +443,44 @@ class BridgeRefused(Exception):
 
 def _bridge_contract(root: Path, name: str) -> dict[str, Any]:
     path = Path(root) / (TRINETRA_CONTRACT_REL if name == "trinetra" else BRIDGE_CONTRACT_REL)
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        # The contracts are not both inside SCOPED_PATHS, so CI's sparse checkout
+        # legitimately lacks the trinetra file. An unreadable contract is not
+        # evidence of safety, so this refuses rather than returning an empty dict.
+        raise BridgeRefused(f"contract unavailable: {Path(path).name}") from exc
 
 
 def bridge_capability_audit(root: Path = ROOT) -> dict[str, Any]:
-    """Read both contracts and refuse any capability the contracts forbid."""
+    """Read both contracts and refuse any capability the contracts forbid.
+
+    When a contract is not present in this checkout -- which is the normal state
+    in CI, where only SCOPED_PATHS are fetched -- the audit reports
+    `contract_available: False` and `ok: False`. It never reports `ok: True` on
+    the strength of a file it could not read.
+    """
     findings: list[str] = []
-    trinetra = _bridge_contract(root, "trinetra")
-    bridge = _bridge_contract(root, "bridge")
+    try:
+        trinetra = _bridge_contract(root, "trinetra")
+        bridge = _bridge_contract(root, "bridge")
+    except BridgeRefused as exc:
+        return {
+            "ok": False,
+            "verified": False,
+            "contract_available": False,
+            "state": "CONTRACT_NOT_IN_CHECKOUT",
+            "trinetra_state": None,
+            "remote_access_live": False,
+            "inbound_listener": False,
+            "open_router_port": False,
+            "drive_command_mailbox": False,
+            "findings": [str(exc)],
+            "routes": [],
+            "truth": ("contract is outside SCOPED_PATHS, so this checkout cannot "
+                      "verify it; the skeleton refuses to claim safety it cannot "
+                      "prove, and it still opens nothing."),
+        }
 
     connection = bridge.get("connection_model", {})
     # Every one of these must be True: the safe direction of the connection.
@@ -486,6 +516,8 @@ def bridge_capability_audit(root: Path = ROOT) -> dict[str, Any]:
             findings.append(f"command envelope drift: {key}")
     return {
         "ok": not findings,
+        "verified": True,
+        "contract_available": True,
         "state": bridge.get("state"),
         "trinetra_state": trinetra.get("state"),
         "remote_access_live": False,
@@ -582,9 +614,14 @@ def envelope_is_executable(envelope: Any, *, root: Path = ROOT) -> tuple[bool, s
     if not isinstance(envelope, dict):
         return False, "envelope is not an object"
     audit = bridge_capability_audit(root)
+    if not audit.get("contract_available"):
+        return False, "contract not in this checkout; cannot verify execution"
     if not audit["ok"]:
         return False, "contract capability audit failed"
-    readiness = _bridge_contract(root, "bridge").get("readiness", {})
+    try:
+        readiness = _bridge_contract(root, "bridge").get("readiness", {})
+    except BridgeRefused:
+        return False, "contract not in this checkout; cannot verify execution"
     blockers = [key for key in ("device_agent_installed", "device_identity_verified",
                                 "outbound_session_verified")
                 if readiness.get(key) is not True]

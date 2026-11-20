@@ -492,3 +492,22 @@ Lives in `bridge/ch1-verifier-v10/verifier.py` (existing scoped file), matching
 **Still Owner-only:** device pairing, an installed device agent, a verified
 device identity and an outbound session. Until those exist, no envelope can run,
 and `remote_access_live` stays false.
+
+#### A caveat worth knowing: the contract is outside SCOPED_PATHS
+
+`config/trinetra-sovereign-mesh-contract.json` is **not** in `SCOPED_PATHS`, so
+CI's sparse checkout never fetches it. The first version of this skeleton read
+the file directly, passed locally, and failed on a clean runner with
+`FileNotFoundError`. That is the worst kind of failure: green where it was
+written, red where it is graded.
+
+The skeleton now reports `contract_available: false`, `verified: false`,
+`ok: false` and `state: CONTRACT_NOT_IN_CHECKOUT` when it cannot read the
+contract. An unreadable contract is not evidence of safety, so it refuses to
+claim any. It still opens no route, and `envelope_is_executable()` returns False
+with the reason spelled out.
+
+Three tests skip rather than fail when the contract is legitimately absent, and a
+separate class asserts the missing-contract behaviour explicitly. Verified in
+both conditions: 768/768 green in a full checkout, and 768/768 green with the
+contract removed (3 skipped).

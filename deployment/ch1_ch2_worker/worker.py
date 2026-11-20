@@ -4,7 +4,12 @@
 This worker continuously verifies the read-only pipeline state of YouTube CH1
 (Unfortunately Human) and YouTube CH2 (ToonBaaZi) without ever mixing their
 configs/assets, without mutating files or cloud accounts, and with YouTube
-publishing permanently locked off.
+publishing locked off for every path this worker can reach. Per FILE 04
+Section E4 (RULE 9/33) the only route a CH1 slot ever publishes by is the
+upload gate, which derives publish authority per slot from unexpired,
+Ed25519-signed Owner consent; this worker is a read-only monitor and never
+verifies consent, never publishes, and reports its own stance as
+publish_authorized=False.
 
 Exit codes:
   0 — completed requested cycle(s) cleanly (read-only checks passed)
@@ -326,6 +331,99 @@ def kill_switch_active(root: Path = ROOT) -> bool:
         if os.path.lexists(root / name):
             return True
     return False
+
+
+# A watchdog cannot see why the worker exited with code 2: a Ctrl+C / closed console,
+# an Owner kill switch and a genuine ledger tamper all share that exit code. A security
+# halt therefore leaves a side-band marker next to the ledger so a wrapper can tell
+# "pause everything, a human must look" apart from "the window was interrupted, restart".
+# The marker carries a fixed reason token only - never a path, never an exception,
+# never a secret. It is best-effort and never raises; the exit code contract is unchanged.
+SECURITY_HALT_MARKER_NAME = "SECURITY-HALT.flag"
+_SECURITY_HALT_REASONS = frozenset({
+    "ledger_integrity_tamper_detected",
+    "dead_man_switch_env_hook",
+})
+
+
+def _security_halt_marker_path(ledger_path: Any) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(SECURITY_HALT_MARKER_NAME)
+    except (TypeError, ValueError):
+        return None
+
+
+def write_security_halt_marker(ledger_path: Any, reason: str) -> None:
+    """Best-effort fixed-token marker; never raises, never carries payload data."""
+    if reason not in _SECURITY_HALT_REASONS:
+        reason = "ledger_integrity_tamper_detected"
+    marker = _security_halt_marker_path(ledger_path)
+    if marker is None:
+        return
+    payload = {
+        "schema": "KHATTRI_SECURITY_HALT_V1",
+        "reason": reason,
+        "detected_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+    try:
+        tmp = marker.with_name(f".{marker.name}.tmp")
+        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, marker)
+    except OSError:
+        # Never let marker IO kill the halt path itself.
+        pass
+
+
+def clear_security_halt_marker(ledger_path: Any) -> bool:
+    """Remove a stale marker on a healthy startup. Returns True when one was removed."""
+    marker = _security_halt_marker_path(ledger_path)
+    if marker is None:
+        return False
+    try:
+        if marker.is_symlink() or marker.is_file():
+            marker.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
+
+# The bridge auto-updater (app/scripts/auto_updater.py, kit v11.7+) swaps the kit
+# code in place and then drops this flag next to the ledger. The worker polls for
+# it each cycle and, when present, clears it and exits with code 2 so the START
+# watchdog restarts it with the NEW code. This is not a kill switch and not a
+# security halt: no STOP/PAUSE.flag and no SECURITY-HALT.flag are involved, so
+# the watchdog takes its normal auto-heal restart path. The flag carries no
+# payload; the audit trail lives in runtime/AUTO-UPDATE-APPLIED.json.
+UPDATE_RESTART_MARKER_NAME = "RESTART-FOR-UPDATE.flag"
+
+
+def _update_restart_marker_path(ledger_path: Any) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(UPDATE_RESTART_MARKER_NAME)
+    except (TypeError, ValueError):
+        return None
+
+
+def clear_update_restart_marker(ledger_path: Any) -> bool:
+    """Remove the auto-update restart flag. Returns True when one was present."""
+    marker = _update_restart_marker_path(ledger_path)
+    if marker is None:
+        return False
+    try:
+        if marker.is_symlink() or marker.is_file():
+            marker.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
 
 
 def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
@@ -1097,14 +1195,27 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
         failures.append(f"ch1_control_error:{type(exc).__name__}")
 
     schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    slots_claimed_true: list[str] = []
     if schedule_path.exists() or schedule_path.is_symlink():
         try:
             sched_doc = _load_json(schedule_path)
             guard = sched_doc.get("lifetime_guardrails")
             channel = sched_doc.get("channel")
             vision = sched_doc.get("vision_and_retention_rules")
-            if not isinstance(guard, dict) or guard.get("publish_authorized") is not False:
-                failures.append("ch1_schedule_publish_lock_breached")
+            # FILE 04 Section E4 (RULE 9/33): the static publish_authorized=false
+            # lock is deleted and publish authority is now gate-derived per slot.
+            # This worker is a read-only monitor and never verifies Owner consent,
+            # so it requires the gate-derived authority marker, rejects any static
+            # self-claim in its place, and reports (never enforces) per-slot claims.
+            if not isinstance(guard, dict) or guard.get("publish_authority") != "gate_derived_per_slot":
+                failures.append("ch1_schedule_publish_authority_drift")
+            if isinstance(guard, dict) and guard.get("publish_authorized") not in (None, False):
+                failures.append("ch1_schedule_publish_overclaim")
+            slots = sched_doc.get("slots")
+            slots_claimed_true = sorted(
+                str(s.get("slot_id")) for s in (slots if isinstance(slots, list) else [])
+                if isinstance(s, dict) and s.get("publish_authorized") is True
+            )
             if not isinstance(guard, dict) or guard.get("automated_direct_youtube_push_allowed") is not False:
                 failures.append("ch1_schedule_direct_push_lock_breached")
             if not isinstance(guard, dict) or guard.get("delete_existing_videos_allowed") is not False:
@@ -1124,8 +1235,15 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
         "ok": not failures,
         "state": "MONITORING_READY_PUBLISH_LOCKED" if not failures else "BLOCKED",
         "pinned_assets": pinned_assets,
+        # The worker never verifies Owner consent, so it never claims publish
+        # authority; the upload gate derives it per slot (FILE 04 Section E4).
         "publish_authorized": False,
         "auto_upload_enabled": False,
+        "slot_publish_claimed": slots_claimed_true,
+        "slot_authorization_note": (
+            "read-only monitor: per-slot publish authority is derived at the upload "
+            "gate from Ed25519 Owner consent; this worker never publishes"
+        ),
         "failures": failures,
     }
 
@@ -1730,9 +1848,10 @@ def probe_sovereign_perimeter_shield(
 ) -> dict[str, Any]:
     """Unified Outer-Perimeter Legal & Safety Shield keeping Owner friction-free at center.
 
-    Continuously verifies legal YouTube/API boundaries, zero auto-delete/wipe/publish locks,
-    the 9-zone sacred exclusion wall, and bounded 24/7 worker resource hygiene without
-    triggering false blocks on optional unconfigured owner hooks.
+    Continuously verifies legal YouTube/API boundaries, zero auto-delete/wipe and
+    gate-derived publish authority (FILE 04 Section E4), the 9-zone sacred exclusion
+    wall, and bounded 24/7 worker resource hygiene without triggering false blocks
+    on optional unconfigured owner hooks.
     """
     failures: list[str] = []
 
@@ -1742,8 +1861,16 @@ def probe_sovereign_perimeter_shield(
         try:
             sched = _load_json(sched_path)
             b = sched.get("boundaries") or {}
-            if b.get("publish_authorized") is not False:
-                failures.append("legal_shield_ch1_publish_lock_breached")
+            # FILE 04 Section E4: the publish false-lock is deleted. Boundaries are
+            # now observed facts that must all be false, and must not carry the
+            # deleted publish key at all (authority is gate-derived per slot).
+            if not b or any(v is not False for v in b.values()) or "publish_authorized" in b:
+                failures.append("legal_shield_ch1_boundary_overclaim")
+            guard = sched.get("lifetime_guardrails") or {}
+            if guard.get("publish_authority") != "gate_derived_per_slot":
+                failures.append("legal_shield_ch1_publish_authority_drift")
+            if guard.get("publish_authorized") not in (None, False):
+                failures.append("legal_shield_ch1_publish_overclaim")
             if b.get("permanent_delete_authorized") is not False or b.get("delete_existing_videos") is True:
                 failures.append("legal_shield_ch1_delete_lock_breached")
             if b.get("auto_publish_without_oauth") is not False or b.get("auto_upload_enabled") is True:
@@ -2131,7 +2258,9 @@ def evaluate_khattri_vip_gate(
 
     Tracks staged/ready production packs (e.g., CH1 S01-S05/L01, CH2 tb-s01e01) and
     clears the escort baton ONLY when every read-only security guard is green and
-    publish_authorized remains strictly False.
+    no publish authority claim exists anywhere this worker can see (per-slot
+    publish_authorized claims are surfaced for Owner review, never cleared here;
+    authority is derived only at the upload gate, FILE 04 Section E4).
     """
     ch1_ready_slots: list[str] = []
     ch1_pending_slots: list[str] = []
@@ -3553,6 +3682,14 @@ def main(argv: list[str] | None = None) -> int:
     if preflight_failures and args.once:
         return 1
 
+    if clear_security_halt_marker(ledger_path):
+        # A stale marker from a previous halt was only cleared because the worker is
+        # actually starting again; a fresh tamper rewrites it before exiting.
+        print(
+            f"CH1_CH2_WORKER_SECURITY_HALT_MARKER_CLEARED path={_security_halt_marker_path(ledger_path)}",
+            flush=True,
+        )
+
     stop_signal = {"requested": False}
 
     def _on_signal(signum: int, frame: Any) -> None:
@@ -3594,9 +3731,23 @@ def main(argv: list[str] | None = None) -> int:
                             root=root,
                         )
                     except LedgerIntegrityError:
+                        write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                         print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                         return 2
+                if not kill_switch_active(root) and not stop_signal["requested"]:
+                    # The dead-man switch fired with no file/env kill switch the Owner
+                    # set - i.e. an unauthorised hook or drift, not an Owner pause and
+                    # not an interrupted window. That is a security halt: mark it.
+                    write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
+                return 2
+
+            # Bridge auto-updater restart hook (kit v11.7+): the updater swapped the
+            # kit code and dropped RESTART-FOR-UPDATE.flag next to the ledger. Clear
+            # it and exit cleanly (code 2, no STOP/PAUSE/SECURITY-HALT) so the START
+            # watchdog restarts this worker with the new code. Not a halt, not a pause.
+            if clear_update_restart_marker(ledger_path):
+                print("CH1_CH2_WORKER_RESTART_FOR_UPDATE reason=auto_updater_applied", flush=True)
                 return 2
 
             # Auto-Heal HTTP Dashboard Watchdog
@@ -3630,6 +3781,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 auto_heal_stats["consecutive_errors"] = 0
             except LedgerIntegrityError:
+                write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                 print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                 return 2
             except (OSError, RuntimeError, ValueError) as exc:
@@ -3676,6 +3828,7 @@ def main(argv: list[str] | None = None) -> int:
                         root=root,
                     )
                 except LedgerIntegrityError:
+                    write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
                 except OSError as exc:
@@ -3799,6 +3952,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if report["ok"] else 1
             for _ in range(args.interval):
                 if kill_switch_active(root) or evaluate_dead_man_switch(root)["triggered"] or stop_signal["requested"]:
+                    if not kill_switch_active(root) and not stop_signal["requested"]:
+                        write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                     print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                     return 2
                 time.sleep(1)

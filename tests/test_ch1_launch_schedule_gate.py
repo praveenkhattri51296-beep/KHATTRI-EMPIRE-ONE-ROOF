@@ -71,10 +71,16 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         schedule = json.loads((ROOT / gate.SCHEDULE_REL).read_text(encoding="utf-8"))
         assets = json.loads((ROOT / gate.ASSETS_REL).read_text(encoding="utf-8"))
 
-        # Lifetime publish_authorized must stay strictly false
+        # RULE 33 / FILE 04 Section E4: the static false-lock is deleted, but config
+        # may never self-authorize — a truthy publish_authorized here is a hard failure.
         bad_pub = copy.deepcopy(schedule)
         bad_pub["lifetime_guardrails"]["publish_authorized"] = True
         self.assertIn("lifetime ownership guardrail violation", gate.validate_schedule(bad_pub, assets))
+
+        # The authority marker must stay gate-derived; any other value fails closed
+        bad_auth = copy.deepcopy(schedule)
+        bad_auth["lifetime_guardrails"]["publish_authority"] = "owner_flip"
+        self.assertIn("lifetime ownership guardrail violation", gate.validate_schedule(bad_auth, assets))
 
         # Automated direct YouTube push must stay strictly false
         bad_push = copy.deepcopy(schedule)
@@ -106,18 +112,18 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         short_l01["slots"][5]["duration_seconds"] = 240
         self.assertTrue(any("v4 long essay duration below 8m" in f for f in gate.validate_schedule(short_l01, assets)))
 
-    def test_offline_3tier_adversarial_swarm_blocks_all_10_attacks_without_auto_patching(self):
+    def test_offline_3tier_adversarial_swarm_blocks_all_attacks_without_auto_patching(self):
         adv = gate.run_adversarial_swarm_audit(ROOT)
         self.assertTrue(adv["ok"], adv)
         self.assertIs(adv["tier1_generator_passed_compliance"], True)
-        self.assertEqual(adv["red_team_attacks_run"], 21)
-        self.assertEqual(adv["red_team_attacks_blocked"], 21)
+        self.assertEqual(adv["red_team_attacks_run"], 23)
+        self.assertEqual(adv["red_team_attacks_blocked"], 23)
         self.assertEqual(adv["red_team_bypasses"], [])
         self.assertIs(adv["auto_self_modify_repo"], False)
         self.assertIs(adv["publish_authorized"], False)
         summary = gate.format_adversarial_summary(adv)
         self.assertIn("CH1_ADVERSARIAL_SWARM_OK", summary)
-        self.assertIn("blocked=21", summary)
+        self.assertIn("blocked=23", summary)
         self.assertIn("bypassed=0", summary)
         self.assertIn("auto_patch=false", summary)
         self.assertNotRegex(summary, r"[0-9a-fA-F]{16,}")
@@ -1978,3 +1984,127 @@ class FourPillarRunbookDriftTests(unittest.TestCase):
         body = self.RUNBOOK.read_text("utf-8")
         self.assertIn("CH2 is `PRODUCTION_GATE`", body)
         self.assertIn("R-HASH", body)
+
+
+# ---------------------------------------------------------------------------
+# FILE 04 Section E4 (RULE 9/33): gate-derived publish authority.
+#
+# These tests pin the exact semantic the Owner ordered on 2026-11-20: the
+# static publish_authorized=false lock is deleted, and publish_authorized is
+# now a DERIVED value. It can only be true when the config explicitly claims the
+# slot AND a fresh, Ed25519-signed Owner consent exists for that exact slot with
+# matching asset hashes. Without that proof, every path stays fail-closed.
+# Nothing here performs or authorizes an upload, a delete, or a wipe.
+# ---------------------------------------------------------------------------
+class GateDerivedPublishAuthorityTests(unittest.TestCase):
+    @staticmethod
+    def _fake_root(directory: Path, *, claim_slots: list[str]) -> Path:
+        """A throwaway root with the committed config, optionally claiming slots."""
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "config").mkdir(parents=True, exist_ok=True)
+        schedule = json.loads((ROOT / gate.SCHEDULE_REL).read_text(encoding="utf-8"))
+        assets = json.loads((ROOT / gate.ASSETS_REL).read_text(encoding="utf-8"))
+        for slot in schedule["slots"]:
+            if slot["slot_id"] in claim_slots:
+                slot["publish_authorized"] = True
+        (directory / gate.SCHEDULE_REL).write_text(json.dumps(schedule, indent=2), encoding="utf-8")
+        (directory / gate.ASSETS_REL).write_text(json.dumps(assets, indent=2), encoding="utf-8")
+        return directory
+
+    def _consent_kwargs(self, owner: "_SignedOwner") -> dict:
+        return {
+            "consent_path": owner.consent,
+            "owner_pubkey_path": owner.public_key,
+            "consent_signature_path": owner.signature,
+        }
+
+    def test_committed_config_rests_fully_unauthorized(self) -> None:
+        report, failures = gate.run_gate(ROOT)
+        self.assertEqual(failures, [])
+        self.assertIs(report["publish_authorized"], False)
+        self.assertEqual(report["slots_gate_authorized"], [])
+        self.assertTrue(all(v is False for v in report["slot_publish_authorized"].values()))
+        self.assertEqual(report["permission_model"], "gate_derived_per_slot (FILE 04 Section E4)")
+        self.assertEqual(report["state"], "LAUNCH_KIT_VERIFIED_OWNER_APPLY_PENDING")
+
+    def test_config_claiming_true_without_any_proof_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT])
+            report, failures = gate.run_gate(fake)
+        self.assertFalse(report["ok"])
+        self.assertIs(report["publish_authorized"], False)
+        self.assertTrue(any(UPLOAD_SLOT in f for f in failures), failures)
+        self.assertEqual(report["slots_gate_authorized"], [])
+
+    @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
+    def test_valid_signed_consent_authorizes_exactly_that_slot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT])
+            owner = _SignedOwner(Path(tmp) / "owner")
+            report, failures = gate.run_gate(fake, **self._consent_kwargs(owner))
+        self.assertEqual(failures, [])
+        self.assertIs(report["publish_authorized"], True)
+        self.assertEqual(report["slots_gate_authorized"], [UPLOAD_SLOT])
+        self.assertEqual(report["slot_publish_authorized"][UPLOAD_SLOT], True)
+        self.assertTrue(all(v is False for sid, v in report["slot_publish_authorized"].items() if sid != UPLOAD_SLOT))
+        self.assertEqual(report["state"], "LAUNCH_KIT_VERIFIED_GATE_DERIVED_AUTHORIZATION_ACTIVE")
+
+    @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
+    def test_consent_scoped_to_another_slot_does_not_authorize(self) -> None:
+        other = "S05_NEW"
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT])
+            slot = _slot()
+            doc = _consent_document(
+                slot_ids=[other],
+                per_slot_sha256={other: "0" * 64},
+                per_slot_thumbnail_sha256={other: slot["v3_thumbnail"]["sha256"]},
+            )
+            owner = _SignedOwner(Path(tmp) / "owner", doc)
+            report, failures = gate.run_gate(fake, **self._consent_kwargs(owner))
+        self.assertIs(report["publish_authorized"], False)
+        self.assertTrue(failures)
+        self.assertEqual(report["slots_gate_authorized"], [])
+
+    @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
+    def test_config_claim_unverified_while_consented_slot_is_authorized_but_gate_blocked(self) -> None:
+        # Both S04_NEW and S05_NEW are claimed, but consent covers only S04_NEW:
+        # the unclaimed-but-configured S05_NEW fails the whole gate closed.
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT, "S05_NEW"])
+            owner = _SignedOwner(Path(tmp) / "owner")  # consents to UPLOAD_SLOT only
+            report, failures = gate.run_gate(fake, **self._consent_kwargs(owner))
+        self.assertIs(report["publish_authorized"], False)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("S05_NEW" in f for f in failures), failures)
+
+    @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
+    def test_expired_consent_keeps_the_gate_closed(self) -> None:
+        past = _dt.now(_tz.utc) - _td(days=2)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT])
+            owner = _SignedOwner(Path(tmp) / "owner", _consent_document(now=past))
+            report, failures = gate.run_gate(fake, **self._consent_kwargs(owner))
+        self.assertIs(report["publish_authorized"], False)
+        self.assertIs(report["ok"], False)
+        self.assertEqual(report["slots_gate_authorized"], [])
+
+    def test_boundaries_may_not_carry_a_publish_key_at_all(self) -> None:
+        schedule = json.loads((ROOT / gate.SCHEDULE_REL).read_text(encoding="utf-8"))
+        assets = json.loads((ROOT / gate.ASSETS_REL).read_text(encoding="utf-8"))
+        bad = copy.deepcopy(schedule)
+        bad["boundaries"]["publish_authorized"] = False  # even a false lock is gone (RULE 33)
+        self.assertIn("schedule boundary overclaim detected", gate.validate_schedule(bad, assets))
+
+    def test_slot_publish_authorized_must_be_an_explicit_boolean(self) -> None:
+        schedule = json.loads((ROOT / gate.SCHEDULE_REL).read_text(encoding="utf-8"))
+        assets = json.loads((ROOT / gate.ASSETS_REL).read_text(encoding="utf-8"))
+        bad = copy.deepcopy(schedule)
+        bad["slots"][0]["publish_authorized"] = "yes"
+        self.assertTrue(any("explicit boolean" in f for f in gate.validate_schedule(bad, assets)))
+
+    def test_scorecards_derive_false_without_consent(self) -> None:
+        card = gate.build_scorecard(ROOT)
+        four = gate.build_four_pillar_scorecard(ROOT)
+        self.assertIs(card["publish_authorized"], False)
+        self.assertIs(four["publish_authorized"], False)

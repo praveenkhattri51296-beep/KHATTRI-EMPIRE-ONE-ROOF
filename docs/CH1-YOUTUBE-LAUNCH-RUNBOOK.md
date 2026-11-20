@@ -1,9 +1,18 @@
 # CH1 (`@unfortunatelyhuman_`) Live YouTube Setup, Unlist, V3 Thumbnails & Lifetime Guardrail Runbook
 
-## 1. Lifetime Owner Guardrails (Hard-Locked Fail-Closed)
+> **STATUS 2026-11-20 (PR #161):** Section E4 (a), (b) and (c) landed. The static
+> `publish_authorized=false` lock is deleted (RULE 33) and publish authority is now
+> **gate-derived per slot**: the gate accepts `publish_authorized: true` only for a
+> slot that carries an unexpired, Ed25519-signed Owner consent bound to that slot and
+> its SHA-256 hashes. Every slot still rests at `false`; no consent is signed; zero
+> uploads have executed. The wording below that describes the pre-E4 static lock is
+> kept as history, not as current fact. See `docs/CONTINUE-HERE.md` → "FILE 04,
+> Section E4 — implementation status".
+
+## 1. Lifetime Owner Guardrails (Gate-Derived Fail-Closed)
 
 Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_schedule_gate.py`:
-- `publish_authorized = false` (locked **until** the Owner-held OAuth refresh token reaches the vault and the reviewed gate bootstrap lands. Per Owner order 2026-11-19 the laptop is the designated 24/7 host and auto-upload is the target — the lock now sits on the missing credential, not on the intent).
+- `publish_authorized = false` per slot at rest (gate-derived since 2026-11-20, RULE 9/33 + FILE 04 Section E4: no static lock exists; a slot flips true only when a green gate verifies unexpired Owner consent for that exact slot. The remaining blocker is the missing Owner-signed consent + vault OAuth token, not intent, and not a hardcoded false).
 - `automated_direct_youtube_push_allowed = false`.
 - `delete_existing_videos_allowed = false` / `unlist_only_policy = true` (old/mismatched channel videos are **Unlisted only**, never permanently deleted).
 - `locked_originals_immutable = true` (locked A CLEAN, B DARK-VOICE-V3, C FIRST-PIC-V3 videos, their 3 voices, and original DP/Banner remain byte-for-byte untouched).
@@ -72,7 +81,7 @@ Pre-staged means format, metadata, language/air-gap rules, thumbnails and target
 - `publish_authorized`, `auto_upload_enabled`, `scheduler_active` and `performance_tracking_active` are `false` for every non-CH1 platform, and `scripts/ch1_launch_schedule_gate.py` fails closed if any of them flips.
 - The 24/7 host is the Owner's laptop, by Owner order 2026-11-19. It survives the Owner being offline — the loop needs no session, tab or human presence. GitHub scheduled runs remain best-effort and are explicitly not the host.
 - Authorization is a single Owner action: an explicit GO that flips the flags for one named platform. A merged PR never flips them.
-- The remaining blocker is concrete, not philosophical: no OAuth refresh token sits in the vault, and `scripts/ch1_launch_schedule_gate.py` still requires `publish_authorized: false`. Both are Owner-held.
+- The remaining blocker is concrete, not philosophical: no OAuth refresh token sits in the vault, and no Owner consent is signed. The gate no longer requires a static false; it derives authority per slot. Both remaining inputs are Owner-held.
 
 ### If any of this drifts
 
@@ -95,12 +104,11 @@ not a permission request.
 Editing one `true` does not make it work, and the reason is now purely mechanical.
 Three facts, all verified in this repository:
 
-1. **The flag is a tripwire, not a switch.** `scripts/ch1_launch_schedule_gate.py`
-   requires `publish_authorized is False`, and its 12-attack red-team swarm opens
-   with `escalate_publish_authorized`, which must be **blocked** for the swarm to
-   pass. `deployment/ch1_ch2_worker/worker.py` raises `ch1_publish_lock_breached` and
-   `ch1_schedule_publish_lock_breached` on `true`. `tests/` and the hygiene gate all
-   assert `false`. Flipping it turns the safety system RED.
+1. **~~The flag is a tripwire, not a switch.~~** Resolved 2026-11-20 (PR #161): the
+   gate derives authority per slot; the swarm is 23 attacks and opens with
+   `escalate_guardrail_publish`/`escalate_slot_publish`, all of which must be
+   **blocked**; `worker.py` fails closed on any static self-claim
+   (`ch1_schedule_publish_overclaim`, `legal_shield_ch1_boundary_overclaim`).
 2. **No publisher exists.** `main.py::build_legal_ch1_upload_plan` is explicitly
    `dry_run_only: true` / `network_call_executed: false`. The worker is a read-only
    readiness monitor whose normal state is `MONITORING_READY_PUBLISH_LOCKED`. There is

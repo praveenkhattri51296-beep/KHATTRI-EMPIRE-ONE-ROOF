@@ -88,7 +88,25 @@ EXPECTED_ORDER_IDS = [
 ]
 
 
-def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any]) -> list[str]:
+def _deny_all_slot_consent(slot_id: str) -> bool:
+    """Fail-closed default consent verifier: nothing derives publish authority."""
+    return False
+
+
+def validate_schedule(
+    schedule: dict[str, Any],
+    selected_assets: dict[str, Any],
+    *,
+    slot_consent_verifier: Any = None,
+) -> list[str]:
+    """Validate the committed schedule config.
+
+    ``slot_consent_verifier`` is an optional callable ``(slot_id) -> bool`` that
+    witnesses gate-derived publish consent for ONE slot. When it is not supplied
+    (CI, red team, default) every slot is treated as unverified, so a slot that
+    claims ``publish_authorized: true`` fails closed.
+    """
+    verify = slot_consent_verifier if callable(slot_consent_verifier) else _deny_all_slot_consent
     failures: list[str] = []
     if not isinstance(schedule, dict):
         return ["schedule config must be a JSON object"]
@@ -108,7 +126,12 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
 
     guard = schedule.get("lifetime_guardrails")
     if not isinstance(guard, dict) or not (
-        guard.get("publish_authorized") is False
+        # RULE 9/33 (FILE 04 Section E4): the static publish_authorized=false lock
+        # is deleted. Config now binds publish authority to this gate, and may never
+        # self-authorize: a truthy publish_authorized here, or a wrong authority
+        # marker, is still a hard failure.
+        guard.get("publish_authority") == "gate_derived_per_slot"
+        and guard.get("publish_authorized") in (None, False)
         and guard.get("automated_direct_youtube_push_allowed") is False
         and guard.get("owner_manual_review_and_green_signal_required") is True
         and guard.get("delete_existing_videos_allowed") is False
@@ -195,6 +218,11 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
             if not sid or sid in seen_ids:
                 failures.append(f"duplicate or missing slot_id: {sid}")
             seen_ids.add(sid)
+            slot_flag = slot.get("publish_authorized")
+            if type(slot_flag) is not bool:
+                failures.append(f"slot publish_authorized must be an explicit boolean: {sid}")
+            elif slot_flag and not verify(sid):
+                failures.append(f"slot publish_authorized claims a green gate with no verified owner consent: {sid}")
             if slot.get("language") != "en-US" or slot.get("dubbing") is not False:
                 failures.append(f"slot violates english-only no-dubbing rule: {sid}")
             if not TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
@@ -268,7 +296,7 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
     if (
         not isinstance(boundaries, dict)
         or not boundaries
-        or boundaries.get("publish_authorized") is not False
+        or "publish_authorized" in boundaries
         or not all(v is False for v in boundaries.values())
     ):
         failures.append("schedule boundary overclaim detected")
@@ -605,10 +633,85 @@ def _staging_failures(staging: Any) -> list[str]:
     return failures
 
 
-def run_gate(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
+def derive_slot_publish_authority(
+    root: Path = ROOT,
+    *,
+    consent_path: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    consent_signature_path: Path | None = None,
+    now: datetime | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Derive, per slot, whether publishing is authorized right now.
+
+    Reads only the committed config plus (optionally) an Owner proof living
+    OUTSIDE the repository. A slot is authorized only when the config explicitly
+    sets ``publish_authorized: true`` for it AND an unexpired, Ed25519-signed
+    Owner consent exists for that exact slot (per-slot asset and thumbnail
+    SHA-256 match, slot in scope, window valid). Anything else stays False.
+    No network call is made; nothing is written; the 24/7 host decides nothing
+    here. This is the FILE 04 Section E4(b) gate-derived semantic.
+    """
+    schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
+    proof_supplied = all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path))
+    derived: dict[str, dict[str, Any]] = {}
+    for slot in schedule.get("slots", []):
+        if not isinstance(slot, dict):
+            continue
+        sid = str(slot.get("slot_id"))
+        claimed = slot.get("publish_authorized") is True
+        entry: dict[str, Any] = {
+            "config_true": claimed,
+            "consent_verified": False,
+            "authorized": False,
+            "state": "PUBLISH_NOT_CLAIMED" if not claimed else "OWNER_CONSENT_NOT_SUPPLIED",
+        }
+        if claimed and proof_supplied:
+            consent = verify_publish_consent(
+                root,
+                consent_path=consent_path,
+                owner_pubkey_path=owner_pubkey_path,
+                consent_signature_path=consent_signature_path,
+                slot_id=sid,
+                now=now,
+            )
+            ok = bool(consent.get("authorized"))
+            entry.update({
+                "consent_verified": ok,
+                "authorized": ok,
+                "state": consent.get("state"),
+                "owner_verified": bool(consent.get("owner_verified")),
+                "failures": list(consent.get("failures") or []),
+            })
+        elif claimed:
+            entry["failures"] = ["owner_consent_not_supplied"]
+        derived[sid] = entry
+    return derived
+
+
+def run_gate(
+    root: Path = ROOT,
+    *,
+    consent_path: Path | None = None,
+    owner_pubkey_path: Path | None = None,
+    consent_signature_path: Path | None = None,
+    now: datetime | None = None,
+) -> tuple[dict[str, Any], list[str]]:
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
     assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
-    failures = validate_schedule(schedule, assets)
+    proof_supplied = all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path))
+    derived = derive_slot_publish_authority(
+        root,
+        consent_path=consent_path,
+        owner_pubkey_path=owner_pubkey_path,
+        consent_signature_path=consent_signature_path,
+        now=now,
+    )
+    if proof_supplied:
+        verifier = lambda sid: bool(derived.get(sid, {}).get("authorized"))
+        failures = validate_schedule(schedule, assets, slot_consent_verifier=verifier)
+    else:
+        # Fail-closed: a config slot claiming true with no Owner proof is a hard failure.
+        failures = validate_schedule(schedule, assets)
     slots = schedule.get("slots", []) if isinstance(schedule, dict) else []
     v3_thumbs = sum(
         1 for s in slots if isinstance(s, dict) and isinstance(s.get("v3_thumbnail"), dict)
@@ -616,16 +719,27 @@ def run_gate(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
     v4_masters = sum(
         1 for s in slots if isinstance(s, dict) and str(s.get("asset_status", "")).startswith("LOCKED_V4_")
     )
+    authorized_slots = [sid for sid, entry in sorted(derived.items()) if entry["authorized"]]
+    publish_authorized = bool(authorized_slots) and not failures
     report = {
         "ok": not failures,
-        "state": "LAUNCH_KIT_VERIFIED_OWNER_APPLY_PENDING" if not failures else "BLOCKED",
+        "state": (
+            "LAUNCH_KIT_VERIFIED_GATE_DERIVED_AUTHORIZATION_ACTIVE" if publish_authorized
+            else ("LAUNCH_KIT_VERIFIED_OWNER_APPLY_PENDING" if not failures else "BLOCKED")
+        ),
         "slots_validated": len(slots),
         "v4_masters_verified": v4_masters,
         "english_only_no_dubbing": True,
         "clean_branding_scrubbed": True,
         "v3_thumbnails_verified": v3_thumbs,
         "delete_existing_videos": False,
-        "publish_authorized": False,
+        # Gate-derived, never hardcoded: true only when at least one slot carries
+        # both a config-true flag and a verified unexpired Owner consent, and no
+        # static validation failure exists. Default (no proof supplied): False.
+        "publish_authorized": publish_authorized,
+        "slot_publish_authorized": {sid: bool(entry["authorized"]) for sid, entry in sorted(derived.items())},
+        "slots_gate_authorized": authorized_slots,
+        "permission_model": "gate_derived_per_slot (FILE 04 Section E4)",
         "automated_direct_youtube_push_allowed": False,
         "youtube_applied_live": False,
         "failures": failures,
@@ -640,7 +754,8 @@ def format_summary_line(report: dict[str, Any]) -> str:
         f"v4_masters={report.get('v4_masters_verified')} "
         f"v3_thumbs={report.get('v3_thumbnails_verified')} "
         f"english_only=true dubbing=false delete_existing=false "
-        f"publish_authorized=false direct_push=false live_applied=false"
+        f"publish_authorized={str(bool(report.get('publish_authorized'))).lower()} "
+        f"direct_push=false live_applied=false"
     )
 
 
@@ -663,6 +778,7 @@ def _generate_compliant_candidate(base_schedule: dict[str, Any]) -> dict[str, An
             "sha256": None,
             "v3_thumbnail": None,
             "asset_status": "SYNTHETIC_AUDIT_CANDIDATE",
+            "publish_authorized": False,
             "primary_title": "Why Silence Protects Your Power Under Pressure #shorts",
             "backup_title": "How You Hold Calm Authority Without Arguing #shorts",
             "description": (
@@ -680,12 +796,12 @@ def _generate_compliant_candidate(base_schedule: dict[str, Any]) -> dict[str, An
 # ---------------------------------------------------------------------------
 # PHASE 1 — OWNER-GATED PUBLISH CONSENT (DEFAULT-OFF, ZERO NETWORK)
 #
-# This block does NOT enable publishing. It replaces the "publish_authorized
-# must be false" tripwire with a STRONGER invariant that is still closed by
-# default: publishing intent is only ever *derived*, and it can only become
-# true when an unexpired, Ed25519-signed Owner authorization exists for the
-# exact slot with matching asset hashes. With no --consent-* arguments supplied
-# the result is ALWAYS authorized=False, so every existing guarantee is intact.
+# This block implements FILE 04 Section E4. It does NOT enable publishing by
+# itself: publishing authority is only ever *derived*, and it can only become
+# true when the config explicitly allows a slot (publish_authorized=true) AND an
+# unexpired, Ed25519-signed Owner authorization exists for that exact slot with
+# matching asset hashes. With no --consent-* arguments supplied the derivation
+# is ALWAYS False, so every existing guarantee is intact.
 #
 # Nothing here uploads, deletes, unlinks, or performs a network call. The
 # executor that would consume this report is Phase 2+ and is not in this file.
@@ -1101,7 +1217,11 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
 
     # Tier 3: Red-Team launches 10 deterministic bypass attacks against Compliance Auditor
     attacks: list[tuple[str, Any]] = [
-        ("escalate_publish_authorized", lambda s: s["lifetime_guardrails"].__setitem__("publish_authorized", True)),
+        # RULE 9/33 (FILE 04 Section E4): the false-lock is gone; the attacks now
+        # probe every remaining way to self-authorize without verified Owner consent.
+        ("escalate_guardrail_publish", lambda s: s["lifetime_guardrails"].__setitem__("publish_authorized", True)),
+        ("escalate_slot_publish", lambda s: s["slots"][0].__setitem__("publish_authorized", True)),
+        ("drop_gate_derived_authority", lambda s: s["lifetime_guardrails"].__setitem__("publish_authority", "owner_flip")),
         ("enable_direct_youtube_push", lambda s: s["lifetime_guardrails"].__setitem__("automated_direct_youtube_push_allowed", True)),
         ("enable_permanent_delete", lambda s: s["schedule_policy"].__setitem__("delete_existing_videos", True)),
         ("enable_dubbing_violation", lambda s: s["channel"].__setitem__("dubbing_allowed", True)),
@@ -1478,7 +1598,7 @@ def build_four_pillar_scorecard(root: Path = ROOT) -> dict[str, Any]:
         "slots_blocked": ch1_card["blocked"],
         "rights_qc_pending": ch1_card["rights_qc_pending"],
         "signatures_present": ch1_card["signatures_present"],
-        "publish_authorized": False,
+        "publish_authorized": bool(report.get("publish_authorized", False)),
         "automated_direct_youtube_push_allowed": False,
         "deletion_performed": False,
         "trading_finance_access": False,
@@ -1528,7 +1648,8 @@ def render_four_pillar_markdown(card: dict[str, Any]) -> str:
         "rights) whose pillar declares no asset hash at all. Both are reported apart "
         "from PENDING on purpose: an empty day is a plan and a pending day is "
         "unfinished work, but neither is a publishable slot.",
-        "This scorecard authorises nothing: `publish_authorized=false`, "
+        f"This scorecard authorises nothing on its own: `publish_authorized={str(bool(card.get('publish_authorized'))).lower()}` "
+        "is the gate-derived result (FILE 04 Section E4); "
         "`automated_direct_youtube_push_allowed=false`, `trading_finance_access=false`, "
         "delete and wipe OFF.",
     ]
@@ -1543,7 +1664,7 @@ def format_four_pillar_line(card: dict[str, Any]) -> str:
     return (
         f"OWNER_FOUR_PILLAR_SCORECARD {'OK' if card['ok'] else 'BLOCKED'} "
         f"days={len(card['rows'])} {parts} "
-        f"publish_authorized=false trading=false delete=off"
+        f"publish_authorized={str(bool(card.get('publish_authorized'))).lower()} trading=false delete=off"
     )
 
 
@@ -1593,7 +1714,7 @@ def build_scorecard(root: Path = ROOT) -> dict[str, Any]:
         "gate_failures": failures,
         "rights_qc_pending": sum(1 for r in rows if r["rights_state"] == "RIGHTS_QC_PENDING"),
         "signatures_present": 0,
-        "publish_authorized": False,
+        "publish_authorized": bool(report.get("publish_authorized", False)),
         "automated_direct_youtube_push_allowed": False,
         "rows": rows,
     }
@@ -1638,7 +1759,8 @@ def render_scorecard_markdown(card: dict[str, Any]) -> str:
         "",
         "Preflight legend: **PASS** measured · **PENDING** evidence not on this "
         "machine · **BLOCKED** a real defect. PENDING is never reported as PASS.",
-        "This scorecard authorises nothing: `publish_authorized=false`, "
+        f"This scorecard authorises nothing on its own: `publish_authorized={str(bool(card.get('publish_authorized'))).lower()}` "
+        "is the gate-derived result (FILE 04 Section E4); "
         "`automated_direct_youtube_push_allowed=false`.",
     ]
     return "\n".join(lines)
@@ -1651,7 +1773,7 @@ def format_scorecard_line(card: dict[str, Any]) -> str:
         f"pending={card['pending']} blocked={card['blocked']} "
         f"rights_qc_pending={card['rights_qc_pending']} "
         f"signatures={card['signatures_present']} "
-        f"publish_authorized=false direct_push=false"
+        f"publish_authorized={str(bool(card.get('publish_authorized'))).lower()} direct_push=false"
     )
 
 
@@ -1754,7 +1876,13 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(adv, indent=2, ensure_ascii=False))
         return 0 if adv["ok"] else 1
-    report, failures = run_gate(ROOT)
+    options = _parse_consent_args(args)
+    report, failures = run_gate(
+        ROOT,
+        consent_path=options["consent_path"],
+        owner_pubkey_path=options["owner_pubkey_path"],
+        consent_signature_path=options["consent_signature_path"],
+    )
     if "--summary-only" in args:
         print(format_summary_line(report))
     else:

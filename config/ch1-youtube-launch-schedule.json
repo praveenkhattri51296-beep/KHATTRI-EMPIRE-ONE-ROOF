@@ -10,13 +10,13 @@
     "visual_dna": "DP-matched textured black, warm ivory, deep burgundy, restrained blue accent; dark psychology self-defense tone without diagnosis or fearbait"
   },
   "lifetime_guardrails": {
-    "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17)",
-    "publish_authorized": false,
+    "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17); publish authority is gate-derived per slot after a green gate pass (Owner order 2026-11-20, RULE 9/33, FILE 04 Section E4)",
     "automated_direct_youtube_push_allowed": false,
     "owner_manual_review_and_green_signal_required": true,
     "delete_existing_videos_allowed": false,
     "unlist_only_policy": true,
-    "locked_originals_immutable": true
+    "locked_originals_immutable": true,
+    "publish_authority": "gate_derived_per_slot"
   },
   "vision_and_retention_rules": {
     "shorts_target_retention_seconds": {
@@ -101,6 +101,7 @@
   "slots": [
     {
       "slot_id": "S01_A",
+      "publish_authorized": false,
       "format": "short",
       "day_offset": 1,
       "publish_time_ist": "20:30",
@@ -132,6 +133,7 @@
     },
     {
       "slot_id": "S02_B",
+      "publish_authorized": false,
       "format": "short",
       "day_offset": 3,
       "publish_time_ist": "20:30",
@@ -163,6 +165,7 @@
     },
     {
       "slot_id": "S03_C",
+      "publish_authorized": false,
       "format": "short",
       "day_offset": 5,
       "publish_time_ist": "20:30",
@@ -194,6 +197,7 @@
     },
     {
       "slot_id": "S04_NEW",
+      "publish_authorized": false,
       "format": "short",
       "day_offset": 7,
       "publish_time_ist": "20:30",
@@ -226,6 +230,7 @@
     },
     {
       "slot_id": "S05_NEW",
+      "publish_authorized": false,
       "format": "short",
       "day_offset": 9,
       "publish_time_ist": "20:30",
@@ -258,6 +263,7 @@
     },
     {
       "slot_id": "L01_NEW",
+      "publish_authorized": false,
       "format": "long",
       "day_offset": 12,
       "publish_time_ist": "20:30",
@@ -290,7 +296,6 @@
     }
   ],
   "boundaries": {
-    "publish_authorized": false,
     "youtube_api_executed_from_sandbox": false,
     "auto_publish_without_oauth": false,
     "youtube_branding_applied_live": false,
@@ -671,7 +676,7 @@
     ],
     "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
   },
-  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish_authorized=false lifetime guardrail enforced. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
+  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish authority is gate-derived per slot (FILE 04 Section E4): every slot rests at publish_authorized=false with zero uploads executed. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
   "seven_day_pre_staged_queue": {
     "schema": "ch1-seven-day-queue-v1",
     "scope": "documentation layer only — adds no slot and claims no hash",

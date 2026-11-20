@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1017,6 +1018,65 @@ class CH1CH2WorkerTests(unittest.TestCase):
             bad_yt = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
             self.assertFalse(bad_yt["ok"])
             self.assertIn("legal_shield_youtube_integration_enabled_without_unlock", bad_yt["failures"])
+
+    def test_gate_derived_publish_authority_semantics_in_probe_and_shield(self):
+        """FILE 04 Section E4 (RULE 9/33): the static false-lock is deleted.
+
+        The read-only worker must (a) fail closed on a static self-claim or a wrong
+        authority marker, (b) tolerate per-slot gate-derived claims by surfacing them
+        for Owner review without ever publishing, (c) never carry the deleted
+        boundaries publish key.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            cfgdir = troot / "config"
+            cfgdir.mkdir(parents=True, exist_ok=True)
+            for name in ("ch1-youtube-launch-schedule.json", "ch1-selected-assets.json",
+                         "ch1-control-contract.json"):
+                source = ROOT / "config" / name
+                if source.is_file():
+                    shutil.copy2(source, cfgdir / name)
+            sched_path = cfgdir / "ch1-youtube-launch-schedule.json"
+
+            # 1) Static self-claim in lifetime_guardrails fails closed
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["lifetime_guardrails"]["publish_authorized"] = True
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_self = worker.probe_ch1(troot)
+            self.assertIn("ch1_schedule_publish_overclaim", bad_self["failures"])
+            self.assertFalse(bad_self["ok"])
+
+            # 2) Wrong authority marker fails closed in both probe and shield
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["lifetime_guardrails"]["publish_authority"] = "owner_flip"
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_marker = worker.probe_ch1(troot)
+            self.assertIn("ch1_schedule_publish_authority_drift", bad_marker["failures"])
+            ok_stub = {"ok": True}
+            bad_shield = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertIn("legal_shield_ch1_publish_authority_drift", bad_shield["failures"])
+
+            # 3) A per-slot gate-derived claim is surfaced, never a breach, never published
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            for slot in sched["slots"]:
+                if slot["slot_id"] == "S04_NEW":
+                    slot["publish_authorized"] = True
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            claimed = worker.probe_ch1(troot)
+            self.assertTrue(claimed["ok"], claimed["failures"])
+            self.assertIn("S04_NEW", claimed["slot_publish_claimed"])
+            self.assertIs(claimed["publish_authorized"], False)
+            self.assertIs(claimed["auto_upload_enabled"], False)
+
+            # 4) The deleted boundaries publish key fails the shield closed
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["boundaries"]["publish_authorized"] = False
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_boundary = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertIn("legal_shield_ch1_boundary_overclaim", bad_boundary["failures"])
 
     def test_kingdom_blind_laptop_inspector_owner_ed25519_binding_and_fail_closed(self) -> None:
         import hashlib
@@ -2094,3 +2154,169 @@ class Rule12RenderEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(worker.RenderRefused):
                 worker.queue_advance_plan(root=Path(directory))
+
+class SecurityHaltMarkerTests(unittest.TestCase):
+    """A watchdog cannot see WHY the worker exited 2; the side-band marker says so."""
+
+    def test_ledger_tamper_cli_writes_marker_beside_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 2, "ok": True})
+            lines = ledger.read_text(encoding="utf-8").splitlines()
+            lines[0] = lines[0].replace('"ok": true', '"ok": false')
+            ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("reason=ledger_integrity_tamper_detected", proc.stdout)
+
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            self.assertTrue(marker.is_file(), "security halt marker must sit beside the ledger")
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            self.assertEqual(doc["schema"], "KHATTRI_SECURITY_HALT_V1")
+            self.assertEqual(doc["reason"], "ledger_integrity_tamper_detected")
+            self.assertIs(doc["publish_authorized"], False)
+            self.assertEqual(doc["uploads_performed"], 0)
+            # The marker is a fixed token: it must never leak the ledger path or payloads.
+            body = marker.read_text(encoding="utf-8")
+            self.assertNotIn(tmp, body)
+            self.assertNotIn("readiness_cycle", body)
+
+    def test_owner_kill_switch_exit_writes_no_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ, CONTROL_PLANE_STOP="1")
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertFalse((Path(tmp) / worker.SECURITY_HALT_MARKER_NAME).exists())
+
+    def test_unauthorized_env_hook_dead_man_writes_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ, AUTO_PUBLISH="true")
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            self.assertTrue(marker.is_file())
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            self.assertEqual(doc["reason"], "dead_man_switch_env_hook")
+
+    def test_clean_startup_clears_stale_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            marker.write_text('{"schema":"KHATTRI_SECURITY_HALT_V1","reason":"ledger_integrity_tamper_detected"}\n', encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertFalse(marker.exists(), "a healthy startup must clear the stale marker")
+            self.assertIn("SECURITY_HALT_MARKER_CLEARED", proc.stdout)
+
+    def test_marker_writer_never_raises_and_rejects_freeform_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.write_security_halt_marker(ledger, "path= D:\\secret\\ledger.jsonl token=abc")
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            # A freeform reason can never reach disk: only fixed tokens are written.
+            self.assertEqual(doc["reason"], "ledger_integrity_tamper_detected")
+            self.assertNotIn("secret", marker.read_text(encoding="utf-8"))
+
+
+class UpdateRestartMarkerTests(unittest.TestCase):
+    """The bridge auto-updater drops RESTART-FOR-UPDATE.flag; the worker must
+    clear it and exit 2 so the START watchdog restarts it with the new code."""
+
+    def test_restart_flag_cleared_and_worker_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            marker = Path(tmp) / worker.UPDATE_RESTART_MARKER_NAME
+            marker.write_text("auto_updater_applied\n", encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2, proc.stderr + proc.stdout)
+            self.assertIn("RESTART_FOR_UPDATE", proc.stdout)
+            self.assertFalse(marker.exists(), "the worker must clear the restart flag it acted on")
+            # A restart-for-update is not a security halt: no halt marker may appear.
+            self.assertFalse((Path(tmp) / worker.SECURITY_HALT_MARKER_NAME).exists())
+
+    def test_no_flag_means_normal_cycle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertNotIn("RESTART_FOR_UPDATE", proc.stdout)
+
+    def test_clear_helper_never_raises_without_ledger(self):
+        self.assertFalse(worker.clear_update_restart_marker(None))
+        self.assertIsNone(worker._update_restart_marker_path(None))

@@ -61,7 +61,7 @@
     "canonical_source_of_truth": {
       "owner_rules_document": {
         "drive_file_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-        "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
+        "name": "FILE 04 \u2014 OWNER RULES (KHATTRI SUPREME V1)",
         "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
       },
       "repository": "praveenkhattri51296-beep/youtube-uploader",
@@ -109,7 +109,22 @@
           "KHATTRI-BLIND-OUTPUT/"
         ],
         "note": "Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes). GitHub main has since moved ahead; GitHub main wins on any disagreement. Never upload this older inner config back over main.",
-        "fail_closed": false
+        "fail_closed": false,
+        "current_kit_v11_1": {
+          "zip_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF",
+          "zip_name": "Khattri-Sovereign-Core-v11.1-Laptop-Kit.zip",
+          "zip_size_bytes": 155750,
+          "zip_md5": "cb079a9578ac761083a8d83f4a381a7c",
+          "zip_sha256": "d4ad5f0fff954d3a71a2e036d16d07c479411daf41e4238361353ea863b43a01",
+          "sha256_file_drive_id": "1YVOZAePFQ5H1_97rNJ7fSfWjSiWwFR9l",
+          "readme_drive_id": "1ggEkb06vuedHouUqMPDDvLMDBGJbbzny",
+          "worker_py_sha256": "e6b2b2716e032236870ab601e797da42cf39ab63055729feb5e2bc103d9b76ed",
+          "built_from_commit": "81d31b6",
+          "verified": "md5 re-read from Drive after upload: 3/3 files match local bytes",
+          "truth_fix": "superseded kit reported ch1_ready=6 ch1_pending=0; this one reports 3 and 3",
+          "bridge_device_agent": "included, outbound-only, read-only metadata, no internet",
+          "supersedes_drive_id": "1MpheBtF3xHSUd73TTkf7ygyNZYuq9_nz"
+        }
       },
       {
         "row": "A2",
@@ -152,7 +167,7 @@
         "row": "A4",
         "key": "master_continuity_vault",
         "drive_id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
-        "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+        "name": "\ud83d\udeab DO NOT TOUCH \u2014 KHATTRI HERE \ud83e\uddff",
         "type": "folder",
         "status": "OWNER_PROTECTED_DO_NOT_TOUCH",
         "in_use": true,
@@ -175,7 +190,7 @@
         "type": "folder",
         "status": "ACTIVE_RESEARCH_ONLY",
         "in_use": true,
-        "use": "Active research reference. Backend research only — no live action.",
+        "use": "Active research reference. Backend research only \u2014 no live action.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "1FWDJ9aoi-eHlvy8UyWd0CzxTU6vJToUl",
@@ -191,11 +206,11 @@
         "row": "A6",
         "key": "trading_bot_vault",
         "drive_id": "1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH",
-        "name": "🚫 DO NOT TOUCH — MONEY TRADING BOT",
+        "name": "\ud83d\udeab DO NOT TOUCH \u2014 MONEY TRADING BOT",
         "type": "folder",
         "status": "LOCKED",
         "in_use": false,
-        "use": "LOCKED — trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
+        "use": "LOCKED \u2014 trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
@@ -311,14 +326,14 @@
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
       "true_flag_treated_as": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
       "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "the final human upload — by design, and that is the legal posture",
+      "what_remains_manual": "the final human upload \u2014 by design, and that is the legal posture",
       "owner_go_requires_all_of": [
         "flag flip in config/ch1-youtube-launch-schedule.json",
         "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
         "matching worker + test expectations",
         "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · HOST = OWNER LAPTOP 24/7 (Owner order 2026-11-19) · CREDENTIAL = ABSENT",
+      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED \u00b7 HOST = OWNER LAPTOP 24/7 (Owner order 2026-11-19) \u00b7 CREDENTIAL = ABSENT",
       "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the OAuth refresh token and the reviewed gate bootstrap exist"
     },
     "boundaries": {

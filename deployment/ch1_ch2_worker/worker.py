@@ -328,6 +328,66 @@ def kill_switch_active(root: Path = ROOT) -> bool:
     return False
 
 
+# A watchdog cannot see why the worker exited with code 2: a Ctrl+C / closed console,
+# an Owner kill switch and a genuine ledger tamper all share that exit code. A security
+# halt therefore leaves a side-band marker next to the ledger so a wrapper can tell
+# "pause everything, a human must look" apart from "the window was interrupted, restart".
+# The marker carries a fixed reason token only - never a path, never an exception,
+# never a secret. It is best-effort and never raises; the exit code contract is unchanged.
+SECURITY_HALT_MARKER_NAME = "SECURITY-HALT.flag"
+_SECURITY_HALT_REASONS = frozenset({
+    "ledger_integrity_tamper_detected",
+    "dead_man_switch_env_hook",
+})
+
+
+def _security_halt_marker_path(ledger_path: Any) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(SECURITY_HALT_MARKER_NAME)
+    except (TypeError, ValueError):
+        return None
+
+
+def write_security_halt_marker(ledger_path: Any, reason: str) -> None:
+    """Best-effort fixed-token marker; never raises, never carries payload data."""
+    if reason not in _SECURITY_HALT_REASONS:
+        reason = "ledger_integrity_tamper_detected"
+    marker = _security_halt_marker_path(ledger_path)
+    if marker is None:
+        return
+    payload = {
+        "schema": "KHATTRI_SECURITY_HALT_V1",
+        "reason": reason,
+        "detected_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+    try:
+        tmp = marker.with_name(f".{marker.name}.tmp")
+        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, marker)
+    except OSError:
+        # Never let marker IO kill the halt path itself.
+        pass
+
+
+def clear_security_halt_marker(ledger_path: Any) -> bool:
+    """Remove a stale marker on a healthy startup. Returns True when one was removed."""
+    marker = _security_halt_marker_path(ledger_path)
+    if marker is None:
+        return False
+    try:
+        if marker.is_symlink() or marker.is_file():
+            marker.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
+
+
 def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
     """Honest runtime probe for TPM/HSM presence and plaintext OAuth/excluded-key leakage.
 
@@ -3553,6 +3613,14 @@ def main(argv: list[str] | None = None) -> int:
     if preflight_failures and args.once:
         return 1
 
+    if clear_security_halt_marker(ledger_path):
+        # A stale marker from a previous halt was only cleared because the worker is
+        # actually starting again; a fresh tamper rewrites it before exiting.
+        print(
+            f"CH1_CH2_WORKER_SECURITY_HALT_MARKER_CLEARED path={_security_halt_marker_path(ledger_path)}",
+            flush=True,
+        )
+
     stop_signal = {"requested": False}
 
     def _on_signal(signum: int, frame: Any) -> None:
@@ -3594,8 +3662,14 @@ def main(argv: list[str] | None = None) -> int:
                             root=root,
                         )
                     except LedgerIntegrityError:
+                        write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                         print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                         return 2
+                if not kill_switch_active(root) and not stop_signal["requested"]:
+                    # The dead-man switch fired with no file/env kill switch the Owner
+                    # set - i.e. an unauthorised hook or drift, not an Owner pause and
+                    # not an interrupted window. That is a security halt: mark it.
+                    write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                 return 2
 
@@ -3630,6 +3704,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 auto_heal_stats["consecutive_errors"] = 0
             except LedgerIntegrityError:
+                write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                 print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                 return 2
             except (OSError, RuntimeError, ValueError) as exc:
@@ -3676,6 +3751,7 @@ def main(argv: list[str] | None = None) -> int:
                         root=root,
                     )
                 except LedgerIntegrityError:
+                    write_security_halt_marker(ledger_path, "ledger_integrity_tamper_detected")
                     print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                     return 2
                 except OSError as exc:
@@ -3799,6 +3875,8 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if report["ok"] else 1
             for _ in range(args.interval):
                 if kill_switch_active(root) or evaluate_dead_man_switch(root)["triggered"] or stop_signal["requested"]:
+                    if not kill_switch_active(root) and not stop_signal["requested"]:
+                        write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                     print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                     return 2
                 time.sleep(1)

@@ -2094,3 +2094,115 @@ class Rule12RenderEngineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(worker.RenderRefused):
                 worker.queue_advance_plan(root=Path(directory))
+
+class SecurityHaltMarkerTests(unittest.TestCase):
+    """A watchdog cannot see WHY the worker exited 2; the side-band marker says so."""
+
+    def test_ledger_tamper_cli_writes_marker_beside_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 2, "ok": True})
+            lines = ledger.read_text(encoding="utf-8").splitlines()
+            lines[0] = lines[0].replace('"ok": true', '"ok": false')
+            ledger.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertIn("reason=ledger_integrity_tamper_detected", proc.stdout)
+
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            self.assertTrue(marker.is_file(), "security halt marker must sit beside the ledger")
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            self.assertEqual(doc["schema"], "KHATTRI_SECURITY_HALT_V1")
+            self.assertEqual(doc["reason"], "ledger_integrity_tamper_detected")
+            self.assertIs(doc["publish_authorized"], False)
+            self.assertEqual(doc["uploads_performed"], 0)
+            # The marker is a fixed token: it must never leak the ledger path or payloads.
+            body = marker.read_text(encoding="utf-8")
+            self.assertNotIn(tmp, body)
+            self.assertNotIn("readiness_cycle", body)
+
+    def test_owner_kill_switch_exit_writes_no_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ, CONTROL_PLANE_STOP="1")
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            self.assertFalse((Path(tmp) / worker.SECURITY_HALT_MARKER_NAME).exists())
+
+    def test_unauthorized_env_hook_dead_man_writes_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            env = dict(os.environ, AUTO_PUBLISH="true")
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 2)
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            self.assertTrue(marker.is_file())
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            self.assertEqual(doc["reason"], "dead_man_switch_env_hook")
+
+    def test_clean_startup_clears_stale_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            marker.write_text('{"schema":"KHATTRI_SECURITY_HALT_V1","reason":"ledger_integrity_tamper_detected"}\n', encoding="utf-8")
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            self.assertFalse(marker.exists(), "a healthy startup must clear the stale marker")
+            self.assertIn("SECURITY_HALT_MARKER_CLEARED", proc.stdout)
+
+    def test_marker_writer_never_raises_and_rejects_freeform_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.write_security_halt_marker(ledger, "path= D:\\secret\\ledger.jsonl token=abc")
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            doc = json.loads(marker.read_text(encoding="utf-8"))
+            # A freeform reason can never reach disk: only fixed tokens are written.
+            self.assertEqual(doc["reason"], "ledger_integrity_tamper_detected")
+            self.assertNotIn("secret", marker.read_text(encoding="utf-8"))

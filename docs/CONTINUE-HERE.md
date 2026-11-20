@@ -234,3 +234,36 @@ All 8 files in folder `1gcuyXtT6G9Wf8n8eynBd1QRNtoiUmHSu` are now **byte-identic
 ### Standing `audit`-lane red is pre-existing — not Phase 1
 
 The `main` push run **44529886575** failed, but at step 2 **"Verify checkout scope before fetching"** — *before any checkout*, so it did not execute, or judge, the changed code. Runs **44526187616** (#122), **44525571395** (#121) and **44524390290** (#120) failed at the **same step**. This is the standing `GITHUB_WORKFLOW_SHA` guard bug that keeps the `audit` lane red until the Owner applies the one-line fix directly on GitHub web (PR #115 was closed for attempting it inside a control file). It cannot be fixed from a scoped PR, because the fix lives in a control path.
+
+### 2026-11-20 — v11.6 laptop kit + security-halt marker (branch `arena/38eb4506-youtube-uploader`)
+
+**Invariants held:** `wipe=false`, `trading_finance_access=false`, CH1 English-only (RULE 11), air-gapped Zero-Mix (RULE 15), `publish_authorized=false` in every runtime path. RULE 9/33 standing GO for CH1 is acknowledged as settled policy; the CODE gate was **not** flipped in this PR and no uploader exists. `uploads_performed: 0` everywhere. No `.pem` added anywhere.
+
+**Repo change (this PR, inside `SCOPED_PATHS`):**
+
+- `deployment/ch1_ch2_worker/worker.py` — new side-band `SECURITY-HALT.flag` marker (`KHATTRI_SECURITY_HALT_V1`). Written **only** on a genuine security halt: ledger-integrity tamper (`reason=ledger_integrity_tamper_detected`) or an unauthorised dead-man env hook (`reason=dead_man_switch_env_hook`). The payload carries a fixed reason token + timestamp + `publish_authorized:false` + `uploads_performed:0` — never a path, never exception text, never a secret. A healthy startup clears a stale marker. Exit-code contract unchanged (2 = halt). Kill switches (`STOP` / `PAUSE.flag`), Ctrl+C and closed consoles write **no** marker.
+- `deployment/tests/test_ch1_ch2_worker.py` — 5 new `SecurityHaltMarkerTests` (marker written on tamper, not written on owner kill switch, written on env-hook dead-man, stale marker cleared on clean startup, freeform/secret-bearing reasons never reach disk). Suite: **83 tests OK** (78 baseline + 5).
+
+**Laptop kit v11.6 (uploaded to Drive folder A1 `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0`):**
+
+- Zip `Khattri-Sovereign-Core-v11.6-Laptop-Kit.zip` — Drive id `1KCtM0kUufLMh1_2b7xOhqGyY1lvFvmGb`, 182,394 bytes, zip sha256 `56db3243d6e1de59d06ce09b3b9ffc532c74ebf3bd2cb4b785ac886baa0beb11`, 68 files, no `__pycache__`, CRLF `.cmd` files, zero `.pem`/tokens.
+- `SHA256-KIT-V11.6.txt` — Drive id `1a_F7vhOQbC9L0xQkCG1FgYCRVLbQYx5B` (zip digest + full inventory).
+- `README-START-HERE-V11.6.txt` — Drive id `11G7aM1XNkmFTZfcfb9EuG-W__UHoYLsH`.
+- Fixes shipped in the kit: **Windows path-quoting repair** for the `KIT_MANIFEST_MISSING path=...` bug (cmd `%~dp0` trailing backslash + C runtime `\"` turns `"D:\kit\"` into `D:\kit"`; `clean_path_arg` strips quote pairs/orphan trailing quotes/whitespace, `path_problem` fails closed with `KIT_PATH_INVALID`, diagnostics are JSON-encoded). 12/12 unit cases incl. paths with spaces and program-files paths. Same tolerance applied in `nightly_status.py` and `laptop_runtime_mirror.py`.
+- **Crash-safe watchdog upgrade**: `1-START-LIVE-24X7-CORE-V11.cmd` now halts (no restart, human inspection required) when `runtime\SECURITY-HALT.flag` is present; still halts on `STOP`/`PAUSE.flag`; restarts on anything else with 5→10→20→30s backoff and timestamps into `runtime\watchdog-errors.log`.
+- **Auto-version progression**: `app/scripts/kit_version.py --bump X.Y.Z --main-commit <sha> --notes ...` rewrites `VERSION.json` atomically, auto-captures `previous_version`, refuses non-increases and malformed versions, re-hashes all 16 APP_FILES. Stale kits keep flagging via `--expect-version`.
+- **Per-pillar Stage 2 truth in `nightly-status.json`**: CH2/IG/FB reported `pre_staged_not_wired_in_kit` (never green), per-pillar `OWNER-FINAL-GO-<PILLAR>.flag` detection is report-only, `stage1.owner_pause`, `stage1.security_halt`. CH1 Stage 2 = `standing_go_code_blocked` with the exact blocker text.
+- The kit's `app/scripts/*` and the `.cmd` files live in **the kit**, not in GitHub main. A scoped PR cannot add those paths (PR #160 closed for exactly this: "changed path outside scoped inputs"). The Python source shipped in the zip is the same code tested above; only `worker.py` is mirrored into this repo PR.
+
+**FILE 04, Section E4 — the one Owner step that unblocks CH1 auto-upload (not doable from this PR):**
+
+`scripts/ch1_launch_schedule_gate.py` (gate hard-asserts `publish_authorized=false`), its `escalate_publish_authorized` red-team attack, `config/ch1-youtube-launch-schedule.json`, `worker.py`'s `ch1_publish_lock_breached` and `tests/test_ch1_launch_schedule_gate.py` all assert the static lock. FILE 04 E4(b) classifies this as a CONTROL change needing the reviewed **bootstrap identity** (`BOOTSTRAP_PR`/`BOOTSTRAP_BRANCH` in `scripts/scoped_pr_validation.py`, the PR #86/#87 lane), not a normal scoped PR.
+
+Exact 1-step Owner action: **authorise one reviewed bootstrap-lane PR** (owner-account marker comment on that PR, the same mechanism as PR #160's `OWNER_SCOPED_PR_VALIDATION_V1`) that changes the gate to expect a **gate-derived** `publish_authorized` (green gate pass per slot — never permissive), together with the matching config, worker and gate-test changes. Until that merges, CH1 stays code-locked, zero uploads happen, and the nightly status correctly says `blocked`. Creating the bootstrap branch/PR itself is the Owner's (or a separately authorised) step; this session does not fabricate it.
+
+**Stage 1 / Stage 2, tonight:**
+
+- CH1 Stage 1 = RUNNING (queue evaluates 6 slots, 3 ready per the v11.5 manual run; tonight's kit re-reports the same evaluator). CH2/IG/FB Stage 1 = prep-not-wired-in-kit (honest: no evaluator ships; not green). Stage 2: CH1 = standing GO by RULE 9/33, **code-blocked** (E4 bootstrap); CH2/IG/FB = waiting for per-pillar Owner `OWNER-FINAL-GO-*.flag`, report-only; `uploads_performed: 0`.
+- Dashboard (127.0.0.1:8090) untouched; it already shows `publish_authorized=false` from the worker. Per-pillar "potential score" and the Owner Selection Queue remain unbuilt — not claimed.
+
+**Honest limits:** the Windows registry auto-detect path for the Drive Desktop sync folder was not executable in this Linux sandbox (read-only code path review + Linux fallback tested; `--detect-only` fails gracefully off-Windows). The v11.6 kit was assembled from the v11.5 Drive zip (id `13ufHqa7YSCdxGzhB_8oRJluGqoKbfv8E`) plus this branch's tree; it is not yet reconciled with the unmerged `arena/d1f82dd4-youtube-uploader` (commit `1da1815`, kit "v11.5") — that branch's code is substantially carried in v11.6 (kit_version/nightly_status/mirror + fixes), but the two histories have not been merged in GitHub.

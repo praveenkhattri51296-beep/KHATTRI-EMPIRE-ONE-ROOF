@@ -48,3 +48,32 @@ These are board identifiers, not finished files. Remaining planned assets: 25 P1
 4. Re-run the existing production gate against the real seven receipts; only after the first six are verified can an owner-specific final approval be considered. Preserve the separate CH1 line-progression and publishing locks; approval here is not automatic upload authority.
 
 Related sources: `toonbaazi/production/episodes/tb-s01e01/active-selection.json`, `active-scene-board.json`, `active-dialogue-cues.json`, `active-animatic-plan.json`, `active-asset-board.json`, `active-table-read-packet.json`, `rights-evidence-intake-board.json`, and `toonbaazi/production/receipt-contract.json`. Preliminary local policy research is not a reviewer receipt.
+
+## Seven-day pre-staged readiness (2026-11-20 .. 2026-11-26)
+
+Documentary only. This adds no slot, renders nothing, uploads nothing and claims no hash.
+India Prime Time window used for the plan: 17:30-20:30 IST. Language stays hi-IN with a
+90% Hindi + Hinglish comedy mix. The same seven gates from the sequence above are spread
+across the week so each one is a deliberate, reviewable step:
+
+| Day | Date | Step | What it produces |
+|---|---|---|---|
+| 1 | 2026-11-20 | Exact take selection | The chosen take, recorded against the candidate hash |
+| 2 | 2026-11-21 | Table read packet | A consented read, objections logged |
+| 3 | 2026-11-22 | Animatic QC pass | Timing, readability and pacing findings |
+| 4 | 2026-11-23 | Rights clearance evidence | Six-category evidence rows |
+| 5 | 2026-11-24 | Owner final clip review | The Owner's own review, in writing |
+| 6 | 2026-11-25 | Lock decision | Lock or reject, never assumed |
+| 7 | 2026-11-26 | Pre-stage slot | A slot declaration with a hash, only if day 4 closed |
+
+### Backup title and thumbnail hook (RULE 16)
+
+Every slot declared from this plan carries exactly one backup title and one backup
+thumbnail hook, chosen at declaration time, so a failed first packaging never blocks the day.
+
+### The honest gap that stays open
+
+`voice_FINAL_LOCKED.mp3` and `mascot_v3_refined.png` are named in the config, but neither
+carries a sha256 in this repository. R-HASH therefore still reports CH2 as unproven, and
+this document does not pretend otherwise. Until the two digests exist and match, CH2 cannot
+pass the strict audit and must not be described as cleared.

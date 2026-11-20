@@ -330,6 +330,71 @@
           "cadence": "per episode, owner-approved slot",
           "publish_time_utc": "12:00",
           "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "ch2-seven-day-queue-v1",
+          "scope": "documentary readiness only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "language": "hi-IN",
+          "hindi_hindlish_mix": "90% Hindi + Hinglish comedy",
+          "india_prime_time_ist": "17:30-20:30",
+          "episode": "tb-s01e01",
+          "locked_voice": "voice_FINAL_LOCKED.mp3",
+          "locked_visual": "mascot_v3_refined.png",
+          "asset_hash_state": "NOT_DECLARED_IN_REPO",
+          "gates_before_publish": [
+            "exact take selection",
+            "table read",
+            "animatic QC",
+            "rights clearance",
+            "owner final clip review"
+          ],
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "step": "exact take selection",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "step": "table read packet",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "step": "animatic QC pass",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "step": "rights clearance evidence",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "step": "owner final clip review",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "step": "lock decision",
+              "claim": "documentary step, no render"
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "step": "pre-stage slot",
+              "claim": "documentary step, no render"
+            }
+          ],
+          "rule_16_backup_hook": "one backup title and one backup thumbnail hook per slot once a slot is declared",
+          "honest_gap": "no sha256 exists for locked_voice or locked_visual in this repository, so R-HASH still reports CH2 as unproven"
         }
       },
       "Instagram": {
@@ -345,6 +410,69 @@
           "cadence": "3 daily story teasers, owner-approved slot",
           "publish_time_utc": "14:00",
           "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "instagram-seven-day-queue-v1",
+          "scope": "documentary blueprint only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "pillar": "faceless AI female model funnel",
+          "language": "en-US",
+          "posting_time_ist": "19:30",
+          "posting_time_utc": "14:00",
+          "asset_reuse_from_ch1_ch2_trading": false,
+          "policy_safe_schema": {
+            "no_false_identity_claims": true,
+            "no_real_person_resemblance": true,
+            "no_finance_or_trading_content": true,
+            "no_owner_private_facts": true,
+            "ai_generated_disclosure_required": true
+          },
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "angle": "vip story teaser 1",
+              "hook": "You were never the problem they described."
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "angle": "comment-to-DM opener",
+              "hook": "If this reached you, read it twice."
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "angle": "vip story teaser 2",
+              "hook": "Your calm is not weakness."
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "angle": "day-25 loyalty drop build",
+              "hook": "Something for the ones who stayed."
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "angle": "quiet confidence reel",
+              "hook": "You stopped explaining. Everything changed."
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "angle": "loyalty drop teaser",
+              "hook": "Day 25 is close. You will want this."
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "angle": "week recap carousel",
+              "hook": "Seven days of choosing yourself."
+            }
+          ],
+          "rule_16_backup_hook": "one backup caption hook per day",
+          "truth": "Blueprint only. No asset, no account action, no publish claim."
         }
       },
       "Facebook": {
@@ -360,6 +488,69 @@
           "cadence": "owner-approved slot",
           "publish_time_utc": "15:00",
           "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "facebook-seven-day-queue-v1",
+          "scope": "documentary blueprint only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "pillar": "standalone high-RPM niche",
+          "language": "en-US",
+          "posting_time_ist": "20:30",
+          "posting_time_utc": "15:00",
+          "asset_reuse_from_ch1_ch2_trading": false,
+          "policy_safe_schema": {
+            "no_false_identity_claims": true,
+            "no_real_person_resemblance": true,
+            "no_finance_or_trading_content": true,
+            "no_owner_private_facts": true,
+            "ai_generated_disclosure_required": true
+          },
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "angle": "4-engine story 1: the quiet exit",
+              "hook": "You left quietly. That was strength."
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "angle": "misconception carousel",
+              "hook": "Nobody warns you about this part."
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "angle": "4-engine story 2: the apology test",
+              "hook": "You can tell in one sentence."
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "angle": "long-caption essay",
+              "hook": "Your boundaries are not a debate."
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "angle": "4-engine story 3: the pause",
+              "hook": "Delay is an answer too."
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "angle": "relatable meme-safe post",
+              "hook": "You know exactly who this is about."
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "angle": "4-engine story 4: the return",
+              "hook": "You came back different."
+            }
+          ],
+          "rule_16_backup_hook": "one backup caption hook per day",
+          "truth": "Blueprint only. No asset, no account action, no publish claim."
         }
       }
     },
@@ -391,5 +582,112 @@
     ],
     "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
   },
-  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish_authorized=false lifetime guardrail enforced. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox."
+  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish_authorized=false lifetime guardrail enforced. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
+  "seven_day_pre_staged_queue": {
+    "schema": "ch1-seven-day-queue-v1",
+    "scope": "documentation layer only — adds no slot and claims no hash",
+    "window": "2026-11-20 .. 2026-11-26",
+    "voice": "VOICE-A-DARK-REFINED",
+    "language": "en-US",
+    "english_only": true,
+    "dubbing_allowed": false,
+    "crossover_window_ist": "19:30-22:00",
+    "rule_16_backup_hook": "every locked day carries one backup title and one backup thumbnail hook",
+    "days": [
+      {
+        "day": 1,
+        "date": "2026-11-20",
+        "theme": "The quiet no / boundaries",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Split frame: calm face / draining face",
+        "slot_id": "S01_A",
+        "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
+        "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
+        "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+        "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 2,
+        "date": "2026-11-21",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 3,
+        "date": "2026-11-22",
+        "theme": "The pause / manufactured urgency",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Two clocks: one red, one calm",
+        "slot_id": "S02_B",
+        "primary_title": "The Pause | You Don't Owe an Immediate Reply #shorts",
+        "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
+        "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+        "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 4,
+        "date": "2026-11-23",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 5,
+        "date": "2026-11-24",
+        "theme": "The exit / walking away",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Door closing behind a relieved silhouette",
+        "slot_id": "S03_C",
+        "primary_title": "The Exit | Walk Away Before Disrespect Drains Your Clarity #shorts",
+        "backup_title": "When You Should Walk Away Calmly | The Exit #shorts",
+        "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+        "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 6,
+        "date": "2026-11-25",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 7,
+        "date": "2026-11-26",
+        "theme": "Your no isn't enough / actions",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Hand held up vs. hand actually leaving",
+        "slot_id": "S04_NEW",
+        "primary_title": "When Your No Isn't Enough | Real Boundaries Are Actions #shorts",
+        "backup_title": "They Ignored Your No — What You Do Next #shorts",
+        "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
+        "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      }
+    ],
+    "truth": "4 of 7 days are backed by locked masters that already have hashes. 3 days are theme outlines with no rendered file, so they carry no hash and make no upload claim."
+  }
 }

@@ -233,3 +233,44 @@ so Phase 1 is technically eligible for a scoped PR. Because it rewrites a
 safety-critical validator, it should still be treated as a reviewed bootstrap and
 land with the Owner's `OWNER_SCOPED_PR_VALIDATION_V1` authorization — and the swarm
 must be seen to grow, not shrink.
+
+## 7. Seven-day pre-staged queue and Legal Uploader alignment
+
+`config/ch1-youtube-launch-schedule.json` now carries a `seven_day_pre_staged_queue`
+block. It is a documentation layer: it declares no new slot, adds no hash, and the
+launch gate still validates exactly the six locked slots it had before.
+
+| Day | Date | Slot | Theme | Backing |
+|---|---|---|---|---|
+| 1 | 2026-11-20 | S01_A | The quiet no | locked master + hash |
+| 2 | 2026-11-21 | — | Reserved | theme outline only, no hash |
+| 3 | 2026-11-22 | S02_B | The pause | locked master + hash |
+| 4 | 2026-11-23 | — | Reserved | theme outline only, no hash |
+| 5 | 2026-11-24 | S03_C | The exit | locked master + hash |
+| 6 | 2026-11-25 | — | Reserved | theme outline only, no hash |
+| 7 | 2026-11-26 | S04_NEW | Your no isn't enough | locked master + hash |
+
+Four of the seven days are backed by masters that already carry a sha256. Three days
+are theme outlines with no rendered file, and they say so rather than borrowing a
+neighbouring hash. RULE 16 is satisfied per locked day: one backup title and one
+backup thumbnail hook, both recorded next to the primary.
+
+Voice stays `VOICE-A-DARK-REFINED`, language stays `en-US`, dubbing stays `false`,
+and the Global Crossover window stays 19:30-22:00 IST (14:00-16:30 UTC).
+
+### Legal Uploader Kit alignment
+
+`00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` in Drive is the kit the Owner's laptop runs for
+scheduled uploads. This repository never performs an upload and never asks for OAuth,
+`client_secret.json` or any token. What the kit needs from here is only the slot
+manifest that already exists: slot id, filename, byte size, sha256, publish time and
+thumbnail digest. The six locked slots and their `GO` packs in
+`google_drive/CH1-GO-PACK/` are that manifest. Any change to a slot id, a hash or a
+publish time must be made here first and re-signed, because the kit refuses a slot
+whose digest no longer matches.
+
+### What still blocks a real upload
+
+Two things only, and both are the Owner's: rights QC clearance for S01-S03, and the
+Ed25519 signature on each slot's consent file. Nothing in this queue can be published
+from CI, from this sandbox, or without that signature.

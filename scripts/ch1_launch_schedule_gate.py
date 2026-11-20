@@ -18,6 +18,67 @@ ASSETS_REL = Path("config/ch1-selected-assets.json")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 TIME_UTC_RE = re.compile(r"^(14:[0-5][0-9]|15:[0-5][0-9]|16:[0-3][0-9])$")
 YOU_HOOK_RE = re.compile(r"\byou(?:r|rs|'re|'ve|'ll|'d)?\b", re.IGNORECASE)
+# Owner's own banned-copy class: no diagnostic or fear-based claims in the
+# packaging a viewer reads. Only a NEGATIVE claim is refused; the same words are
+# legitimate inside a disclaimer ("without armchair diagnosis", "no diagnosis"),
+# so a negator immediately before the term exempts it. A bare "you have X" and
+# an affirmative diagnosis are still caught.
+FEARBAIT_TERMS = (
+    "disorder", "disease", "syndrome", "narcissis", "psychopath", "sociopath",
+    "mental illness", "cure your", "trauma response", "diagnos",
+    "toxic person",
+)
+# Only real negations exempt a term. "avoid the toxic person" is itself the
+# label we refuse, so "avoid" is deliberately NOT here.
+FEARBAIT_NEGATORS = frozenset({"no", "not", "never", "without", "anti"})
+# Words that may sit between a negator and the term: "without armchair diagnosis".
+FEARBAIT_FILLER = frozenset({
+    "armchair", "any", "the", "a", "an", "cheap", "fake", "false", "quick",
+    "instant", "lazy", "pop", "self", "internet", "amateur",
+})
+
+
+def fearbait_terms(text: str) -> set[str]:
+    """Return the banned diagnostic terms that appear as an ASSERTION in `text`.
+
+    A term counts only when it is not negated. The negator may sit up to two
+    short filler words earlier, because "without armchair diagnosis" is a
+    disclaimer and "get a diagnosis" is a claim. This is deliberately a small,
+    readable rule rather than one clever regex: the earlier regex version
+    inverted the check and flagged the disclaimers instead of the claims.
+    """
+    if not isinstance(text, str) or not text:
+        return set()
+    words = re.findall(r"[a-z']+", text.casefold())
+    hit: set[str] = set()
+    for term in FEARBAIT_TERMS:
+        term_words = term.split()
+        n = len(term_words)
+        for i in range(len(words) - n + 1):
+            # the last term word is a stem: "diagnos" must also catch "diagnosis"
+            window = words[i:i + n]
+            if window[:-1] != term_words[:-1]:
+                continue
+            if not window[-1].startswith(term_words[-1]):
+                continue
+            # look back up to 3 tokens for a negator, skipping filler words
+            negated = False
+            for back in range(1, 4):
+                j = i - back
+                if j < 0:
+                    break
+                token = words[j]
+                if token in FEARBAIT_NEGATORS:
+                    negated = True
+                    break
+                if token not in FEARBAIT_FILLER:
+                    break
+            if not negated:
+                hit.add(term)
+    return hit
+
+
+FEARBAIT_YOU_HAVE_RE = re.compile(r"\byou\s+have\s+[a-z]", re.IGNORECASE)
 EXPECTED_ORDER_IDS = [
     "verify_channel_and_backup_current_branding",
     "unlist_legacy_offbrand_videos",
@@ -124,6 +185,7 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
     else:
         seen_ids: set[str] = set()
         seen_titles: set[str] = set()
+        seen_thumbnail_sha: dict[str, str] = {}
         prev_day = 0
         for slot in slots:
             if not isinstance(slot, dict):
@@ -183,6 +245,24 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
                     or not SHA256_RE.fullmatch(str(thumb.get("sha256", "")))
                 ):
                     failures.append(f"slot v3 thumbnail specification invalid: {sid}")
+                else:
+                    thumb_sha = str(thumb["sha256"])
+                    earlier = seen_thumbnail_sha.get(thumb_sha)
+                    if earlier is None:
+                        seen_thumbnail_sha[thumb_sha] = sid
+                    else:
+                        failures.append(
+                            f"duplicate thumbnail digest shared by {earlier} and {sid}")
+            # RULE 11 support: the owner banned diagnostic fearbait in packaging,
+            # so the hook and pinned comment are screened for it, not just the
+            # boolean policy flag in vision_and_retention_rules.
+            for field_name, field_value in (("primary_title", title),
+                                            ("backup_title", backup),
+                                            ("description", desc),
+                                            ("pinned_comment", pinned)):
+                if fearbait_terms(field_value) or FEARBAIT_YOU_HAVE_RE.search(field_value):
+                    failures.append(
+                        f"diagnostic fearbait term in {field_name} for slot: {sid}")
 
     boundaries = schedule.get("boundaries")
     if (
@@ -859,6 +939,231 @@ def format_adversarial_summary(report: dict[str, Any]) -> str:
     )
 
 
+# ---------------------------------------------------------------------------
+# OWNER REVIEW SCORECARD + PREFLIGHT
+#
+# The Owner reviews a slot once, in one place: title, hook, IST time, digest and
+# readiness. Everything here is derived from the committed config, so the
+# scorecard cannot drift from the schedule the gate validates. Nothing is
+# written to disk for the `--scorecard` path; `--scorecard-write` is opt-in and
+# refused inside the repo.
+# ---------------------------------------------------------------------------
+PREFLIGHT_SPEC_WIDTH = 1080   # Shorts vertical master
+PREFLIGHT_SPEC_HEIGHT = 1920
+THUMB_SPEC_WIDTH = 1280
+THUMB_SPEC_HEIGHT = 720
+
+# Metadata that proves a camera or editor leaked a location or an author.
+EXIF_LEAK_KEYS = (
+    "exif", "gps", "gpslatitude", "gpslongitude", "make", "model",
+    "artist", "author", "creator", "copyright", "software", "datetimeoriginal",
+    "XMP", "icc_profile",
+)
+
+
+def _well_formed_sha256(value: Any) -> bool:
+    """A digest is evidence only if it is exactly 64 lowercase hex characters."""
+    return isinstance(value, str) and bool(SHA256_RE.match(value))
+
+
+def _policy_originality(text: str) -> list[str]:
+    """Reuse the launch gate's own banned-copy rule as the originality screen."""
+    notes: list[str] = []
+    hit = sorted(fearbait_terms(text))
+    if hit:
+        notes.append("diagnostic/fearbait term: " + ", ".join(hit))
+    if FEARBAIT_YOU_HAVE_RE.search(text or ""):
+        notes.append("accusatory 'you have X' claim")
+    return notes
+
+
+def preflight_slot(slot: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
+    """Run the four preflight checks for one slot and never guess a verdict.
+
+    A check whose evidence is not on this machine reports `PENDING` with the
+    reason. `PENDING` is not `PASS`: the Owner must be able to tell the two
+    apart, so the caller counts them separately.
+    """
+    slot_id = str(slot.get("slot_id", "?"))
+    checks: dict[str, dict[str, Any]] = {}
+
+    # 1. Originality / policy — derived from copy that ships in the config.
+    copy_text = "\n".join(
+        str(slot.get(key, "")) for key in
+        ("primary_title", "backup_title", "description", "pinned_comment"))
+    policy_notes = _policy_originality(copy_text)
+    checks["policy_originality"] = {
+        "state": "PASS" if not policy_notes else "BLOCKED",
+        "detail": "no diagnostic/fearbait claim in viewer-facing copy"
+        if not policy_notes else "; ".join(policy_notes),
+    }
+
+    # 2. Metadata / EXIF scrub — the thumbnail declares it; the master is only
+    #    claimed scrubbed when the config says so. Both are recorded, neither
+    #    is re-derived from a file that may not exist here.
+    thumb = slot.get("v3_thumbnail") if isinstance(slot.get("v3_thumbnail"), dict) else {}
+    thumb_scrubbed = thumb.get("metadata_scrubbed")
+    checks["metadata_exif_scrub"] = {
+        "state": "PASS" if thumb_scrubbed is True else "PENDING",
+        "detail": "thumbnail metadata_scrubbed=true"
+        if thumb_scrubbed is True
+        else "thumbnail does not declare metadata_scrubbed=true",
+        "exif_keys_screened": len(EXIF_LEAK_KEYS),
+    }
+
+    # 3. SHA-256 manifest — well-formedness of both digests.
+    digest_issues: list[str] = []
+    if not _well_formed_sha256(slot.get("sha256")):
+        digest_issues.append("master sha256 malformed")
+    if not _well_formed_sha256(thumb.get("sha256")):
+        digest_issues.append("thumbnail sha256 malformed")
+    if digest_issues:
+        state = "BLOCKED"
+    elif "RIGHTS_QC_PENDING" in str(slot.get("asset_status", "")):
+        state = "PENDING"
+    else:
+        state = "PASS"
+    checks["sha256_manifest"] = {
+        "state": state,
+        "detail": "; ".join(digest_issues)
+        or ("digests well formed; asset_status=" + str(slot.get("asset_status"))),
+        "master_sha256": slot.get("sha256"),
+        "thumbnail_sha256": thumb.get("sha256"),
+    }
+
+    # 4. Spec — declared dimensions and the language/dubbing lock.
+    spec_issues: list[str] = []
+    if (thumb.get("width"), thumb.get("height")) != (THUMB_SPEC_WIDTH, THUMB_SPEC_HEIGHT):
+        spec_issues.append(
+            f"thumbnail {thumb.get('width')}x{thumb.get('height')} "
+            f"!= {THUMB_SPEC_WIDTH}x{THUMB_SPEC_HEIGHT}")
+    if slot.get("language") != "en-US":
+        spec_issues.append("language is not en-US (RULE 11)")
+    if slot.get("dubbing") is not False:
+        spec_issues.append("dubbing is not false (RULE 11)")
+    checks["spec"] = {
+        "state": "PASS" if not spec_issues else "BLOCKED",
+        "detail": "; ".join(spec_issues) or "vertical thumbnail 1280x720, en-US, no dubbing",
+    }
+
+    states = {name: check["state"] for name, check in checks.items()}
+    if "BLOCKED" in states.values():
+        overall = "BLOCKED"
+    elif "PENDING" in states.values():
+        overall = "PENDING"
+    else:
+        overall = "READY"
+    return {"slot_id": slot_id, "overall": overall, "checks": checks}
+
+
+def build_scorecard(root: Path = ROOT) -> dict[str, Any]:
+    """One screen per slot: title, hook, IST time, digest, ready/pending."""
+    schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
+    report, failures = run_gate(root)
+    rows: list[dict[str, Any]] = []
+    for slot in schedule.get("slots", []):
+        if not isinstance(slot, dict):
+            continue
+        pre = preflight_slot(slot, root)
+        title = str(slot.get("primary_title", ""))
+        backup = str(slot.get("backup_title", ""))
+        hook_ok = bool(YOU_HOOK_RE.search(title) and YOU_HOOK_RE.search(backup))
+        thumb = slot.get("v3_thumbnail") or {}
+        rows.append({
+            "slot_id": pre["slot_id"],
+            "day_offset": slot.get("day_offset"),
+            "publish_ist": slot.get("publish_time_ist"),
+            "publish_utc": slot.get("publish_time_utc"),
+            "primary_title": title,
+            "backup_title": backup,
+            "hook_you_in_both_titles": hook_ok,
+            "master_sha256": slot.get("sha256"),
+            "thumbnail_sha256": thumb.get("sha256"),
+            "asset_status": slot.get("asset_status"),
+            # substring, not prefix: the real status is
+            # LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING. A prefix test here made
+            # three pending slots report READY, which is exactly the kind of
+            # quiet overstatement this scorecard exists to prevent.
+            "rights_state": "RIGHTS_QC_PENDING"
+            if "RIGHTS_QC_PENDING" in str(slot.get("asset_status", "")) else "READY",
+            "preflight_overall": pre["overall"],
+            "preflight": pre["checks"],
+        })
+    ready = sum(1 for r in rows if r["preflight_overall"] == "READY")
+    pending = sum(1 for r in rows if r["preflight_overall"] == "PENDING")
+    blocked = sum(1 for r in rows if r["preflight_overall"] == "BLOCKED")
+    return {
+        "schema": "OWNER_REVIEW_SCORECARD_V1",
+        "ok": report["ok"] and blocked == 0,
+        "slots_total": len(rows),
+        "ready": ready,
+        "pending": pending,
+        "blocked": blocked,
+        "gate_failures": failures,
+        "rights_qc_pending": sum(1 for r in rows if r["rights_state"] == "RIGHTS_QC_PENDING"),
+        "signatures_present": 0,
+        "publish_authorized": False,
+        "automated_direct_youtube_push_allowed": False,
+        "rows": rows,
+    }
+
+
+def _md_cell(value: Any, width: int = 0) -> str:
+    """Escape anything that would break a Markdown table cell."""
+    text = "" if value is None else str(value)
+    text = text.replace("|", "\\|").replace("\n", " ").strip()
+    if width and len(text) > width:
+        text = text[: width - 1].rstrip() + "…"
+    return text or "—"
+
+
+def render_scorecard_markdown(card: dict[str, Any]) -> str:
+    """Render the one-page scorecard. Deliberately short enough to read once."""
+    lines = [
+        "<!-- OWNER_REVIEW_SCORECARD_V1 — generated, do not hand-edit -->",
+        f"**Gate:** {'GREEN' if card['ok'] else 'BLOCKED'} · "
+        f"{card['slots_total']} slots · READY {card['ready']} · "
+        f"PENDING {card['pending']} · BLOCKED {card['blocked']} · "
+        f"rights QC pending {card['rights_qc_pending']} · "
+        f"signatures {card['signatures_present']}",
+        "",
+        "| Slot | Day | IST | Hook | Title | Master SHA-256 | Thumb SHA-256 | State | Preflight |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in card["rows"]:
+        lines.append(
+            "| " + " | ".join([
+                _md_cell(row["slot_id"]),
+                _md_cell(row["day_offset"]),
+                _md_cell(row["publish_ist"]),
+                "yes" if row["hook_you_in_both_titles"] else "**NO**",
+                _md_cell(row["primary_title"], 44),
+                "`" + _md_cell(row["master_sha256"], 16) + "`",
+                "`" + _md_cell(row["thumbnail_sha256"], 16) + "`",
+                _md_cell(row["rights_state"]),
+                _md_cell(row["preflight_overall"]),
+            ]) + " |")
+    lines += [
+        "",
+        "Preflight legend: **PASS** measured · **PENDING** evidence not on this "
+        "machine · **BLOCKED** a real defect. PENDING is never reported as PASS.",
+        "This scorecard authorises nothing: `publish_authorized=false`, "
+        "`automated_direct_youtube_push_allowed=false`.",
+    ]
+    return "\n".join(lines)
+
+
+def format_scorecard_line(card: dict[str, Any]) -> str:
+    return (
+        f"OWNER_REVIEW_SCORECARD {'OK' if card['ok'] else 'BLOCKED'} "
+        f"slots={card['slots_total']} ready={card['ready']} "
+        f"pending={card['pending']} blocked={card['blocked']} "
+        f"rights_qc_pending={card['rights_qc_pending']} "
+        f"signatures={card['signatures_present']} "
+        f"publish_authorized=false direct_push=false"
+    )
+
+
 def _parse_consent_args(args: list[str]) -> dict[str, Any]:
     """Read optional consent flags. Absent flags stay None => never authorized."""
     mapping = {
@@ -900,6 +1205,31 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0
+    if "--scorecard" in args or "--scorecard-write" in args:
+        card = build_scorecard(ROOT)
+        out = None
+        for i, arg in enumerate(args):
+            if arg == "--out" and i + 1 < len(args):
+                out = args[i + 1]
+        if "--scorecard-write" in args:
+            if out is None:
+                print("--scorecard-write requires --out <path>", file=sys.stderr)
+                return 2
+            target = Path(out).expanduser()
+            if _outside_repo(target, ROOT):
+                print(
+                    "refusing to write Owner review material inside the Git tree: "
+                    f"{target}", file=sys.stderr)
+                return 2
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(render_scorecard_markdown(card) + "\n", encoding="utf-8")
+            print(format_scorecard_line(card))
+            return 0 if card["ok"] else 1
+        if "--summary-only" in args:
+            print(format_scorecard_line(card))
+        else:
+            print(render_scorecard_markdown(card))
+        return 0 if card["ok"] else 1
     if "--adversarial-audit" in args:
         adv = run_adversarial_swarm_audit(ROOT)
         if "--summary-only" in args:

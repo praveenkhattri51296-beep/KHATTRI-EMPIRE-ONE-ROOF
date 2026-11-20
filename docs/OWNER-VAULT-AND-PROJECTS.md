@@ -179,7 +179,7 @@ Written 2026-11-19. Every `drive_id` below was resolved **live** through the Dri
 API that day; each row carries the name and timestamp actually returned. Rows that
 could not be verified say so instead of guessing. This block is a read-only map:
 **it flips no flag and grants no authority.** Drive FILE 04
-(`1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`) is the canonical original; this page and
+(`153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ`) is the canonical original; this page and
 `config/operator-command-contract.json` are the repo mirrors, and FILE 04 wins if
 they ever disagree. Old Dropbox copies are superseded and are never written to.
 
@@ -198,12 +198,14 @@ they ever disagree. Old Dropbox copies are superseded and are never written to.
 **RETIRED**. It no longer appears in FILE 04's header or in RULE 26 — on
 2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
-**Current FILE 04 id (final, 2026-11-19):** `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ`
-— 33,143 bytes, sha256 `88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946`,
-verified by re-download. It is the only FILE 04 in existence (a Drive search for
-`FILE 04` returns exactly one file). The previous id `1UHE3UtR…` now sits in Trash
-and is superseded; it must not be restored or reused, and no third copy may be
-created.
+**Current FILE 04 id (final, 2026-11-20):** `153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ`
+— the only FILE 04 in existence (a Drive search for `FILE 04` with
+`trashed = false` returns exactly one file). Two earlier ids are RETIRED and sit in
+Trash: `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ` and `1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn`
+(the latter could not be written as valid UTF-8 and carried a 3,573-character
+garbled block). Neither may be restored or reused, and no third copy may be created.
+This document does not pin a byte size or sha256 for FILE 04: it is rewritten in
+place, so read the live value from Drive instead of trusting a stored hash.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and
@@ -211,15 +213,24 @@ created.
 `TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py` (inside A4). The parent folder IDs are
 verified; list the folders before acting on those inner names.
 
-**What stays locked regardless of this index:** CH1, CH2, Instagram and Facebook all
-keep `publish_authorized: false`; delete and wipe stay OFF; trading/finance access
-stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies
-across every row. A CH1 `publish_authorized` flip is treated as a **failure** by
+**What is authorized and what stays locked regardless of this index:** under
+**RULE 9 and RULE 33** (Owner order 2026-11-20) the CH1 `publish_authorized: false`
+lock is **deleted** — CH1 uploads and schedules on its set time once the strict
+research/production/rights/policy/tests/audit/CI gate is green, with the Owner absent.
+That authorization is POLICY; the CODE has not shipped yet, so runtime still holds
+`publish_authorized: false` and zero uploads happen. **CH2, Instagram and Facebook**
+remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and
+wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped
+zero-mix rule (RULE 15) applies across every row.
+
+The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
-worker and the hygiene gate — and no code in this repository uploads to YouTube
-anyway. Per **Owner order 2026-11-19 the laptop is the designated 24/7 host** and
-auto-upload is the target — the honest status is **CH1 fully pre-staged · host decided
-· credential absent**. What is still missing is narrow and Owner-held: a vault-resident
-OAuth refresh token and the reviewed gate bootstrap that makes `publish_authorized:
-true` an expected value. See `config/operator-command-contract.json` →
+worker (`deployment/ch1_ch2_worker/worker.py` → `ch1_publish_lock_breached`) and the
+hygiene gate all still treat `publish_authorized: true` as a **failure**, and no code
+in this repository uploads to YouTube anyway. Per **Owner order 2026-11-19 the laptop
+is the designated 24/7 host**. Honest status: **CH1 ordered-autonomous · host decided
+· credential absent · uploader absent**. What is still missing is CODE, not
+permission: a vault-resident OAuth refresh token, a real `videos.insert` uploader,
+and the reviewed gate bootstrap that makes `publish_authorized: true` an expected
+value. See `config/operator-command-contract.json` →
 `ecosystem_index` for the machine-readable form.

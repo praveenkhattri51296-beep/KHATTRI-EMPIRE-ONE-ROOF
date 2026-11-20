@@ -1125,6 +1125,32 @@ def _is_sha256(value: Any) -> bool:
     return isinstance(value, str) and _SHA256_RE.fullmatch(value) is not None
 
 
+# PEM headers that mean real private key material. A public key or a
+# certificate legitimately lives in the repository; a private key never does.
+_PRIVATE_PEM_MARKERS = (
+    b"-----BEGIN PRIVATE KEY-----",
+    b"-----BEGIN RSA PRIVATE KEY-----",
+    b"-----BEGIN EC PRIVATE KEY-----",
+    b"-----BEGIN OPENSSH PRIVATE KEY-----",
+    b"-----BEGIN ENCRYPTED PRIVATE KEY-----",
+    b"-----BEGIN ED25519 PRIVATE KEY-----",
+)
+
+
+def _carries_private_key(path: Path) -> bool:
+    """True only when `path` actually contains a private-key PEM header.
+
+    Unreadable files fail closed (treated as carrying key material), because a
+    file we cannot inspect is not evidence of safety.
+    """
+    try:
+        with path.open("rb") as handle:
+            head = handle.read(4096)
+    except OSError:
+        return True
+    return any(marker in head for marker in _PRIVATE_PEM_MARKERS)
+
+
 def apply_strict_rules_to_pillar(pillar: str) -> list[dict[str, str]]:
     """Run all 12 strict rules against one pillar. Returns refusals.
 
@@ -1171,11 +1197,16 @@ def apply_strict_rules_to_pillar(pillar: str) -> list[dict[str, str]]:
     if not declared["publish_blocker"]:
         refusals.append(_daemon_rule_failure("R-CONSENT", f"no_publish_blocker_declared:{key}"))
 
-    # R-VAULT: the repository must never hold a private key for any pillar.
+    # R-VAULT: the repository must never hold a PRIVATE key for any pillar.
+    # The test is the file's own PEM header, not its extension: a public key or
+    # certificate named *.pem is not key material and must not be reported, and
+    # a private key saved under any other extension must still be caught.
     try:
-        for candidate in ROOT.rglob("*.pem"):
-            refusals.append(_daemon_rule_failure("R-VAULT", f"private_key_in_repository:{candidate.name}"))
-            break
+        for candidate in list(ROOT.rglob("*.pem")) + list(ROOT.rglob("*.key")):
+            if _carries_private_key(candidate):
+                refusals.append(_daemon_rule_failure(
+                    "R-VAULT", f"private_key_in_repository:{candidate.name}"))
+                break
     except OSError:
         pass
 

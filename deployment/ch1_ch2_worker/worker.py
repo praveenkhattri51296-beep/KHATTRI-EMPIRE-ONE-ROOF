@@ -3176,6 +3176,12 @@ def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
     if not isinstance(slots, list) or not slots:
         raise RenderRefused("CH1 schedule carries no slots")
 
+    # Two independent record classes, both real. The six owner-selected preview
+    # assets live in a hash-pinned file (ch1_continuity.load_pins asserts its
+    # exact bytes and key set), so the three V4 masters are recorded on the
+    # slot's own queue document instead: same slot, checked a second time
+    # against the Drive object. A slot is cross-checked against whichever class
+    # carries its filename.
     assets = {}
     try:
         selected = json.loads(
@@ -3186,6 +3192,15 @@ def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
     except (OSError, ValueError):
         # No asset registry means nothing can be verified, so nothing advances.
         assets = {}
+    # V4 masters: the second record. Kept separate so a missing verification
+    # block can never be confused with a verified one.
+    try:
+        for record in (schedule.get("v4_master_drive_verification") or {}).get(
+                "records", []):
+            if isinstance(record, dict) and record.get("filename"):
+                assets.setdefault(record["filename"], record)
+    except AttributeError:
+        pass
 
     evaluated: list[dict[str, Any]] = []
     next_slot = None

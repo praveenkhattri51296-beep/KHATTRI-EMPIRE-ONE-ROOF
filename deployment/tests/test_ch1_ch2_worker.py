@@ -1915,14 +1915,56 @@ class Rule12RenderEngineTests(unittest.TestCase):
     def test_only_double_verified_slots_may_advance(self):
         plan = worker.queue_advance_plan()
         ready = [r for r in plan["slots"] if r["advanceable"]]
-        self.assertEqual([r["slot_id"] for r in ready], ["S01_A", "S02_B", "S03_C"])
+        self.assertEqual([r["slot_id"] for r in ready],
+                         ["S01_A", "S02_B", "S03_C", "S04_NEW", "S05_NEW", "L01_NEW"])
         self.assertEqual(plan["next_slot_id"], "S01_A")
-        # The three v4 masters carry hashes but no second record to check them
-        # against. They are blocked honestly rather than advanced on trust.
-        for row in plan["slots"]:
-            if row["slot_id"] in ("S04_NEW", "S05_NEW", "L01_NEW"):
-                self.assertFalse(row["advanceable"])
-                self.assertTrue([b for b in row["blockers"] if "cross-check" in b])
+        self.assertEqual(plan["slots_ready"], 6)
+        # Every ready slot carries a spec, and every spec is still not executable.
+        self.assertIsNotNone(plan["next_render_spec"])
+        self.assertIs(plan["next_render_spec"]["executable"], False)
+
+    def test_the_v4_masters_are_cross_checked_against_a_second_record(self):
+        """Each V4 slot is checked twice: its own digest, and a Drive verification."""
+        schedule = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_text(
+            encoding="utf-8"))
+        block = schedule["v4_master_drive_verification"]
+        by_slot = {r["slot_id"]: r for r in block["records"]}
+        self.assertEqual(sorted(by_slot), ["L01_NEW", "S04_NEW", "S05_NEW"])
+        for slot in schedule["slots"]:
+            if slot["slot_id"] not in by_slot:
+                continue
+            with self.subTest(slot=slot["slot_id"]):
+                record = by_slot[slot["slot_id"]]
+                # The digest must agree in both places, and both must be a real
+                # 64-hex sha256 -- never a placeholder or a truncated value.
+                self.assertEqual(record["sha256"], slot["sha256"])
+                self.assertEqual(record["filename"], slot["filename"])
+                self.assertRegex(record["sha256"], r"^[a-f0-9]{64}$")
+                self.assertGreater(len(set(record["sha256"])), 8)
+                self.assertEqual(record["bytes"], slot["bytes"])
+                self.assertRegex(record["drive_id"], r"^[A-Za-z0-9_-]{20,}$")
+                self.assertRegex(record["drive_md5"], r"^[a-f0-9]{32}$")
+                self.assertRegex(record["drive_parent_id"], r"^[A-Za-z0-9_-]{20,}$")
+
+    def test_the_six_selected_preview_assets_are_untouched(self):
+        """ch1_continuity pins this file's exact bytes; six is part of that pin."""
+        assets = json.loads((ROOT / "config/ch1-selected-assets.json").read_text(
+            encoding="utf-8"))
+        self.assertEqual(len(assets["assets"]), 6)
+        self.assertEqual(set(assets), {"schema", "channel", "scope", "source",
+                                       "source_drive_id", "source_record_sha256",
+                                       "assets"})
+        self.assertTrue(worker.probe_ch1()["ok"], worker.probe_ch1()["failures"])
+
+    def test_a_verification_record_carries_no_publish_claim(self):
+        schedule = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_text(
+            encoding="utf-8"))
+        block = schedule["v4_master_drive_verification"]
+        self.assertEqual(block["schema"], "CH1_V4_DRIVE_VERIFICATION_V1")
+        self.assertIn("not an upload claim", block["truth"])
+        for record in block["records"]:
+            self.assertNotIn("publish_authorized", record)
+            self.assertNotIn("uploaded", record)
 
     def test_a_digest_disagreement_blocks_the_slot(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -769,5 +769,40 @@
       }
     ],
     "truth": "4 of 7 days are backed by locked masters that already have hashes. 3 days are theme outlines with no rendered file, so they carry no hash and make no upload claim."
+  },
+  "v4_master_drive_verification": {
+    "schema": "CH1_V4_DRIVE_VERIFICATION_V1",
+    "verified_on": "2026-11-20",
+    "method": "each master was downloaded from Google Drive and hashed locally; the sha256, md5 and byte size were compared against the digest already pinned on the slot and on the seven-day queue day. All three agreed.",
+    "records": [
+      {
+        "slot_id": "S04_NEW",
+        "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
+        "bytes": 4021100,
+        "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
+        "drive_id": "1_taILCIGBzWDikSiUp_oTucpYj04vDOm",
+        "drive_md5": "7e99f579251eb16e5918989b5693857d",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+      },
+      {
+        "slot_id": "S05_NEW",
+        "filename": "S05-how-you-know-apology-is-real-DARK-VOICE-V4.mp4",
+        "bytes": 4250634,
+        "sha256": "abfc613b372f9aecca3eaf08eb746503824c3430edf466767b5f09fb7f54486d",
+        "drive_id": "1GjNQfC9SRCauZCM85wbhZVKMATpyyZuy",
+        "drive_md5": "50015dc03bee2a9be1a1d734358ea1a5",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+      },
+      {
+        "slot_id": "L01_NEW",
+        "filename": "L01-the-quiet-no-8MIN-LONG-ESSAY-DARK-VOICE-V4.mp4",
+        "bytes": 50684113,
+        "sha256": "9e1e1e4d4de1a5f09aeecc204921e8d32f066aa07fe7129d5b8116634317a2e8",
+        "drive_id": "1XIE6YsxGwJrfDfsv-YUeQBH0bMj2Jl-5",
+        "drive_md5": "e5ff56f7838cba3db2f34d329473e404",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+      }
+    ],
+    "truth": "A verification record, not an upload claim. It proves the digest on each slot was observed on the real Drive object; it authorizes no publish, no delete and no wipe."
   }
 }

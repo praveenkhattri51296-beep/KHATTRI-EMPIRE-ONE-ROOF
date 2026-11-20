@@ -342,17 +342,25 @@
       "main_py_mode": "DRY_RUN_UPLOAD_PLAN_ONLY",
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
-      "true_flag_treated_as": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
       "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "the final human upload \u2014 by design, and that is the legal posture",
+      "what_remains_manual": "NOTHING in the publish decision. RULE 33 (Owner order 2026-11-20) deletes the publish_authorized=false lock: the automated quality gate IS the approval and Owner absence is explicitly supported. What remains is not a permission but a BUILD: see build_blockers_remaining.",
       "owner_go_requires_all_of": [
         "flag flip in config/ch1-youtube-launch-schedule.json",
         "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
         "matching worker + test expectations",
         "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED \u00b7 HOST = OWNER LAPTOP 24/7 (Owner order 2026-11-19) \u00b7 CREDENTIAL = ABSENT",
-      "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the OAuth refresh token and the reviewed gate bootstrap exist"
+      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED \u00b7 HOST = OWNER LAPTOP 24/7 \u00b7 PUBLISH POLICY = AUTHORIZED BY RULE 9/33 \u00b7 UPLOADER = NOT BUILT YET",
+      "never_report": "CH1 as 'already auto-uploading' before build_blockers_remaining is done. The policy blocker is gone; the code blocker is not.",
+      "owner_order_2026_11_20": "Section D and Section E of FILE 04 replaced by RULE 9 + RULE 33. CH1 auto-upload/schedule after strict green pass. publish_authorized is the GREEN-PASS RESULT, not a false-lock.",
+      "build_blockers_remaining": [
+        "config/ch1-youtube-launch-schedule.json: publish_authorized must be allowed true per slot after gate pass",
+        "scripts/ch1_launch_schedule_gate.py: must expect a gate-derived true instead of blocking it (CONTROL change, needs BOOTSTRAP_PR identity)",
+        "deployment/ch1_ch2_worker/worker.py + tests: matching expectations",
+        "an actual videos.insert uploader bound to a local refresh token, plus its 24/7 host"
+      ],
+      "true_flag_treated_as_legacy": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
+      "true_flag_treated_as": "GATE RESULT under RULE 9/33. Still treated as a FAILURE by the current code (ch1_launch_schedule_gate.py, red-team attack #1, worker ch1_publish_lock_breached) until build_blockers_remaining is done. Policy changed; code has not yet."
     },
     "boundaries": {
       "mutates_laptop": false,

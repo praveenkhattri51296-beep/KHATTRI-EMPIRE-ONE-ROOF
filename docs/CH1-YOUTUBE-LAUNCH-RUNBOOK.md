@@ -83,16 +83,17 @@ Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1
 # CH1 Live-Auto Activation Plan — Owner-Gated, host decided, credential pending
 
 **Status: PHASE 0 of the activation path.** The host question is closed: the
-Owner's laptop runs 24/7. Every publish flag still reads `false` because the vault
-holds no token and the gate still expects `false`, not because the design forbids
-auto-upload. This section exists so the Owner KHATTRI can approve a real,
-legal auto-upload path in one reviewed step instead of an unsafe boolean flip.
-Written 2026-11-19 against the code as it actually is, not against the aspiration.
+Owner's laptop runs 24/7. Every publish flag still reads `false` for one reason only:
+the uploader does not exist yet. **It is no longer a policy block.** On 2026-11-20 the
+Owner replaced FILE 04 Section D and Section E with RULE 9 and RULE 33, which delete
+the `publish_authorized=false` lock outright and authorize CH1 auto-upload/schedule
+after a strict green pass, with the Owner absent. This runbook is now a BUILD plan,
+not a permission request.
 
-## 0. Why a flag flip alone cannot work (the honest starting point)
+## 0. Why a flag flip alone still does not make it work (the code blocker)
 
-CH1 cannot go live-auto by editing one `true`. Three independent facts, all verified
-in this repository:
+Editing one `true` does not make it work, and the reason is now purely mechanical.
+Three facts, all verified in this repository:
 
 1. **The flag is a tripwire, not a switch.** `scripts/ch1_launch_schedule_gate.py`
    requires `publish_authorized is False`, and its 12-attack red-team swarm opens
@@ -111,8 +112,9 @@ in this repository:
    What remains is the credential, not the host.
 
 So live-auto is a **capability to be finished**, not a switch to be found. Host: decided.
-Credential: absent. Gate: still expects `false`. The plan below finishes it without
-weakening a single current guarantee.
+Policy: authorized by RULE 9/33. Credential: absent. Uploader: not built. Gate code:
+still expects `false`. The plan below finishes it without weakening a single guarantee,
+and the three facts above are the exact to-do list.
 
 ## 1. The central design decision: replace "must be false" with "cannot be true without proof"
 

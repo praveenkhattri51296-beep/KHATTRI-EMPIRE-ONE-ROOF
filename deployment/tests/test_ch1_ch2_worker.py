@@ -1738,3 +1738,98 @@ class AutoCleanerScopeTests(unittest.TestCase):
         for bad in ("trading", "refs/heads/main", "locked-vault"):
             with self.assertRaises(ValueError, msg=bad):
                 worker._validate_safe_clean_dir(self.tmp / bad, ROOT)
+
+
+class PublisherPillarBindingTests(unittest.TestCase):
+    """RULE 15 / RULE 11 hardening: a plan cannot borrow another pillar's slot.
+
+    Without these guards a CH1 master could be handed to the CH2 planner and
+    queued under the Toonbaazi channel -- the exact cross-pillar reuse the air
+    gap forbids -- and a stale slot could fire behind the Owner's back.
+    """
+
+    def setUp(self) -> None:
+        import tempfile
+        self.tmp = tempfile.mkdtemp(prefix="publisher-binding-")
+        self.asset = Path(self.tmp) / "master.mp4"
+        self.asset.write_bytes(b"master bytes")
+        self.digest = worker._sha256_path(self.asset)
+        self.env = {"YT_CREDENTIALS": "c", "YT_TOKENS_MAIN": "t",
+                    "EXPECTED_CHANNEL_ID": "ch"}
+        self.slot = {
+            "slot_id": "S01_A",
+            "primary_title": "The Quiet No",
+            "backup_title": "Stop Explaining Your No",
+            "sha256": self.digest,
+            "asset_path": str(self.asset),
+            "language": "en-US",
+            "dubbing": False,
+        }
+
+    def tearDown(self) -> None:
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_slot_declaring_another_pillar_is_refused(self):
+        plan = worker.plan_publish(
+            "CH2", dict(self.slot, pillar="CH1"), env=self.env)
+        joined = " ".join(plan["refusals"])
+        self.assertIn("RULE 15", joined)
+        self.assertIn("CH1", joined)
+
+    def test_a_slot_declaring_its_own_pillar_is_accepted(self):
+        plan = worker.plan_publish("CH1", dict(self.slot, pillar="CH1"), env=self.env)
+        self.assertFalse([r for r in plan["refusals"] if "RULE 15" in r])
+
+    def test_instagram_and_facebook_are_english_only(self):
+        for pillar in ("INSTAGRAM", "FACEBOOK"):
+            with self.subTest(pillar=pillar):
+                plan = worker.plan_publish(
+                    pillar, dict(self.slot, pillar=pillar, language="hi-IN"), env={})
+                self.assertTrue([r for r in plan["refusals"] if "RULE 11" in r])
+
+    def test_instagram_and_facebook_refuse_dubbing(self):
+        for pillar in ("INSTAGRAM", "FACEBOOK"):
+            with self.subTest(pillar=pillar):
+                plan = worker.plan_publish(
+                    pillar, dict(self.slot, pillar=pillar, dubbing=True), env={})
+                self.assertTrue([r for r in plan["refusals"] if "RULE 11" in r])
+
+    def test_ch2_refuses_dubbing_but_may_carry_hindi(self):
+        dubbed = worker.plan_publish(
+            "CH2", dict(self.slot, pillar="CH2", dubbing=True), env={})
+        self.assertTrue([r for r in dubbed["refusals"] if "RULE 11" in r])
+        hindi = worker.plan_publish(
+            "CH2", dict(self.slot, pillar="CH2", language="hi-IN"), env={})
+        self.assertFalse([r for r in hindi["refusals"] if "RULE 11" in r])
+
+    def test_a_slot_whose_time_has_passed_is_refused(self):
+        plan = worker.plan_publish(
+            "CH1", dict(self.slot, publish_at="2020-01-01T00:00:00Z"),
+            env=self.env)
+        self.assertTrue([r for r in plan["refusals"] if "past" in r])
+
+    def test_a_future_slot_is_not_refused_for_timing(self):
+        plan = worker.plan_publish(
+            "CH1", dict(self.slot, publish_at="2099-01-01T00:00:00Z"),
+            env=self.env)
+        self.assertFalse([r for r in plan["refusals"] if "past" in r])
+
+    def test_an_unparseable_time_is_not_treated_as_a_go(self):
+        """A bad date must not silently read as 'not in the past' = approved."""
+        self.assertIsNone(worker._parse_slot_datetime({"publish_at": "not-a-date"}))
+        self.assertIsNone(worker._parse_slot_datetime({"publish_time_iso": "??"}))
+        # The schedule's own shape resolves correctly.
+        resolved = worker._parse_slot_datetime(
+            {"publish_date": "2026-12-01", "publish_time_utc": "15:00"})
+        self.assertIsNotNone(resolved)
+        self.assertEqual(resolved.hour, 15)
+
+    def test_hardening_changed_no_safety_flag_in_the_plan(self):
+        plan = worker.plan_publish(
+            "CH1", dict(self.slot, pillar="CH1"), env=self.env)
+        self.assertIs(plan["executable"], False)
+        self.assertIs(plan["performed"], False)
+        self.assertIs(plan["publish_authorized"], False)
+        self.assertIs(plan["network_attempted"], False)
+        self.assertIs(plan["deletion_performed"], False)

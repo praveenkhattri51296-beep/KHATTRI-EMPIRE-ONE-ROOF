@@ -2320,3 +2320,105 @@ class UpdateRestartMarkerTests(unittest.TestCase):
     def test_clear_helper_never_raises_without_ledger(self):
         self.assertFalse(worker.clear_update_restart_marker(None))
         self.assertIsNone(worker._update_restart_marker_path(None))
+
+
+class Stage1OpsSummaryTests(unittest.TestCase):
+    """Kit v11.8+: the worker surfaces Stage-1 suite + E4(d) hook sidecars for
+    Owner review only. It never runs the modules, never verifies consent, and
+    never adopts an authorization claim as its own."""
+
+    def test_missing_sidecars_surface_pending(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["schema"], "khattri-worker-stage1-ops-v1")
+            self.assertIs(ops["review_only"], True)
+            self.assertEqual(ops["stage1_suite"]["state"], "report_missing")
+            self.assertEqual(ops["stage1_suite"]["modules"], {})
+            self.assertEqual(ops["e4d_legal_hook"]["state"], "report_missing")
+            self.assertIs(ops["e4d_legal_hook"]["hook_claims_authorized"], False)
+            self.assertIs(ops["e4d_legal_hook"]["hook_claims_executed"], False)
+            self.assertIs(ops["e4d_legal_hook"]["worker_publish_authorized"], False)
+
+    def test_valid_sidecars_summarized_without_adopting_claims(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.STAGE1_SUITE_REPORT_NAME).write_text(json.dumps({
+                "schema": "KHATTRI_STAGE1_SUITE_V1",
+                "state": "partial",
+                "generated_utc": "2026-11-20T23:00:00+00:00",
+                "modules": {
+                    "ctr_doctor": {"state": "ok", "rescues": 1},
+                    "igfb_prep": {"state": "pending"},
+                    "exif_scrubber": {"state": "ok"},
+                },
+            }), encoding="utf-8")
+            # Even a hook report that CLAIMS authorization must not move the worker.
+            (Path(tmp) / worker.E4D_HOOK_REPORT_NAME).write_text(json.dumps({
+                "schema": "KHATTRI_LEGAL_UPLOADER_HOOK_V1",
+                "state": "READY_FOR_OWNER_LAPTOP_EXECUTION",
+                "slot_id": "ch1-slot-01",
+                "upload_authorized": True,
+                "upload_executed": False,
+            }), encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["stage1_suite"]["state"], "partial")
+            self.assertEqual(ops["stage1_suite"]["modules"], {
+                "ctr_doctor": "ok", "igfb_prep": "pending", "exif_scrubber": "ok",
+            })
+            self.assertEqual(ops["e4d_legal_hook"]["slot_id"], "ch1-slot-01")
+            self.assertIs(ops["e4d_legal_hook"]["hook_claims_authorized"], True)
+            self.assertIs(ops["e4d_legal_hook"]["hook_claims_executed"], False)
+            self.assertIs(ops["e4d_legal_hook"]["worker_publish_authorized"], False)
+
+    def test_malformed_sidecars_are_safe_and_never_raise(self):
+        self.assertEqual(
+            worker.summarize_stage1_ops(None)["stage1_suite"]["state"], "report_missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.STAGE1_SUITE_REPORT_NAME).write_text("not json{{{", encoding="utf-8")
+            (Path(tmp) / worker.E4D_HOOK_REPORT_NAME).write_text("[1,2,3]", encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["stage1_suite"]["state"], "report_missing")
+            self.assertEqual(ops["e4d_legal_hook"]["state"], "report_missing")
+            # Symlink sidecars are rejected outright.
+            (Path(tmp) / worker.STAGE1_SUITE_REPORT_NAME).unlink()
+            real = Path(tmp) / "real.json"
+            real.write_text("{\"state\": \"ok\"}", encoding="utf-8")
+            try:
+                (Path(tmp) / worker.STAGE1_SUITE_REPORT_NAME).symlink_to(real)
+            except OSError:
+                self.skipTest("symlinks unavailable on this platform")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["stage1_suite"]["state"], "report_missing")
+
+    def test_heartbeat_carries_stage1_ops_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.STAGE1_SUITE_REPORT_NAME).write_text(
+                json.dumps({"state": "ok", "modules": {"ctr_doctor": {"state": "ok"}}}),
+                encoding="utf-8")
+            heartbeat = Path(tmp) / "heartbeat.json"
+            env = dict(os.environ)
+            env.pop("CONTROL_PLANE_STOP", None)
+            proc = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(WORKER_SCRIPT),
+                    "--root", str(ROOT), "--once", "--summary-only",
+                    "--ledger-path", str(ledger),
+                    "--heartbeat-path", str(heartbeat),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr + proc.stdout)
+            hb = json.loads(heartbeat.read_text(encoding="utf-8"))
+            self.assertEqual(hb["stage1_suite"]["state"], "ok")
+            self.assertEqual(hb["e4d_legal_hook"]["state"], "report_missing")
+            self.assertIs(hb["publish_authorized"], False)

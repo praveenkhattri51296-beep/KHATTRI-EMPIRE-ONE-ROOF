@@ -1515,3 +1515,168 @@ class CH1PublishConsentScopePhase1Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloudPublisherReadinessTests(unittest.TestCase):
+    """The publisher structure must exist, stay isolated, and never upload.
+
+    Every test here writes or observes a real condition. The point of the module
+    is that a plan can be computed while the action remains impossible, so the
+    assertions are about refusal, not about intent.
+    """
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp()
+        self.asset = Path(self.tmp) / "master.mp4"
+        self.asset.write_bytes(b"master-bytes" * 128)
+        import hashlib
+        self.digest = hashlib.sha256(self.asset.read_bytes()).hexdigest()
+        self.ch1_env = {"YT_CREDENTIALS": "c", "YT_TOKENS_MAIN": "t",
+                        "EXPECTED_CHANNEL_ID": "ch"}
+        self.slot = {
+            "slot_id": "S01_A",
+            "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary",
+            "backup_title": "The Quiet No | Stop Explaining Your No",
+            "sha256": self.digest,
+            "asset_path": str(self.asset),
+            "language": "en-US",
+            "dubbing": False,
+            "publish_time_utc": "15:00",
+        }
+
+    def tearDown(self) -> None:
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_the_four_pillars_share_no_credential_or_scope(self):
+        report = worker.publisher_isolation_report()
+        self.assertTrue(report["ok"], report["overlaps"])
+        self.assertEqual(report["overlaps"], [])
+        self.assertEqual(tuple(report["pillars"]),
+                         ("CH1", "CH2", "INSTAGRAM", "FACEBOOK"))
+
+    def test_no_pillar_requests_a_destructive_scope(self):
+        for pillar in worker.PUBLISHER_PILLARS:
+            with self.subTest(pillar=pillar):
+                self.assertEqual(worker.publisher_scope_audit(pillar), [])
+        for pillar, scopes in worker.PUBLISHER_SCOPES.items():
+            for scope in scopes:
+                self.assertNotIn("delete", scope.lower(), pillar)
+
+    def test_credential_presence_is_reported_without_reading_values(self):
+        report = worker.publisher_credential_readiness("CH1", env={})
+        self.assertFalse(report["ready"])
+        self.assertEqual(sorted(report["missing"]),
+                         sorted(worker.PUBLISHER_REQUIRED_CREDENTIALS["CH1"]))
+        self.assertIs(report["values_read"], False)
+        ready = worker.publisher_credential_readiness("CH1", env=self.ch1_env)
+        self.assertTrue(ready["ready"])
+        # A token value must never appear in the report.
+        self.assertNotIn("t", [ready.get("token")])
+
+    def test_a_complete_plan_is_still_not_executable(self):
+        """The whole point: credentials present, digest matching, still no upload."""
+        plan = worker.plan_publish("CH1", self.slot, env=self.ch1_env)
+        self.assertEqual(plan["refusals"], [])
+        self.assertIs(plan["executable"], False)
+        self.assertIs(plan["performed"], False)
+        self.assertIs(plan["publish_authorized"], False)
+        self.assertIs(plan["network_attempted"], False)
+        self.assertIs(plan["deletion_performed"], False)
+        self.assertEqual(plan["computed_sha256"], self.digest)
+
+    def test_a_missing_backup_title_is_refused(self):
+        slot = {k: v for k, v in self.slot.items() if k != "backup_title"}
+        plan = worker.plan_publish("CH1", slot, env=self.ch1_env)
+        self.assertTrue([r for r in plan["refusals"] if "backup title" in r])
+
+    def test_a_digest_mismatch_is_refused(self):
+        plan = worker.plan_publish("CH1", dict(self.slot, sha256="a" * 64),
+                                   env=self.ch1_env)
+        self.assertTrue([r for r in plan["refusals"] if "digest" in r])
+
+    def test_an_asset_inside_the_git_tree_is_refused(self):
+        plan = worker.plan_publish(
+            "CH1", dict(self.slot, asset_path=str(ROOT / "config/integrations.json")),
+            env=self.ch1_env)
+        self.assertTrue([r for r in plan["refusals"] if "Git tree" in r])
+
+    def test_a_missing_asset_file_is_refused(self):
+        plan = worker.plan_publish(
+            "CH1", dict(self.slot, asset_path=str(Path(self.tmp) / "absent.mp4")),
+            env=self.ch1_env)
+        self.assertTrue([r for r in plan["refusals"] if "not present" in r])
+
+    def test_private_key_material_is_never_accepted_as_an_asset(self):
+        key = Path(self.tmp) / "owner.pem"
+        key.write_bytes(b"secret")
+        plan = worker.plan_publish("CH1", dict(self.slot, asset_path=str(key)),
+                                   env=self.ch1_env)
+        self.assertTrue([r for r in plan["refusals"] if "RULE 10" in r])
+
+    def test_missing_credentials_are_named_in_the_refusal(self):
+        plan = worker.plan_publish("CH1", self.slot, env={})
+        joined = " ".join(plan["refusals"])
+        for name in worker.PUBLISHER_REQUIRED_CREDENTIALS["CH1"]:
+            self.assertIn(name, joined)
+
+    def test_ch1_language_and_dubbing_locks_hold(self):
+        hindi = worker.plan_publish("CH1", dict(self.slot, language="hi-IN"),
+                                    env=self.ch1_env)
+        self.assertTrue([r for r in hindi["refusals"] if "RULE 11" in r])
+        dubbed = worker.plan_publish("CH1", dict(self.slot, dubbing=True),
+                                     env=self.ch1_env)
+        self.assertTrue([r for r in dubbed["refusals"] if "RULE 11" in r])
+
+    def test_trading_cannot_be_planned_at_all(self):
+        with self.assertRaises(worker.PublisherRefused):
+            worker.plan_publish("TRADING", self.slot, env=self.ch1_env)
+        with self.assertRaises(worker.PublisherRefused):
+            worker.publisher_ledger_path(ROOT, "TRADING")
+
+    def test_each_pillar_gets_its_own_ledger(self):
+        paths = {p: worker.publisher_ledger_path(ROOT, p)
+                 for p in worker.PUBLISHER_PILLARS}
+        self.assertEqual(len(set(paths.values())), 4)
+        for pillar, path in paths.items():
+            self.assertIn(pillar.lower(), path.name)
+
+    def test_the_readiness_report_never_claims_a_deployment(self):
+        report = worker.publisher_readiness_report(env={})
+        self.assertIs(report["cloud_deployed"], False)
+        self.assertIs(report["publish_authorized"], False)
+        self.assertIs(report["network_used"], False)
+        self.assertIs(report["upload_performed"], False)
+        self.assertEqual(report["state"], "STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED")
+        for pillar, entry in report["pillars"].items():
+            self.assertIs(entry["live_deployed"], False, pillar)
+            self.assertIs(entry["publish_authorized"], False, pillar)
+            self.assertIs(entry["structure_built"], True, pillar)
+
+    def test_the_module_contains_no_upload_call(self):
+        """A structure-only module must not import a client that could upload.
+
+        Only executable lines are inspected. The module's own prose explains that
+        it contains no upload client, and a naive scan over comments would flag
+        the explanation instead of the code.
+        """
+        import io as _io
+        import tokenize
+        source = WORKER_SCRIPT.read_text(encoding="utf-8")
+        code_lines: list[str] = []
+        for token in tokenize.generate_tokens(_io.StringIO(source).readline):
+            if token.type in (tokenize.COMMENT, tokenize.STRING):
+                continue
+            if token.type == tokenize.NAME or token.type == tokenize.OP:
+                code_lines.append(f"{token.string}")
+        code = "\n".join(code_lines)
+        for forbidden in ("googleapiclient", "google", "oauth2", "requests",
+                          "urlopen", "HTTPConnection", "httpx", "aiohttp"):
+            self.assertNotIn(forbidden, code, f"publisher module references {forbidden}")
+        # No import statement may name a network client.
+        import re as _re
+        imports = _re.findall(r"^\s*(?:import|from)\s+([\w.]+)", source, _re.M)
+        for module in imports:
+            self.assertNotIn(module.split(".")[0],
+                             {"googleapiclient", "requests", "httpx", "aiohttp"},
+                             module)

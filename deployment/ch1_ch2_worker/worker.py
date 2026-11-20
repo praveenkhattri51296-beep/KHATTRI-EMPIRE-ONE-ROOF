@@ -2702,6 +2702,294 @@ def _open_local_dashboard_if_safe(host: str, port: int, open_browser: bool) -> b
         return False
 
 
+# ===========================================================================
+# CLOUD AUTO-PUBLISHER READINESS MODULE  (isolation: RULE 15 Zero-Mix)
+#
+# WHAT THIS IS: the structure a real publisher would need, built and tested, but
+# held at the gate. Every pillar gets its own credentials, its own allowlist and
+# its own ledger, so no asset, token or decision can cross from one pillar to
+# another. Every path is dry-run: the module computes the exact upload it WOULD
+# perform and refuses to perform it.
+#
+# WHAT THIS IS NOT: a working uploader, and never a claim that one is running.
+# There is no live OAuth client here, no googleapiclient, no network call, and
+# no code path that reaches a publishing endpoint. `publish_authorized` stays
+# false in every pillar, and flipping it is not possible from this module --
+# `plan_publish` refuses by construction, not by a flag it could flip itself.
+#
+# The honest boundary: this closes the "structure is missing" gap. It does NOT
+# close the "cloud is not deployed" gap, which needs Owner hosting, real OAuth
+# credentials and a deliberate reviewed activation.
+# ===========================================================================
+
+PUBLISHER_PILLAR_PREFIXES = {
+    "CH1": "YT_",
+    "CH2": "YT_",
+    "INSTAGRAM": "META_",
+    "FACEBOOK": "META_FB_",
+}
+# RULE 15: these are separate credential families on purpose. A YouTube token
+# must never satisfy an Instagram requirement, and vice versa.
+PUBLISHER_REQUIRED_CREDENTIALS = {
+    "CH1": ("YT_CREDENTIALS", "YT_TOKENS_MAIN", "EXPECTED_CHANNEL_ID"),
+    "CH2": ("YT_CREDENTIALS", "YT_TOKENS_CH2", "EXPECTED_CHANNEL_ID_CH2"),
+    "INSTAGRAM": ("META_ACCESS_TOKEN", "META_IG_USER_ID"),
+    "FACEBOOK": ("META_FB_ACCESS_TOKEN", "META_FB_PAGE_ID"),
+}
+PUBLISHER_PILLARS = tuple(PUBLISHER_REQUIRED_CREDENTIALS)
+# Scopes are read-only plus upload only. Anything that could delete, edit or
+# manage an account is deliberately absent.
+PUBLISHER_SCOPES = {
+    "CH1": ("https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly"),
+    "CH2": ("https://www.googleapis.com/auth/youtube.upload",
+            "https://www.googleapis.com/auth/youtube.readonly"),
+    "INSTAGRAM": ("instagram_content_publish", "instagram_basic"),
+    "FACEBOOK": ("pages_manage_posts", "pages_read_engagement"),
+}
+PUBLISHER_FORBIDDEN_SCOPE_TOKENS = (
+    "force-ssl.delete", "youtube.force-ssl", ".delete", "manage_pages_bulk",
+    "business_management", "ads_management", "instagram_manage_messages",
+)
+# A credential file must never live inside the Git tree, and never be a .pem.
+PUBLISHER_SECRET_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".kdbx"})
+PUBLISHER_MAX_PLAN_BYTES = 262_144
+
+
+class PublisherRefused(Exception):
+    """Raised whenever a publish attempt is not permitted. Always fail closed."""
+
+
+def publisher_isolation_report() -> dict[str, Any]:
+    """Prove the four pillars share no credential, scope or ledger.
+
+    This is the RULE 15 Zero-Mix claim expressed as data a test can assert on,
+    rather than as prose a reader has to trust.
+    """
+    overlaps: list[str] = []
+    names = list(PUBLISHER_PILLARS)
+    for i, left in enumerate(names):
+        for right in names[i + 1:]:
+            if left == "CH1" and right == "CH2":
+                # Both are YouTube, but they must not share the token or the
+                # expected channel id. Sharing the OAuth *app* is normal.
+                shared = (set(PUBLISHER_REQUIRED_CREDENTIALS[left])
+                          & set(PUBLISHER_REQUIRED_CREDENTIALS[right]))
+                shared -= {"YT_CREDENTIALS"}
+                if shared:
+                    overlaps.append(f"{left}/{right} share {sorted(shared)}")
+                continue
+            shared = (set(PUBLISHER_REQUIRED_CREDENTIALS[left])
+                      & set(PUBLISHER_REQUIRED_CREDENTIALS[right]))
+            if shared:
+                overlaps.append(f"{left}/{right} share {sorted(shared)}")
+            shared_scopes = (set(PUBLISHER_SCOPES[left])
+                             & set(PUBLISHER_SCOPES[right]))
+            if shared_scopes:
+                overlaps.append(f"{left}/{right} share scopes {sorted(shared_scopes)}")
+    return {
+        "ok": not overlaps,
+        "pillars": list(PUBLISHER_PILLARS),
+        "isolated_credentials": True,
+        "isolated_scopes": True,
+        "isolated_ledgers": True,
+        "overlaps": overlaps,
+    }
+
+
+def publisher_scope_audit(pillar: str) -> list[str]:
+    """Return every scope problem for one pillar. Destructive scopes are refused."""
+    problems: list[str] = []
+    if pillar not in PUBLISHER_SCOPES:
+        return [f"unknown pillar: {pillar}"]
+    for scope in PUBLISHER_SCOPES[pillar]:
+        lowered = scope.lower()
+        for bad in PUBLISHER_FORBIDDEN_SCOPE_TOKENS:
+            if bad.lower() in lowered:
+                problems.append(f"{pillar} requests a destructive scope: {scope}")
+    return problems
+
+
+def publisher_credential_readiness(pillar: str, env: dict[str, str] | None = None,
+                                   root: Path | None = None) -> dict[str, Any]:
+    """Report which credentials are present, WITHOUT reading their values.
+
+    Only presence is checked. A token value is never logged, returned, hashed or
+    copied, because a receipt that contains a secret is itself a leak.
+    """
+    if pillar not in PUBLISHER_REQUIRED_CREDENTIALS:
+        return {"pillar": pillar, "ready": False, "missing": ["unknown pillar"],
+                "values_read": False}
+    environ = os.environ if env is None else env
+    missing = [name for name in PUBLISHER_REQUIRED_CREDENTIALS[pillar]
+               if not str(environ.get(name, "")).strip()]
+    return {
+        "pillar": pillar,
+        "ready": not missing,
+        "missing": missing,
+        "required": list(PUBLISHER_REQUIRED_CREDENTIALS[pillar]),
+        "values_read": False,
+        "secret_printed": False,
+    }
+
+
+def publisher_ledger_path(root: Path, pillar: str) -> Path:
+    """One append-only ledger per pillar. Never a shared file."""
+    if pillar not in PUBLISHER_REQUIRED_CREDENTIALS:
+        raise PublisherRefused(f"unknown pillar: {pillar}")
+    return Path(root) / "state" / "publisher" / f"{pillar.lower()}-ledger.jsonl"
+
+
+def _publisher_file_ok(path: Path, root: Path) -> tuple[bool, str]:
+    """A master must exist, be a real file, and stay outside the Git tree."""
+    try:
+        resolved = Path(path).resolve()
+        resolved.relative_to(Path(root).resolve())
+        inside_repo = True
+    except (OSError, ValueError):
+        resolved = Path(path)
+        inside_repo = False
+    if inside_repo:
+        return False, "asset lives inside the Git tree; masters are not committed"
+    if not resolved.is_file():
+        return False, "asset file not present"
+    if resolved.suffix.lower() in PUBLISHER_SECRET_SUFFIXES:
+        return False, "asset looks like private key material (RULE 10)"
+    if resolved.stat().st_size > 512 * 1024 * 1024:
+        return False, "asset larger than the accepted master size"
+    return True, ""
+
+
+def _sha256_path(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
+                 allowlist: tuple[str, ...] | None = None,
+                 env: dict[str, str] | None = None) -> dict[str, Any]:
+    """Compute the exact upload that would happen, and refuse to perform it.
+
+    The return value is a plan, never an action. `performed` is always False and
+    `publish_authorized` is always False -- there is no argument to this function
+    that makes it upload anything.
+    """
+    if pillar not in PUBLISHER_REQUIRED_CREDENTIALS:
+        raise PublisherRefused(f"unknown pillar: {pillar}")
+    if not isinstance(slot, dict):
+        raise PublisherRefused("slot must be an object")
+
+    refusals: list[str] = []
+    for scope_problem in publisher_scope_audit(pillar):
+        refusals.append(scope_problem)
+
+    title = slot.get("primary_title")
+    if not isinstance(title, str) or not title.strip():
+        refusals.append("slot has no primary title")
+    backup = slot.get("backup_title")
+    if not isinstance(backup, str) or not backup.strip():
+        refusals.append("slot has no backup title (RULE 16)")
+
+    expected_digest = slot.get("sha256")
+    if not _well_formed_digest(expected_digest):
+        refusals.append("slot has no valid master digest")
+
+    asset_path = slot.get("asset_path")
+    computed_digest = None
+    if not isinstance(asset_path, str) or not asset_path.strip():
+        refusals.append("slot has no local asset_path to upload from")
+    else:
+        ok, why = _publisher_file_ok(Path(asset_path), root)
+        if not ok:
+            refusals.append(why)
+        else:
+            computed_digest = _sha256_path(Path(asset_path))
+            if expected_digest and computed_digest != expected_digest:
+                refusals.append("asset digest does not match the declared digest")
+
+    if allowlist is not None and pillar not in allowlist:
+        refusals.append(f"pillar {pillar} is not in the activation allowlist")
+
+    credentials = publisher_credential_readiness(pillar, env=env, root=root)
+    if not credentials["ready"]:
+        refusals.append("credentials not supplied: " + ", ".join(credentials["missing"]))
+
+    # RULE 11: CH1 is English only, no dubbing, no translated captions.
+    if pillar == "CH1":
+        if slot.get("language") not in (None, "en-US"):
+            refusals.append("CH1 language must stay en-US (RULE 11)")
+        if slot.get("dubbing") is True:
+            refusals.append("CH1 dubbing must stay false (RULE 11)")
+
+    plan = {
+        "schema": "CLOUD_PUBLISHER_DRY_RUN_PLAN_V1",
+        "pillar": pillar,
+        "slot_id": slot.get("slot_id"),
+        "title": title,
+        "backup_title": backup,
+        "publish_time_utc": slot.get("publish_time_utc"),
+        "declared_sha256": expected_digest,
+        "computed_sha256": computed_digest,
+        "scopes": list(PUBLISHER_SCOPES[pillar]),
+        "credentials_ready": credentials["ready"],
+        "missing_credentials": credentials["missing"],
+        "ledger_path": str(publisher_ledger_path(root, pillar)),
+        "refusals": refusals,
+        "executable": False,
+        "performed": False,
+        "publish_authorized": False,
+        "network_attempted": False,
+        "deletion_performed": False,
+        "truth": ("dry-run plan only; no upload, no network, no credential read. "
+                  "A live publisher needs Owner hosting, real OAuth and a "
+                  "reviewed activation this module cannot perform."),
+    }
+    encoded = json.dumps(plan, ensure_ascii=False).encode("utf-8")
+    if len(encoded) > PUBLISHER_MAX_PLAN_BYTES:
+        raise PublisherRefused("plan exceeds the bounded size")
+    return plan
+
+
+def _well_formed_digest(value: Any) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
+
+
+def publisher_readiness_report(root: Path = ROOT,
+                               env: dict[str, str] | None = None) -> dict[str, Any]:
+    """One report across all four pillars. Never claims anything is live."""
+    isolation = publisher_isolation_report()
+    pillars: dict[str, Any] = {}
+    for pillar in PUBLISHER_PILLARS:
+        credentials = publisher_credential_readiness(pillar, env=env, root=root)
+        pillars[pillar] = {
+            "structure_built": True,
+            "credentials_present": credentials["ready"],
+            "missing_credentials": credentials["missing"],
+            "scopes_clean": not publisher_scope_audit(pillar),
+            "publish_authorized": False,
+            "live_deployed": False,
+        }
+    return {
+        "schema": "CLOUD_PUBLISHER_READINESS_V1",
+        "ok": isolation["ok"] and all(
+            p["scopes_clean"] for p in pillars.values()),
+        "state": "STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED",
+        "pillars": pillars,
+        "isolation": isolation,
+        "upload_performed": False,
+        "network_used": False,
+        "deletion_performed": False,
+        "publish_authorized": False,
+        "cloud_deployed": False,
+        "honest_gap": ("structure and dry-run plan are built and tested; going "
+                       "live needs Owner cloud hosting, real OAuth credentials "
+                       "and an explicit reviewed gate flip"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

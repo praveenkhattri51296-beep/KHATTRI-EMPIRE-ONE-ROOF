@@ -91,6 +91,13 @@ AUTO_CLEAN_FORBIDDEN_PATH_TOKENS = frozenset({
     "credentials",
     ".git",
     ".ssh",
+    # RULE 36: the cleaner works in /tmp and scratch only. A path that names a
+    # protected branch or a locked vault is refused even if it sits in /tmp, so a
+    # scratch copy of a protected tree cannot be swept by accident.
+    "refs/heads/main",
+    "locked-vault",
+    "protected",
+    "archived-v10",
 })
 AUTO_CLEAN_FORBIDDEN_TARGET_NAMES = frozenset({
     "documents",

@@ -1680,3 +1680,61 @@ class CloudPublisherReadinessTests(unittest.TestCase):
             self.assertNotIn(module.split(".")[0],
                              {"googleapiclient", "requests", "httpx", "aiohttp"},
                              module)
+
+
+class AutoCleanerScopeTests(unittest.TestCase):
+    """RULE 36: /tmp and scratch only. Never main, never a locked vault.
+
+    The cleaner already refused repo paths and sacred names. These tests pin the
+    extra guarantee added on Owner order: a scratch directory whose path NAMES a
+    protected branch, a locked vault or an archived kit is refused even though it
+    sits inside /tmp and would otherwise look disposable.
+    """
+
+    def setUp(self) -> None:
+        import tempfile as _tf
+        self.tmp = Path(_tf.mkdtemp())
+
+    def tearDown(self) -> None:
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_a_plain_scratch_dir_is_accepted(self):
+        scratch = self.tmp / "scratch-work"
+        scratch.mkdir()
+        checked = worker._validate_safe_clean_dir(scratch, ROOT)
+        self.assertEqual(checked, scratch)
+
+    def test_a_path_inside_the_repo_is_refused(self):
+        with self.assertRaises(ValueError):
+            worker._validate_safe_clean_dir(ROOT / "tmp", ROOT)
+
+    def test_filesystem_root_and_home_are_refused(self):
+        with self.assertRaises(ValueError):
+            worker._validate_safe_clean_dir(Path("/"), ROOT)
+        with self.assertRaises(ValueError):
+            worker._validate_safe_clean_dir(Path.home(), ROOT)
+
+    def test_sacred_name_tokens_are_refused(self):
+        for name in ("trading", "finance", "credentials", "cryptomator",
+                     "personal_vault", "do not touch"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    worker._validate_safe_clean_dir(self.tmp / name, ROOT)
+
+    def test_protected_branch_and_vault_names_are_refused_even_in_tmp(self):
+        """Owner order: the cleaner may never touch main or a locked file."""
+        for name in ("refs/heads/main", "locked-vault", "protected", "archived-v10"):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    worker._validate_safe_clean_dir(self.tmp / name, ROOT)
+
+    def test_the_cleaner_never_returns_a_path_it_did_not_validate(self):
+        """An accepted dir is returned only after every token check passed."""
+        ok = self.tmp / "scratch-ok"
+        ok.mkdir()
+        self.assertEqual(worker._validate_safe_clean_dir(ok, ROOT), ok)
+        # A refused dir raises rather than returning a usable path.
+        for bad in ("trading", "refs/heads/main", "locked-vault"):
+            with self.assertRaises(ValueError, msg=bad):
+                worker._validate_safe_clean_dir(self.tmp / bad, ROOT)

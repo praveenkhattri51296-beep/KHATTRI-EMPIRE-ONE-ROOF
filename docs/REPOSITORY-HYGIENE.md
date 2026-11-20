@@ -58,3 +58,21 @@ The safe runner and coverage gate reject a queue contract whose exact bytes diff
 A historical handover claims the owner separately confirmed the channel ID from YouTube Studio advanced settings; that historical source-page claim was not independently authenticated in this session. The owner has now directly confirmed the same ID in chat as the Studio channel ID, without specifying the Studio page. An isolated fixture compared that assertion with the authorized historical receipt through the contract's exact-ID setting; it did not create a private pin or install the receipt. The existing private pin schema still accepts only `owner-confirmed-youtube-studio-advanced-settings`, and that specific provenance must not be invented from a general Studio statement. Malformed, duplicate, conflicting or symlinked pin files block. A fresh checkout has neither private file; it must not infer live verification or repeat OAuth. The receipt's historical observation timestamp was not rewritten, and its original official response header is unavailable for independent timestamp corroboration. A fixture gate pass validates owner-provided assertions, not independent authentication of every assertion, current access, write or publishing authority. Any restoration or reuse of private evidence must remain within the owner's current authorization.
 
 The CH1 receipt gate accepts the existing fixed contract, receipt and pin locations only. It rejects contract identity/path drift, symlinks and reparse points, non-regular or oversized JSON inputs, and private files with additional hard links. On platforms supporting directory-relative no-follow operations it anchors reads to open directory descriptors. The portable fallback checks file and directory snapshots but is not a complete defense against an adversary concurrently changing the filesystem; fallback tests on Linux are not native Windows validation. These checks cannot authenticate an owner assertion or turn a receipt into publishing authority.
+
+## Auto-Cleaner scope (RULE 36) — Owner order 2026-11-20
+
+The cleaner is limited to /tmp, scratch directories and stale branches. Two
+guarantees are now pinned by tests rather than assumed:
+
+1. A path that names a protected branch, a locked vault or an archived kit is
+   refused **even when it sits inside /tmp**. A scratch copy of a protected tree
+   therefore cannot be swept by accident.
+2. A refused directory raises instead of returning a usable path, so a caller
+   cannot ignore a soft failure and clean anyway.
+
+The refused tokens are `refs/heads/main`, `locked-vault`, `protected` and
+`archived-v10`, alongside the pre-existing sacred names (trading, finance,
+credentials, cryptomator, personal_vault, do not touch, .git, .ssh).
+
+Never touched by the cleaner: main, any locked or protected file, the archived
+v10 kit, the personal encrypted vault, and any trading or finance path.

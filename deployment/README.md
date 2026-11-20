@@ -189,6 +189,52 @@ Green means the read-only checks passed and every lock still reads false. It doe
 **not** mean CH1 is live, auto-uploading, rights-cleared, or deployed. Those stay
 separate Owner steps, exactly as FILE 04 §E4 lists them.
 
+### Cloud vs laptop: how each one actually works
+
+These are two different mechanisms, and confusing them is how backups get lost.
+
+**How you talk to me right now (cloud agent).** Your message goes to a remote
+sandbox. Code runs there, in a disposable checkout of the repo. When the session
+ends, that sandbox is gone. Nothing on it is durable, and it cannot see your
+laptop's disk. That is why "check my laptop from the cloud" has no answer.
+
+**How the laptop runs (local process).** A Python process on your own machine,
+looping on its own timer, writing its own dashboard to `127.0.0.1`. It needs no
+network round trip and no session. It keeps running when you are offline, and it
+stops when the lid closes or the machine reboots.
+
+So: the cloud is reachable-but-temporary; the laptop is permanent-but-unreachable
+from here. Neither one is a backup of the other by itself.
+
+### Backup: the automation is on hold, and that is deliberate
+
+`personal-vault/auto-backup.ps1` exits with code 2 on its third line. That is not
+a bug to route around — `personal-vault/README.md` explains the reason: the old
+automation could **delete paths after a verification failure**, and its
+test-restore cleanup still has no proven-safe design. A backup tool that deletes
+when it fails is worse than no backup.
+
+Do not remove that guard, and do not run old removal or cleanup scripts against
+real data.
+
+### What to do instead (3-2-1-1-0, no automation)
+
+The vault contract requires three copies, two media types, one offsite, one
+offline-or-immutable, and zero unverified restore errors. Done by hand:
+
+1. **Copy 1 — laptop.** `C:\` working copy. Never the only one.
+2. **Copy 2 — external drive.** Plug in, copy, unplug. Unplugged is the point:
+   ransomware and sync errors cannot reach a drive that is not connected.
+3. **Copy 3 — Drive, encrypted only.** Upload the **Cryptomator container**, never
+   loose plaintext. `owner-priv.pem` and its passphrase live in the encrypted vault
+   and nowhere else (RULE 10).
+4. **Verify, do not assume.** Re-open one file from each copy after writing it. An
+   unopened backup is a hope, not a backup.
+
+Never upload plaintext private keys to Drive, Dropbox or Git. Never let a sync
+client watch the vault directory — a sync that mirrors a delete deletes the backup
+too.
+
 ## Local tests
 
 ```sh

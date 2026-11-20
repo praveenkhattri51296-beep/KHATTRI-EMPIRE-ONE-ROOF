@@ -1833,3 +1833,115 @@ class PublisherPillarBindingTests(unittest.TestCase):
         self.assertIs(plan["publish_authorized"], False)
         self.assertIs(plan["network_attempted"], False)
         self.assertIs(plan["deletion_performed"], False)
+
+
+class Rule12RenderEngineTests(unittest.TestCase):
+    """RULE 12 offline render spec + queue advancer. Nothing here executes."""
+
+    def setUp(self) -> None:
+        self.slot = {
+            "slot_id": "S08_X",
+            "filename": "EP01-X-test.mp4",
+            "sha256": "b" * 64,
+            "language": "en-US",
+            "dubbing": False,
+        }
+
+    def test_rule12_locks_are_the_owners_exact_values(self):
+        locks = worker.RULE12_VOICE
+        self.assertEqual(locks["model"], "kokoro")
+        self.assertEqual(locks["voice"], "am_onyx")
+        self.assertEqual(locks["speed"], 0.90)
+        self.assertEqual(locks["pitch_ratio"], 0.98)
+        self.assertEqual(locks["sample_rate_hz"], 44100)
+        self.assertEqual(locks["loudness_lufs"], -14)
+        self.assertEqual(locks["language"], "en-US")
+        self.assertIs(locks["dubbing"], False)
+
+    def test_a_conforming_slot_yields_a_spec_that_is_not_executable(self):
+        spec = worker.rule12_render_spec(self.slot)
+        self.assertEqual(spec["declared_sha256"], self.slot["sha256"])
+        self.assertEqual(spec["loudness_target_lufs"], -14)
+        self.assertIn("am_onyx", spec["kokoro_command"])
+        self.assertIn("loudnorm", spec["ffmpeg_command"])
+        self.assertIs(spec["executable"], False)
+        self.assertIs(spec["executed"], False)
+        self.assertIs(spec["network_attempted"], False)
+        self.assertIs(spec["paid_api_used"], False)
+
+    def test_a_voice_that_drifts_from_rule12_is_refused_not_corrected(self):
+        for change in ({"voice": "am_adam"}, {"speed": 1.25},
+                       {"pitch_ratio": 1.0}):
+            with self.subTest(change=change), self.assertRaises(worker.RenderRefused):
+                worker.rule12_render_spec(dict(self.slot, **change))
+
+    def test_non_english_or_dubbed_render_is_refused(self):
+        for change in ({"language": "hi-IN"}, {"dubbing": True}):
+            with self.subTest(change=change), self.assertRaises(worker.RenderRefused):
+                worker.rule12_render_spec(dict(self.slot, **change))
+
+    def test_a_slot_without_a_pinnable_digest_is_refused(self):
+        for bad in ("", None, "abc", "z" * 64):
+            with self.subTest(bad=bad), self.assertRaises(worker.RenderRefused):
+                worker.rule12_render_spec(dict(self.slot, sha256=bad))
+
+    def test_a_non_mp4_output_is_refused(self):
+        with self.assertRaises(worker.RenderRefused):
+            worker.rule12_render_spec(dict(self.slot, filename="master.mov"))
+
+    def test_readiness_reports_a_missing_tool_as_absent_never_installed(self):
+        report = worker.render_readiness_report(self.slot)
+        self.assertIs(report["offline_only"], True)
+        self.assertIs(report["paid_api_required"], False)
+        self.assertIs(report["executable"], False)
+        self.assertIs(report["render_performed"], False)
+        self.assertIn("ffmpeg", report["tools_present"])
+        # Presence is a bool; the engine never installs or downloads anything.
+        self.assertIsInstance(report["tools_present"]["ffmpeg"], bool)
+
+    def test_the_advance_plan_never_claims_to_have_published(self):
+        plan = worker.queue_advance_plan()
+        self.assertIs(plan["advanced"], False)
+        self.assertIs(plan["publish_authorized"], False)
+        self.assertIs(plan["upload_performed"], False)
+        self.assertIs(plan["delete_performed"], False)
+
+    def test_the_plan_is_deterministic(self):
+        first = worker.queue_advance_plan()
+        second = worker.queue_advance_plan()
+        self.assertEqual(json.dumps(first, sort_keys=True),
+                         json.dumps(second, sort_keys=True))
+
+    def test_only_double_verified_slots_may_advance(self):
+        plan = worker.queue_advance_plan()
+        ready = [r for r in plan["slots"] if r["advanceable"]]
+        self.assertEqual([r["slot_id"] for r in ready], ["S01_A", "S02_B", "S03_C"])
+        self.assertEqual(plan["next_slot_id"], "S01_A")
+        # The three v4 masters carry hashes but no second record to check them
+        # against. They are blocked honestly rather than advanced on trust.
+        for row in plan["slots"]:
+            if row["slot_id"] in ("S04_NEW", "S05_NEW", "L01_NEW"):
+                self.assertFalse(row["advanceable"])
+                self.assertTrue([b for b in row["blockers"] if "cross-check" in b])
+
+    def test_a_digest_disagreement_blocks_the_slot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            schedule = json.loads(
+                (ROOT / "config/ch1-youtube-launch-schedule.json").read_text(encoding="utf-8"))
+            tampered = [dict(s) for s in schedule["slots"]]
+            tampered[0]["sha256"] = "c" * 64
+            (root / "config/ch1-youtube-launch-schedule.json").write_text(
+                json.dumps({"slots": tampered}), encoding="utf-8")
+            (root / "config/ch1-selected-assets.json").write_text(
+                (ROOT / "config/ch1-selected-assets.json").read_text(encoding="utf-8"),
+                encoding="utf-8")
+            plan = worker.queue_advance_plan(root=root)
+        self.assertFalse(plan["slots"][0]["advanceable"])
+        self.assertTrue([b for b in plan["slots"][0]["blockers"] if "digest" in b])
+
+    def test_an_unreadable_schedule_refuses_rather_than_advancing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(worker.RenderRefused):
+                worker.queue_advance_plan(root=Path(directory))

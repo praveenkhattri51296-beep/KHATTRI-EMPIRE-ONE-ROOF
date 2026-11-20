@@ -274,3 +274,56 @@ whose digest no longer matches.
 Two things only, and both are the Owner's: rights QC clearance for S01-S03, and the
 Ed25519 signature on each slot's consent file. Nothing in this queue can be published
 from CI, from this sandbox, or without that signature.
+
+## 8. Owner Review Scorecard (one page, generated)
+
+This page is generated from `config/ch1-youtube-launch-schedule.json` by
+`scripts/ch1_launch_schedule_gate.py --scorecard`, so it cannot drift from the gate
+that validates the same file. `tests/test_ch1_launch_schedule_gate.py` re-renders it
+and fails if this copy is stale.
+
+**READY here means packaging is complete and the four preflight checks have evidence.
+It does not mean publishable.** Rights QC for S01-S03 and the Ed25519 signature per
+slot are still the Owner's, and nothing in this table authorises an upload.
+
+**Gate:** GREEN · 6 slots · READY 3 · PENDING 3 · BLOCKED 0 · rights QC pending 3 · signatures 0
+
+| Slot | Day | IST | Hook | Title | Master SHA-256 | Thumb SHA-256 | State | Preflight |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S01_A | 1 | 20:30 | yes | The Quiet No \| Why Over-Explaining Weakens… | `f64814843b65e56…` | `dd329ec7c80ea25…` | RIGHTS_QC_PENDING | PENDING |
+| S02_B | 3 | 20:30 | yes | The Pause \| You Don't Owe an Immediate Rep… | `e1d618a748ac32f…` | `d7d4bf865cdc8b2…` | RIGHTS_QC_PENDING | PENDING |
+| S03_C | 5 | 20:30 | yes | The Exit \| Walk Away Before Disrespect Dra… | `a49e12dea5b5a09…` | `759b233c9718711…` | RIGHTS_QC_PENDING | PENDING |
+| S04_NEW | 7 | 20:30 | yes | When Your No Isn't Enough \| Real Boundarie… | `a894b7262546973…` | `0167d6c0d7a9f3f…` | READY | READY |
+| S05_NEW | 9 | 20:30 | yes | How You Know an Apology Is Real (Not a Guil… | `abfc613b372f9ae…` | `f754f000c95f61d…` | READY | READY |
+| L01_NEW | 12 | 20:30 | yes | The Quiet No: Why Over-Explaining Weakens Y… | `9e1e1e4d4de1a5f…` | `7d3db134694bd21…` | READY | READY |
+
+Preflight legend: **PASS** measured · **PENDING** evidence not on this machine · **BLOCKED** a real defect. PENDING is never reported as PASS.
+This scorecard authorises nothing: `publish_authorized=false`, `automated_direct_youtube_push_allowed=false`.
+
+### Preflight checks, and why PENDING exists
+
+Four checks run per slot, and each one is allowed to say "I do not know yet":
+
+| Check | What it reads | PENDING when |
+| --- | --- | --- |
+| `policy_originality` | `primary_title`, `backup_title`, `description`, `pinned_comment` | never — it is pure text and always answerable |
+| `metadata_exif_scrub` | `v3_thumbnail.metadata_scrubbed` | the thumbnail does not declare `true` |
+| `sha256_manifest` | `sha256` and `v3_thumbnail.sha256` | digests are well formed but `asset_status` still carries `RIGHTS_QC_PENDING` |
+| `spec` | thumbnail `1280x720`, `language`, `dubbing` | never — a violation is `BLOCKED`, not pending |
+
+A malformed digest is `BLOCKED`, never `PENDING`, because a fake hash is a defect
+rather than missing evidence. The distinction matters: an earlier version of this
+scorecard used a prefix test on `asset_status`, which made three rights-pending slots
+report `READY`. The status string is `LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING`, and the
+word "READY" is not at the front of it.
+
+### Regenerating it
+
+```
+python3 scripts/ch1_launch_schedule_gate.py --scorecard              # print
+python3 scripts/ch1_launch_schedule_gate.py --scorecard --summary-only
+python3 scripts/ch1_launch_schedule_gate.py --scorecard-write --out ~/scorecard.md
+```
+
+`--scorecard-write` refuses any `--out` inside the repository on purpose: Owner
+review material is not build output and must not be committed.

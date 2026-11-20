@@ -1511,3 +1511,196 @@ class AllPillarStrictRulesTests(unittest.TestCase):
         report = _cli_main.audit_all_pillars_strict()
         expected = 0 if not report["total_refusals"] else 1
         self.assertEqual(_cli_main.run_all_pillar_strict_audit(), expected)
+
+
+class CH1PackagingHoleTests(unittest.TestCase):
+    """Two holes that a probe found open in the launched gate, now closed.
+
+    Both wrote real defects through as `ok: true` before this class existed, so
+    each test below is a regression guard, not a hypothetical.
+    """
+
+    def setUp(self) -> None:
+        self.schedule = json.loads(
+            (ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text("utf-8"))
+        self.assets = json.loads(
+            (ROOT / "config" / "ch1-selected-assets.json").read_text("utf-8"))
+
+    def test_a_thumbnail_digest_shared_by_two_slots_is_refused(self):
+        """Reusing one image as two thumbnails is a packaging defect, not a coincidence."""
+        clone = copy.deepcopy(self.schedule)
+        donor = clone["slots"][0]
+        clone["slots"][1]["v3_thumbnail"]["sha256"] = donor["v3_thumbnail"]["sha256"]
+        failures = gate.validate_schedule(clone, self.assets)
+        matched = [f for f in failures if "duplicate thumbnail digest" in f]
+        self.assertEqual(len(matched), 1, failures)
+        # the message must name both slots, or the Owner cannot fix it
+        self.assertIn(donor["slot_id"], matched[0])
+        self.assertIn(clone["slots"][1]["slot_id"], matched[0])
+
+    def test_the_committed_schedule_has_no_shared_thumbnail_digest(self):
+        failures = gate.validate_schedule(self.schedule, self.assets)
+        self.assertEqual([f for f in failures if "duplicate thumbnail" in f], [])
+
+    def test_diagnostic_fearbait_in_a_viewer_facing_field_is_refused(self):
+        """The boolean `diagnostic_fearbait_forbidden` was honoured but the copy never read."""
+        claims = {
+            "primary_title": "The disorder that runs your family",
+            "backup_title": "Get a diagnosis before it gets worse",
+            "pinned_comment": "You have a disorder and this is the cure",
+            "description": "This video explains your disorder and how to cure your fear.",
+        }
+        for field_name, text in claims.items():
+            with self.subTest(field=field_name):
+                clone = copy.deepcopy(self.schedule)
+                clone["slots"][0][field_name] = text
+                failures = gate.validate_schedule(clone, self.assets)
+                self.assertTrue(
+                    [f for f in failures if "fearbait" in f and field_name in f],
+                    f"{field_name} slipped through: {failures}")
+
+    def test_a_negated_disclaimer_is_not_fearbait(self):
+        """Every committed description says 'without armchair diagnosis'; that is a promise."""
+        for slot in self.schedule["slots"]:
+            with self.subTest(slot=slot["slot_id"]):
+                self.assertEqual(gate.fearbait_terms(slot["description"]), set())
+
+    def test_fearbait_terms_ignores_negation_but_keeps_the_claim(self):
+        for text in ("without armchair diagnosis", "no diagnosis here",
+                     "never a fake diagnosis", "not a disorder"):
+            self.assertEqual(gate.fearbait_terms(text), set(), text)
+        for text, term in (("get a diagnosis now", "diagnos"),
+                           ("armchair diagnosis", "diagnos"),
+                           ("this explains your disorder", "disorder"),
+                           ("narcissistic family systems", "narcissis"),
+                           ("avoid the toxic person", "toxic person"),
+                           ("how to cure your anxiety", "cure your")):
+            self.assertIn(term, gate.fearbait_terms(text), text)
+
+    def test_the_gate_still_passes_on_the_committed_pair(self):
+        """The new checks must not red-line the shipped schedule."""
+        self.assertEqual(gate.validate_schedule(self.schedule, self.assets), [])
+
+
+class CH1OwnerReviewScorecardTests(unittest.TestCase):
+    """The one-page review surface must not lie about readiness."""
+
+    def setUp(self) -> None:
+        self.card = gate.build_scorecard(ROOT)
+
+    def test_every_slot_gets_a_row_with_the_four_review_fields(self):
+        self.assertEqual(self.card["slots_total"], 6)
+        for row in self.card["rows"]:
+            with self.subTest(slot=row["slot_id"]):
+                for key in ("primary_title", "publish_ist",
+                            "master_sha256", "thumbnail_sha256"):
+                    self.assertTrue(row.get(key), key)
+
+    def test_a_rights_pending_slot_is_never_reported_ready(self):
+        """status is LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING — a prefix test lied here."""
+        pending = [r for r in self.card["rows"]
+                   if r["asset_status"] == "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING"]
+        self.assertTrue(pending, "fixture expected at least one rights-pending slot")
+        for row in pending:
+            self.assertEqual(row["rights_state"], "RIGHTS_QC_PENDING", row["slot_id"])
+            self.assertEqual(row["preflight_overall"], "PENDING", row["slot_id"])
+        self.assertEqual(self.card["rights_qc_pending"], len(pending))
+        self.assertEqual(self.card["ready"] + self.card["pending"]
+                         + self.card["blocked"], self.card["slots_total"])
+
+    def test_pending_is_not_pass_in_the_rendered_page(self):
+        page = gate.render_scorecard_markdown(self.card)
+        self.assertIn("PENDING", page)
+        self.assertIn("PENDING is never reported as PASS", page)
+        self.assertIn("publish_authorized=false", page)
+
+    def test_the_rendered_table_keeps_one_row_per_slot(self):
+        page = gate.render_scorecard_markdown(self.card)
+        body = [ln for ln in page.splitlines() if ln.startswith("| S0") or ln.startswith("| L0")]
+        self.assertEqual(len(body), self.card["slots_total"])
+
+    def test_a_pipe_in_a_title_cannot_break_the_table(self):
+        clone = copy.deepcopy(self.card)
+        clone["rows"][0]["primary_title"] = "A | B | C"
+        page = gate.render_scorecard_markdown(clone)
+        row = [ln for ln in page.splitlines() if ln.startswith("| S01_A")][0]
+        # 9 columns => 10 pipes, no matter what the title contains
+        self.assertEqual(row.count("|") - row.count("\\|"), 10)
+
+    def test_a_blocked_preflight_makes_the_scorecard_not_ok(self):
+        slot = json.loads(
+            (ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text("utf-8"))["slots"][0]
+        slot = copy.deepcopy(slot)
+        slot["v3_thumbnail"]["width"] = 1920
+        report = gate.preflight_slot(slot, ROOT)
+        self.assertEqual(report["overall"], "BLOCKED")
+        self.assertEqual(report["checks"]["spec"]["state"], "BLOCKED")
+
+    def test_a_malformed_digest_blocks_the_manifest_check(self):
+        slot = json.loads(
+            (ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text("utf-8"))["slots"][0]
+        for bad in (None, "", "F" * 64, "f" * 63, "z" * 64):
+            clone = copy.deepcopy(slot)
+            clone["sha256"] = bad
+            self.assertEqual(
+                gate.preflight_slot(clone, ROOT)["checks"]["sha256_manifest"]["state"],
+                "BLOCKED", repr(bad))
+
+    def test_preflight_reads_policy_from_the_shipped_copy(self):
+        slot = json.loads(
+            (ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text("utf-8"))["slots"][0]
+        self.assertEqual(
+            gate.preflight_slot(slot, ROOT)["checks"]["policy_originality"]["state"], "PASS")
+        clone = copy.deepcopy(slot)
+        clone["description"] = "x" * 40 + " This is the disorder behind your family."
+        self.assertEqual(
+            gate.preflight_slot(clone, ROOT)["checks"]["policy_originality"]["state"], "BLOCKED")
+
+    def test_the_scorecard_never_authorises_anything(self):
+        self.assertIs(self.card["publish_authorized"], False)
+        self.assertIs(self.card["automated_direct_youtube_push_allowed"], False)
+        self.assertEqual(self.card["signatures_present"], 0)
+
+
+class CH1ScorecardWritePathTests(unittest.TestCase):
+    """--scorecard-write must refuse to drop Owner material inside the Git tree."""
+
+    def test_write_inside_the_repo_is_refused(self):
+        target = ROOT / "docs" / "should-not-exist-scorecard.md"
+        code = gate.main(["--scorecard-write", "--out", str(target)])
+        self.assertEqual(code, 2)
+        self.assertFalse(target.exists())
+
+    def test_write_outside_the_repo_succeeds_in_a_temp_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "scorecard.md"
+            code = gate.main(["--scorecard-write", "--out", str(target)])
+            self.assertEqual(code, 0)
+            self.assertTrue(target.exists())
+            body = target.read_text("utf-8")
+            self.assertIn("OWNER_REVIEW_SCORECARD_V1", body)
+            self.assertIn("publish_authorized=false", body)
+
+
+class CH1RunbookScorecardDriftTests(unittest.TestCase):
+    """The committed scorecard must equal what the gate renders right now."""
+
+    RUNBOOK = ROOT / "docs" / "CH1-YOUTUBE-LAUNCH-RUNBOOK.md"
+
+    def test_the_runbook_carries_a_generated_scorecard(self):
+        body = self.RUNBOOK.read_text("utf-8")
+        self.assertIn("## 8. Owner Review Scorecard (one page, generated)", body)
+        self.assertIn("| Slot | Day | IST | Hook | Title |", body)
+
+    def test_the_committed_table_matches_a_fresh_render(self):
+        """A stale page is worse than no page: it reassures the Owner falsely."""
+        body = self.RUNBOOK.read_text("utf-8")
+        fresh = gate.render_scorecard_markdown(gate.build_scorecard(ROOT))
+        fresh_lines = [ln for ln in fresh.splitlines()
+                       if ln.startswith("| ") or ln.startswith("**Gate:**")]
+        missing = [ln for ln in fresh_lines if ln not in body]
+        self.assertEqual(missing, [], "runbook scorecard is stale; re-run --scorecard")
+
+    def test_the_runbook_states_ready_is_not_publishable(self):
+        body = self.RUNBOOK.read_text("utf-8")
+        self.assertIn("It does not mean publishable", body)

@@ -124,6 +124,63 @@ upload, verify the exact new context, target project/environment, ownership,
 cost, network boundaries and data handling; do not deploy from the whole repo or
 assume `.dockerignore` controls what a provider or CLI initially uploads.
 
+## Owner laptop: run the worker permanently (no cloud, no account)
+
+FILE 04 §E4(d) says no always-on scheduler is deployed and that a laptop run is
+**not** "live-auto". This section makes the laptop run correct and repeatable; it
+does not change that status.
+
+The worker is read-only. It never publishes, deletes, wipes, or reaches a laptop.
+Its normal state is `MONITORING_READY_PUBLISH_LOCKED`.
+
+### One-time: create two files next to `worker.py`
+
+Windows. Save both with **ANSI or UTF-8 without BOM**; `.bat` files break on a BOM.
+
+**`START-WORKER.bat`** — runs until you close the window:
+
+```bat
+@echo off
+title Khattri Sovereign Core - Local Worker
+cd /d "%~dp0"
+python worker.py --interval 60 --health-host 127.0.0.1 --health-port 8099 --open-browser
+pause
+```
+
+**`RUN-ONCE.bat`** — one cycle, prints the full report, exits:
+
+```bat
+@echo off
+cd /d "%~dp0"
+python worker.py --once
+pause
+```
+
+Double-clicking `START-WORKER.bat` opens `http://127.0.0.1:8099/` in the browser.
+`127.0.0.1` means the page is reachable only from that laptop, never the network.
+
+### Verify the file you are running
+
+The worker does integrity checks on itself, but confirm the copy on disk first:
+
+```bat
+certutil -hashfile worker.py SHA256
+```
+
+Expected at this revision:
+
+```
+e6b2b2716e032236870ab601e797da42cf39ab63055729feb5e2bc103d9b76ed
+```
+
+If it differs, the file was edited after this commit. Re-download rather than run it.
+
+### What a green page does and does not mean
+
+Green means the read-only checks passed and every lock still reads false. It does
+**not** mean CH1 is live, auto-uploading, rights-cleared, or deployed. Those stay
+separate Owner steps, exactly as FILE 04 §E4 lists them.
+
 ## Local tests
 
 ```sh

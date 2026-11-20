@@ -235,6 +235,40 @@ Never upload plaintext private keys to Drive, Dropbox or Git. Never let a sync
 client watch the vault directory — a sync that mirrors a delete deletes the backup
 too.
 
+### Keep-awake, and what it honestly cannot do
+
+Windows suspends the process tree on sleep. `keep_awake.py` holds
+`SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` so the worker,
+heartbeat and bridge agent are not suspended while the machine is plugged in.
+
+It does **not** set `ES_DISPLAY_REQUIRED` — the screen may still turn off. That is
+the smaller claim and the true one.
+
+And it cannot **wake** a laptop that has already slept. Nothing running inside a
+suspended process can. If the lid-close action suspends the machine, the worker
+pauses until the machine resumes. Fix that in Windows power settings
+("When I close the lid → Do nothing"), not in software.
+
+### Safe cleanup of old workshop clutter
+
+`safe_cleanup.py` is DRY-RUN by default. Nothing is deleted, ever:
+
+```sh
+python safe_cleanup.py --root <workshop> --min-age-days 30            # preview only
+python safe_cleanup.py --root <workshop> --min-age-days 30 --apply    # archive + manifest
+python safe_cleanup.py --rollback <path>/cleanup-manifest.json        # put it all back
+```
+
+`--apply` **moves** folders into `SAFE-ARCHIVE/` and writes a SHA-256 manifest so
+the move reverses exactly. It refuses, by name **and by content**, anything matching
+`client_secret`, `token.local`, `owner-priv`, `.pem`, `.kdbx`, and any folder under
+vault / cryptomator / trading / finance, plus the three protected Drive IDs and the
+active v11 core.
+
+The content check exists because a folder named `old-build` can contain a key file.
+An earlier version of this script archived one such folder; the fixture test caught
+it and the check was added.
+
 ## Local tests
 
 ```sh

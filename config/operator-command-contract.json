@@ -316,10 +316,10 @@
         "flag flip in config/ch1-youtube-launch-schedule.json",
         "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
         "matching worker + test expectations",
-        "a genuinely deployed always-on scheduler with real OAuth (none exists today)"
+        "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · PUBLISH = MANUAL OWNER STEP",
-      "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the Owner GO items exist"
+      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · HOST = OWNER LAPTOP 24/7 (Owner order 2026-11-19) · CREDENTIAL = ABSENT",
+      "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the OAuth refresh token and the reviewed gate bootstrap exist"
     },
     "boundaries": {
       "mutates_laptop": false,

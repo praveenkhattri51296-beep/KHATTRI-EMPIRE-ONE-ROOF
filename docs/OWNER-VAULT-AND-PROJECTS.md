@@ -217,6 +217,9 @@ stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies
 across every row. A CH1 `publish_authorized` flip is treated as a **failure** by
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
 worker and the hygiene gate — and no code in this repository uploads to YouTube
-anyway, so the honest status today is **CH1 fully pre-staged, publish is a manual
-Owner step**. See `config/operator-command-contract.json` → `ecosystem_index` for the
-machine-readable form, including the four Owner-GO items a real live-auto needs.
+anyway. Per **Owner order 2026-11-19 the laptop is the designated 24/7 host** and
+auto-upload is the target — the honest status is **CH1 fully pre-staged · host decided
+· credential absent**. What is still missing is narrow and Owner-held: a vault-resident
+OAuth refresh token and the reviewed gate bootstrap that makes `publish_authorized:
+true` an expected value. See `config/operator-command-contract.json` →
+`ecosystem_index` for the machine-readable form.

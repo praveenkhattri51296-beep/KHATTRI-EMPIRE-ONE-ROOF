@@ -2422,3 +2422,50 @@ class Stage1OpsSummaryTests(unittest.TestCase):
             self.assertEqual(hb["stage1_suite"]["state"], "ok")
             self.assertEqual(hb["e4d_legal_hook"]["state"], "report_missing")
             self.assertIs(hb["publish_authorized"], False)
+
+
+class E4DExecutorResultTests(unittest.TestCase):
+    """Kit v11.9+: the worker surfaces the Phase-2 executor receipt for Owner
+    review. A missing receipt is the honest normal state; a present receipt is
+    quoted, never acted on."""
+
+    def test_missing_result_is_pending(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_missing")
+            self.assertIsNone(ops["e4d_executor_result"]["video_id"])
+
+    def test_present_receipt_is_quoted_without_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text(json.dumps({
+                "schema": "KHATTRI_LEGAL_UPLOADER_RESULT_V1",
+                "ok": True,
+                "slot_id": "S01_A",
+                "video_id": "STUBVID12345",
+                "privacy": "private",
+                "uploaded_utc": "2026-11-20T23:30:00+00:00",
+            }), encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            res = ops["e4d_executor_result"]
+            self.assertEqual(res["state"], "receipt_present")
+            self.assertEqual(res["video_id"], "STUBVID12345")
+            self.assertEqual(res["privacy"], "private")
+            # The summary must never carry secret-shaped material.
+            self.assertNotIn("access_token", json.dumps(res))
+            self.assertNotIn("refresh_token", json.dumps(res))
+
+    def test_malformed_result_is_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text("bogus{{{", encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_missing")
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text(
+                json.dumps({"ok": False}), encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_invalid")

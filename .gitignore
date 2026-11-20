@@ -33,3 +33,4 @@ toonbaazi/output/*
 /state/analytics.json
 /state/.analytics-import-*
 /google_drive/
+kit-release/*.zip

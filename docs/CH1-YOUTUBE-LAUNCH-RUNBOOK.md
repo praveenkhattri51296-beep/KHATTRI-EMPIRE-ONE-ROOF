@@ -3,7 +3,7 @@
 ## 1. Lifetime Owner Guardrails (Hard-Locked Fail-Closed)
 
 Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_schedule_gate.py`:
-- `publish_authorized = false` (strictly locked — no automated push directly to live YouTube without Owner Khattri's manual review and explicit green signal).
+- `publish_authorized = false` (locked **until** the Owner-held OAuth refresh token reaches the vault and the reviewed gate bootstrap lands. Per Owner order 2026-11-19 the laptop is the designated 24/7 host and auto-upload is the target — the lock now sits on the missing credential, not on the intent).
 - `automated_direct_youtube_push_allowed = false`.
 - `delete_existing_videos_allowed = false` / `unlist_only_policy = true` (old/mismatched channel videos are **Unlisted only**, never permanently deleted).
 - `locked_originals_immutable = true` (locked A CLEAN, B DARK-VOICE-V3, C FIRST-PIC-V3 videos, their 3 voices, and original DP/Banner remain byte-for-byte untouched).
@@ -70,8 +70,9 @@ Cadence: CH1 `1 long → next day 2 shorts`, `shorts_cadence_hours = 48`. CH2 st
 Pre-staged means format, metadata, language/air-gap rules, thumbnails and target time-slots are written down, validated and drift-checked. It does **not** mean a queue exists that will fire on its own:
 
 - `publish_authorized`, `auto_upload_enabled`, `scheduler_active` and `performance_tracking_active` are `false` for every non-CH1 platform, and `scripts/ch1_launch_schedule_gate.py` fails closed if any of them flips.
-- No always-on scheduler process is deployed. `docs/CH1-CONTINUITY.md` records that GitHub scheduled runs are best-effort and the Arena workspace is not durable hosting; a real 24/7 scheduler needs a separately authorized host.
+- The 24/7 host is the Owner's laptop, by Owner order 2026-11-19. It survives the Owner being offline — the loop needs no session, tab or human presence. GitHub scheduled runs remain best-effort and are explicitly not the host.
 - Authorization is a single Owner action: an explicit GO that flips the flags for one named platform. A merged PR never flips them.
+- The remaining blocker is concrete, not philosophical: no OAuth refresh token sits in the vault, and `scripts/ch1_launch_schedule_gate.py` still requires `publish_authorized: false`. Both are Owner-held.
 
 ### If any of this drifts
 
@@ -79,10 +80,12 @@ Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1
 
 ---
 
-# CH1 Live-Auto Activation Plan — Owner-Gated, NOT ACTIVE
+# CH1 Live-Auto Activation Plan — Owner-Gated, host decided, credential pending
 
-**Status: PHASE 0 — design only. Nothing in this section is enabled.** Every flag
-stays `false` today. This section exists so the Owner KHATTRI can approve a real,
+**Status: PHASE 0 of the activation path.** The host question is closed: the
+Owner's laptop runs 24/7. Every publish flag still reads `false` because the vault
+holds no token and the gate still expects `false`, not because the design forbids
+auto-upload. This section exists so the Owner KHATTRI can approve a real,
 legal auto-upload path in one reviewed step instead of an unsafe boolean flip.
 Written 2026-11-19 against the code as it actually is, not against the aspiration.
 
@@ -101,12 +104,15 @@ in this repository:
    `dry_run_only: true` / `network_call_executed: false`. The worker is a read-only
    readiness monitor whose normal state is `MONITORING_READY_PUBLISH_LOCKED`. There is
    no `videos.insert` call anywhere in the tree.
-3. **No always-on host.** The only scheduled job is `control-plane.yml` at
-   `cron "17 */6 * * *"`, a read-only audit. GitHub cron is best-effort, can be
-   delayed or dropped, and must never hold a long-lived publishing credential.
+3. **No always-on host had been chosen.** GitHub cron at `cron "17 */6 * * *"` is a
+   read-only audit, is best-effort, can be delayed or dropped, and must never hold a
+   long-lived publishing credential. **Owner order 2026-11-19 closes this gap:** the
+   Owner's laptop is the designated 24/7 host and runs while the Owner is offline.
+   What remains is the credential, not the host.
 
-So live-auto is a **capability to be built**, not a switch to be found. The plan below
-builds it while keeping every current guarantee intact.
+So live-auto is a **capability to be finished**, not a switch to be found. Host: decided.
+Credential: absent. Gate: still expects `false`. The plan below finishes it without
+weakening a single current guarantee.
 
 ## 1. The central design decision: replace "must be false" with "cannot be true without proof"
 

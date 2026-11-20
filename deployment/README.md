@@ -126,12 +126,20 @@ assume `.dockerignore` controls what a provider or CLI initially uploads.
 
 ## Owner laptop: run the worker permanently (no cloud, no account)
 
-FILE 04 §E4(d) says no always-on scheduler is deployed and that a laptop run is
-**not** "live-auto". This section makes the laptop run correct and repeatable; it
-does not change that status.
+The Owner designates the laptop as the 24/7 host. It runs while the Owner is
+offline: close the lid's network and the process keeps looping, because nothing in
+it depends on a session, a browser tab, or the Owner being present.
 
-The worker is read-only. It never publishes, deletes, wipes, or reaches a laptop.
-Its normal state is `MONITORING_READY_PUBLISH_LOCKED`.
+Owner KHATTRI's standing order (2026-11-19) replaces the earlier "monitoring only,
+uploads are manual" framing. The laptop is the host. Auto-upload is the target.
+What is still missing is not the host and not the intent -- it is two Owner-held
+inputs: the OAuth refresh token (vault-only, never in Git) and the reviewed gate
+bootstrap that makes `publish_authorized: true` an expected value.
+
+So: the host is real, the loop is real, the credential is absent. Until both Owner
+inputs land, the worker's normal state stays `MONITORING_READY_PUBLISH_LOCKED` --
+not because the laptop cannot upload, but because no credential exists for it to
+upload with. A green page is still not proof of an upload.
 
 ### One-time: create two files next to `worker.py`
 

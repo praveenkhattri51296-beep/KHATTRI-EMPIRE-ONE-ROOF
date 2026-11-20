@@ -338,6 +338,50 @@ def _in_window(hhmm: Any, window: tuple[str, str]) -> bool:
     return value is not None and low <= value <= high
 
 
+def _backup_is_a_clone(primary: Any, backup: Any) -> bool:
+    """True when a "backup" title is the primary with a word bolted on.
+
+    Exact equality was the only rule at first, and it let a real defect through:
+    a day whose backup was the primary plus " Recap." scored 0.90 similarity and
+    passed. Shape alone is not a second option. The rule below ignores a shared
+    branding prefix (CH1 legitimately starts every title with "The Quiet No |"),
+    then refuses a backup that is just the primary plus extra words, or that
+    shares every meaningful word with the primary and adds nothing new.
+    """
+    if not isinstance(primary, str) or not isinstance(backup, str):
+        return False
+    a, b = primary.strip(), backup.strip()
+    if not a or not b:
+        return False
+    if a.casefold() == b.casefold():
+        return True
+
+    def strip_prefix(text: str) -> str:
+        # "The Quiet No | Stop Explaining" -> "Stop Explaining"
+        for separator in ("|", ":", "—", "–"):
+            if separator in text:
+                head, _, tail = text.partition(separator)
+                if tail.strip():
+                    return tail.strip()
+        return text
+
+    tail_primary, tail_backup = strip_prefix(a).casefold(), strip_prefix(b).casefold()
+    # The backup must not simply contain the primary (or the reverse).
+    if tail_backup in tail_primary or tail_primary in tail_backup:
+        return True
+
+    stop = {"the", "a", "an", "is", "are", "you", "your", "yours", "it", "its",
+            "and", "or", "to", "of", "in", "on", "for", "that", "this", "not",
+            "be", "was", "were", "do", "does", "did", "no", "so", "as", "at"}
+    words_primary = {w for w in re.findall(r"[a-z']+", a.casefold()) if w not in stop}
+    words_backup = {w for w in re.findall(r"[a-z']+", b.casefold()) if w not in stop}
+    if not words_primary or not words_backup:
+        return False
+    # A backup that reuses nearly every meaningful word brings nothing new.
+    overlap = len(words_primary & words_backup) / len(words_backup)
+    return overlap >= 0.8
+
+
 def _queue_day_failures(pillar: str, day: Any, index: int,
                         need_backup: bool) -> list[str]:
     """One day of one pillar queue. Never assumes a field is present."""
@@ -389,9 +433,8 @@ def _queue_day_failures(pillar: str, day: Any, index: int,
             failures.append(f"{where} {key} carries a diagnostic/fearbait claim")
 
     primary, backup = day.get("primary_title"), day.get("backup_title")
-    if (need_backup and isinstance(primary, str) and isinstance(backup, str)
-            and primary.strip() and primary.strip() == backup.strip()):
-        failures.append(f"{where} backup_title duplicates primary_title")
+    if need_backup and _backup_is_a_clone(primary, backup):
+        failures.append(f"{where} backup_title is not a real alternative (RULE 16)")
     return failures
 
 

@@ -1762,7 +1762,37 @@ class SevenDayQueueEnforcementTests(unittest.TestCase):
                 "seven_day_queue"]["days"][0]
             day["backup_title"] = day["primary_title"]
         failures = self.failures(clone)
-        self.assertTrue([f for f in failures if "duplicates primary_title" in f], failures)
+        self.assertTrue([f for f in failures if "not a real alternative" in f], failures)
+
+    def test_a_backup_that_is_the_primary_plus_a_word_fails_closed(self):
+        """A real defect: this shipped as 'Seven days of choosing yourself. Recap.'"""
+        def padded(d):
+            day = d["cross_platform_staging"]["platforms"]["Facebook"][
+                "seven_day_queue"]["days"][0]
+            day["backup_title"] = day["primary_title"].rstrip(".") + ". Recap."
+        failures = self.failures(padded)
+        self.assertTrue([f for f in failures if "not a real alternative" in f], failures)
+
+    def test_a_genuinely_different_backup_is_accepted(self):
+        """The rule must not red-line honest backups, including CH1's prefixed ones."""
+        pairs = [
+            ("The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
+             "The Quiet No | Stop Explaining Your No #shorts"),
+            ("Your boundaries are not a debate.",
+             "Your boundaries are not up for a vote."),
+            ("You left quietly. That was strength.",
+             "Leaving quietly is still leaving. That counts."),
+            ("Seven days of choosing yourself.",
+             "A week of small choices added up to a different you."),
+        ]
+        for primary, backup in pairs:
+            with self.subTest(backup=backup):
+                self.assertFalse(gate._backup_is_a_clone(primary, backup))
+
+    def test_clone_detection_handles_missing_and_blank_titles(self):
+        for primary, backup in ((None, None), ("", ""), ("A", None), (None, "B"),
+                                ("   ", "   ")):
+            self.assertFalse(gate._backup_is_a_clone(primary, backup))
 
     def test_ch1_time_outside_the_global_crossover_fails_closed(self):
         def late(d):

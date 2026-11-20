@@ -412,6 +412,18 @@ fabricated digest would all have passed as `ok: true`. They no longer do:
 - a locked CH1 day's digest must match the slot manifest, so a well-formed
   `f`*64 cannot claim a master that does not exist
 - queue copy is screened with the same `fearbait_terms` rule as slot packaging
+- a backup title must be a real alternative, not the primary with a word bolted on
+
+That last rule earns its own paragraph. Exact equality was the only check at
+first, and it let a real defect through: one Instagram day carried the primary
+"Seven days of choosing yourself." with the backup "Seven days of choosing
+yourself. Recap." — 0.90 similarity, accepted as a second option. A backup that
+reuses nearly every meaningful word brings nothing to a failed hook. The check
+now ignores a shared branding prefix (CH1 legitimately starts every title with
+"The Quiet No |"), then refuses a backup that merely contains the primary or
+shares 80% or more of its meaningful words. Honest pairs such as "Your
+boundaries are not a debate." / "Your boundaries are not up for a vote." still
+pass.
 
 ### Bounded retry resilience
 

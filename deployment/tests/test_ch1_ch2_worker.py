@@ -98,6 +98,25 @@ class CH1CH2WorkerTests(unittest.TestCase):
 
         ignore = DOCKERIGNORE.read_text(encoding="utf-8")
         self.assertTrue(ignore.startswith("*\n"))
+        # A `*` whitelist means every COPY source needs its own `!` line. Five
+        # were missing, so the image build would have failed on a file the
+        # Dockerfile asks for and the ignore file refuses to send.
+        copied = set()
+        for line in docker.splitlines():
+            if not line.startswith("COPY"):
+                continue
+            for token in line.split():
+                if token.startswith("--") or token.startswith("/"):
+                    continue
+                if "/" in token and not token.startswith("COPY"):
+                    copied.add(token)
+        allowed = {line[1:] for line in ignore.splitlines()
+                   if line.startswith("!")}
+        missing = sorted(copied - allowed)
+        self.assertEqual(missing, [], f"COPY sources blocked by .dockerignore: {missing}")
+        # And nothing is allowed through that the Dockerfile never copies.
+        extra = sorted(allowed - copied)
+        self.assertEqual(extra, [], f".dockerignore allows uncopied paths: {extra}")
 
         unit = SYSTEMD_UNIT.read_text(encoding="utf-8")
         for req in ("NoNewPrivileges=true", "PrivateNetwork=true", "ProtectSystem=strict", "RestartPreventExitStatus=2"):

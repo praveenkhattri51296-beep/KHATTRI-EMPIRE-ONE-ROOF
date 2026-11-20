@@ -4,7 +4,12 @@
 This worker continuously verifies the read-only pipeline state of YouTube CH1
 (Unfortunately Human) and YouTube CH2 (ToonBaaZi) without ever mixing their
 configs/assets, without mutating files or cloud accounts, and with YouTube
-publishing permanently locked off.
+publishing locked off for every path this worker can reach. Per FILE 04
+Section E4 (RULE 9/33) the only route a CH1 slot ever publishes by is the
+upload gate, which derives publish authority per slot from unexpired,
+Ed25519-signed Owner consent; this worker is a read-only monitor and never
+verifies consent, never publishes, and reports its own stance as
+publish_authorized=False.
 
 Exit codes:
   0 — completed requested cycle(s) cleanly (read-only checks passed)
@@ -1157,14 +1162,27 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
         failures.append(f"ch1_control_error:{type(exc).__name__}")
 
     schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
+    slots_claimed_true: list[str] = []
     if schedule_path.exists() or schedule_path.is_symlink():
         try:
             sched_doc = _load_json(schedule_path)
             guard = sched_doc.get("lifetime_guardrails")
             channel = sched_doc.get("channel")
             vision = sched_doc.get("vision_and_retention_rules")
-            if not isinstance(guard, dict) or guard.get("publish_authorized") is not False:
-                failures.append("ch1_schedule_publish_lock_breached")
+            # FILE 04 Section E4 (RULE 9/33): the static publish_authorized=false
+            # lock is deleted and publish authority is now gate-derived per slot.
+            # This worker is a read-only monitor and never verifies Owner consent,
+            # so it requires the gate-derived authority marker, rejects any static
+            # self-claim in its place, and reports (never enforces) per-slot claims.
+            if not isinstance(guard, dict) or guard.get("publish_authority") != "gate_derived_per_slot":
+                failures.append("ch1_schedule_publish_authority_drift")
+            if isinstance(guard, dict) and guard.get("publish_authorized") not in (None, False):
+                failures.append("ch1_schedule_publish_overclaim")
+            slots = sched_doc.get("slots")
+            slots_claimed_true = sorted(
+                str(s.get("slot_id")) for s in (slots if isinstance(slots, list) else [])
+                if isinstance(s, dict) and s.get("publish_authorized") is True
+            )
             if not isinstance(guard, dict) or guard.get("automated_direct_youtube_push_allowed") is not False:
                 failures.append("ch1_schedule_direct_push_lock_breached")
             if not isinstance(guard, dict) or guard.get("delete_existing_videos_allowed") is not False:
@@ -1184,8 +1202,15 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
         "ok": not failures,
         "state": "MONITORING_READY_PUBLISH_LOCKED" if not failures else "BLOCKED",
         "pinned_assets": pinned_assets,
+        # The worker never verifies Owner consent, so it never claims publish
+        # authority; the upload gate derives it per slot (FILE 04 Section E4).
         "publish_authorized": False,
         "auto_upload_enabled": False,
+        "slot_publish_claimed": slots_claimed_true,
+        "slot_authorization_note": (
+            "read-only monitor: per-slot publish authority is derived at the upload "
+            "gate from Ed25519 Owner consent; this worker never publishes"
+        ),
         "failures": failures,
     }
 
@@ -1790,9 +1815,10 @@ def probe_sovereign_perimeter_shield(
 ) -> dict[str, Any]:
     """Unified Outer-Perimeter Legal & Safety Shield keeping Owner friction-free at center.
 
-    Continuously verifies legal YouTube/API boundaries, zero auto-delete/wipe/publish locks,
-    the 9-zone sacred exclusion wall, and bounded 24/7 worker resource hygiene without
-    triggering false blocks on optional unconfigured owner hooks.
+    Continuously verifies legal YouTube/API boundaries, zero auto-delete/wipe and
+    gate-derived publish authority (FILE 04 Section E4), the 9-zone sacred exclusion
+    wall, and bounded 24/7 worker resource hygiene without triggering false blocks
+    on optional unconfigured owner hooks.
     """
     failures: list[str] = []
 
@@ -1802,8 +1828,16 @@ def probe_sovereign_perimeter_shield(
         try:
             sched = _load_json(sched_path)
             b = sched.get("boundaries") or {}
-            if b.get("publish_authorized") is not False:
-                failures.append("legal_shield_ch1_publish_lock_breached")
+            # FILE 04 Section E4: the publish false-lock is deleted. Boundaries are
+            # now observed facts that must all be false, and must not carry the
+            # deleted publish key at all (authority is gate-derived per slot).
+            if not b or any(v is not False for v in b.values()) or "publish_authorized" in b:
+                failures.append("legal_shield_ch1_boundary_overclaim")
+            guard = sched.get("lifetime_guardrails") or {}
+            if guard.get("publish_authority") != "gate_derived_per_slot":
+                failures.append("legal_shield_ch1_publish_authority_drift")
+            if guard.get("publish_authorized") not in (None, False):
+                failures.append("legal_shield_ch1_publish_overclaim")
             if b.get("permanent_delete_authorized") is not False or b.get("delete_existing_videos") is True:
                 failures.append("legal_shield_ch1_delete_lock_breached")
             if b.get("auto_publish_without_oauth") is not False or b.get("auto_upload_enabled") is True:
@@ -2191,7 +2225,9 @@ def evaluate_khattri_vip_gate(
 
     Tracks staged/ready production packs (e.g., CH1 S01-S05/L01, CH2 tb-s01e01) and
     clears the escort baton ONLY when every read-only security guard is green and
-    publish_authorized remains strictly False.
+    no publish authority claim exists anywhere this worker can see (per-slot
+    publish_authorized claims are surfaced for Owner review, never cleared here;
+    authority is derived only at the upload gate, FILE 04 Section E4).
     """
     ch1_ready_slots: list[str] = []
     ch1_pending_slots: list[str] = []

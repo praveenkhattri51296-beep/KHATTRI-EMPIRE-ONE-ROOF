@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1017,6 +1018,65 @@ class CH1CH2WorkerTests(unittest.TestCase):
             bad_yt = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
             self.assertFalse(bad_yt["ok"])
             self.assertIn("legal_shield_youtube_integration_enabled_without_unlock", bad_yt["failures"])
+
+    def test_gate_derived_publish_authority_semantics_in_probe_and_shield(self):
+        """FILE 04 Section E4 (RULE 9/33): the static false-lock is deleted.
+
+        The read-only worker must (a) fail closed on a static self-claim or a wrong
+        authority marker, (b) tolerate per-slot gate-derived claims by surfacing them
+        for Owner review without ever publishing, (c) never carry the deleted
+        boundaries publish key.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            cfgdir = troot / "config"
+            cfgdir.mkdir(parents=True, exist_ok=True)
+            for name in ("ch1-youtube-launch-schedule.json", "ch1-selected-assets.json",
+                         "ch1-control-contract.json"):
+                source = ROOT / "config" / name
+                if source.is_file():
+                    shutil.copy2(source, cfgdir / name)
+            sched_path = cfgdir / "ch1-youtube-launch-schedule.json"
+
+            # 1) Static self-claim in lifetime_guardrails fails closed
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["lifetime_guardrails"]["publish_authorized"] = True
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_self = worker.probe_ch1(troot)
+            self.assertIn("ch1_schedule_publish_overclaim", bad_self["failures"])
+            self.assertFalse(bad_self["ok"])
+
+            # 2) Wrong authority marker fails closed in both probe and shield
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["lifetime_guardrails"]["publish_authority"] = "owner_flip"
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_marker = worker.probe_ch1(troot)
+            self.assertIn("ch1_schedule_publish_authority_drift", bad_marker["failures"])
+            ok_stub = {"ok": True}
+            bad_shield = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertIn("legal_shield_ch1_publish_authority_drift", bad_shield["failures"])
+
+            # 3) A per-slot gate-derived claim is surfaced, never a breach, never published
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            for slot in sched["slots"]:
+                if slot["slot_id"] == "S04_NEW":
+                    slot["publish_authorized"] = True
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            claimed = worker.probe_ch1(troot)
+            self.assertTrue(claimed["ok"], claimed["failures"])
+            self.assertIn("S04_NEW", claimed["slot_publish_claimed"])
+            self.assertIs(claimed["publish_authorized"], False)
+            self.assertIs(claimed["auto_upload_enabled"], False)
+
+            # 4) The deleted boundaries publish key fails the shield closed
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["boundaries"]["publish_authorized"] = False
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_boundary = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertIn("legal_shield_ch1_boundary_overclaim", bad_boundary["failures"])
 
     def test_kingdom_blind_laptop_inspector_owner_ed25519_binding_and_fail_closed(self) -> None:
         import hashlib

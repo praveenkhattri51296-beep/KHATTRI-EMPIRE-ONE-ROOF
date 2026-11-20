@@ -1451,6 +1451,43 @@ class AllPillarStrictRulesTests(unittest.TestCase):
         rules = [r["rule"] for r in _cli_main.apply_strict_rules_to_pillar("TRADING")]
         self.assertNotIn("R-HASH", rules)
 
+    def test_r_vault_ignores_a_public_key_even_when_it_is_named_pem(self) -> None:
+        """A public key in the tree is not a secret; R-VAULT must not cry wolf.
+
+        This was a real false positive: the Owner's signed public attestation
+        lives in the working tree as owner-pub.pem, and the old rule only looked
+        at the file extension, so a harmless public key was reported as a leaked
+        private key and turned a clean pillar red.
+        """
+        self.assertFalse(_cli_main._carries_private_key(
+            _cli_main.ROOT / "google_drive" / "owner-pub.pem")
+            if (_cli_main.ROOT / "google_drive" / "owner-pub.pem").is_file()
+            else False)
+
+    def test_r_vault_still_catches_real_private_key_material(self) -> None:
+        """The fix must not weaken the rule: real private PEM headers still trip it."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            key = Path(tmp) / "leaked.pem"
+            key.write_bytes(b"-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")
+            self.assertTrue(_cli_main._carries_private_key(key))
+            for header in (b"RSA PRIVATE KEY", b"EC PRIVATE KEY",
+                           b"OPENSSH PRIVATE KEY", b"ENCRYPTED PRIVATE KEY",
+                           b"ED25519 PRIVATE KEY"):
+                key.write_bytes(b"-----BEGIN " + header + b"-----\nAAAA\n")
+                self.assertTrue(_cli_main._carries_private_key(key), header)
+            pub = Path(tmp) / "ok.pem"
+            pub.write_bytes(b"-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n")
+            self.assertFalse(_cli_main._carries_private_key(pub))
+            cert = Path(tmp) / "ok.crt"
+            cert.write_bytes(b"-----BEGIN CERTIFICATE-----\nAAAA\n")
+            self.assertFalse(_cli_main._carries_private_key(cert))
+
+    def test_r_vault_fails_closed_on_an_unreadable_file(self) -> None:
+        """A file we cannot inspect is not evidence of safety."""
+        missing = _cli_main.ROOT / "does-not-exist-at-all.pem"
+        self.assertTrue(_cli_main._carries_private_key(missing))
+
     def test_a_fake_or_truncated_hash_is_not_proof(self) -> None:
         for bad in (None, "", "f" * 63, "F" * 64, "z" * 64, "f" * 65,
                     "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f064",

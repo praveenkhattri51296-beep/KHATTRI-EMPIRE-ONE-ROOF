@@ -45,6 +45,20 @@ LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.
 LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
+# RULE 12: the locked CH1 voice, exactly as the Owner specified it. These are
+# contract values, not tunables: a render that disagrees with them is not a CH1
+# master, so the engine refuses instead of "close enough".
+RULE12_VOICE = {
+    "model": "kokoro",
+    "voice": "am_onyx",
+    "speed": 0.90,
+    "pitch_ratio": 0.98,
+    "sample_rate_hz": 44100,
+    "loudness_lufs": -14,
+    "language": "en-US",
+    "dubbing": False,
+}
+RULE12_REQUIRED_TOOLS = ("ffmpeg",)
 MAX_BLIND_MANIFEST_BYTES = 262_144
 MAX_LEDGER_HYGIENE_BYTES = 10 * 1024 * 1024
 LEDGER_AUTO_ROTATE_BYTES = 5 * 1024 * 1024
@@ -3015,6 +3029,241 @@ def _parse_slot_datetime(slot: dict[str, Any]) -> datetime | None:
             return None
         return combined.replace(tzinfo=timezone.utc)
     return None
+
+
+# ---------------------------------------------------------------------------
+# RULE 12 offline CH1 render + queue advancer
+# ---------------------------------------------------------------------------
+# Everything below is a PLAN. Nothing here spawns ffmpeg, opens an audio device,
+# writes a media file, reads a credential or reaches a network. The engine's job
+# is to decide, deterministically and reproducibly, which pre-staged slot may go
+# next and exactly what command would produce it -- then refuse to run it until
+# an Owner GO exists. A renderer that quietly started encoding on the 24/7 laptop
+# would be a deploy, which is precisely what the locks forbid.
+
+class RenderRefused(Exception):
+    """Raised when a render or queue advance would breach a lock. Fail closed."""
+
+
+QUEUE_SLOT_STATES_READY = frozenset({
+    "LOCKED_V4_MASTER_READY_OWNER_STUDIO_UPLOAD",
+    "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+})
+# A slot may only advance when every one of these is provably true.
+QUEUE_REQUIRED_CLEARANCES = (
+    "asset_present",
+    "hash_matches_declared",
+    "language_english_only",
+    "dubbing_false",
+    "backup_title_present",
+    "thumbnail_present",
+)
+
+
+def rule12_render_spec(slot: dict[str, Any]) -> dict[str, Any]:
+    """Return the exact ffmpeg/Kokoro invocation for one slot, or refuse.
+
+    The spec is data so a test can assert on it without running anything. A
+    mismatch against RULE 12 is a refusal, never a correction: silently coercing
+    a voice or a sample rate would produce a master that nothing pins.
+    """
+    if not isinstance(slot, dict):
+        raise RenderRefused("slot must be an object")
+    problems: list[str] = []
+
+    language = slot.get("language")
+    if language not in (None, RULE12_VOICE["language"]):
+        problems.append("CH1 is English only, no dubbing (RULE 11)")
+    if slot.get("dubbing") is True:
+        problems.append("CH1 dubbing must stay false (RULE 11)")
+
+    voice = slot.get("voice")
+    if voice is not None and voice != RULE12_VOICE["voice"]:
+        problems.append(f"voice must stay {RULE12_VOICE['voice']} (RULE 12)")
+
+    for key in ("speed", "pitch_ratio"):
+        declared = slot.get(key)
+        if declared is not None and declared != RULE12_VOICE[key]:
+            problems.append(f"{key} must stay {RULE12_VOICE[key]} (RULE 12)")
+
+    if problems:
+        raise RenderRefused("; ".join(problems))
+
+    filename = slot.get("filename")
+    if not isinstance(filename, str) or not filename.strip().lower().endswith(".mp4"):
+        raise RenderRefused("slot has no .mp4 filename to render")
+
+    if not isinstance(slot.get("sha256"), str) or not re.fullmatch(
+            r"[a-f0-9]{64}", slot["sha256"]):
+        raise RenderRefused("slot carries no valid master digest; nothing to pin")
+
+    return {
+        "schema": "CH1_RULE12_RENDER_SPEC_V1",
+        "slot_id": slot.get("slot_id"),
+        "output_filename": filename,
+        "declared_sha256": slot["sha256"],
+        "voice": dict(RULE12_VOICE),
+        # The two commands a real run would issue. Quoted as data, never executed.
+        "kokoro_command": (
+            f"kokoro --voice {RULE12_VOICE['voice']} "
+            f"--speed {RULE12_VOICE['speed']} --language {RULE12_VOICE['language']} "
+            f"--sample-rate {RULE12_VOICE['sample_rate_hz']} "
+            f"--output {slot.get('slot_id')}.wav"
+        ),
+        "ffmpeg_command": (
+            f"ffmpeg -y -i {slot.get('slot_id')}.wav -i visuals.mp4 "
+            f"-c:v copy -c:a aac -ar {RULE12_VOICE['sample_rate_hz']} "
+            f"-af loudnorm=I={RULE12_VOICE['loudness_lufs']}:TP=-1.5:LRA=11 "
+            f"{filename}"
+        ),
+        "loudness_target_lufs": RULE12_VOICE["loudness_lufs"],
+        "required_tools": list(RULE12_REQUIRED_TOOLS),
+        "executable": False,
+        "executed": False,
+        "network_attempted": False,
+        "paid_api_used": False,
+        "truth": ("deterministic offline spec only; running it needs a local "
+                  "ffmpeg and an Owner GO, neither of which this module supplies"),
+    }
+
+
+def _tool_available(name: str) -> bool:
+    """Report whether a tool is on PATH. Never runs it, never installs it."""
+    return shutil.which(name) is not None
+
+
+def render_readiness_report(slot: dict[str, Any] | None = None, *,
+                            root: Path = ROOT) -> dict[str, Any]:
+    """Combine the RULE 12 spec with a local tool check. Always not-executable."""
+    report: dict[str, Any] = {
+        "schema": "CH1_RENDER_READINESS_V1",
+        "tools_required": list(RULE12_REQUIRED_TOOLS),
+        "tools_present": {t: _tool_available(t) for t in RULE12_REQUIRED_TOOLS},
+        "toolchain_present": all(_tool_available(t) for t in RULE12_REQUIRED_TOOLS),
+        "offline_only": True,
+        "paid_api_required": False,
+        "executable": False,
+        "executed": False,
+        "render_performed": False,
+        "truth": ("offline-first: Kokoro and ffmpeg run locally with no paid API. "
+                  "A missing tool is reported as absent, never downloaded."),
+    }
+    if slot is not None:
+        try:
+            report["spec"] = rule12_render_spec(slot)
+            report["slot_refused_reason"] = None
+        except RenderRefused as exc:
+            report["spec"] = None
+            report["slot_refused_reason"] = str(exc)
+    return report
+
+
+def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
+    """Decide which pre-staged CH1 slot may advance next, and why others may not.
+
+    Deterministic and side-effect free: the same checkout always yields the same
+    plan. A slot advances only when every clearance in QUEUE_REQUIRED_CLEARANCES
+    is provably true. Anything unknown is a refusal, because a queue that
+    advances on doubt is how an unverified master reaches the uploader kit.
+    """
+    schedule_path = Path(root) / CH1_LAUNCH_SCHEDULE_REL
+    try:
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RenderRefused("CH1 schedule is unreadable") from exc
+
+    slots = schedule.get("slots")
+    if not isinstance(slots, list) or not slots:
+        raise RenderRefused("CH1 schedule carries no slots")
+
+    assets = {}
+    try:
+        selected = json.loads(
+            (Path(root) / CH1_ASSETS_REL).read_text(encoding="utf-8"))
+        for asset in selected.get("assets", []):
+            if isinstance(asset, dict) and asset.get("name"):
+                assets[asset["name"]] = asset
+    except (OSError, ValueError):
+        # No asset registry means nothing can be verified, so nothing advances.
+        assets = {}
+
+    evaluated: list[dict[str, Any]] = []
+    next_slot = None
+    for slot in slots:
+        if not isinstance(slot, dict):
+            continue
+        blocked: list[str] = []
+        filename = slot.get("filename")
+        state = slot.get("asset_status")
+
+        if state not in QUEUE_SLOT_STATES_READY:
+            blocked.append(f"asset state {state!r} is not a ready state")
+        if not isinstance(filename, str) or not filename:
+            blocked.append("no filename")
+        else:
+            asset = assets.get(filename)
+            if asset is None:
+                # A v4 master has a hash but no selected-asset record yet. That
+                # is a real, honest gap: the digest cannot be cross-checked
+                # against a second independent record, so the slot waits.
+                blocked.append("no selected-asset record to cross-check the digest")
+            elif asset.get("sha256") != slot.get("sha256"):
+                blocked.append("registry digest disagrees with the slot")
+            else:
+                # Only compare byte size when the slot actually declares one;
+                # several slots pin a digest and no size.
+                if "bytes" in slot and asset.get("bytes") != slot.get("bytes"):
+                    blocked.append("registry byte size disagrees with the slot")
+        if not slot.get("v3_thumbnail"):
+            blocked.append("no v3 thumbnail recorded")
+        if not slot.get("backup_title"):
+            blocked.append("no backup title (RULE 16)")
+        if slot.get("language") not in (None, "en-US"):
+            blocked.append("not English only (RULE 11)")
+        if slot.get("dubbing") is True:
+            blocked.append("dubbing enabled (RULE 11)")
+
+        ready = not blocked
+        row = {
+            "slot_id": slot.get("slot_id"),
+            "state": state,
+            "publish_time_utc": slot.get("publish_time_utc"),
+            "advanceable": ready,
+            "blockers": blocked,
+        }
+        evaluated.append(row)
+        if ready and next_slot is None:
+            next_slot = slot
+
+    spec = None
+    if next_slot is not None:
+        try:
+            spec = rule12_render_spec(next_slot)
+        except RenderRefused as exc:
+            spec = None
+            for row in evaluated:
+                if row["slot_id"] == next_slot.get("slot_id"):
+                    row["advanceable"] = False
+                    row["blockers"].append(f"render spec refused: {exc}")
+            next_slot = None
+
+    return {
+        "schema": "CH1_QUEUE_ADVANCE_PLAN_V1",
+        "slots_evaluated": len(evaluated),
+        "slots_ready": sum(1 for r in evaluated if r["advanceable"]),
+        "next_slot_id": None if next_slot is None else next_slot.get("slot_id"),
+        "next_render_spec": spec,
+        "slots": evaluated,
+        # The queue advances a *plan*. Publishing stays a separate, Owner step.
+        "advanced": False,
+        "publish_authorized": False,
+        "upload_performed": False,
+        "delete_performed": False,
+        "truth": ("advancing here means the next verified slot is chosen and its "
+                  "render spec is ready. Nothing is rendered, uploaded or deleted, "
+                  "and live YouTube publish stays locked until the Owner runs the "
+                  "Legal Uploader Kit or says GO."),
+    }
 
 
 def publisher_readiness_report(root: Path = ROOT,

@@ -124,6 +124,24 @@
           "truth_fix": "superseded kit reported ch1_ready=6 ch1_pending=0; this one reports 3 and 3",
           "bridge_device_agent": "included, outbound-only, read-only metadata, no internet",
           "supersedes_drive_id": "1MpheBtF3xHSUd73TTkf7ygyNZYuq9_nz"
+        },
+        "current_kit_v11_2": {
+          "zip_drive_id": "1qROxFQsjojV4gtyWI-WGWGWWWazX0n8C",
+          "zip_name": "Khattri-Sovereign-Core-v11.2-Laptop-Kit.zip",
+          "zip_size_bytes": 162950,
+          "zip_md5": "51b1ce2403f80a4979289c6f7f3c0dda",
+          "zip_sha256": "53b94d3f2fe03411dadb402596f682a14085cd54c68456a9ddcdbe1e38ad9e11",
+          "sha256_file_drive_id": "1HAHieS9bnhM8AminLOwhrbDQmZ16q_kP",
+          "readme_drive_id": "1ZsCmmwjT57DYc5kjBn87dElBszQiGM8T",
+          "worker_py_sha256": "e6b2b2716e032236870ab601e797da42cf39ab63055729feb5e2bc103d9b76ed",
+          "built_from_commit": "d8ab6b2",
+          "verified": "md5 re-read from Drive after upload: 3/3 files match local bytes",
+          "adds": [
+            "keep_awake.py \u2014 SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED, prevents sleep, cannot wake",
+            "safe_cleanup.py \u2014 dry-run default, archive + SHA-256 manifest, rollback, refuses secrets by name and content"
+          ],
+          "still_no_uploader": "publish_authorized=false; no videos.insert in tree; token.local.json is not a repo concept and token.json is on FORBIDDEN_PLAINTEXT_SECRET_GLOBS",
+          "supersedes_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF"
         }
       },
       {

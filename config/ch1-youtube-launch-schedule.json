@@ -354,47 +354,83 @@
               "day": 1,
               "date": "2026-11-20",
               "step": "exact take selection",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi exact take selection | S01E01",
+              "backup_title": "Behind the exact take: why one take wins",
+              "backup_thumbnail_hook": "Take A vs Take B split frame",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 2,
               "date": "2026-11-21",
               "step": "table read packet",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi table read packet | S01E01",
+              "backup_title": "Toonbaazi table read: the lines that changed",
+              "backup_thumbnail_hook": "Script page with a red-pen mark",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 3,
               "date": "2026-11-22",
               "step": "animatic QC pass",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi animatic QC pass | S01E01",
+              "backup_title": "Animatic before the colour: watch it move",
+              "backup_thumbnail_hook": "Rough animatic frame vs final frame",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 4,
               "date": "2026-11-23",
               "step": "rights clearance evidence",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi rights clearance evidence | S01E01",
+              "backup_title": "Rights papers, in plain Hindi",
+              "backup_thumbnail_hook": "Checklist frame with a ticked box",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 5,
               "date": "2026-11-24",
               "step": "owner final clip review",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi owner final clip review | S01E01",
+              "backup_title": "Owner's final cut: what got trimmed",
+              "backup_thumbnail_hook": "Timeline with one clip lifting out",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 6,
               "date": "2026-11-25",
               "step": "lock decision",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi lock decision | S01E01",
+              "backup_title": "Lock day: the episode becomes final",
+              "backup_thumbnail_hook": "Padlock frame over a finished board",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             },
             {
               "day": 7,
               "date": "2026-11-26",
               "step": "pre-stage slot",
-              "claim": "documentary step, no render"
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi pre-stage slot | S01E01",
+              "backup_title": "Pre-staged, not published: what that means",
+              "backup_thumbnail_hook": "Calendar frame with a held hand",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
             }
           ],
-          "rule_16_backup_hook": "one backup title and one backup thumbnail hook per slot once a slot is declared",
-          "honest_gap": "no sha256 exists for locked_voice or locked_visual in this repository, so R-HASH still reports CH2 as unproven"
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook, so a failed primary hook has a pre-approved replacement",
+          "honest_gap": "no sha256 exists for locked_voice or locked_visual in this repository, so R-HASH still reports CH2 as unproven",
+          "slot_window_ist": "17:30-20:30"
         }
       },
       "Instagram": {
@@ -432,47 +468,69 @@
               "day": 1,
               "date": "2026-11-20",
               "angle": "vip story teaser 1",
-              "hook": "You were never the problem they described."
+              "primary_title": "You were never the problem they described.",
+              "backup_title": "Some people arrive after the storm, not during it.",
+              "backup_thumbnail_hook": "Two frames: crowded room / single calm chair",
+              "claim": "story teaser, faceless AI model, no render"
             },
             {
               "day": 2,
               "date": "2026-11-21",
               "angle": "comment-to-DM opener",
-              "hook": "If this reached you, read it twice."
+              "primary_title": "If this reached you, read it twice.",
+              "backup_title": "You do not owe a reply to a message that hurt you.",
+              "backup_thumbnail_hook": "Phone screen dimming on an unread chat",
+              "claim": "comment prompt, no render"
             },
             {
               "day": 3,
               "date": "2026-11-22",
               "angle": "vip story teaser 2",
-              "hook": "Your calm is not weakness."
+              "primary_title": "Your calm is not weakness.",
+              "backup_title": "The calm you built is not fake. It was earned.",
+              "backup_thumbnail_hook": "Still water vs a cracked mirror",
+              "claim": "story teaser, faceless AI model, no render"
             },
             {
               "day": 4,
               "date": "2026-11-23",
               "angle": "day-25 loyalty drop build",
-              "hook": "Something for the ones who stayed."
+              "primary_title": "Something for the ones who stayed.",
+              "backup_title": "For the ones who stayed when it was not convenient.",
+              "backup_thumbnail_hook": "Two hands, one letting go slowly",
+              "claim": "loyalty drop build, no render"
             },
             {
               "day": 5,
               "date": "2026-11-24",
               "angle": "quiet confidence reel",
-              "hook": "You stopped explaining. Everything changed."
+              "primary_title": "You stopped explaining. Everything changed.",
+              "backup_title": "Confidence is quiet. It does not need an audience.",
+              "backup_thumbnail_hook": "Silhouette walking, no face visible",
+              "claim": "reel plan, no render"
             },
             {
               "day": 6,
               "date": "2026-11-25",
               "angle": "loyalty drop teaser",
-              "hook": "Day 25 is close. You will want this."
+              "primary_title": "Day 25 is close. You will want this.",
+              "backup_title": "A small drop for the people who already know.",
+              "backup_thumbnail_hook": "Sealed envelope, no logos",
+              "claim": "drop teaser, no render"
             },
             {
               "day": 7,
               "date": "2026-11-26",
               "angle": "week recap carousel",
-              "hook": "Seven days of choosing yourself."
+              "primary_title": "Seven days of choosing yourself.",
+              "backup_title": "Seven days of choosing yourself. Recap.",
+              "backup_thumbnail_hook": "Seven small tiles, one per day",
+              "claim": "recap plan, no render"
             }
           ],
-          "rule_16_backup_hook": "one backup caption hook per day",
-          "truth": "Blueprint only. No asset, no account action, no publish claim."
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook",
+          "truth": "Blueprint only. No asset, no account action, no publish claim.",
+          "backup_hook_is_pre_approved": true
         }
       },
       "Facebook": {
@@ -510,47 +568,69 @@
               "day": 1,
               "date": "2026-11-20",
               "angle": "4-engine story 1: the quiet exit",
-              "hook": "You left quietly. That was strength."
+              "primary_title": "You left quietly. That was strength.",
+              "backup_title": "Leaving quietly is still leaving. That counts.",
+              "backup_thumbnail_hook": "Open door with morning light",
+              "claim": "4-engine story, no render"
             },
             {
               "day": 2,
               "date": "2026-11-21",
               "angle": "misconception carousel",
-              "hook": "Nobody warns you about this part."
+              "primary_title": "Nobody warns you about this part.",
+              "backup_title": "The part nobody tells you about boundaries.",
+              "backup_thumbnail_hook": "Two speech bubbles, one empty",
+              "claim": "carousel plan, no render"
             },
             {
               "day": 3,
               "date": "2026-11-22",
               "angle": "4-engine story 2: the apology test",
-              "hook": "You can tell in one sentence."
+              "primary_title": "You can tell in one sentence.",
+              "backup_title": "A real apology sounds different. Listen for it.",
+              "backup_thumbnail_hook": "Two chairs facing each other",
+              "claim": "4-engine story, no render"
             },
             {
               "day": 4,
               "date": "2026-11-23",
               "angle": "long-caption essay",
-              "hook": "Your boundaries are not a debate."
+              "primary_title": "Your boundaries are not a debate.",
+              "backup_title": "Your boundaries are not up for a vote.",
+              "backup_thumbnail_hook": "Fence with an open gate",
+              "claim": "long-caption essay, no render"
             },
             {
               "day": 5,
               "date": "2026-11-24",
               "angle": "4-engine story 3: the pause",
-              "hook": "Delay is an answer too."
+              "primary_title": "Delay is an answer too.",
+              "backup_title": "The pause before you answer is the boundary.",
+              "backup_thumbnail_hook": "Clock with a hand held still",
+              "claim": "4-engine story, no render"
             },
             {
               "day": 6,
               "date": "2026-11-25",
               "angle": "relatable meme-safe post",
-              "hook": "You know exactly who this is about."
+              "primary_title": "You know exactly who this is about.",
+              "backup_title": "You can be kind and still be unavailable.",
+              "backup_thumbnail_hook": "Warm lamp, closed book",
+              "claim": "meme-safe post plan, no render"
             },
             {
               "day": 7,
               "date": "2026-11-26",
               "angle": "4-engine story 4: the return",
-              "hook": "You came back different."
+              "primary_title": "You came back different.",
+              "backup_title": "Going back is not the same as going backwards.",
+              "backup_thumbnail_hook": "Footprints turning, road ahead",
+              "claim": "4-engine story, no render"
             }
           ],
-          "rule_16_backup_hook": "one backup caption hook per day",
-          "truth": "Blueprint only. No asset, no account action, no publish claim."
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook",
+          "truth": "Blueprint only. No asset, no account action, no publish claim.",
+          "backup_hook_is_pre_approved": true
         }
       }
     },

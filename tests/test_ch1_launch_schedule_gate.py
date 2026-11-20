@@ -5,6 +5,9 @@ import contextlib
 import copy
 import io
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -1704,3 +1707,244 @@ class CH1RunbookScorecardDriftTests(unittest.TestCase):
     def test_the_runbook_states_ready_is_not_publishable(self):
         body = self.RUNBOOK.read_text("utf-8")
         self.assertIn("It does not mean publishable", body)
+
+
+class SevenDayQueueEnforcementTests(unittest.TestCase):
+    """The seven-day queues were documentation-only for one PR. Nothing read them.
+
+    Each test below writes a defect that the gate previously accepted as
+    `ok: true`, so these are regression guards for real holes, not hypotheses.
+    """
+
+    def setUp(self) -> None:
+        self.schedule = json.loads(
+            (ROOT / "config" / "ch1-youtube-launch-schedule.json").read_text("utf-8"))
+        self.assets = json.loads(
+            (ROOT / "config" / "ch1-selected-assets.json").read_text("utf-8"))
+        self.platforms = self.schedule["cross_platform_staging"]["platforms"]
+
+    def failures(self, mutate) -> list[str]:
+        clone = copy.deepcopy(self.schedule)
+        mutate(clone)
+        return gate.validate_schedule(clone, self.assets)
+
+    def test_all_four_queues_pass_as_committed(self):
+        self.assertEqual(gate.validate_schedule(self.schedule, self.assets), [])
+
+    def test_every_pillar_carries_exactly_seven_days(self):
+        self.assertEqual(len(self.schedule["seven_day_pre_staged_queue"]["days"]), 7)
+        for name in ("CH2", "Instagram", "Facebook"):
+            self.assertEqual(len(self.platforms[name]["seven_day_queue"]["days"]), 7, name)
+
+    def test_every_day_carries_one_backup_title_and_one_backup_hook(self):
+        queues = [("CH1", self.schedule["seven_day_pre_staged_queue"])]
+        queues += [(n, self.platforms[n]["seven_day_queue"])
+                   for n in ("CH2", "Instagram", "Facebook")]
+        for pillar, queue in queues:
+            for day in queue["days"]:
+                # A theme-only CH1 day genuinely has no master and so no title.
+                if day.get("locked") is False:
+                    continue
+                with self.subTest(pillar=pillar, day=day["day"]):
+                    for key in ("primary_title", "backup_title",
+                                "backup_thumbnail_hook"):
+                        self.assertTrue(str(day.get(key, "")).strip(), key)
+
+    def test_a_missing_backup_hook_fails_closed(self):
+        failures = self.failures(lambda d: d["cross_platform_staging"]["platforms"]
+                                 ["CH2"]["seven_day_queue"]["days"][0]
+                                 .pop("backup_thumbnail_hook"))
+        self.assertTrue([f for f in failures if "backup_thumbnail_hook" in f], failures)
+
+    def test_a_backup_title_that_clones_the_primary_fails_closed(self):
+        def clone(d):
+            day = d["cross_platform_staging"]["platforms"]["Facebook"][
+                "seven_day_queue"]["days"][0]
+            day["backup_title"] = day["primary_title"]
+        failures = self.failures(clone)
+        self.assertTrue([f for f in failures if "duplicates primary_title" in f], failures)
+
+    def test_ch1_time_outside_the_global_crossover_fails_closed(self):
+        def late(d):
+            d["seven_day_pre_staged_queue"]["days"][0]["publish_time_ist"] = "23:15"
+        failures = self.failures(late)
+        self.assertTrue([f for f in failures if "19:30-22:00" in f], failures)
+
+    def test_ch2_time_outside_india_prime_time_fails_closed(self):
+        def early(d):
+            d["cross_platform_staging"]["platforms"]["CH2"]["seven_day_queue"][
+                "days"][0]["publish_time_ist"] = "09:00"
+        failures = self.failures(early)
+        self.assertTrue([f for f in failures if "17:30-20:30" in f], failures)
+
+    def test_a_pillar_that_reuses_another_pillars_assets_fails_closed(self):
+        def reuse(d):
+            d["cross_platform_staging"]["platforms"]["Instagram"]["seven_day_queue"][
+                "asset_reuse_from_ch1_ch2_trading"] = True
+        failures = self.failures(reuse)
+        self.assertTrue([f for f in failures if "asset_reuse" in f], failures)
+
+    def test_a_title_shared_across_two_pillars_fails_closed(self):
+        def share(d):
+            ch1_title = d["seven_day_pre_staged_queue"]["days"][0]["primary_title"]
+            d["cross_platform_staging"]["platforms"]["Facebook"]["seven_day_queue"][
+                "days"][0]["primary_title"] = ch1_title
+        failures = self.failures(share)
+        self.assertTrue([f for f in failures if "RULE 15 cross-pillar copy" in f], failures)
+
+    def test_a_fabricated_digest_cannot_ride_through_a_locked_day(self):
+        """'f'*64 is well formed, so shape alone is not proof. The manifest decides."""
+        def fake(d):
+            d["seven_day_pre_staged_queue"]["days"][0]["sha256"] = "f" * 64
+        failures = self.failures(fake)
+        self.assertTrue([f for f in failures if "disagrees with the slot manifest" in f],
+                        failures)
+
+    def test_a_locked_day_naming_an_unknown_slot_fails_closed(self):
+        def unknown(d):
+            d["seven_day_pre_staged_queue"]["days"][0]["slot_id"] = "S99_Z"
+        failures = self.failures(unknown)
+        self.assertTrue([f for f in failures if "manifest does not hold" in f], failures)
+
+    def test_fearbait_copy_in_a_queue_day_fails_closed(self):
+        def claim(d):
+            d["cross_platform_staging"]["platforms"]["Instagram"]["seven_day_queue"][
+                "days"][0]["backup_title"] = "You have a disorder"
+        failures = self.failures(claim)
+        self.assertTrue([f for f in failures if "fearbait" in f], failures)
+
+    def test_a_short_queue_fails_closed(self):
+        failures = self.failures(
+            lambda d: d["cross_platform_staging"]["platforms"]["CH2"][
+                "seven_day_queue"]["days"].pop())
+        self.assertTrue([f for f in failures if "exactly 7 days" in f], failures)
+
+    def test_ch1_voice_and_language_locks_cannot_drift(self):
+        for key, value, needle in (("voice", "VOICE-B", "VOICE-A-DARK-REFINED"),
+                                   ("dubbing_allowed", True, "dubbing_allowed"),
+                                   ("english_only", False, "english_only")):
+            with self.subTest(key=key):
+                failures = self.failures(
+                    lambda d, k=key, v=value: d["seven_day_pre_staged_queue"]
+                    .__setitem__(k, v))
+                self.assertTrue([f for f in failures if needle in f], failures)
+
+
+class FourPillarScorecardTests(unittest.TestCase):
+    """One screen must cover all four pillars without flattering any of them."""
+
+    def setUp(self) -> None:
+        self.card = gate.build_four_pillar_scorecard(ROOT)
+
+    def test_every_pillar_appears_with_seven_days(self):
+        self.assertEqual([p["pillar"] for p in self.card["pillars"]],
+                         ["CH1", "CH2", "Instagram", "Facebook"])
+        for p in self.card["pillars"]:
+            self.assertEqual(p["days"], 7, p["pillar"])
+        self.assertEqual(len(self.card["rows"]), 28)
+
+    def test_a_ch2_production_step_is_never_reported_ready(self):
+        """CH2 declares no asset hash, so its days are steps, not publishable slots."""
+        ch2 = [r for r in self.card["rows"] if r["pillar"] == "CH2"]
+        self.assertEqual(len(ch2), 7)
+        for row in ch2:
+            self.assertEqual(row["state"], "PRODUCTION_GATE", row["day"])
+        summary = [p for p in self.card["pillars"] if p["pillar"] == "CH2"][0]
+        self.assertEqual(summary["ready"], 0)
+        self.assertEqual(summary["production_gate"], 7)
+
+    def test_a_theme_only_ch1_day_is_reported_separately(self):
+        theme = [r for r in self.card["rows"]
+                 if r["pillar"] == "CH1" and r["state"] == "THEME_ONLY"]
+        self.assertEqual(len(theme), 3)
+        for row in theme:
+            self.assertIs(row["locked"], False)
+            self.assertIsNone(row["sha256"])
+            self.assertIn("no master", gate.render_four_pillar_markdown(self.card))
+
+    def test_locked_ch1_days_carry_a_real_digest(self):
+        locked = [r for r in self.card["rows"]
+                  if r["pillar"] == "CH1" and r["locked"] is True]
+        self.assertEqual(len(locked), 4)
+        for row in locked:
+            self.assertTrue(gate._well_formed_sha256(row["sha256"]), row["slot_id"])
+
+    def test_social_pillars_are_ready_but_not_authorized(self):
+        for name in ("Instagram", "Facebook"):
+            summary = [p for p in self.card["pillars"] if p["pillar"] == name][0]
+            self.assertEqual(summary["ready"], 7, name)
+        self.assertIs(self.card["publish_authorized"], False)
+        self.assertIs(self.card["automated_direct_youtube_push_allowed"], False)
+        self.assertIs(self.card["trading_finance_access"], False)
+        self.assertIs(self.card["deletion_performed"], False)
+
+    def test_the_rendered_page_states_the_locks(self):
+        page = gate.render_four_pillar_markdown(self.card)
+        for needle in ("publish_authorized=false",
+                       "automated_direct_youtube_push_allowed=false",
+                       "trading_finance_access=false"):
+            self.assertIn(needle, page)
+        self.assertIn("THEME ONLY", page)
+
+
+class BoundedRetryResilienceTests(unittest.TestCase):
+    """A local script must retry reads within a budget and never retry writes."""
+
+    def test_the_envelope_is_bounded_and_read_only(self):
+        envelope = gate.bounded_read_attempts()
+        self.assertTrue(envelope["available"])
+        self.assertTrue(envelope["read_retry_allowed"])
+        self.assertGreater(envelope["max_read_attempts"], 1)
+        self.assertLessEqual(envelope["max_read_attempts"],
+                             gate.PREFLIGHT_MAX_READ_ATTEMPTS)
+
+    def test_writes_and_financial_operations_are_never_retried(self):
+        envelope = gate.bounded_read_attempts()
+        self.assertIs(envelope["writes_retried"], False)
+        self.assertIs(envelope["financial_retried"], False)
+
+    def test_the_preflight_reports_the_retry_check_as_a_pass(self):
+        slot = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json")
+                          .read_text("utf-8"))["slots"][0]
+        check = gate.preflight_slot(slot, ROOT)["checks"]["retry_resilience"]
+        self.assertEqual(check["state"], "PASS")
+        self.assertGreater(check["max_read_attempts"], 1)
+
+    def test_both_invocation_styles_agree(self):
+        """Script mode previously failed the autopilot import and blocked every slot."""
+        script = ROOT / "scripts" / "ch1_launch_schedule_gate.py"
+        direct = subprocess.run([sys.executable, str(script), "--scorecard",
+                                 "--summary-only"], cwd=ROOT, capture_output=True,
+                                text=True, timeout=120)
+        module = subprocess.run([sys.executable, "-m", "scripts.ch1_launch_schedule_gate",
+                                 "--scorecard", "--summary-only"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=120)
+        self.assertEqual(direct.returncode, 0, direct.stderr)
+        self.assertEqual(module.returncode, 0, module.stderr)
+        self.assertEqual(direct.stdout, module.stdout)
+        self.assertIn("OWNER_REVIEW_SCORECARD OK", direct.stdout)
+
+
+class FourPillarRunbookDriftTests(unittest.TestCase):
+    """The committed four-pillar page must equal a fresh render."""
+
+    RUNBOOK = ROOT / "docs" / "CH1-YOUTUBE-LAUNCH-RUNBOOK.md"
+
+    def test_the_runbook_carries_the_four_pillar_section(self):
+        body = self.RUNBOOK.read_text("utf-8")
+        self.assertIn("## 9. Four-Pillar Pre-Staged Package", body)
+        self.assertIn("| Pillar | Lang | Days | READY |", body)
+
+    def test_the_committed_page_matches_a_fresh_render(self):
+        body = self.RUNBOOK.read_text("utf-8")
+        fresh = gate.render_four_pillar_markdown(
+            gate.build_four_pillar_scorecard(ROOT))
+        wanted = [ln for ln in fresh.splitlines()
+                  if ln.startswith("| ") or ln.startswith("**Gate:**")]
+        missing = [ln for ln in wanted if ln not in body]
+        self.assertEqual(missing, [], "runbook four-pillar page is stale")
+
+    def test_the_runbook_does_not_claim_ch2_is_ready(self):
+        body = self.RUNBOOK.read_text("utf-8")
+        self.assertIn("CH2 is `PRODUCTION_GATE`", body)
+        self.assertIn("R-HASH", body)

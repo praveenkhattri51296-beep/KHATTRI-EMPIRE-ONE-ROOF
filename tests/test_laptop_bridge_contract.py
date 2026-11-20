@@ -85,3 +85,126 @@ class LaptopBridgeContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _load_skeleton():
+    """Import the TRINETRA skeleton that lives beside the v10 verifier."""
+    import importlib.util
+    path = ROOT / "bridge/ch1-verifier-v10/verifier.py"
+    spec = importlib.util.spec_from_file_location("_trinetra_skeleton", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TrinetraBridgeSkeletonTests(unittest.TestCase):
+    """The envelope layer must be strict, and must never become a backdoor.
+
+    The skeleton's value is that a well-formed envelope is still not executable,
+    so the assertions below check both directions: bad input is refused, and good
+    input is accepted but held.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sk = _load_skeleton()
+
+    def envelope(self, **overrides):
+        base = {
+            "action": "READ_ONLY_INVENTORY",
+            "target": "C:\\",
+            "nonce": "abcdefgh12345678",
+            "issued_at": "2026-11-20T10:00:00Z",
+            "expires_at": "2026-11-20T10:02:00Z",
+            "device_id": "bridge-owner-laptop-01",
+            "scope": "READ_ONLY",
+        }
+        base.update(overrides)
+        return self.sk.build_command_envelope(**base)
+
+    def test_the_contract_audit_is_clean_and_declares_no_route(self):
+        audit = self.sk.bridge_capability_audit()
+        self.assertTrue(audit["ok"], audit["findings"])
+        self.assertEqual(audit["routes"], [])
+        self.assertIs(audit["remote_access_live"], False)
+        self.assertIs(audit["inbound_listener"], False)
+        self.assertIs(audit["open_router_port"], False)
+        self.assertIs(audit["drive_command_mailbox"], False)
+
+    def test_a_valid_envelope_is_built_but_never_executable(self):
+        envelope = self.envelope()
+        self.assertEqual(envelope["direction"], "DEVICE_OUTBOUND_ONLY")
+        self.assertIs(envelope["executable"], False)
+        self.assertIs(envelope["remote_access_live"], False)
+        self.assertIs(envelope["offline_queued"], False)
+        executable, reason = self.sk.envelope_is_executable(envelope)
+        self.assertFalse(executable)
+        self.assertIn("device_agent_installed", reason)
+
+    def test_destructive_actions_are_refused_outright(self):
+        for action in ("WIPE", "DELETE", "REMOTE_SHELL", "UNLOCK_WINDOWS",
+                       "TRADING_ACCESS", "OPEN_PORT", "INSTALL_SOFTWARE"):
+            with self.subTest(action=action):
+                with self.assertRaises(self.sk.BridgeRefused):
+                    self.envelope(action=action)
+
+    def test_an_unlisted_action_is_refused(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(action="RUN_ANYTHING")
+
+    def test_a_long_lived_envelope_is_refused(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(expires_at="2026-11-20T12:00:00Z")
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(expires_at="2026-11-20T09:00:00Z")
+
+    def test_naive_timestamps_and_bad_nonces_are_refused(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(issued_at="2026-11-20T10:00:00")
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(nonce="short")
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(device_id="laptop")
+
+    def test_an_empty_or_oversized_target_is_refused(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(target="   ")
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(target="x" * 300)
+
+    def test_a_mutation_plan_requires_the_mutation_scope(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(action="PREPARE_MUTATION_PLAN", scope="READ_ONLY")
+        plan = self.envelope(action="PREPARE_MUTATION_PLAN",
+                             scope="MUTATION_PLAN_ONLY")
+        self.assertIs(plan["executable"], False)
+
+    def test_the_hold_state_cannot_be_optimistic(self):
+        with self.assertRaises(self.sk.BridgeRefused):
+            self.envelope(hold_state="FIRE_ANYWAY")
+
+    def test_an_offline_queued_envelope_is_never_executable(self):
+        executable, reason = self.sk.envelope_is_executable(
+            dict(self.envelope(), offline_queued=True))
+        self.assertFalse(executable)
+        self.assertTrue(reason)
+
+    def test_the_nonce_ledger_rejects_a_replay(self):
+        ledger = self.sk._NonceLedger()
+        ledger.claim("abcdefgh12345678", expires_epoch=2000.0, now=1000.0)
+        with self.assertRaises(self.sk.BridgeRefused):
+            ledger.claim("abcdefgh12345678", expires_epoch=2000.0, now=1001.0)
+        # After expiry the slot is released, so a new command may reuse the id.
+        ledger.claim("abcdefgh12345678", expires_epoch=3000.0, now=2500.0)
+
+    def test_the_skeleton_opens_no_socket_of_its_own(self):
+        """The module must not add a listener, a connect call or a port bind."""
+        import re as _re
+        source = (ROOT / "bridge/ch1-verifier-v10/verifier.py").read_text("utf-8")
+        skeleton = source[source.index("TRINETRA / BRIDGE"):]
+        for forbidden in ("socketserver", "socket.socket", ".bind(", ".listen(",
+                          "HTTPServer(", "Flask", "fastapi", "0.0.0.0"):
+            self.assertNotIn(forbidden, skeleton, forbidden)
+        # No Drive API path may appear in the skeleton either.
+        self.assertNotIn("googleapis.com/drive", skeleton)
+        self.assertNotIn("drive/v3", skeleton)

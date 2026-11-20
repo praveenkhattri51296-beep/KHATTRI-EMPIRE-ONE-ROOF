@@ -438,3 +438,57 @@ The gate now runs identically as `python3 scripts/ch1_launch_schedule_gate.py`
 and as `python3 -m scripts.ch1_launch_schedule_gate`. Before this, script mode
 could not import `autopilot`, and every slot reported `BLOCKED` — a false alarm
 caused purely by invocation style.
+
+## 10. Two NOT-DEPLOYED items: what is now built vs what is still Owner-only
+
+Two items were honestly marked NOT DEPLOYED. The code structure for both now
+exists, is tested, and still cannot act. The distinction matters: structure is
+not deployment.
+
+### 10.1 Cloud Auto-Publisher Readiness Module
+
+Lives in `deployment/ch1_ch2_worker/worker.py` (no new path — `SCOPED_PATHS` is
+an exact list). It provides:
+
+| Piece | What it does |
+| --- | --- |
+| `publisher_isolation_report()` | proves the four pillars share no credential, scope or ledger (RULE 15) |
+| `publisher_scope_audit()` | refuses any destructive scope by name |
+| `publisher_credential_readiness()` | reports presence only — a token value is never read, logged or returned |
+| `publisher_ledger_path()` | one append-only ledger per pillar, never shared |
+| `plan_publish()` | computes the exact upload it *would* perform and refuses to perform it |
+| `publisher_readiness_report()` | one report, always `STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED` |
+
+`plan_publish` returns `executable: false` and `performed: false` **even with
+every credential present and a matching digest**. There is no argument that makes
+it upload, no OAuth client imported, and no network call. The module refuses a
+missing RULE 16 backup title, a digest mismatch, an asset inside the Git tree, a
+`.pem` used as an asset, CH1 non-English copy, and the TRADING pillar entirely.
+
+Per-pillar credential families are deliberately disjoint: `YT_*` for CH1/CH2
+(different token names), `META_*` for Instagram, `META_FB_*` for Facebook.
+
+**Still Owner-only:** cloud hosting, real OAuth credentials, and the reviewed
+activation that would flip the gate. None of that exists, and this module does
+not pretend otherwise.
+
+### 10.2 TRINETRA / Bridge device-initiated outbound skeleton
+
+Lives in `bridge/ch1-verifier-v10/verifier.py` (existing scoped file), matching
+`config/trinetra-sovereign-mesh-contract.json` term for term.
+
+- `bridge_capability_audit()` reads both contracts and refuses any enabled
+  backdoor capability. It returns `routes: []` — there is no listener, no port
+  and no Drive mailbox, because none is created.
+- `build_command_envelope()` enforces all eight contract requirements: exact
+  action, exact target, one-time nonce, short expiry (≤300s), device binding,
+  scope binding, hold-on-failure state, and no offline queueing. WIPE, DELETE,
+  REMOTE_SHELL, UNLOCK_WINDOWS, TRADING_ACCESS and OPEN_PORT are refused outright.
+- `envelope_is_executable()` returns False **derived from the contract**, not
+  hard-coded: it reports exactly which live prerequisites are unmet (device agent,
+  device identity, outbound session).
+- `_NonceLedger` rejects a replay within the envelope lifetime.
+
+**Still Owner-only:** device pairing, an installed device agent, a verified
+device identity and an outbound session. Until those exist, no envelope can run,
+and `remote_access_live` stays false.

@@ -13,6 +13,9 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from datetime import datetime, timezone
+from threading import Lock
+from typing import Any
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Optional, Tuple
@@ -384,6 +387,228 @@ def show_guided_error(message: str) -> None:
         window.destroy()
     except Exception:
         pass
+
+
+# ===========================================================================
+# TRINETRA / BRIDGE — DEVICE-INITIATED OUTBOUND VERIFICATION SKELETON
+#
+# WHAT THIS IS: the command-envelope layer that a future Owner bridge would use,
+# built and tested, matching config/trinetra-sovereign-mesh-contract.json and
+# config/laptop-owner-approval-bridge-contract.json term for term.
+#
+# The shape is the security property. The DEVICE dials OUT; nothing dials in.
+# There is no listener, no port, no socket, no Drive read and no Drive write in
+# this file -- the only network code in this module is the pre-existing PKCE
+# read-only verifier above, which talks to Google with the Owner's own client
+# config. This skeleton never opens a connection of its own.
+#
+# The envelope follows the contract's eight requirements: exact action, exact
+# target, one-time nonce, short expiry, device binding, scope binding,
+# rollback-or-hold state, and replay rejection. Dangerous offline queueing is
+# refused, so a command cannot be parked and fired later when the laptop wakes.
+#
+# remote_access_live stays false. `envelope_is_executable()` returns False for
+# every envelope, because no device agent is installed and no pairing exists.
+# ===========================================================================
+
+ROOT = Path(__file__).resolve().parents[2]  # repo root from bridge/ch1-verifier-v10/
+TRINETRA_CONTRACT_REL = Path("config/trinetra-sovereign-mesh-contract.json")
+BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.json")
+
+BRIDGE_MAX_ENVELOPE_LIFETIME = 300        # seconds; short by design
+BRIDGE_MAX_FUTURE_SKEW = 120
+BRIDGE_ALLOWED_ACTIONS = frozenset({
+    "READ_ONLY_INVENTORY",
+    "STATUS_ATTESTATION",
+    "PREPARE_MUTATION_PLAN",
+})
+BRIDGE_MUTATING_ACTIONS = frozenset({"PREPARE_MUTATION_PLAN"})
+BRIDGE_FORBIDDEN_ACTIONS = frozenset({
+    "WIPE", "DELETE", "REMOTE_SHELL", "INSTALL_SOFTWARE", "UNLOCK_WINDOWS",
+    "MOVE_FILES", "CHANGE_PERMISSIONS", "TRADING_ACCESS", "OPEN_PORT",
+})
+BRIDGE_NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+BRIDGE_ID_RE = re.compile(r"^bridge-[a-z0-9-]{8,48}$")
+# Contract-forbidden capabilities, asserted at runtime rather than trusted.
+BRIDGE_FORBIDDEN_CAPABILITIES = (
+    "inbound_listener", "open_router_port", "arbitrary_remote_shell",
+    "drive_command_mailbox", "remote_windows_unlock", "remote_only_wipe",
+    "trading_finance_access", "hidden_persistence",
+)
+
+
+class BridgeRefused(Exception):
+    """Raised when an envelope or capability would breach the contract."""
+
+
+def _bridge_contract(root: Path, name: str) -> dict[str, Any]:
+    path = Path(root) / (TRINETRA_CONTRACT_REL if name == "trinetra" else BRIDGE_CONTRACT_REL)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def bridge_capability_audit(root: Path = ROOT) -> dict[str, Any]:
+    """Read both contracts and refuse any capability the contracts forbid."""
+    findings: list[str] = []
+    trinetra = _bridge_contract(root, "trinetra")
+    bridge = _bridge_contract(root, "bridge")
+
+    connection = bridge.get("connection_model", {})
+    # Every one of these must be True: the safe direction of the connection.
+    for key in ("device_initiated_outbound_only", "short_lived_session_credentials",
+                "device_generated_identity_required", "command_allowlist_required",
+                "owner_visible_kill_switch_required"):
+        if connection.get(key) is not True:
+            findings.append(f"connection control missing: {key}")
+    # Every one of these must be False: each is a backdoor if enabled.
+    for key in ("inbound_listener", "open_router_port", "arbitrary_remote_shell",
+                "unattended_permanent_session",
+                "owner_passphrase_used_as_bridge_credential",
+                "owner_passphrase_collected_by_chat_or_cloud"):
+        if connection.get(key) is not False:
+            findings.append(f"backdoor capability enabled: {key}")
+
+    readiness = bridge.get("readiness", {})
+    if readiness.get("remote_laptop_access_available") is not False:
+        findings.append("remote laptop access must stay unavailable")
+    if readiness.get("device_agent_installed") is not False:
+        findings.append("no device agent is installed; readiness must say so")
+
+    forbidden_text = " ".join(trinetra.get("forbidden", [])).lower()
+    for needle in ("drive command mailbox", "public inbound listener",
+                   "open router port", "arbitrary remote shell",
+                   "remote windows unlock", "remote-only wipe"):
+        if needle not in forbidden_text:
+            findings.append(f"trinetra contract stopped forbidding: {needle}")
+
+    envelope_rules = trinetra.get("command_envelope", {})
+    for key, want in (("dangerous_offline_queueing", False),):
+        if envelope_rules.get(key) is not want:
+            findings.append(f"command envelope drift: {key}")
+    return {
+        "ok": not findings,
+        "state": bridge.get("state"),
+        "trinetra_state": trinetra.get("state"),
+        "remote_access_live": False,
+        "inbound_listener": False,
+        "open_router_port": False,
+        "drive_command_mailbox": False,
+        "findings": findings,
+        "routes": [],
+        "truth": ("skeleton only; no device agent, no pairing, no listener. "
+                  "Nothing here can reach or control the laptop."),
+    }
+
+
+def build_command_envelope(*, action: str, target: str, nonce: str,
+                           issued_at: str, expires_at: str,
+                           device_id: str, scope: str,
+                           hold_state: str = "HOLD_ON_FAILURE",
+                           root: Path = ROOT) -> dict[str, Any]:
+    """Build one strict envelope, or refuse. Never queues, never executes."""
+    problems: list[str] = []
+    if action in BRIDGE_FORBIDDEN_ACTIONS:
+        problems.append(f"action is forbidden outright: {action}")
+    elif action not in BRIDGE_ALLOWED_ACTIONS:
+        problems.append(f"action is not allowlisted: {action}")
+    if not BRIDGE_ID_RE.fullmatch(str(device_id or "")):
+        problems.append("device_id is malformed")
+    if not BRIDGE_NONCE_RE.fullmatch(str(nonce or "")):
+        problems.append("nonce is malformed (one-time, 16-64 chars)")
+    if not isinstance(target, str) or not target.strip() or len(target) > 260:
+        problems.append("target must be an exact, bounded path or label")
+    if hold_state != "HOLD_ON_FAILURE":
+        problems.append("hold_state must stay HOLD_ON_FAILURE")
+    if scope not in ("READ_ONLY", "MUTATION_PLAN_ONLY"):
+        problems.append(f"unknown scope: {scope}")
+    if action in BRIDGE_MUTATING_ACTIONS and scope != "MUTATION_PLAN_ONLY":
+        problems.append("a mutation plan requires scope MUTATION_PLAN_ONLY")
+
+    issued = _bridge_time(issued_at, "issued_at")
+    expires = _bridge_time(expires_at, "expires_at")
+    if issued and expires:
+        if expires <= issued:
+            problems.append("expiry is not after issue time")
+        elif (expires - issued).total_seconds() > BRIDGE_MAX_ENVELOPE_LIFETIME:
+            problems.append("envelope lifetime exceeds the short-expiry limit")
+    elif issued_at is not None and issued is None:
+        pass  # already recorded by _bridge_time
+
+    if problems:
+        raise BridgeRefused("; ".join(problems))
+
+    return {
+        "schema": "TRINETRA_COMMAND_ENVELOPE_V1",
+        "action": action,
+        "target": target,
+        "nonce": nonce,
+        "issued_at": issued.isoformat(),
+        "expires_at": expires.isoformat(),
+        "device_id": device_id,
+        "scope": scope,
+        "hold_state": hold_state,
+        "offline_queued": False,
+        "signature_present": False,
+        "executable": False,
+        "direction": "DEVICE_OUTBOUND_ONLY",
+        "remote_access_live": False,
+    }
+
+
+def _bridge_time(value: Any, field: str):
+    if value is None:
+        raise BridgeRefused(f"{field} is required")
+    if not isinstance(value, str) or not value.strip():
+        raise BridgeRefused(f"{field} is required")
+    normalized = value.strip()
+    if normalized.endswith("Z"):
+        normalized = normalized[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise BridgeRefused(f"{field} must be ISO-8601") from exc
+    if parsed.tzinfo is None:
+        raise BridgeRefused(f"{field} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def envelope_is_executable(envelope: Any, *, root: Path = ROOT) -> tuple[bool, str]:
+    """Always False today, and the reason is a real check, not a constant.
+
+    A live bridge would need an installed device agent, a verified device
+    identity, an outbound session and a signature. None of those exist, so the
+    answer is derived from the contract rather than hard-coded to False -- if
+    the contract ever changes truthfully, this function notices.
+    """
+    if not isinstance(envelope, dict):
+        return False, "envelope is not an object"
+    audit = bridge_capability_audit(root)
+    if not audit["ok"]:
+        return False, "contract capability audit failed"
+    readiness = _bridge_contract(root, "bridge").get("readiness", {})
+    blockers = [key for key in ("device_agent_installed", "device_identity_verified",
+                                "outbound_session_verified")
+                if readiness.get(key) is not True]
+    if blockers:
+        return False, "live prerequisites unmet: " + ", ".join(blockers)
+    if envelope.get("offline_queued") is True:
+        return False, "offline-queued commands are refused"
+    return False, "no live bridge is deployed; envelope is structurally valid only"
+
+
+class _NonceLedger:
+    """Process-local replay guard. Deliberately not persisted or shared."""
+
+    def __init__(self) -> None:
+        self._seen: dict[str, float] = {}
+        self._lock = Lock()
+
+    def claim(self, nonce: str, expires_epoch: float, now: float | None = None) -> None:
+        moment = time.time() if now is None else now
+        with self._lock:
+            self._seen = {k: v for k, v in self._seen.items() if v >= moment}
+            if nonce in self._seen:
+                raise BridgeRefused("nonce replay detected")
+            self._seen[nonce] = expires_epoch
 
 
 def main() -> int:

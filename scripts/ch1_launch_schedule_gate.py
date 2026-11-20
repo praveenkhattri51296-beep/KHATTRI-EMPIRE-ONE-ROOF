@@ -274,6 +274,7 @@ def validate_schedule(schedule: dict[str, Any], selected_assets: dict[str, Any])
         failures.append("schedule boundary overclaim detected")
 
     failures.extend(_staging_failures(schedule.get("cross_platform_staging")))
+    failures.extend(_queue_failures(schedule))
     return failures
 
 
@@ -301,6 +302,202 @@ STAGED_SAFETY_TRUE_KEYS = ("manual_review_required",)
 # Scheduled slots for non-CH1 platforms are validated with the general 24h
 # clock, not CH1's Global Crossover window, which is CH1-only.
 STAGED_TIME_UTC_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
+# ---------------------------------------------------------------------------
+# SEVEN-DAY QUEUE VALIDATION (all four pillars, RULE 15 Zero-Mix)
+#
+# The seven-day queues were added as a documentation layer, and for one PR that
+# was all they were: nothing checked their contents. A queue could have carried
+# a missing backup hook, an out-of-window IST time, a cross-pillar asset reuse,
+# or a fabricated hash and the gate would still have said `ok: true`. These
+# helpers make the documentation layer self-enforcing.
+# ---------------------------------------------------------------------------
+CH1_QUEUE_WINDOW_IST = ("19:30", "22:00")   # Global Crossover, CH1 only
+CH2_QUEUE_WINDOW_IST = ("17:30", "20:30")   # India Prime Time, CH2 only
+QUEUE_LANGUAGES = {"CH1": "en-US", "CH2": "hi-IN",
+                   "Instagram": "en-US", "Facebook": "en-US"}
+WEEKDAY_DAYS = 7
+
+
+def _minutes(hhmm: Any) -> int | None:
+    """'20:30' -> 1230. Returns None when the value is not a 24h clock time."""
+    try:
+        hours, minutes = str(hhmm).split(":")
+        h, m = int(hours), int(minutes)
+    except (ValueError, AttributeError):
+        return None
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        return None
+    return h * 60 + m
+
+
+def _in_window(hhmm: Any, window: tuple[str, str]) -> bool:
+    value = _minutes(hhmm)
+    low, high = _minutes(window[0]), _minutes(window[1])
+    return value is not None and low <= value <= high
+
+
+def _queue_day_failures(pillar: str, day: Any, index: int,
+                        need_backup: bool) -> list[str]:
+    """One day of one pillar queue. Never assumes a field is present."""
+    where = f"{pillar} queue day {index}"
+    if not isinstance(day, dict):
+        return [f"{where} is not an object"]
+    failures: list[str] = []
+
+    if day.get("day") != index:
+        failures.append(f"{where} has a non-sequential day number")
+    if not str(day.get("date", ""))[:4].isdigit():
+        failures.append(f"{where} has no ISO date")
+
+    # A day that claims no master cannot honestly carry a title, so RULE 16
+    # packaging is demanded only where `locked` is true. A theme-only day must
+    # declare that emptiness instead of leaving it to inference.
+    if day.get("locked") is False and day.get("slot_id") is not None:
+        failures.append(f"{where} is unlocked but still names a slot_id")
+    if need_backup:
+        for key in ("primary_title", "backup_title", "backup_thumbnail_hook"):
+            if not isinstance(day.get(key), str) or not day[key].strip():
+                failures.append(f"{where} is missing {key} (RULE 16)")
+
+    # A slot that claims a master must prove it; a slot that claims none must
+    # say so. Silence is what lets a hashless day look publishable.
+    if day.get("locked") is True:
+        if not _well_formed_sha256(day.get("sha256")):
+            failures.append(f"{where} claims locked but has no valid sha256")
+        if not day.get("slot_id"):
+            failures.append(f"{where} claims locked but has no slot_id")
+    elif day.get("sha256") is not None:
+        failures.append(f"{where} declares a sha256 while not locked")
+
+    # A published-time field must match the declared window, never drift outside
+    # it. "no master" days still carry a time, because the calendar is the plan.
+    if "publish_time_ist" in day and not _in_window(
+            day["publish_time_ist"],
+            CH1_QUEUE_WINDOW_IST if pillar == "CH1" else CH2_QUEUE_WINDOW_IST):
+        window = CH1_QUEUE_WINDOW_IST if pillar == "CH1" else CH2_QUEUE_WINDOW_IST
+        failures.append(
+            f"{where} IST {day['publish_time_ist']} is outside {window[0]}-{window[1]}")
+
+    # A backup hook must not be a silent copy of the primary: a "backup" that is
+    # identical to the primary is not a backup at all.
+    for key in ("primary_title", "backup_title"):
+        value = day.get(key)
+        if isinstance(value, str) and (fearbait_terms(value)
+                                       or FEARBAIT_YOU_HAVE_RE.search(value)):
+            failures.append(f"{where} {key} carries a diagnostic/fearbait claim")
+
+    primary, backup = day.get("primary_title"), day.get("backup_title")
+    if (need_backup and isinstance(primary, str) and isinstance(backup, str)
+            and primary.strip() and primary.strip() == backup.strip()):
+        failures.append(f"{where} backup_title duplicates primary_title")
+    return failures
+
+
+def _queue_failures(schedule: dict[str, Any]) -> list[str]:
+    """Validate all four seven-day queues, plus the Zero-Mix air gap."""
+    failures: list[str] = []
+    queues: dict[str, Any] = {}
+
+    # Absent queue = nothing to validate. This mirrors _staging_failures, so an
+    # older or synthetic config without the documentation layer stays valid
+    # instead of failing a check it never claimed to satisfy. A queue that IS
+    # present is held to every rule below.
+    ch1 = schedule.get("seven_day_pre_staged_queue")
+    if isinstance(ch1, dict):
+        queues["CH1"] = ch1
+
+    platforms = (schedule.get("cross_platform_staging") or {}).get("platforms") or {}
+    for name in ("CH2", "Instagram", "Facebook"):
+        entry = platforms.get(name) if isinstance(platforms, dict) else None
+        queue = entry.get("seven_day_queue") if isinstance(entry, dict) else None
+        if isinstance(queue, dict):
+            queues[name] = queue
+
+    for pillar, queue in queues.items():
+        days = queue.get("days")
+        if not isinstance(days, list) or len(days) != WEEKDAY_DAYS:
+            failures.append(f"{pillar} queue must carry exactly {WEEKDAY_DAYS} days")
+            continue
+
+        if queue.get("language") != QUEUE_LANGUAGES[pillar]:
+            failures.append(
+                f"{pillar} queue language drifted from {QUEUE_LANGUAGES[pillar]}")
+
+        # RULE 15: no pillar may borrow another pillar's assets.
+        if pillar in ("Instagram", "Facebook"):
+            if queue.get("asset_reuse_from_ch1_ch2_trading") is not False:
+                failures.append(
+                    f"{pillar} queue must keep asset_reuse_from_ch1_ch2_trading=false")
+        if pillar == "CH1":
+            if queue.get("english_only") is not True:
+                failures.append("CH1 queue must stay english_only=true (RULE 11)")
+            if queue.get("dubbing_allowed") is not False:
+                failures.append("CH1 queue must keep dubbing_allowed=false (RULE 11)")
+            if queue.get("voice") != "VOICE-A-DARK-REFINED":
+                failures.append("CH1 queue voice drifted from VOICE-A-DARK-REFINED")
+
+        dates = [str(d.get("date")) for d in days if isinstance(d, dict)]
+        if len(set(dates)) != len(dates):
+            failures.append(f"{pillar} queue repeats a date")
+        if any(not str(d.get("claim", "")).strip() for d in days if isinstance(d, dict)):
+            failures.append(f"{pillar} queue day is missing its honest claim")
+
+        for index, day in enumerate(days, start=1):
+            # `locked` exists only on the CH1 calendar; the social pillars have
+            # no master concept yet, so every one of their days needs packaging.
+            locked = day.get("locked") if isinstance(day, dict) else None
+            need_backup = True if locked is None else locked is True
+            failures.extend(
+                _queue_day_failures(pillar, day, index, need_backup=need_backup))
+
+    # A locked queue day must agree with the slot manifest. Without this, any
+    # well-formed 64-hex string would pass -- 'f'*64 included -- and the queue
+    # would claim a master that the manifest does not.
+    slots = schedule.get("slots") if isinstance(schedule.get("slots"), list) else []
+    manifest = {s.get("slot_id"): s.get("sha256") for s in slots if isinstance(s, dict)}
+    for pillar, queue in queues.items():
+        if pillar != "CH1":
+            continue
+        for day in queue.get("days") or []:
+            if not isinstance(day, dict) or day.get("locked") is not True:
+                continue
+            slot_id, digest = day.get("slot_id"), day.get("sha256")
+            if slot_id not in manifest:
+                failures.append(
+                    f"CH1 queue names slot {slot_id!r} that the manifest does not hold")
+            elif manifest[slot_id] != digest:
+                failures.append(
+                    f"CH1 queue digest for {slot_id} disagrees with the slot manifest")
+
+    # Cross-pillar leakage: the same master digest or the same title must never
+    # appear in two pillars. This is RULE 15 checked against the data, not the prose.
+    seen_digest: dict[str, str] = {}
+    seen_title: dict[str, str] = {}
+    for pillar, queue in queues.items():
+        for day in queue.get("days") or []:
+            if not isinstance(day, dict):
+                continue
+            digest = day.get("sha256")
+            if _well_formed_sha256(digest):
+                if digest in seen_digest and seen_digest[digest] != pillar:
+                    failures.append(
+                        f"RULE 15 cross-pillar asset: digest shared by "
+                        f"{seen_digest[digest]} and {pillar}")
+                seen_digest[digest] = pillar
+            for key in ("primary_title", "backup_title"):
+                title = day.get(key)
+                if not isinstance(title, str) or not title.strip():
+                    continue
+                folded = title.strip().casefold()
+                if folded in seen_title and seen_title[folded] != pillar:
+                    failures.append(
+                        f"RULE 15 cross-pillar copy: title shared by "
+                        f"{seen_title[folded]} and {pillar}")
+                seen_title[folded] = pillar
+
+    return failures
 
 
 def _staging_failures(staging: Any) -> list[str]:
@@ -977,6 +1174,54 @@ def _policy_originality(text: str) -> list[str]:
     return notes
 
 
+# Bounded retry budget for the local preflight. This reuses the reviewed
+# synthetic policy in autopilot/guardian_retry_policy.py instead of inventing a
+# second network layer: that module never opens a socket, sleeps, or authorizes
+# anything, it only says how many read-only attempts are reasonable and when to
+# stop. A local script that retried unboundedly would be a hang risk; one that
+# retried a write or a financial operation would be a safety violation.
+PREFLIGHT_MAX_READ_ATTEMPTS = 1 + 3   # initial attempt + MAX_RETRIES
+
+
+def bounded_read_attempts() -> dict[str, Any]:
+    """Report the retry envelope the local preflight is allowed to use.
+
+    Deterministic and offline: no socket, no clock, no sleep. The values come
+    from the reviewed policy module, so a drift there is caught by a test rather
+    than by a hung script.
+    """
+    # The gate is run both as `python3 scripts/ch1_launch_schedule_gate.py` and as
+    # `python3 -m scripts.ch1_launch_schedule_gate`. In script mode the repo root
+    # is not on sys.path, so `autopilot` would fail to import and this check would
+    # report BLOCKED for every slot -- a false alarm caused by invocation style.
+    root_entry = str(ROOT)
+    if root_entry not in sys.path:
+        sys.path.insert(0, root_entry)
+    try:
+        from autopilot.guardian_retry_policy import (  # noqa: PLC0415
+            MAX_RETRIES, Operation, plan_fixture_failure, Failure)
+    except Exception:  # pragma: no cover - import guard only
+        return {"available": False, "max_read_attempts": 1,
+                "writes_retried": False, "financial_retried": False}
+    # A write and a financial operation must never be retried automatically.
+    write_plan = plan_fixture_failure(
+        failure=Failure.TRANSIENT, operation=Operation.WRITE_OR_UNKNOWN,
+        retries_completed=0, assume_isolated_fixture=True)
+    money_plan = plan_fixture_failure(
+        failure=Failure.TRANSIENT, operation=Operation.FINANCIAL,
+        retries_completed=0, assume_isolated_fixture=True)
+    read_plan = plan_fixture_failure(
+        failure=Failure.TRANSIENT, operation=Operation.READ_ONLY_PROBE,
+        retries_completed=0, assume_isolated_fixture=True)
+    return {
+        "available": True,
+        "max_read_attempts": 1 + MAX_RETRIES,
+        "read_retry_allowed": read_plan.action.value == "SIMULATED_RETRY_SUGGESTION",
+        "writes_retried": write_plan.action.value != "SIMULATED_HOLD_LAYER",
+        "financial_retried": money_plan.action.value != "SIMULATED_HOLD_LAYER",
+    }
+
+
 def preflight_slot(slot: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
     """Run the four preflight checks for one slot and never guess a verdict.
 
@@ -1046,6 +1291,22 @@ def preflight_slot(slot: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
         "detail": "; ".join(spec_issues) or "vertical thumbnail 1280x720, en-US, no dubbing",
     }
 
+    # 5. Retry resilience — bounded, read-only, and never a write or a financial
+    #    operation. This is a property of the local scripts, so it is checked
+    #    once per slot but reports the same envelope every time.
+    envelope = bounded_read_attempts()
+    retry_ok = (envelope["available"] and envelope["read_retry_allowed"]
+                and envelope["writes_retried"] is False
+                and envelope["financial_retried"] is False
+                and 1 < envelope["max_read_attempts"] <= PREFLIGHT_MAX_READ_ATTEMPTS)
+    checks["retry_resilience"] = {
+        "state": "PASS" if retry_ok else "BLOCKED",
+        "detail": (f"bounded read retry, max {envelope['max_read_attempts']} attempts, "
+                   "writes and financial operations never retried")
+        if retry_ok else "retry envelope missing or unbounded",
+        "max_read_attempts": envelope["max_read_attempts"],
+    }
+
     states = {name: check["state"] for name, check in checks.items()}
     if "BLOCKED" in states.values():
         overall = "BLOCKED"
@@ -1054,6 +1315,193 @@ def preflight_slot(slot: dict[str, Any], root: Path = ROOT) -> dict[str, Any]:
     else:
         overall = "READY"
     return {"slot_id": slot_id, "overall": overall, "checks": checks}
+
+
+def queue_rows(schedule: dict[str, Any]) -> list[dict[str, Any]]:
+    """Turn the four seven-day queues into one row per day, in pillar order.
+
+    The Owner reviews four pillars, so the scorecard must speak all four. A day
+    is READY only when it carries the packaging a pre-upload gate needs: a
+    primary title, a RULE 16 backup title, a backup thumbnail hook and a time
+    inside its own window. A theme-only CH1 day reports THEME_ONLY, never READY,
+    because there is no master behind it.
+    """
+    rows: list[dict[str, Any]] = []
+    queues: list[tuple[str, dict[str, Any]]] = []
+    ch1 = schedule.get("seven_day_pre_staged_queue")
+    if isinstance(ch1, dict):
+        queues.append(("CH1", ch1))
+    platforms = (schedule.get("cross_platform_staging") or {}).get("platforms") or {}
+    for name in ("CH2", "Instagram", "Facebook"):
+        entry = platforms.get(name) if isinstance(platforms, dict) else None
+        queue = entry.get("seven_day_queue") if isinstance(entry, dict) else None
+        if isinstance(queue, dict):
+            queues.append((name, queue))
+
+    for pillar, queue in queues:
+        language = queue.get("language")
+        for day in queue.get("days") or []:
+            if not isinstance(day, dict):
+                continue
+            locked = day.get("locked")
+            primary = day.get("primary_title")
+            backup = day.get("backup_title")
+            hook = day.get("backup_thumbnail_hook")
+            ist = day.get("publish_time_ist") or queue.get("posting_time_ist")
+
+            defects: list[str] = []
+            if not isinstance(primary, str) or not primary.strip():
+                defects.append("no primary title")
+            if not isinstance(backup, str) or not backup.strip():
+                defects.append("no backup title (RULE 16)")
+            if not isinstance(hook, str) or not hook.strip():
+                defects.append("no backup thumbnail hook")
+            if not _minutes(ist):
+                defects.append("no IST time")
+
+            # A pillar that declares no asset hash state is still in production:
+            # its days are steps, not publishable slots. Calling those READY would
+            # be exactly the overstatement this scorecard exists to prevent.
+            producing = queue.get("asset_hash_state") == "NOT_DECLARED_IN_REPO"
+            has_master = _well_formed_sha256(day.get("sha256"))
+
+            if locked is False:
+                state = "THEME_ONLY"
+            elif defects:
+                state = "PENDING"
+            elif producing and not has_master:
+                state = "PRODUCTION_GATE"
+                defects.append("production step — no master exists yet")
+            elif locked is True and not has_master:
+                state = "PENDING"
+                defects.append("locked without a digest")
+            else:
+                state = "READY"
+
+            rows.append({
+                "pillar": pillar,
+                "day": day.get("day"),
+                "date": day.get("date"),
+                "slot_id": day.get("slot_id"),
+                "publish_ist": ist,
+                "language": language,
+                "primary_title": primary if isinstance(primary, str) else None,
+                "backup_title": backup if isinstance(backup, str) else None,
+                "backup_thumbnail_hook": hook if isinstance(hook, str) else None,
+                "sha256": day.get("sha256"),
+                "locked": locked,
+                "state": state,
+                "defects": defects,
+            })
+    return rows
+
+
+PILLAR_ORDER = ("CH1", "CH2", "Instagram", "Facebook")
+
+
+def _pillar_summary(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for pillar in PILLAR_ORDER:
+        mine = [r for r in rows if r["pillar"] == pillar]
+        out.append({
+            "pillar": pillar,
+            "days": len(mine),
+            "ready": sum(1 for r in mine if r["state"] == "READY"),
+            "pending": sum(1 for r in mine if r["state"] == "PENDING"),
+            "theme_only": sum(1 for r in mine if r["state"] == "THEME_ONLY"),
+            "production_gate": sum(
+                1 for r in mine if r["state"] == "PRODUCTION_GATE"),
+            "language": mine[0]["language"] if mine else None,
+        })
+    return out
+
+
+def build_four_pillar_scorecard(root: Path = ROOT) -> dict[str, Any]:
+    """The whole pre-staged package in one screen, across all four pillars."""
+    schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
+    rows = queue_rows(schedule)
+    report, failures = run_gate(root)
+    summary = _pillar_summary(rows)
+    ch1_card = build_scorecard(root)
+    return {
+        "schema": "OWNER_FOUR_PILLAR_SCORECARD_V1",
+        "ok": report["ok"] and not failures,
+        "gate_state": report["state"],
+        "pillars": summary,
+        "rows": rows,
+        "slots_total": ch1_card["slots_total"],
+        "slots_ready": ch1_card["ready"],
+        "slots_pending": ch1_card["pending"],
+        "slots_blocked": ch1_card["blocked"],
+        "rights_qc_pending": ch1_card["rights_qc_pending"],
+        "signatures_present": ch1_card["signatures_present"],
+        "publish_authorized": False,
+        "automated_direct_youtube_push_allowed": False,
+        "deletion_performed": False,
+        "trading_finance_access": False,
+    }
+
+
+def render_four_pillar_markdown(card: dict[str, Any]) -> str:
+    """One page: per-pillar summary first, then the day rows the Owner reviews."""
+    lines = [
+        "<!-- OWNER_FOUR_PILLAR_SCORECARD_V1 — generated, do not hand-edit -->",
+        f"**Gate:** {'GREEN' if card['ok'] else 'BLOCKED'} · "
+        f"{len(card['rows'])} queue days · CH1 slots READY {card['slots_ready']} / "
+        f"PENDING {card['slots_pending']} / BLOCKED {card['slots_blocked']} · "
+        f"rights QC pending {card['rights_qc_pending']} · "
+        f"signatures {card['signatures_present']}",
+        "",
+        "| Pillar | Lang | Days | READY | PENDING | PROD GATE | THEME ONLY |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for p in card["pillars"]:
+        lines.append(
+            f"| {p['pillar']} | {_md_cell(p['language'])} | {p['days']} | "
+            f"{p['ready']} | {p['pending']} | {p['production_gate']} | "
+            f"{p['theme_only']} |")
+    lines += [
+        "",
+        "| Pillar | Day | Date | IST | Slot | Hook / Title | Backup | Digest | State |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in card["rows"]:
+        title = r["primary_title"] or "— no master —"
+        lines.append("| " + " | ".join([
+            _md_cell(r["pillar"]),
+            _md_cell(r["day"]),
+            _md_cell(str(r["date"])[5:]),
+            _md_cell(r["publish_ist"]),
+            _md_cell(r["slot_id"]),
+            _md_cell(title, 40),
+            "yes" if r["backup_title"] else "**NO**",
+            "`" + _md_cell(r["sha256"], 12) + "`" if r["sha256"] else "—",
+            _md_cell(r["state"]),
+        ]) + " |")
+    lines += [
+        "",
+        "**THEME ONLY** = the day is reserved and has no master, so there is nothing "
+        "to publish. **PROD GATE** = a production step (table read, animatic QC, "
+        "rights) whose pillar declares no asset hash at all. Both are reported apart "
+        "from PENDING on purpose: an empty day is a plan and a pending day is "
+        "unfinished work, but neither is a publishable slot.",
+        "This scorecard authorises nothing: `publish_authorized=false`, "
+        "`automated_direct_youtube_push_allowed=false`, `trading_finance_access=false`, "
+        "delete and wipe OFF.",
+    ]
+    return "\n".join(lines)
+
+
+def format_four_pillar_line(card: dict[str, Any]) -> str:
+    parts = " ".join(
+        f"{p['pillar']}={p['ready']}r/{p['pending']}p/"
+        f"{p['production_gate']}g/{p['theme_only']}t"
+        for p in card["pillars"])
+    return (
+        f"OWNER_FOUR_PILLAR_SCORECARD {'OK' if card['ok'] else 'BLOCKED'} "
+        f"days={len(card['rows'])} {parts} "
+        f"publish_authorized=false trading=false delete=off"
+    )
 
 
 def build_scorecard(root: Path = ROOT) -> dict[str, Any]:
@@ -1205,6 +1653,32 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0
+    if "--four-pillar" in args:
+        card = build_four_pillar_scorecard(ROOT)
+        out = None
+        for i, arg in enumerate(args):
+            if arg == "--out" and i + 1 < len(args):
+                out = args[i + 1]
+        if "--scorecard-write" in args:
+            if out is None:
+                print("--scorecard-write requires --out <path>", file=sys.stderr)
+                return 2
+            target = Path(out).expanduser()
+            if _outside_repo(target, ROOT):
+                print(
+                    "refusing to write Owner review material inside the Git tree: "
+                    f"{target}", file=sys.stderr)
+                return 2
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(
+                render_four_pillar_markdown(card) + "\n", encoding="utf-8")
+            print(format_four_pillar_line(card))
+            return 0 if card["ok"] else 1
+        if "--summary-only" in args:
+            print(format_four_pillar_line(card))
+        else:
+            print(render_four_pillar_markdown(card))
+        return 0 if card["ok"] else 1
     if "--scorecard" in args or "--scorecard-write" in args:
         card = build_scorecard(ROOT)
         out = None

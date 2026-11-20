@@ -77,3 +77,21 @@ thumbnail hook, chosen at declaration time, so a failed first packaging never bl
 carries a sha256 in this repository. R-HASH therefore still reports CH2 as unproven, and
 this document does not pretend otherwise. Until the two digests exist and match, CH2 cannot
 pass the strict audit and must not be described as cleared.
+
+## Seven-day queue: what is now enforced
+
+The CH2 queue carries one `primary_title`, one `backup_title` (RULE 16) and one
+`backup_thumbnail_hook` per day, all at 18:30 IST / 13:00 UTC — inside the
+17:30–20:30 India Prime Time window. `scripts/ch1_launch_schedule_gate.py` now
+reads that queue instead of trusting it.
+
+CH2 still reports **PRODUCTION_GATE**, never READY, on every one of the seven
+days. `asset_hash_state` is `NOT_DECLARED_IN_REPO`: no sha256 exists in this
+repository for `voice_FINAL_LOCKED.mp3` or `mascot_v3_refined.png`, so `R-HASH`
+keeps reporting `no_locked_asset_hash:CH2`. The four-pillar scorecard says the
+same thing rather than flattering the pillar.
+
+This is honest, not unfinished: every day is a real production step (take
+selection, table read, animatic QC, rights clearance, Owner final clip review,
+lock decision, pre-stage slot). None of them is a publishable slot, so none of
+them is reported as one.

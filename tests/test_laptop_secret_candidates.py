@@ -65,10 +65,55 @@ class MetadataInventoryTests(unittest.TestCase):
             report = inventory.scan_root(self.root, found.append)
         self.assertEqual(report["state"], "SCOPED_METADATA_SCAN")
         self.assertEqual(report["candidate_names"], 1)
-        self.assertEqual(found, [str(candidate)])
+        self.assertEqual([row["path"] for row in found], [str(candidate)])
         self.assertEqual(candidate.read_text(encoding="utf-8"), "synthetic private bytes; never read by scanner")
         self.assertNotIn(str(candidate), json.dumps(report))
         self.assertNotIn("synthetic private bytes", json.dumps(report))
+
+    def test_candidate_rows_carry_path_and_modified_time_without_content(self):
+        """The Owner asked to see where a file is and when it changed -- not what is in it."""
+        folder = self.root / "downloads"
+        folder.mkdir()
+        candidate = folder / "client_secret_123.json"
+        candidate.write_text("synthetic private bytes; never read by scanner", encoding="utf-8")
+        found = []
+        with patch("builtins.open", side_effect=AssertionError("file contents opened")), \
+             patch.object(os, "open", side_effect=AssertionError("raw file opened")):
+            report = inventory.scan_root(self.root, found.append)
+        self.assertEqual(report["candidate_names"], 1)
+        self.assertEqual(len(found), 1)
+        row = found[0]
+        # Three fields, and nothing else: the name, where it lives, when it changed.
+        self.assertEqual(set(row), {"path", "modified_utc", "size_bytes"})
+        self.assertEqual(row["path"], str(candidate))
+        self.assertGreater(row["size_bytes"], 0)
+        self.assertRegex(row["modified_utc"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        # A row is metadata, so it can never leak file content.
+        self.assertNotIn("synthetic private bytes", json.dumps(row))
+
+    def test_a_candidate_that_vanishes_between_stat_and_report_is_skipped(self):
+        """A racing path change must not raise, and must not invent a modified time."""
+        folder = self.root / "racing"
+        folder.mkdir()
+        (folder / "token.json").write_text("synthetic", encoding="utf-8")
+        original = inventory._candidate_row
+
+        def explode(_entry):
+            raise OSError("vanished")
+
+        found = []
+        with patch.object(inventory, "_candidate_row", side_effect=explode):
+            report = inventory.scan_root(self.root, found.append)
+        self.assertEqual(report["candidate_names"], 1)
+        self.assertEqual(found, [])
+        self.assertIs(original, inventory._candidate_row)
+
+    def test_the_owner_requested_name_shapes_are_all_matched(self):
+        """Exactly the two globs the Owner named: client_secret*.json and token*.json."""
+        for name in ("client_secret.json", "client_secret_123.json", "token.json",
+                     "tokens.json", "token_youtube.json", "my_token.json"):
+            with self.subTest(name=name):
+                self.assertTrue(inventory.candidate_filename(name))
 
     def test_protected_directories_and_archives_are_not_entered_or_read(self):
         for name in ("owner-control-center", "Owner Secure Control Center", "Owner Safe Archive",

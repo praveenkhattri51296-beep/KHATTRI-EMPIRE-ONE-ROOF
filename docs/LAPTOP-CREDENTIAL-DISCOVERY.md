@@ -9,10 +9,24 @@ drive is assumed to be Google Drive or a vault mount.
 
 `scripts/laptop_secret_candidates.py` is a **held prototype, not a laptop
 agent**. Its command-line entry point refuses a real-device scan, including on
-Windows. Only synthetic fixtures have been exercised in this Linux environment;
-Windows behavior has not been tested. There is no flag that releases the hold.
-Do not remove the hold or use the prototype on real files until it has had a
-separate safety review and Windows testing with synthetic data.
+Windows. Only synthetic temporary roots have been exercised in this Linux
+environment; the interactive CLI path, real NTFS reparse-point handling and
+path-replacement races on a live Windows machine are still untested. There is no
+flag that releases the hold. Do not remove the hold or use the prototype on real
+files until it has had a separate safety review and Windows testing with
+synthetic data.
+
+What is prepared, and what a released run would show, is exactly three metadata
+fields per match: **path, last-modified time, size in bytes**. The reporting
+helper performs no open/read/mmap/decode, so a file's contents cannot reach the
+terminal, a log or a chat. Nothing is copied, deleted, renamed, uploaded or
+unlocked, and no Drive, GitHub or bridge call is made.
+
+**Why `REAL_LAPTOP_SCAN_HELD` is still True.** `deployment/ch1_ch2_worker/worker.py`
+asserts that exact string inside `probe_laptop_sovereign_posture()`. Flipping it
+here would release a held capability and turn the laptop sovereign posture red in
+the same commit. Release therefore needs a reviewed control change, not a
+one-line edit.
 
 The proposed inventory examines filename and filesystem metadata only, not file
 contents; it is intended to exclude known protected names, vaults, financial

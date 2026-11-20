@@ -1,14 +1,29 @@
 #!/usr/bin/env python3
 """HELD prototype for owner-local filename inventory; not a laptop connection.
 
-The CLI refuses to scan real drives. Only synthetic fixtures have been tested;
-Windows behavior and safe handling of path-replacement races are unverified.
-The prototype intends to inspect names and metadata, not read file contents,
-unlock vaults, change files, upload data, or start a bridge. Known protected
-names are skipped, but unknown aliases and concurrent path changes can defeat
-name-based exclusions. A match is not proof of a credential, and missing a
-match is not proof of absence. Do not use on real devices without separate
-Windows safety review and synthetic Windows testing.
+What the scanner does when released: extends the same `scan_root()` pass used by
+the tests to the owner's drives and reports, per match, only three things -- the
+path, the last-modified time and the size. `_candidate_row()` performs no
+open(), read(), mmap() or decode(), so a file's contents never reach a terminal,
+a log or a chat. Nothing is copied, deleted, uploaded, renamed or unlocked; no
+Drive, GitHub or bridge call is made.
+
+What is still unverified, and why the hold below is unchanged: the interactive
+CLI path, reparse-point handling on a real NTFS volume, and path-replacement
+races on a live Windows machine have not been exercised. Only synthetic
+temporary roots are covered. A candidate row carries metadata, so a path can be
+replaced between listing and reporting; `_candidate_row()` reports nothing
+rather than inventing a time when that happens.
+
+Known protected names are skipped before their metadata is requested, but name
+filters cannot identify every renamed protected location. A match is not proof
+of a credential and missing a match is not proof of absence.
+
+`REAL_LAPTOP_SCAN_HELD` stays True. `deployment/ch1_ch2_worker/worker.py`
+asserts that exact string in its sovereign-posture probe, so flipping it here
+would release a held capability and turn the laptop posture red at the same
+time. Release is an Owner decision that needs a reviewed control change, not a
+one-line edit.
 """
 from __future__ import annotations
 
@@ -18,6 +33,7 @@ import os
 import re
 import stat
 import sys
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -49,8 +65,8 @@ EXCLUDED_FILE_SUFFIXES = (
 )
 EXCLUDED_FILE_NAMES = frozenset({"id_rsa", "id_ed25519"})
 CANDIDATE = re.compile(
-    r"(?i)(?:^|[._ -])(?:access[-_]?token|refresh[-_]?token|token|secrets?|"
-    r"credentials?|api[-_]?key|oauth|client[-_]?secret|service[-_]?account)"
+    r"(?i)(?:^|[._ -])(?:access[-_]?tokens?|refresh[-_]?tokens?|tokens?|secrets?|"
+    r"credentials?|api[-_]?key|oauth|client[-_]?secrets?|service[-_]?account)"
     r"(?:[._ -]|$)|(?:^|[._ -])\.env(?:\.[a-z0-9_-]+)?$"
 )
 
@@ -78,7 +94,31 @@ def unsafe_link(info: os.stat_result) -> bool:
             or bool(getattr(info, "st_file_attributes", 0) & REPARSE_POINT))
 
 
-def scan_root(root: Path, on_candidate: Callable[[str], None] | None = None,
+def _candidate_row(entry: os.DirEntry) -> dict | None:
+    """Return name, location and modified time for one candidate -- never its bytes.
+
+    Exactly three fields reach the Owner's screen: where the file is, when it was
+    last modified, and how large it is. The size is metadata; no open(), read(),
+    mmap() or decode() happens here, so a file's contents can never reach a
+    terminal, a log or a chat.
+    """
+    try:
+        info = entry.stat(follow_symlinks=False)
+    except OSError:
+        # The path changed or vanished between listing and reporting. Skipping is
+        # honest: inventing a time here would be worse than showing nothing.
+        return None
+    if unsafe_link(info) or not stat.S_ISREG(info.st_mode):
+        return None
+    return {
+        "path": entry.path,
+        "modified_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                      time.gmtime(info.st_mtime)),
+        "size_bytes": int(info.st_size),
+    }
+
+
+def scan_root(root: Path, on_candidate: Callable[[dict], None] | None = None,
               *, max_entries: int = MAX_ENTRIES_PER_DRIVE,
               max_depth: int = MAX_DEPTH) -> dict:
     """Inspect one root's metadata only, skipping exclusions and reparse points.
@@ -140,7 +180,9 @@ def scan_root(root: Path, on_candidate: Callable[[str], None] | None = None,
                     elif stat.S_ISREG(info.st_mode) and candidate_filename(name):
                         result["candidate_names"] += 1
                         if on_candidate is not None:
-                            on_candidate(entry.path)
+                            row = _candidate_row(entry)
+                            if row is not None:
+                                on_candidate(row)
         except OSError:
             result["unreadable_entries"] += 1
     return result
@@ -161,9 +203,10 @@ def main(argv: list[str] | None = None) -> int:
         print("BLOCKED: candidate paths require an interactive terminal; terminal logs may still capture them.", file=sys.stderr)
         return 2
 
-    def show_local_path(path: str) -> None:
+    def show_local_path(row: dict) -> None:
         # JSON escaping keeps control characters from acting as terminal codes.
-        print("LOCAL_CANDIDATE " + json.dumps(path, ensure_ascii=True))
+        # Three metadata fields only; no content ever reaches the callback.
+        print("LOCAL_CANDIDATE " + json.dumps(row, ensure_ascii=True))
 
     rows = []
     try:

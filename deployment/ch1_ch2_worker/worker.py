@@ -3047,8 +3047,13 @@ class RenderRefused(Exception):
 
 QUEUE_SLOT_STATES_READY = frozenset({
     "LOCKED_V4_MASTER_READY_OWNER_STUDIO_UPLOAD",
-    "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
 })
+# A slot whose state still says RIGHTS_QC_PENDING is never advanceable, even
+# when every digest and byte size checks out. `LOCKED_PREVIEW_READY_RIGHTS_QC_
+# PENDING` used to sit in the ready set above, and that single membership made
+# this module report 6/6 slots ready for a batch where three of them carry
+# "NOT CLEARED FOR RELEASE" in the rights review. Bytes matching is not rights
+# clearance, so the state is now the only thing that grants readiness.
 # A slot may only advance when every one of these is provably true.
 QUEUE_REQUIRED_CLEARANCES = (
     "asset_present",
@@ -3057,7 +3062,23 @@ QUEUE_REQUIRED_CLEARANCES = (
     "dubbing_false",
     "backup_title_present",
     "thumbnail_present",
+    "publish_date_not_passed",
 )
+
+
+def _publish_date_passed(publish_date: Any, today: Any) -> bool:
+    """True only when both dates are real ISO days and the slot day is behind.
+
+    A missing or malformed date is not treated as "passed": an unreadable
+    calendar is unknown, and unknown never advances. Keeping that distinction
+    here means the caller reports "no date" rather than a silent pass.
+    """
+    if not isinstance(publish_date, str) or not isinstance(today, str):
+        return False
+    try:
+        return datetime.fromisoformat(publish_date) < datetime.fromisoformat(today)
+    except ValueError:
+        return False
 
 
 def rule12_render_spec(slot: dict[str, Any]) -> dict[str, Any]:
@@ -3158,13 +3179,17 @@ def render_readiness_report(slot: dict[str, Any] | None = None, *,
     return report
 
 
-def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
+def queue_advance_plan(*, root: Path = ROOT,
+                       today: str | None = None) -> dict[str, Any]:
     """Decide which pre-staged CH1 slot may advance next, and why others may not.
 
     Deterministic and side-effect free: the same checkout always yields the same
     plan. A slot advances only when every clearance in QUEUE_REQUIRED_CLEARANCES
     is provably true. Anything unknown is a refusal, because a queue that
     advances on doubt is how an unverified master reaches the uploader kit.
+
+    `today` is an ISO date string so a test can pin the calendar. It defaults to
+    the real UTC date, which is why the plan is only deterministic per day.
     """
     schedule_path = Path(root) / CH1_LAUNCH_SCHEDULE_REL
     try:
@@ -3175,6 +3200,9 @@ def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
     slots = schedule.get("slots")
     if not isinstance(slots, list) or not slots:
         raise RenderRefused("CH1 schedule carries no slots")
+
+    if today is None:
+        today = datetime.now(timezone.utc).date().isoformat()
 
     # Two independent record classes, both real. The six owner-selected preview
     # assets live in a hash-pinned file (ch1_continuity.load_pins asserts its
@@ -3237,12 +3265,24 @@ def queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
             blocked.append("not English only (RULE 11)")
         if slot.get("dubbing") is True:
             blocked.append("dubbing enabled (RULE 11)")
+        # A slot whose day is already behind cannot be scheduled truthfully.
+        # The batch-1 calendar (18/20/22 Nov) went stale while the rights review
+        # was open, and a plan that still reported "advanceable" for a passed day
+        # would send the uploader kit after a timestamp that no longer exists.
+        publish_date = slot.get("publish_date_utc")
+        if publish_date is None:
+            blocked.append("no publish date recorded for the slot")
+        elif _publish_date_passed(publish_date, today):
+            blocked.append(
+                f"publish date {publish_date} has already passed; a new date is "
+                "needed before this slot can be scheduled")
 
         ready = not blocked
         row = {
             "slot_id": slot.get("slot_id"),
             "state": state,
             "publish_time_utc": slot.get("publish_time_utc"),
+            "publish_date_utc": publish_date,
             "advanceable": ready,
             "blockers": blocked,
         }

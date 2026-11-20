@@ -1907,29 +1907,95 @@ class Rule12RenderEngineTests(unittest.TestCase):
         self.assertIs(plan["delete_performed"], False)
 
     def test_the_plan_is_deterministic(self):
-        first = worker.queue_advance_plan()
-        second = worker.queue_advance_plan()
+        first = worker.queue_advance_plan(today="2026-11-20")
+        second = worker.queue_advance_plan(today="2026-11-20")
         self.assertEqual(json.dumps(first, sort_keys=True),
                          json.dumps(second, sort_keys=True))
 
-    def test_only_double_verified_slots_may_advance(self):
-        plan = worker.queue_advance_plan()
+    def test_only_verified_and_rights_cleared_slots_may_advance(self):
+        """A digest match is not rights clearance, and a passed day is not a plan.
+
+        This asserted 6/6 ready and S01_A first, which was the same mistake the
+        module made: three slots whose state still carries RIGHTS_QC_PENDING were
+        reported advanceable purely because their bytes hashed correctly.
+        """
+        plan = worker.queue_advance_plan(today="2026-11-20")
         ready = [r for r in plan["slots"] if r["advanceable"]]
         self.assertEqual([r["slot_id"] for r in ready],
-                         ["S01_A", "S02_B", "S03_C", "S04_NEW", "S05_NEW", "L01_NEW"])
-        self.assertEqual(plan["next_slot_id"], "S01_A")
-        self.assertEqual(plan["slots_ready"], 6)
+                         ["S04_NEW", "S05_NEW", "L01_NEW"])
+        self.assertEqual(plan["next_slot_id"], "S04_NEW")
+        self.assertEqual(plan["slots_ready"], 3)
         # Every ready slot carries a spec, and every spec is still not executable.
         self.assertIsNotNone(plan["next_render_spec"])
         self.assertIs(plan["next_render_spec"]["executable"], False)
 
-    def test_the_v4_masters_are_cross_checked_against_a_second_record(self):
-        """Each V4 slot is checked twice: its own digest, and a Drive verification."""
+    def test_a_rights_pending_slot_blocks_even_with_matching_bytes(self):
+        plan = worker.queue_advance_plan(today="2026-11-20")
+        by_id = {r["slot_id"]: r for r in plan["slots"]}
+        for slot_id in ("S01_A", "S02_B", "S03_C"):
+            with self.subTest(slot=slot_id):
+                self.assertFalse(by_id[slot_id]["advanceable"])
+                self.assertTrue(
+                    [b for b in by_id[slot_id]["blockers"] if "ready state" in b],
+                    by_id[slot_id]["blockers"])
+
+    def test_a_passed_publish_date_blocks_the_slot(self):
+        """Batch-1's 18/20/22 Nov window closed; those days must not advance."""
+        plan = worker.queue_advance_plan(today="2026-11-26")
+        by_id = {r["slot_id"]: r for r in plan["slots"]}
+        self.assertFalse(by_id["S01_A"]["advanceable"])
+        self.assertTrue(
+            [b for b in by_id["S01_A"]["blockers"]
+             if "has already passed" in b],
+            by_id["S01_A"]["blockers"])
+        # S04 is 27 Nov, still ahead of the 26th, so it stays ready.
+        self.assertTrue(by_id["S04_NEW"]["advanceable"])
+
+    def test_the_calendar_can_be_pinned_for_a_deterministic_plan(self):
+        first = worker.queue_advance_plan(today="2026-11-20")
+        second = worker.queue_advance_plan(today="2026-11-20")
+        self.assertEqual(json.dumps(first, sort_keys=True),
+                         json.dumps(second, sort_keys=True))
+
+    def test_a_slot_without_a_publish_date_does_not_advance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            schedule = json.loads(
+                (ROOT / "config/ch1-youtube-launch-schedule.json").read_text(
+                    encoding="utf-8"))
+            stripped = []
+            for slot in schedule["slots"]:
+                copy = dict(slot)
+                copy.pop("publish_date_utc", None)
+                stripped.append(copy)
+            (root / "config/ch1-youtube-launch-schedule.json").write_text(
+                json.dumps({"slots": stripped}), encoding="utf-8")
+            (root / "config/ch1-selected-assets.json").write_text(
+                (ROOT / "config/ch1-selected-assets.json").read_text(
+                    encoding="utf-8"), encoding="utf-8")
+            plan = worker.queue_advance_plan(root=root, today="2026-11-20")
+        self.assertEqual(plan["slots_ready"], 0)
+        self.assertIsNone(plan["next_slot_id"])
+        self.assertTrue([b for r in plan["slots"] for b in r["blockers"]
+                         if "no publish date" in b])
+
+    def test_every_master_is_cross_checked_against_a_second_record(self):
+        """All six masters are now checked twice: the slot digest, and Drive.
+
+        The block was V4-only (`CH1_V4_DRIVE_VERIFICATION_V1`) while the three
+        preview masters were verified against the selected-asset lock alone. One
+        download pass on 2026-11-20 covered all six, so the second record is
+        recorded for every slot instead of three.
+        """
         schedule = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_text(
             encoding="utf-8"))
         block = schedule["v4_master_drive_verification"]
+        self.assertEqual(block["schema"], "CH1_MASTER_DRIVE_VERIFICATION_V2")
         by_slot = {r["slot_id"]: r for r in block["records"]}
-        self.assertEqual(sorted(by_slot), ["L01_NEW", "S04_NEW", "S05_NEW"])
+        self.assertEqual(sorted(by_slot),
+                         ["L01_NEW", "S01_A", "S02_B", "S03_C",
+                          "S04_NEW", "S05_NEW"])
         for slot in schedule["slots"]:
             if slot["slot_id"] not in by_slot:
                 continue
@@ -1960,7 +2026,7 @@ class Rule12RenderEngineTests(unittest.TestCase):
         schedule = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_text(
             encoding="utf-8"))
         block = schedule["v4_master_drive_verification"]
-        self.assertEqual(block["schema"], "CH1_V4_DRIVE_VERIFICATION_V1")
+        self.assertEqual(block["schema"], "CH1_MASTER_DRIVE_VERIFICATION_V2")
         self.assertIn("not an upload claim", block["truth"])
         for record in block["records"]:
             self.assertNotIn("publish_authorized", record)

@@ -126,7 +126,9 @@
       "playlists": [
         "Unfortunately Human Shorts",
         "Boundaries You Can Actually Use"
-      ]
+      ],
+      "publish_date_utc": "2026-11-21",
+      "bytes": 4067970
     },
     {
       "slot_id": "S02_B",
@@ -155,7 +157,9 @@
       "playlists": [
         "Unfortunately Human Shorts",
         "Boundaries You Can Actually Use"
-      ]
+      ],
+      "publish_date_utc": "2026-11-23",
+      "bytes": 4534550
     },
     {
       "slot_id": "S03_C",
@@ -184,7 +188,9 @@
       "playlists": [
         "Unfortunately Human Shorts",
         "Social Signals & Misunderstandings"
-      ]
+      ],
+      "publish_date_utc": "2026-11-25",
+      "bytes": 4002509
     },
     {
       "slot_id": "S04_NEW",
@@ -215,7 +221,8 @@
       "playlists": [
         "Unfortunately Human Shorts",
         "Boundaries You Can Actually Use"
-      ]
+      ],
+      "publish_date_utc": "2026-11-27"
     },
     {
       "slot_id": "S05_NEW",
@@ -246,7 +253,8 @@
       "playlists": [
         "Unfortunately Human Shorts",
         "Relationships: Patterns, Not Diagnoses"
-      ]
+      ],
+      "publish_date_utc": "2026-11-29"
     },
     {
       "slot_id": "L01_NEW",
@@ -277,7 +285,8 @@
       "playlists": [
         "Start Here: Human Behavior Without the Hype",
         "Boundaries You Can Actually Use"
-      ]
+      ],
+      "publish_date_utc": "2026-12-02"
     }
   ],
   "boundaries": {
@@ -771,10 +780,40 @@
     "truth": "4 of 7 days are backed by locked masters that already have hashes. 3 days are theme outlines with no rendered file, so they carry no hash and make no upload claim."
   },
   "v4_master_drive_verification": {
-    "schema": "CH1_V4_DRIVE_VERIFICATION_V1",
+    "schema": "CH1_MASTER_DRIVE_VERIFICATION_V2",
     "verified_on": "2026-11-20",
-    "method": "each master was downloaded from Google Drive and hashed locally; the sha256, md5 and byte size were compared against the digest already pinned on the slot and on the seven-day queue day. All three agreed.",
+    "method": "every batch-1 master was downloaded from Google Drive and hashed locally in one pass; the sha256, byte size and Drive md5 were compared against the digest already pinned on the slot (and, for A/B/C, against the owner-selected asset lock). All six agreed on 2026-11-20.",
     "records": [
+      {
+        "slot_id": "S01_A",
+        "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+        "bytes": 4067970,
+        "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+        "drive_id": "1lR_88r6QaGGLoQiM3Hg9qcQiiUIymk5K",
+        "drive_md5": "92e4da85764cbf0db61afda0468b64ae",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
+      {
+        "slot_id": "S02_B",
+        "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+        "bytes": 4534550,
+        "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+        "drive_id": "1ea674jMXWe6U9o2mRYG4iaOYd-IIi4O4",
+        "drive_md5": "726e9b618ec22f1d219adbec26d6c08b",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
+      {
+        "slot_id": "S03_C",
+        "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+        "bytes": 4002509,
+        "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+        "drive_id": "1JANCXZ5mv260tND2kDIWQ31a7B810p2u",
+        "drive_md5": "497bf215a8808af3d242600b0c15f917",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
       {
         "slot_id": "S04_NEW",
         "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
@@ -782,7 +821,8 @@
         "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
         "drive_id": "1_taILCIGBzWDikSiUp_oTucpYj04vDOm",
         "drive_md5": "7e99f579251eb16e5918989b5693857d",
-        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
       },
       {
         "slot_id": "S05_NEW",
@@ -791,7 +831,8 @@
         "sha256": "abfc613b372f9aecca3eaf08eb746503824c3430edf466767b5f09fb7f54486d",
         "drive_id": "1GjNQfC9SRCauZCM85wbhZVKMATpyyZuy",
         "drive_md5": "50015dc03bee2a9be1a1d734358ea1a5",
-        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
       },
       {
         "slot_id": "L01_NEW",
@@ -800,9 +841,21 @@
         "sha256": "9e1e1e4d4de1a5f09aeecc204921e8d32f066aa07fe7129d5b8116634317a2e8",
         "drive_id": "1XIE6YsxGwJrfDfsv-YUeQBH0bMj2Jl-5",
         "drive_md5": "e5ff56f7838cba3db2f34d329473e404",
-        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH"
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
       }
     ],
-    "truth": "A verification record, not an upload claim. It proves the digest on each slot was observed on the real Drive object; it authorizes no publish, no delete and no wipe."
+    "truth": "A verification record, not an upload claim. It proves the digest on each slot was observed on the real Drive object; it authorizes no publish, no delete and no wipe. It says nothing about whether the content is rights-cleared."
+  },
+  "schedule_anchor": {
+    "anchor_utc_date": "2026-11-21",
+    "anchor_reason": "Batch-1 was locked for 18/20/22 Nov, and that window closed before any upload ran. Day offsets are re-anchored to a fresh date so the calendar and the queue cannot drift apart. The digest locks, titles and times are unchanged; only the calendar moves.",
+    "re_anchored_on": "2026-11-20",
+    "previous_batch1_dates_closed": [
+      "2026-11-18",
+      "2026-11-20",
+      "2026-11-22"
+    ],
+    "owner_approval_required_for_change": true
   }
 }

@@ -425,6 +425,87 @@ def clear_update_restart_marker(ledger_path: Any) -> bool:
     return False
 
 
+# Kit Stage-1 ops sidecars (kit v11.8+): the Stage-1 suite runner
+# (app/scripts/stage1_suite.py) and the E4(d) legal-uploader hook
+# (app/scripts/legal_uploader_hook.py) write their reports next to the ledger.
+# This worker is a read-only monitor: it only SUMMARIZES those reports for
+# Owner review in the cycle report + heartbeat. It never runs the modules,
+# never verifies Owner consent, never uploads, and a missing/invalid sidecar
+# only yields an explicit pending state — never a failure, never a claim.
+STAGE1_SUITE_REPORT_NAME = "stage1-suite.json"
+E4D_HOOK_REPORT_NAME = "legal-uploader-hook.json"
+_OPS_SIDECAR_MAX_BYTES = 256 * 1024
+
+
+def _read_ops_sidecar(ledger_path: Any, name: str) -> dict[str, Any] | None:
+    """Read one JSON sidecar from the ledger directory.
+
+    Returns the parsed object only when it is a real non-symlink file within
+    size bounds that parses to a JSON object; None otherwise.
+    """
+    if ledger_path is None:
+        return None
+    try:
+        candidate = Path(ledger_path).with_name(name)
+    except (TypeError, ValueError):
+        return None
+    try:
+        if candidate.is_symlink() or not candidate.is_file():
+            return None
+        if candidate.stat().st_size > _OPS_SIDECAR_MAX_BYTES:
+            return None
+        doc = json.loads(candidate.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
+    """Owner-review summary of the kit Stage-1 suite + E4(d) hook reports.
+
+    Pure read-only: missing/unparseable sidecars surface as explicit pending
+    states. Never raises for bad input. Like ``slot_publish_claimed`` it
+    surfaces what the hook *claims* but never adopts the claim: the worker's
+    own publish authority stays False and only the upload gate derives it.
+    """
+    suite = _read_ops_sidecar(ledger_path, STAGE1_SUITE_REPORT_NAME)
+    hook = _read_ops_sidecar(ledger_path, E4D_HOOK_REPORT_NAME)
+    if suite is None:
+        suite_summary: dict[str, Any] = {"state": "report_missing", "modules": {}}
+    else:
+        modules = suite.get("modules")
+        suite_summary = {
+            "state": str(suite.get("state", "report_invalid")),
+            "generated_utc": suite.get("generated_utc"),
+            "modules": (
+                {str(k): str((v or {}).get("state", "unknown")) for k, v in modules.items()}
+                if isinstance(modules, dict) else {}
+            ),
+        }
+    if hook is None:
+        hook_summary: dict[str, Any] = {
+            "state": "report_missing",
+            "slot_id": None,
+            "hook_claims_authorized": False,
+            "hook_claims_executed": False,
+            "worker_publish_authorized": False,
+        }
+    else:
+        hook_summary = {
+            "state": str(hook.get("state", "report_invalid")),
+            "slot_id": hook.get("slot_id"),
+            "hook_claims_authorized": bool(hook.get("upload_authorized")),
+            "hook_claims_executed": bool(hook.get("upload_executed")),
+            "worker_publish_authorized": False,
+        }
+    return {
+        "schema": "khattri-worker-stage1-ops-v1",
+        "stage1_suite": suite_summary,
+        "e4d_legal_hook": hook_summary,
+        "review_only": True,
+    }
+
+
 
 def probe_hardware_enclave(root: Path = ROOT) -> dict[str, Any]:
     """Honest runtime probe for TPM/HSM presence and plaintext OAuth/excluded-key leakage.
@@ -2464,6 +2545,9 @@ def evaluate_once(
         },
         "ch1": ch1,
         "ch2": ch2,
+        # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
+        # E4(d) legal-hook sidecars (missing sidecars surface as pending).
+        "stage1_ops": summarize_stage1_ops(ledger_path),
         "truth": (
             "Sovereign Core v11 read-only CH1/CH2 readiness sentinel, YouTube-only isolation guard, "
             "Ed25519 owner signature & blind laptop manifest verifier, 34-agent anti-tamper inspector, "
@@ -3926,6 +4010,8 @@ def main(argv: list[str] | None = None) -> int:
                             "auto_heal_recovered_errors": auto_heal_stats["recovered_errors"],
                             "owner_signature_bound": blind["owner_signature_bound"],
                             "publish_authorized": False,
+                            "stage1_suite": (report.get("stage1_ops") or {}).get("stage1_suite"),
+                            "e4d_legal_hook": (report.get("stage1_ops") or {}).get("e4d_legal_hook"),
                         },
                         root=root,
                     )

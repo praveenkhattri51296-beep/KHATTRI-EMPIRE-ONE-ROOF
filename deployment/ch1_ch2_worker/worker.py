@@ -343,6 +343,17 @@ SECURITY_HALT_MARKER_NAME = "SECURITY-HALT.flag"
 _SECURITY_HALT_REASONS = frozenset({
     "ledger_integrity_tamper_detected",
     "dead_man_switch_env_hook",
+    # Kit v11.11+: written by app/scripts/integrity_guard.py when kit code
+    # fails its pinned-hash check and no verified snapshot can repair it.
+    "kit_integrity_tamper_unrecoverable",
+})
+# Reasons this worker wrote itself in a previous life: safe to clear at boot
+# because the first cycle re-detects a still-present tamper immediately.
+# Any other reason is FOREIGN (another guardian is still holding the halt)
+# and must be honored — never cleared, never started through.
+_OWN_HALT_REASONS = frozenset({
+    "ledger_integrity_tamper_detected",
+    "dead_man_switch_env_hook",
 })
 
 
@@ -392,6 +403,48 @@ def clear_security_halt_marker(ledger_path: Any) -> bool:
     return False
 
 
+def peek_security_halt_reason(ledger_path: Any) -> str | None:
+    """Read the halt marker's reason token only. None when absent/unreadable."""
+    marker = _security_halt_marker_path(ledger_path)
+    if marker is None:
+        return None
+    try:
+        if marker.is_symlink() or not marker.is_file():
+            return None
+        if marker.stat().st_size > 4096:
+            return "marker_oversized"
+        doc = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    reason = doc.get("reason")
+    return reason if isinstance(reason, str) else None
+
+
+def should_honor_halt_at_boot(ledger_path: Any) -> bool:
+    """True when a FOREIGN guardian's halt must stop this worker starting.
+
+    Own previous-life reasons are re-detected by the first cycle, so they
+    stay clearable. Anything else (integrity guard, unknown, oversized,
+    unreadable-but-present) halts: start nothing through another hold.
+    Never raises.
+    """
+    try:
+        marker = _security_halt_marker_path(ledger_path)
+        if marker is None:
+            return False
+        try:
+            present = bool(marker.is_symlink() or marker.is_file())
+        except OSError:
+            return False
+        if not present:
+            return False
+        return peek_security_halt_reason(ledger_path) not in _OWN_HALT_REASONS
+    except Exception:  # noqa: BLE001 - halt checks fail closed, never crash boot
+        return True
+
+
 # The bridge auto-updater (app/scripts/auto_updater.py, kit v11.7+) swaps the kit
 # code in place and then drops this flag next to the ledger. The worker polls for
 # it each cycle and, when present, clears it and exits with code 2 so the START
@@ -425,6 +478,182 @@ def clear_update_restart_marker(ledger_path: Any) -> bool:
     return False
 
 
+# Crash-safe updater watchdog (kit v11.11+): after an atomic swap the updater
+# drops UPDATE-HEALTH-REQUIRED.json next to the ledger. The FIRST worker boot
+# on the new code must prove the kit healthy (pinned hashes match) before the
+# marker is cleared. On failure the worker writes ROLLBACK-REQUESTED.flag and
+# exits 2; the START watchdog loop runs `auto_updater --rollback` and boots
+# the previous verified kit. Both markers carry version tokens only.
+UPDATE_HEALTH_REQUIRED_NAME = "UPDATE-HEALTH-REQUIRED.json"
+UPDATE_HEALTH_CONFIRMED_NAME = "UPDATE-HEALTH-CONFIRMED.json"
+UPDATE_APPLIED_NAME = "AUTO-UPDATE-APPLIED.json"
+ROLLBACK_REQUESTED_NAME = "ROLLBACK-REQUESTED.flag"
+
+
+def _sibling_marker_path(ledger_path: Any, name: str) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(name)
+    except (TypeError, ValueError):
+        return None
+
+
+def _resolve_kit_root_from_ledger(ledger_path: Any) -> Path | None:
+    """Resolve the kit root ONLY from a positively-identified kit layout.
+
+    The ledger must sit in <kit>/runtime/ with VERSION.json and
+    app/scripts/kit_version.py present and symlink-free. Anything else
+    (repo dev runs, CI, scratch dirs) resolves to None so the boot probe
+    stays silent outside a real kit. Never raises.
+    """
+    try:
+        ledger = Path(ledger_path)
+        runtime = ledger.parent
+        if runtime.name != "runtime":
+            return None
+        kit_root = runtime.parent
+        version = kit_root / "VERSION.json"
+        checker = kit_root / "app" / "scripts" / "kit_version.py"
+        for p in (version, checker):
+            try:
+                if p.is_symlink() or not p.is_file():
+                    return None
+            except OSError:
+                return None
+        return kit_root
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+def _read_bounded_json(path: Path | None, limit: int = 4096) -> dict | None:
+    if path is None:
+        return None
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+            return None
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def evaluate_boot_probe(ledger_path: Any) -> tuple[str, str]:
+    """Decide the post-update boot: (decision, detail_token).
+
+    not_applicable — no health marker and no unconfirmed applied update, or
+                     not a positively-identified kit layout (repo/CI/dev
+                     runs never probe, never roll back).
+    healthy        — marker present and the new kit passes its own check.
+    failed         — marker present, kit layout confirmed, check failed or
+                     crashed. Caller must request rollback and exit 2.
+    Never raises; never writes. All IO is bounded reads.
+
+    Bootstrap path: updaters older than v11.11 never wrote
+    UPDATE-HEALTH-REQUIRED.json, so the first v11.11 boot after such an
+    update ALSO probes when AUTO-UPDATE-APPLIED.json points at the live
+    version without a matching UPDATE-HEALTH-CONFIRMED.json.
+    """
+    try:
+        marker = _sibling_marker_path(ledger_path, UPDATE_HEALTH_REQUIRED_NAME)
+        if marker is None:
+            return "not_applicable", "no_ledger_path"
+        required = _read_bounded_json(marker) is not None
+        try:
+            if marker.is_symlink() or (marker.is_file() and marker.stat().st_size > 4096):
+                return "not_applicable", "marker_oversized_ignored"
+        except OSError:
+            return "not_applicable", "marker_unreadable"
+        kit_root = _resolve_kit_root_from_ledger(ledger_path)
+        if kit_root is None:
+            return "not_applicable", "not_a_kit_layout"
+        if not required:
+            applied = _read_bounded_json(_sibling_marker_path(ledger_path, UPDATE_APPLIED_NAME))
+            confirmed = _read_bounded_json(_sibling_marker_path(ledger_path, UPDATE_HEALTH_CONFIRMED_NAME))
+            live_manifest = _read_bounded_json(kit_root / "VERSION.json", limit=65536)
+            live_ver = (live_manifest or {}).get("version")
+            applied_ver = (applied or {}).get("to_version")
+            confirmed_ver = (confirmed or {}).get("version")
+            if not (isinstance(applied_ver, str) and applied_ver
+                    and applied_ver == live_ver and confirmed_ver != live_ver):
+                return "not_applicable", "no_health_marker"
+            detail = "legacy_applied_unconfirmed"
+        else:
+            detail = "kit_check_passed"
+        import importlib.util
+
+        kv_py = kit_root / "app" / "scripts" / "kit_version.py"
+        spec = importlib.util.spec_from_file_location("_kit_boot_probe", kv_py)
+        if spec is None or spec.loader is None:
+            return "failed", "checker_unloadable"
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        code, _notes = mod.check_kit(kit_root)
+        if code != 0:
+            return "failed", "kit_check_failed"
+        return "healthy", detail
+    except Exception:  # noqa: BLE001 - probe fails closed, never crashes boot
+        return "failed", "probe_crashed"
+
+
+def write_update_health_confirmed(ledger_path: Any, version: str) -> bool:
+    """Record that this kit version booted proven-healthy. Never raises."""
+    marker = _sibling_marker_path(ledger_path, UPDATE_HEALTH_CONFIRMED_NAME)
+    if marker is None:
+        return False
+    payload = {
+        "schema": "KHATTRI_UPDATE_HEALTH_CONFIRMED_V1",
+        "version": str(version)[:32],
+        "confirmed_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+    try:
+        tmp = marker.with_name(f".{marker.name}.tmp")
+        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, marker)
+        return True
+    except OSError:
+        return False
+
+
+def write_rollback_requested_marker(ledger_path: Any, detail: str = "") -> bool:
+    """Best-effort rollback request for the START watchdog. Never raises."""
+    marker = _sibling_marker_path(ledger_path, ROLLBACK_REQUESTED_NAME)
+    if marker is None:
+        return False
+    token = "".join(c for c in str(detail)[:64] if c.isalnum() or c in ("_", "-", "."))
+    payload = {
+        "schema": "KHATTRI_ROLLBACK_REQUEST_V1",
+        "reason": "boot_probe_failed",
+        "detail": token or "unspecified",
+        "detected_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+    try:
+        tmp = marker.with_name(f".{marker.name}.tmp")
+        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, marker)
+        return True
+    except OSError:
+        return False
+
+
+def clear_update_health_required(ledger_path: Any) -> bool:
+    """Remove the post-update health marker after a proven-healthy boot."""
+    marker = _sibling_marker_path(ledger_path, UPDATE_HEALTH_REQUIRED_NAME)
+    if marker is None:
+        return False
+    try:
+        if marker.is_symlink() or marker.is_file():
+            marker.unlink()
+            return True
+    except OSError:
+        pass
+    return False
+
+
 # Kit Stage-1 ops sidecars (kit v11.8+): the Stage-1 suite runner
 # (app/scripts/stage1_suite.py) and the E4(d) legal-uploader hook
 # (app/scripts/legal_uploader_hook.py) write their reports next to the ledger.
@@ -436,6 +665,19 @@ STAGE1_SUITE_REPORT_NAME = "stage1-suite.json"
 E4D_HOOK_REPORT_NAME = "legal-uploader-hook.json"
 E4D_RESULT_NAME = "legal-uploader-result.json"
 _OPS_SIDECAR_MAX_BYTES = 256 * 1024
+
+# Sovereign command-center sidecars (kit v11.11+): each of the 7 layers'
+# Owner-review report, read from the ledger directory. Missing/unparseable
+# sidecars surface as "not_reported" — never green, never a claim.
+SOVEREIGN_SIDECARS = (
+    ("integrity", "integrity-guard.json", "state"),
+    ("governor", "thermal-guard.json", "state"),
+    ("backup", "backup-verify.json", "state"),
+    ("firewall", "secret-firewall.json", "state"),
+    ("tpm", "tpm-readiness.json", "readiness"),
+    ("health", "health.json", "state"),
+    ("updater", "AUTO-UPDATE-APPLIED.json", "state"),
+)
 
 
 def _read_ops_sidecar(ledger_path: Any, name: str) -> dict[str, Any] | None:
@@ -523,6 +765,103 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
         "stage1_suite": suite_summary,
         "e4d_legal_hook": hook_summary,
         "e4d_executor_result": result_summary,
+        "review_only": True,
+    }
+
+
+def summarize_sovereign_layers(
+    ledger_path: Any,
+    extras: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Owner-review snapshot of the 7 sovereign infrastructure layers.
+
+    Pure read-only: quotes each layer's kit sidecar from the ledger
+    directory (bounded reads, symlink-safe) plus live worker facts passed
+    in ``extras`` (ledger_chain_verified, ok, cycle, throttled). A missing
+    or unparseable sidecar surfaces as ``not_reported`` — never green,
+    never a claim. Never raises. Served at ``/sovereign`` and embedded in
+    ``/inspector`` for the command-center dashboard.
+    """
+    ex = extras if isinstance(extras, dict) else {}
+
+    def _quote(name: str, key: str, fallback_detail: str = "") -> dict[str, Any]:
+        doc = _read_ops_sidecar(ledger_path, name)
+        if doc is None:
+            return {"state": "not_reported", "detail": None, "reported": False}
+        raw = doc.get(key)
+        state = raw if isinstance(raw, str) and raw.strip() else "reported"
+        return {"state": state[:64], "detail": (fallback_detail or None),
+                "reported": True}
+
+    integrity = _quote("integrity-guard.json", "state")
+    governor = _quote("thermal-guard.json", "state")
+    backup = _quote("backup-verify.json", "state")
+    firewall = _quote("secret-firewall.json", "state")
+    health = _quote("health.json", "state")
+    tpm_doc = _read_ops_sidecar(ledger_path, "tpm-readiness.json")
+
+    # Layer 2 binds the worker's own per-cycle ledger-chain verdict (live)
+    # with the kit TPM readiness sidecar (quoted). The chain verdict is a
+    # fact of this cycle, not a claim adopted from disk.
+    chain_live = bool(ex.get("ledger_chain_verified", False))
+    tpm_state = (tpm_doc.get("readiness") if isinstance(tpm_doc, dict) else None)
+    vajra: dict[str, Any] = {
+        "state": ("chained" if chain_live else "ledger_unverified"),
+        "detail": (f"tpm:{tpm_state}" if isinstance(tpm_state, str) and tpm_state
+                   else "tpm:not_reported"),
+        "reported": True,
+        "ledger_chain_verified_this_cycle": chain_live,
+    }
+
+    # Layer 6 binds the last applied-update audit (quoted) with live flags.
+    applied = _read_ops_sidecar(ledger_path, "AUTO-UPDATE-APPLIED.json")
+    try:
+        sib = Path(ledger_path).parent if ledger_path is not None else None
+    except (TypeError, ValueError):
+        sib = None
+    rollback_flag = False
+    health_pending = False
+    if sib is not None:
+        try:
+            rollback_flag = bool(((sib / ROLLBACK_REQUESTED_NAME).is_file()
+                                  or (sib / ROLLBACK_REQUESTED_NAME).is_symlink()))
+            health_pending = bool(((sib / UPDATE_HEALTH_REQUIRED_NAME).is_file()
+                                   or (sib / UPDATE_HEALTH_REQUIRED_NAME).is_symlink()))
+        except OSError:
+            pass
+    if rollback_flag:
+        updater: dict[str, Any] = {"state": "rollback_requested", "detail": None,
+                                   "reported": True}
+    elif health_pending:
+        updater = {"state": "health_pending", "detail": None, "reported": True}
+    elif applied is None:
+        updater = {"state": "not_reported", "detail": None, "reported": False}
+    else:
+        ver = applied.get("to_version", applied.get("version", "?"))
+        updater = {"state": f"applied_{ver}", "detail": applied.get("applied_utc"),
+                   "reported": True}
+
+    layers = {
+        "integrity": integrity,
+        "vajra_trust": vajra,
+        "governor": governor,
+        "backup": backup,
+        "firewall": firewall,
+        "updater": updater,
+        "health": health,
+        "command_center": {
+            "state": ("live" if ex.get("ok") else "live_degraded"),
+            "detail": f"cycle:{ex.get('cycle', 0)}",
+            "reported": True,
+            "throttled": bool(ex.get("throttled", False)),
+        },
+    }
+    unreported = sorted(k for k, v in layers.items() if not v.get("reported"))
+    return {
+        "schema": "khattri-worker-sovereign-layers-v1",
+        "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "layers": layers,
+        "unreported": unreported,
         "review_only": True,
     }
 
@@ -2772,6 +3111,18 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="card"><div class="lbl">Auto upload</div><div id="lock_upload" class="val ok">—</div></div>
   </div>
 
+  <h2>Sovereign layers — live, real-measured (kit v11.11+)</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">L1 · File integrity</div><div id="sov_l1" class="val">—</div></div>
+    <div class="card"><div class="lbl">L2 · VAJRA chain + TPM</div><div id="sov_l2" class="val">—</div></div>
+    <div class="card"><div class="lbl">L3 · Thermal/power/storage</div><div id="sov_l3" class="val">—</div></div>
+    <div class="card"><div class="lbl">L4 · 3-2-1-1-0 backup</div><div id="sov_l4" class="val">—</div></div>
+    <div class="card"><div class="lbl">L5 · Secret firewall</div><div id="sov_l5" class="val">—</div></div>
+    <div class="card"><div class="lbl">L6 · Atomic updater</div><div id="sov_l6" class="val">—</div></div>
+    <div class="card"><div class="lbl">Health doctor</div><div id="sov_health" class="val">—</div></div>
+    <div class="card"><div class="lbl">L7 · This command center</div><div id="sov_l7" class="val ok">—</div></div>
+  </div>
+
   <h2>CH1 — Unfortunately Human · queue right now</h2>
   <div class="grid">
     <div class="card"><div class="lbl">Channel state</div><div id="ch1_state" class="val">—</div></div>
@@ -2823,7 +3174,7 @@ DASHBOARD_HTML = """<!doctype html>
 
   <div class="foot">
     <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
-    <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/livez</code> · <code>/readyz</code></span>
+    <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/sovereign</code> · <code>/livez</code> · <code>/readyz</code></span>
   </div>
 </div>
 <script>
@@ -2835,6 +3186,20 @@ function set(id, text, cls){
 }
 function yes(v){ return v ? 'YES' : 'NO'; }
 function yesCls(v, invert){ const good = invert ? !v : v; return good ? 'ok' : 'bad'; }
+// Sovereign layers: green ONLY for positively-good states; anything
+// unreported/pending is amber; halt/fail/tamper words are red. An unknown
+// future state is amber, never green — honest by default.
+function sovCls(s){
+  s = String(s || 'not_reported');
+  if (/(halt|fail|breach|broken|critical|tamper|unverified|rollback_requested)/.test(s)) return 'bad';
+  if (/(not_reported|unknown|pending|watching|throttled|attention|degraded|partial|^reported$)/.test(s)) return 'warn';
+  return 'ok';
+}
+function sovShow(id, layers, key){
+  const l = (layers && layers[key]) || {};
+  const st = l.state || 'not_reported';
+  set(id, st + (l.detail ? ' · ' + l.detail : ''), sovCls(st));
+}
 async function refresh(){
   try{
     const r = await fetch('./inspector', {cache:'no-store'});
@@ -2853,6 +3218,17 @@ async function refresh(){
         yesCls(d.wipe_authorized, true));
     set('lock_upload', d.auto_upload_enabled ? 'ON — BREACH' : 'OFF',
         yesCls(d.auto_upload_enabled, true));
+
+    const sov = d.sovereign_layers || {};
+    const sovL = sov.layers || {};
+    sovShow('sov_l1', sovL, 'integrity');
+    sovShow('sov_l2', sovL, 'vajra_trust');
+    sovShow('sov_l3', sovL, 'governor');
+    sovShow('sov_l4', sovL, 'backup');
+    sovShow('sov_l5', sovL, 'firewall');
+    sovShow('sov_l6', sovL, 'updater');
+    sovShow('sov_health', sovL, 'health');
+    sovShow('sov_l7', sovL, 'command_center');
 
     set('ch1_state', d.ch1_state || 'unknown');
     set('ch1_next', d.ch1_queue_next_slot || 'none ready',
@@ -2967,7 +3343,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
                 self._send_hardened(404, "application/json", b"")
                 return
-            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense"):
+            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign"):
                 self._send_hardened(200, "application/json", b"")
             else:
                 self._send_hardened(404, "application/json", b"")
@@ -3086,9 +3462,30 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "ch1_queue_ready": int(state_ref.get("ch1_queue_ready", 0) or 0),
                         "ch1_queue_blocked": int(state_ref.get("ch1_queue_blocked", 0) or 0),
                         "ch1_queue_total": int(state_ref.get("ch1_queue_total", 0) or 0),
+                        "sovereign_layers": state_ref.get("sovereign_layers", {}),
                     }
                 body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if snap["ok"] else 503
+            elif self.path == "/sovereign":
+                # Unified sovereign command center (kit v11.11+): the 7
+                # infrastructure layers quoted fresh every worker cycle.
+                # Read-only; unreported layers stay "not_reported", never green.
+                with lock:
+                    layers = state_ref.get("sovereign_layers", {})
+                    sov = {
+                        "schema_version": 11,
+                        "live": True,
+                        "ok": bool(state_ref.get("ok")),
+                        "cycle": int(state_ref.get("cycle", 0)),
+                        "layers": (layers.get("layers", {}) if isinstance(layers, dict) else {}),
+                        "unreported": (layers.get("unreported", []) if isinstance(layers, dict) else []),
+                        "generated_utc": (layers.get("generated_utc") if isinstance(layers, dict) else None),
+                        "publish_authorized": False,
+                        "uploads_performed": 0,
+                        "review_only": True,
+                    }
+                body = (json.dumps(sov, sort_keys=True) + "\n").encode("utf-8")
+                code = 200
             else:
                 body = b'{"error":"not_found"}\n'
                 code = 404
@@ -3836,6 +4233,16 @@ def main(argv: list[str] | None = None) -> int:
     if preflight_failures and args.once:
         return 1
 
+    # Kit v11.11+: a FOREIGN guardian's halt (integrity guard, unknown) is
+    # honored — refuse to start through it. Own previous-life halts stay
+    # clearable because the first cycle re-detects a live tamper at once.
+    if should_honor_halt_at_boot(ledger_path):
+        print(
+            "CH1_CH2_WORKER_STOPPED reason=foreign_security_halt_honored "
+            f"halt_reason={peek_security_halt_reason(ledger_path)}",
+            flush=True,
+        )
+        return 2
     if clear_security_halt_marker(ledger_path):
         # A stale marker from a previous halt was only cleared because the worker is
         # actually starting again; a fresh tamper rewrites it before exiting.
@@ -3843,6 +4250,25 @@ def main(argv: list[str] | None = None) -> int:
             f"CH1_CH2_WORKER_SECURITY_HALT_MARKER_CLEARED path={_security_halt_marker_path(ledger_path)}",
             flush=True,
         )
+
+    # Crash-safe updater watchdog (kit v11.11+): first boot on swapped code
+    # must prove the kit healthy or request a rollback. Outside a real kit
+    # layout this is always not_applicable (repo/CI/dev runs unaffected).
+    boot_decision, boot_detail = evaluate_boot_probe(ledger_path)
+    if boot_decision == "failed":
+        write_rollback_requested_marker(ledger_path, boot_detail)
+        print(
+            "CH1_CH2_WORKER_STOPPED reason=boot_probe_failed_rollback_requested "
+            f"detail={boot_detail}",
+            flush=True,
+        )
+        return 2
+    if boot_decision == "healthy":
+        clear_update_health_required(ledger_path)
+        kit_root = _resolve_kit_root_from_ledger(ledger_path)
+        live_manifest = _read_bounded_json(kit_root / "VERSION.json", limit=65536) if kit_root else None
+        write_update_health_confirmed(ledger_path, str((live_manifest or {}).get("version", "?")))
+        print(f"CH1_CH2_WORKER_BOOT_PROBE_OK detail={boot_detail}", flush=True)
 
     stop_signal = {"requested": False}
 
@@ -4073,6 +4499,26 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["ch1_pinned_assets"] = ch1.get("pinned_assets")
                 state_ref["ch2_state"] = ch2.get("state")
                 state_ref["ch2_episode"] = ch2.get("episode")
+                # Sovereign command center (kit v11.11+): quote the 7 layer
+                # sidecars fresh every cycle for /sovereign + the dashboard.
+                # Read-only bounded sidecar reads; never raises, never claims.
+                try:
+                    state_ref["sovereign_layers"] = summarize_sovereign_layers(
+                        ledger_path,
+                        {
+                            "ledger_chain_verified": defense["ledger_chain_verified"],
+                            "ok": report["ok"],
+                            "cycle": cycle,
+                            "throttled": bool(report.get("throttled")),
+                        },
+                    )
+                except Exception:  # noqa: BLE001 - summary must never break a cycle
+                    state_ref["sovereign_layers"] = {
+                        "schema": "khattri-worker-sovereign-layers-v1",
+                        "layers": {},
+                        "unreported": ["summary_failed"],
+                        "review_only": True,
+                    }
 
             if heartbeat_path is not None:
                 try:
@@ -4128,6 +4574,16 @@ def main(argv: list[str] | None = None) -> int:
                     if not kill_switch_active(root) and not stop_signal["requested"]:
                         write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")
                     print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
+                    return 2
+                # Kit v11.11+: a guardian's halt landing mid-run (integrity
+                # guard found unrecoverable tamper) stops the loop at once.
+                # The marker stays for the Owner; nothing restarts through it.
+                if should_honor_halt_at_boot(ledger_path):
+                    print(
+                        "CH1_CH2_WORKER_STOPPED reason=foreign_security_halt_honored "
+                        f"halt_reason={peek_security_halt_reason(ledger_path)}",
+                        flush=True,
+                    )
                     return 2
                 time.sleep(1)
     finally:

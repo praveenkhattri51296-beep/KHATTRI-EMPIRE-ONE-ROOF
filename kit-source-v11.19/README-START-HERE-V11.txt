@@ -1,4 +1,21 @@
-KHATTRI SOVEREIGN CORE v11.18 — LAPTOP KIT (keep-alive: the loop self-heals even if a window is closed)
+KHATTRI SOVEREIGN CORE v11.19 — LAPTOP KIT (worker supervises sidecars every cycle: no silent mid-run death)
+
+WHAT CHANGED IN v11.19 — PER-CYCLE SIDECAR SUPERVISION (NO SILENT DEATH)
+  Why: v11.15 epoch respawns sidecars at boot only. A sidecar dying mid-run
+  (observed: mirror + updater dead while worker stayed alive) went silent —
+  cloud went stale, auto-update stopped, heartbeat still said ok:true.
+  S1. Worker stats each proof-backed sidecar's status file every cycle
+      (mirror/nightly/scheduler/updater; microseconds when green) and
+      relaunches stale ones with the exact 1-START spawn command (zero
+      drift): kill-by-window-title + minimized respawn, the proven epoch
+      sequence. STOP/PAUSE/SECURITY-HALT always wins: halted loops are
+      observed, never respawned. Per-sidecar cooldowns forbid respawn loops.
+  S2. Heartbeat gains an explicit "supervisor" field (green/degraded/halted/
+      boot_grace + per-sidecar proof ages) — no more ok:true while a sidecar
+      is silently dead. Keep-awake stays unsupervised by design: no proof
+      file exists, and supervision without proof would be a claim, not a fact.
+  S3. Zero-regression: boot epoch logic behavior-identical (shared spawn
+      builder), all 8 sidecar scripts byte-identical to v11.17/v11.18.
 
 WHAT CHANGED IN v11.18 — WINDOW-CLOSE SELF-HEALING (KEEP-ALIVE TASK)
   Why: v11.17 proved the worker lives inside the 1-START window while the 5

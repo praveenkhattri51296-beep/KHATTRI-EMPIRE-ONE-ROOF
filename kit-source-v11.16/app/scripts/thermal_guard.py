@@ -44,6 +44,12 @@ never suspends, never touches any other process — user apps are sacred. Relief
 runs only when memory pressure is at/above the warn line; every run reports
 before/after mem % honestly, including when relief changed nothing.
 
+v11.16 reports virtual RAM health (``sample.pagefile``): the Windows pagefile
+list with current/peak use, or Linux swap totals — strictly read-only, the
+guard never resizes, moves, or disables anything. When RAM sits at/above the
+warn line with no pagefile/swap at all, the report carries the info-only note
+``virtual_ram_absent_on_low_ram``; throttle levels are untouched by it.
+
 Exit code is always 0 when the report is written (truth lives in ``state``);
 1 only when the report itself cannot be written.
 
@@ -368,6 +374,71 @@ def apply_memory_relief(mem_before: object) -> dict:
     }
 
 
+def parse_wmic_pagefile(text: str) -> list[dict]:
+    """Parse ``wmic pagefile get Name,CurrentUsage,PeakUsage /value`` blocks.
+
+    Returns [{name, used_mb, peak_mb}] (wmic reports MB). Missing counters
+    become None; unnamed entries are skipped. Pure — canned-testable.
+    """
+    out: list[dict] = []
+    cur: dict[str, str] = {}
+
+    def _flush() -> None:
+        name = (cur.get("name") or "").strip()
+        if not name:
+            cur.clear()
+            return
+        def _num(key: str) -> int | None:
+            try:
+                return int((cur.get(key) or "").strip())
+            except ValueError:
+                return None
+        out.append({"name": name[:128], "used_mb": _num("currentusage"),
+                    "peak_mb": _num("peakusage")})
+        cur.clear()
+
+    for line in (text or "").splitlines() + [""]:
+        stripped = line.strip()
+        if not stripped:
+            if cur:
+                _flush()
+            continue
+        if "=" in stripped:
+            key, value = stripped.split("=", 1)
+            cur[key.strip().lower()] = value.strip()
+    return out
+
+
+def _sample_pagefile() -> dict:
+    """Virtual-RAM health, read-only. Never raises, never changes the system."""
+    try:
+        if sys.platform == "win32":
+            out = _run_capture(["wmic", "pagefile", "get",
+                                "Name,CurrentUsage,PeakUsage", "/value"])
+            files = parse_wmic_pagefile(out or "")
+            used = sum(f["used_mb"] for f in files if isinstance(f["used_mb"], int))
+            return {"present": bool(files), "source": "wmic_pagefile",
+                    "files": files, "used_mb_total": used if files else None}
+        if sys.platform.startswith("linux"):
+            try:
+                total_kb, free_kb = 0, 0
+                for line in Path("/proc/meminfo").read_text().splitlines():
+                    if line.startswith("SwapTotal:"):
+                        total_kb = int(line.split(":", 1)[1].strip().split()[0])
+                    elif line.startswith("SwapFree:"):
+                        free_kb = int(line.split(":", 1)[1].strip().split()[0])
+                total_mb = round(total_kb / 1024.0, 1)
+                return {"present": total_kb > 0, "source": "linux_swap",
+                        "files": [], "total_mb": total_mb,
+                        "used_mb_total": round((total_kb - free_kb) / 1024.0, 1)}
+            except (OSError, ValueError, IndexError):
+                pass
+    except Exception:  # noqa: BLE001 - pagefile probe never breaks sampling
+        pass
+    return {"present": False, "source": "unavailable", "files": [],
+            "used_mb_total": None}
+
+
 def parse_battery_wmic(text: str) -> dict:
     """Parse ``wmic Path Win32_Battery get BatteryStatus,EstimatedChargeRemaining``.
 
@@ -449,6 +520,7 @@ def sample() -> dict:
     else:
         reading = _sample_generic()
     reading["power"] = _sample_power()
+    reading["pagefile"] = _sample_pagefile()
     return reading
 
 
@@ -600,6 +672,12 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
         state = "normal"
 
     hygiene = enforce_scratch_hygiene(runtime)
+    pagefile = reading.get("pagefile") if isinstance(reading.get("pagefile"), dict) else {}
+    pagefile_note = None
+    mem_for_note = reading.get("mem_percent")
+    if (isinstance(mem_for_note, (int, float)) and mem_for_note >= MEM_WARN
+            and not pagefile.get("present")):
+        pagefile_note = "virtual_ram_absent_on_low_ram"
     mem_now = reading.get("mem_percent")
     if isinstance(mem_now, (int, float)) and mem_now >= MEM_WARN:
         relief = apply_memory_relief(mem_now)
@@ -623,6 +701,7 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
         "sample": reading,
         "hygiene": hygiene,
         "memory_relief": relief,
+        "pagefile_note": pagefile_note,
         "thresholds": {
             "cpu_warn": CPU_WARN, "cpu_crit": CPU_CRIT,
             "mem_warn": MEM_WARN, "mem_crit": MEM_CRIT,
@@ -690,9 +769,11 @@ def main(argv: list[str] | None = None) -> int:
     tops = s.get("top_processes") or []
     top1 = f"{tops[0]['name']}:{tops[0]['working_set_mb']}MB" if tops else "none"
     relief = report.get("memory_relief") or {}
+    pf = s.get("pagefile") or {}
     print(f"THERMAL_GUARD_OK state={report['state']} cpu={s.get('cpu_percent')} "
           f"mem={s.get('mem_percent')} disk={s.get('disk_percent')} temp_c={s.get('temp_c')} "
           f"top1={top1} relief={relief.get('mem_before')}->{relief.get('mem_after')} "
+          f"pagefile={pf.get('present')}:{pf.get('used_mb_total')} "
           f"flag={report['throttle_flag']} network_calls=0 path={_diag_path(out)}", flush=True)
     return 0
 

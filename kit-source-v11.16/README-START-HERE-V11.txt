@@ -1,3 +1,22 @@
+KHATTRI SOVEREIGN CORE v11.16 — LAPTOP KIT (lean-cloud polish: storage pool + pagefile watch + low-RAM stagger)
+
+WHAT CHANGED IN v11.16 — LEAN PRIVATE CLOUD, VIRTUAL-RAM WATCH, GENTLE STAGE-1
+  Why: v11.15 woke the loop up; v11.16 keeps a small laptop lean forever.
+  P1. STORAGE POOL (new, daily) — scans C:/D:/E:/F:/G: free space, routes cold
+      ledger archives to KHATTRI-COLD/ on the freest drive (sha-verified moves
+      with receipts), gzips logs older than 7 days (round-trip verified),
+      deletes only byte-identical dupes. Live ledger/state/flags/backups/
+      vaults/secrets are never touched; every candidate passes the L5 firewall.
+  P2. PAGEFILE WATCH — thermal reports Windows pagefile (or Linux swap) health,
+      strictly read-only; info-only note when RAM is high with no virtual RAM.
+      Throttle levels untouched.
+  P3. LOW-RAM STAGGER — Stage-1 runs sequential with settle pauses; at >=85%
+      RAM, heavy modules with Owner inputs defer honestly (ram_deferred) while
+      the light ch2 quote still runs. Inputs never touched, retried next run.
+  Sidecar epoch-restart from v11.15 ships byte-identical (zero regression).
+  Proven in sandbox: scheduler --once 7/7; pool compress/dedupe/route honest;
+  updater applies 11.15.0 -> 11.16.0 end-to-end.
+
 KHATTRI SOVEREIGN CORE v11.15 — LAPTOP KIT (activation release: worker refreshes stale sidecars on first boot)
 
 WHAT CHANGED IN v11.15 — THE WORKER WAKES THE NEW CODE UP BY ITSELF

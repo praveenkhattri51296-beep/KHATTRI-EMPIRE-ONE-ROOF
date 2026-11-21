@@ -26,6 +26,13 @@ and never aborts the remaining modules. This runner changes nothing live,
 publishes nothing, and makes zero network calls — it only shells out to the
 sibling scripts with ``python -I -B``.
 
+v11.16 staggers the run for low-RAM laptops: modules execute sequentially with
+a short settle pause between them, and when memory pressure is at/above 85% the
+suite enters low-RAM mode — heavy modules whose Owner inputs are present are
+deferred honestly (``pending``/``ram_deferred``, inputs untouched, retried next
+run) while the lightweight ch2 quote still runs. The ``ram`` block records the
+mode, the readings, and every deferral.
+
 Exit code is always 0 when the summary is written (truth lives in the
 ``state`` field: ``ok`` / ``partial`` / ``pending``); 1 only when the summary
 itself cannot be written.
@@ -38,6 +45,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -48,6 +56,18 @@ IMAGES_DIR_NAME = "stage1-images"
 SCRUBBED_DIR_NAME = "stage1-scrubbed"
 MAX_TOPICS_BYTES = 64 * 1024
 MAX_TOPICS = 20
+STAGGER_SECONDS = 10
+LOW_RAM_PCT = 85.0
+RAM_WAIT_SECONDS = 60
+RAM_MAX_WAITS = 2
+# Heavy (spawn-capable) modules and the trigger whose presence means a spawn.
+HEAVY_MODULE_INPUTS = {
+    "ctr_doctor": "analytics.json",
+    "igfb_prep": TOPICS_NAME,
+    "exif_scrubber": IMAGES_DIR_NAME,
+    "pillar_package": "stage1-ideas.json",
+    "tax_reserve": "stage1-tax.json",
+}
 
 
 def clean_path_arg(raw: object) -> str:
@@ -274,16 +294,90 @@ def _run_ch2(scripts_dir: Path, kit_root: Path, runtime: Path) -> dict:
     return verdict
 
 
+def _mem_percent(scripts_dir: Path) -> float | None:
+    """Current memory pressure via the thermal guard's sampler. Never raises."""
+    try:
+        import importlib.util
+
+        target = scripts_dir / "thermal_guard.py"
+        if target.is_symlink() or not target.is_file():
+            return None
+        spec = importlib.util.spec_from_file_location("_stage1_thermal", target)
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        value = mod.sample().get("mem_percent")
+        return float(value) if isinstance(value, (int, float)) else None
+    except Exception:  # noqa: BLE001 - a failed probe means no gate, never a crash
+        return None
+
+
+def _heavy_input_present(name: str, runtime: Path) -> bool:
+    """True when a heavy module's trigger exists (cheap peek, no spawn)."""
+    trigger = HEAVY_MODULE_INPUTS.get(name)
+    if trigger is None:
+        return False
+    try:
+        candidate = runtime / trigger
+        if candidate.is_symlink():
+            return False
+        if name == "exif_scrubber":
+            return (candidate.is_dir()
+                    and any(p.is_file() and not p.is_symlink()
+                            for p in candidate.iterdir()))
+        return candidate.is_file()
+    except OSError:
+        return False
+
+
+def _decide_ram_mode(scripts_dir: Path) -> dict:
+    """Suite-start RAM decision: sample, wait bounded, then commit to a mode."""
+    mem_start = _mem_percent(scripts_dir)
+    waits = 0
+    mem_decision = mem_start
+    while (isinstance(mem_decision, (int, float)) and mem_decision >= LOW_RAM_PCT
+           and waits < RAM_MAX_WAITS):
+        try:
+            time.sleep(RAM_WAIT_SECONDS)
+        except Exception:  # noqa: BLE001 - sleep is best effort
+            break
+        waits += 1
+        mem_decision = _mem_percent(scripts_dir)
+    low_ram = (isinstance(mem_decision, (int, float)) and mem_decision >= LOW_RAM_PCT)
+    return {"low_ram_mode": bool(low_ram), "mem_at_start": mem_start,
+            "mem_at_decision": mem_decision, "waits": waits,
+            "stagger_s": STAGGER_SECONDS, "deferred": []}
+
+
 def build_summary(kit_root: Path, runtime: Path) -> dict:
     scripts_dir = kit_root / "app" / "scripts"
-    modules = {
-        "ctr_doctor": _run_ctr(scripts_dir, runtime),
-        "igfb_prep": _run_igfb(scripts_dir, runtime),
-        "exif_scrubber": _run_exif(scripts_dir, runtime),
-        "pillar_package": _run_pillar(scripts_dir, runtime),
-        "tax_reserve": _run_tax(scripts_dir, runtime),
-        "ch2_prep": _run_ch2(scripts_dir, kit_root, runtime),
-    }
+    ram = _decide_ram_mode(scripts_dir)
+    runners = (
+        ("ctr_doctor", lambda: _run_ctr(scripts_dir, runtime)),
+        ("igfb_prep", lambda: _run_igfb(scripts_dir, runtime)),
+        ("exif_scrubber", lambda: _run_exif(scripts_dir, runtime)),
+        ("pillar_package", lambda: _run_pillar(scripts_dir, runtime)),
+        ("tax_reserve", lambda: _run_tax(scripts_dir, runtime)),
+        ("ch2_prep", lambda: _run_ch2(scripts_dir, kit_root, runtime)),
+    )
+    modules: dict[str, dict] = {}
+    for index, (name, run) in enumerate(runners):
+        if index > 0:
+            try:
+                time.sleep(STAGGER_SECONDS)
+            except Exception:  # noqa: BLE001 - stagger is best effort
+                pass
+        if (ram["low_ram_mode"] and name in HEAVY_MODULE_INPUTS
+                and _heavy_input_present(name, runtime)):
+            modules[name] = {
+                "module": name, "state": "pending", "reason": "ram_deferred",
+                "detail": (f"mem {ram['mem_at_decision']}% >= {LOW_RAM_PCT}; "
+                           "Owner inputs untouched, retried next run"),
+            }
+            ram["deferred"].append(name)
+            continue
+        modules[name] = run()
     states = {m["state"] for m in modules.values()}
     if states <= {"ok"}:
         state = "ok"
@@ -300,6 +394,7 @@ def build_summary(kit_root: Path, runtime: Path) -> dict:
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "state": state,
         "modules": modules,
+        "ram": ram,
         "network_calls": 0,
         "publish_authorized": False,
         "uploads_performed": 0,

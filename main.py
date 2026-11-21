@@ -580,7 +580,7 @@ def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[st
 
 def _set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> bool:
     request = Request(
-        YOUTUBE_THUMBNAIL_URL + "&videoId=" + _formencode(video_id),
+        YOUTUBE_THUMBNAIL_URL + "?videoId=" + _formencode(video_id),
         data=thumbnail_path.read_bytes(),
         headers={"Authorization": "Bearer " + access_token, "Content-Type": "image/png"},
         method="POST",

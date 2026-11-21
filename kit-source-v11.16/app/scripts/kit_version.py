@@ -114,6 +114,7 @@ APP_FILES = (
     "app/scripts/secret_firewall.py",
     "app/scripts/sovereign_scheduler.py",
     "app/scripts/stage1_suite.py",
+    "app/scripts/storage_pool.py",
     "app/scripts/system_suite.py",
     "app/scripts/tax_reserve.py",
     "app/scripts/thermal_guard.py",

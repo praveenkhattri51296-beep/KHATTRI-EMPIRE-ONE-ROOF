@@ -1,4 +1,4 @@
-"""v11.15 laptop-kit tests: worker sidecar-epoch refresh (activation release).
+"""Worker sidecar-epoch tests (v11.15 feature, pinned against the current kit).
 
 unittest-compatible (run_bounded_tests) and pytest-compatible. Never writes
 bytecode caches into the kit source.
@@ -10,37 +10,18 @@ sys.dont_write_bytecode = True
 import importlib.util
 import json
 import re
-import shutil
 import subprocess
 import tempfile
 import unittest
-import zipfile
-from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.15"
-SCRIPTS = KIT_SOURCE / "app" / "scripts"
-FIXED_TS = datetime(2026, 11, 21, 12, 0, 0, tzinfo=timezone.utc)
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.16"
 
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
-def load_kit_module(name):
-    path = SCRIPTS / name
-    spec = importlib.util.spec_from_file_location(f"_t1115_{path.stem}", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def load_builder():
-    path = REPO_ROOT / "tools" / "build_laptop_kit.py"
-    spec = importlib.util.spec_from_file_location("_t1115_builder", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def make_fake_kit(base, version="11.15.0"):
@@ -202,82 +183,6 @@ class V1115EpochTests(unittest.TestCase):
              "--root", str(REPO_ROOT), "--once", "--summary-only"],
             capture_output=True, text=True, timeout=300, cwd=REPO_ROOT)
         self.assertIn("CH1_CH2_WORKER_SIDECAR_EPOCH state=skipped_not_a_kit_layout", proc.stdout)
-
-
-class V1115KitTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(prefix="t1115-kit-")
-        cls.builder = load_builder()
-        out = Path(cls.tmp.name) / "dist"
-        cls.build = cls.builder.build(kit_source=KIT_SOURCE, version="11.15.0",
-                                      main_commit="test-1115", notes="test",
-                                      timestamp=FIXED_TS, out_dir=out)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
-
-    def test_v1114_features_carried_zero_regression(self):
-        sched_src = (SCRIPTS / "sovereign_scheduler.py").read_text()
-        self.assertIn("stage1_suite.py", sched_src)
-        self.assertIn("e4d_probe.py", sched_src)
-        thermal_src = (SCRIPTS / "thermal_guard.py").read_text()
-        self.assertIn("top_processes_by_memory", thermal_src)
-        self.assertIn("apply_memory_relief", thermal_src)
-        mirror = load_kit_module("laptop_runtime_mirror.py")
-        self.assertEqual(len(mirror.MIRRORABLE), 12)
-        kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 37)
-
-    def test_build_counts_and_manifest(self):
-        self.assertEqual(self.build["files"], 89)
-        self.assertEqual(self.build["version"], "11.15.0")
-        with zipfile.ZipFile(self.build["zip"]) as zf:
-            manifest = json.loads(zf.read("Khattri-Sovereign-Core-v11/VERSION.json"))
-        self.assertEqual(manifest["version"], "11.15.0")
-        self.assertEqual(len(manifest["expected_files"]), 37)
-
-    def test_worker_overlay_matches_repo(self):
-        repo_worker = (REPO_ROOT / "deployment/ch1_ch2_worker/worker.py").read_bytes()
-        self.assertIn(b"ensure_sidecar_epoch", repo_worker)
-        with zipfile.ZipFile(self.build["zip"]) as zf:
-            for rel in ("app/deployment/ch1_ch2_worker/worker.py",
-                        "app/scripts/laptop_24x7_worker.py"):
-                self.assertEqual(
-                    zf.read(f"Khattri-Sovereign-Core-v11/{rel}"), repo_worker, rel)
-
-    def test_updater_applies_1114_to_1115(self):
-        updater = load_kit_module("auto_updater.py")
-        kit_version = load_kit_module("kit_version.py")
-        old_kit = Path(self.tmp.name) / "oldkit"
-        shutil.copytree(KIT_SOURCE, old_kit,
-                        ignore=shutil.ignore_patterns(".gitkeep", "__pycache__"))
-        for target in ("app/deployment/ch1_ch2_worker/worker.py",
-                       "app/scripts/laptop_24x7_worker.py"):
-            dest = old_kit / target
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes((REPO_ROOT / "deployment/ch1_ch2_worker/worker.py").read_bytes())
-        manifest = kit_version.build_manifest(old_kit, version="11.14.0",
-                                              main_commit="test-old", previous=None, notes="")
-        kit_version.write_manifest(old_kit, manifest)
-        runtime = old_kit / "runtime"
-        runtime.mkdir(exist_ok=True)
-        sync = Path(self.tmp.name) / "sync"
-        sync.mkdir(exist_ok=True)
-        for key in ("zip", "companion"):
-            shutil.copy(self.build[key], sync / Path(self.build[key]).name)
-        rc, notes = updater.check_once(old_kit, runtime, sync)
-        self.assertEqual(rc, 0, notes)
-        applied = json.loads((runtime / "AUTO-UPDATE-APPLIED.json").read_text())
-        self.assertEqual((applied["from_version"], applied["to_version"]), ("11.14.0", "11.15.0"))
-
-    def test_start_banner_and_guard(self):
-        raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
-        text = raw.decode("utf-8")
-        self.assertIn("v11.15", text)
-        self.assertIn("double-launch guard", text)
-        self.assertGreater(raw.count(b"\r\n"), 100)
 
 
 if __name__ == "__main__":

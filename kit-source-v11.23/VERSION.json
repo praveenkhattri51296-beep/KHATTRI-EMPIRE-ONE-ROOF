@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T15:36:52+00:00",
+  "built_utc": "2026-11-21T16:04:08+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -47,7 +47,7 @@
     "1-START-LIVE-24X7-CORE-V11.cmd": {
       "bytes": 7927,
       "present": true,
-      "sha256": "735e3b30ee66d88f849475ff44fc2527fd373fff996da21319fb16f4cd6b12a6"
+      "sha256": "2d891ec4aa264fc9006adde8809b65a0e4059ede49bb3fe094103e9513e98bcd"
     },
     "10-KEEPALIVE.cmd": {
       "bytes": 1310,
@@ -95,14 +95,14 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 38483,
+      "bytes": 39483,
       "present": true,
-      "sha256": "06a8ddf162c4c2b1e536017d0a6e7417c096167205db4a0fe141776e3d6ada81"
+      "sha256": "66448353b9c887408c850ac45a79003ab347afb91bf65602289995cd29cb7a86"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
-      "bytes": 235662,
+      "bytes": 237060,
       "present": true,
-      "sha256": "e18c52d764db89f9b4cb7303a4bf729981d65c0b919d6ef680b5796ff9457847"
+      "sha256": "995043689a509ceab3f4c4e1f261b19732ea5cd0b940fb97156d60fe8eead1ea"
     },
     "app/scripts/audit_receipts.py": {
       "bytes": 6923,
@@ -245,14 +245,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "52686663917c66ef28faaac810750e12c4be75c0",
+  "main_commit": "2c1993fafb5df2158d10035dfae27fe0339ff30a",
   "network_calls": 0,
-  "notes": "v11.22: quote sidecar console titles so epoch respawn works",
-  "previous_version": "11.21.0",
+  "notes": "v11.23: spawn sidecars via one verbatim command string",
+  "previous_version": "11.22.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.22.0",
-  "worker_sha256": "e18c52d764db89f9b4cb7303a4bf729981d65c0b919d6ef680b5796ff9457847"
+  "version": "11.23.0",
+  "worker_sha256": "995043689a509ceab3f4c4e1f261b19732ea5cd0b940fb97156d60fe8eead1ea"
 }

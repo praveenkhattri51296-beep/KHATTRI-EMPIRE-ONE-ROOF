@@ -1,4 +1,4 @@
-"""v11.16 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
+"""v11.17 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
 
 Plus zero-regression pins for the v11.15 sidecar epoch-restart and the
 standing locks (RULE 10 no-pem, no wipe semantics, no trading hooks).
@@ -22,13 +22,13 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.16"
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.17"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
-def load_kit_module(name, tag="t1116"):
+def load_kit_module(name, tag="t1117"):
     path = SCRIPTS / name
     spec = importlib.util.spec_from_file_location(f"_{tag}_{path.stem}", path)
     mod = importlib.util.module_from_spec(spec)
@@ -41,7 +41,7 @@ def backdate(path, days):
     os.utime(path, (past, past))
 
 
-class V1116PoolTests(unittest.TestCase):
+class V1117PoolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pool = load_kit_module("storage_pool.py")
@@ -71,7 +71,7 @@ class V1116PoolTests(unittest.TestCase):
         return runtime
 
     def test_compress_old_log_roundtrip(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-gz-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-gz-") as tmp:
             runtime = self._runtime(tmp)
             body = ("the quick brown fox jumps over the lazy dog " * 200).encode()
             old = runtime / "watchdog-errors.log"
@@ -91,7 +91,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["compressed"], 1)
 
     def test_live_state_and_secrets_untouched(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-safe-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-safe-") as tmp:
             runtime = self._runtime(tmp)
             victims = {
                 "heartbeat.json": b'{"cycle":1}',
@@ -118,7 +118,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 0)
 
     def test_firewall_blocked_log_skipped(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-fw-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-fw-") as tmp:
             runtime = self._runtime(tmp)
             evil = runtime / "suspicious.log"
             evil.write_text("note key=" + secrets.token_urlsafe(30) + "\n")
@@ -132,7 +132,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertTrue(any(r.startswith("firewall_blocked") for r in reasons), reasons)
 
     def test_dedupe_keeps_newest(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-dd-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-dd-") as tmp:
             runtime = self._runtime(tmp)
             body = ("plain prose log line here " * 100).encode()
             first = runtime / "a.log"
@@ -151,7 +151,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 1)
 
     def test_routing_moves_cold_archive_with_receipt(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-route-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-route-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -176,7 +176,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertEqual(report["routing"]["moved"], 1)
 
     def test_routing_skips_without_cold_target(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-noroute-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-noroute-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -192,7 +192,7 @@ class V1116PoolTests(unittest.TestCase):
             self.assertIn("no_cold_target", report["routing"]["skip_reasons"])
 
 
-class V1116PagefileTests(unittest.TestCase):
+class V1117PagefileTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tg = load_kit_module("thermal_guard.py")
@@ -211,7 +211,7 @@ class V1116PagefileTests(unittest.TestCase):
         self.assertIsInstance(pf["present"], bool)
 
     def test_report_carries_pagefile_and_note_key(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-pf-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-pf-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             report = self.tg.build_report(runtime, SCRIPTS)
@@ -219,7 +219,7 @@ class V1116PagefileTests(unittest.TestCase):
             self.assertIn("pagefile_note", report)
 
     def test_note_when_low_ram_and_no_pagefile(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-note-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-note-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             fake_sample = {"cpu_percent": 10.0, "mem_percent": 95.5, "disk_percent": 10.0,
@@ -233,13 +233,13 @@ class V1116PagefileTests(unittest.TestCase):
             self.assertEqual(report["instant_level"], level)
 
 
-class V1116StaggerTests(unittest.TestCase):
+class V1117StaggerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.s1 = load_kit_module("stage1_suite.py")
 
     def test_ram_gate_defers_heavy_keeps_ch2(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-ram-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-ram-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -254,7 +254,7 @@ class V1116StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_no_inputs_no_deferral_labels(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-noinp-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-noinp-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             with mock.patch.object(self.s1, "_mem_percent", return_value=90.0), \
@@ -266,7 +266,7 @@ class V1116StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_healthy_ram_runs_normally(self):
-        with tempfile.TemporaryDirectory(prefix="t1116-ok-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1117-ok-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -279,7 +279,7 @@ class V1116StaggerTests(unittest.TestCase):
             self.assertGreaterEqual(slept.call_count, 5)  # stagger pauses between modules
 
 
-class V1116EpochRegressionTests(unittest.TestCase):
+class V1117EpochRegressionTests(unittest.TestCase):
     def test_sidecar_table_still_pins_1_start(self):
         text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
         rows = re.findall(r'^start "([^"]+)" /min python -I -B "([^"]+)"(.*)$', text, flags=re.M)
@@ -299,12 +299,12 @@ class V1116EpochRegressionTests(unittest.TestCase):
     def test_start_banner_v1116_guard_intact(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
         text = raw.decode("utf-8")
-        self.assertIn("v11.16", text)
+        self.assertIn("v11.17", text)
         self.assertIn("double-launch guard", text)
         self.assertGreater(raw.count(b"\r\n"), 100)
 
 
-class V1116LockTests(unittest.TestCase):
+class V1117LockTests(unittest.TestCase):
     def test_rule10_no_keys_in_kit(self):
         offenders = [str(p) for p in KIT_SOURCE.rglob("*")
                      if p.is_file() and p.suffix.lower() in (".pem", ".key", ".kdbx", ".pfx", ".p12")]
@@ -324,7 +324,7 @@ class V1116LockTests(unittest.TestCase):
             self.assertNotIn("wipe", src.replace("no wipe semantics", ""), name)
 
 
-class V1116SignatureArchiveTests(unittest.TestCase):
+class V1117SignatureArchiveTests(unittest.TestCase):
     BUNDLE = ("owner-pub.pem", "owner-attestation.json",
               "owner-attestation.sig", "blind-manifest.json")
 
@@ -405,12 +405,12 @@ class V1116SignatureArchiveTests(unittest.TestCase):
             _, blobs = self._bundle_kit(live)
             staged = tmp / "staged"
             (staged / "app" / "scripts").mkdir(parents=True)
-            (staged / "VERSION.json").write_text('{"version": "11.16.0"}')
+            (staged / "VERSION.json").write_text('{"version": "11.17.0"}')
             (staged / "app" / "scripts" / "kit_version.py").write_text(stub)
             runtime = tmp / "runtime"
             runtime.mkdir()
             ok, reason, backup = self.updater.apply_update(
-                live, runtime, staged, "11.16.0")
+                live, runtime, staged, "11.17.0")
             self.assertTrue(ok, reason)
             self.assertIn("signature=preserved", reason)
             for name, blob in blobs.items():
@@ -478,6 +478,125 @@ class V1116SignatureArchiveTests(unittest.TestCase):
     def test_updater_still_zero_network_strings(self):
         src = (SCRIPTS / "auto_updater.py").read_text(encoding="utf-8")
         for banned in ("urllib", "requests.", "http.client", "socket.", "urlopen"):
+            self.assertNotIn(banned, src)
+
+
+class V1117CloudVsLaptopTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.nightly = load_kit_module("nightly_status.py")
+
+    def _write(self, runtime, name, doc):
+        p = runtime / name
+        p.write_text(json.dumps(doc), encoding="utf-8")
+        return p
+
+    def _stamp(self, age_s):
+        from datetime import datetime, timezone, timedelta
+        return (datetime.now(timezone.utc) - timedelta(seconds=age_s)).isoformat()
+
+    def test_empty_runtime_reports_unknown_never_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            status = self.nightly.build_status(kit, runtime)
+            field = status["cloud_vs_laptop_24x7"]
+            self.assertEqual(field["verdict"], "laptop_unknown_cloud_unknown")
+            self.assertEqual(field["cloud_mirror"]["report_state"], "missing")
+            self.assertEqual(field["private_cloud_pool"]["report_state"], "missing")
+            self.assertEqual(field["scheduler"]["jobs_seen"], [])
+            self.assertEqual(status["network_calls"], 0)
+
+    def test_live_laptop_mirrored_cloud_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            self._write(runtime, "heartbeat.json", {
+                "updated_at_utc": self._stamp(30), "cycle": 9, "ok": True})
+            self._write(runtime, ".mirror-status.json", {
+                "last_pass_utc": self._stamp(60), "copied": 3,
+                "unchanged": 9, "absent": 0, "failed": 0,
+                "firewall_blocked": 0, "secrets_copied": 0})
+            self._write(runtime, "storage-pool.json", {
+                "generated_utc": self._stamp(60),
+                "drives": [{"device": "C:"}, {"device": "D:"}],
+                "freest_pool_drive": "D:", "cold_target": "D:\\KHATTRI-COLD",
+                "retention": {"compressed": 2, "deduped": 1},
+                "routing": {"moved": 1}})
+            self._write(runtime, "scheduler-status.json", {
+                "tick_utc": self._stamp(10),
+                "jobs": {n: {} for n in ("integrity", "thermal", "suite",
+                                         "backup", "stage1", "e4d", "storage")}})
+            field = self.nightly.build_status(kit, runtime)["cloud_vs_laptop_24x7"]
+            self.assertEqual(field["verdict"], "laptop_live_cloud_mirrored")
+            self.assertEqual(field["private_cloud_pool"]["drives_seen"], 2)
+            self.assertEqual(field["private_cloud_pool"]["freest_pool_drive"], "D:")
+            self.assertEqual(field["scheduler"]["jobs_seen"],
+                             ["backup", "e4d", "integrity", "stage1",
+                              "storage", "suite", "thermal"])
+
+    def test_stale_worker_behind_fresh_sidecars_is_exact(self):
+        # The live 2026-11-21 truth: worker frozen, sidecars fresh.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            self._write(runtime, "heartbeat.json", {
+                "updated_at_utc": self._stamp(3600), "cycle": 5, "ok": True})
+            self._write(runtime, ".mirror-status.json", {
+                "last_pass_utc": self._stamp(60), "copied": 1,
+                "unchanged": 10, "absent": 2, "failed": 0,
+                "firewall_blocked": 0, "secrets_copied": 0})
+            self._write(runtime, "scheduler-status.json", {
+                "tick_utc": self._stamp(60),
+                "jobs": {n: {} for n in ("backup", "integrity",
+                                         "suite", "thermal")}})
+            field = self.nightly.build_status(kit, runtime)["cloud_vs_laptop_24x7"]
+            self.assertEqual(field["verdict"], "laptop_stale_cloud_mirrored")
+            self.assertEqual(field["scheduler"]["jobs_seen"],
+                             ["backup", "integrity", "suite", "thermal"])
+            self.assertEqual(field["private_cloud_pool"]["report_state"], "missing")
+
+    def test_pool_is_informational_never_in_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            fresh_hb = {"updated_at_utc": self._stamp(20)}
+            (runtime / "heartbeat.json").write_text(json.dumps(fresh_hb))
+            (runtime / ".mirror-status.json").write_text(json.dumps(
+                {"last_pass_utc": self._stamp(30)}))
+            a = self.nightly.cloud_vs_laptop_24x7(
+                runtime, liveness="fresh", heartbeat_age_s=20)["verdict"]
+            (runtime / "storage-pool.json").write_text(json.dumps(
+                {"generated_utc": self._stamp(90000), "drives": []}))
+            b = self.nightly.cloud_vs_laptop_24x7(
+                runtime, liveness="fresh", heartbeat_age_s=20)["verdict"]
+            self.assertEqual((a, b), ("laptop_live_cloud_mirrored",) * 2)
+
+    def test_garbage_inputs_never_crash_never_green(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            (runtime / "heartbeat.json").write_text("not json{{{")
+            (runtime / ".mirror-status.json").write_text("[1,2]")
+            (runtime / "storage-pool.json").write_text(json.dumps({"drives": "x"}))
+            (runtime / "scheduler-status.json").write_text(json.dumps({"jobs": [1]}))
+            field = self.nightly.cloud_vs_laptop_24x7(
+                runtime, liveness="unknown", heartbeat_age_s=None)
+            self.assertEqual(field["verdict"], "laptop_unknown_cloud_unknown")
+            self.assertIn(field["cloud_mirror"]["report_state"],
+                          ("missing", "unreadable", "ok"))
+
+    def test_no_wipe_or_network_in_nightly(self):
+        src = (SCRIPTS / "nightly_status.py").read_text(encoding="utf-8")
+        for banned in ("urllib", "requests.", "http.client", "socket.",
+                       "urlopen", "shutil.rmtree", "os.remove", "unlink()"):
             self.assertNotIn(banned, src)
 
 

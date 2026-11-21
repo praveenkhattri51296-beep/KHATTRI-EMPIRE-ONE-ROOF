@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T11:47:47+00:00",
+  "built_utc": "2026-11-21T12:00:43+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -88,9 +88,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 31408,
+      "bytes": 32091,
       "present": true,
-      "sha256": "422c1a6c6ec51f75da75d1d323fff0eef8c59eec789c62b3fca2e439e059524f"
+      "sha256": "2d4b8204f281270cae4099c72d16f1608e523e959da8cf160a3b43979d81b9e4"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 215432,
@@ -103,9 +103,9 @@
       "sha256": "867fc915c8b5dd615c1b42a5a2d16453e4a5ced548537d9abd0d66bf614cf0e3"
     },
     "app/scripts/auto_updater.py": {
-      "bytes": 40053,
+      "bytes": 50584,
       "present": true,
-      "sha256": "3a582577b09d3113a8534eb239f24b49bd3843496ff012ba979c05f7750892ef"
+      "sha256": "166030b0d1e765083f122a6b34ab20921c3f78260c7c06c8edf5d027441b34a2"
     },
     "app/scripts/backup_verify.py": {
       "bytes": 17107,
@@ -233,10 +233,10 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "c54181b3c9d70cb80c91da223dc9bf34caa9be39",
+  "main_commit": "f7278a2e912f02e2a7b05ced102c3fbea42fa303",
   "network_calls": 0,
-  "notes": "v11.16: storage pool + pagefile watch + low-RAM stagger",
-  "previous_version": "11.15.0",
+  "notes": "v11.16: storage pool + pagefile watch + low-RAM stagger + zero re-signing + clean archiving",
+  "previous_version": "11.16.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,

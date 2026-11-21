@@ -13,6 +13,10 @@ Truth rules this module will not break:
 * No network, no Drive API, no upload. It writes one local file.
 * v11.12+: a build failure writes an honest in-band error file and the
   --watch loop retries next pass instead of dying silently.
+* v11.17+: `cloud_vs_laptop_24x7` states the exact laptop-vs-cloud truth:
+  laptop liveness (heartbeat), Drive-mirror freshness (.mirror-status),
+  the private-cloud pool report (storage-pool), and the scheduler job set
+  actually running — so a stale loop can never hide behind fresh sidecars.
 
 Usage:
     python -I -B app/scripts/nightly_status.py --runtime runtime --out runtime/nightly-status.json
@@ -161,6 +165,109 @@ def _queue_plan(kit_root: Path) -> dict:
         }
     except Exception as exc:  # noqa: BLE001 - a status file must never crash a kit
         return {"available": False, "reason": f"queue_plan_failed:{type(exc).__name__}"}
+
+
+MIRROR_FRESH_SECONDS = 600  # mirror passes every ~60s; 10x grace, then stale.
+
+
+def _age_seconds(iso_text: object) -> int | None:
+    """Best-effort age of an ISO-8601 UTC stamp. None when unparseable."""
+    if not isinstance(iso_text, str) or not iso_text.strip():
+        return None
+    try:
+        stamp = datetime.fromisoformat(iso_text.strip())
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    try:
+        return max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
+    except (OverflowError, ValueError):
+        return None
+
+
+def cloud_vs_laptop_24x7(runtime_dir: Path, *, liveness: str,
+                         heartbeat_age_s: int | None) -> dict:
+    """Exact laptop-vs-cloud 24/7 truth. Read-only, never raises, never invents.
+
+    * laptop: quotes the heartbeat liveness computed by build_status.
+    * cloud_mirror: quotes runtime/.mirror-status.json (last Drive pass).
+    * private_cloud_pool: quotes runtime/storage-pool.json (multi-drive pool).
+    * scheduler_jobs_seen: exact job names the RUNNING scheduler reports —
+      exposes a stale scheduler (old job set on a new kit) honestly.
+    Verdict vocabulary is fixed: laptop_{live,stale,unknown} +
+    cloud_{mirrored,stale,unknown}. The pool is informational only.
+    """
+    try:
+        mirror_doc, mirror_state = _read_json(runtime_dir / ".mirror-status.json")
+    except Exception:
+        mirror_doc, mirror_state = None, "unreadable"
+    try:
+        pool_doc, pool_state = _read_json(runtime_dir / "storage-pool.json")
+    except Exception:
+        pool_doc, pool_state = None, "unreadable"
+    try:
+        sched_doc, sched_state = _read_json(runtime_dir / "scheduler-status.json")
+    except Exception:
+        sched_doc, sched_state = None, "unreadable"
+
+    mirror_doc = mirror_doc if isinstance(mirror_doc, dict) else {}
+    pool_doc = pool_doc if isinstance(pool_doc, dict) else {}
+    sched_doc = sched_doc if isinstance(sched_doc, dict) else {}
+
+    last_pass = mirror_doc.get("last_pass_utc")
+    last_pass_age = _age_seconds(last_pass)
+    if mirror_state != "ok":
+        cloud = "unknown"
+    elif last_pass_age is None:
+        cloud = "unknown"
+    elif last_pass_age <= MIRROR_FRESH_SECONDS:
+        cloud = "mirrored"
+    else:
+        cloud = "stale"
+
+    lap = ("live" if liveness == "fresh"
+           else "stale" if liveness == "stale" else "unknown")
+
+    jobs = sched_doc.get("jobs")
+    jobs_seen = sorted(str(k) for k in jobs.keys()) if isinstance(jobs, dict) else []
+    drives = pool_doc.get("drives")
+    retention = pool_doc.get("retention") if isinstance(pool_doc.get("retention"), dict) else {}
+    routing = pool_doc.get("routing") if isinstance(pool_doc.get("routing"), dict) else {}
+
+    return {
+        "laptop": {
+            "liveness": liveness,
+            "heartbeat_age_seconds": heartbeat_age_s,
+        },
+        "cloud_mirror": {
+            "report_state": mirror_state,
+            "last_pass_utc": last_pass if isinstance(last_pass, str) else None,
+            "last_pass_age_seconds": last_pass_age,
+            "copied": mirror_doc.get("copied"),
+            "unchanged": mirror_doc.get("unchanged"),
+            "absent": mirror_doc.get("absent"),
+            "failed": mirror_doc.get("failed"),
+            "firewall_blocked": mirror_doc.get("firewall_blocked"),
+            "secrets_copied": mirror_doc.get("secrets_copied"),
+        },
+        "private_cloud_pool": {
+            "report_state": pool_state,
+            "generated_utc": pool_doc.get("generated_utc") if isinstance(pool_doc.get("generated_utc"), str) else None,
+            "drives_seen": len(drives) if isinstance(drives, list) else None,
+            "freest_pool_drive": pool_doc.get("freest_pool_drive"),
+            "cold_target": pool_doc.get("cold_target"),
+            "retention_compressed": retention.get("compressed"),
+            "retention_deduped": retention.get("deduped"),
+            "routing_moved": routing.get("moved"),
+        },
+        "scheduler": {
+            "report_state": sched_state,
+            "tick_utc": sched_doc.get("tick_utc") if isinstance(sched_doc.get("tick_utc"), str) else None,
+            "jobs_seen": jobs_seen,
+        },
+        "verdict": f"laptop_{lap}_cloud_{cloud}",
+    }
 
 
 def build_status(kit_root: Path, runtime_dir: Path) -> dict:
@@ -339,6 +446,9 @@ def build_status(kit_root: Path, runtime_dir: Path) -> dict:
             "owner_final_go_rule": "CH2/IG/FB push only after the Owner creates the per-pillar OWNER-FINAL-GO-*.flag; detection is report-only, nothing uploads either way",
             "uploads_performed": 0,
         },
+        "cloud_vs_laptop_24x7": cloud_vs_laptop_24x7(
+            runtime_dir, liveness=live, heartbeat_age_s=hb_age_s,
+        ),
         "locks": {
             "wipe": False,
             "trading_finance_access": False,

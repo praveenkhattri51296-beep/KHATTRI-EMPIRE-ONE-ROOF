@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T12:00:43+00:00",
+  "built_utc": "2026-11-21T12:17:43+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -45,7 +45,7 @@
     "1-START-LIVE-24X7-CORE-V11.cmd": {
       "bytes": 7563,
       "present": true,
-      "sha256": "4158044f741a286d0d4cd083347d76ef6ede2e08f2c8746031a23c82fcc2da41"
+      "sha256": "137967deb841885a00b155fb996a84a88a55287605d4adcab08169b37bed18c7"
     },
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd": {
       "bytes": 83,
@@ -88,9 +88,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 32091,
+      "bytes": 32668,
       "present": true,
-      "sha256": "2d4b8204f281270cae4099c72d16f1608e523e959da8cf160a3b43979d81b9e4"
+      "sha256": "b712e3fcf0ef5ad65ae3b6eb21f642fbecba545c5dd279a545e53c1abce0e546"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 215432,
@@ -163,9 +163,9 @@
       "sha256": "d1461b90826a2682053bbf34e33dac1ca9ae529c47f603ca613900e0771b5db3"
     },
     "app/scripts/nightly_status.py": {
-      "bytes": 21978,
+      "bytes": 26732,
       "present": true,
-      "sha256": "7f75b41456c96b51ad812a7bd1eabbe7de09fb9e67982edc43c08d2691ff8201"
+      "sha256": "189d0d76512e247a50c3ea76fc41266e502ef96f08b3f2fa2a96d8f0798c2a96"
     },
     "app/scripts/pillar_package.py": {
       "bytes": 9267,
@@ -233,14 +233,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "f7278a2e912f02e2a7b05ced102c3fbea42fa303",
+  "main_commit": "75a441e4641822987d339107b4a00807c7e3f093",
   "network_calls": 0,
-  "notes": "v11.16: storage pool + pagefile watch + low-RAM stagger + zero re-signing + clean archiving",
+  "notes": "v11.17: exact cloud_vs_laptop_24x7 field in nightly-status.json",
   "previous_version": "11.16.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.16.0",
+  "version": "11.17.0",
   "worker_sha256": "28cb5582dfef00b3ad3c9dfe2036f9930d6aae4a8f30f56ae4beaff04056196b"
 }

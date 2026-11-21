@@ -1,4 +1,13 @@
-KHATTRI SOVEREIGN CORE v11.16 — LAPTOP KIT (lean-cloud polish: storage pool + pagefile watch + low-RAM stagger)
+KHATTRI SOVEREIGN CORE v11.17 — LAPTOP KIT (one exact field: cloud_vs_laptop_24x7 in nightly-status.json)
+
+WHAT CHANGED IN v11.17 — CLOUD-VS-LAPTOP TRUTH, ONE EXACT FIELD
+  Why: v11.16 proved fresh sidecars can hide a stale worker loop. The nightly
+  report now carries cloud_vs_laptop_24x7: laptop liveness (heartbeat),
+  Drive-mirror freshness (.mirror-status), the private-cloud pool report
+  (storage-pool), and the exact scheduler job set actually running — with a
+  fixed-vocabulary verdict (laptop_live/stale/unknown × cloud_mirrored/stale/
+  unknown). Read-only, additive only: every v11.16 byte, job, and test still
+  passes unchanged (zero regression, pinned by the suite).
 
 WHAT CHANGED IN v11.16 — LEAN PRIVATE CLOUD, VIRTUAL-RAM WATCH, GENTLE STAGE-1
   Why: v11.15 woke the loop up; v11.16 keeps a small laptop lean forever.

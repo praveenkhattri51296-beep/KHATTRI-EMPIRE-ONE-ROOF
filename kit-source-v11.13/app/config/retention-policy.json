@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "mode": "fail-closed",
+  "cloud": {
+    "current_packages": [
+      "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",
+      "Owner-Secure-Control-Center-v1.9.zip",
+      "Owner-Guardian-v4.zip"
+    ],
+    "protected_name_patterns": [
+      "toonbaazi",
+      "tonbazi",
+      "toonbazi",
+      "personal",
+      "vault",
+      "finance",
+      "financial",
+      "trading",
+      "bank",
+      "tax",
+      "backup",
+      "recovery",
+      "mobile uploads"
+    ],
+    "retired_name_patterns": [
+      "babloo",
+      "jarvis",
+      "dashboard_v3_hardened",
+      "dashboard_prototype",
+      "dashboard_review",
+      "new-chat-handoff",
+      "doc_audit",
+      "arena-chat-bridge",
+      "automation-recovery-patch",
+      "archived_toonbazi_agent_guidance",
+      "youtube_agent_skill_setup_guide",
+      "personal-encrypted-vault-v1",
+      "bridge-laptop",
+      "bridge-private-key.pem",
+      "old-bridge.key.txt",
+      "old-credentials.json.txt",
+      "old-tokens-full.json.txt",
+      "old-tokens-main.json.txt"
+    ],
+    "deletion": "recoverable-trash-only",
+    "permanent_purge": false,
+    "security_quarantine_rule": "Exact retired bridge/key/token recurrences require owner-only permission audit, metadata-only inventory, no secret reads, and recoverable trash; never execute, install, permanently purge, or use relocation as a policy bypass."
+  },
+  "repository": {
+    "active_channels": [
+      "toonbaazi"
+    ],
+    "unfortunately_human_retained": [
+      "approved-branding",
+      "read-only-verifier-v9"
+    ],
+    "external_publish": false
+  },
+  "laptop": {
+    "roots": [
+      "C",
+      "D",
+      "E",
+      "F",
+      "G"
+    ],
+    "inventory": "read-only-top-level",
+    "roles": "unclassified-until-owner-device-evidence",
+    "automatic_move_or_delete": false,
+    "protected_categories": [
+      "finance",
+      "trading",
+      "personal",
+      "vault",
+      "credentials",
+      "backups"
+    ]
+  },
+  "toonbaazi_retirement_gate": [
+    "finished-render",
+    "rights-approved",
+    "lip-sync-reviewed",
+    "technical-qc-passed",
+    "human-story-qc-passed",
+    "owner-approved",
+    "replacement-checksummed",
+    "restore-tested"
+  ]
+}

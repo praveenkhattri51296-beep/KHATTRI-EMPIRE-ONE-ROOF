@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Control-Plane Coverage Contract",
+  "purpose": "Verify that the automatic auditors, their schedule, their executable allowlist and their own coverage cannot silently drift.",
+  "workflow": {
+    "path": ".github/workflows/control-plane.yml",
+    "required_schedule": "17 */6 * * *",
+    "maximum_timeout_minutes": 10,
+    "contents_permission": "read",
+    "python_bytecode_disabled": true,
+    "kill_switch_required": true,
+    "exact_action_sha_pins_required": true,
+    "status_artifact_upload_allowed": false,
+    "same_step_summary_readback_required": true,
+    "required_direct_steps": [
+      "Control-plane coverage meta-gate",
+      "Strict progression and scoped evidence view",
+      "Bounded sequential safe improvement queue",
+      "Verify job-controlled artifact inputs",
+      "Unattended read-only safety gate",
+      "Build tamper-evident status proof manifest",
+      "Workspace snapshot budget estimate"
+    ]
+  },
+  "queue": {
+    "path": "config/safe-improvement-queue.json",
+    "minimum_tasks": 42,
+    "retries": 0,
+    "allowed_interpreters": [
+      "python3"
+    ],
+    "required_task_ids": [
+      "parent_workboard",
+      "ch1_control",
+      "ch1_portable_v10",
+      "ch1_owner_receipt",
+      "laptop_bridge_contract",
+      "pre_ch2_lines",
+      "control_plane_coverage",
+      "owner_intervention_budget",
+      "unattended_safety",
+      "status_proof_manifest",
+      "strict_line_progression",
+      "laptop_wipe_readiness",
+      "trinetra_sovereign_mesh"
+    ]
+  },
+  "forbidden_command_fragments": [
+    "powershell",
+    "executionpolicy",
+    "sudo",
+    "rm -rf",
+    "git push",
+    "gh pr merge",
+    "youtube.upload",
+    "videos.insert",
+    "delete_file",
+    "empty_trash"
+  ],
+  "boundaries": {
+    "mutates_laptop": false,
+    "mutates_cloud": false,
+    "publishes_content": false,
+    "accepts_owner_consent": false,
+    "claims_human_or_external_evidence": false
+  },
+  "truth": "This gate proves control-plane wiring and bounded verifier coverage only. It does not prove owner consent, laptop connectivity, rights clearance, creative quality, publication or audience outcome."
+}

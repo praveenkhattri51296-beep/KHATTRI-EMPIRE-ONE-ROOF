@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Unattended Safety Contract",
+  "purpose": "Keep scheduled verification smooth and non-mutating while the owner is away or asleep.",
+  "workflow": ".github/workflows/control-plane.yml",
+  "required": {
+    "repository_permission": "contents: read",
+    "persist_credentials": false,
+    "cancel_in_progress": false,
+    "hosted_runner": "ubuntu-24.04",
+    "maximum_timeout_minutes": 10,
+    "artifact_upload_enabled": false,
+    "existing_artifact_deletion_authorized": false,
+    "artifact_status": "ARTIFACT_NOT_UPLOADED_QUOTA_EXHAUSTED",
+    "future_maximum_artifact_retention_days": 7,
+    "future_maximum_artifact_files": 256,
+    "future_maximum_artifact_file_bytes": 2000000,
+    "future_maximum_artifact_total_bytes": 12000000,
+    "future_upload_requires_scanned_staging": true,
+    "secret_expressions_allowed": false,
+    "deployment_environment_allowed": false
+  },
+  "forbidden_workflow_fragments": [
+    "contents: write",
+    "actions: write",
+    "deployments: write",
+    "id-token: write",
+    "packages: write",
+    "pull-requests: write",
+    "security-events: write",
+    "${{ secrets.",
+    "git push",
+    "git commit",
+    "gh pr",
+    "curl ",
+    "wget ",
+    "invoke-webrequest",
+    "youtube.upload",
+    "videos.insert",
+    "empty_trash",
+    "rm -rf",
+    "sudo "
+  ],
+  "allowed_external_effects": [
+    "GitHub-hosted ephemeral runner execution",
+    "read-only repository checkout without persisted credentials",
+    "redacted in-job-verified GitHub step-summary attestation"
+  ],
+  "boundaries": {
+    "repository_mutation": false,
+    "cloud_file_mutation": false,
+    "youtube_mutation": false,
+    "laptop_access": false,
+    "secret_access": false,
+    "publish": false,
+    "delete": false,
+    "permission_change": false
+  },
+  "truth": "This contract verifies unattended workflow wiring. It cannot guarantee GitHub availability, but it prevents the scheduled control plane from receiving repository write authority, secrets, laptop access or publishing/deletion capability.",
+  "owner_absent_review_policy": {
+    "rule": "While the owner is absent, the owner's legal-loyal review agents audit the work from start to finish and sign it off before any publish request is presented.",
+    "agents_total": 34,
+    "agents_runtime": 12,
+    "agents_creative": 22,
+    "review_is_required": true,
+    "review_covers": [
+      "rights_clearance",
+      "rights_intake",
+      "platform_policy",
+      "originality",
+      "production_receipt",
+      "table_read_review",
+      "animatic_qc",
+      "strict_progression",
+      "agent_allowlist",
+      "hygiene"
+    ],
+    "evidence_required": true,
+    "missing_evidence_is_not_a_pass": true,
+    "agents_may_self_approve": false,
+    "agents_may_publish_directly": false,
+    "agents_may_delete_or_wipe": false,
+    "final_publish_lock": "owner_signed_authority",
+    "owner_absent_publish_requires": [
+      "owner_absent_agent_review_ok",
+      "owner_signed_authority_valid_for_slot",
+      "publish_authorized_still_false_in_config"
+    ],
+    "review_lane": "python3 scripts/unattended_safety_gate.py --agent-review --summary-only",
+    "note": "The review is performed by the owner's own agents and gates. It grants no publishing, deletion or wipe authority by itself; the Owner's signed authority remains the final lock so the owner stays the accountable authority."
+  }
+}

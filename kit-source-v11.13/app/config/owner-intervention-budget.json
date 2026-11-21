@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Owner Intervention Budget",
+  "policy": "Routine verification, drift detection, reporting and safe repository checks are automatic. Owner interruption is reserved for consent, device presence, legal or rights evidence, irreversible impact and human creative judgment.",
+  "repeated_prompting": false,
+  "manual_routine_work_allowed": false,
+  "secret_collection_allowed": false,
+  "approval_classes": {
+    "oauth_consent": {
+      "reason": "Only the account owner can grant or revoke provider consent.",
+      "approval_only": true
+    },
+    "device_presence": {
+      "reason": "Arena cannot silently execute on or inspect a powered-off or unconnected owner laptop.",
+      "approval_only": true
+    },
+    "rights_or_legal_evidence": {
+      "reason": "Licenses, releases and consent cannot be self-attested by automation.",
+      "approval_only": true
+    },
+    "irreversible_or_external_impact": {
+      "reason": "Publish, delete, wipe, move, permission changes and external mutations require exact approval and preview.",
+      "approval_only": true
+    },
+    "human_creative_judgment": {
+      "reason": "Voice choice, listened performance, originality review and final QC require genuine human evidence.",
+      "approval_only": true
+    }
+  },
+  "lines": [
+    {
+      "order": 1,
+      "name": "CH1 Owner Control",
+      "automatic_routine": true,
+      "owner_intervention": ["oauth_consent"],
+      "single_prompt_when_actionable": true
+    },
+    {
+      "order": 2,
+      "name": "Backend Safety",
+      "automatic_routine": true,
+      "owner_intervention": [],
+      "single_prompt_when_actionable": false
+    },
+    {
+      "order": 3,
+      "name": "Recovery",
+      "automatic_routine": true,
+      "owner_intervention": ["device_presence", "irreversible_or_external_impact"],
+      "single_prompt_when_actionable": true
+    },
+    {
+      "order": 4,
+      "name": "Storage Hygiene",
+      "automatic_routine": true,
+      "owner_intervention": [],
+      "single_prompt_when_actionable": false
+    },
+    {
+      "order": 5,
+      "name": "Rights and Security",
+      "automatic_routine": true,
+      "owner_intervention": ["rights_or_legal_evidence"],
+      "single_prompt_when_actionable": true
+    },
+    {
+      "order": 6,
+      "name": "Laptop Owner-Approved Bridge",
+      "automatic_routine": true,
+      "owner_intervention": ["device_presence", "irreversible_or_external_impact"],
+      "single_prompt_when_actionable": true
+    },
+    {
+      "order": 7,
+      "name": "CH2 Toonbaazi — Pending Last",
+      "automatic_routine": true,
+      "owner_intervention": ["rights_or_legal_evidence", "human_creative_judgment", "irreversible_or_external_impact"],
+      "single_prompt_when_actionable": true
+    }
+  ],
+  "forbidden_owner_requests": [
+    "password",
+    "passphrase",
+    "recovery_key",
+    "oauth_token",
+    "manual_test_execution",
+    "manual_report_generation",
+    "repeated_status_confirmation"
+  ],
+  "truth": "Automation can prepare and verify systems, but it cannot manufacture consent, device presence, legal evidence, human judgment or authority for irreversible external actions."
+}

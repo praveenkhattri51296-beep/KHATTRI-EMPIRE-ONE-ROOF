@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "autonomy": {
+    "safe_actions": true,
+    "external_publish": false,
+    "destructive_actions": false,
+    "max_retries": 3,
+    "cycle_seconds": 900
+  },
+  "content": {
+    "min_ready_days": 3,
+    "publish_long_per_week": 1,
+    "derived_shorts_per_episode_max": 6,
+    "long_min_seconds": 300,
+    "long_max_seconds": 600
+  },
+  "security": {
+    "bind": "127.0.0.1",
+    "port": 8787,
+    "redact_secrets": true
+  },
+  "channels": [
+    {
+      "id": "toonbaazi",
+      "platform": "youtube",
+      "bank": "toonbaazi/episodes.json",
+      "output": "toonbaazi/output",
+      "primary": true
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Reproducible Cache Prevention",
+  "ignored_roots": [".git"],
+  "forbidden_directory_names": ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
+  "forbidden_file_suffixes": [".pyc", ".pyo"],
+  "forbidden_exact_filenames": [".DS_Store", "Thumbs.db"],
+  "protected_categories": [
+    "databases",
+    "reports",
+    "evidence",
+    "backups",
+    "archives",
+    "manifests",
+    "source",
+    "ambiguous_files"
+  ],
+  "automation": {
+    "python_bytecode_prevention": true,
+    "scheduled_residue_detection": true,
+    "automatic_file_deletion": false,
+    "automatic_directory_deletion": false
+  },
+  "boundaries": {
+    "database_mutation": false,
+    "report_deletion": false,
+    "evidence_deletion": false,
+    "backup_deletion": false,
+    "archive_deletion": false,
+    "cloud_mutation": false,
+    "ambiguous_item_deletion": false
+  },
+  "truth": "Automation prevents Python bytecode during scheduled work and detects exact reproducible cache residue. It does not delete files automatically or classify unique, protected or ambiguous material as junk."
+}

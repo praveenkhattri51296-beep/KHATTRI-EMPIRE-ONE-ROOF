@@ -1,0 +1,231 @@
+{
+  "built_utc": "2026-11-21T01:42:37+00:00",
+  "expected_files": [
+    "1-START-LIVE-24X7-CORE-V11.cmd",
+    "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
+    "3-INSTALL-WINDOWS-AUTOSTART.cmd",
+    "4-REMOVE-WINDOWS-AUTOSTART.cmd",
+    "5-RUN-BRIDGE-DEVICE-AGENT.cmd",
+    "6-START-KEEP-AWAKE.cmd",
+    "7-SAFE-CLEANUP-DRYRUN.cmd",
+    "8-MIRROR-RUNTIME-TO-DRIVE.cmd",
+    "9-APPLY-PENDING-UPDATE.cmd",
+    "README-START-HERE-V11.txt",
+    "blind_inspector.py",
+    "bridge_device_agent.py",
+    "keep_awake.py",
+    "safe_cleanup.py",
+    "app/deployment/ch1_ch2_worker/worker.py",
+    "app/scripts/audit_receipts.py",
+    "app/scripts/auto_updater.py",
+    "app/scripts/backup_verify.py",
+    "app/scripts/ch2_prep.py",
+    "app/scripts/health_doctor.py",
+    "app/scripts/integrity_guard.py",
+    "app/scripts/ctr_doctor.py",
+    "app/scripts/exif_scrubber.py",
+    "app/scripts/igfb_prep.py",
+    "app/scripts/laptop_runtime_mirror.py",
+    "app/scripts/legal_uploader_executor.py",
+    "app/scripts/legal_uploader_hook.py",
+    "app/scripts/nightly_status.py",
+    "app/scripts/pillar_package.py",
+    "app/scripts/secret_firewall.py",
+    "app/scripts/sovereign_scheduler.py",
+    "app/scripts/stage1_suite.py",
+    "app/scripts/system_suite.py",
+    "app/scripts/tax_reserve.py",
+    "app/scripts/thermal_guard.py",
+    "app/scripts/tpm_readiness.py"
+  ],
+  "files": {
+    "1-START-LIVE-24X7-CORE-V11.cmd": {
+      "bytes": 7206,
+      "present": true,
+      "sha256": "d2fbbe482b71b35da489cbebe4a5aa2c292d178913895f489203e2ee4df1ea68"
+    },
+    "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd": {
+      "bytes": 83,
+      "present": true,
+      "sha256": "f7cf710084262b4c8e3cd0726b127c197754e84b9cb1c2371332de25032f13a0"
+    },
+    "3-INSTALL-WINDOWS-AUTOSTART.cmd": {
+      "bytes": 487,
+      "present": true,
+      "sha256": "9ca9f410e0f534e47d3196962b7e192308951dec2b38bd303f6f4b4a81d8a9aa"
+    },
+    "4-REMOVE-WINDOWS-AUTOSTART.cmd": {
+      "bytes": 149,
+      "present": true,
+      "sha256": "c5231dd934d4636cdc3628123a57ca1915915c6f87c88159556ad1dd0551e8a1"
+    },
+    "5-RUN-BRIDGE-DEVICE-AGENT.cmd": {
+      "bytes": 851,
+      "present": true,
+      "sha256": "8face06fe84d783f34b1dde7cc490eac778a7b0d4e5a12f8a80d09ca93acf08d"
+    },
+    "6-START-KEEP-AWAKE.cmd": {
+      "bytes": 473,
+      "present": true,
+      "sha256": "b4fe0f79fc1ba1dd701e05e0fdff4d0c93e805fafe1547dde2b8403e6f8e4f27"
+    },
+    "7-SAFE-CLEANUP-DRYRUN.cmd": {
+      "bytes": 613,
+      "present": true,
+      "sha256": "7a1cff264445dc7e015cbe8d716daad073868aca11c7568ad5fd62327fa8c1f0"
+    },
+    "8-MIRROR-RUNTIME-TO-DRIVE.cmd": {
+      "bytes": 2403,
+      "present": true,
+      "sha256": "d05d0fda4eea1faaada8531c840933dc8bf799f75e713bee4cf9f37915fb668b"
+    },
+    "9-APPLY-PENDING-UPDATE.cmd": {
+      "bytes": 3473,
+      "present": true,
+      "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
+    },
+    "README-START-HERE-V11.txt": {
+      "bytes": 27316,
+      "present": true,
+      "sha256": "f8c164e47931287d6ced8ddd36e2fe16f8c5f6aedbba3a995e0961c2b41f6823"
+    },
+    "app/deployment/ch1_ch2_worker/worker.py": {
+      "bytes": 205959,
+      "present": true,
+      "sha256": "c3a7d79b88b32d39dbbee4b3575ac32d282ad52d28719095b7d35d60d21e3deb"
+    },
+    "app/scripts/audit_receipts.py": {
+      "bytes": 6923,
+      "present": true,
+      "sha256": "867fc915c8b5dd615c1b42a5a2d16453e4a5ced548537d9abd0d66bf614cf0e3"
+    },
+    "app/scripts/auto_updater.py": {
+      "bytes": 40053,
+      "present": true,
+      "sha256": "3a582577b09d3113a8534eb239f24b49bd3843496ff012ba979c05f7750892ef"
+    },
+    "app/scripts/backup_verify.py": {
+      "bytes": 17107,
+      "present": true,
+      "sha256": "c709a8e99ec5afe9fd021f7e05f7d130a0362c0e2409b081002f56b2cd39e17d"
+    },
+    "app/scripts/ch2_prep.py": {
+      "bytes": 7938,
+      "present": true,
+      "sha256": "293f0f7574b15e5eb8eb47da3eb4aa91a90c56ce20061ce1a6f8bca654c46a79"
+    },
+    "app/scripts/ctr_doctor.py": {
+      "bytes": 10151,
+      "present": true,
+      "sha256": "7ffcd39586a0a3d81dca5029b5b3d464115f9113a4149adbdc1583d2b7527a9e"
+    },
+    "app/scripts/exif_scrubber.py": {
+      "bytes": 10879,
+      "present": true,
+      "sha256": "d86f9d087270adf537c9abc9f1a9b5d325258caab0200ec0ba54661b7ec3cbc8"
+    },
+    "app/scripts/health_doctor.py": {
+      "bytes": 13374,
+      "present": true,
+      "sha256": "2349dbff2d69e78609743e66bcc7ee1dc0f8958815a76756defddd091f6a066b"
+    },
+    "app/scripts/igfb_prep.py": {
+      "bytes": 7092,
+      "present": true,
+      "sha256": "15346eae147b3bd4cd40b88d2a210a56c9700a892e067a16ecf6a595e1ae3613"
+    },
+    "app/scripts/integrity_guard.py": {
+      "bytes": 17510,
+      "present": true,
+      "sha256": "be47831fa58d9011176e1f351b18b3d15044c825fc993c0ed64a3542f05e4ad0"
+    },
+    "app/scripts/laptop_runtime_mirror.py": {
+      "bytes": 23323,
+      "present": true,
+      "sha256": "9dd6aea39b7ec4e808ff54fa8762f0fa4e1dbc0bd785bed96e7d673a43ce6339"
+    },
+    "app/scripts/legal_uploader_executor.py": {
+      "bytes": 21977,
+      "present": true,
+      "sha256": "6d420813b598cc054a72e8527353893a024548f4b5919f73041cae7f07f60d9e"
+    },
+    "app/scripts/legal_uploader_hook.py": {
+      "bytes": 25207,
+      "present": true,
+      "sha256": "d1461b90826a2682053bbf34e33dac1ca9ae529c47f603ca613900e0771b5db3"
+    },
+    "app/scripts/nightly_status.py": {
+      "bytes": 21978,
+      "present": true,
+      "sha256": "7f75b41456c96b51ad812a7bd1eabbe7de09fb9e67982edc43c08d2691ff8201"
+    },
+    "app/scripts/pillar_package.py": {
+      "bytes": 9267,
+      "present": true,
+      "sha256": "a1937202c8270b278aa03489cfc83e1ed94222e3f7e25fbf994fb10b5c7c33b5"
+    },
+    "app/scripts/secret_firewall.py": {
+      "bytes": 11023,
+      "present": true,
+      "sha256": "982d52f77789cbf34687b927312b9f4a35d33fabf6d409ac43a565d97dc5e182"
+    },
+    "app/scripts/sovereign_scheduler.py": {
+      "bytes": 11994,
+      "present": true,
+      "sha256": "7c9fccee50be630737e22c35226732426e119d9ee47352d43bee0cebd6dc7821"
+    },
+    "app/scripts/stage1_suite.py": {
+      "bytes": 14502,
+      "present": true,
+      "sha256": "46fa7f35e77991099272300c3680ef0adb87804de7028ed9f650fbebd46feb1c"
+    },
+    "app/scripts/system_suite.py": {
+      "bytes": 10237,
+      "present": true,
+      "sha256": "30bf6f21097391a300fcee0ad81532a15e5ff13aa5cba4baa6b0bc84fccc87bd"
+    },
+    "app/scripts/tax_reserve.py": {
+      "bytes": 7922,
+      "present": true,
+      "sha256": "423c0f7dbac0e6b49a645c38eddea94edbb79c716b3eb16813d84d19078e6289"
+    },
+    "app/scripts/thermal_guard.py": {
+      "bytes": 22963,
+      "present": true,
+      "sha256": "ff964ba5df5787035f4ca3d6027c179522fd320c4e639b7ccc3555b2d03951fb"
+    },
+    "app/scripts/tpm_readiness.py": {
+      "bytes": 11670,
+      "present": true,
+      "sha256": "e413f708faad5575cc52eaafc24d17d3de2221cb390d81581b0ce04d3685a6c0"
+    },
+    "blind_inspector.py": {
+      "bytes": 4413,
+      "present": true,
+      "sha256": "801c137def5e0a502e71dae34b1036580c14826360e581cb42c87a1e7e132b1c"
+    },
+    "bridge_device_agent.py": {
+      "bytes": 7812,
+      "present": true,
+      "sha256": "bd83e69ccd0054c38638e34c7f1b3c8ca95f51d80a4c1f83f2e3cf4448854644"
+    },
+    "keep_awake.py": {
+      "bytes": 5183,
+      "present": true,
+      "sha256": "bd52b1075cdc542f2528b70c8c3caf3635708b0059d85b70810836162a3c534e"
+    },
+    "safe_cleanup.py": {
+      "bytes": 12441,
+      "present": true,
+      "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
+    }
+  },
+  "main_commit": "91e6426",
+  "network_calls": 0,
+  "notes": "v11.13: crash receipts on all 10 sidecars, kit-root trailing-dot quoting, sovereign scheduler sidecar (integrity/thermal/suite/backup on schedule), mirror covers 9 reports + 10 crash logs, 9-APPLY G-drive auto-fallback. Worker byte-identical to merged main 91e6426 (PR #165).",
+  "previous_version": "11.12.0",
+  "publish_authorized": false,
+  "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
+  "uploads_performed": 0,
+  "version": "11.13.0"
+}

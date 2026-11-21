@@ -1,0 +1,435 @@
+KHATTRI SOVEREIGN CORE v11.13 — LAPTOP KIT (7 layers LIVE + scheduled guards + zero-silent-death)
+Built from GitHub main commit: 91e6426 (PR #165 merged) + kit-only
+sidecar-hardening + sovereign scheduler (no worker change; worker is
+byte-identical to v11.11/v11.12)
+Package date (UTC): 2026-11-21
+
+WHAT CHANGED IN v11.13 — NO SIDECAR CAN DIE SILENTLY ANYMORE + GUARDS RUN ON SCHEDULE
+  Why: v11.12 proved the update path (11.7.0 -> 11.12.0 applied live), but two
+  sidecars never wrote their first file and left zero evidence. v11.13 makes
+  every silent death impossible and puts the periodic guards on a schedule.
+  S1. CRASH RECEIPTS ON ALL 10 SIDECARS — auto-updater, nightly-status,
+      mirror, integrity, thermal, backup, suite, health-doctor, keep-awake
+      and the new scheduler each wrap main() so ANY escaping death writes a
+      one-line runtime/<name>-crash.log (error type + argv, no traceback, no
+      secrets) instead of vanishing. The mirror copies crash logs to Drive.
+  S2. BACKSLASH-QUOTE KILLED AT THE SOURCE — 1-START + 9-APPLY now pass
+      --kit-root "<kit>." (trailing dot, same folder), so the cmd.exe
+      trailing-backslash artifact cannot occur for any sidecar, ever.
+  S3. SOVEREIGN SCHEDULER (app/scripts/sovereign_scheduler.py, new sidecar)
+      One --watch loop runs integrity --once (900s) + thermal (300s) +
+      suite (3600s) + backup rehearsal (21600s) in-process, writes
+      runtime/scheduler-status.json every tick (per-job runs/rc/errors),
+      never dies on a bad job, and also carries a crash receipt.
+  S4. MIRROR COVERS 9 REPORTS + 10 CRASH LOGS — scheduler/integrity/
+      thermal/backup/suite reports join the required set; crash logs ride
+      as optional (copied when present, silent when absent, never fatal).
+  S5. 9-APPLY AUTO-FALLBACK — when auto-detect finds no sync folder it now
+      retries automatically with G:\My Drive\00-KHATTRI-LAPTOP-24X7-CORE-V11.
+      Recovery is one double-click, zero typing.
+  Proven in sandbox: all 10 crash receipts fire on a forced death; scheduler
+  --once runs all four jobs with honest states; 11.12.0 -> 11.13.0 applied by
+  the v11.12 updater; mirror copies 9 + 2 crash logs with firewall clean.
+
+WHAT CHANGED IN v11.12 — THE UPDATER CAN NO LONGER DIE SILENTLY
+  Why: a v11.7 laptop sat through v11.8/v11.9/v11.10/v11.11 without updating.
+  Cause, proven from the shipped code: (1) sync-root detection accepted the
+  FIRST existing root even when the kit folder was absent there, so --watch
+  could idle forever on a nonexistent path; (2) the --watch loop EXITED on
+  any refused pass, so one torn zip mid Drive-sync killed the watcher
+  permanently; (3) no pass ever wrote observable state (minimized console
+  only). The nightly writer had the same silent-death shape.
+  Fixes (kit-only, all update gates byte-identical: SHA-256 every file,
+  staged VERSION agree + check_kit, backup + atomic swap, runtime/ never
+  touched, rollback on failure):
+  U1. DETECTION PROVES THE KIT FOLDER (app/scripts/auto_updater.py)
+      A sync root only counts when 00-KHATTRI-LAPTOP-24X7-CORE-V11 exists
+      under it; roots without it are skipped, and the sync dir is
+      re-detected on EVERY watch pass (Drive mounts move).
+  U2. WATCH NEVER EXITS ON A BAD PASS — a refused/failed/crashed pass is
+      logged, counted (consecutive_failures), and retried next pass. Only
+      Ctrl+C stops the loop. Zero-byte (mid-sync placeholder) zips are
+      skipped, never chosen.
+  U3. EVERY PASS WRITES runtime/auto-updater-status.json (schema
+      KHATTRI_AUTO_UPDATER_STATUS_V1: current_version, sync_dir,
+      detect_reason, decision, candidates_seen, last_applied) and the
+      mirror copies it to Drive, so the watcher's state is visible from
+      the phone instead of hidden in a minimized window.
+  U4. NIGHTLY WRITER CANNOT DIE SILENTLY (app/scripts/nightly_status.py)
+      A build failure writes an honest in-band error file
+      (status=error, nothing invented) and the loop retries next pass.
+  U5. ONE-CLICK RECOVERY (9-APPLY-PENDING-UPDATE.cmd, new): runs a single
+      verified --once pass with on-screen APPLIED / UP_TO_DATE /
+      NO_SYNC_DIR / NO_CANDIDATE / REFUSED guidance. After APPLIED, close
+      the 1-START window and double-click 1-START again so the new
+      sidecars launch.
+  Recovery for a stuck laptop (one command, then re-run 1-START):
+      9-APPLY-PENDING-UPDATE.cmd "G:\My Drive\00-KHATTRI-LAPTOP-24X7-CORE-V11"
+  Proven in sandbox: v11.7-installed kit jumped 11.7.0 -> 11.12.0 in one
+  verified pass (backup holds 11.7.0, runtime preserved, restart flag
+  written); torn-zip pass refused then applied on retry without a watcher
+  restart; decoy sync roots without the kit folder are skipped.
+
+WHAT CHANGED IN v11.11 — ALL 7 SOVEREIGN LAYERS, 100% built + wired + tested
+  L1. FILE-INTEGRITY GUARD & AUTO-RECOVERY (app/scripts/integrity_guard.py)
+      Boot + periodic (--watch) verify of EVERY .py/.cmd/config file against
+      pinned SHA-256 (manifest + SHA index), including planted-file
+      detection. Drift heals from the newest verified local snapshot (only
+      files the snapshot proves byte-identical to the pins; atomic
+      replace); unrecoverable tamper writes runtime/SECURITY-HALT.flag and
+      the worker + watchdog stop for a human. The START launcher proves
+      integrity before anything else starts. Honest limit: a snapshot can
+      only repair files UNCHANGED since its version — versioned-file damage
+      needs the Drive zip (human restore).
+  L2. VAJRA CHAIN + TPM 2.0 + BLIND CHECK — the worker ledger already
+      hash-chains + verifies every append (unchanged). tpm_readiness.py adds
+      read-only Win32_TPM SpecVersion/IsActivated/IsEnabled (booleans only)
+      plus a verify-only Ed25519 blind-ceremony probe (pubkey + attestation
+      + signature + manifest; openssl verify; private key NEVER touched,
+      zero password prompts).
+  L3. THERMAL/POWER/STORAGE GOVERNOR — thermal_guard.py adds AC/battery
+      sampling (wmic/sysfs, unknown where absent) with low-battery backoff,
+      and enforces a 128 MB cap on kit-owned runtime/scratch/ (oldest
+      first, symlinks never touched, counts logged). Backoff still via
+      THROTTLE.flag, honored by the worker.
+  L4. SANDBOX RESTORE REHEARSAL — backup_verify.py now restores the newest
+      backup into a TEMP sandbox copy and verifies the COPY (proving the
+      bytes actually restore; sandbox always removed; honest in-place
+      fallback if the copy fails).
+  L5. ZERO-LEAK SECRET FIREWALL (app/scripts/secret_firewall.py) — filename
+      + extension + PEM/KDBX/OAuth/DPAPI/Cryptomator headers + Shannon
+      entropy. Wired into runtime mirror (blocks tainted telemetry from
+      Drive), safe_cleanup (superset of its sniff), bridge --hash (tainted
+      files never hashed/listed). Kind codes only — bytes never printed.
+      Repo git is covered by the existing CI secret scanner.
+  L6. CRASH-SAFE UPDATER + ROLLBACK — every apply now writes
+      UPDATE-HEALTH-REQUIRED.json; the first worker boot proves the new kit
+      or writes ROLLBACK-REQUESTED.flag + exits 2, and the START loop runs
+      auto_updater --rollback (newest VERIFIED backup back live, failed code
+      parked in runtime/failed-*/, live Owner secrets win, markers consumed,
+      max 2 tries then human). runtime/ + PAUSE/STOP + blind output + keys
+      still preserved across every swap.
+  L7. UNIFIED COMMAND CENTER — worker dashboard http://127.0.0.1:8090/
+      (already the launcher default) gains a Sovereign-layers section +
+      /sovereign API quoting all 7 layers fresh every cycle (missing =
+      not_reported, never green). Drive nightly-status.json continues via
+      the runtime mirror (now firewall-gated).
+
+  UPGRADE: let the running 11.10 kit self-update from the synced Drive
+  folder (verified in sandbox: staged -> applied + health marker, backup
+  holds 11.10.0, runtime preserved, restart flag written, KIT_CURRENT
+  11.11.0; rollback + boot-probe paths also proven in sandbox).
+
+KHATTRI SOVEREIGN CORE v11.10 — LAPTOP KIT (system/security/vault/self-healing)
+Built from GitHub main commit: bd439d5 (PR #162 merged) + arena/4c1a0fca
+working tree (thermal throttle, audit chain, TPM/backup checks, health
+doctor, system suite, vault hardening)
+Package date (UTC): 2026-11-20
+
+WHAT CHANGED IN v11.10 — 100% laptop/system layers, zero channel features
+  1. AUTO-COOLING / THERMAL & RESOURCE GUARD
+     (app/scripts/thermal_guard.py) — samples CPU %, memory %, disk % and
+     package temperature (WMI thermal zone on Windows, sysfs on Linux;
+     "unavailable" where the laptop exposes nothing — honest, never faked).
+     Thresholds CPU 70/85, mem 80/90, disk 90/95, temp 75/85 C. First hot
+     sample only watches; a second agreeing sample (or the flag already set)
+     throttles — critical heat acts at once. Writes
+     runtime/thermal-guard.json and maintains runtime/THROTTLE.flag (present
+     = back off, absent = normal). The worker honors the flag: cycle sleep
+     x4 + heavy staging SHA-256 audit skipped, heartbeat carries
+     throttled=true, escort line notes it — all resume automatically when
+     the guard clears the flag. Never a halt, never a pause. Run every
+     15 minutes from Task Scheduler:
+       python -I -B app/scripts/thermal_guard.py --once
+     Stdlib-only, zero network, no admin rights.
+
+  2. VAULT & KEY FINDER HARDENING — laptop_secret_candidates.py now also
+     excludes .kdbx/.kwallet + id_ecdsa/id_dsa BEFORE any metadata is read
+     (the REAL_LAPTOP_SCAN_HELD safety hold is untouched: still held, still
+     metadata-only). safe_cleanup.py (v11.10) additionally refuses folders
+     by CONTENT: every file's first 8 KiB is sniffed for PEM armor, KeePass
+     magic, and AWS/GitHub/Slack/Google token prefixes; a match refuses the
+     whole folder with a kind CODE only — matched bytes are never printed,
+     logged, or stored. Rollback now also refuses to restore into a
+     protected zone or over a symlink. Still dry-run by default, still
+     archive-only, still manifest + reverse.
+
+  3. TRINETRA/VAJRA FOUNDATIONS (no backdoor, no password collection)
+       * audit_receipts.py — append-only SHA-256 hash-chain ledger
+         (runtime/system-audit.jsonl). --append seals one event,
+         --verify replays the chain (exit 2 + entry number on tamper).
+         The thermal guard and system suite seal their transitions here.
+       * tpm_readiness.py — READ-ONLY TPM/device-identity check. Asks the
+         OS only for presence booleans (Get-Tpm on Windows, /dev/tpm* +
+         sysfs on Linux). Never reads serials, keys, PCRs, or anything
+         identifying; writes runtime/tpm-readiness.json (ready /
+         not_observed). Pairs/trusts nothing — pairing stays an Owner
+         ceremony.
+       * backup_verify.py — 3-2-1-1-0 verification, local reads only:
+         newest runtime/backup-* passes a real kit_version restore
+         rehearsal; the synced Drive folder's newest zip + SHA index pair
+         is fully re-hashed (streamed); heartbeat/ledger freshness; the
+         offline leg is Owner-attested via
+         runtime/offline-backup-receipt.json {"media","stored_utc"}. No
+         Drive API, no passwords, no keys. Needs --sync-dir for the Drive
+         leg, else that leg honestly reports not_configured.
+
+  4. OFFLINE HEALTH DOCTOR + SYSTEM SUITE + WATCHDOG WIRING
+       * health_doctor.py — one verdict (healthy/attention/critical) over
+         worker liveness, ledger growth, disk free, thermal, backup, TPM,
+         audit chain, and updater dry-run. Read-only; exit 0/2/1.
+       * system_suite.py — runs all five in order into
+         runtime/system-suite.json (ok/partial/pending per module) and
+         seals the run in the audit chain. Every failure recorded, never
+         fatal:
+           python -I -B app/scripts/system_suite.py --sync-dir "<synced Drive folder>"
+       * nightly-status gains a "system" block (suite/health/thermal) and
+         the worker heartbeat gains throttled + flag presence.
+       * The existing auto-updater + watchdog are unchanged and still safe:
+         SHA-256 verified, backup before apply, restart hook. This kit was
+         proven to self-update 11.9 -> 11.10 in the sandbox (see below).
+
+  UPGRADE: copy this zip's folder next to the old kit, or let the running
+  11.9 kit self-update from the synced Drive folder (verified in sandbox:
+  staged -> applied, backup-*/11.9.0 kept, runtime + heartbeat preserved,
+  restart flag written, KIT_CURRENT 11.10.0).
+
+KHATTRI SOVEREIGN CORE v11.9 — LAPTOP KIT
+Built from GitHub main commit: bd439d5 (PR #162 merged: worker Stage-1 ops
+surfacing) + arena/7241cdab working tree (Phase-2 executor result surfacing)
+Package date (UTC): 2026-11-20
+
+WHAT CHANGED IN v11.9
+  1. PHASE-2 EXECUTOR (app/scripts/legal_uploader_executor.py) — the ONLY kit
+     code allowed to reach YouTube, and the ONLY execution path for E4(d). One
+     slot, one PRIVATE upload, or refusal. Guards in order: Owner halt flags,
+     real-terminal-only engine guard (refuses CI/non-TTY/missing confirmation,
+     NO override), full Phase-1 offline gate re-run, consent quota ledger,
+     legal plan (delete false, RULE 11 English-only, thumb 1280x720 scrubbed,
+     privacy FORCED private), token exchange + granted-scope firewall,
+     https-only resumable session (single attempt, never retries), streamed
+     video PUT + thumbnail. Declared network: oauth2.googleapis.com +
+     googleapis.com/upload/youtube/v3 ONLY — no endpoint override exists.
+     No delete/update/wipe/public path exists. Secrets never printed/stored.
+     Success writes runtime/legal-uploader-result.json + appends
+     runtime/legal-uploads-ledger.jsonl. Sandbox-proven: all refusals fire
+     (halt/CI/non-TTY/env/gate/quota/plan), full flow verified against stubs
+     (real bytes streamed, quota enforced, receipt secret-free). Real upload
+     still UNPROVEN: 0 uploads until the Owner runs it in a real terminal.
+
+  2. STAGE-1 SUITE NOW COVERS 6 MODULES — pillar_package (via
+     runtime/stage1-ideas.json, exactly-3-word ideas), tax_reserve (via
+     runtime/stage1-tax.json), and the new ch2_prep reporter join ctr_doctor
+     + igfb_prep + exif_scrubber. ch2_prep quotes the tb-s01e01 boards
+     (selection/cast/rights checklist, report-only); nightly-status CH2
+     pillar now reflects it. All 6 verified in the sandbox.
+
+  3. RESULT SURFACING — nightly-status shows e4d_executor_result (missing
+     until a real upload succeeds); the worker heartbeat + report carry the
+     same receipt quote for Owner review.
+
+KHATTRI SOVEREIGN CORE v11.8 — LAPTOP KIT
+Built from GitHub main commit: 116e582 (PR #161 merged: FILE 04 Section E4
+gate-derived publish authority + worker security-halt marker + auto-updater
+restart hook + Stage-1 ops surfacing)
+Package date (UTC): 2026-11-20
+
+WHAT CHANGED IN v11.8
+  1. E4(d) LEGAL-UPLOADER HOOK, PHASE 1 (app/scripts/legal_uploader_hook.py) —
+     consent-first offline pre-flight for one CH1 slot. Same order and same
+     pinned values as GitHub main: Ed25519 consent verify (OpenSSL), exact
+     consent claims vs the locked schedule, private-vault OAuth probe
+     (presence-only, secrets never printed), upload+readonly scope firewall,
+     asset/thumbnail hash binding, privacy forced private. Default run writes
+     runtime/legal-uploader-hook.json and exits 0 READY / 3 BLOCKED. --execute
+     always refuses (phase_1_dry_run_only): no executor ships, E4(d) stays
+     unproven, uploads_performed stays 0. Zero network.
+
+  2. STAGE-1 SUITE RUNNER (app/scripts/stage1_suite.py) — wires ctr_doctor +
+     igfb_prep + exif_scrubber into one runtime/stage1-suite.json. Feed it
+     Owner inputs (runtime/analytics.json, runtime/stage1-topics.json,
+     runtime/stage1-images/); missing inputs record pending, never fail.
+     The worker heartbeat and nightly-status quote the suite for Owner review.
+
+  3. WORKER + NIGHTLY-STATUS SURFACING — the worker adds read-only
+     stage1_suite / e4d_legal_hook summaries to its cycle report + heartbeat
+     (claims are surfaced, never adopted: worker publish stays false).
+     nightly-status shows the suite verdict, per-pillar IG/FB prep state, the
+     hook state, and the post-merge Stage-2 blocker (consent + vault OAuth +
+     Phase 2 executor still needed).
+
+  4. BUILT FROM MERGED MAIN 116e582 — VERSION.json now pins the real merged
+     main commit (v11.7 pinned the pre-merge branch head 5b91a3b).
+
+WHAT CHANGED IN v11.7
+  1. BRIDGE AUTO-UPDATER (app/scripts/auto_updater.py) — the kit now updates itself.
+     The START watchdog launches it as a sidecar (--watch, 300s). It reads ONLY the
+     local synced Drive folder 00-KHATTRI-LAPTOP-24X7-CORE-V11 (zero network, zero
+     remote backdoor) for a newer Khattri-Sovereign-Core-v11.X-Laptop-Kit.zip +
+     SHA256-KIT-V11.X.txt. Before anything on disk changes it verifies: the zip
+     version is STRICTLY newer than VERSION.json, and EVERY file inside the zip
+     SHA-256-matches the index (streamed, in memory). It then extracts, re-checks
+     VERSION.json + kit_version.check_kit, backs the current kit up to
+     runtime/backup-<version>-<ts>/, swaps atomically (runtime/, PAUSE.flag, STOP,
+     KHATTRI-BLIND-OUTPUT/, .secure/, credentials and *.pem are preserved), and
+     runs a post-swap self-check. Self-check failure = automatic rollback, no
+     restart. Success writes runtime/AUTO-UPDATE-APPLIED.json and
+     runtime/RESTART-FOR-UPDATE.flag; the worker clears the flag and exits 2 so
+     the watchdog restarts it with the new code. You never swap folders by hand
+     again — drop a newer zip in the synced folder and the kit upgrades itself.
+
+  2. MIRROR TARGET FIXED — heartbeat.json, khattri_v11_ledger.jsonl and
+     nightly-status.json now copy into the telemetry SUBFOLDER (runtime /
+     KHATTRI-BLIND-OUTPUT, Drive folder 1uHhr6rudqBtoHv7LlWy46UWLcED37s1F)
+     instead of the My Drive root. The mirror searches the sync root for the
+     folder that already holds heartbeat.json (bounded, offline); if none
+     exists it creates <sync root>/runtime. No more telemetry dumped in root.
+
+  3. STAGE 1 MODULES BUILT (all report-only, zero network, Zero-Mix):
+       - ctr_doctor.py      3-Hour CTR Auto-Rescue Doctor: Thumbnail A/B spec,
+                            Title B (English-only), 60-min + 24h velocity boosters
+                            for any CH1 video 3h+ old under 4% CTR.
+       - pillar_package.py  3-Word Idea -> 10x Pillar Package: one idea becomes
+                            a 10-element package per pillar (CH1/CH2/IG/FB).
+       - igfb_prep.py       IG/FB God-Tier Pre-GO Prep: 1080x1920, 3-sec hook,
+                            5-8 hashtags, FB dual-format (vertical + landscape).
+       - exif_scrubber.py   EXIF/Owner-leak scrubber (JPEG/PNG, copy-only) +
+                            False-Strike SHA-256 counter-proof receipts.
+       - tax_reserve.py     Section 44ADA tax-reserve + 50/30/20 ledger.
+                            Non-secret: trading_finance_access stays False,
+                            reads only an Owner-typed income figure.
+     Each writes one JSON to runtime/. None publishes. None touches a vault.
+
+  4. FILE 04 Section E4 is now IN THE KIT — the worker ships the gate-derived
+     publish authority (RULE 9/33): no static publish_authorized=false lock,
+     per-slot authority derived at the upload gate from Ed25519 Owner consent.
+     The worker is a read-only monitor and still never publishes.
+
+CARRIED FORWARD FROM v11.6 (all still active)
+  0. (v11.7 items above)
+
+WHAT CHANGED IN v11.6 (previous)
+  1. Windows path quoting FIXED (the KIT_MANIFEST_MISSING bug). When the kit lives at
+     a path with spaces, or the .cmd passes a %KIT_DIR% ending in a backslash
+     (cmd.exe + C runtime turn `"D:\kit\"` into `D:\kit"`), kit_version.py,
+     nightly_status.py and laptop_runtime_mirror.py now strip matched quote pairs,
+     orphan trailing quotes and surrounding whitespace before touching the disk.
+     Diagnostics JSON-encode paths, so a path can never again print with an extra
+     quote that was never part of the real path. Embedded quotes / control
+     characters are rejected fail-closed (KIT_PATH_INVALID) instead of mis-statting.
+     Regression-tested: '"D:\KIT LIVE\"', trailing backslash-quote, double quotes,
+     tab/newline padding, path with spaces.
+
+  2. SECURITY HALT marker — the watchdog can now tell WHY the worker stopped.
+     worker.py leaves runtime\SECURITY-HALT.flag (fixed token only:
+     ledger_integrity_tamper_detected | dead_man_switch_env_hook; never a path,
+     never a secret) on a genuine security halt. 1-START-LIVE-24X7-CORE-V11.cmd
+     halts the watchdog on that file — a human must inspect the ledger and delete
+     the flag before restart. Kill switches (STOP / PAUSE.flag) and an interrupted
+     window (Ctrl+C / closed console) behave exactly as before: halt vs restart.
+
+  3. Auto-version progression is one command, not a ritual:
+        python -I -B app\scripts\kit_version.py --kit-root . --bump 11.7.0 ^
+            --main-commit <sha> --notes "..."
+     It refuses non-increases and malformed versions, rewrites VERSION.json atomically
+     (previous_version auto-captured), and re-hashes every APP_FILE. Future merged
+     upgrades bump cleanly; stale kits keep flagging via --expect-version.
+
+  4. nightly-status.json is now per-pillar truthful about Stage 2:
+        stage1.pillars[] = CH1 (ready/total of 6 slots) + CH2/IG/FB state
+        "pre_staged_not_wired_in_kit" (never invented green)
+        stage1.owner_pause = true when STOP / PAUSE.flag exists (stage1 -> paused)
+        stage1.security_halt.marker_present when runtime\SECURITY-HALT.flag exists
+        stage2.ch1  = standing GO by RULE 9/33 (RULE 11 English-only) BUT
+                      state "standing_go_code_blocked" — replacing the static
+                      publish_authorized=false needs the reviewed bootstrap lane
+        stage2.ch2 / instagram / facebook = OWNER-FINAL-GO-<PILLAR>.flag detection,
+                      report-only — no uploader is wired, a flag never publishes
+        owner_final_go_rule states the 1-tap rule for CH2/IG/FB out loud
+
+  5. Shipped without __pycache__ (.pyc files from the build host are gone).
+
+CARRIED FORWARD FROM v11.3 / v11.4 / v11.5 (all still active)
+  - All 8 .cmd files are CRLF (cmd.exe mis-parsed LF-only files).
+  - The readiness-ledger write survives OSError from an external drive.
+  - Heartbeat write failures print HEARTBEAT_WRITE_FAILED instead of vanishing.
+  - The Drive telemetry mirror auto-detects the sync folder (registry, %USERPROFILE%,
+    G:/H:/I:... "My Drive") and copies heartbeat + ledger + nightly-status every 60s —
+    even when the kit is unzipped on D:\. Override with 8-MIRROR-RUNTIME-TO-DRIVE.cmd "G:\My Drive\..."
+  - Startup preflight for both runtime sinks; kit_version.py prints staleness at boot.
+  - v11.5 VERSION.json manifest + stale detection (a kit cannot certify itself).
+
+THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
+  STAGE 1 (prep, 24/7, never stops) — RUNNING.
+    The worker's queue_advance_plan() evaluates all 6 CH1 slots against 7 clearances
+    (asset present, hash matches, English-only, no dubbing, backup title, thumbnail,
+    publish date not passed) and reports how many are ready. In v11.5 it was 3 of 6.
+
+    NOT BUILT YET, and this kit does not pretend otherwise:
+      3-Hour CTR Auto-Rescue Doctor (Thumbnail A/B, velocity boosters),
+      3-Word -> 10x pillar package generator,
+      IG/FB god-tier prep (1080x1920 masters, hashtag sets, funnel),
+      EXIF/owner-leak scrubber, false-strike counter-proof receipts,
+      CA tax-reserve ledger for IG/FB.
+    Those are real features, not switches. RULE 16/17/18/19 describe them as intended
+    capability; building them is weeks of work, not a config flag.
+
+  STAGE 2 (final GO lock) — BLOCKED BY CODE, NOT BY POLICY.
+    RULE 9 / RULE 33 give CH1 a standing GO. That is policy, and it is settled.
+    The CODE still refuses:
+      - scripts\ch1_launch_schedule_gate.py hard-asserts publish_authorized is False,
+      - its 10 red-team attacks include escalate_publish_authorized,
+      - config\ch1-youtube-launch-schedule.json pins it false,
+      - worker.py raises ch1_publish_lock_breached on true,
+      - tests\test_ch1_launch_schedule_gate.py asserts all of it,
+      - and there is NO videos.insert uploader anywhere in the tree.
+    FILE 04, Section E4: replacing that with a gate-derived + owner_final_go_lock
+    model is a CONTROL change that needs the reviewed bootstrap identity
+    (BOOTSTRAP_PR / BOOTSTRAP_BRANCH in scripts\scoped_pr_validation.py), not a normal
+    scoped PR. Each attempt from a normal PR fails with
+    "changed path outside scoped inputs". A normal PR may not even add kit-build\.
+
+    So: no auto-upload tonight, and the nightly status says BLOCKED rather than
+    implying progress. CH2 / Instagram / Facebook stay PRE_STAGED_NOT_AUTHORIZED;
+    their 1-tap owner_final_go_lock (app\OWNER-FINAL-GO-CH2.flag,
+    app\OWNER-FINAL-GO-INSTAGRAM.flag, app\OWNER-FINAL-GO-FACEBOOK.flag) is detected
+    and reported — it cannot publish anything because no uploader exists.
+
+  THE ONE OWNER ACTION THAT UNBLOCKS CH1 (FILE 04, Section E4 b):
+    Authorise ONE reviewed bootstrap-lane PR (the same lane as PR #86/#87) that
+    changes scripts\scoped_pr_validation.py minimal allowance for the gate change
+    plus scripts\ch1_launch_schedule_gate.py + config\ch1-youtube-launch-schedule.json
+    + worker.py + tests\test_ch1_launch_schedule_gate.py together, gate-derived
+    (publish_authorized = green gate pass per slot), never permissive. Until that
+    merges, the gate stays shut. Do not hand-edit the static flag.
+
+  PAUSE.flag kill-switch: works today. Create a file named PAUSE.flag (or STOP)
+  inside app\ and the worker halts on its next check; the mirror and nightly-status
+  keep running read-only. Delete the file to resume.
+
+  SECURITY-HALT.flag: created by the WORKER on a genuine security halt. The watchdog
+  refuses to restart until a human inspects the ledger and deletes the flag. Normal
+  nightly operation never creates this file.
+
+THREE STEPS FOR TONIGHT
+  1. Double-click  3-INSTALL-WINDOWS-AUTOSTART.cmd        (once, no admin)
+  2. Double-click  1-START-LIVE-24X7-CORE-V11.cmd
+     Leave the window open and minimised.
+     Windows power settings: "Lid close action = Do nothing".
+  3. Within ~60s, Drive should show heartbeat.json moving and
+     nightly-status.json updating. If not, run 8-MIRROR-RUNTIME-TO-DRIVE.cmd by
+     hand and read its last line.
+
+  Stop worker: Ctrl+C, or create a file named STOP inside app\
+  Remove autostart: 4-REMOVE-WINDOWS-AUTOSTART.cmd
+  Keep-awake alone: 6-START-KEEP-AWAKE.cmd
+
+VERIFY
+  python -I -B app\scripts\kit_version.py --kit-root .
+  python -I -B app\scripts\nightly_status.py --kit-root . --runtime runtime
+  certutil -hashfile app\deployment\ch1_ch2_worker\worker.py SHA256
+
+SECURITY
+  No .pem, no token, no private key inside this zip. wipe=false,
+  trading_finance_access=false, CH1 English-only, Zero-Mix — all unchanged.
+  owner-priv.pem belongs only in Cryptomator My-Vault-01.

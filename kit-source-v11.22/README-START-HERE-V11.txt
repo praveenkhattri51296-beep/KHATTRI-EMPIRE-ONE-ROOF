@@ -1,4 +1,19 @@
-KHATTRI SOVEREIGN CORE v11.21 — LAPTOP KIT (smart preflight: stale/older worker auto-replaced, zero Task Manager)
+KHATTRI SOVEREIGN CORE v11.22 — LAPTOP KIT (epoch respawn actually works: quoted console titles + verified launch)
+
+WHAT CHANGED IN v11.22 — SIDECAR RESPAWN FIX (LIVE-PROVEN BUG)
+  Why: the v11.18 boot (photo proof) showed the epoch refresh kill all 5
+  sidecars and then fail every respawn with Windows popups "cannot find
+  'KHATTRI-...'": the worker's spawn command passed the console title
+  UNQUOTED, so cmd tried to RUN the title as a program. Sidecars stayed
+  dead (mirror stale, no auto-update) while the worker looked fine.
+  F1. _sidecar_start_cmd quotes the title exactly like 1-START does
+      (start "TITLE" /min ...), pinned byte-exact by tests. Every future
+      version-boot refresh now really respawns the sidecars.
+  F2. The runner verifies each spawn via tasklist WINDOWTITLE polling and
+      receipts launched_verified vs launched_unverified — the epoch receipt
+      can never again blindly claim "launched" for a dead sidecar.
+  F3. Zero-regression: only worker + banner + README differ vs v11.21; all
+      9 scripts byte-identical (chain-of-custody pin incl. boot_preflight).
 
 WHAT CHANGED IN v11.21 — SMART 8090 PREFLIGHT (NO MORE "ALREADY LIVE" DEAD-END)
   Why: re-running 1-START while an older-version or stale worker held :8090

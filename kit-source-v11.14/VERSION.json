@@ -1,5 +1,6 @@
 {
-  "built_utc": "2026-11-21T01:42:37+00:00",
+  "builder": "tools/build_laptop_kit.py",
+  "built_utc": "2026-11-21T11:16:06+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -23,6 +24,7 @@
     "app/scripts/health_doctor.py",
     "app/scripts/integrity_guard.py",
     "app/scripts/ctr_doctor.py",
+    "app/scripts/e4d_probe.py",
     "app/scripts/exif_scrubber.py",
     "app/scripts/igfb_prep.py",
     "app/scripts/laptop_runtime_mirror.py",
@@ -40,9 +42,9 @@
   ],
   "files": {
     "1-START-LIVE-24X7-CORE-V11.cmd": {
-      "bytes": 7206,
+      "bytes": 7563,
       "present": true,
-      "sha256": "d2fbbe482b71b35da489cbebe4a5aa2c292d178913895f489203e2ee4df1ea68"
+      "sha256": "5e7824176b49af88ca93ce05e5ef87d5f69146800e5691f7b8e76043690ba879"
     },
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd": {
       "bytes": 83,
@@ -85,9 +87,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 27316,
+      "bytes": 29098,
       "present": true,
-      "sha256": "f8c164e47931287d6ced8ddd36e2fe16f8c5f6aedbba3a995e0961c2b41f6823"
+      "sha256": "1595ce077d89ce26fa95f8b627f996a21d4632e8c3811d80ec270962f76a81b0"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 205959,
@@ -119,6 +121,11 @@
       "present": true,
       "sha256": "7ffcd39586a0a3d81dca5029b5b3d464115f9113a4149adbdc1583d2b7527a9e"
     },
+    "app/scripts/e4d_probe.py": {
+      "bytes": 10534,
+      "present": true,
+      "sha256": "2bf9de4b847b657aac4cd475951b3a016f61b0498ecc9b970c59ddb6e1acd060"
+    },
     "app/scripts/exif_scrubber.py": {
       "bytes": 10879,
       "present": true,
@@ -140,9 +147,9 @@
       "sha256": "be47831fa58d9011176e1f351b18b3d15044c825fc993c0ed64a3542f05e4ad0"
     },
     "app/scripts/laptop_runtime_mirror.py": {
-      "bytes": 23323,
+      "bytes": 23447,
       "present": true,
-      "sha256": "9dd6aea39b7ec4e808ff54fa8762f0fa4e1dbc0bd785bed96e7d673a43ce6339"
+      "sha256": "e66f984626b678d60025074fc579bf9bfa704540539b8aa8da20e9f7a111decc"
     },
     "app/scripts/legal_uploader_executor.py": {
       "bytes": 21977,
@@ -170,9 +177,9 @@
       "sha256": "982d52f77789cbf34687b927312b9f4a35d33fabf6d409ac43a565d97dc5e182"
     },
     "app/scripts/sovereign_scheduler.py": {
-      "bytes": 11994,
+      "bytes": 12574,
       "present": true,
-      "sha256": "7c9fccee50be630737e22c35226732426e119d9ee47352d43bee0cebd6dc7821"
+      "sha256": "8a37ea629ba532c7fad5fa136cd295a0ac76f880eafa8e63619190cb585e9277"
     },
     "app/scripts/stage1_suite.py": {
       "bytes": 14502,
@@ -190,9 +197,9 @@
       "sha256": "423c0f7dbac0e6b49a645c38eddea94edbb79c716b3eb16813d84d19078e6289"
     },
     "app/scripts/thermal_guard.py": {
-      "bytes": 22963,
+      "bytes": 29239,
       "present": true,
-      "sha256": "ff964ba5df5787035f4ca3d6027c179522fd320c4e639b7ccc3555b2d03951fb"
+      "sha256": "bbf4fd5dcc0064e6b27ce42dad67894666ee79a8decd7185a5211ad254b750a5"
     },
     "app/scripts/tpm_readiness.py": {
       "bytes": 11670,
@@ -220,12 +227,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "91e6426",
+  "main_commit": "6f79173363e6a3e6bf6f2ab8e645e4890a92aa03",
   "network_calls": 0,
-  "notes": "v11.13: crash receipts on all 10 sidecars, kit-root trailing-dot quoting, sovereign scheduler sidecar (integrity/thermal/suite/backup on schedule), mirror covers 9 reports + 10 crash logs, 9-APPLY G-drive auto-fallback. Worker byte-identical to merged main 91e6426 (PR #165).",
-  "previous_version": "11.12.0",
+  "notes": "v11.14: stage-1+e4d on schedule, RAM triage, no double-launch",
+  "previous_version": "11.13.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
+  "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.13.0"
+  "version": "11.14.0",
+  "worker_sha256": "c3a7d79b88b32d39dbbee4b3575ac32d282ad52d28719095b7d35d60d21e3deb"
 }

@@ -1,3 +1,18 @@
+KHATTRI SOVEREIGN CORE v11.15 — LAPTOP KIT (activation release: worker refreshes stale sidecars on first boot)
+
+WHAT CHANGED IN v11.15 — THE WORKER WAKES THE NEW CODE UP BY ITSELF
+  Why: v11.14 applied cleanly but its new scheduler/thermal/mirror never ran —
+  the updater swaps FILES while the five sidecar consoles keep the OLD code in
+  memory. The worker is the only component that restarts itself after an update,
+  so now its first boot on a new version kills the stale KHATTRI-* consoles and
+  spawns fresh ones from the live kit (SIDECAR-EPOCH.json receipt, epoch state
+  in the heartbeat). Zero manual relaunch, zero duplicates, retry-capped.
+  U1. WORKER-ONLY CHANGE — all v11.14 sidecar code ships byte-identical; this
+      release exists purely to ACTIVATE it. scheduler/thermal/mirror/probe
+      untouched since v11.14 (verified in tests).
+  Proven in sandbox: epoch refreshes 5 sidecars then goes silent; partials retry
+  x3 then abandon loudly; updater applies 11.14.0 -> 11.15.0 end-to-end.
+
 KHATTRI SOVEREIGN CORE v11.14 — LAPTOP KIT (7 layers LIVE + stage-1/e4d on schedule + RAM triage + no double-launch)
 Built from GitHub by the deterministic kit builder (tools/build_laptop_kit.py):
 kit source = kit-source-v11.14/ in this repo + worker.py from

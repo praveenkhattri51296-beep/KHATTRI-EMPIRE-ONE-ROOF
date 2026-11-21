@@ -11,6 +11,10 @@ Ed25519-signed Owner consent; this worker is a read-only monitor and never
 verifies consent, never publishes, and reports its own stance as
 publish_authorized=False.
 
+Kit v11.15+: first boot on a new kit version refreshes the long-lived
+sidecar consoles (SIDECAR-EPOCH.json) so swapped kit files take effect
+without a manual 1-START relaunch; the epoch state rides in the heartbeat.
+
 Exit codes:
   0 — completed requested cycle(s) cleanly (read-only checks passed)
   1 — fail-closed configuration/readiness error
@@ -652,6 +656,187 @@ def clear_update_health_required(ledger_path: Any) -> bool:
     except OSError:
         pass
     return False
+
+
+# Sidecar epoch refresh (kit v11.15+): the updater swaps kit FILES, but the five
+# sidecar consoles (keep-awake, mirror, nightly, scheduler, updater) keep running
+# the OLD code from memory until 1-START relaunches. The worker is the only
+# component that restarts automatically after an update (RESTART-FOR-UPDATE.flag
+# + START watchdog), so the first worker boot on a new kit version refreshes the
+# sidecars itself, then records the epoch. Matching-epoch boots are a no-op.
+# Windows-only; repo/CI/dev runs and non-kit layouts only record a skipped
+# receipt. Never raises, never blocks boot.
+SIDECAR_EPOCH_NAME = "SIDECAR-EPOCH.json"
+SIDECAR_EPOCH_SCHEMA = "khattri-worker-sidecar-epoch-v1"
+SIDECAR_EPOCH_MAX_RETRIES = 3
+# (window title, script rel to kit root, argv tail; {kit}/{runtime} expand).
+# 1-START-LIVE-24X7-CORE-V11.cmd `start "TITLE" /min ...` lines are the authority;
+# tests pin this table against them so the two can never drift. The updater is
+# killed last so an in-flight apply has the narrowest possible race window.
+SIDECAR_TABLE = (
+    ("KHATTRI-KEEP-AWAKE", "keep_awake.py",
+     ["--interval", "60"]),
+    ("KHATTRI-DRIVE-MIRROR", "app/scripts/laptop_runtime_mirror.py",
+     ["--watch", "--interval", "60", "--source-dir", "{runtime}"]),
+    ("KHATTRI-NIGHTLY-STATUS", "app/scripts/nightly_status.py",
+     ["--watch", "--interval", "60", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+    ("KHATTRI-SCHEDULER", "app/scripts/sovereign_scheduler.py",
+     ["--watch", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+    ("KHATTRI-AUTO-UPDATER", "app/scripts/auto_updater.py",
+     ["--watch", "--interval", "300", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+)
+
+
+def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
+    """Run one kill/spawn against Windows. Returns (ok, detail). Never raises."""
+    try:
+        if op == "kill":
+            proc = subprocess.run(
+                ["taskkill", "/F", "/FI", f"WINDOWTITLE eq {payload}"],
+                capture_output=True, text=True, timeout=60, check=False)
+            if proc.returncode == 0:
+                return True, "killed"
+            combined = f"{proc.stdout or ''}{proc.stderr or ''}".lower()
+            if "no tasks" in combined or "not found" in combined:
+                return True, "not_running"
+            return False, f"taskkill_rc={proc.returncode}"
+        if op == "spawn":
+            title, argv = payload
+            subprocess.Popen(
+                ["cmd", "/c", "start", str(title), "/min", *[str(a) for a in argv]],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, close_fds=True)
+            return True, "launched"
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return False, f"{op}_failed:{type(exc).__name__}"
+    return False, f"unknown_op:{op}"
+
+
+def read_sidecar_epoch(ledger_path: Any) -> dict[str, Any] | None:
+    """Bounded read of the epoch receipt for the heartbeat. Never raises."""
+    try:
+        marker = _sibling_marker_path(ledger_path, SIDECAR_EPOCH_NAME)
+        doc = _read_bounded_json(marker, limit=65536)
+        return doc if isinstance(doc, dict) else None
+    except Exception:  # noqa: BLE001 - epoch reads never break a cycle
+        return None
+
+
+def ensure_sidecar_epoch(ledger_path: Any, *, _runner: Any = None,
+                         _platform: str | None = None) -> dict[str, Any]:
+    """Boot-once sidecar refresh. Returns the receipt dict. Never raises.
+
+    Fail-closed at every step: unknown layout, unreadable version, non-Windows
+    and retry exhaustion all record an honest skipped/abandoned receipt and
+    leave every running process untouched. A partial refresh (some sidecar
+    failed to spawn) is retried on the next boot, at most
+    SIDECAR_EPOCH_MAX_RETRIES times, then abandoned loudly — never a kill loop.
+    """
+    try:
+        return _ensure_sidecar_epoch_inner(
+            ledger_path, _runner or _default_sidecar_runner,
+            _platform if _platform is not None else os.name)
+    except Exception as exc:  # noqa: BLE001 - epoch must never break boot
+        return {"schema": SIDECAR_EPOCH_SCHEMA, "state": "epoch_error",
+                "version": None, "written": False,
+                "error_type": type(exc).__name__}
+
+
+def _ensure_sidecar_epoch_inner(ledger_path: Any, runner: Any, platform: str) -> dict[str, Any]:
+    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    marker = _sibling_marker_path(ledger_path, SIDECAR_EPOCH_NAME)
+
+    def _write(state: str, version: str | None, extra: dict[str, Any]) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "schema": SIDECAR_EPOCH_SCHEMA,
+            "state": state,
+            "version": version,
+            "boot_utc": now,
+            "boot_pid": os.getpid(),
+            "publish_authorized": False,
+            "uploads_performed": 0,
+            "network_calls": 0,
+        }
+        payload.update(extra)
+        if marker is None:
+            payload["written"] = False
+            return payload
+        try:
+            if marker.is_symlink():
+                payload["written"] = False
+                return payload
+            tmp = marker.with_name(f".{marker.name}.tmp")
+            if tmp.is_symlink():
+                payload["written"] = False
+                return payload
+            tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+            os.replace(tmp, marker)
+            payload["written"] = True
+        except OSError:
+            payload["written"] = False
+        return payload
+
+    kit_root = _resolve_kit_root_from_ledger(ledger_path)
+    if kit_root is None:
+        return _write("skipped_not_a_kit_layout", None, {})
+    manifest = _read_bounded_json(kit_root / "VERSION.json", limit=65536)
+    live = (manifest or {}).get("version")
+    live = live if isinstance(live, str) and live.strip() else None
+    if live is None:
+        return _write("skipped_version_unreadable", None, {})
+    prev = read_sidecar_epoch(ledger_path) or {}
+    if (prev.get("version") == live
+            and prev.get("state") in ("refreshed", "already_current", "refresh_abandoned")):
+        return _write("already_current", live, {"previous_state": prev.get("state")})
+    retries = 0
+    if prev.get("version") == live and prev.get("state") == "refresh_partial":
+        try:
+            retries = int(prev.get("retries", 0))
+        except (TypeError, ValueError):
+            retries = 0
+    if retries >= SIDECAR_EPOCH_MAX_RETRIES:
+        return _write("refresh_abandoned", live, {"retries": retries})
+    if platform != "nt":
+        return _write("skipped_non_windows", live, {})
+    try:
+        runtime = Path(ledger_path).parent
+    except (TypeError, ValueError, OSError):
+        return _write("skipped_ledger_unresolvable", live, {})
+
+    kills: dict[str, Any] = {}
+    for title, _rel, _tail in SIDECAR_TABLE:
+        try:
+            ok, detail = runner("kill", title)
+        except Exception as exc:  # noqa: BLE001 - one kill never stops the refresh
+            ok, detail = False, f"kill_crashed:{type(exc).__name__}"
+        kills[title] = {"ok": bool(ok), "detail": str(detail)[:64]}
+
+    spawns: dict[str, Any] = {}
+    all_spawned = True
+    for title, rel, tail in SIDECAR_TABLE:
+        script = kit_root / rel
+        try:
+            usable = not script.is_symlink() and script.is_file()
+        except OSError:
+            usable = False
+        if not usable:
+            spawns[title] = {"ok": False, "detail": "script_missing"}
+            all_spawned = False
+            continue
+        argv = [sys.executable, "-I", "-B", str(script)] + [
+            a.replace("{kit}", str(kit_root)).replace("{runtime}", str(runtime)) for a in tail]
+        try:
+            ok, detail = runner("spawn", (title, argv))
+        except Exception as exc:  # noqa: BLE001 - one spawn never stops the refresh
+            ok, detail = False, f"spawn_crashed:{type(exc).__name__}"
+        spawns[title] = {"ok": bool(ok), "detail": str(detail)[:64]}
+        all_spawned = all_spawned and bool(ok)
+
+    if all_spawned:
+        return _write("refreshed", live,
+                      {"killed": kills, "spawned": spawns, "retries": 0})
+    return _write("refresh_partial", live,
+                  {"killed": kills, "spawned": spawns, "retries": retries + 1})
 
 
 # Kit Stage-1 ops sidecars (kit v11.8+): the Stage-1 suite runner
@@ -4270,6 +4455,16 @@ def main(argv: list[str] | None = None) -> int:
         write_update_health_confirmed(ledger_path, str((live_manifest or {}).get("version", "?")))
         print(f"CH1_CH2_WORKER_BOOT_PROBE_OK detail={boot_detail}", flush=True)
 
+    # Kit v11.15+: first boot on a new kit version refreshes the long-lived
+    # sidecar consoles (they would otherwise run the swapped-out code forever).
+    try:
+        sidecar_epoch = ensure_sidecar_epoch(ledger_path)
+    except Exception:  # noqa: BLE001 - epoch must never break boot
+        sidecar_epoch = {"schema": SIDECAR_EPOCH_SCHEMA, "state": "epoch_error",
+                         "version": None, "written": False}
+    print(f"CH1_CH2_WORKER_SIDECAR_EPOCH state={sidecar_epoch.get('state')} "
+          f"version={sidecar_epoch.get('version')}", flush=True)
+
     stop_signal = {"requested": False}
 
     def _on_signal(signum: int, frame: Any) -> None:
@@ -4540,6 +4735,10 @@ def main(argv: list[str] | None = None) -> int:
                             "stage1_suite": (report.get("stage1_ops") or {}).get("stage1_suite"),
                             "e4d_legal_hook": (report.get("stage1_ops") or {}).get("e4d_legal_hook"),
                             "e4d_executor_result": (report.get("stage1_ops") or {}).get("e4d_executor_result"),
+                            "sidecar_epoch": {
+                                "state": str((sidecar_epoch or {}).get("state", "unknown")),
+                                "version": (sidecar_epoch or {}).get("version"),
+                            },
                             "throttled": bool(report.get("throttled")),
                         },
                         root=root,

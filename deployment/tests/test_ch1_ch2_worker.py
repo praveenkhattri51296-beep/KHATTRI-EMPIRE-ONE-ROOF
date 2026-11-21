@@ -2422,3 +2422,104 @@ class Stage1OpsSummaryTests(unittest.TestCase):
             self.assertEqual(hb["stage1_suite"]["state"], "ok")
             self.assertEqual(hb["e4d_legal_hook"]["state"], "report_missing")
             self.assertIs(hb["publish_authorized"], False)
+
+
+class E4DExecutorResultTests(unittest.TestCase):
+    """Kit v11.9+: the worker surfaces the Phase-2 executor receipt for Owner
+    review. A missing receipt is the honest normal state; a present receipt is
+    quoted, never acted on."""
+
+    def test_missing_result_is_pending(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_missing")
+            self.assertIsNone(ops["e4d_executor_result"]["video_id"])
+
+    def test_present_receipt_is_quoted_without_secrets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text(json.dumps({
+                "schema": "KHATTRI_LEGAL_UPLOADER_RESULT_V1",
+                "ok": True,
+                "slot_id": "S01_A",
+                "video_id": "STUBVID12345",
+                "privacy": "private",
+                "uploaded_utc": "2026-11-20T23:30:00+00:00",
+            }), encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            res = ops["e4d_executor_result"]
+            self.assertEqual(res["state"], "receipt_present")
+            self.assertEqual(res["video_id"], "STUBVID12345")
+            self.assertEqual(res["privacy"], "private")
+            # The summary must never carry secret-shaped material.
+            self.assertNotIn("access_token", json.dumps(res))
+            self.assertNotIn("refresh_token", json.dumps(res))
+
+    def test_malformed_result_is_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "readiness_cycle", "cycle": 1, "ok": True})
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text("bogus{{{", encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_missing")
+            (Path(tmp) / worker.E4D_RESULT_NAME).write_text(
+                json.dumps({"ok": False}), encoding="utf-8")
+            ops = worker.summarize_stage1_ops(ledger)
+            self.assertEqual(ops["e4d_executor_result"]["state"], "report_invalid")
+
+
+class ThermalThrottleTests(unittest.TestCase):
+    """Kit v11.10+: the worker honors the thermal guard's THROTTLE.flag."""
+
+    def test_no_flag_means_not_throttled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            self.assertFalse(worker._throttle_active(ledger))
+            self.assertFalse(worker._throttle_active(None))
+
+    def test_flag_file_means_throttled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            (Path(tmp) / worker.THROTTLE_FLAG_NAME).write_text("THROTTLED test\n", encoding="utf-8")
+            self.assertTrue(worker._throttle_active(ledger))
+
+    def test_throttled_cycle_skips_staging_audit_keeps_gate_green(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            (staging / "big.bin").write_bytes(b"\x00" * 1024)
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=True)
+            staging_assets = report["security_posture"]["staging_assets"]
+            self.assertEqual(staging_assets["state"], "SKIPPED_THROTTLED")
+            self.assertTrue(staging_assets["ok"])
+            self.assertTrue(report["throttled"])
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(report["state"], "READY_MONITORING_PUBLISH_LOCKED")
+
+    def test_unthrottled_cycle_still_audits_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            (staging / "big.bin").write_bytes(b"\x00" * 1024)
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=False)
+            self.assertNotEqual(
+                report["security_posture"]["staging_assets"]["state"], "SKIPPED_THROTTLED")
+            self.assertFalse(report["throttled"])
+
+    def test_skip_stub_keeps_keys_every_consumer_reads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            staging = Path(tmp) / "staging"
+            staging.mkdir()
+            report = worker.evaluate_once(ROOT, cycle=1, staging_dir=staging, throttled=True)
+            stub = report["security_posture"]["staging_assets"]
+            for key in ("state", "ok", "configured"):
+                self.assertIn(key, stub)
+            # Consumer paths used in heartbeat + escort line must not crash.
+            self.assertTrue(report["ok"])
+            line = worker.format_vip_escort_line(report)
+            self.assertIn("throttled", line)

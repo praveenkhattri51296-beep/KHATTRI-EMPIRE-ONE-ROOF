@@ -434,6 +434,7 @@ def clear_update_restart_marker(ledger_path: Any) -> bool:
 # only yields an explicit pending state — never a failure, never a claim.
 STAGE1_SUITE_REPORT_NAME = "stage1-suite.json"
 E4D_HOOK_REPORT_NAME = "legal-uploader-hook.json"
+E4D_RESULT_NAME = "legal-uploader-result.json"
 _OPS_SIDECAR_MAX_BYTES = 256 * 1024
 
 
@@ -470,6 +471,7 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
     """
     suite = _read_ops_sidecar(ledger_path, STAGE1_SUITE_REPORT_NAME)
     hook = _read_ops_sidecar(ledger_path, E4D_HOOK_REPORT_NAME)
+    result = _read_ops_sidecar(ledger_path, E4D_RESULT_NAME)
     if suite is None:
         suite_summary: dict[str, Any] = {"state": "report_missing", "modules": {}}
     else:
@@ -498,12 +500,62 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
             "hook_claims_executed": bool(hook.get("upload_executed")),
             "worker_publish_authorized": False,
         }
+    # Kit v11.9+: the Phase-2 executor writes its result receipt next to the
+    # ledger on success. Surfaced for Owner review like any other claim; a
+    # missing receipt is the honest normal state (0 uploads to date).
+    if result is None:
+        result_summary: dict[str, Any] = {
+            "state": "report_missing",
+            "slot_id": None,
+            "video_id": None,
+            "uploaded_utc": None,
+        }
+    else:
+        result_summary = {
+            "state": "receipt_present" if result.get("ok") is True else "report_invalid",
+            "slot_id": result.get("slot_id"),
+            "video_id": result.get("video_id"),
+            "uploaded_utc": result.get("uploaded_utc"),
+            "privacy": result.get("privacy"),
+        }
     return {
         "schema": "khattri-worker-stage1-ops-v1",
         "stage1_suite": suite_summary,
         "e4d_legal_hook": hook_summary,
+        "e4d_executor_result": result_summary,
         "review_only": True,
     }
+
+
+# Thermal throttle flag (kit v11.10+): app/scripts/thermal_guard.py maintains
+# runtime/THROTTLE.flag while the laptop is hot or overloaded. The worker
+# honors it by stretching its cycle interval x4 and skipping the heavy
+# per-cycle staging SHA-256 audit (both resume automatically when the guard
+# clears the flag). The flag carries no payload; the reason lives in
+# runtime/thermal-guard.json. Never a halt, never a pause.
+THROTTLE_FLAG_NAME = "THROTTLE.flag"
+THROTTLE_INTERVAL_MULTIPLIER = 4
+THROTTLE_MAX_INTERVAL = 3600
+
+
+def _throttle_flag_path(ledger_path: Any) -> Path | None:
+    if ledger_path is None:
+        return None
+    try:
+        return Path(ledger_path).with_name(THROTTLE_FLAG_NAME)
+    except (TypeError, ValueError):
+        return None
+
+
+def _throttle_active(ledger_path: Any) -> bool:
+    """True while the thermal guard's flag is present. Never raises."""
+    flag = _throttle_flag_path(ledger_path)
+    if flag is None:
+        return False
+    try:
+        return bool(flag.is_symlink() or flag.is_file())
+    except OSError:
+        return False
 
 
 
@@ -2436,6 +2488,7 @@ def evaluate_once(
     clean_dir: Path | None = None,
     clean_max_age_seconds: int = 3600,
     auto_heal_stats: dict[str, Any] | None = None,
+    throttled: bool = False,
 ) -> dict[str, Any]:
     """Run one air-gapped CH1 + CH2 readiness, safe auto-cleaner, and self-defense cycle."""
     ch1 = probe_ch1(root)
@@ -2443,7 +2496,19 @@ def evaluate_once(
     contract_isolation = probe_contract_isolation(root)
     enclave = probe_hardware_enclave(root)
     vault = probe_secret_vault(vault_path, root)
-    staging_assets = audit_staging_assets(staging_dir, root)
+    if throttled:
+        # Thermal throttle: skip the heavy per-cycle staging SHA-256 audit.
+        # The stub keeps the ok/state keys every consumer reads; the gate
+        # stays green because throttling is backpressure, not a failure.
+        staging_assets = {
+            "state": "SKIPPED_THROTTLED",
+            "ok": True,
+            "configured": staging_dir is not None,
+            "scanned_files": 0,
+            "reason": "thermal_throttle_flag_active",
+        }
+    else:
+        staging_assets = audit_staging_assets(staging_dir, root)
     owner_identity = verify_owner_signature_gate(
         owner_pubkey_path,
         owner_attestation_path,
@@ -2545,6 +2610,8 @@ def evaluate_once(
         },
         "ch1": ch1,
         "ch2": ch2,
+        # Kit v11.10+: thermal-throttle backpressure state for this cycle.
+        "throttled": bool(throttled),
         # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
         # E4(d) legal-hook sidecars (missing sidecars surface as pending).
         "stage1_ops": summarize_stage1_ops(ledger_path),
@@ -2570,7 +2637,9 @@ def format_summary_line(report: dict[str, Any]) -> str:
         vault_tag = "failed"
 
     staging_info = posture.get("staging_assets", {})
-    if not staging_info.get("configured"):
+    if staging_info.get("state") == "SKIPPED_THROTTLED":
+        staging_tag = "throttled"
+    elif not staging_info.get("configured"):
         staging_tag = "optional"
     elif staging_info.get("ok"):
         staging_tag = f"clean({staging_info.get('scanned_files', 0)})"
@@ -2649,9 +2718,10 @@ def format_vip_escort_line(report: dict[str, Any]) -> str:
     ready_n = len(consign.get("ch1_ready_slots", []))
     pending_n = len(consign.get("ch1_pending_slots", []))
     if gate.get("cleared"):
+        throttle_note = " throttled=true" if report.get("throttled") else ""
         return (
             f"[KHATTRI-GATE CLEARED] {VIP_ESCORT_CALLOUT} "
-            f"(ch1_ready={ready_n} ch1_pending={pending_n} ch2={consign.get('ch2_active_episode')} publish_authorized=false)"
+            f"(ch1_ready={ready_n} ch1_pending={pending_n} ch2={consign.get('ch2_active_episode')} publish_authorized=false{throttle_note})"
         )
     return "[KHATTRI-GATE HALTED] STOPPER ENGAGED — Consignment held at checkpost (publish_authorized=false)"
 
@@ -3804,6 +3874,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cycle = 0
+        throttled_prev = False
         while True:
             dead_man = evaluate_dead_man_switch(root)
             if kill_switch_active(root) or dead_man["triggered"] or stop_signal["requested"]:
@@ -3834,6 +3905,15 @@ def main(argv: list[str] | None = None) -> int:
                 print("CH1_CH2_WORKER_RESTART_FOR_UPDATE reason=auto_updater_applied", flush=True)
                 return 2
 
+            # Thermal throttle (kit v11.10+): the guard's flag stretches this
+            # worker's cycle interval x4 and skips the heavy staging audit.
+            # Logged only on transitions; resumes automatically when clear.
+            throttled_now = _throttle_active(ledger_path)
+            if throttled_now != throttled_prev:
+                print(f"CH1_CH2_WORKER_THROTTLE state={'on' if throttled_now else 'off'} "
+                      f"reason=thermal_guard_flag", flush=True)
+            throttled_prev = throttled_now
+
             # Auto-Heal HTTP Dashboard Watchdog
             if server is not None:
                 srv_thread = getattr(server, "_khattri_thread", None)
@@ -3862,6 +3942,7 @@ def main(argv: list[str] | None = None) -> int:
                     clean_dir=clean_dir,
                     clean_max_age_seconds=args.clean_max_age_seconds,
                     auto_heal_stats=auto_heal_stats,
+                    throttled=throttled_now,
                 )
                 auto_heal_stats["consecutive_errors"] = 0
             except LedgerIntegrityError:
@@ -4012,6 +4093,8 @@ def main(argv: list[str] | None = None) -> int:
                             "publish_authorized": False,
                             "stage1_suite": (report.get("stage1_ops") or {}).get("stage1_suite"),
                             "e4d_legal_hook": (report.get("stage1_ops") or {}).get("e4d_legal_hook"),
+                            "e4d_executor_result": (report.get("stage1_ops") or {}).get("e4d_executor_result"),
+                            "throttled": bool(report.get("throttled")),
                         },
                         root=root,
                     )
@@ -4036,7 +4119,11 @@ def main(argv: list[str] | None = None) -> int:
                 return 0 if report["ok"] else 1
             if args.max_cycles > 0 and cycle >= args.max_cycles:
                 return 0 if report["ok"] else 1
-            for _ in range(args.interval):
+            # Throttled cycles sleep longer (x4, capped), checking the flag
+            # path each second so recovery does not wait out the stretch.
+            sleep_total = min(args.interval * (THROTTLE_INTERVAL_MULTIPLIER if throttled_now else 1),
+                              THROTTLE_MAX_INTERVAL)
+            for _ in range(max(int(sleep_total), 1)):
                 if kill_switch_active(root) or evaluate_dead_man_switch(root)["triggered"] or stop_signal["requested"]:
                     if not kill_switch_active(root) and not stop_signal["requested"]:
                         write_security_halt_marker(ledger_path, "dead_man_switch_env_hook")

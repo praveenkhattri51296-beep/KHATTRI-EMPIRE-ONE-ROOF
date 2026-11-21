@@ -23,7 +23,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.19 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.20 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C

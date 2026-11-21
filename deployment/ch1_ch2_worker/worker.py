@@ -1178,6 +1178,89 @@ def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
     }
 
 
+# Kit v11.20+: read-only Trading Paper Status display. The worker quotes ONE
+# file written by the owner's separate paper-trading process:
+#   G:\My Drive\KHATTRI-BLIND-OUTPUT\trading-status.json
+# STRICT CONTAINMENT (RULE 15 Zero-Mix, trading_finance_access=false):
+# - read-only: one bounded read per worker cycle; never writes, never signals,
+#   never starts/stops anything trading-related; no trade command exists here.
+# - no keys: sensitive-looking fields are dropped before display; only short
+#   scalar display fields survive (nested objects/lists are dropped: they can
+#   hide credentials, and display does not need them).
+# - no mix: the quote is a pure display fact and cannot influence the loop;
+#   a missing file is not_reported, garbage is report_invalid — never green.
+TRADING_PAPER_STATUS_PATH = "G:\\My Drive\\KHATTRI-BLIND-OUTPUT\\trading-status.json"
+TRADING_PAPER_SCHEMA = "KHATTRI_TRADING_PAPER_STATUS_V1"
+_TRADING_PAPER_SENSITIVE_SUBSTRINGS = (
+    "key", "secret", "token", "password", "passwd", "private", "auth",
+    "credential", "seed", "mnemonic", "signature", "signature", "passphrase")
+_TRADING_PAPER_MAX_FIELD_CHARS = 128
+_TRADING_PAPER_MAX_FIELDS = 24
+_TRADING_PAPER_MAX_BYTES = 65536
+
+
+def _trading_paper_blank(state: str) -> dict[str, Any]:
+    return {"schema": TRADING_PAPER_SCHEMA, "state": state, "mode": None,
+            "paper_only": False, "fields": {}, "reported": False}
+
+
+def read_trading_paper_status(*, _path: Any = None) -> dict[str, Any]:
+    """Quote the blind paper-trading status file. Pure display fact.
+
+    Returns {"schema", "state", "mode", "paper_only", "fields", "reported"}.
+    state is reported / not_reported / report_invalid. fields holds at most
+    24 display-safe scalars (over-long values truncated, sensitive-looking
+    keys dropped). paper_only is True only when the file explicitly says
+    mode == "paper". Never raises; never writes; never executes.
+    """
+    try:
+        candidate = _path if _path is not None else TRADING_PAPER_STATUS_PATH
+        path = Path(candidate)
+    except (TypeError, ValueError, OSError):
+        return _trading_paper_blank("report_invalid")
+    try:
+        if path.is_symlink():
+            return _trading_paper_blank("report_invalid")
+        if not path.is_file():
+            return _trading_paper_blank("not_reported")
+        try:
+            if path.stat().st_size > _TRADING_PAPER_MAX_BYTES:
+                return _trading_paper_blank("report_invalid")
+        except OSError:
+            return _trading_paper_blank("report_invalid")
+        raw = path.read_bytes()[:_TRADING_PAPER_MAX_BYTES + 1]
+        if len(raw) > _TRADING_PAPER_MAX_BYTES:
+            return _trading_paper_blank("report_invalid")
+        doc = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return _trading_paper_blank("report_invalid")
+    except Exception:  # noqa: BLE001 - quote errors never propagate
+        return _trading_paper_blank("report_invalid")
+    if not isinstance(doc, dict):
+        return _trading_paper_blank("report_invalid")
+    fields: dict[str, Any] = {}
+    try:
+        for name in sorted(doc.keys()):
+            if len(fields) >= _TRADING_PAPER_MAX_FIELDS:
+                break
+            if not isinstance(name, str) or not name.strip():
+                continue
+            lowered = name.strip().lower()
+            if any(bad in lowered for bad in _TRADING_PAPER_SENSITIVE_SUBSTRINGS):
+                continue
+            value = doc[name]
+            if value is None or isinstance(value, (bool, int, float)):
+                fields[name.strip()[:64]] = value
+            elif isinstance(value, str):
+                fields[name.strip()[:64]] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
+    except Exception:  # noqa: BLE001 - filtering never propagates
+        return _trading_paper_blank("report_invalid")
+    mode = fields.get("mode")
+    mode = mode if isinstance(mode, str) and mode else None
+    return {"schema": TRADING_PAPER_SCHEMA, "state": "reported", "mode": mode,
+            "paper_only": mode == "paper", "fields": fields, "reported": True}
+
+
 def summarize_sovereign_layers(
     ledger_path: Any,
     extras: dict[str, Any] | None = None,
@@ -3532,6 +3615,14 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="card"><div class="lbl">L7 · This command center</div><div id="sov_l7" class="val ok">—</div></div>
   </div>
 
+  <h2>Trading Paper · read-only display (RULE 15 Zero-Mix)</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Paper status</div><div id="trade_state" class="val">—</div></div>
+    <div class="card"><div class="lbl">Mode</div><div id="trade_mode" class="val">—</div></div>
+    <div class="card"><div class="lbl">Updated</div><div id="trade_updated" class="val">—</div></div>
+    <div class="card"><div class="lbl">Detail</div><div id="trade_detail" class="val">—</div></div>
+  </div>
+
   <h2>CH1 — Unfortunately Human · queue right now</h2>
   <div class="grid">
     <div class="card"><div class="lbl">Channel state</div><div id="ch1_state" class="val">—</div></div>
@@ -3638,6 +3729,25 @@ async function refresh(){
     sovShow('sov_l6', sovL, 'updater');
     sovShow('sov_health', sovL, 'health');
     sovShow('sov_l7', sovL, 'command_center');
+
+    // Trading Paper: read-only display only. UNKNOWN unless the blind
+    // paper-trading process reported; never green on missing data.
+    const tp = d.trading_paper || {};
+    const tpState = tp.state || 'not_reported';
+    set('trade_state',
+        tpState === 'reported'
+          ? (tp.paper_only ? 'REPORTED · paper mode' : 'REPORTED · NOT paper mode')
+          : tpState.toUpperCase().replace(/_/g, ' '),
+        tpState === 'reported' ? (tp.paper_only ? 'ok' : 'warn') : '');
+    set('trade_mode', (tp.mode || 'UNKNOWN').toUpperCase());
+    const tf = tp.fields || {};
+    set('trade_updated',
+        tf.updated_utc || tf.generated_utc || tf.timestamp || 'UNKNOWN');
+    const tpKeys = Object.keys(tf).filter(k =>
+      k !== 'mode' && k !== 'updated_utc' && k !== 'generated_utc' &&
+      k !== 'timestamp').slice(0, 3);
+    set('trade_detail',
+        tpKeys.length ? tpKeys.map(k => k + '=' + tf[k]).join(' · ') : '—');
 
     set('ch1_state', d.ch1_state || 'unknown');
     set('ch1_next', d.ch1_queue_next_slot || 'none ready',
@@ -3872,6 +3982,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "ch1_queue_blocked": int(state_ref.get("ch1_queue_blocked", 0) or 0),
                         "ch1_queue_total": int(state_ref.get("ch1_queue_total", 0) or 0),
                         "sovereign_layers": state_ref.get("sovereign_layers", {}),
+                        "trading_paper": state_ref.get("trading_paper", {}),
                     }
                 body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if snap["ok"] else 503
@@ -4944,6 +5055,14 @@ def main(argv: list[str] | None = None) -> int:
                         "unreported": ["summary_failed"],
                         "review_only": True,
                     }
+
+            # Kit v11.20+: quote the blind paper-trading status once per cycle
+            # for /inspector + the dashboard card. Read-only bounded file
+            # read; never raises, never influences the loop, never claims.
+            try:
+                state_ref["trading_paper"] = read_trading_paper_status()
+            except Exception:  # noqa: BLE001 - quote must never break a cycle
+                state_ref["trading_paper"] = _trading_paper_blank("report_invalid")
 
             # Kit v11.19+: per-cycle sidecar supervision (microseconds when
             # green). Never breaks a cycle: failures degrade the receipt only.

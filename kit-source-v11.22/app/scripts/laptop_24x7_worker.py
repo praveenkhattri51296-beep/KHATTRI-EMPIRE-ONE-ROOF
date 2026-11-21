@@ -687,6 +687,57 @@ SIDECAR_TABLE = (
 )
 
 
+# Kit v11.22: spawn verification budget. After launching a sidecar console,
+# the runner polls tasklist for the titled window a few times so the epoch
+# receipt says launched_verified (window observed) instead of blindly
+# claiming "launched". Best-effort and boot-only: a few seconds worst case.
+_SPAWN_VERIFY_POLLS = 6
+_SPAWN_VERIFY_SLEEP_SECONDS = 0.5
+
+
+def _sidecar_start_cmd(title: Any, argv: Any) -> list[str]:
+    """Build the cmd line that opens a titled minimized sidecar console.
+
+    The title MUST be double-quoted: ``start`` treats an unquoted first
+    word as the program to run (live-proven v11.21 bug: Windows popped
+    "cannot find 'KHATTRI-...'" and every epoch respawn silently died).
+    """
+    return ["cmd", "/c", "start", f'"{title}"', "/min",
+            *[str(a) for a in argv]]
+
+
+def _window_present(tasklist_text: str, title: Any) -> bool:
+    """True iff tasklist output shows the titled window (no-tasks aware)."""
+    try:
+        lowered = (tasklist_text or "").lower()
+    except (AttributeError, TypeError):
+        return False
+    if "no tasks" in lowered:
+        return False
+    try:
+        return str(title).lower() in lowered
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+def _verify_spawned_window(title: Any) -> bool:
+    """Poll tasklist until the titled console appears. Never raises."""
+    for _ in range(_SPAWN_VERIFY_POLLS):
+        try:
+            proc = subprocess.run(
+                ["tasklist", "/FI", f"WINDOWTITLE eq {title}"],
+                capture_output=True, text=True, timeout=30, check=False)
+            if proc.returncode == 0 and _window_present(proc.stdout or "", title):
+                return True
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return False
+        try:
+            time.sleep(_SPAWN_VERIFY_SLEEP_SECONDS)
+        except (OSError, ValueError):
+            return False
+    return False
+
+
 def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
     """Run one kill/spawn against Windows. Returns (ok, detail). Never raises."""
     try:
@@ -703,10 +754,12 @@ def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
         if op == "spawn":
             title, argv = payload
             subprocess.Popen(
-                ["cmd", "/c", "start", str(title), "/min", *[str(a) for a in argv]],
+                _sidecar_start_cmd(title, argv),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 stdin=subprocess.DEVNULL, close_fds=True)
-            return True, "launched"
+            if _verify_spawned_window(title):
+                return True, "launched_verified"
+            return True, "launched_unverified"
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return False, f"{op}_failed:{type(exc).__name__}"
     return False, f"unknown_op:{op}"

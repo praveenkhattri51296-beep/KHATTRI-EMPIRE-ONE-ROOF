@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T12:17:43+00:00",
+  "built_utc": "2026-11-21T13:02:00+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -11,6 +11,7 @@
     "7-SAFE-CLEANUP-DRYRUN.cmd",
     "8-MIRROR-RUNTIME-TO-DRIVE.cmd",
     "9-APPLY-PENDING-UPDATE.cmd",
+    "10-KEEPALIVE.cmd",
     "README-START-HERE-V11.txt",
     "blind_inspector.py",
     "bridge_device_agent.py",
@@ -45,7 +46,12 @@
     "1-START-LIVE-24X7-CORE-V11.cmd": {
       "bytes": 7563,
       "present": true,
-      "sha256": "137967deb841885a00b155fb996a84a88a55287605d4adcab08169b37bed18c7"
+      "sha256": "b80e02d4778a96b5b9d6aeb84eb74fbff4a6c92c015dd2b0f40baa55c5b2595a"
+    },
+    "10-KEEPALIVE.cmd": {
+      "bytes": 1310,
+      "present": true,
+      "sha256": "8f67933c82a66864ca27df351696c55abdd54fd823da7741ac4ad283bcca8903"
     },
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd": {
       "bytes": 83,
@@ -53,14 +59,14 @@
       "sha256": "f7cf710084262b4c8e3cd0726b127c197754e84b9cb1c2371332de25032f13a0"
     },
     "3-INSTALL-WINDOWS-AUTOSTART.cmd": {
-      "bytes": 487,
+      "bytes": 1028,
       "present": true,
-      "sha256": "9ca9f410e0f534e47d3196962b7e192308951dec2b38bd303f6f4b4a81d8a9aa"
+      "sha256": "d54780f168a3efd31d8b11b827c783a68d5170494a7d477b73e397315fbba7c8"
     },
     "4-REMOVE-WINDOWS-AUTOSTART.cmd": {
-      "bytes": 149,
+      "bytes": 223,
       "present": true,
-      "sha256": "c5231dd934d4636cdc3628123a57ca1915915c6f87c88159556ad1dd0551e8a1"
+      "sha256": "e3daa514e1ef98685a5ec878196a29c26f2bcf231b28ebadbdebc5a45fe79779"
     },
     "5-RUN-BRIDGE-DEVICE-AGENT.cmd": {
       "bytes": 851,
@@ -88,9 +94,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 32668,
+      "bytes": 33727,
       "present": true,
-      "sha256": "b712e3fcf0ef5ad65ae3b6eb21f642fbecba545c5dd279a545e53c1abce0e546"
+      "sha256": "1f764ff3ab4cd511c4a96c3914f4dfd19a6eb642233edef09c6973a426f64814"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 215432,
@@ -233,14 +239,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "75a441e4641822987d339107b4a00807c7e3f093",
+  "main_commit": "6ca22557a910c5f4a24bf4a509e1a470c1586b20",
   "network_calls": 0,
-  "notes": "v11.17: exact cloud_vs_laptop_24x7 field in nightly-status.json",
-  "previous_version": "11.16.0",
+  "notes": "v11.18: keep-alive task self-heals window-close worker death",
+  "previous_version": "11.17.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.17.0",
+  "version": "11.18.0",
   "worker_sha256": "28cb5582dfef00b3ad3c9dfe2036f9930d6aae4a8f30f56ae4beaff04056196b"
 }

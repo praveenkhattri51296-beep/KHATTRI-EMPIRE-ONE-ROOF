@@ -90,6 +90,7 @@ APP_FILES = (
     "7-SAFE-CLEANUP-DRYRUN.cmd",
     "8-MIRROR-RUNTIME-TO-DRIVE.cmd",
     "9-APPLY-PENDING-UPDATE.cmd",
+    "10-KEEPALIVE.cmd",
     "README-START-HERE-V11.txt",
     "blind_inspector.py",
     "bridge_device_agent.py",

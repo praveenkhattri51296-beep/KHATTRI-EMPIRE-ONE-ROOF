@@ -16,7 +16,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
   if exist "%SAFE_SIGN_DIR%\owner-attestation.json" (
     if exist "%SAFE_SIGN_DIR%\owner-attestation.sig" (
       if exist "%SAFE_SIGN_DIR%\blind-manifest.json" (
-        set "EXTRA_ARGS=--owner-pubkey "%SAFE_SIGN_DIR%\owner-pub.pem" --owner-attestation "%SAFE_SIGN_DIR%\owner-attestation.json" --owner-signature "%SAFE_SIGN_DIR%\owner-attestation.sig" --require-owner-signature --blind-manifest-path "%SAFE_SIGN_DIR%\blind-manifest.json""
+        set "EXTRA_ARGS=--owner-pubkey ^"%SAFE_SIGN_DIR%\owner-pub.pem^" --owner-attestation ^"%SAFE_SIGN_DIR%\owner-attestation.json^" --owner-signature ^"%SAFE_SIGN_DIR%\owner-attestation.sig^" --require-owner-signature --blind-manifest-path ^"%SAFE_SIGN_DIR%\blind-manifest.json^""
       )
     )
   )
@@ -60,12 +60,22 @@ if not "%PREFLIGHT_RC%"=="0" (
 rem --- start the Drive telemetry mirror beside the worker (auto-detects the sync folder) ---
 rem --- declare this kit version and flag a stale kit before any work starts ---
 python -I -B "%APP_DIR%\scripts\kit_version.py" --kit-root "%KIT_DIR%." > "%RUNTIME_DIR%\kit-version-check.log" 2>&1
+set "KIT_VER_RC=%ERRORLEVEL%"
 type "%RUNTIME_DIR%\kit-version-check.log"
+if "%KIT_VER_RC%" NEQ "0" (
+  echo [KHATTRI-BOOT] Kit version check failed (rc=%KIT_VER_RC%). Continuing anyway.
+)
 
 rem --- L1 integrity guard: prove every pinned hash at boot, heal from a ---
 rem --- verified snapshot when possible, else SECURITY-HALT.flag for a human ---
 python -I -B "%APP_DIR%\scripts\integrity_guard.py" --once --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%" > "%RUNTIME_DIR%\integrity-boot.log" 2>&1
+set "INTEGRITY_RC=%ERRORLEVEL%"
 type "%RUNTIME_DIR%\integrity-boot.log"
+if "%INTEGRITY_RC%"=="2" (
+  echo [KHATTRI-BOOT] Integrity guard halted the kit. See integrity-boot.log above.
+  pause
+  goto :EOF
+)
 if exist "%RUNTIME_DIR%\SECURITY-HALT.flag" (
   echo [KHATTRI-BOOT] *** SECURITY HALT *** integrity guard refused this kit.
   echo [KHATTRI-BOOT] A human must look first. Nothing else was started.

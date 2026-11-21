@@ -313,7 +313,11 @@ def main(argv: list[str] | None = None) -> int:
         print(p.read_text(encoding="utf-8"))
         return 0
 
-    rc, notes = check_kit(root, expected_version=args.expect_version)
+    try:
+        rc, notes = check_kit(root, expected_version=args.expect_version)
+    except Exception as exc:  # noqa: BLE001 - kit check must never crash the boot
+        print(f"KIT_CHECK_ERROR err={type(exc).__name__} path={_diag_path(root)}")
+        return 1
     for n in notes:
         print(n)
     return rc

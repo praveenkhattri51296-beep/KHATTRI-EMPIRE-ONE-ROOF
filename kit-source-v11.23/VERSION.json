@@ -45,9 +45,9 @@
   ],
   "files": {
     "1-START-LIVE-24X7-CORE-V11.cmd": {
-      "bytes": 7927,
+      "bytes": 8255,
       "present": true,
-      "sha256": "2d891ec4aa264fc9006adde8809b65a0e4059ede49bb3fe094103e9513e98bcd"
+      "sha256": "77fe478674da62609228f4d1b451202464f1f8ad08c27d06e518463422664260"
     },
     "10-KEEPALIVE.cmd": {
       "bytes": 1310,
@@ -158,6 +158,11 @@
       "bytes": 17510,
       "present": true,
       "sha256": "be47831fa58d9011176e1f351b18b3d15044c825fc993c0ed64a3542f05e4ad0"
+    },
+    "app/scripts/kit_version.py": {
+      "bytes": 13080,
+      "present": true,
+      "sha256": "2beddb9b8df966101d45f9f87d9c1e927599cbcdc95454b42aa4e8416c83cb1d"
     },
     "app/scripts/laptop_runtime_mirror.py": {
       "bytes": 23481,

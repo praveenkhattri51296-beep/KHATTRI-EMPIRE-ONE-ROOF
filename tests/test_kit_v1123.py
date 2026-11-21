@@ -300,7 +300,7 @@ class V1123EpochRegressionTests(unittest.TestCase):
     def test_start_banner_v1121_preflight_intact(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
         text = raw.decode("utf-8")
-        self.assertIn("v11.25", text)
+        self.assertIn("v11.26", text)
         self.assertIn("smart preflight", text)
         self.assertIn("boot_preflight.py", text)
         self.assertGreater(raw.count(b"\r\n"), 100)

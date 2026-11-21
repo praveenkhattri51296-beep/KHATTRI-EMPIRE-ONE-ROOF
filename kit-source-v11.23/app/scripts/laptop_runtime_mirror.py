@@ -86,6 +86,11 @@ MIRRORABLE = (
     "legal-uploader-hook.json",
     "e4d-probe.json",
     "storage-pool.json",
+    # Kit v11.26: iPhone PWA live status + readiness — synced to
+    # G:\My Drive\KHATTRI-BLIND-OUTPUT\ every cycle so the Owner sees it
+    # on Drive and locally at 127.0.0.1:8090.
+    "live-status.html",
+    "live-readiness.json",
 )
 
 # Crash receipts: copied when present (a death must be visible from Drive),

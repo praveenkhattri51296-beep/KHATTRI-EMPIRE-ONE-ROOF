@@ -36,3 +36,6 @@ toonbaazi/output/*
 
 # Deterministic kit builder output (ships to Drive, rebuildable any time).
 dist/
+runtime/
+live-status.html
+live-readiness.json

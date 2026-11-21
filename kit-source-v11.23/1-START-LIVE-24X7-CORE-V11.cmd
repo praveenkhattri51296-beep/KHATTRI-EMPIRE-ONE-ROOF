@@ -11,6 +11,77 @@ set "SAFE_SIGN_DIR=%KIT_DIR%\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE"
 
 if not exist "%SCRATCH_DIR%" mkdir "%SCRATCH_DIR%"
 
+rem --- v11.25 Zero-Manual Signature & State Carry-Over ---
+rem --- Carry over Owner Ed25519 signature bundle + valid runtime state from ---
+rem --- any prior Khattri-Sovereign-Core-v11* folder on D: or G: so owner_signature_bound ---
+rem --- never resets to false across kit swaps. ---
+set "SIG_CARRIED=0"
+for %%D in (D G) do (
+  for /d %%P in ("%%D:\Khatri-Sovereign-Core-v11*" "D:\Khattri-Sovereign-Core-v11*" "%%D:\Khatri-Sovereign-Core-v11.16*" "%%D:\Khattri-Sovereign-Core-v11.16*") do (
+    if exist "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-pub.pem" (
+      if not exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
+        if not exist "%SAFE_SIGN_DIR%" mkdir "%SAFE_SIGN_DIR%"
+        copy "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-pub.pem" "%SAFE_SIGN_DIR%\owner-pub.pem" >nul
+        set "SIG_CARRIED=1"
+      )
+    )
+    if exist "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-attestation.json" (
+      if not exist "%SAFE_SIGN_DIR%\owner-attestation.json" (
+        if not exist "%SAFE_SIGN_DIR%" mkdir "%SAFE_SIGN_DIR%"
+        copy "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-attestation.json" "%SAFE_SIGN_DIR%\owner-attestation.json" >nul
+        set "SIG_CARRIED=1"
+      )
+    )
+    if exist "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-attestation.sig" (
+      if not exist "%SAFE_SIGN_DIR%\owner-attestation.sig" (
+        if not exist "%SAFE_SIGN_DIR%" mkdir "%SAFE_SIGN_DIR%"
+        copy "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\owner-attestation.sig" "%SAFE_SIGN_DIR%\owner-attestation.sig" >nul
+        set "SIG_CARRIED=1"
+      )
+    )
+    if exist "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\blind-manifest.json" (
+      if not exist "%SAFE_SIGN_DIR%\blind-manifest.json" (
+        if not exist "%SAFE_SIGN_DIR%" mkdir "%SAFE_SIGN_DIR%"
+        copy "%%P\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE\blind-manifest.json" "%SAFE_SIGN_DIR%\blind-manifest.json" >nul
+        set "SIG_CARRIED=1"
+      )
+    )
+  )
+)
+if "%SIG_CARRIED%"=="1" (
+  echo [KHATTRI-BOOT] Owner signature bundle carried over from prior kit folder.
+) else (
+  echo [KHATTRI-BOOT] No prior kit signature bundle found (first boot or clean slate).
+)
+
+rem --- Carry over valid runtime state (heartbeat, sidecar epoch, kit version) ---
+rem --- from any prior kit folder so sidecars don't need to be re-spawned from ---
+rem --- scratch on every swap. ---
+set "STATE_CARRIED=0"
+for %%D in (D G) do (
+  for /d %%P in ("%%D:\Khatri-Sovereign-Core-v11*" "D:\Khattri-Sovereign-Core-v11*" "%%D:\Khatri-Sovereign-Core-v11.16*" "%%D:\Khattri-Sovereign-Core-v11.16*") do (
+    if exist "%%P\runtime\heartbeat.json" (
+      if not exist "%RUNTIME_DIR%\heartbeat.json" (
+        if not exist "%RUNTIME_DIR%" mkdir "%RUNTIME_DIR%"
+        copy "%%P\runtime\heartbeat.json" "%RUNTIME_DIR%\heartbeat.json" >nul
+        set "STATE_CARRIED=1"
+      )
+    )
+    if exist "%%P\runtime\SIDECAR-EPOCH.json" (
+      if not exist "%RUNTIME_DIR%\SIDECAR-EPOCH.json" (
+        if not exist "%RUNTIME_DIR%" mkdir "%RUNTIME_DIR%"
+        copy "%%P\runtime\SIDECAR-EPOCH.json" "%RUNTIME_DIR%\SIDECAR-EPOCH.json" >nul
+        set "STATE_CARRIED=1"
+      )
+    )
+  )
+)
+if "%STATE_CARRIED%"=="1" (
+  echo [KHATTRI-BOOT] Runtime state carried over from prior kit folder.
+) else (
+  echo [KHATTRI-BOOT] No prior kit runtime state found (first boot or clean slate).
+)
+
 set "EXTRA_ARGS="
 if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
   if exist "%SAFE_SIGN_DIR%\owner-attestation.json" (
@@ -23,7 +94,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.23 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.25 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C

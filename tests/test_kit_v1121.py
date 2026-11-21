@@ -1,4 +1,4 @@
-"""v11.20 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
+"""v11.21 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
 
 Plus zero-regression pins for the v11.15 sidecar epoch-restart and the
 standing locks (RULE 10 no-pem, no wipe semantics, no trading hooks).
@@ -23,13 +23,13 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.20"
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.21"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
-def load_kit_module(name, tag="t1120"):
+def load_kit_module(name, tag="t1121"):
     path = SCRIPTS / name
     spec = importlib.util.spec_from_file_location(f"_{tag}_{path.stem}", path)
     mod = importlib.util.module_from_spec(spec)
@@ -42,7 +42,7 @@ def backdate(path, days):
     os.utime(path, (past, past))
 
 
-class V1120PoolTests(unittest.TestCase):
+class V1121PoolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pool = load_kit_module("storage_pool.py")
@@ -72,7 +72,7 @@ class V1120PoolTests(unittest.TestCase):
         return runtime
 
     def test_compress_old_log_roundtrip(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-gz-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-gz-") as tmp:
             runtime = self._runtime(tmp)
             body = ("the quick brown fox jumps over the lazy dog " * 200).encode()
             old = runtime / "watchdog-errors.log"
@@ -92,7 +92,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["compressed"], 1)
 
     def test_live_state_and_secrets_untouched(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-safe-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-safe-") as tmp:
             runtime = self._runtime(tmp)
             victims = {
                 "heartbeat.json": b'{"cycle":1}',
@@ -119,7 +119,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 0)
 
     def test_firewall_blocked_log_skipped(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-fw-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-fw-") as tmp:
             runtime = self._runtime(tmp)
             evil = runtime / "suspicious.log"
             evil.write_text("note key=" + secrets.token_urlsafe(30) + "\n")
@@ -133,7 +133,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertTrue(any(r.startswith("firewall_blocked") for r in reasons), reasons)
 
     def test_dedupe_keeps_newest(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-dd-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-dd-") as tmp:
             runtime = self._runtime(tmp)
             body = ("plain prose log line here " * 100).encode()
             first = runtime / "a.log"
@@ -152,7 +152,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 1)
 
     def test_routing_moves_cold_archive_with_receipt(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-route-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-route-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -177,7 +177,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertEqual(report["routing"]["moved"], 1)
 
     def test_routing_skips_without_cold_target(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-noroute-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-noroute-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -193,7 +193,7 @@ class V1120PoolTests(unittest.TestCase):
             self.assertIn("no_cold_target", report["routing"]["skip_reasons"])
 
 
-class V1120PagefileTests(unittest.TestCase):
+class V1121PagefileTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tg = load_kit_module("thermal_guard.py")
@@ -212,7 +212,7 @@ class V1120PagefileTests(unittest.TestCase):
         self.assertIsInstance(pf["present"], bool)
 
     def test_report_carries_pagefile_and_note_key(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-pf-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-pf-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             report = self.tg.build_report(runtime, SCRIPTS)
@@ -220,7 +220,7 @@ class V1120PagefileTests(unittest.TestCase):
             self.assertIn("pagefile_note", report)
 
     def test_note_when_low_ram_and_no_pagefile(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-note-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-note-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             fake_sample = {"cpu_percent": 10.0, "mem_percent": 95.5, "disk_percent": 10.0,
@@ -234,13 +234,13 @@ class V1120PagefileTests(unittest.TestCase):
             self.assertEqual(report["instant_level"], level)
 
 
-class V1120StaggerTests(unittest.TestCase):
+class V1121StaggerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.s1 = load_kit_module("stage1_suite.py")
 
     def test_ram_gate_defers_heavy_keeps_ch2(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-ram-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-ram-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -255,7 +255,7 @@ class V1120StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_no_inputs_no_deferral_labels(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-noinp-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-noinp-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             with mock.patch.object(self.s1, "_mem_percent", return_value=90.0), \
@@ -267,7 +267,7 @@ class V1120StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_healthy_ram_runs_normally(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-ok-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-ok-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -280,7 +280,7 @@ class V1120StaggerTests(unittest.TestCase):
             self.assertGreaterEqual(slept.call_count, 5)  # stagger pauses between modules
 
 
-class V1120EpochRegressionTests(unittest.TestCase):
+class V1121EpochRegressionTests(unittest.TestCase):
     def test_sidecar_table_still_pins_1_start(self):
         text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
         rows = re.findall(r'^start "([^"]+)" /min python -I -B "([^"]+)"(.*)$', text, flags=re.M)
@@ -297,15 +297,16 @@ class V1120EpochRegressionTests(unittest.TestCase):
         kit_worker = (KIT_SOURCE / "app/scripts/laptop_24x7_worker.py").read_bytes()
         self.assertEqual(kit_worker, repo_worker)
 
-    def test_start_banner_v1116_guard_intact(self):
+    def test_start_banner_v1121_preflight_intact(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
         text = raw.decode("utf-8")
-        self.assertIn("v11.20", text)
-        self.assertIn("double-launch guard", text)
+        self.assertIn("v11.21", text)
+        self.assertIn("smart preflight", text)
+        self.assertIn("boot_preflight.py", text)
         self.assertGreater(raw.count(b"\r\n"), 100)
 
 
-class V1120LockTests(unittest.TestCase):
+class V1121LockTests(unittest.TestCase):
     def test_rule10_no_keys_in_kit(self):
         offenders = [str(p) for p in KIT_SOURCE.rglob("*")
                      if p.is_file() and p.suffix.lower() in (".pem", ".key", ".kdbx", ".pfx", ".p12")]
@@ -325,7 +326,7 @@ class V1120LockTests(unittest.TestCase):
             self.assertNotIn("wipe", src.replace("no wipe semantics", ""), name)
 
 
-class V1120SignatureArchiveTests(unittest.TestCase):
+class V1121SignatureArchiveTests(unittest.TestCase):
     BUNDLE = ("owner-pub.pem", "owner-attestation.json",
               "owner-attestation.sig", "blind-manifest.json")
 
@@ -406,12 +407,12 @@ class V1120SignatureArchiveTests(unittest.TestCase):
             _, blobs = self._bundle_kit(live)
             staged = tmp / "staged"
             (staged / "app" / "scripts").mkdir(parents=True)
-            (staged / "VERSION.json").write_text('{"version": "11.20.0"}')
+            (staged / "VERSION.json").write_text('{"version": "11.21.0"}')
             (staged / "app" / "scripts" / "kit_version.py").write_text(stub)
             runtime = tmp / "runtime"
             runtime.mkdir()
             ok, reason, backup = self.updater.apply_update(
-                live, runtime, staged, "11.20.0")
+                live, runtime, staged, "11.21.0")
             self.assertTrue(ok, reason)
             self.assertIn("signature=preserved", reason)
             for name, blob in blobs.items():
@@ -482,7 +483,7 @@ class V1120SignatureArchiveTests(unittest.TestCase):
             self.assertNotIn(banned, src)
 
 
-class V1120CloudVsLaptopTests(unittest.TestCase):
+class V1121CloudVsLaptopTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.nightly = load_kit_module("nightly_status.py")
@@ -601,7 +602,7 @@ class V1120CloudVsLaptopTests(unittest.TestCase):
             self.assertNotIn(banned, src)
 
 
-class V1120KeepaliveTests(unittest.TestCase):
+class V1121KeepaliveTests(unittest.TestCase):
     def _read_cmd(self, name):
         raw = (KIT_SOURCE / name).read_bytes()
         return raw, raw.decode("utf-8")
@@ -651,32 +652,32 @@ class V1120KeepaliveTests(unittest.TestCase):
         self.assertIn('schtasks /Delete /TN "KhattriSovereignCoreV11-KeepAlive" /F', text)
         self.assertNotIn("/Create", text)
 
-    def test_app_files_39_includes_keepalive(self):
+    def test_app_files_40_includes_keepalive(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 39)
+        self.assertEqual(len(kit_version.APP_FILES), 40)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
 
-    def test_sidecars_untouched_since_v1119_except_nightly(self):
-        # Chain of custody: v11.20 intentionally changes ONLY nightly_status.py
-        # (trading_paper_status display field); the other 7 sidecars stay
-        # byte-equal to main's v11.19 (which equaled v11.18's, which equaled
-        # v11.17's — proven by the earlier suites).
+    def test_all_sidecars_untouched_since_v1120(self):
+        # Chain of custody: v11.21 changes NO sidecar script (worker included);
+        # all 8 stay byte-equal to main's v11.20. Only 1-START, kit_version,
+        # banner, README differ, plus the new boot_preflight.py.
         import subprocess
         for rel in ("app/scripts/sovereign_scheduler.py",
                     "app/scripts/laptop_runtime_mirror.py",
                     "app/scripts/storage_pool.py",
+                    "app/scripts/nightly_status.py",
                     "app/scripts/auto_updater.py",
                     "app/scripts/stage1_suite.py",
                     "app/scripts/thermal_guard.py",
                     "app/scripts/e4d_probe.py"):
             proc = subprocess.run(
-                ["git", "show", f"main:kit-source-v11.19/{rel}"],
+                ["git", "show", f"main:kit-source-v11.20/{rel}"],
                 capture_output=True, cwd=REPO_ROOT, timeout=30)
             self.assertEqual(proc.returncode, 0, rel)
             self.assertEqual((KIT_SOURCE / rel).read_bytes(), proc.stdout, rel)
 
 
-def make_supervised_kit(base, now, ages, version="11.20.0"):
+def make_supervised_kit(base, now, ages, version="11.21.0"):
     """Fake kit + proof files.
 
     ages maps sidecar title -> seconds-ago (fresh/stale), None (missing) or
@@ -725,7 +726,7 @@ class SuperviseRunner:
         return True, "mock-launched"
 
 
-class V1120SupervisorTests(unittest.TestCase):
+class V1121SupervisorTests(unittest.TestCase):
     NOW = datetime(2026, 11, 21, 14, 0, 0, tzinfo=timezone.utc)
     FRESH = {"KHATTRI-DRIVE-MIRROR": 30,
              "KHATTRI-NIGHTLY-STATUS": 30,
@@ -741,7 +742,7 @@ class V1120SupervisorTests(unittest.TestCase):
         return W.supervise_sidecars(ledger, **kw)
 
     def test_all_fresh_green_zero_calls(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
             runner = SuperviseRunner()
             receipt = self._run(ledger, runner)
@@ -753,13 +754,13 @@ class V1120SupervisorTests(unittest.TestCase):
                 self.assertEqual(entry["action"], "none")
 
     def test_stale_boundary_exact(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 300})
             _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
             receipt = self._run(ledger, SuperviseRunner())
             self.assertEqual(
                 receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["proof"], "fresh")
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 301})
             _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
             receipt = self._run(ledger, SuperviseRunner())
@@ -769,7 +770,7 @@ class V1120SupervisorTests(unittest.TestCase):
                 receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
 
     def test_stale_mirror_kill_then_spawn_exact_argv(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
             kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
             runner = SuperviseRunner()
@@ -788,7 +789,7 @@ class V1120SupervisorTests(unittest.TestCase):
             self.assertNotIn("{runtime}", " ".join(argv))
 
     def test_missing_proof_respawns(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-NIGHTLY-STATUS": None})
             _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
             runner = SuperviseRunner()
@@ -799,7 +800,7 @@ class V1120SupervisorTests(unittest.TestCase):
             self.assertIn(("spawn", "KHATTRI-NIGHTLY-STATUS"), runner.calls)
 
     def test_garbage_and_future_timestamps_never_fresh(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-AUTO-UPDATER": "garbage",
                                        "KHATTRI-SCHEDULER": "future"})
             _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
@@ -812,7 +813,7 @@ class V1120SupervisorTests(unittest.TestCase):
             self.assertEqual(receipt["respawns_total"], 2)
 
     def test_cooldown_forbids_respawn_storm(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
             kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
             (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
@@ -836,7 +837,7 @@ class V1120SupervisorTests(unittest.TestCase):
         for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
                             ("SECURITY-HALT.flag", "runtime")):
             with self.subTest(flag=flag), \
-                    tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+                    tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
                 ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
                 kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
                 (kit / where / flag).write_text("halt\n")
@@ -849,7 +850,7 @@ class V1120SupervisorTests(unittest.TestCase):
                 self.assertEqual(runner.calls, [])
 
     def test_boot_grace_skips_supervision(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ages = {"KHATTRI-DRIVE-MIRROR": 9999,
                     "KHATTRI-NIGHTLY-STATUS": None,
                     "KHATTRI-SCHEDULER": "garbage",
@@ -863,7 +864,7 @@ class V1120SupervisorTests(unittest.TestCase):
             self.assertEqual(runner.calls, [])
 
     def test_skipped_non_windows_and_non_kit(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
             runner = SuperviseRunner()
             receipt = W.supervise_sidecars(
@@ -871,7 +872,7 @@ class V1120SupervisorTests(unittest.TestCase):
                 _runner=runner, _platform="posix", _now=self.NOW)
             self.assertEqual(receipt["state"], "skipped_non_windows")
             self.assertEqual(runner.calls, [])
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             ledger = Path(tmp) / "runtime" / "khattri_v11_ledger.jsonl"
             ledger.parent.mkdir(parents=True)
             ledger.write_text("{}\n")
@@ -886,18 +887,18 @@ class V1120SupervisorTests(unittest.TestCase):
         titles = [t for t, _p, _k, _s, _c in W.SUPERVISE_TABLE]
         self.assertEqual(len(titles), 4)
         self.assertNotIn("KHATTRI-KEEP-AWAKE", titles)
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
             receipt = self._run(ledger, SuperviseRunner())
             self.assertNotIn("KHATTRI-KEEP-AWAKE", receipt["sidecars"])
 
     def test_epoch_refactor_behavior_identical(self):
         runner = SuperviseRunner()
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             kit = Path(tmp) / "kit"
             (kit / "runtime").mkdir(parents=True)
             (kit / "app" / "scripts").mkdir(parents=True)
-            (kit / "VERSION.json").write_text(json.dumps({"version": "11.20.0"}))
+            (kit / "VERSION.json").write_text(json.dumps({"version": "11.21.0"}))
             (kit / "app" / "scripts" / "kit_version.py").write_text("# checker\n")
             for _title, rel, _tail in W.SIDECAR_TABLE:
                 dest = kit / rel
@@ -925,7 +926,7 @@ class V1120SupervisorTests(unittest.TestCase):
                          hashlib.sha256(staged).hexdigest())
 
 
-class V1120TradingPaperTests(unittest.TestCase):
+class V1121TradingPaperTests(unittest.TestCase):
     CANNED = {
         "mode": "paper",
         "updated_utc": "2026-11-21T14:00:00+00:00",
@@ -952,7 +953,7 @@ class V1120TradingPaperTests(unittest.TestCase):
         return p
 
     def test_worker_missing_file_not_reported(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             quote = W.read_trading_paper_status(
                 _path=str(Path(tmp) / "nope.json"))
             self.assertEqual(quote["state"], "not_reported")
@@ -964,7 +965,7 @@ class V1120TradingPaperTests(unittest.TestCase):
                              "not_reported")
 
     def test_worker_invalid_inputs_report_invalid(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             bad = Path(tmp) / "bad.json"
             bad.write_text("{oops", encoding="utf-8")
             self.assertEqual(
@@ -981,7 +982,7 @@ class V1120TradingPaperTests(unittest.TestCase):
                 "not_reported")
 
     def test_worker_reported_redacted(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             quote = W.read_trading_paper_status(
                 _path=str(self._canned_file(tmp)))
             self.assertEqual(quote["state"], "reported")
@@ -1001,7 +1002,7 @@ class V1120TradingPaperTests(unittest.TestCase):
             self.assertEqual(len(fields["long_field"]), 128)
 
     def test_worker_non_paper_mode_not_green(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             doc = dict(self.CANNED, mode="live")
             quote = W.read_trading_paper_status(
                 _path=str(self._canned_file(tmp, doc)))
@@ -1010,14 +1011,14 @@ class V1120TradingPaperTests(unittest.TestCase):
             self.assertFalse(quote["paper_only"])
 
     def test_worker_field_cap_24(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             doc = {f"f{i:02d}": i for i in range(40)}
             quote = W.read_trading_paper_status(
                 _path=str(self._canned_file(tmp, doc)))
             self.assertEqual(len(quote["fields"]), 24)
 
     def test_worker_never_raises_symlink_oversize_garbage(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             target = self._canned_file(tmp)
             link = Path(tmp) / "link.json"
             os.symlink(target, link)
@@ -1034,7 +1035,7 @@ class V1120TradingPaperTests(unittest.TestCase):
                 self.assertIn(quote["state"], ("not_reported", "report_invalid"))
 
     def test_nightly_quoter_identical_contract_no_drift(self):
-        with tempfile.TemporaryDirectory(prefix="t1120-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
             canned = str(self._canned_file(tmp))
             self.assertEqual(
                 self.nightly.read_trading_paper_status(canned),
@@ -1089,6 +1090,280 @@ class V1120TradingPaperTests(unittest.TestCase):
                       ).read_text(encoding="utf-8")
         self.assertIn('"trading_finance_access": False', worker_src)
         self.assertNotIn('"trading_finance_access": True', worker_src)
+
+
+def netstat_held(pid, port=8090):
+    return ("  TCP    127.0.0.1:%d         0.0.0.0:0              LISTENING       %d\r\n"
+            "  TCP    127.0.0.1:8080         0.0.0.0:0              LISTENING       9999\r\n"
+            "  UDP    0.0.0.0:8090           *:*                                    5555\r\n"
+            % (port, pid))
+
+
+class FakePreflightRunner:
+    def __init__(self, netstat_replies, images=None, sticky_port=False):
+        self.netstat_replies = list(netstat_replies)
+        self.images = dict(images or {})
+        self.sticky_port = sticky_port
+        self.calls = []
+
+    def _netstat(self):
+        if len(self.netstat_replies) > 1:
+            return self.netstat_replies.pop(0)
+        return self.netstat_replies[0] if self.netstat_replies else ""
+
+    def __call__(self, op, payload):
+        self.calls.append((op, payload))
+        if op == "netstat":
+            return True, self._netstat()
+        if op == "tasklist":
+            img = self.images.get(payload)
+            if img is None:
+                return True, "INFO: No tasks are running which match the criteria."
+            return True, ("Image Name                     PID Session\n"
+                          f"{img}  {payload} Console  1  10,000 K")
+        if op in ("taskkill", "taskkill_force"):
+            if not self.sticky_port:
+                self.netstat_replies = [""]
+            return True, "mock-killed"
+        if op == "kill_title":
+            return True, "mock-title-killed"
+        return False, f"unknown_op:{op}"
+
+
+class FakeClock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class V1121PreflightTests(unittest.TestCase):
+    NOW = datetime(2026, 11, 21, 15, 0, 0, tzinfo=timezone.utc)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pre = load_kit_module("boot_preflight.py")
+
+    def _kit(self, base, pid=1111, age_s=30, live="11.21.0",
+             running="11.21.0", heartbeat=True, version=True):
+        kit = Path(base) / "kit"
+        (kit / "runtime").mkdir(parents=True)
+        (kit / "app" / "scripts").mkdir(parents=True)
+        if version == "GARBAGE":
+            (kit / "VERSION.json").write_text("{oops", encoding="utf-8")
+        elif version:
+            (kit / "VERSION.json").write_text(json.dumps({"version": live}))
+        if heartbeat:
+            doc = {"pid": pid,
+                   "updated_at_utc": (self.NOW - timedelta(seconds=age_s)).isoformat()}
+            if running != "MISSING":
+                doc["sidecar_epoch"] = {"state": "already_current",
+                                        "version": running}
+            (kit / "runtime" / "heartbeat.json").write_text(json.dumps(doc))
+        return kit
+
+    def _run(self, kit, runner, **kw):
+        clock = FakeClock()
+        kw.setdefault("_platform", "nt")
+        kw.setdefault("_now", self.NOW)
+        kw.setdefault("_monotonic", clock)
+        kw.setdefault("_sleep", clock.sleep)
+        return self.pre.preflight(kit, kit / "runtime", 8090,
+                                  _runner=runner, **kw)
+
+    def _kills(self, runner):
+        return [c for c in runner.calls
+                if c[0] in ("taskkill", "taskkill_force", "kill_title")]
+
+    def test_port_free_proceeds_no_kills(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp)
+            runner = FakePreflightRunner([""])
+            receipt = self._run(kit, runner)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("proceed", 0))
+            self.assertEqual(receipt["reason"], "port_free")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_same_version_healthy_already_live(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("already_live", 2))
+            self.assertEqual(self._kills(runner), [])
+
+    def test_stale_same_version_replaced_graceful_first(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("proceed", 0))
+            self.assertEqual(receipt["reason"], "replaced_graceful")
+            kills = self._kills(runner)
+            self.assertEqual(kills[0], ("taskkill", 1111))
+            self.assertNotIn(("taskkill_force", 1111), kills)
+            titles = [p for op, p in kills if op == "kill_title"]
+            self.assertEqual(titles, list(self.pre.SIDECAR_TITLES))
+
+    def test_older_version_fresh_replaced(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=30, live="11.21.0", running="11.20.0")
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "pythonw.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("proceed", 0))
+            self.assertIn(("taskkill", 1111), self._kills(runner))
+
+    def test_pid_mismatch_other_kit_refused_zero_kills(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, pid=1111, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(2222)],
+                                         images={2222: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("refused", 3))
+            self.assertEqual(receipt["reason"], "other_kit_owns_port")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_missing_heartbeat_port_held_refused(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, heartbeat=False)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual(receipt["reason"], "heartbeat_missing_port_held")
+            self.assertEqual(receipt["exit_code"], 3)
+            self.assertEqual(self._kills(runner), [])
+
+    def test_squatter_non_python_refused(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "chrome.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual(receipt["reason"], "squatter_not_python")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_version_unverifiable_fresh_refused_fail_closed(self):
+        for kw in ({"version": "GARBAGE"}, {"version": False},
+                   {"running": "MISSING"}):
+            with self.subTest(kw=kw), \
+                    tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+                kit = self._kit(tmp, age_s=30, **kw)
+                runner = FakePreflightRunner([netstat_held(1111)],
+                                             images={1111: "python.exe"})
+                receipt = self._run(kit, runner)
+                self.assertEqual(receipt["reason"],
+                                 "version_unverifiable_worker_alive")
+                self.assertEqual(self._kills(runner), [])
+
+    def test_halt_flags_forbid_any_kill(self):
+        for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
+                            ("SECURITY-HALT.flag", "runtime")):
+            with self.subTest(flag=flag), \
+                    tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+                kit = self._kit(tmp, age_s=9999, live="11.21.0",
+                                running="11.18.0")
+                (kit / where / flag).write_text("halt\n")
+                runner = FakePreflightRunner([netstat_held(1111)],
+                                             images={1111: "python.exe"})
+                receipt = self._run(kit, runner)
+                self.assertEqual(receipt["reason"], "owner_halted_no_touch")
+                self.assertEqual(receipt["exit_code"], 3)
+                self.assertEqual(self._kills(runner), [])
+
+    def test_port_never_freed_fails_loud_after_force(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"},
+                                         sticky_port=True)
+            receipt = self._run(kit, runner, grace=3, timeout=5)
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("failed", 1))
+            self.assertEqual(receipt["reason"], "port_never_freed")
+            kills = self._kills(runner)
+            self.assertIn(("taskkill", 1111), kills)
+            self.assertIn(("taskkill_force", 1111), kills)
+            self.assertNotIn("sidecars", receipt["killed"])
+
+    def test_port_owner_race_change_aborts_kill(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(1111), netstat_held(2222)],
+                                         images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual(receipt["reason"], "port_owner_changed")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_multi_pid_refused(self):
+        held = netstat_held(1111) + netstat_held(2222)
+        self.assertEqual(self.pre.parse_listening_pids(held, 8090), [1111, 2222])
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([held], images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual(receipt["reason"], "ambiguous_pids")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_non_windows_proceeds(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp, age_s=3600)
+            runner = FakePreflightRunner([netstat_held(1111)])
+            receipt = self._run(kit, runner, _platform="posix")
+            self.assertEqual((receipt["decision"], receipt["exit_code"]),
+                             ("proceed", 0))
+            self.assertEqual(runner.calls, [])
+
+    def test_titles_pin_worker_sidecar_table_order_sensitive(self):
+        self.assertEqual(list(self.pre.SIDECAR_TITLES),
+                         [t for t, _r, _a in W.SIDECAR_TABLE])
+
+    def test_cli_already_live_exit_code(self):
+        with tempfile.TemporaryDirectory(prefix="t1121-") as tmp:
+            kit = self._kit(tmp)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"})
+            clock = FakeClock()
+            rc = self.pre.main(
+                ["--kit-root", str(kit), "--runtime", str(kit / "runtime"),
+                 "--port", "8090"], _runner=runner, _platform="nt",
+                _now=self.NOW, _monotonic=clock, _sleep=clock.sleep)
+            self.assertEqual(rc, 2)
+
+    def test_1start_invokes_preflight_with_rc_handling(self):
+        raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
+        text = raw.decode("utf-8")
+        self.assertIn("boot_preflight.py", text)
+        self.assertIn('--kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%" --port 8090',
+                      text)
+        self.assertIn('set "PREFLIGHT_RC=%ERRORLEVEL%"', text)
+        self.assertIn('if "%PREFLIGHT_RC%"=="2"', text)
+        self.assertIn('if not "%PREFLIGHT_RC%"=="0"', text)
+        self.assertIn("Second window refused", text)
+        self.assertIn("preflight.log", text)
+        self.assertGreater(raw.count(b"\r\n"), 100)
+
+    def test_app_files_40_includes_preflight(self):
+        kit_version = load_kit_module("kit_version.py")
+        self.assertEqual(len(kit_version.APP_FILES), 40)
+        self.assertIn("app/scripts/boot_preflight.py", kit_version.APP_FILES)
+
+    def test_no_network_surface_in_preflight(self):
+        src = (SCRIPTS / "boot_preflight.py").read_text(encoding="utf-8")
+        for banned in ("urllib", "requests", "http.client", "socket.",
+                       "urlopen", "place_order", "buy(", "sell("):
+            self.assertNotIn(banned, src)
 
 
 if __name__ == "__main__":

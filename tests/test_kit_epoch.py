@@ -17,7 +17,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.20"
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.21"
 
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 

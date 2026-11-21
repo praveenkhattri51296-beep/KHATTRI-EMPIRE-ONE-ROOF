@@ -1,4 +1,23 @@
-KHATTRI SOVEREIGN CORE v11.20 — LAPTOP KIT (read-only Trading Paper Status card: dashboard + nightly)
+KHATTRI SOVEREIGN CORE v11.21 — LAPTOP KIT (smart preflight: stale/older worker auto-replaced, zero Task Manager)
+
+WHAT CHANGED IN v11.21 — SMART 8090 PREFLIGHT (NO MORE "ALREADY LIVE" DEAD-END)
+  Why: re-running 1-START while an older-version or stale worker held :8090
+  just exited with "Already LIVE", forcing manual Task Manager kills.
+  P1. New app/scripts/boot_preflight.py runs at every 1-START boot: it reads
+      this kit's own runtime/heartbeat.json + live VERSION.json and the
+      :8090 listener PID. Port free -> launch. Same version + fresh
+      heartbeat + PID match -> refuse ("Already LIVE", as before). Older
+      version or stale heartbeat (>15 min) with PID match -> cleanly
+      terminate that worker (graceful taskkill, forced if needed, image
+      verified python.exe) + its 5 sidecar consoles, wait for :8090 to free,
+      then launch automatically. Zero manual Task Manager for same-kit cases.
+  P2. Fail-closed, never cross-kit: unknown squatter PID, another kit folder's
+      worker, unreadable version, or owner halt flags (STOP/PAUSE/
+      SECURITY-HALT) -> refuse or proceed exactly like the old guard; the
+      preflight only ever kills a worker proven to be this kit's own.
+  P3. Zero-regression: worker + all 8 sidecars byte-identical to v11.20
+      (chain-of-custody pin); only 1-START guard + kit_version inventory +
+      banner + README differ, plus the one new preflight script.
 
 WHAT CHANGED IN v11.20 — TRADING PAPER STATUS, STRICTLY READ-ONLY DISPLAY
   What: dashboard (127.0.0.1:8090) gains a "Trading Paper" card and

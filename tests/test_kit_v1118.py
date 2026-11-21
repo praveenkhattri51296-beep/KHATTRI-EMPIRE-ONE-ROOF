@@ -1,4 +1,4 @@
-"""v11.17 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
+"""v11.18 laptop-kit tests: storage pool, pagefile watch, low-RAM stagger.
 
 Plus zero-regression pins for the v11.15 sidecar epoch-restart and the
 standing locks (RULE 10 no-pem, no wipe semantics, no trading hooks).
@@ -22,13 +22,13 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.17"
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.18"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
-def load_kit_module(name, tag="t1117"):
+def load_kit_module(name, tag="t1118"):
     path = SCRIPTS / name
     spec = importlib.util.spec_from_file_location(f"_{tag}_{path.stem}", path)
     mod = importlib.util.module_from_spec(spec)
@@ -41,7 +41,7 @@ def backdate(path, days):
     os.utime(path, (past, past))
 
 
-class V1117PoolTests(unittest.TestCase):
+class V1118PoolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pool = load_kit_module("storage_pool.py")
@@ -71,7 +71,7 @@ class V1117PoolTests(unittest.TestCase):
         return runtime
 
     def test_compress_old_log_roundtrip(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-gz-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-gz-") as tmp:
             runtime = self._runtime(tmp)
             body = ("the quick brown fox jumps over the lazy dog " * 200).encode()
             old = runtime / "watchdog-errors.log"
@@ -91,7 +91,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["compressed"], 1)
 
     def test_live_state_and_secrets_untouched(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-safe-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-safe-") as tmp:
             runtime = self._runtime(tmp)
             victims = {
                 "heartbeat.json": b'{"cycle":1}',
@@ -118,7 +118,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 0)
 
     def test_firewall_blocked_log_skipped(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-fw-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-fw-") as tmp:
             runtime = self._runtime(tmp)
             evil = runtime / "suspicious.log"
             evil.write_text("note key=" + secrets.token_urlsafe(30) + "\n")
@@ -132,7 +132,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertTrue(any(r.startswith("firewall_blocked") for r in reasons), reasons)
 
     def test_dedupe_keeps_newest(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-dd-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-dd-") as tmp:
             runtime = self._runtime(tmp)
             body = ("plain prose log line here " * 100).encode()
             first = runtime / "a.log"
@@ -151,7 +151,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertEqual(report["retention"]["deduped"], 1)
 
     def test_routing_moves_cold_archive_with_receipt(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-route-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-route-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -176,7 +176,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertEqual(report["routing"]["moved"], 1)
 
     def test_routing_skips_without_cold_target(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-noroute-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-noroute-") as tmp:
             runtime = self._runtime(tmp)
             archive = runtime / "ledger_archive"
             archive.mkdir()
@@ -192,7 +192,7 @@ class V1117PoolTests(unittest.TestCase):
             self.assertIn("no_cold_target", report["routing"]["skip_reasons"])
 
 
-class V1117PagefileTests(unittest.TestCase):
+class V1118PagefileTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tg = load_kit_module("thermal_guard.py")
@@ -211,7 +211,7 @@ class V1117PagefileTests(unittest.TestCase):
         self.assertIsInstance(pf["present"], bool)
 
     def test_report_carries_pagefile_and_note_key(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-pf-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-pf-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             report = self.tg.build_report(runtime, SCRIPTS)
@@ -219,7 +219,7 @@ class V1117PagefileTests(unittest.TestCase):
             self.assertIn("pagefile_note", report)
 
     def test_note_when_low_ram_and_no_pagefile(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-note-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-note-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             fake_sample = {"cpu_percent": 10.0, "mem_percent": 95.5, "disk_percent": 10.0,
@@ -233,13 +233,13 @@ class V1117PagefileTests(unittest.TestCase):
             self.assertEqual(report["instant_level"], level)
 
 
-class V1117StaggerTests(unittest.TestCase):
+class V1118StaggerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.s1 = load_kit_module("stage1_suite.py")
 
     def test_ram_gate_defers_heavy_keeps_ch2(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-ram-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-ram-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -254,7 +254,7 @@ class V1117StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_no_inputs_no_deferral_labels(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-noinp-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-noinp-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             with mock.patch.object(self.s1, "_mem_percent", return_value=90.0), \
@@ -266,7 +266,7 @@ class V1117StaggerTests(unittest.TestCase):
             self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
 
     def test_healthy_ram_runs_normally(self):
-        with tempfile.TemporaryDirectory(prefix="t1117-ok-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1118-ok-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             (runtime / "stage1-topics.json").write_text('{"topics": ["alpha beta gamma"]}')
@@ -279,7 +279,7 @@ class V1117StaggerTests(unittest.TestCase):
             self.assertGreaterEqual(slept.call_count, 5)  # stagger pauses between modules
 
 
-class V1117EpochRegressionTests(unittest.TestCase):
+class V1118EpochRegressionTests(unittest.TestCase):
     def test_sidecar_table_still_pins_1_start(self):
         text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
         rows = re.findall(r'^start "([^"]+)" /min python -I -B "([^"]+)"(.*)$', text, flags=re.M)
@@ -299,12 +299,12 @@ class V1117EpochRegressionTests(unittest.TestCase):
     def test_start_banner_v1116_guard_intact(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
         text = raw.decode("utf-8")
-        self.assertIn("v11.17", text)
+        self.assertIn("v11.18", text)
         self.assertIn("double-launch guard", text)
         self.assertGreater(raw.count(b"\r\n"), 100)
 
 
-class V1117LockTests(unittest.TestCase):
+class V1118LockTests(unittest.TestCase):
     def test_rule10_no_keys_in_kit(self):
         offenders = [str(p) for p in KIT_SOURCE.rglob("*")
                      if p.is_file() and p.suffix.lower() in (".pem", ".key", ".kdbx", ".pfx", ".p12")]
@@ -324,7 +324,7 @@ class V1117LockTests(unittest.TestCase):
             self.assertNotIn("wipe", src.replace("no wipe semantics", ""), name)
 
 
-class V1117SignatureArchiveTests(unittest.TestCase):
+class V1118SignatureArchiveTests(unittest.TestCase):
     BUNDLE = ("owner-pub.pem", "owner-attestation.json",
               "owner-attestation.sig", "blind-manifest.json")
 
@@ -405,12 +405,12 @@ class V1117SignatureArchiveTests(unittest.TestCase):
             _, blobs = self._bundle_kit(live)
             staged = tmp / "staged"
             (staged / "app" / "scripts").mkdir(parents=True)
-            (staged / "VERSION.json").write_text('{"version": "11.17.0"}')
+            (staged / "VERSION.json").write_text('{"version": "11.18.0"}')
             (staged / "app" / "scripts" / "kit_version.py").write_text(stub)
             runtime = tmp / "runtime"
             runtime.mkdir()
             ok, reason, backup = self.updater.apply_update(
-                live, runtime, staged, "11.17.0")
+                live, runtime, staged, "11.18.0")
             self.assertTrue(ok, reason)
             self.assertIn("signature=preserved", reason)
             for name, blob in blobs.items():
@@ -481,7 +481,7 @@ class V1117SignatureArchiveTests(unittest.TestCase):
             self.assertNotIn(banned, src)
 
 
-class V1117CloudVsLaptopTests(unittest.TestCase):
+class V1118CloudVsLaptopTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.nightly = load_kit_module("nightly_status.py")
@@ -598,6 +598,78 @@ class V1117CloudVsLaptopTests(unittest.TestCase):
         for banned in ("urllib", "requests.", "http.client", "socket.",
                        "urlopen", "shutil.rmtree", "os.remove", "unlink()"):
             self.assertNotIn(banned, src)
+
+
+class V1118KeepaliveTests(unittest.TestCase):
+    def _read_cmd(self, name):
+        raw = (KIT_SOURCE / name).read_bytes()
+        return raw, raw.decode("utf-8")
+
+    def test_keepalive_guards_before_launch(self):
+        raw, text = self._read_cmd("10-KEEPALIVE.cmd")
+        for marker in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag",
+                       ":8090 .*LISTENING", "1-START-LIVE-24X7-CORE-V11.cmd"):
+            self.assertIn(marker, text)
+        stop_at = text.index("STOP")
+        halt_at = text.index("SECURITY-HALT.flag")
+        port_at = text.index(":8090")
+        launch_at = text.index("start \"KHATTRI-1-START\"")
+        self.assertLess(stop_at, launch_at)
+        self.assertLess(halt_at, launch_at)
+        self.assertLess(port_at, launch_at)
+        self.assertGreater(raw.count(b"\r\n"), 10)
+
+    def test_keepalive_never_kills_or_deletes(self):
+        _, text = self._read_cmd("10-KEEPALIVE.cmd")
+        low = text.lower()
+        for banned in ("taskkill", " wmic ", "shutdown", "powershell",
+                       "format ", "wipe", "/delete", "schtasks"):
+            self.assertNotIn(banned, low)
+        for line in low.splitlines():
+            first = line.strip().split(" ")[0].rstrip(":")
+            self.assertNotIn(first, ("del", "erase", "rmdir", "rd", "move", "ren"))
+
+    def test_keepalive_logs_launches_only(self):
+        _, text = self._read_cmd("10-KEEPALIVE.cmd")
+        self.assertIn("keepalive.log", text)
+        self.assertEqual(text.count("keepalive.log"), 1)
+
+    def test_install_registers_both_tasks_limited(self):
+        _, text = self._read_cmd("3-INSTALL-WINDOWS-AUTOSTART.cmd")
+        self.assertIn('/TN "KhattriSovereignCoreV11"', text)
+        self.assertIn('/TN "KhattriSovereignCoreV11-KeepAlive"', text)
+        self.assertIn("/SC ONLOGON", text)
+        self.assertIn("/SC MINUTE /MO 5", text)
+        self.assertEqual(text.count("/RL LIMITED"), 2)
+        self.assertEqual(text.count("schtasks /Create"), 2)
+        self.assertIn("10-KEEPALIVE.cmd", text)
+
+    def test_remove_deletes_both_tasks(self):
+        _, text = self._read_cmd("4-REMOVE-WINDOWS-AUTOSTART.cmd")
+        self.assertIn('schtasks /Delete /TN "KhattriSovereignCoreV11" /F', text)
+        self.assertIn('schtasks /Delete /TN "KhattriSovereignCoreV11-KeepAlive" /F', text)
+        self.assertNotIn("/Create", text)
+
+    def test_app_files_39_includes_keepalive(self):
+        kit_version = load_kit_module("kit_version.py")
+        self.assertEqual(len(kit_version.APP_FILES), 39)
+        self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
+
+    def test_worker_and_sidecars_untouched_since_v1117(self):
+        import subprocess
+        for rel in ("app/scripts/sovereign_scheduler.py",
+                    "app/scripts/laptop_runtime_mirror.py",
+                    "app/scripts/storage_pool.py",
+                    "app/scripts/nightly_status.py",
+                    "app/scripts/auto_updater.py",
+                    "app/scripts/stage1_suite.py",
+                    "app/scripts/thermal_guard.py",
+                    "app/scripts/e4d_probe.py"):
+            proc = subprocess.run(
+                ["git", "show", f"main:kit-source-v11.17/{rel}"],
+                capture_output=True, cwd=REPO_ROOT, timeout=30)
+            self.assertEqual(proc.returncode, 0, rel)
+            self.assertEqual((KIT_SOURCE / rel).read_bytes(), proc.stdout, rel)
 
 
 if __name__ == "__main__":

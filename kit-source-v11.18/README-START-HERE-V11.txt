@@ -1,4 +1,20 @@
-KHATTRI SOVEREIGN CORE v11.17 — LAPTOP KIT (one exact field: cloud_vs_laptop_24x7 in nightly-status.json)
+KHATTRI SOVEREIGN CORE v11.18 — LAPTOP KIT (keep-alive: the loop self-heals even if a window is closed)
+
+WHAT CHANGED IN v11.18 — WINDOW-CLOSE SELF-HEALING (KEEP-ALIVE TASK)
+  Why: v11.17 proved the worker lives inside the 1-START window while the 5
+  sidecars own theirs — closing 1-START kills the worker (heartbeat freezes)
+  while sidecars stay fresh. v11.18 closes that last gap with zero new
+  daemons and zero process killing.
+  K1. 10-KEEPALIVE.cmd (new) — every 5 minutes via Task Scheduler: if
+      STOP/PAUSE/SECURITY-HALT exists, or :8090 is LISTENING (worker alive),
+      it does nothing. Only when the worker is truly absent does it relaunch
+      1-START minimized (whose own double-launch guard dedupes races) and
+      append one line to runtime/keepalive.log. Never kills, never deletes.
+  K2. 3-INSTALL now registers BOTH tasks (logon auto-start +
+      5-minute keep-alive, both /RL LIMITED, no admin); 4-REMOVE deletes
+      both. One-time re-run of 3-INSTALL picks up the keep-alive.
+  K3. Audit: v11.0-v11.17 items re-verified present (24/24 markers + full
+      suite); only the 3 installer .cmd + banner + README + manifest differ.
 
 WHAT CHANGED IN v11.17 — CLOUD-VS-LAPTOP TRUTH, ONE EXACT FIELD
   Why: v11.16 proved fresh sidecars can hide a stale worker loop. The nightly

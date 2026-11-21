@@ -2523,3 +2523,243 @@ class ThermalThrottleTests(unittest.TestCase):
             self.assertTrue(report["ok"])
             line = worker.format_vip_escort_line(report)
             self.assertIn("throttled", line)
+
+
+class SovereignLayersTests(unittest.TestCase):
+    """Kit v11.11+: the 7-layer command-center summary quotes sidecars honestly."""
+
+    def test_missing_sidecars_are_not_reported_never_green(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            snap = worker.summarize_sovereign_layers(
+                ledger, {"ledger_chain_verified": True, "ok": True, "cycle": 3})
+            self.assertEqual(snap["schema"], "khattri-worker-sovereign-layers-v1")
+            for key in ("integrity", "governor", "backup", "firewall", "updater", "health"):
+                self.assertEqual(snap["layers"][key]["state"], "not_reported")
+                self.assertFalse(snap["layers"][key]["reported"])
+            self.assertIn("integrity", snap["unreported"])
+            # Layer 2 chain verdict is live (this cycle), TPM quoted separately.
+            self.assertEqual(snap["layers"]["vajra_trust"]["state"], "chained")
+            self.assertTrue(snap["layers"]["vajra_trust"]["ledger_chain_verified_this_cycle"])
+            self.assertEqual(snap["layers"]["command_center"]["state"], "live")
+
+    def test_present_sidecars_are_quoted_verbatim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            (Path(tmp) / "integrity-guard.json").write_text(
+                json.dumps({"state": "verified"}), encoding="utf-8")
+            (Path(tmp) / "thermal-guard.json").write_text(
+                json.dumps({"state": "normal"}), encoding="utf-8")
+            (Path(tmp) / "tpm-readiness.json").write_text(
+                json.dumps({"readiness": "ready"}), encoding="utf-8")
+            snap = worker.summarize_sovereign_layers(
+                ledger, {"ledger_chain_verified": False, "ok": False, "cycle": 1})
+            self.assertEqual(snap["layers"]["integrity"]["state"], "verified")
+            self.assertEqual(snap["layers"]["governor"]["state"], "normal")
+            self.assertEqual(snap["layers"]["vajra_trust"]["state"], "ledger_unverified")
+            self.assertEqual(snap["layers"]["vajra_trust"]["detail"], "tpm:ready")
+            self.assertEqual(snap["layers"]["command_center"]["state"], "live_degraded")
+
+    def test_rollback_flag_and_health_marker_drive_updater_layer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            (Path(tmp) / worker.ROLLBACK_REQUESTED_NAME).write_text("{}\n", encoding="utf-8")
+            snap = worker.summarize_sovereign_layers(ledger, {})
+            self.assertEqual(snap["layers"]["updater"]["state"], "rollback_requested")
+            (Path(tmp) / worker.ROLLBACK_REQUESTED_NAME).unlink()
+            (Path(tmp) / worker.UPDATE_HEALTH_REQUIRED_NAME).write_text("{}\n", encoding="utf-8")
+            snap = worker.summarize_sovereign_layers(ledger, {})
+            self.assertEqual(snap["layers"]["updater"]["state"], "health_pending")
+
+    def test_oversized_and_symlink_sidecars_are_not_adopted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            big = Path(tmp) / "health.json"
+            big.write_text('{"state": "healthy", "pad": "' + "x" * 300000 + '"}', encoding="utf-8")
+            real = Path(tmp) / "real-integrity.json"
+            real.write_text(json.dumps({"state": "verified"}), encoding="utf-8")
+            os.symlink(real, Path(tmp) / "integrity-guard.json")
+            snap = worker.summarize_sovereign_layers(ledger, {"ok": True})
+            self.assertEqual(snap["layers"]["health"]["state"], "not_reported")
+            self.assertEqual(snap["layers"]["integrity"]["state"], "not_reported")
+
+    def test_sovereign_endpoint_serves_layers_read_only(self):
+        import socket
+        import urllib.request
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.bind(("127.0.0.1", 0))
+            free_port = sock.getsockname()[1]
+        layers = {"layers": {"integrity": {"state": "verified", "reported": True}},
+                  "unreported": ["backup"], "generated_utc": "2026-11-21T00:00:00+00:00"}
+        state_ref = {"ok": True, "cycle": 9, "sovereign_layers": layers}
+        server = worker._start_health_server("127.0.0.1", free_port, state_ref, worker.Lock())
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/sovereign", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                doc = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(doc["layers"]["integrity"]["state"], "verified")
+            self.assertEqual(doc["unreported"], ["backup"])
+            self.assertFalse(doc["publish_authorized"])
+            self.assertEqual(doc["uploads_performed"], 0)
+            with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/", timeout=5) as resp:
+                html = resp.read().decode("utf-8")
+            self.assertIn("Sovereign layers", html)
+            self.assertIn("/sovereign", html)
+            self.assertNotIn("127.0.0.1", html)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+class BootProbeTests(unittest.TestCase):
+    """Kit v11.11+: post-update boot probe is silent outside a real kit."""
+
+    def _fake_kit(self, tmp: str, *, check_code: int = 0) -> Path:
+        kit = Path(tmp) / "kit"
+        (kit / "app" / "scripts").mkdir(parents=True)
+        (kit / "runtime").mkdir(parents=True)
+        (kit / "VERSION.json").write_text(json.dumps({"version": "99.0.0"}), encoding="utf-8")
+        (kit / "app" / "scripts" / "kit_version.py").write_text(
+            "from pathlib import Path\n"
+            "def check_kit(kit_root):\n"
+            f"    return ({check_code}, ['note'])\n",
+            encoding="utf-8",
+        )
+        ledger = kit / "runtime" / "audit.jsonl"
+        ledger.write_text("{}\n", encoding="utf-8")
+        return ledger
+
+    def test_no_marker_is_not_applicable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp)
+            decision, _ = worker.evaluate_boot_probe(ledger)
+            self.assertEqual(decision, "not_applicable")
+            self.assertEqual(worker.evaluate_boot_probe(None), ("not_applicable", "no_ledger_path"))
+
+    def test_marker_outside_kit_layout_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            (Path(tmp) / worker.UPDATE_HEALTH_REQUIRED_NAME).write_text("{}\n", encoding="utf-8")
+            decision, detail = worker.evaluate_boot_probe(ledger)
+            self.assertEqual(decision, "not_applicable")
+            self.assertEqual(detail, "not_a_kit_layout")
+
+    def test_healthy_kit_passes_and_failed_kit_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=0)
+            (ledger.parent / worker.UPDATE_HEALTH_REQUIRED_NAME).write_text(
+                json.dumps({"to_version": "99.0.0"}), encoding="utf-8")
+            self.assertEqual(worker.evaluate_boot_probe(ledger)[0], "healthy")
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=1)
+            (ledger.parent / worker.UPDATE_HEALTH_REQUIRED_NAME).write_text(
+                json.dumps({"to_version": "99.0.0"}), encoding="utf-8")
+            self.assertEqual(worker.evaluate_boot_probe(ledger)[0], "failed")
+
+    def test_rollback_marker_writer_is_best_effort(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            self.assertTrue(worker.write_rollback_requested_marker(ledger, "kit_check_failed"))
+            doc = json.loads((Path(tmp) / worker.ROLLBACK_REQUESTED_NAME).read_text(encoding="utf-8"))
+            self.assertEqual(doc["reason"], "boot_probe_failed")
+            self.assertFalse(worker.write_rollback_requested_marker(None))
+
+
+class ForeignHaltHonorTests(unittest.TestCase):
+    """Kit v11.11+: foreign halts stop boot; own halts stay clearable."""
+
+    def test_absent_marker_never_halts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            self.assertFalse(worker.should_honor_halt_at_boot(ledger))
+            self.assertIsNone(worker.peek_security_halt_reason(ledger))
+            self.assertFalse(worker.should_honor_halt_at_boot(None))
+
+    def test_own_reasons_stay_clearable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            for reason in ("ledger_integrity_tamper_detected", "dead_man_switch_env_hook"):
+                worker.write_security_halt_marker(ledger, reason)
+                self.assertFalse(worker.should_honor_halt_at_boot(ledger))
+                self.assertEqual(worker.peek_security_halt_reason(ledger), reason)
+                (Path(tmp) / worker.SECURITY_HALT_MARKER_NAME).unlink()
+
+    def test_integrity_guard_halt_is_honored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            worker.write_security_halt_marker(ledger, "kit_integrity_tamper_unrecoverable")
+            self.assertEqual(worker.peek_security_halt_reason(ledger),
+                             "kit_integrity_tamper_unrecoverable")
+            self.assertTrue(worker.should_honor_halt_at_boot(ledger))
+
+    def test_unknown_and_garbled_markers_halt_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "audit.jsonl"
+            ledger.write_text("{}\n", encoding="utf-8")
+            marker = Path(tmp) / worker.SECURITY_HALT_MARKER_NAME
+            marker.write_text(json.dumps({"reason": "something_else"}), encoding="utf-8")
+            self.assertTrue(worker.should_honor_halt_at_boot(ledger))
+            marker.write_text("bogus{{{", encoding="utf-8")
+            self.assertTrue(worker.should_honor_halt_at_boot(ledger))
+
+
+class BootProbeLegacyTests(unittest.TestCase):
+    """Pre-v11.11 updaters wrote no health marker; the probe still fires once."""
+
+    def _fake_kit(self, tmp: str, *, check_code: int = 0, version: str = "11.11.0") -> Path:
+        kit = Path(tmp) / "kit"
+        (kit / "app" / "scripts").mkdir(parents=True)
+        (kit / "runtime").mkdir(parents=True)
+        (kit / "VERSION.json").write_text(json.dumps({"version": version}), encoding="utf-8")
+        (kit / "app" / "scripts" / "kit_version.py").write_text(
+            "from pathlib import Path\n"
+            "def check_kit(kit_root):\n"
+            f"    return ({check_code}, ['note'])\n",
+            encoding="utf-8",
+        )
+        ledger = kit / "runtime" / "audit.jsonl"
+        ledger.write_text("{}\n", encoding="utf-8")
+        return ledger
+
+    def test_legacy_applied_unconfirmed_probes_healthy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=0)
+            (ledger.parent / worker.UPDATE_APPLIED_NAME).write_text(
+                json.dumps({"to_version": "11.11.0"}), encoding="utf-8")
+            decision, detail = worker.evaluate_boot_probe(ledger)
+            self.assertEqual(decision, "healthy")
+            self.assertEqual(detail, "legacy_applied_unconfirmed")
+
+    def test_legacy_applied_failed_kit_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=1)
+            (ledger.parent / worker.UPDATE_APPLIED_NAME).write_text(
+                json.dumps({"to_version": "11.11.0"}), encoding="utf-8")
+            self.assertEqual(worker.evaluate_boot_probe(ledger)[0], "failed")
+
+    def test_confirmed_version_is_one_shot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=0)
+            (ledger.parent / worker.UPDATE_APPLIED_NAME).write_text(
+                json.dumps({"to_version": "11.11.0"}), encoding="utf-8")
+            self.assertTrue(worker.write_update_health_confirmed(ledger, "11.11.0"))
+            decision, _ = worker.evaluate_boot_probe(ledger)
+            self.assertEqual(decision, "not_applicable")
+
+    def test_stale_applied_for_other_version_is_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = self._fake_kit(tmp, check_code=0, version="11.10.0")
+            (ledger.parent / worker.UPDATE_APPLIED_NAME).write_text(
+                json.dumps({"to_version": "11.11.0"}), encoding="utf-8")
+            decision, _ = worker.evaluate_boot_probe(ledger)
+            self.assertEqual(decision, "not_applicable")

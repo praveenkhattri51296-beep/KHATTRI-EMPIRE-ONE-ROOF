@@ -1,0 +1,866 @@
+{
+  "schema_version": 2,
+  "channel": {
+    "name": "Unfortunately Human",
+    "handle": "@unfortunatelyhuman_",
+    "language": "en-US",
+    "dubbing_allowed": false,
+    "translated_captions_allowed": false,
+    "english_captions_enabled": true,
+    "visual_dna": "DP-matched textured black, warm ivory, deep burgundy, restrained blue accent; dark psychology self-defense tone without diagnosis or fearbait"
+  },
+  "lifetime_guardrails": {
+    "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17); publish authority is gate-derived per slot after a green gate pass (Owner order 2026-11-20, RULE 9/33, FILE 04 Section E4)",
+    "automated_direct_youtube_push_allowed": false,
+    "owner_manual_review_and_green_signal_required": true,
+    "delete_existing_videos_allowed": false,
+    "unlist_only_policy": true,
+    "locked_originals_immutable": true,
+    "publish_authority": "gate_derived_per_slot"
+  },
+  "vision_and_retention_rules": {
+    "shorts_target_retention_seconds": {
+      "min": 30,
+      "max": 35,
+      "applies_to": "new_upcoming_shorts",
+      "locked_abc_preserved_untouched": true
+    },
+    "psychological_hook_policy": "you_your_direct_address_required",
+    "diagnostic_fearbait_forbidden": true,
+    "english_only_no_dubbing": true
+  },
+  "clean_branding_derivatives": {
+    "originals_untouched": true,
+    "profile_dp": {
+      "filename": "unfortunately-human-profile-800-CLEAN-RELEASE.png",
+      "width": 800,
+      "height": 800,
+      "bytes": 905029,
+      "sha256": "28bdf1d5f262c2a3a4e16d7a1a938fc387a26c6f41e5a2d8f1c9b0007055685d",
+      "metadata_scrubbed": true,
+      "removed_chunks": [
+        "tIME",
+        "tEXt"
+      ]
+    },
+    "channel_banner": {
+      "filename": "unfortunately-human-banner-2560x1440-CLEAN-RELEASE.png",
+      "width": 2560,
+      "height": 1440,
+      "safe_crop": "1235x338",
+      "bytes": 2762198,
+      "sha256": "460472f7df4076950c3d3dc7b450fe6e50f415db6f352a9f0e5cfa64981fccb1",
+      "metadata_scrubbed": true,
+      "removed_chunks": [
+        "tIME",
+        "tEXt"
+      ]
+    }
+  },
+  "pre_launch_order": [
+    {
+      "order": 1,
+      "id": "verify_channel_and_backup_current_branding",
+      "action": "Confirm authenticated YouTube Studio session is @unfortunatelyhuman_ only and capture current branding backup before changes.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 2,
+      "id": "unlist_legacy_offbrand_videos",
+      "action": "Set older legacy/off-brand videos to Unlisted (never permanently delete) before applying new branding and launch schedule.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 3,
+      "id": "apply_clean_dp_banner_about_playlists",
+      "action": "Upload metadata-scrubbed clean DP (800x800) and Banner (2560x1440, safe crop 1235x338), set English-only About copy, and create the 5 channel playlists.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 4,
+      "id": "complete_rights_and_playback_qc",
+      "action": "Verify exact-asset rights evidence and human mobile playback on each cut before Owner green-signals switching scheduled items to Public.",
+      "automatic_from_sandbox": false
+    },
+    {
+      "order": 5,
+      "id": "schedule_prime_time_uploads",
+      "action": "Upload and schedule Shorts A, B V3, C V3 with clean 1280x720 V3 thumbnails (then 30-35s S04, S05 and L01 once rendered) in the 19:30-22:00 IST / 14:00-16:30 UTC Global Crossover window.",
+      "automatic_from_sandbox": false
+    }
+  ],
+  "schedule_policy": {
+    "timezone_display": "Asia/Kolkata",
+    "prime_time_ist": "19:30-22:00",
+    "prime_time_utc": "14:00-16:30",
+    "shorts_cadence_hours": 48,
+    "ongoing_alternating_cadence": "1_long_then_next_day_2_shorts",
+    "delete_existing_videos": false,
+    "unlist_legacy_videos_before_schedule": true
+  },
+  "slots": [
+    {
+      "slot_id": "S01_A",
+      "publish_authorized": false,
+      "format": "short",
+      "day_offset": 1,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "A_video",
+      "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+      "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+      "v3_thumbnail": {
+        "filename": "EP01-A-the-quiet-no-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1304428,
+        "sha256": "dd329ec7c80ea2577315fa8c54bce1a8ac4bfc7ea2582dd41f466f959e06e1f3",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
+      "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
+      "description": "Every extra excuse you give invites negotiation. A quiet no protects your boundary without raising your voice. Unfortunately Human explores everyday human behavior, dark psychology patterns, and practical calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #humanbehavior #psychology #shorts",
+      "pinned_comment": "What helps you hold a calm boundary without over-explaining?",
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ],
+      "publish_date_utc": "2026-11-21",
+      "bytes": 4067970
+    },
+    {
+      "slot_id": "S02_B",
+      "publish_authorized": false,
+      "format": "short",
+      "day_offset": 3,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "B_video",
+      "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+      "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+      "v3_thumbnail": {
+        "filename": "EP01-B-the-pause-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1265514,
+        "sha256": "d7d4bf865cdc8b2ce5f0527629e26fa16f27838615c296948a4009b9abb80483",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Pause | You Don't Owe an Immediate Reply #shorts",
+      "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
+      "description": "When a message demands an answer right now, someone else's urgency does not automatically become your obligation. Your pause is where your clarity lives. Unfortunately Human explores everyday human behavior, pressure tactics, and calm boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #manipulation #boundaries #humanbehavior #shorts",
+      "pinned_comment": "How do you give yourself space before replying to urgent pressure?",
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ],
+      "publish_date_utc": "2026-11-23",
+      "bytes": 4534550
+    },
+    {
+      "slot_id": "S03_C",
+      "publish_authorized": false,
+      "format": "short",
+      "day_offset": 5,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": "C_video",
+      "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+      "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+      "v3_thumbnail": {
+        "filename": "EP01-C-the-exit-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1246235,
+        "sha256": "759b233c9718711019d10631e300a6f597d4838e17c4625f6adc9cdded73bfe5",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_PREVIEW_READY_RIGHTS_QC_PENDING",
+      "primary_title": "The Exit | Walk Away Before Disrespect Drains Your Clarity #shorts",
+      "backup_title": "When You Should Walk Away Calmly | The Exit #shorts",
+      "description": "When a conversation shifts from discussion to disrespect, staying longer rarely fixes it—your calm exit protects your clarity. Next up: When Your No Isn't Enough. Unfortunately Human explores everyday human behavior and practical self-defense boundaries—without armchair diagnosis or fearbait. Educational content only. #darkpsychology #boundaries #communication #humanbehavior #shorts",
+      "pinned_comment": "What is your signal that it is time to calmly step away from a conversation?",
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Social Signals & Misunderstandings"
+      ],
+      "publish_date_utc": "2026-11-25",
+      "bytes": 4002509
+    },
+    {
+      "slot_id": "S04_NEW",
+      "publish_authorized": false,
+      "format": "short",
+      "day_offset": 7,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "target_duration_seconds": "30-35",
+      "asset_key": null,
+      "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
+      "bytes": 4021100,
+      "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
+      "v3_thumbnail": {
+        "filename": "S04-when-your-no-isnt-enough-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1004588,
+        "sha256": "0167d6c0d7a9f3f019b9617124d433f1a4386b8121d5b9d92bab7b49ccee2b4b",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_V4_MASTER_READY_OWNER_STUDIO_UPLOAD",
+      "primary_title": "When Your No Isn't Enough | Real Boundaries Are Actions #shorts",
+      "backup_title": "They Ignored Your No — What You Do Next #shorts",
+      "description": "If someone keeps testing your words, repeating yourself won't change their behavior—your follow-through action is the real boundary. Paced for 30-35s retention. Unfortunately Human explores everyday human behavior and practical self-defense boundaries. Educational content only. #darkpsychology #boundaries #humanbehavior #shorts",
+      "pinned_comment": "What action works best when someone keeps testing your no?",
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Boundaries You Can Actually Use"
+      ],
+      "publish_date_utc": "2026-11-27"
+    },
+    {
+      "slot_id": "S05_NEW",
+      "publish_authorized": false,
+      "format": "short",
+      "day_offset": 9,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "target_duration_seconds": "30-35",
+      "asset_key": null,
+      "filename": "S05-how-you-know-apology-is-real-DARK-VOICE-V4.mp4",
+      "bytes": 4250634,
+      "sha256": "abfc613b372f9aecca3eaf08eb746503824c3430edf466767b5f09fb7f54486d",
+      "v3_thumbnail": {
+        "filename": "S05-how-you-know-apology-is-real-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1152057,
+        "sha256": "f754f000c95f61ddce1e4fdced224348703d7b5020d420f2f785cf6579106652",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_V4_MASTER_READY_OWNER_STUDIO_UPLOAD",
+      "primary_title": "How You Know an Apology Is Real (Not a Guilt Trap) #shorts",
+      "backup_title": "Why 'Sorry' Without Change Wastes Your Trust #shorts",
+      "description": "Notice whether an apology owns the impact on you or subtly flips the blame back onto your reaction. Paced for 30-35s retention. Unfortunately Human explores everyday relationship patterns without armchair diagnosis or fearbait. Educational content only. #darkpsychology #relationships #boundaries #humanbehavior #shorts",
+      "pinned_comment": "What makes an apology feel genuinely trustworthy to you?",
+      "playlists": [
+        "Unfortunately Human Shorts",
+        "Relationships: Patterns, Not Diagnoses"
+      ],
+      "publish_date_utc": "2026-11-29"
+    },
+    {
+      "slot_id": "L01_NEW",
+      "publish_authorized": false,
+      "format": "long",
+      "day_offset": 12,
+      "publish_time_ist": "20:30",
+      "publish_time_utc": "15:00",
+      "language": "en-US",
+      "dubbing": false,
+      "asset_key": null,
+      "filename": "L01-the-quiet-no-8MIN-LONG-ESSAY-DARK-VOICE-V4.mp4",
+      "bytes": 50684113,
+      "duration_seconds": 486,
+      "sha256": "9e1e1e4d4de1a5f09aeecc204921e8d32f066aa07fe7129d5b8116634317a2e8",
+      "v3_thumbnail": {
+        "filename": "L01-the-quiet-no-V3-THUMBNAIL-1280x720-CLEAN.png",
+        "width": 1280,
+        "height": 720,
+        "bytes": 1039891,
+        "sha256": "7d3db134694bd211c0f42864fab4f2a639219891541df8d9cc64d26f4cd61331",
+        "metadata_scrubbed": true
+      },
+      "asset_status": "LOCKED_V4_MASTER_READY_OWNER_STUDIO_UPLOAD",
+      "primary_title": "The Quiet No: Why Over-Explaining Weakens Your Boundaries",
+      "backup_title": "How Your Calm Silence Stops Emotional Pressure",
+      "description": "Why do people push harder the moment you start explaining your refusal? In this full episode, Unfortunately Human breaks down how over-explaining hands away your leverage and how you can hold calm, practical boundaries in everyday life—without diagnosis or fearbait. Educational content only.\n\n0:00 The Moment Your \"No\" Turns Into a Debate\n0:52 Why Over-Explaining Signals Negotiability\n2:20 The Three Hidden Traps Behind Long Excuses\n4:10 How Calm Leverage Actually Works (The Quiet No Formula)\n5:55 What to Do When Someone Pushes Through Your Silence\n7:20 Protecting Your Clarity Without Raising Your Voice\n\n#darkpsychology #boundaries #humanbehavior #psychology #selfdefense",
+      "pinned_comment": "Which part of setting a quiet boundary feels hardest in your everyday life?",
+      "playlists": [
+        "Start Here: Human Behavior Without the Hype",
+        "Boundaries You Can Actually Use"
+      ],
+      "publish_date_utc": "2026-12-02"
+    }
+  ],
+  "boundaries": {
+    "youtube_api_executed_from_sandbox": false,
+    "auto_publish_without_oauth": false,
+    "youtube_branding_applied_live": false,
+    "legacy_videos_unlisted_live": false,
+    "permanent_delete_authorized": false
+  },
+  "cross_platform_staging": {
+    "schema_version": 1,
+    "note": "Documentation-only pre-staging of the CH2 / Instagram / Facebook queues. This block grants nothing: it exists so each platform's format, metadata, language, air-gap, thumbnail and time-slot rules are reviewed before any GO.",
+    "staging_is_documentation_only": true,
+    "owner_go_required_before_publish": true,
+    "safety": {
+      "publish_authorized": false,
+      "auto_upload_enabled": false,
+      "scheduler_active": false,
+      "performance_tracking_active": false,
+      "manual_review_required": true,
+      "cross_channel_mix_allowed": false,
+      "credential_shared_across_platforms": false
+    },
+    "platforms": {
+      "CH2": {
+        "display_name": "Toonbaazi",
+        "platform": "youtube",
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "hi-IN",
+        "language_mix": "90% Hindi + 10% Hinglish comedy",
+        "dubbing": false,
+        "air_gap": "CH2 assets, voices, scripts and tokens never touch CH1 or Trading",
+        "locked_voice": "voice_FINAL_LOCKED.mp3",
+        "locked_visual": "mascot_v3_refined.png",
+        "episode": "tb-s01e01",
+        "gates_before_publish": [
+          "exact take selection",
+          "table read",
+          "animatic QC",
+          "rights clearance",
+          "owner final clip review"
+        ],
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "prime_time": "17:30-20:30",
+          "cadence": "per episode, owner-approved slot",
+          "publish_time_utc": "12:00",
+          "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "ch2-seven-day-queue-v1",
+          "scope": "documentary readiness only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "language": "hi-IN",
+          "hindi_hindlish_mix": "90% Hindi + Hinglish comedy",
+          "india_prime_time_ist": "17:30-20:30",
+          "episode": "tb-s01e01",
+          "locked_voice": "voice_FINAL_LOCKED.mp3",
+          "locked_visual": "mascot_v3_refined.png",
+          "asset_hash_state": "NOT_DECLARED_IN_REPO",
+          "gates_before_publish": [
+            "exact take selection",
+            "table read",
+            "animatic QC",
+            "rights clearance",
+            "owner final clip review"
+          ],
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "step": "exact take selection",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi exact take selection | S01E01",
+              "backup_title": "Behind the exact take: why one take wins",
+              "backup_thumbnail_hook": "Take A vs Take B split frame",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "step": "table read packet",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi table read packet | S01E01",
+              "backup_title": "Toonbaazi table read: the lines that changed",
+              "backup_thumbnail_hook": "Script page with a red-pen mark",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "step": "animatic QC pass",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi animatic QC pass | S01E01",
+              "backup_title": "Animatic before the colour: watch it move",
+              "backup_thumbnail_hook": "Rough animatic frame vs final frame",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "step": "rights clearance evidence",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi rights clearance evidence | S01E01",
+              "backup_title": "Rights papers, in plain Hindi",
+              "backup_thumbnail_hook": "Checklist frame with a ticked box",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "step": "owner final clip review",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi owner final clip review | S01E01",
+              "backup_title": "Owner's final cut: what got trimmed",
+              "backup_thumbnail_hook": "Timeline with one clip lifting out",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "step": "lock decision",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi lock decision | S01E01",
+              "backup_title": "Lock day: the episode becomes final",
+              "backup_thumbnail_hook": "Padlock frame over a finished board",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "step": "pre-stage slot",
+              "claim": "documentary step, no render",
+              "primary_title": "Toonbaazi pre-stage slot | S01E01",
+              "backup_title": "Pre-staged, not published: what that means",
+              "backup_thumbnail_hook": "Calendar frame with a held hand",
+              "publish_time_ist": "18:30",
+              "publish_time_utc": "13:00"
+            }
+          ],
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook, so a failed primary hook has a pre-approved replacement",
+          "honest_gap": "no sha256 exists for locked_voice or locked_visual in this repository, so R-HASH still reports CH2 as unproven",
+          "slot_window_ist": "17:30-20:30"
+        }
+      },
+      "Instagram": {
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "standby": true,
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "en-US",
+        "air_gap": "faceless AI model pillar; zero asset reuse from CH1/CH2/Trading",
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "cadence": "3 daily story teasers, owner-approved slot",
+          "publish_time_utc": "14:00",
+          "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "instagram-seven-day-queue-v1",
+          "scope": "documentary blueprint only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "pillar": "faceless AI female model funnel",
+          "language": "en-US",
+          "posting_time_ist": "19:30",
+          "posting_time_utc": "14:00",
+          "asset_reuse_from_ch1_ch2_trading": false,
+          "policy_safe_schema": {
+            "no_false_identity_claims": true,
+            "no_real_person_resemblance": true,
+            "no_finance_or_trading_content": true,
+            "no_owner_private_facts": true,
+            "ai_generated_disclosure_required": true
+          },
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "angle": "vip story teaser 1",
+              "primary_title": "You were never the problem they described.",
+              "backup_title": "Some people arrive after the storm, not during it.",
+              "backup_thumbnail_hook": "Two frames: crowded room / single calm chair",
+              "claim": "story teaser, faceless AI model, no render"
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "angle": "comment-to-DM opener",
+              "primary_title": "If this reached you, read it twice.",
+              "backup_title": "You do not owe a reply to a message that hurt you.",
+              "backup_thumbnail_hook": "Phone screen dimming on an unread chat",
+              "claim": "comment prompt, no render"
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "angle": "vip story teaser 2",
+              "primary_title": "Your calm is not weakness.",
+              "backup_title": "The calm you built is not fake. It was earned.",
+              "backup_thumbnail_hook": "Still water vs a cracked mirror",
+              "claim": "story teaser, faceless AI model, no render"
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "angle": "day-25 loyalty drop build",
+              "primary_title": "Something for the ones who stayed.",
+              "backup_title": "For the ones who stayed when it was not convenient.",
+              "backup_thumbnail_hook": "Two hands, one letting go slowly",
+              "claim": "loyalty drop build, no render"
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "angle": "quiet confidence reel",
+              "primary_title": "You stopped explaining. Everything changed.",
+              "backup_title": "Confidence is quiet. It does not need an audience.",
+              "backup_thumbnail_hook": "Silhouette walking, no face visible",
+              "claim": "reel plan, no render"
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "angle": "loyalty drop teaser",
+              "primary_title": "Day 25 is close. You will want this.",
+              "backup_title": "A small drop for the people who already know.",
+              "backup_thumbnail_hook": "Sealed envelope, no logos",
+              "claim": "drop teaser, no render"
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "angle": "week recap carousel",
+              "primary_title": "Seven days of choosing yourself.",
+              "backup_title": "A week of small choices added up to a different you.",
+              "backup_thumbnail_hook": "Seven small tiles, one per day",
+              "claim": "recap plan, no render"
+            }
+          ],
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook",
+          "truth": "Blueprint only. No asset, no account action, no publish claim.",
+          "backup_hook_is_pre_approved": true
+        }
+      },
+      "Facebook": {
+        "queue_status": "PRE_STAGED_NOT_AUTHORIZED",
+        "standby": true,
+        "publish_authorized": false,
+        "auto_upload_enabled": false,
+        "scheduler_active": false,
+        "language": "en-US",
+        "air_gap": "standalone niche; zero asset reuse from CH1/CH2/Trading",
+        "time_slot": {
+          "timezone": "Asia/Kolkata",
+          "cadence": "owner-approved slot",
+          "publish_time_utc": "15:00",
+          "publish_authorized": false
+        },
+        "seven_day_queue": {
+          "schema": "facebook-seven-day-queue-v1",
+          "scope": "documentary blueprint only — adds no slot, claims no hash",
+          "window": "2026-11-20 .. 2026-11-26",
+          "pillar": "standalone high-RPM niche",
+          "language": "en-US",
+          "posting_time_ist": "20:30",
+          "posting_time_utc": "15:00",
+          "asset_reuse_from_ch1_ch2_trading": false,
+          "policy_safe_schema": {
+            "no_false_identity_claims": true,
+            "no_real_person_resemblance": true,
+            "no_finance_or_trading_content": true,
+            "no_owner_private_facts": true,
+            "ai_generated_disclosure_required": true
+          },
+          "days": [
+            {
+              "day": 1,
+              "date": "2026-11-20",
+              "angle": "4-engine story 1: the quiet exit",
+              "primary_title": "You left quietly. That was strength.",
+              "backup_title": "Leaving quietly is still leaving. That counts.",
+              "backup_thumbnail_hook": "Open door with morning light",
+              "claim": "4-engine story, no render"
+            },
+            {
+              "day": 2,
+              "date": "2026-11-21",
+              "angle": "misconception carousel",
+              "primary_title": "Nobody warns you about this part.",
+              "backup_title": "The part nobody tells you about boundaries.",
+              "backup_thumbnail_hook": "Two speech bubbles, one empty",
+              "claim": "carousel plan, no render"
+            },
+            {
+              "day": 3,
+              "date": "2026-11-22",
+              "angle": "4-engine story 2: the apology test",
+              "primary_title": "You can tell in one sentence.",
+              "backup_title": "A real apology sounds different. Listen for it.",
+              "backup_thumbnail_hook": "Two chairs facing each other",
+              "claim": "4-engine story, no render"
+            },
+            {
+              "day": 4,
+              "date": "2026-11-23",
+              "angle": "long-caption essay",
+              "primary_title": "Your boundaries are not a debate.",
+              "backup_title": "Your boundaries are not up for a vote.",
+              "backup_thumbnail_hook": "Fence with an open gate",
+              "claim": "long-caption essay, no render"
+            },
+            {
+              "day": 5,
+              "date": "2026-11-24",
+              "angle": "4-engine story 3: the pause",
+              "primary_title": "Delay is an answer too.",
+              "backup_title": "The pause before you answer is the boundary.",
+              "backup_thumbnail_hook": "Clock with a hand held still",
+              "claim": "4-engine story, no render"
+            },
+            {
+              "day": 6,
+              "date": "2026-11-25",
+              "angle": "relatable meme-safe post",
+              "primary_title": "You know exactly who this is about.",
+              "backup_title": "You can be kind and still be unavailable.",
+              "backup_thumbnail_hook": "Warm lamp, closed book",
+              "claim": "meme-safe post plan, no render"
+            },
+            {
+              "day": 7,
+              "date": "2026-11-26",
+              "angle": "4-engine story 4: the return",
+              "primary_title": "You came back different.",
+              "backup_title": "Going back is not the same as going backwards.",
+              "backup_thumbnail_hook": "Footprints turning, road ahead",
+              "claim": "4-engine story, no render"
+            }
+          ],
+          "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook",
+          "truth": "Blueprint only. No asset, no account action, no publish claim.",
+          "backup_hook_is_pre_approved": true
+        }
+      }
+    },
+    "aligned_time_slots": [
+      {
+        "slot_id": "CH2_PRIME_1",
+        "platform": "CH2",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "18:30",
+        "publish_time_utc": "13:00",
+        "publish_authorized": false
+      },
+      {
+        "slot_id": "FB_STANDBY_1",
+        "platform": "Facebook",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "publish_authorized": false
+      },
+      {
+        "slot_id": "IG_STANDBY_1",
+        "platform": "Instagram",
+        "timezone": "Asia/Kolkata",
+        "publish_time_ist": "19:30",
+        "publish_time_utc": "14:00",
+        "publish_authorized": false
+      }
+    ],
+    "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
+  },
+  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish authority is gate-derived per slot (FILE 04 Section E4): every slot rests at publish_authorized=false with zero uploads executed. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
+  "seven_day_pre_staged_queue": {
+    "schema": "ch1-seven-day-queue-v1",
+    "scope": "documentation layer only — adds no slot and claims no hash",
+    "window": "2026-11-20 .. 2026-11-26",
+    "voice": "VOICE-A-DARK-REFINED",
+    "language": "en-US",
+    "english_only": true,
+    "dubbing_allowed": false,
+    "crossover_window_ist": "19:30-22:00",
+    "rule_16_backup_hook": "every locked day carries one backup title and one backup thumbnail hook",
+    "days": [
+      {
+        "day": 1,
+        "date": "2026-11-20",
+        "theme": "The quiet no / boundaries",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Split frame: calm face / draining face",
+        "slot_id": "S01_A",
+        "primary_title": "The Quiet No | Why Over-Explaining Weakens Your Boundary #shorts",
+        "backup_title": "The Quiet No | Stop Explaining Your No #shorts",
+        "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+        "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 2,
+        "date": "2026-11-21",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 3,
+        "date": "2026-11-22",
+        "theme": "The pause / manufactured urgency",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Two clocks: one red, one calm",
+        "slot_id": "S02_B",
+        "primary_title": "The Pause | You Don't Owe an Immediate Reply #shorts",
+        "backup_title": "Why Manufactured Urgency Controls You | The Pause #shorts",
+        "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+        "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 4,
+        "date": "2026-11-23",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 5,
+        "date": "2026-11-24",
+        "theme": "The exit / walking away",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Door closing behind a relieved silhouette",
+        "slot_id": "S03_C",
+        "primary_title": "The Exit | Walk Away Before Disrespect Drains Your Clarity #shorts",
+        "backup_title": "When You Should Walk Away Calmly | The Exit #shorts",
+        "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+        "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      },
+      {
+        "day": 6,
+        "date": "2026-11-25",
+        "theme": "Reserved — no master exists",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Theme outline only, no clay",
+        "slot_id": null,
+        "locked": false,
+        "claim": "theme only — no master rendered for this day"
+      },
+      {
+        "day": 7,
+        "date": "2026-11-26",
+        "theme": "Your no isn't enough / actions",
+        "publish_time_ist": "20:30",
+        "publish_time_utc": "15:00",
+        "backup_thumbnail_hook": "Hand held up vs. hand actually leaving",
+        "slot_id": "S04_NEW",
+        "primary_title": "When Your No Isn't Enough | Real Boundaries Are Actions #shorts",
+        "backup_title": "They Ignored Your No — What You Do Next #shorts",
+        "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
+        "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
+        "locked": true,
+        "claim": "locked master, pre-staged, not uploaded"
+      }
+    ],
+    "truth": "4 of 7 days are backed by locked masters that already have hashes. 3 days are theme outlines with no rendered file, so they carry no hash and make no upload claim."
+  },
+  "v4_master_drive_verification": {
+    "schema": "CH1_MASTER_DRIVE_VERIFICATION_V2",
+    "verified_on": "2026-11-20",
+    "method": "every batch-1 master was downloaded from Google Drive and hashed locally in one pass; the sha256, byte size and Drive md5 were compared against the digest already pinned on the slot (and, for A/B/C, against the owner-selected asset lock). All six agreed on 2026-11-20.",
+    "records": [
+      {
+        "slot_id": "S01_A",
+        "filename": "EP01-A-the-quiet-no-CLEAN.mp4",
+        "bytes": 4067970,
+        "sha256": "f64814843b65e560ade481db3b00d1f9688c3cf2db91f94dd3176cb4c94f0641",
+        "drive_id": "1lR_88r6QaGGLoQiM3Hg9qcQiiUIymk5K",
+        "drive_md5": "92e4da85764cbf0db61afda0468b64ae",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
+      {
+        "slot_id": "S02_B",
+        "filename": "EP01-B-the-pause-DARK-VOICE-V3.mp4",
+        "bytes": 4534550,
+        "sha256": "e1d618a748ac32fcd545b5a2f925e49340bf2519cfef8e617a2d5e6ccdfa7bd3",
+        "drive_id": "1ea674jMXWe6U9o2mRYG4iaOYd-IIi4O4",
+        "drive_md5": "726e9b618ec22f1d219adbec26d6c08b",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
+      {
+        "slot_id": "S03_C",
+        "filename": "EP01-C-the-exit-FIRST-PIC-V3.mp4",
+        "bytes": 4002509,
+        "sha256": "a49e12dea5b5a09a67b365cee0cd3fbe554c3e72229d01fed353ceb18403b3e2",
+        "drive_id": "1JANCXZ5mv260tND2kDIWQ31a7B810p2u",
+        "drive_md5": "497bf215a8808af3d242600b0c15f917",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "owner_selected_assets_lock"
+      },
+      {
+        "slot_id": "S04_NEW",
+        "filename": "S04-when-your-no-isnt-enough-DARK-VOICE-V4.mp4",
+        "bytes": 4021100,
+        "sha256": "a894b726254697328c5ff07983f0b94ef42f8f8bce92710133da67a2ee0e7c0c",
+        "drive_id": "1_taILCIGBzWDikSiUp_oTucpYj04vDOm",
+        "drive_md5": "7e99f579251eb16e5918989b5693857d",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
+      },
+      {
+        "slot_id": "S05_NEW",
+        "filename": "S05-how-you-know-apology-is-real-DARK-VOICE-V4.mp4",
+        "bytes": 4250634,
+        "sha256": "abfc613b372f9aecca3eaf08eb746503824c3430edf466767b5f09fb7f54486d",
+        "drive_id": "1GjNQfC9SRCauZCM85wbhZVKMATpyyZuy",
+        "drive_md5": "50015dc03bee2a9be1a1d734358ea1a5",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
+      },
+      {
+        "slot_id": "L01_NEW",
+        "filename": "L01-the-quiet-no-8MIN-LONG-ESSAY-DARK-VOICE-V4.mp4",
+        "bytes": 50684113,
+        "sha256": "9e1e1e4d4de1a5f09aeecc204921e8d32f066aa07fe7129d5b8116634317a2e8",
+        "drive_id": "1XIE6YsxGwJrfDfsv-YUeQBH0bMj2Jl-5",
+        "drive_md5": "e5ff56f7838cba3db2f34d329473e404",
+        "drive_parent_id": "1USuEY7v_jBfm9CbQsJ1g5DDen2rHU3UH",
+        "pinned_by": "v4_dark_voice_lock"
+      }
+    ],
+    "truth": "A verification record, not an upload claim. It proves the digest on each slot was observed on the real Drive object; it authorizes no publish, no delete and no wipe. It says nothing about whether the content is rights-cleared."
+  },
+  "schedule_anchor": {
+    "anchor_utc_date": "2026-11-21",
+    "anchor_reason": "Batch-1 was locked for 18/20/22 Nov, and that window closed before any upload ran. Day offsets are re-anchored to a fresh date so the calendar and the queue cannot drift apart. The digest locks, titles and times are unchanged; only the calendar moves.",
+    "re_anchored_on": "2026-11-20",
+    "previous_batch1_dates_closed": [
+      "2026-11-18",
+      "2026-11-20",
+      "2026-11-22"
+    ],
+    "owner_approval_required_for_change": true
+  }
+}

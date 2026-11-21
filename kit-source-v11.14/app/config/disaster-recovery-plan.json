@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Isolated Disaster-Recovery Rehearsal",
+  "mode": "PLAN_ONLY_OWNER_GATED",
+  "source": {
+    "provider": "google_drive",
+    "receipt": "state/google-drive-owner-vault-backup-2026-11-13.json",
+    "protected_folder": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+    "source_commit": "b0f8c4954070416ff0440ce25118644d8fc7beb5",
+    "package_name": "ULTIMATE-EXTREME-GOD-TIER-full-tracked-b0f8c49-2026-11-13.zip",
+    "package_sha256": "da20a1bbfb19b19b660c3ddf27482702c500db4507700f92ba72a8827a1c4708",
+    "manifest_name": "ULTIMATE-EXTREME-GOD-TIER-full-tracked-b0f8c49-2026-11-13.manifest.json",
+    "tracked_file_count": 319
+  },
+  "rehearsal_steps": [
+    {
+      "order": 1,
+      "id": "declare_incident_and_scope",
+      "action": "Owner names the exact incident, recovery target and allowed source artifacts.",
+      "automatic": false
+    },
+    {
+      "order": 2,
+      "id": "authorize_protected_source_read",
+      "action": "Obtain fresh exact owner permission before reading or downloading the protected ZIP and manifest.",
+      "automatic": false
+    },
+    {
+      "order": 3,
+      "id": "prepare_empty_isolation",
+      "action": "Create a new empty destination that cannot overwrite the live repository, cloud files or laptop originals.",
+      "automatic": false
+    },
+    {
+      "order": 4,
+      "id": "verify_source_metadata",
+      "action": "Confirm owner-only permissions, exact names, recorded source commit and expected byte/hash metadata without changing sharing.",
+      "automatic": false
+    },
+    {
+      "order": 5,
+      "id": "verify_archive_before_extract",
+      "action": "Hash the downloaded ZIP and test archive integrity; fail closed on mismatch, traversal paths, links or unexpected entries.",
+      "automatic": false
+    },
+    {
+      "order": 6,
+      "id": "extract_without_execution",
+      "action": "Extract into the empty isolated destination only; do not execute launchers, agents, scripts or packages.",
+      "automatic": false
+    },
+    {
+      "order": 7,
+      "id": "verify_manifest_and_count",
+      "action": "Compare every restored tracked path and SHA-256 against the manifest and require the exact recorded file count.",
+      "automatic": false
+    },
+    {
+      "order": 8,
+      "id": "run_offline_repository_gates",
+      "action": "With credentials absent and external mutation disabled, run secret scanning, truth, hygiene, agent, CH1, Toonbaazi and backend gates.",
+      "automatic": false
+    },
+    {
+      "order": 9,
+      "id": "record_privacy_minimal_receipt",
+      "action": "Record hashes, counts, gate results and scope only; exclude paths containing personal data, secrets, tokens and credentials.",
+      "automatic": false
+    },
+    {
+      "order": 10,
+      "id": "owner_disposition",
+      "action": "Owner decides whether to retain or remove the isolated copy; no automatic deletion, replacement, merge or publishing.",
+      "automatic": false
+    }
+  ],
+  "known_gaps": [
+    "The protected backup is pinned to an older commit and does not contain later repository improvements.",
+    "Ignored databases, credentials, environment files, untracked laptop files and external cloud data are excluded.",
+    "The six differently hashed multipart Toonbaazi archives remain protected and are not restore-verified.",
+    "No powered-off laptop, Google OAuth grant, YouTube state or third-party service can be reconstructed from this repository ZIP.",
+    "A plan and package receipt are not an executed current full-disaster restore."
+  ],
+  "success_scope": "current receipt can support a committed-repository snapshot rehearsal only; full disaster recovery remains unproven",
+  "required_before_execution": [
+    "fresh exact owner permission to read the protected source ZIP and manifest",
+    "empty isolated destination",
+    "privacy-minimal receipt path",
+    "external publishing and all cloud/laptop mutation disabled"
+  ],
+  "boundaries": {
+    "protected_folder_read_authorized_now": false,
+    "cloud_mutation": false,
+    "live_repository_overwrite": false,
+    "credential_access": false,
+    "script_execution_from_restore": false,
+    "automatic_deletion": false,
+    "external_publish": false,
+    "claims_full_disaster_recovery": false
+  }
+}

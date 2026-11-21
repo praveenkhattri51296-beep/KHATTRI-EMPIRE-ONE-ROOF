@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "ULTIMATE EXTREME GOD-TIER — Repository Backup Delta Accounting",
+  "backup_receipt": "state/google-drive-owner-vault-backup-2026-11-13.json",
+  "expected_source_commit": "b0f8c4954070416ff0440ce25118644d8fc7beb5",
+  "owner_attention_threshold_commits": 10,
+  "required_statuses": ["A", "C", "D", "M", "R", "T", "U", "X", "B"],
+  "report_policy": {
+    "include_repository_paths": false,
+    "include_file_contents": false,
+    "include_credentials": false,
+    "include_only_counts_and_delta_digest": true
+  },
+  "boundaries": {
+    "protected_drive_read": false,
+    "cloud_mutation": false,
+    "backup_refresh_claimed": false,
+    "full_disaster_recovery_claimed": false,
+    "automatic_upload": false,
+    "automatic_deletion": false,
+    "live_repository_restore": false
+  },
+  "truth": "This contract measures committed repository drift after the locked backup without reading or changing the protected Drive folder. It does not update the backup or prove full recovery."
+}

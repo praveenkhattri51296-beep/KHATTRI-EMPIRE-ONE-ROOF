@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "channel_identity": "Toonbaazi",
+  "identity_locked": true,
+  "production_work_allowed": true,
+  "external_publish_authorized": false,
+  "channel_rename_authorized": false,
+  "channel_delete_authorized": false,
+  "external_account_mutation_authorized": false,
+  "lock_rule": "Lock protects identity, originals and external account state. It does not freeze creative development or block evidence-gated EP01 production work.",
+  "protected_google_drive_folder": {
+    "id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
+    "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
+    "observed_at_utc": "2026-11-13T02:42:33Z",
+    "metadata_verified": true,
+    "contents_read": false,
+    "mutation_performed": true,
+    "permissions_changed": false,
+    "sharing_changed": false,
+    "policy": "Relocked after the owner-authorized backup. Do not read file contents, upload, edit, move, rename, share, trash or delete without fresh exact owner permission and a new dry-run impact preview.",
+    "current_mutation_authorized": false,
+    "last_authorized_mutation": "Uploaded one complete committed tracked-project ZIP and companion SHA-256 manifest under explicit owner instruction; verified both owner-only; no existing item changed.",
+    "receipt": "state/google-drive-owner-vault-backup-2026-11-13.json"
+  },
+  "boundaries": {
+    "authorizes_publish": false,
+    "authorizes_channel_mutation": false,
+    "authorizes_cloud_folder_mutation": false,
+    "authorizes_permanent_deletion": false,
+    "authorizes_credential_access": false
+  },
+  "parent_project": "ULTIMATE EXTREME GOD-TIER",
+  "subproject": "CH2",
+  "subproject_status": "ACTIVE_INTERNAL_PROJECT_LABEL",
+  "public_identity_rule": "CH2 is the parent-project slot; public channel identity remains Toonbaazi. The full ULTIMATE EXTREME GOD TIER name is internal production-system identity.",
+  "production_system_name": "TOONBAAZI ULTIMATE EXTREME GOD TIER"
+}

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "mode": "fail-closed",
+  "current_workflows": {
+    "control-plane.yml": {
+      "purpose": "tests, hygiene, exact agent and team-evidence scoring, status, doctor, ultimate report and safe agent cycle",
+      "schedule": "17 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "envcheck.yml": {
+      "purpose": "manual secret-presence check without printing or persisting values",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "upload.yml": {
+      "purpose": "manual slug format preflight only",
+      "schedule": null,
+      "dry_run_only": true,
+      "external_publish": false,
+      "destructive_actions": false
+    }
+  },
+  "retired_workflows": [
+    "bootstrap.yml",
+    "full.yml",
+    "jarvis-offline.yml",
+    "publish.yml",
+    "run.yml",
+    "watchdog.yml"
+  ],
+  "retired_agents": [
+    "babloo-auto",
+    "JARVIS-PATCH",
+    "scripts/cloud_autopilot.py",
+    "scripts/ecosystem_lock.py",
+    "scripts/panel_vault.py",
+    "scripts/yt_upload.py",
+    "scripts/auto_publish.py",
+    "scripts/dark_channel_control.py",
+    "scripts/render_queue.py",
+    "scripts/short_from_long.py",
+    "scripts/doctor.py",
+    "scripts/tool_scout.py",
+    "autopilot/dark_channel.py",
+    "state/content-drafts.json"
+  ],
+  "rules": {
+    "unknown_workflow_blocks": true,
+    "retired_workflow_blocks": true,
+    "retired_agent_blocks": true,
+    "actions_commit_pinned": true,
+    "auto_merge": false,
+    "self_modification": false
+  },
+  "verified_against_github_releases_at": "2026-11-11",
+  "action_pins": {
+    "actions/checkout": {
+      "release": "v7.0.1",
+      "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "runtime": "node24"
+    },
+    "actions/setup-python": {
+      "release": "v7.1.0",
+      "commit": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "runtime": "node24"
+    }
+  }
+}

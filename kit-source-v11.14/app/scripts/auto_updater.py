@@ -1,0 +1,1004 @@
+#!/usr/bin/env python3
+"""Bridge auto-updater for the v11 laptop kit (kit v11.7+).
+
+Watches the LOCAL Google Drive Desktop synced folder
+``00-KHATTRI-LAPTOP-24X7-CORE-V11`` for a newer
+``Khattri-Sovereign-Core-v11.X-Laptop-Kit.zip`` + ``SHA256-KIT-V11.X.txt`` and,
+only when every check passes, swaps the running kit for the newer one.
+
+Zero remote backdoor: this module makes NO network calls. It reads only files
+Drive Desktop has already synced to disk. It never downloads, never uploads,
+never talks to any API. If the synced folder is absent, it does nothing.
+
+Update gate (all must pass, in order, before anything on disk changes):
+
+  1. A candidate zip whose version (parsed from its filename) is STRICTLY newer
+     than the running kit's VERSION.json. Equal or older is ignored.
+  2. The zip is a valid archive, and EVERY file inside it hashes (SHA-256) to
+     the exact value recorded in the matching SHA256-KIT-V11.X.txt. One
+     mismatch aborts the whole update. This streaming check runs before any
+     byte is written to disk.
+  3. After extraction, the kit's own VERSION.json agrees with the candidate
+     version and kit_version.check_kit() reports the staged kit clean.
+
+Swap (atomic per item, fully reversible):
+
+  * The current kit is backed up to ``runtime/backup-<version>-<timestamp>/``.
+  * New ``app/``, ``*.cmd``, root ``*.py``, ``VERSION.json``, README and the
+    SHA index are renamed into place. ``runtime/`` is NEVER touched, and
+    ``PAUSE.flag``, ``STOP``, ``KHATTRI-BLIND-OUTPUT/``, ``.secure/``,
+    ``config/credentials.json``, token files and any ``*.pem``/``*.key`` are
+    preserved across the swap (restored from the backup if they lived in app/).
+  * Post-swap self-check (kit_version.check_kit on the live kit). On failure
+    the backup is restored automatically (rollback) and no restart is signalled.
+  * On success the updater writes ``runtime/AUTO-UPDATE-APPLIED.json``,
+    ``runtime/UPDATE-HEALTH-REQUIRED.json`` and
+    ``runtime/RESTART-FOR-UPDATE.flag``; the worker sees the flag, clears it and
+    exits 2 so the START watchdog restarts it with the new code.
+
+Crash-safe watchdog (v11.11+): the first worker boot on swapped code must
+prove the kit healthy (``UPDATE-HEALTH-REQUIRED.json``) or it writes
+``ROLLBACK-REQUESTED.flag`` and exits 2. The START loop then runs this
+updater with ``--rollback``: the newest VERIFIED backup is swapped back
+(live code parked in ``runtime/failed-<ver>-<ts>/``, never deleted; live
+Owner secrets overwrite the backup's older copies), markers are consumed,
+and ``RESTART-FOR-UPDATE.flag`` reboots the worker on known-good code.
+
+Exit codes: 0 up-to-date or updated, 1 refused/error, 2 nothing to do yet.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+SCHEMA = "KHATTRI_AUTO_UPDATER_V1"
+
+KIT_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+ZIP_RE = re.compile(r"^Khattri-Sovereign-Core-v11\.(\d+)-Laptop-Kit\.zip$")
+SHA_RE = re.compile(r"^SHA256-KIT-V11\.(\d+)\.txt$")
+VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+
+# Kit-root entries the updater must never delete or overwrite.
+PRESERVE_ROOT = frozenset({
+    "runtime", "PAUSE.flag", "STOP", "KHATTRI-BLIND-OUTPUT", ".secure",
+})
+# Secret-bearing suffixes: never taken from a new kit, never deleted.
+PRESERVE_SUFFIXES = (".pem", ".key", ".kdbx", ".pfx", ".p12")
+# App-relative paths that carry local secrets and survive every update.
+PRESERVE_APP = frozenset({
+    "config/credentials.json", "config/tokens.json",
+})
+PRESERVE_APP_PREFIXES = ("config/tokens-", ".secure/")
+
+# Top-level kit entries a new kit replaces (everything else is left alone).
+REPLACE_ROOT_FILES = (
+    "VERSION.json", "README-START-HERE-V11.txt", "SHA256-KIT-V11.txt",
+)
+REPLACE_ROOT_SUFFIXES = (".cmd", ".py")
+
+
+def clean_path_arg(raw: object) -> str:
+    """Tolerate the Windows cmd backslash-quote artifact (see kit_version.py)."""
+    text = "" if raw is None else str(raw)
+    p = text.strip()
+    while len(p) >= 2 and p[0] == p[-1] and p[0] in ('"', "'"):
+        p = p[1:-1].strip()
+    while p.endswith('"') or p.endswith("'"):
+        p = p[:-1].rstrip()
+    return p if p else "."
+
+
+def path_problem(raw: object) -> str | None:
+    text = "" if raw is None else str(raw)
+    for ch in text:
+        if ch in ('"', "'"):
+            return "embedded_quote"
+        if ord(ch) < 32 or ch == "\x7f":
+            return "control_character"
+    return None
+
+
+def _diag_path(path: object) -> str:
+    try:
+        return json.dumps(str(path), ensure_ascii=True)
+    except Exception:
+        return '"<unprintable>"'
+
+
+def _sha256_stream(fh) -> str:
+    h = hashlib.sha256()
+    for chunk in iter(lambda: fh.read(65536), b""):
+        h.update(chunk)
+    return h.hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    with path.open("rb") as fh:
+        return _sha256_stream(fh)
+
+
+def _parse_version(text: object) -> tuple[int, int, int] | None:
+    if not isinstance(text, str):
+        return None
+    m = re.fullmatch(VERSION_RE, text.strip())
+    if not m:
+        return None
+    return tuple(int(g) for g in m.groups())  # type: ignore[return-value]
+
+
+def _cmp(a: tuple[int, int, int], b: tuple[int, int, int]) -> int:
+    return (a > b) - (a < b)
+
+
+def _read_json(path: Path) -> dict | None:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        return doc if isinstance(doc, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+# --------------------------------------------------------------------------- #
+# Sync-root detection (mirrors laptop_runtime_mirror.py; kept local so this
+# module stays standalone if the mirror is ever removed from a kit).
+# --------------------------------------------------------------------------- #
+def _sync_root_candidates() -> list[Path]:
+    out: list[Path] = []
+    if os.name == "nt":
+        try:
+            import winreg
+            for key_path in (r"Software\Google\DriveFS", r"Software\Google\Drive"):
+                for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                    try:
+                        with winreg.OpenKey(hive, key_path) as key:
+                            for value_name in ("PerUserDbLocation", "MountPoint",
+                                               "DriveFSRoot", "SyncRoot"):
+                                try:
+                                    raw, _ = winreg.QueryValueEx(key, value_name)
+                                except OSError:
+                                    continue
+                                if isinstance(raw, str) and raw.strip():
+                                    cand = Path(raw.strip())
+                                    out.append(cand)
+                                    out.append(cand / "My Drive")
+                    except OSError:
+                        continue
+        except Exception:
+            pass
+    home = os.environ.get("USERPROFILE") or os.path.expanduser("~")
+    local = os.environ.get("LOCALAPPDATA")
+    if home:
+        out.append(Path(home) / "My Drive")
+        out.append(Path(home) / "Google Drive" / "My Drive")
+    if local:
+        out.append(Path(local) / "Google" / "DriveFS" / "My Drive")
+    if os.name == "nt":
+        import string
+        for letter in "GHIJKLMNOPQRSTUVWXYZ" + string.ascii_uppercase:
+            root = Path(f"{letter}:\\")
+            try:
+                if root.exists():
+                    out.append(root / "My Drive")
+            except OSError:
+                continue
+    # Deduplicate, existing first.
+    seen: set[str] = set()
+    existing: list[Path] = []
+    missing: list[Path] = []
+    for cand in out:
+        key = str(cand).casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            (existing if cand.is_dir() else missing).append(cand)
+        except OSError:
+            missing.append(cand)
+    return existing + missing
+
+
+def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
+    """Return (kit sync folder, reason). Explicit --sync-dir always wins.
+
+    v11.12+: a candidate root only counts when the kit folder actually
+    exists under it. Pre-11.12 code returned the FIRST existing root even
+    when the kit folder was absent there (e.g. the DriveFS database dir),
+    so --watch idled forever on a nonexistent path. Roots without the kit
+    folder are now skipped; when no root carries the kit folder the first
+    existing root is still reported (reason ``kit_folder_absent``) so the
+    status file shows exactly where the watcher looked.
+    """
+    if explicit is not None:
+        return explicit, "explicit"
+    fallback: Path | None = None
+    for cand in _sync_root_candidates():
+        try:
+            if not cand.is_dir():
+                continue
+        except OSError:
+            continue
+        kit_dir = cand / KIT_FOLDER_NAME
+        try:
+            if kit_dir.is_dir():
+                return kit_dir, "detected"
+        except OSError:
+            continue
+        if fallback is None:
+            fallback = kit_dir
+    if fallback is not None:
+        return fallback, "kit_folder_absent"
+    return None, "no_drive_sync_root_found"
+
+
+# --------------------------------------------------------------------------- #
+# Candidate discovery + verification
+# --------------------------------------------------------------------------- #
+def find_candidates(sync_dir: Path) -> list[tuple[tuple[int, int, int], Path, Path]]:
+    """(version, zip, sha_index) for every well-formed candidate, newest first."""
+    out: list[tuple[tuple[int, int, int], Path, Path]] = []
+    if not sync_dir.is_dir():
+        return out
+    try:
+        names = [p.name for p in sync_dir.iterdir() if p.is_file()]
+    except OSError:
+        return out
+    by_minor: dict[int, Path] = {}
+    sha_by_minor: dict[int, Path] = {}
+    for name in names:
+        m = ZIP_RE.match(name)
+        if m:
+            by_minor[int(m.group(1))] = sync_dir / name
+            continue
+        s = SHA_RE.match(name)
+        if s:
+            sha_by_minor[int(s.group(1))] = sync_dir / name
+    for minor, zpath in by_minor.items():
+        spath = sha_by_minor.get(minor)
+        if spath is None:
+            continue
+        # Filename carries v11.<minor>; the kit's own VERSION.json (checked
+        # after extraction) carries the full x.y.z. Treat the filename minor
+        # as the ordering key and require a strictly newer minor.
+        out.append(((11, minor, 0), zpath, spath))
+    out.sort(key=lambda t: t[0], reverse=True)
+    return out
+
+
+def parse_sha_index(path: Path) -> dict[str, str]:
+    """sha256sum-format index -> {relative_path: hex_digest}."""
+    entries: dict[str, str] = {}
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return entries
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2:
+            continue
+        digest, name = parts[0].strip().lower(), parts[1].strip().lstrip("*")
+        if re.fullmatch(r"[0-9a-f]{64}", digest) and name:
+            entries[name.replace("\\", "/")] = digest
+    return entries
+
+
+def verify_zip_against_index(zpath: Path, index: dict[str, str],
+                             index_name: str = "SHA256-KIT-V11.txt") -> tuple[bool, str]:
+    """Stream every member of the zip and SHA-256 it against the index.
+
+    Runs entirely in memory: nothing is written to disk until every member
+    matches. Returns (ok, reason). The index file's own entry is skipped: a
+    file cannot hash itself, so that one recorded digest is always stale.
+    """
+    if not index:
+        return False, "sha_index_empty"
+    # Normalise member names to the kit-root-relative form the index uses.
+    def _rel(name: str) -> str:
+        parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
+        # The zip wraps the kit in one top-level folder; strip it if present.
+        if len(parts) > 1 and parts[0] == "Khattri-Sovereign-Core-v11":
+            parts = parts[1:]
+        return "/".join(parts)
+
+    try:
+        zf = zipfile.ZipFile(zpath)
+    except (OSError, zipfile.BadZipFile):
+        return False, "zip_unreadable"
+    with zf:
+        try:
+            members = [i for i in zf.infolist() if not i.is_dir()]
+        except Exception:
+            return False, "zip_unreadable"
+        if not members:
+            return False, "zip_empty"
+        seen: set[str] = set()
+        for info in members:
+            raw_name = info.filename.replace("\\", "/")
+            # Zip-slip guard: never let a member escape the staging tree.
+            if raw_name.startswith("/") or ".." in Path(raw_name).parts:
+                return False, f"zip_member_unsafe name={raw_name}"
+            name = _rel(raw_name)
+            if name == index_name:
+                seen.add(name)  # self-entry: present, but its digest is stale
+                continue
+            want = index.get(name)
+            if want is None:
+                return False, f"zip_member_not_in_index name={name}"
+            try:
+                with zf.open(info) as fh:
+                    got = _sha256_stream(fh)
+            except (OSError, zipfile.BadZipFile, RuntimeError):
+                return False, f"zip_member_unreadable name={name}"
+            if got != want:
+                return False, f"zip_member_hash_mismatch name={name}"
+            seen.add(name)
+        # The index must not promise files the zip does not carry.
+        missing = [n for n in index if n not in seen and n != index_name]
+        if missing:
+            return False, f"zip_missing_indexed_files count={len(missing)}"
+    return True, "all_members_verified"
+
+
+def extract_zip(zpath: Path, dest: Path) -> tuple[bool, str]:
+    try:
+        with zipfile.ZipFile(zpath) as zf:
+            zf.extractall(dest)
+    except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+        return False, f"extract_failed err={type(exc).__name__}"
+    return True, "extracted"
+
+
+# --------------------------------------------------------------------------- #
+# Swap + rollback
+# --------------------------------------------------------------------------- #
+def _is_preserved_app_rel(rel: str) -> bool:
+    low = rel.lower()
+    if rel in PRESERVE_APP or rel.startswith(PRESERVE_APP_PREFIXES):
+        return True
+    if any(low.endswith(sfx) for sfx in PRESERVE_SUFFIXES):
+        return True
+    if low.endswith(".flag"):
+        return True
+    return False
+
+
+def _collect_preserved_app_files(app_dir: Path) -> list[Path]:
+    """Absolute paths of secret-bearing files currently under app/."""
+    out: list[Path] = []
+    if not app_dir.is_dir():
+        return out
+    for path in app_dir.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(app_dir).as_posix()
+        if _is_preserved_app_rel(rel):
+            out.append(path)
+    return out
+
+
+def _replaceable_root_items(staged_root: Path) -> list[str]:
+    """Top-level names in the staged kit that replace the live kit."""
+    items: list[str] = []
+    if not staged_root.is_dir():
+        return items
+    for entry in staged_root.iterdir():
+        name = entry.name
+        if name in PRESERVE_ROOT:
+            continue
+        if entry.is_dir():
+            if name == "app":
+                items.append(name)
+            continue
+        if name in REPLACE_ROOT_FILES or name.endswith(REPLACE_ROOT_SUFFIXES):
+            items.append(name)
+    return items
+
+
+def _check_kit(kit_root: Path) -> tuple[int, list[str]]:
+    """Run the kit's own version check without importing a possibly-stale copy."""
+    script = kit_root / "app" / "scripts" / "kit_version.py"
+    if not script.is_file():
+        return 1, ["KIT_VERSION_SCRIPT_MISSING"]
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("_auto_updater_kit_version", script)
+        if spec is None or spec.loader is None:
+            return 1, ["KIT_VERSION_SCRIPT_UNLOADABLE"]
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.check_kit(kit_root)
+    except Exception as exc:  # noqa: BLE001 - a failed check must roll back, not crash
+        return 1, [f"KIT_VERSION_CHECK_FAILED err={type(exc).__name__}"]
+
+
+def apply_update(kit_root: Path, runtime_dir: Path, staged_root: Path,
+                 new_version: str) -> tuple[bool, str, Path | None]:
+    """Swap the staged kit into place. Returns (ok, reason, backup_dir)."""
+    backup_dir = runtime_dir / f"backup-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
+    try:
+        backup_dir.mkdir(parents=True, exist_ok=False)
+    except OSError as exc:
+        return False, f"backup_dir_unwritable err={type(exc).__name__}", None
+
+    app_dir = kit_root / "app"
+    preserved = _collect_preserved_app_files(app_dir)
+
+    # 1. Move every replaceable live item into the backup (rename = atomic).
+    moved: list[str] = []
+    try:
+        for name in _replaceable_root_items(staged_root):
+            src = kit_root / name
+            if src.exists() or src.is_symlink():
+                os.rename(src, backup_dir / name)
+                moved.append(name)
+    except OSError as exc:
+        # Roll the partial move back before giving up.
+        for name in reversed(moved):
+            try:
+                os.rename(backup_dir / name, kit_root / name)
+            except OSError:
+                pass
+        return False, f"backup_move_failed err={type(exc).__name__}", backup_dir
+
+    # 2. Move the staged items into place.
+    placed: list[str] = []
+    try:
+        for name in _replaceable_root_items(staged_root):
+            os.rename(staged_root / name, kit_root / name)
+            placed.append(name)
+    except OSError as exc:
+        # Roll back: remove what was placed, restore the backup.
+        for name in reversed(placed):
+            try:
+                target = kit_root / name
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                elif target.exists() or target.is_symlink():
+                    target.unlink()
+            except OSError:
+                pass
+        for name in reversed(moved):
+            try:
+                os.rename(backup_dir / name, kit_root / name)
+            except OSError:
+                pass
+        return False, f"swap_failed err={type(exc).__name__}", backup_dir
+
+    # 3. Restore secret-bearing app/ files the new kit does not ship.
+    restored = 0
+    for old_path in preserved:
+        rel = old_path.relative_to(app_dir)
+        new_path = app_dir / rel
+        backup_path = backup_dir / "app" / rel
+        if new_path.exists() or not backup_path.is_file():
+            continue
+        try:
+            new_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(backup_path, new_path)
+            restored += 1
+        except OSError:
+            pass
+
+    # 4. Post-swap self-check on the LIVE kit. Failure => automatic rollback.
+    rc, notes = _check_kit(kit_root)
+    if rc != 0:
+        for name in reversed(placed):
+            try:
+                target = kit_root / name
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                elif target.exists() or target.is_symlink():
+                    target.unlink()
+            except OSError:
+                pass
+        for name in reversed(moved):
+            try:
+                os.rename(backup_dir / name, kit_root / name)
+            except OSError:
+                pass
+        return False, f"post_update_self_check_failed notes={notes[:3]}", backup_dir
+
+    return True, f"swapped items={placed} preserved_restored={restored}", backup_dir
+
+
+def _write_json_atomic(path: Path, payload: dict) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.tmp")
+        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _verified_backups_newest_first(runtime_dir: Path) -> list[tuple[Path, str]]:
+    try:
+        dirs = sorted((p for p in runtime_dir.iterdir()
+                       if p.is_dir() and not p.is_symlink() and p.name.startswith("backup-")),
+                      reverse=True)
+    except OSError:
+        return []
+    out: list[tuple[Path, str]] = []
+    for d in dirs:
+        rc, _notes = _check_kit(d)
+        if rc != 0:
+            continue
+        manifest = _read_json(d / "VERSION.json")
+        out.append((d, str((manifest or {}).get("version", "?"))))
+    return out
+
+
+def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
+    """Restore the newest VERIFIED backup. Returns (rc, notes).
+
+    The live code is parked in ``runtime/failed-<ver>-<ts>/`` (renamed, never
+    deleted); the backup's items are renamed live; live Owner secrets
+    (``.secure/``, tokens, flags, keys) OVERWRITE the backup's older copies
+    because the live ones are current. A post-swap self-check gates the
+    commit: on failure the park is restored (nothing is lost either way).
+    Consumes ``ROLLBACK-REQUESTED.flag`` + ``UPDATE-HEALTH-REQUIRED.json``
+    on success and signals ``RESTART-FOR-UPDATE.flag``.
+    """
+    notes: list[str] = []
+    live_manifest = _read_json(kit_root / "VERSION.json")
+    live_ver = str((live_manifest or {}).get("version", "?"))
+    candidates = _verified_backups_newest_first(runtime_dir)
+    if not candidates:
+        return 1, ["AUTO_ROLLBACK_REFUSED reason=no_verified_backup"]
+    backup_dir, backup_ver = candidates[0]
+    notes.append(f"AUTO_ROLLBACK_SOURCE backup={backup_dir.name} version={backup_ver}")
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    park_dir = runtime_dir / f"failed-{live_ver}-{stamp}"
+    try:
+        park_dir.mkdir(parents=True, exist_ok=False)
+    except OSError as exc:
+        return 1, notes + [f"AUTO_ROLLBACK_REFUSED reason=park_dir_unwritable err={type(exc).__name__}"]
+
+    live_app = kit_root / "app"
+    preserved_live = _collect_preserved_app_files(live_app)
+
+    # 1. Park every replaceable live item (rename = atomic).
+    live_items = _replaceable_root_items(kit_root)
+    parked: list[str] = []
+    try:
+        for name in live_items:
+            src = kit_root / name
+            if src.exists() or src.is_symlink():
+                os.rename(src, park_dir / name)
+                parked.append(name)
+    except OSError as exc:
+        for name in reversed(parked):
+            try:
+                os.rename(park_dir / name, kit_root / name)
+            except OSError:
+                pass
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=park_move_failed err={type(exc).__name__}"]
+
+    # 2. Move the backup's items live.
+    backup_items = _replaceable_root_items(backup_dir)
+    placed: list[str] = []
+
+    def _restore_park() -> None:
+        for name in reversed(placed):
+            try:
+                target = kit_root / name
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                elif target.exists() or target.is_symlink():
+                    target.unlink()
+            except OSError:
+                pass
+        for name in reversed(parked):
+            try:
+                os.rename(park_dir / name, kit_root / name)
+            except OSError:
+                pass
+
+    try:
+        for name in backup_items:
+            os.rename(backup_dir / name, kit_root / name)
+            placed.append(name)
+    except OSError as exc:
+        _restore_park()
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=swap_failed err={type(exc).__name__}"]
+
+    # 3. Live Owner secrets win over the backup's older copies (overwrite).
+    restored = 0
+    for old_path in preserved_live:
+        try:
+            rel = old_path.relative_to(live_app)
+        except ValueError:
+            continue
+        src = park_dir / "app" / rel
+        dst = live_app / rel
+        if not src.is_file() or src.is_symlink():
+            continue
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            restored += 1
+        except OSError:
+            pass
+
+    # 4. Post-swap self-check gates the commit.
+    rc, check_notes = _check_kit(kit_root)
+    if rc != 0:
+        _restore_park()
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=self_check_failed notes={check_notes[:3]}"]
+
+    rolled_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    _write_json_atomic(runtime_dir / "ROLLBACK-APPLIED.json", {
+        "schema": "KHATTRI_ROLLBACK_APPLIED_V1",
+        "from_version": live_ver,
+        "to_version": backup_ver,
+        "applied_utc": rolled_utc,
+        "backup_dir": str(backup_dir),
+        "parked_dir": str(park_dir),
+        "preserved_restored": restored,
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    })
+    for marker in ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json"):
+        try:
+            p = runtime_dir / marker
+            if p.is_file() and not p.is_symlink():
+                p.unlink()
+        except OSError:
+            pass
+    try:
+        (runtime_dir / "RESTART-FOR-UPDATE.flag").write_text(
+            f"rollback {live_ver} -> {backup_ver}\n", encoding="utf-8")
+    except OSError:
+        pass
+    notes.append(f"AUTO_ROLLBACK_APPLIED from={live_ver} to={backup_ver} "
+                 f"parked={park_dir.name} preserved_restored={restored}")
+    return 0, notes
+
+
+def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
+               *, dry_run: bool = False) -> tuple[int, list[str]]:
+    """One update pass. Returns (rc, notes)."""
+    notes: list[str] = []
+    manifest = _read_json(kit_root / "VERSION.json")
+    current = _parse_version(manifest.get("version")) if manifest else None
+    if current is None:
+        return 1, ["AUTO_UPDATE_REFUSED reason=current_version_unreadable"]
+    current_str = str(manifest.get("version"))
+    notes.append(f"AUTO_UPDATE_CURRENT version={current_str}")
+
+    if sync_dir is None or not sync_dir.is_dir():
+        return 2, notes + [f"AUTO_UPDATE_NO_SYNC_DIR path={_diag_path(sync_dir)}"]
+
+    candidates = find_candidates(sync_dir)
+    if not candidates:
+        return 2, notes + ["AUTO_UPDATE_NO_CANDIDATE"]
+
+    # Newest candidate strictly newer than the running kit. Zero-byte zips
+    # (Drive placeholders mid-sync) are skipped, never chosen, so a newer
+    # but not-yet-downloaded zip cannot shadow an older ready one.
+    chosen = None
+    for version, zpath, spath in candidates:
+        if _cmp(version, current) <= 0:
+            continue
+        try:
+            if zpath.stat().st_size == 0:
+                notes.append(f"AUTO_UPDATE_SKIPPED_ZERO_BYTE zip={zpath.name}")
+                continue
+        except OSError:
+            notes.append(f"AUTO_UPDATE_SKIPPED_UNREADABLE zip={zpath.name}")
+            continue
+        chosen = (version, zpath, spath)
+        break
+    if chosen is None:
+        newest = candidates[0][0]
+        return 2, notes + [f"AUTO_UPDATE_UP_TO_DATE newest={newest} current={current_str}"]
+
+    version, zpath, spath = chosen
+    notes.append(f"AUTO_UPDATE_CANDIDATE zip={zpath.name} version={version}")
+
+    index = parse_sha_index(spath)
+    ok, reason = verify_zip_against_index(zpath, index)
+    if not ok:
+        return 1, notes + [f"AUTO_UPDATE_REFUSED reason=zip_verification_failed detail={reason}"]
+    notes.append("AUTO_UPDATE_ZIP_VERIFIED all_members_sha256_match")
+
+    if dry_run:
+        return 0, notes + ["AUTO_UPDATE_DRY_RUN would_update"]
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    staging = runtime_dir / f".update-staging-{stamp}"
+    ok, reason = extract_zip(zpath, staging)
+    if not ok:
+        return 1, notes + [f"AUTO_UPDATE_REFUSED reason={reason}"]
+
+    # The zip wraps the kit in one top-level folder; find VERSION.json inside.
+    staged_root = staging
+    if not (staged_root / "VERSION.json").is_file():
+        inner = [p for p in staging.iterdir() if p.is_dir()]
+        if len(inner) == 1 and (inner[0] / "VERSION.json").is_file():
+            staged_root = inner[0]
+        else:
+            shutil.rmtree(staging, ignore_errors=True)
+            return 1, notes + ["AUTO_UPDATE_REFUSED reason=staged_version_json_missing"]
+
+    staged_manifest = _read_json(staged_root / "VERSION.json")
+    staged_version = _parse_version(staged_manifest.get("version")) if staged_manifest else None
+    if staged_version is None or _cmp(staged_version, current) <= 0:
+        shutil.rmtree(staging, ignore_errors=True)
+        return 1, notes + [
+            f"AUTO_UPDATE_REFUSED reason=staged_not_newer staged={staged_manifest.get('version') if staged_manifest else None} current={current_str}"]
+
+    rc, check_notes = _check_kit(staged_root)
+    if rc != 0:
+        shutil.rmtree(staging, ignore_errors=True)
+        return 1, notes + [f"AUTO_UPDATE_REFUSED reason=staged_self_check_failed notes={check_notes[:3]}"]
+    notes.append(f"AUTO_UPDATE_STAGED_OK version={staged_manifest.get('version')}")
+
+    ok, reason, backup_dir = apply_update(kit_root, runtime_dir, staged_root,
+                                          str(staged_manifest.get("version")))
+    shutil.rmtree(staging, ignore_errors=True)
+    if not ok:
+        return 1, notes + [f"AUTO_UPDATE_FAILED reason={reason} backup={_diag_path(backup_dir)}"]
+
+    new_version = str(staged_manifest.get("version"))
+    applied_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    _write_json_atomic(runtime_dir / "AUTO-UPDATE-APPLIED.json", {
+        "schema": SCHEMA,
+        "from_version": current_str,
+        "to_version": new_version,
+        "applied_utc": applied_utc,
+        "backup_dir": str(backup_dir),
+        "zip": zpath.name,
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    })
+    # Crash-safe watchdog: the first boot on the new code must prove it.
+    _write_json_atomic(runtime_dir / "UPDATE-HEALTH-REQUIRED.json", {
+        "schema": "KHATTRI_UPDATE_HEALTH_REQUIRED_V1",
+        "to_version": new_version,
+        "from_version": current_str,
+        "backup_dir": str(backup_dir),
+        "applied_utc": applied_utc,
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    })
+    # Watchdog hook: the worker polls for this flag and restarts with new code.
+    try:
+        (runtime_dir / "RESTART-FOR-UPDATE.flag").write_text(
+            f"auto_update {current_str} -> {new_version}\n", encoding="utf-8")
+    except OSError:
+        pass
+    notes.append(f"AUTO_UPDATE_APPLIED from={current_str} to={new_version} backup={_diag_path(backup_dir)}")
+    return 0, notes
+
+
+STATUS_NAME = "auto-updater-status.json"
+STATUS_SCHEMA = "KHATTRI_AUTO_UPDATER_STATUS_V1"
+
+
+def _read_status(runtime_dir: Path) -> dict | None:
+    return _read_json(runtime_dir / STATUS_NAME)
+
+
+def _write_status(runtime_dir: Path, payload: dict) -> None:
+    """Best-effort per-pass status. Must never break a pass."""
+    try:
+        runtime_dir.mkdir(parents=True, exist_ok=True)
+        _write_json_atomic(runtime_dir / STATUS_NAME, payload)
+    except OSError:
+        pass
+
+
+def _decision_from_notes(rc: int, notes: list[str]) -> str:
+    joined = " ".join(notes)
+    if "AUTO_UPDATE_APPLIED" in joined:
+        return "applied"
+    if "AUTO_ROLLBACK_APPLIED" in joined:
+        return "rolled_back"
+    if "AUTO_UPDATE_DRY_RUN" in joined:
+        return "dry_run_would_update"
+    if "AUTO_UPDATE_UP_TO_DATE" in joined:
+        return "up_to_date"
+    if "AUTO_UPDATE_NO_SYNC_DIR" in joined:
+        return "no_sync_dir"
+    if "AUTO_UPDATE_NO_CANDIDATE" in joined:
+        return "no_candidate"
+    if "AUTO_UPDATE_FAILED" in joined:
+        return "apply_failed"
+    if "AUTO_UPDATE_REFUSED" in joined or "AUTO_ROLLBACK_REFUSED" in joined:
+        return "refused"
+    if "AUTO_UPDATE_WATCH_PASS_CRASHED" in joined:
+        return "pass_crashed"
+    return "error" if rc == 1 else "idle"
+
+
+def _build_status(*, mode: str, kit_root: Path, runtime_dir: Path,
+                  sync_dir: Path | None, detect_reason: str,
+                  rc: int, notes: list[str]) -> dict:
+    manifest = _read_json(kit_root / "VERSION.json")
+    current = str((manifest or {}).get("version", "?"))
+    seen: list[str] = []
+    if sync_dir is not None:
+        try:
+            if sync_dir.is_dir():
+                seen = sorted(p.name for _, p, _ in find_candidates(sync_dir))
+        except OSError:
+            seen = []
+    prev = _read_status(runtime_dir) or {}
+    try:
+        prev_failures = int(prev.get("consecutive_failures", 0))
+    except (TypeError, ValueError):
+        prev_failures = 0
+    decision = _decision_from_notes(rc, notes)
+    failures = prev_failures + 1 if decision in (
+        "refused", "apply_failed", "pass_crashed") else 0
+    applied = _read_json(runtime_dir / "AUTO-UPDATE-APPLIED.json") or {}
+    return {
+        "schema": STATUS_SCHEMA,
+        "updated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "mode": mode,
+        "current_version": current,
+        "sync_dir": str(sync_dir) if sync_dir is not None else None,
+        "detect_reason": detect_reason,
+        "decision": decision,
+        "consecutive_failures": failures,
+        "candidates_seen": seen,
+        "notes_tail": notes[-6:],
+        "last_applied": {
+            "from_version": applied.get("from_version"),
+            "to_version": applied.get("to_version"),
+            "applied_utc": applied.get("applied_utc"),
+        } if applied else None,
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Bridge auto-updater for the v11 laptop kit.")
+    parser.add_argument("--kit-root", default=".",
+                        help="Kit root (contains VERSION.json and app/)")
+    parser.add_argument("--runtime", default="runtime",
+                        help="Runtime folder (backups, markers, staging)")
+    parser.add_argument("--sync-dir", default=None,
+                        help="Synced Drive kit folder (auto-detected when omitted)")
+    parser.add_argument("--once", action="store_true", help="Run one pass and exit")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Verify only; never swap")
+    parser.add_argument("--watch", action="store_true", help="Loop forever")
+    parser.add_argument("--interval", type=int, default=300,
+                        help="Seconds between passes in --watch mode")
+    parser.add_argument("--rollback", action="store_true",
+                        help="Restore the newest verified backup (consumes rollback markers)")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+
+    for label, raw in (("kit-root", args.kit_root), ("runtime", args.runtime),
+                       ("sync-dir", args.sync_dir)):
+        if raw is not None:
+            problem = path_problem(clean_path_arg(raw))
+            if problem is not None:
+                print(f"AUTO_UPDATE_REFUSED reason={problem} arg={label}", flush=True)
+                return 2
+
+    kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
+    runtime_dir = Path(clean_path_arg(args.runtime)).expanduser()
+    explicit = Path(clean_path_arg(args.sync_dir)).expanduser() if args.sync_dir else None
+
+    if args.rollback:
+        rc, notes = rollback_once(kit_root, runtime_dir)
+        for line in notes:
+            print(line, flush=True)
+        _write_status(runtime_dir, _build_status(
+            mode="rollback", kit_root=kit_root, runtime_dir=runtime_dir,
+            sync_dir=None, detect_reason="not_applicable",
+            rc=rc, notes=notes))
+        return rc
+
+    if not args.watch or args.once:
+        sync_dir, reason = detect_sync_dir(explicit)
+        print(f"AUTO_UPDATE_SYNC_DIR path={_diag_path(sync_dir)} reason={reason}", flush=True)
+        rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
+        for line in notes:
+            print(line, flush=True)
+        _write_status(runtime_dir, _build_status(
+            mode="once", kit_root=kit_root, runtime_dir=runtime_dir,
+            sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes))
+        return rc
+
+    print(f"AUTO_UPDATE_WATCH_ACTIVE schema={SCHEMA} interval={args.interval}s", flush=True)
+    while True:
+        # v11.12+: re-detect every pass (Drive mounts move) and NEVER exit
+        # on a refused/failed pass — a torn zip mid-sync is retried next
+        # pass instead of killing the watcher. Only Ctrl+C stops the loop.
+        try:
+            sync_dir, reason = detect_sync_dir(explicit)
+            rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
+        except Exception as exc:  # noqa: BLE001 - a watch pass must not kill the watcher
+            rc, notes = 1, [f"AUTO_UPDATE_WATCH_PASS_CRASHED err={type(exc).__name__}"]
+            reason = "pass_crashed"
+            sync_dir = None
+        print(f"AUTO_UPDATE_SYNC_DIR path={_diag_path(sync_dir)} reason={reason}", flush=True)
+        for line in notes:
+            print(line, flush=True)
+        _write_status(runtime_dir, _build_status(
+            mode="watch", kit_root=kit_root, runtime_dir=runtime_dir,
+            sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes))
+        try:
+            time.sleep(max(30, args.interval))
+        except KeyboardInterrupt:
+            print("AUTO_UPDATE_WATCH_STOPPED reason=interrupt", flush=True)
+            return 0
+
+
+
+
+CRASH_LOG_NAME = "auto-updater-crash.log"
+CRASH_SCHEMA = "KHATTRI_SIDECAR_CRASH_V1"
+
+
+def _crash_runtime_dir(argv=None):
+    """Best-effort runtime dir from --runtime (default: ./runtime)."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    for i, arg in enumerate(args):
+        if arg == "--runtime" and i + 1 < len(args):
+            try:
+                return Path(args[i + 1]).expanduser()
+            except Exception:
+                break
+    return Path("runtime")
+
+
+def _write_crash_log(crash_name, exc, argv=None):
+    """One-line crash receipt. Never raises, never prints secrets."""
+    try:
+        args = [str(a) for a in (sys.argv[1:] if argv is None else argv)][-4:]
+        payload = {
+            "schema": CRASH_SCHEMA,
+            "sidecar": crash_name,
+            "utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "error_type": type(exc).__name__,
+            "argv_tail": args,
+        }
+        runtime_dir = _crash_runtime_dir(argv)
+        runtime_dir.mkdir(parents=True, exist_ok=True)
+        tmp = runtime_dir / (crash_name + ".tmp")
+        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        tmp.replace(runtime_dir / crash_name)
+    except Exception:
+        pass
+
+
+def _guarded_main(argv=None, _main=None):
+    """Run main(); any escaping death becomes a crash receipt, never silence."""
+    target = _main if _main is not None else main
+    try:
+        return target() if argv is None else target(argv)
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as exc:  # noqa: BLE001 - death must leave a receipt
+        print(f"AUTO_UPDATE_CRASHED err={type(exc).__name__}", flush=True)
+        _write_crash_log(CRASH_LOG_NAME, exc, argv)
+        return 1
+
+if __name__ == "__main__":
+    raise SystemExit(_guarded_main())

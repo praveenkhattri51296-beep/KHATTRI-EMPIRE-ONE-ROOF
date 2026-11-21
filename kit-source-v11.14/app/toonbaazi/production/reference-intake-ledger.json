@@ -1,0 +1,120 @@
+{
+  "version": 2,
+  "purpose": "Score reference utility and copy risk before any lesson is adopted. This does not score the artistic quality of the referenced work.",
+  "evidence_level": "owner_mentioned_intent_plus_repository_abstraction_only",
+  "evidence_cap": 60,
+  "scorecard": {
+    "craft_usefulness": 20,
+    "transformability": 20,
+    "toonbaazi_relevance": 20,
+    "originality_distance": 20,
+    "long_term_value": 20
+  },
+  "entries": [
+    {
+      "id": "indian_animation_comedy",
+      "reference_label": "owner-mentioned Indian animation/comedy channels",
+      "scores": {
+        "craft_usefulness": 18,
+        "transformability": 18,
+        "toonbaazi_relevance": 19,
+        "originality_distance": 16,
+        "long_term_value": 15
+      },
+      "raw_score": 86,
+      "reported_score": 60,
+      "decision": "transform_only",
+      "lesson": "relatability, recurring-character chemistry, conversational rhythm and accessible visual premise",
+      "risk": "specific designs, jokes, dialogue, thumbnails, voices and branding must remain absent"
+    },
+    {
+      "id": "premium_ensemble_mystery",
+      "reference_label": "owner-mentioned premium ensemble mystery/global streaming work",
+      "scores": {
+        "craft_usefulness": 19,
+        "transformability": 17,
+        "toonbaazi_relevance": 18,
+        "originality_distance": 16,
+        "long_term_value": 17
+      },
+      "raw_score": 87,
+      "reported_score": 60,
+      "decision": "transform_only",
+      "lesson": "ensemble stakes, planted mystery, episode anticipation, cinematic escalation and callbacks",
+      "risk": "world rules, iconography, creatures, specific mysteries, score and story events are rejected"
+    },
+    {
+      "id": "indian_live_comedy_energy",
+      "reference_label": "owner-mentioned unpredictable Indian live-comedy energy",
+      "scores": {
+        "craft_usefulness": 17,
+        "transformability": 16,
+        "toonbaazi_relevance": 16,
+        "originality_distance": 14,
+        "long_term_value": 15
+      },
+      "raw_score": 78,
+      "reported_score": 60,
+      "decision": "transform_only",
+      "lesson": "honest reaction, timing confidence, status reversal and audience surprise",
+      "risk": "persona, delivery, phrasing, bits, controversy engineering and voice are rejected"
+    },
+    {
+      "id": "bhai_scale_presence",
+      "reference_label": "owner-mentioned Salman Khan bhai-scale screen presence",
+      "scores": {
+        "craft_usefulness": 16,
+        "transformability": 15,
+        "toonbaazi_relevance": 17,
+        "originality_distance": 13,
+        "long_term_value": 15
+      },
+      "raw_score": 76,
+      "reported_score": 60,
+      "decision": "transform_only_high_distance_required",
+      "lesson": "effortless respect, warmth, crowd-readable status and presence before spectacle",
+      "risk": "high imitation/publicity risk: likeness, persona, voice, cadence, gestures, costume, catchphrases, staging and fan relationship are rejected"
+    },
+    {
+      "id": "kgf_concise_status_turn",
+      "reference_label": "owner-mentioned KGF lead concise dialogue moment",
+      "scores": {
+        "craft_usefulness": 15,
+        "transformability": 13,
+        "toonbaazi_relevance": 14,
+        "originality_distance": 12,
+        "long_term_value": 14
+      },
+      "raw_score": 68,
+      "reported_score": 60,
+      "decision": "single_lesson_only_no_fixation",
+      "lesson": "surprising compression, setup-earned pause control and a concise status shift",
+      "risk": "narrow memorable expression creates fixation risk; word, line, cadence, accent, face, shot, score, scene and persona are rejected"
+    },
+    {
+      "id": "pushpa_rooted_defiance",
+      "reference_label": "owner-mentioned Pushpa-scale rooted defiance and mass impact",
+      "scores": {
+        "craft_usefulness": 17,
+        "transformability": 16,
+        "toonbaazi_relevance": 17,
+        "originality_distance": 13,
+        "long_term_value": 16
+      },
+      "raw_score": 79,
+      "reported_score": 60,
+      "decision": "transform_only_high_distance_required",
+      "lesson": "rooted self-respect, physical storytelling, underdog status reversal and local texture with broad readability",
+      "risk": "high persona/catchphrase risk: likeness, voice, cadence, accent, gait, gesture, costume, line, plot, world, shot, score and iconography are rejected"
+    }
+  ],
+  "rules": [
+    "reported_score equals min(raw_score, evidence_cap)",
+    "a high utility score never permits copying",
+    "no entry becomes mandatory episode content",
+    "new lawful research must record source, date and extractable abstract lesson before the evidence cap can change",
+    "any transformation-test failure changes the decision to reject"
+  ],
+  "truth": "These are transparent planning judgments from owner-mentioned intent, not completed external research, audience evidence or rights clearance.",
+  "discovery_policy": "reference-discovery-policy.json"
+}

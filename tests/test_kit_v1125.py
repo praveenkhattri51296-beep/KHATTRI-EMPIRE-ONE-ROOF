@@ -180,7 +180,7 @@ class TestStartCmdSignatureCarryOver:
         assert "carried over" in cmd.lower() or "carry over" in cmd.lower()
         assert "STATE_CARRIED" in cmd
         assert "heartbeat.json" in cmd
-        assert "v11.26" in cmd
+        assert "v11.27" in cmd
 
     def test_start_cmd_never_resets_signature_bound_false(self):
         cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
@@ -218,8 +218,8 @@ def test_alert_config_zero_secrets():
     assert "upload_readiness_milestone" in config["critical_events"]
 
 
-class TestV1126PWA:
-    """v11.26: iPhone PWA live status + glassmorphism."""
+class TestV1127PWA:
+    """v11.27: iPhone PWA live status + glassmorphism + local network bind."""
 
     def test_live_status_html_has_pwa_meta(self):
         html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
@@ -278,7 +278,7 @@ class TestV1126PWA:
         }
         readiness = W._build_live_readiness(report, 37, REPO_ROOT)
         assert readiness["schema"] == "KHATTRI_LIVE_READINESS_V1"
-        assert readiness["kit_version"] == "11.26"
+        assert readiness["kit_version"] == "11.27"
         assert readiness["publish_authorized"] is False
         assert readiness["owner_signature_bound"] is False
         assert readiness["pem_in_kit"] == 0
@@ -340,3 +340,15 @@ class TestV1126PWA:
         spec.loader.exec_module(mod)
         assert "live-status.html" in mod.MIRRORABLE
         assert "live-readiness.json" in mod.MIRRORABLE
+
+    def test_start_cmd_binds_local_network(self):
+        """Worker binds to 0.0.0.0 so phone on same Wi-Fi can reach it."""
+        cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
+        assert "--health-host 0.0.0.0" in cmd
+        assert "--health-host 127.0.0.1" not in cmd
+
+    def test_pwa_meta_tags_present(self):
+        html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
+        assert 'apple-mobile-web-app-capable' in html
+        assert 'viewport-fit=cover' in html
+        assert 'Local network only' in html

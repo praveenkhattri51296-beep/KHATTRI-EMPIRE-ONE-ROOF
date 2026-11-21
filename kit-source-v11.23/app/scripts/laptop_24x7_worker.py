@@ -44,6 +44,11 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Kit v11.25: local script imports (zero network, report-only).
+sys.path.insert(0, str(ROOT / "app" / "scripts"))
+from alert_hook import evaluate_alerts as _alert_evaluate_alerts
+from ctr_doctor import build_plan as _ctr_build_plan
+
 from autopilot.secret_vault import VaultError, locked_status as vault_locked_status
 
 CH1_ASSETS_REL = Path("config/ch1-selected-assets.json")
@@ -54,6 +59,15 @@ LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.
 LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
+ALERT_CONFIG_REL = Path("app/config/alert_config.json")
+# Kit v11.25: Stage-1 feeder scripts (auto-populate queues, never upload).
+CH2_PREP_REL = Path("app/scripts/ch2_prep.py")
+IGFB_PREP_REL = Path("app/scripts/igfb_prep.py")
+PILLAR_PACKAGE_REL = Path("app/scripts/pillar_package.py")
+EXIF_SCRUBBER_REL = Path("app/scripts/exif_scrubber.py")
+CTR_DOCTOR_REL = Path("app/scripts/ctr_doctor.py")
+# Multi-drive pool detection roots (local + Drive).
+POOL_DRIVE_LETTERS = ("D:", "E:", "F:", "G:", "H:", "I:", "J:", "K:", "L:", "M:", "N:", "O:", "P:", "Q:", "R:", "S:", "T:", "U:", "V:", "W:", "X:", "Y:", "Z:")
 # RULE 12: the locked CH1 voice, exactly as the Owner specified it. These are
 # contract values, not tunables: a render that disagrees with them is not a CH1
 # master, so the engine refuses instead of "close enough".
@@ -3392,6 +3406,7 @@ def evaluate_once(
     cycle: int = 1,
     vault_path: Path | None = None,
     staging_dir: Path | None = None,
+    runtime_dir: Path | None = None,
     owner_pubkey_path: Path | None = None,
     owner_attestation_path: Path | None = None,
     owner_signature_path: Path | None = None,
@@ -3405,6 +3420,7 @@ def evaluate_once(
     throttled: bool = False,
 ) -> dict[str, Any]:
     """Run one air-gapped CH1 + CH2 readiness, safe auto-cleaner, and self-defense cycle."""
+    runtime_dir = runtime_dir or root / "runtime"
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
     contract_isolation = probe_contract_isolation(root)
@@ -3444,6 +3460,94 @@ def evaluate_once(
         ledger_path=ledger_path,
         max_age_seconds=clean_max_age_seconds,
     )
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.25: Phone Offline Push Alert Hook (zero-secret, report-only)
+    # ------------------------------------------------------------------ #
+    alert_config_path = root / ALERT_CONFIG_REL
+    try:
+        alert_config = _load_json(alert_config_path)
+        if not isinstance(alert_config, dict):
+            alert_config = {}
+    except (ValueError, OSError):
+        alert_config = {}
+    _owner_sig_bound = bool(owner_identity.get("owner_verified", False))
+    alert_hook_report = _alert_evaluate_alerts(
+        runtime=runtime_dir,
+        heartbeat_age_seconds=None,
+        sidecar_proofs={},
+        security_halt=False,
+        owner_signature_bound=_owner_sig_bound,
+        prev_owner_signature_bound=False,
+        upload_milestone=False,
+    )
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.25: CH1 Live CTR Auto-Rescue + Stage-1 Input Feeders
+    # ------------------------------------------------------------------ #
+    analytics_path = runtime_dir / "analytics.json"
+    ctr_plan = None
+    if analytics_path.is_file() and not analytics_path.is_symlink():
+        ctr_plan = _ctr_build_plan(analytics_path)
+
+    # Auto-populate Stage-1 queues (report-only, never uploads).
+    # Runs ch2_prep, igfb_prep, pillar_package once per boot/cycle.
+    stage1_feeder_results: dict[str, Any] = {}
+    _feeder_scripts = (
+        (CH2_PREP_REL, ["--runtime", str(runtime_dir)]),
+        (IGFB_PREP_REL, ["--topic", "midnight chai mystery", "--runtime", str(runtime_dir)]),
+        (PILLAR_PACKAGE_REL, ["--idea", "midnight chai mystery", "--runtime", str(runtime_dir)]),
+    )
+    for feeder_rel, feeder_args in _feeder_scripts:
+        feeder_path = root / feeder_rel
+        feeder_name = feeder_rel.stem
+        try:
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", str(feeder_path)] + feeder_args,
+                capture_output=True, text=True, timeout=30, check=False,
+                cwd=str(root),
+            )
+            stage1_feeder_results[feeder_name] = {
+                "ok": result.returncode == 0,
+                "rc": result.returncode,
+                "stdout": (result.stdout or "")[:200],
+                "stderr": (result.stderr or "")[:200],
+                "network_calls": 0,
+            }
+        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+            stage1_feeder_results[feeder_name] = {
+                "ok": False,
+                "rc": -1,
+                "stdout": "",
+                "stderr": f"feeder_crashed:{type(exc).__name__}",
+                "network_calls": 0,
+            }
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.25: Multi-Drive / 1TB Pool Detection
+    # ------------------------------------------------------------------ #
+    pool_drives: list[str] = []
+    if os.name == "nt":
+        import string as _string
+        for _letter in _string.ascii_uppercase:
+            _root = Path(f"{_letter}:\\\\")
+            try:
+                if _root.exists() and _root.is_dir():
+                    pool_drives.append(str(_root))
+            except OSError:
+                continue
+    else:
+        # Non-Windows: check common mount points
+        for _mnt in ("/mnt", "/media", "/Volumes"):
+            _mp = Path(_mnt)
+            if _mp.is_dir():
+                try:
+                    for _child in _mp.iterdir():
+                        if _child.is_dir():
+                            pool_drives.append(str(_child))
+                except OSError:
+                    continue
+
     perimeter_shield = probe_sovereign_perimeter_shield(
         root,
         ch1,
@@ -3529,6 +3633,27 @@ def evaluate_once(
         # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
         # E4(d) legal-hook sidecars (missing sidecars surface as pending).
         "stage1_ops": summarize_stage1_ops(ledger_path),
+        # Kit v11.25: Phone Offline Push Alert Hook (zero-secret, report-only).
+        "alert_hook": alert_hook_report,
+        "alert_config": alert_config if isinstance(alert_config, dict) else {},
+        # Kit v11.25: CH1 Live CTR Auto-Rescue (report-only, zero network).
+        "ctr_rescue": ctr_plan if isinstance(ctr_plan, dict) else {
+            "schema": "KHATTRI_CTR_DOCTOR_V1",
+            "analytics_state": "missing",
+            "videos_evaluated": 0,
+            "rescues_needed": 0,
+            "plans": [],
+            "network_calls": 0,
+            "publish_authorized": False,
+            "uploads_performed": 0,
+            "zero_mix": True,
+            "ch1_english_only": True,
+        },
+        # Kit v11.25: Stage-1 Input Feeders (auto-populate queues, never upload).
+        "stage1_feeders": stage1_feeder_results,
+        # Kit v11.25: Multi-Drive / 1TB Pool Detection.
+        "pool_drives": pool_drives,
+        "pool_drive_count": len(pool_drives),
         "truth": (
             "Sovereign Core v11 read-only CH1/CH2 readiness sentinel, YouTube-only isolation guard, "
             "Ed25519 owner signature & blind laptop manifest verifier, 34-agent anti-tamper inspector, "
@@ -3755,6 +3880,14 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="card"><div class="lbl">Single-owner loyalty</div><div id="loyalty" class="val warn">—</div></div>
   </div>
 
+  <h2>Kit v11.25 — Multi-Drive Pool · Alerts · CTR Rescue · Stage-1</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Pool drives</div><div id="pool_count" class="val">—</div></div>
+    <div class="card"><div class="lbl">Alerts fired</div><div id="alert_count" class="val">—</div></div>
+    <div class="card"><div class="lbl">CTR rescues needed</div><div id="ctr_rescues" class="val">—</div></div>
+    <div class="card"><div class="lbl">Stage-1 feeders ok</div><div id="feeders_ok" class="val">—</div></div>
+  </div>
+
   <div class="foot">
     <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
     <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/sovereign</code> · <code>/livez</code> · <code>/readyz</code></span>
@@ -3878,6 +4011,18 @@ async function refresh(){
         d.legal_compliance_clean ? 'ok' : 'warn');
     set('cycle', 'Cycle #' + d.cycle + ' · schema v' + d.schema_version);
     set('loyalty', 'OWNER ONLY LOCKED', 'warn');
+
+    // Kit v11.25: pool drives, alerts, CTR rescue, stage-1 feeders.
+    set('pool_count', (d.pool_drive_count || 0) + ' drive' + ((d.pool_drive_count || 0) !== 1 ? 's' : ''));
+    set('alert_count', (d.alert_hook && d.alert_hook.alert_count) || 0,
+        (d.alert_hook && d.alert_hook.alert_count > 0) ? 'bad' : 'ok');
+    set('ctr_rescues', (d.ctr_rescue && d.ctr_rescue.rescues_needed) || 0,
+        (d.ctr_rescue && d.ctr_rescue.rescues_needed > 0) ? 'warn' : 'ok');
+    const feeders = d.stage1_feeders || {};
+    const feedersOk = Object.values(feeders).filter(f => f.ok).length;
+    const feedersTotal = Object.keys(feeders).length;
+    set('feeders_ok', feedersOk + '/' + feedersTotal,
+        feedersOk === feedersTotal && feedersTotal > 0 ? 'ok' : 'warn');
 
     document.getElementById('schema').textContent = d.schema_version;
     document.getElementById('stamp').textContent = new Date().toLocaleTimeString();
@@ -4113,6 +4258,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--vault-path", type=Path, default=None, help="Optional outside-repo autopilot.secret_vault file to monitor read-only")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Optional outside-repo hash-chained JSONL audit ledger path")
     parser.add_argument("--staging-dir", type=Path, default=None, help="Optional outside-repo staging directory for 0-byte/duplicate/secret SHA-256 audit")
+    parser.add_argument("--runtime-dir", type=Path, default=None, help="Optional outside-repo runtime directory for heartbeat, alerts, and Stage-1 feeders")
     parser.add_argument("--owner-pubkey", type=Path, default=None, help="Optional outside-repo Ed25519 owner public key PEM")
     parser.add_argument("--owner-attestation", type=Path, default=None, help="Optional outside-repo signed owner attestation JSON")
     parser.add_argument("--owner-signature", type=Path, default=None, help="Optional outside-repo Ed25519 detached signature file")
@@ -4977,6 +5123,7 @@ def main(argv: list[str] | None = None) -> int:
                     cycle=cycle,
                     vault_path=args.vault_path,
                     staging_dir=args.staging_dir,
+                    runtime_dir=args.runtime_dir,
                     owner_pubkey_path=args.owner_pubkey,
                     owner_attestation_path=args.owner_attestation,
                     owner_signature_path=args.owner_signature,

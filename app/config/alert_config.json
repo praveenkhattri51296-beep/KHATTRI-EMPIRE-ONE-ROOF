@@ -1,0 +1,17 @@
+{
+  "schema": "KHATTRI_ALERT_CONFIG_V1",
+  "description": "Optional zero-secret alert endpoint config. Owner fills in the URL; nothing is ever sent unless an endpoint is configured.",
+  "alert_endpoint": "",
+  "endpoint_type": "ntfy",
+  "enabled": false,
+  "critical_events": [
+    "laptop_stale_offline",
+    "sidecar_death",
+    "security_halt",
+    "upload_readiness_milestone"
+  ],
+  "zero_secrets": true,
+  "publish_authorized": false,
+  "network_calls": 0,
+  "uploads_performed": 0
+}

@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T14:18:53+00:00",
+  "built_utc": "2026-11-21T14:53:14+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -21,6 +21,7 @@
     "app/scripts/audit_receipts.py",
     "app/scripts/auto_updater.py",
     "app/scripts/backup_verify.py",
+    "app/scripts/boot_preflight.py",
     "app/scripts/ch2_prep.py",
     "app/scripts/health_doctor.py",
     "app/scripts/integrity_guard.py",
@@ -44,9 +45,9 @@
   ],
   "files": {
     "1-START-LIVE-24X7-CORE-V11.cmd": {
-      "bytes": 7563,
+      "bytes": 7927,
       "present": true,
-      "sha256": "b9e69eba072691edb4863b5e10c42ad8dd6f2b6965ca7c77984946e76cfa5ad2"
+      "sha256": "7b520a7dc035a4ef48fed6d90f97c5cd825e4925017585ac7786fe8fd2f544dd"
     },
     "10-KEEPALIVE.cmd": {
       "bytes": 1310,
@@ -94,9 +95,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 36160,
+      "bytes": 37489,
       "present": true,
-      "sha256": "144ebf9d1178b55a56432f0ac14b7edc91fd37a8676167c22af67b448c702538"
+      "sha256": "521c25400472607582a183b7892e0ebbd274a0242366750a5ee7f9ebfae6d7ff"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 233652,
@@ -117,6 +118,11 @@
       "bytes": 17107,
       "present": true,
       "sha256": "c709a8e99ec5afe9fd021f7e05f7d130a0362c0e2409b081002f56b2cd39e17d"
+    },
+    "app/scripts/boot_preflight.py": {
+      "bytes": 17758,
+      "present": true,
+      "sha256": "9b602196ea9db0e466117b6a0ca4579ab71e96dd89fe013f69b031940781f6a4"
     },
     "app/scripts/ch2_prep.py": {
       "bytes": 7938,
@@ -239,14 +245,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "dc25d8d1e836ea407de2994613c3ee91fb4e71dc",
+  "main_commit": "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37",
   "network_calls": 0,
-  "notes": "v11.20: read-only Trading Paper Status card (dashboard + nightly)",
-  "previous_version": "11.19.0",
+  "notes": "v11.21: smart 8090 preflight auto-replaces stale/older worker",
+  "previous_version": "11.20.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.20.0",
+  "version": "11.21.0",
   "worker_sha256": "48baa14a6ff61f4c64e979c3047ca5c6921daca25dafda4a75288289db56465e"
 }

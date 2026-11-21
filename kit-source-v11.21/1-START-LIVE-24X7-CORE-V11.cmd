@@ -23,7 +23,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.20 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.21 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C
@@ -41,13 +41,20 @@ if errorlevel 1 (
   goto :EOF
 )
 
-rem --- double-launch guard: refuse a second window while the worker owns :8090 ---
-netstat -ano | findstr /R /C:":8090 .*LISTENING" >nul 2>&1
-if not errorlevel 1 (
-  echo [KHATTRI-BOOT] Already LIVE - dashboard :8090 is LISTENING. Second window refused.
+rem --- v11.21 smart preflight: same-version healthy = refuse; older/stale = auto-replace ---
+python -I -B "%APP_DIR%\scripts\boot_preflight.py" --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%" --port 8090 > "%RUNTIME_DIR%\preflight.log" 2>&1
+set "PREFLIGHT_RC=%ERRORLEVEL%"
+type "%RUNTIME_DIR%\preflight.log"
+if "%PREFLIGHT_RC%"=="2" (
+  echo [KHATTRI-BOOT] Already LIVE - same-version worker healthy on :8090. Second window refused.
   echo [KHATTRI-BOOT] Use the first window. Nothing was started here.
   pause
   goto :EOF
+)
+if not "%PREFLIGHT_RC%"=="0" (
+  echo [KHATTRI-BOOT] Preflight refused the launch (rc=%PREFLIGHT_RC%). See preflight.log above. Nothing was started here.
+  pause
+  exit /b 1
 )
 
 rem --- start the Drive telemetry mirror beside the worker (auto-detects the sync folder) ---

@@ -1,6 +1,5 @@
 {
-  "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T16:04:08+00:00",
+  "built_utc": "2026-11-21T18:50:56+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -70,9 +69,9 @@
       "sha256": "e3daa514e1ef98685a5ec878196a29c26f2bcf231b28ebadbdebc5a45fe79779"
     },
     "5-RUN-BRIDGE-DEVICE-AGENT.cmd": {
-      "bytes": 851,
+      "bytes": 1015,
       "present": true,
-      "sha256": "8face06fe84d783f34b1dde7cc490eac778a7b0d4e5a12f8a80d09ca93acf08d"
+      "sha256": "f2988a403a3c286f94cc95065bd1266cbf4fca0a537c5b87ac6c91d356205911"
     },
     "6-START-KEEP-AWAKE.cmd": {
       "bytes": 473,
@@ -158,11 +157,6 @@
       "bytes": 17510,
       "present": true,
       "sha256": "be47831fa58d9011176e1f351b18b3d15044c825fc993c0ed64a3542f05e4ad0"
-    },
-    "app/scripts/kit_version.py": {
-      "bytes": 13080,
-      "present": true,
-      "sha256": "2beddb9b8df966101d45f9f87d9c1e927599cbcdc95454b42aa4e8416c83cb1d"
     },
     "app/scripts/laptop_runtime_mirror.py": {
       "bytes": 23481,
@@ -250,14 +244,12 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "2c1993fafb5df2158d10035dfae27fe0339ff30a",
+  "main_commit": "511a272",
   "network_calls": 0,
-  "notes": "v11.23: spawn sidecars via one verbatim command string",
-  "previous_version": "11.22.0",
+  "notes": "v11.24: owner signature bridge + CH2/IG/FB prep + live readiness dashboard",
+  "previous_version": "11.23.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
-  "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.23.0",
-  "worker_sha256": "995043689a509ceab3f4c4e1f261b19732ea5cd0b940fb97156d60fe8eead1ea"
+  "version": "11.24.0"
 }

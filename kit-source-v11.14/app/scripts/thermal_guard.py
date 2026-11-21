@@ -36,6 +36,14 @@ oldest regular files first, symlinks never followed nor deleted, every
 removal counted in the report. Nothing outside ``runtime/scratch/`` is
 ever touched by the hygiene pass.
 
+v11.14 names the hunger: the report carries the top-5 RAM consumers by
+process name (``sample.top_processes``) and a safe, self-only memory relief
+pass (``memory_relief``): our own interpreter's ``gc.collect()`` plus, on
+Windows, ``EmptyWorkingSet`` on OUR OWN process handle only. It never kills,
+never suspends, never touches any other process — user apps are sacred. Relief
+runs only when memory pressure is at/above the warn line; every run reports
+before/after mem % honestly, including when relief changed nothing.
+
 Exit code is always 0 when the report is written (truth lives in ``state``);
 1 only when the report itself cannot be written.
 
@@ -44,6 +52,7 @@ Usage (Owner laptop — Task Scheduler every 15 minutes is enough):
 """
 from __future__ import annotations
 
+import gc
 import json
 import shutil
 import subprocess
@@ -222,6 +231,141 @@ def _sample_generic() -> dict:
     except OSError:
         pass
     return sample
+
+
+def parse_wmic_process_list(text: str) -> list[tuple[str, int]]:
+    """Parse ``wmic process get Name,WorkingSetSize /value`` output.
+
+    Returns [(process_name, working_set_bytes)] in listed order, skipping
+    unnamed or zero-byte entries. Pure function — canned-testable.
+    """
+    out: list[tuple[str, int]] = []
+    cur: dict[str, str] = {}
+
+    def _flush() -> None:
+        name = (cur.get("name") or "").strip()
+        try:
+            ws = int((cur.get("workingsetsize") or "0").strip())
+        except ValueError:
+            ws = 0
+        if name and ws > 0:
+            out.append((name[:128], ws))
+        cur.clear()
+
+    for line in (text or "").splitlines() + [""]:
+        stripped = line.strip()
+        if not stripped:
+            if cur:
+                _flush()
+            continue
+        if "=" in stripped:
+            key, value = stripped.split("=", 1)
+            cur[key.strip().lower()] = value.strip()
+    return out
+
+
+def _top_processes_windows(limit: int = 5) -> list[dict]:
+    out = _run_capture(["wmic", "process", "get", "Name,WorkingSetSize", "/value"])
+    if not out:
+        return []
+    totals: dict[str, int] = {}
+    for name, ws in parse_wmic_process_list(out):
+        totals[name] = totals.get(name, 0) + ws
+    ranked = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:limit]
+    return [{"name": name, "working_set_mb": round(ws / (1024 * 1024), 1)}
+            for name, ws in ranked]
+
+
+def _top_processes_linux(limit: int = 5) -> list[dict]:
+    totals: dict[str, int] = {}
+    try:
+        proc = Path("/proc")
+        if not proc.is_dir():
+            return []
+        for pid_dir in proc.iterdir():
+            if not pid_dir.name.isdigit():
+                continue
+            try:
+                if (pid_dir / "status").is_symlink():
+                    continue
+                name = ""
+                rss_kb = 0
+                for line in (pid_dir / "status").read_text().splitlines():
+                    if line.startswith("Name:"):
+                        name = line.split(":", 1)[1].strip()[:128]
+                    elif line.startswith("VmRSS:"):
+                        rss_kb = int(line.split(":", 1)[1].strip().split()[0])
+                if name and rss_kb > 0:
+                    totals[name] = totals.get(name, 0) + rss_kb * 1024
+            except (OSError, ValueError, IndexError):
+                continue
+    except OSError:
+        return []
+    ranked = sorted(totals.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:limit]
+    return [{"name": name, "working_set_mb": round(ws / (1024 * 1024), 1)}
+            for name, ws in ranked]
+
+
+def top_processes_by_memory(limit: int = 5) -> list[dict]:
+    """Top RAM consumers as [{name, working_set_mb}], most hungry first.
+
+    Names only — no PIDs, no paths, no command lines (nothing sensitive).
+    Empty list when the OS exposes nothing. Never raises.
+    """
+    try:
+        if sys.platform == "win32":
+            return _top_processes_windows(limit)
+        if sys.platform.startswith("linux"):
+            return _top_processes_linux(limit)
+    except Exception:  # noqa: BLE001 - triage must never break the guard
+        pass
+    return []
+
+
+def apply_memory_relief(mem_before: object) -> dict:
+    """Safe, self-only memory relief. NEVER kills, NEVER touches other processes.
+
+    1. ``gc.collect()`` on our own interpreter (frees our own garbage only).
+    2. Windows only: ``EmptyWorkingSet`` on OUR OWN process handle — asks
+       Windows to trim OUR working set. User apps are never enumerated for
+       action, never signalled, never suspended.
+    3. Re-samples mem % so the report shows an honest before/after.
+
+    Never raises; every field says what actually happened.
+    """
+    collected = 0
+    try:
+        collected = int(gc.collect())
+    except Exception:  # noqa: BLE001 - relief is best effort
+        collected = 0
+    trimmed = False
+    trim_source = "not_attempted"
+    if sys.platform == "win32":
+        trim_source = "empty_working_set_self_only"
+        try:
+            import ctypes  # noqa: PLC0415 - windows-only, loaded lazily
+
+            current = ctypes.windll.kernel32.GetCurrentProcess()
+            trimmed = bool(ctypes.windll.psapi.EmptyWorkingSet(current))
+        except Exception:  # noqa: BLE001 - relief is best effort
+            trimmed = False
+    else:
+        trim_source = "unsupported_platform_gc_only"
+    mem_after: object = None
+    try:
+        mem_after = sample().get("mem_percent")
+    except Exception:  # noqa: BLE001 - re-sample is best effort
+        mem_after = None
+    return {
+        "attempted": True,
+        "gc_collected": collected,
+        "working_set_trimmed": trimmed,
+        "trim_source": trim_source,
+        "mem_before": mem_before,
+        "mem_after": mem_after,
+        "killed_processes": 0,
+        "touched_other_processes": False,
+    }
 
 
 def parse_battery_wmic(text: str) -> dict:
@@ -436,6 +580,7 @@ def _audit_event(scripts_dir: Path, runtime: Path, kind: str, detail: str) -> No
 def build_report(runtime: Path, scripts_dir: Path) -> dict:
     now = datetime.now(timezone.utc)
     reading = sample()
+    reading["top_processes"] = top_processes_by_memory(5)
     level, reasons = classify(reading)
     prev = _read_prev(runtime)
     prev_state = (prev or {}).get("state")
@@ -455,6 +600,20 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
         state = "normal"
 
     hygiene = enforce_scratch_hygiene(runtime)
+    mem_now = reading.get("mem_percent")
+    if isinstance(mem_now, (int, float)) and mem_now >= MEM_WARN:
+        relief = apply_memory_relief(mem_now)
+    else:
+        relief = {
+            "attempted": False,
+            "gc_collected": 0,
+            "working_set_trimmed": False,
+            "trim_source": "below_warn_line",
+            "mem_before": mem_now,
+            "mem_after": mem_now,
+            "killed_processes": 0,
+            "touched_other_processes": False,
+        }
     report = {
         "schema": SCHEMA,
         "sampled_utc": now.replace(microsecond=0).isoformat(),
@@ -463,6 +622,7 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
         "reasons": reasons,
         "sample": reading,
         "hygiene": hygiene,
+        "memory_relief": relief,
         "thresholds": {
             "cpu_warn": CPU_WARN, "cpu_crit": CPU_CRIT,
             "mem_warn": MEM_WARN, "mem_crit": MEM_CRIT,
@@ -527,8 +687,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     s = report["sample"]
+    tops = s.get("top_processes") or []
+    top1 = f"{tops[0]['name']}:{tops[0]['working_set_mb']}MB" if tops else "none"
+    relief = report.get("memory_relief") or {}
     print(f"THERMAL_GUARD_OK state={report['state']} cpu={s.get('cpu_percent')} "
           f"mem={s.get('mem_percent')} disk={s.get('disk_percent')} temp_c={s.get('temp_c')} "
+          f"top1={top1} relief={relief.get('mem_before')}->{relief.get('mem_after')} "
           f"flag={report['throttle_flag']} network_calls=0 path={_diag_path(out)}", flush=True)
     return 0
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mirror the laptop runtime telemetry (heartbeat + ledger + nightly-status +
-auto-updater-status + scheduler/integrity/thermal/backup/suite reports, plus
-any sidecar crash receipts) into a Google Drive Desktop folder.
+auto-updater-status + scheduler/integrity/thermal/backup/suite/stage1/e4d
+reports, plus any sidecar crash receipts) into a Google Drive Desktop folder.
 
 Why this exists
 ---------------
@@ -82,12 +82,16 @@ MIRRORABLE = (
     "thermal-guard.json",
     "backup-verify.json",
     "system-suite.json",
+    "stage1-suite.json",
+    "legal-uploader-hook.json",
+    "e4d-probe.json",
 )
 
 # Crash receipts: copied when present (a death must be visible from Drive),
 # silently skipped when absent (no crash is the healthy state). An optional
 # copy failure never fails the pass.
 MIRRORABLE_OPTIONAL = (
+    "legal-uploader-result.json",
     "auto-updater-crash.log",
     "nightly-status-crash.log",
     "runtime-mirror-crash.log",

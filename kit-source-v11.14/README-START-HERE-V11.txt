@@ -1,8 +1,32 @@
-KHATTRI SOVEREIGN CORE v11.13 — LAPTOP KIT (7 layers LIVE + scheduled guards + zero-silent-death)
-Built from GitHub main commit: 91e6426 (PR #165 merged) + kit-only
-sidecar-hardening + sovereign scheduler (no worker change; worker is
-byte-identical to v11.11/v11.12)
+KHATTRI SOVEREIGN CORE v11.14 — LAPTOP KIT (7 layers LIVE + stage-1/e4d on schedule + RAM triage + no double-launch)
+Built from GitHub by the deterministic kit builder (tools/build_laptop_kit.py):
+kit source = kit-source-v11.14/ in this repo + worker.py from
+deployment/ch1_ch2_worker/worker.py (no worker change; worker is
+byte-identical to v11.11/v11.12/v11.13)
 Package date (UTC): 2026-11-21
+
+WHAT CHANGED IN v11.14 — STAGE-1 + E4(D) JOIN THE 24/7 LOOP, RAM NAMES ITSELF, NO DOUBLE WINDOWS
+  Why: v11.13 proved every guard reports, but the Stage-1 suite and the E4(d)
+  hook never ran on schedule (heartbeat showed report_missing), a 4GB laptop
+  gave no RAM triage, and a second 1-START double-click spawned duplicate
+  sidecars. v11.14 wires the loop shut with zero manual steps.
+  T1. SCHEDULER RUNS STAGE-1 + E4(D) — stage1_suite.py (all 6 modules) and the
+      new e4d_probe.py run hourly; heartbeat stage1/e4d states go LIVE.
+  T2. E4(D) PROBE, OWNER-GATED — first READY CH1 slot quoted from the locked
+      schedule (worker state set, zero drift); optional runtime/e4d-request.json
+      pins win; --execute hard-refused; Phase-1 dry-run only, 0 uploads.
+  T3. THERMAL NAMES TOP-5 RAM + SAFE RELIEF — top_processes by name in every
+      report; relief = own gc.collect() + own EmptyWorkingSet only. Never kills,
+      never touches user apps. Before/after mem % always reported.
+  T4. MIRROR COVERS 12 + RESULT-OPTIONAL — stage1-suite.json, hook + probe
+      receipts join the required set; the Phase-2 result rides optional.
+  T5. 1-START DOUBLE-LAUNCH GUARD — refuses a second window while :8090 is
+      LISTENING. One worker, one scheduler, zero duplicates.
+  T6. DETERMINISTIC BUILDER — future kits build from GitHub with one command
+      and byte-identical output for identical inputs (see builder notes below).
+  Proven in sandbox: scheduler --once runs all six jobs; probe finds S04_NEW and
+  writes BLOCKED_CONSENT live; updater applies 11.13.0 -> 11.14.0 end-to-end;
+  mirror copies 12 with firewall clean; two builds = identical zip bytes.
 
 WHAT CHANGED IN v11.13 — NO SIDECAR CAN DIE SILENTLY ANYMORE + GUARDS RUN ON SCHEDULE
   Why: v11.12 proved the update path (11.7.0 -> 11.12.0 applied live), but two

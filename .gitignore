@@ -33,3 +33,6 @@ toonbaazi/output/*
 /state/analytics.json
 /state/.analytics-import-*
 /google_drive/
+
+# Deterministic kit builder output (ships to Drive, rebuildable any time).
+dist/

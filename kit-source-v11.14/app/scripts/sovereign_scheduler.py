@@ -7,6 +7,8 @@ Every --tick seconds it runs each due job in-process (importlib, no spawn):
   thermal    thermal_guard.py               (default every 300s)
   suite      system_suite.py                (default every 3600s)
   backup     backup_verify.py               (default every 21600s)
+  stage1     stage1_suite.py                (default every 3600s)
+  e4d        e4d_probe.py                   (default every 3600s)
 
 Truth rules this module will not break:
 
@@ -117,6 +119,8 @@ def _tick(jobs: dict, state: dict, *, kit_root: Path, runtime_dir: Path,
         "thermal": [*base],
         "suite": [*base, *([ "--sync-dir", sync_dir] if sync_dir else [])],
         "backup": [*base, *([ "--sync-dir", sync_dir] if sync_dir else [])],
+        "stage1": [*base],
+        "e4d": [*base],
     }
     for name, job in jobs.items():
         st = state[name]
@@ -188,6 +192,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--every-thermal", type=int, default=300, help="Seconds between thermal samples")
     ap.add_argument("--every-suite", type=int, default=3600, help="Seconds between suite runs")
     ap.add_argument("--every-backup", type=int, default=21600, help="Seconds between backup rehearsals")
+    ap.add_argument("--every-stage1", type=int, default=3600, help="Seconds between Stage-1 suite runs")
+    ap.add_argument("--every-e4d", type=int, default=3600, help="Seconds between E4(d) hook probes")
     ap.add_argument("--once", action="store_true", help="Run every job once now and exit")
     ap.add_argument("--watch", action="store_true", help="Tick forever")
     return ap.parse_args(argv)
@@ -209,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
                     "module": None},
         "suite": {"file": "system_suite.py", "every": max(60, args.every_suite), "module": None},
         "backup": {"file": "backup_verify.py", "every": max(60, args.every_backup), "module": None},
+        "stage1": {"file": "stage1_suite.py", "every": max(60, args.every_stage1), "module": None},
+        "e4d": {"file": "e4d_probe.py", "every": max(60, args.every_e4d), "module": None},
     }
     state = {name: {"runs": 0, "last_run_utc": None, "last_rc": None,
                     "last_error": None, "halted": False, "next_due": 0.0}

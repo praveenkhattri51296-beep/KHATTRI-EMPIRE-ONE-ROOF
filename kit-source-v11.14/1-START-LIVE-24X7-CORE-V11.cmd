@@ -23,7 +23,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.13 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.14 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C
@@ -37,6 +37,15 @@ python --version >nul 2>&1
 if errorlevel 1 (
   echo [KHATTRI-ERROR] Python not found on PATH. Install Python 3.11+ and tick "Add to PATH".
   echo [KHATTRI-ERROR] Nothing was started. This window stays open so you can read this.
+  pause
+  goto :EOF
+)
+
+rem --- double-launch guard: refuse a second window while the worker owns :8090 ---
+netstat -ano | findstr /R /C:":8090 .*LISTENING" >nul 2>&1
+if not errorlevel 1 (
+  echo [KHATTRI-BOOT] Already LIVE - dashboard :8090 is LISTENING. Second window refused.
+  echo [KHATTRI-BOOT] Use the first window. Nothing was started here.
   pause
   goto :EOF
 )

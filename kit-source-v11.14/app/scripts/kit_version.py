@@ -103,6 +103,7 @@ APP_FILES = (
     "app/scripts/health_doctor.py",
     "app/scripts/integrity_guard.py",
     "app/scripts/ctr_doctor.py",
+    "app/scripts/e4d_probe.py",
     "app/scripts/exif_scrubber.py",
     "app/scripts/igfb_prep.py",
     "app/scripts/laptop_runtime_mirror.py",

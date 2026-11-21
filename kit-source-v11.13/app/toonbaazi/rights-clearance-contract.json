@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "candidate_source": "toonbaazi/production/episodes/tb-s01e01/active-selection.json",
+  "receipt_path": "toonbaazi/output/tb-s01e01/evidence/rights-clearance.json",
+  "required_categories": ["script", "visuals", "voices", "music", "sfx", "thumbnail"],
+  "allowed_basis": {
+    "script": ["owner_original"],
+    "visuals": ["owner_original", "commissioned_with_commercial_rights", "licensed_commercial"],
+    "voices": ["performer_consent", "licensed_synthesis_with_reference_consent"],
+    "music": ["owner_original", "commissioned_with_commercial_rights", "licensed_commercial"],
+    "sfx": ["owner_original", "recorded_original", "licensed_commercial"],
+    "thumbnail": ["owner_original", "commissioned_with_commercial_rights", "licensed_commercial"]
+  },
+  "required_item_fields": [
+    "asset_id",
+    "category",
+    "sha256",
+    "basis",
+    "evidence_reference",
+    "commercial_youtube",
+    "intended_territory_covered",
+    "derivative_use_allowed",
+    "checked_at",
+    "verifier_role"
+  ],
+  "voice_item_additional_fields": [
+    "exact_take_id",
+    "performer_or_model_identity_reference",
+    "consent_or_model_license_reference",
+    "reference_voice_consent_required",
+    "reference_voice_consent_verified"
+  ],
+  "privacy_forbidden_fields": [
+    "token",
+    "credentials",
+    "passphrase",
+    "private_conversation",
+    "personal_filename",
+    "performer_legal_name",
+    "performer_address",
+    "performer_phone",
+    "performer_email"
+  ],
+  "release_rule": "Every final asset used by the exact candidate must be hash-bound in the final inventory and represented by one passing item. Category booleans alone never prove rights.",
+  "boundaries": {
+    "self_attested_license_is_sufficient": false,
+    "missing_evidence_counts_as_clearance": false,
+    "identity_voice_lock_counts_as_take_consent": false,
+    "model_code_license_counts_as_weight_license": false,
+    "reference_voice_without_consent": false,
+    "owner_approval_replaced": false,
+    "publish_authorized": false
+  }
+}

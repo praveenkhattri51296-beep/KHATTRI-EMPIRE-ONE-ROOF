@@ -126,6 +126,83 @@ def _read_json(path: Path) -> tuple[dict | None, str]:
         return None, f"unreadable:{type(exc).__name__}"
 
 
+# Kit v11.20+: read-only Trading Paper Status display, same containment as the
+# worker quoter (RULE 15 Zero-Mix, trading_finance_access=false): one bounded
+# read of the owner's separate paper-trading process output; never writes,
+# never signals, never executes; sensitive-looking keys dropped; missing file
+# is not_reported, garbage is report_invalid — never green. Standalone copy
+# (this script must stay dependency-free); pinned by the same canned fixtures
+# as the worker quoter so the two can never drift apart silently.
+TRADING_PAPER_STATUS_PATH = "G:\\My Drive\\KHATTRI-BLIND-OUTPUT\\trading-status.json"
+TRADING_PAPER_SCHEMA = "KHATTRI_TRADING_PAPER_STATUS_V1"
+_TRADING_PAPER_SENSITIVE_SUBSTRINGS = (
+    "key", "secret", "token", "password", "passwd", "private", "auth",
+    "credential", "seed", "mnemonic", "signature", "signature", "passphrase")
+_TRADING_PAPER_MAX_FIELD_CHARS = 128
+_TRADING_PAPER_MAX_FIELDS = 24
+_TRADING_PAPER_MAX_BYTES = 65536
+
+
+def _trading_paper_blank(state: str) -> dict:
+    return {"schema": TRADING_PAPER_SCHEMA, "state": state, "mode": None,
+            "paper_only": False, "fields": {}, "reported": False}
+
+
+def read_trading_paper_status(path_override=None) -> dict:
+    """Quote the blind paper-trading status file. Pure display fact.
+
+    Same contract as the worker quoter: reported / not_reported /
+    report_invalid; at most 24 display-safe scalars; paper_only True only
+    when the file explicitly says mode == "paper". Never raises.
+    """
+    try:
+        path = Path(path_override if path_override is not None
+                    else TRADING_PAPER_STATUS_PATH)
+    except (TypeError, ValueError, OSError):
+        return _trading_paper_blank("report_invalid")
+    try:
+        if path.is_symlink():
+            return _trading_paper_blank("report_invalid")
+        if not path.is_file():
+            return _trading_paper_blank("not_reported")
+        try:
+            if path.stat().st_size > _TRADING_PAPER_MAX_BYTES:
+                return _trading_paper_blank("report_invalid")
+        except OSError:
+            return _trading_paper_blank("report_invalid")
+        raw = path.read_bytes()[:_TRADING_PAPER_MAX_BYTES + 1]
+        if len(raw) > _TRADING_PAPER_MAX_BYTES:
+            return _trading_paper_blank("report_invalid")
+        doc = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return _trading_paper_blank("report_invalid")
+    except Exception:
+        return _trading_paper_blank("report_invalid")
+    if not isinstance(doc, dict):
+        return _trading_paper_blank("report_invalid")
+    fields = {}
+    try:
+        for name in sorted(doc.keys()):
+            if len(fields) >= _TRADING_PAPER_MAX_FIELDS:
+                break
+            if not isinstance(name, str) or not name.strip():
+                continue
+            lowered = name.strip().lower()
+            if any(bad in lowered for bad in _TRADING_PAPER_SENSITIVE_SUBSTRINGS):
+                continue
+            value = doc[name]
+            if value is None or isinstance(value, (bool, int, float)):
+                fields[name.strip()[:64]] = value
+            elif isinstance(value, str):
+                fields[name.strip()[:64]] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
+    except Exception:
+        return _trading_paper_blank("report_invalid")
+    mode = fields.get("mode")
+    mode = mode if isinstance(mode, str) and mode else None
+    return {"schema": TRADING_PAPER_SCHEMA, "state": "reported", "mode": mode,
+            "paper_only": mode == "paper", "fields": fields, "reported": True}
+
+
 def _ledger_tail(path: Path, limit: int = 3) -> list[dict]:
     if not path.is_file():
         return []
@@ -449,6 +526,7 @@ def build_status(kit_root: Path, runtime_dir: Path) -> dict:
         "cloud_vs_laptop_24x7": cloud_vs_laptop_24x7(
             runtime_dir, liveness=live, heartbeat_age_s=hb_age_s,
         ),
+        "trading_paper_status": read_trading_paper_status(),
         "locks": {
             "wipe": False,
             "trading_finance_access": False,

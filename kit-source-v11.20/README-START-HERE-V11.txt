@@ -1,4 +1,22 @@
-KHATTRI SOVEREIGN CORE v11.19 — LAPTOP KIT (worker supervises sidecars every cycle: no silent mid-run death)
+KHATTRI SOVEREIGN CORE v11.20 — LAPTOP KIT (read-only Trading Paper Status card: dashboard + nightly)
+
+WHAT CHANGED IN v11.20 — TRADING PAPER STATUS, STRICTLY READ-ONLY DISPLAY
+  What: dashboard (127.0.0.1:8090) gains a "Trading Paper" card and
+  nightly-status.json gains "trading_paper_status", both quoting one file
+  written by the owner's separate paper-trading process:
+  G:\My Drive\KHATTRI-BLIND-OUTPUT\trading-status.json. Missing file shows
+  null/UNKNOWN ("not_reported"); garbage shows "report_invalid" — zero fake
+  greens, and the dashboard card stays neutral unless explicitly reported.
+  T1. RULE 15 Zero-Mix + trading_finance_access=false strictly intact: the
+      quoter is read-only (one bounded read, never writes/signals/executes),
+      drops sensitive-looking keys (key/secret/token/...) and all nested
+      objects, keeps at most 24 short scalars, and cannot influence the
+      loop. No trade command, no key, no new HTTP input exists anywhere.
+  T2. Honesty extras: "paper_only" is true only when the file explicitly
+      says mode == "paper"; a non-paper mode renders amber, never green.
+      Worker + nightly carry identical quoters pinned by the same fixtures.
+  T3. Zero-regression: only worker + nightly_status + banner + README differ
+      vs v11.19; all other sidecars byte-identical (chain-of-custody pin).
 
 WHAT CHANGED IN v11.19 — PER-CYCLE SIDECAR SUPERVISION (NO SILENT DEATH)
   Why: v11.15 epoch respawns sidecars at boot only. A sidecar dying mid-run

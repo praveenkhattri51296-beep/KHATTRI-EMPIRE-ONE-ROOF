@@ -45,6 +45,22 @@ Owner secrets overwrite the backup's older copies), markers are consumed,
 and ``RESTART-FOR-UPDATE.flag`` reboots the worker on known-good code.
 
 Exit codes: 0 up-to-date or updated, 1 refused/error, 2 nothing to do yet.
+
+v11.16 zero-manual-signing: the Owner signature bundle
+(``KHATTRI-BLIND-OUTPUT/SAFE-UPLOAD-TO-DRIVE/``: owner-pub.pem,
+owner-attestation.json, owner-attestation.sig, blind-manifest.json) is hashed
+before every swap/rollback, copied into the backup, verified byte-identical
+afterwards (restored from the backup if a file ever goes missing), and
+receipted in ``runtime/SIGNATURE-PRESERVED.json``. ``owner_signature_bound``
+therefore stays true across verified auto-updates with no Owner re-run.
+The bundle never leaves the laptop (local copies only; the mirror still
+refuses every ``.pem``/``.key`` — RULE 10).
+
+v11.16 clean archiving: after a VERIFIED update the updater moves older
+``runtime/backup-*`` folders (newest 2 kept live) into ``runtime/archive/``
+— renamed, never deleted — and receipts the move in
+``runtime/ARCHIVE-OLD-VERSIONS.json``. ``failed-*`` parks are left for the
+Owner. Mirrors the Drive ``ARCHIVE/OLD_VERSIONS`` layout (latest 2 at root).
 """
 from __future__ import annotations
 
@@ -78,6 +94,26 @@ PRESERVE_APP = frozenset({
     "config/credentials.json", "config/tokens.json",
 })
 PRESERVE_APP_PREFIXES = ("config/tokens-", ".secure/")
+
+# Owner signature bundle (v11.16): verified once by the Owner, preserved
+# across every verified update/rollback so no manual re-signing is needed.
+SIGNATURE_BUNDLE_DIR = Path("KHATTRI-BLIND-OUTPUT") / "SAFE-UPLOAD-TO-DRIVE"
+SIGNATURE_BUNDLE_FILES = (
+    "owner-pub.pem",
+    "owner-attestation.json",
+    "owner-attestation.sig",
+    "blind-manifest.json",
+)
+SIGNATURE_RECEIPT_NAME = "SIGNATURE-PRESERVED.json"
+SIGNATURE_RECEIPT_SCHEMA = "KHATTRI_SIGNATURE_PRESERVED_V1"
+MAX_SIGNATURE_FILE_BYTES = 1024 * 1024
+
+# Local version archive (v11.16): newest N backups stay live, older ones move
+# to runtime/archive/. Nothing is ever deleted by the archiver.
+ARCHIVE_DIRNAME = "archive"
+ARCHIVE_KEEP_LIVE = 2
+ARCHIVE_RECEIPT_NAME = "ARCHIVE-OLD-VERSIONS.json"
+ARCHIVE_RECEIPT_SCHEMA = "KHATTRI_ARCHIVE_OLD_VERSIONS_V1"
 
 # Top-level kit entries a new kit replaces (everything else is left alone).
 REPLACE_ROOT_FILES = (
@@ -360,6 +396,175 @@ def extract_zip(zpath: Path, dest: Path) -> tuple[bool, str]:
 
 
 # --------------------------------------------------------------------------- #
+# v11.16: signature-bundle preservation + old-backup archiving
+# --------------------------------------------------------------------------- #
+def _snapshot_signature_bundle(kit_root: Path) -> dict[str, str]:
+    """SHA-256 of each present bundle file. Missing/unsafe files are skipped."""
+    out: dict[str, str] = {}
+    base = kit_root / SIGNATURE_BUNDLE_DIR
+    for name in SIGNATURE_BUNDLE_FILES:
+        target = base / name
+        try:
+            if target.is_symlink() or not target.is_file():
+                continue
+            if target.stat().st_size > MAX_SIGNATURE_FILE_BYTES:
+                continue
+            out[name] = _sha256_file(target)
+        except OSError:
+            continue
+    return out
+
+
+def _copy_signature_bundle_into(src_root: Path, dst_root: Path) -> list[str]:
+    """Copy bundle files src_root -> dst_root (same relative path). Local only."""
+    copied: list[str] = []
+    for name in SIGNATURE_BUNDLE_FILES:
+        src = src_root / SIGNATURE_BUNDLE_DIR / name
+        try:
+            if src.is_symlink() or not src.is_file():
+                continue
+            if src.stat().st_size > MAX_SIGNATURE_FILE_BYTES:
+                continue
+            dst = dst_root / SIGNATURE_BUNDLE_DIR / name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            copied.append(name)
+        except OSError:
+            continue
+    return copied
+
+
+def _ensure_signature_bundle_live(kit_root: Path, pre: dict[str, str],
+                                 fallback_roots: list[Path]) -> tuple[str, dict[str, str], list[str]]:
+    """Verify the live bundle matches the pre-swap snapshot.
+
+    A file that vanished (or changed) is restored from the first fallback
+    root carrying the pre-swap bytes (verified by hash before restore).
+    Returns (state, post_snapshot, notes). Never raises.
+    """
+    notes: list[str] = []
+    if not pre:
+        post = _snapshot_signature_bundle(kit_root)
+        return ("absent_noop", post, ["signature_bundle_absent_noop"])
+    base = kit_root / SIGNATURE_BUNDLE_DIR
+    restored: list[str] = []
+    for name, want in pre.items():
+        live = base / name
+        try:
+            live_ok = (not live.is_symlink() and live.is_file()
+                       and _sha256_file(live) == want)
+        except OSError:
+            live_ok = False
+        if live_ok:
+            continue
+        done = False
+        for fb in fallback_roots:
+            cand = fb / SIGNATURE_BUNDLE_DIR / name
+            try:
+                if cand.is_symlink() or not cand.is_file():
+                    continue
+                if _sha256_file(cand) != want:
+                    continue
+                base.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(cand, live)
+                restored.append(name)
+                done = True
+                break
+            except OSError:
+                continue
+        if not done:
+            notes.append(f"signature_file_unrestorable:{name}")
+    post = _snapshot_signature_bundle(kit_root)
+    if notes:
+        state = "preserved_partial"
+    elif restored:
+        state = "restored"
+        notes.append(f"signature_restored={sorted(restored)}")
+    else:
+        state = "preserved"
+        notes.append("signature_preserved_byte_identical")
+    return (state, post, notes)
+
+
+def _write_signature_receipt(runtime_dir: Path, *, event: str, version: str,
+                             pre: dict[str, str], post: dict[str, str],
+                             state: str, notes: list[str]) -> None:
+    """Receipt carries hashes only — never key material (RULE 10)."""
+    _write_json_atomic(runtime_dir / SIGNATURE_RECEIPT_NAME, {
+        "schema": SIGNATURE_RECEIPT_SCHEMA,
+        "event": event,
+        "version": version,
+        "checked_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "state": state,
+        "files": sorted(pre.keys()),
+        "pre_sha256": dict(sorted(pre.items())),
+        "post_sha256": dict(sorted(post.items())),
+        "notes": list(notes[-4:]),
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    })
+
+
+def archive_old_backups(runtime_dir: Path, keep: int = ARCHIVE_KEEP_LIVE) -> dict:
+    """Move older ``backup-*`` dirs into ``runtime/archive/`` (rename only).
+
+    Newest ``keep`` stay live. ``failed-*`` parks, symlinks, files and stray
+    dirs are never touched. Nothing is ever deleted. Returns the receipt dict
+    (also written to ``runtime/ARCHIVE-OLD-VERSIONS.json``). Never raises.
+    """
+    receipt: dict = {
+        "schema": ARCHIVE_RECEIPT_SCHEMA,
+        "archived_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "keep_live": keep,
+        "kept": [],
+        "archived": [],
+        "skipped": [],
+        "deleted": [],
+        "network_calls": 0,
+        "publish_authorized": False,
+        "uploads_performed": 0,
+    }
+    try:
+        backups = sorted((p for p in runtime_dir.iterdir()
+                          if p.is_dir() and not p.is_symlink()
+                          and p.name.startswith("backup-")),
+                         key=lambda p: p.name)
+    except OSError:
+        receipt["skipped"].append("runtime_unreadable")
+        return receipt
+    if keep < 1:
+        keep = 1
+    live = backups[-keep:]
+    stale = backups[:-keep] if len(backups) > keep else []
+    receipt["kept"] = [p.name for p in live]
+    if not stale:
+        _write_json_atomic(runtime_dir / ARCHIVE_RECEIPT_NAME, receipt)
+        return receipt
+    dest_root = runtime_dir / ARCHIVE_DIRNAME
+    try:
+        dest_root.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        receipt["skipped"].append("archive_dir_unwritable")
+        for p in stale:
+            receipt["skipped"].append(p.name)
+        _write_json_atomic(runtime_dir / ARCHIVE_RECEIPT_NAME, receipt)
+        return receipt
+    for src in stale:
+        dest = dest_root / src.name
+        try:
+            if dest.exists() or dest.is_symlink():
+                receipt["skipped"].append(src.name + ":exists_in_archive")
+                continue
+            os.rename(src, dest)
+            receipt["archived"].append(src.name)
+        except OSError:
+            receipt["skipped"].append(src.name + ":rename_failed")
+    _write_json_atomic(runtime_dir / ARCHIVE_RECEIPT_NAME, receipt)
+    return receipt
+
+
+# --------------------------------------------------------------------------- #
 # Swap + rollback
 # --------------------------------------------------------------------------- #
 def _is_preserved_app_rel(rel: str) -> bool:
@@ -430,6 +635,9 @@ def apply_update(kit_root: Path, runtime_dir: Path, staged_root: Path,
         backup_dir.mkdir(parents=True, exist_ok=False)
     except OSError as exc:
         return False, f"backup_dir_unwritable err={type(exc).__name__}", None
+
+    # v11.16: hash the verified Owner signature bundle BEFORE anything moves.
+    sig_pre = _snapshot_signature_bundle(kit_root)
 
     app_dir = kit_root / "app"
     preserved = _collect_preserved_app_files(app_dir)
@@ -509,7 +717,25 @@ def apply_update(kit_root: Path, runtime_dir: Path, staged_root: Path,
                 pass
         return False, f"post_update_self_check_failed notes={notes[:3]}", backup_dir
 
-    return True, f"swapped items={placed} preserved_restored={restored}", backup_dir
+    # 5. v11.16: the verified Owner signature bundle survives the swap with no
+    # re-run. A copy rides in the backup (rollback/disaster fallback); the
+    # live bundle is verified byte-identical to the pre-swap snapshot and a
+    # hash-only receipt is written. Best effort — never fails the update.
+    sig_state, sig_post, sig_notes = ("absent_noop", {}, ["signature_bundle_absent_noop"])
+    try:
+        if sig_pre:
+            _copy_signature_bundle_into(kit_root, backup_dir)
+        sig_state, sig_post, sig_notes = _ensure_signature_bundle_live(
+            kit_root, sig_pre, [backup_dir])
+        _write_signature_receipt(runtime_dir, event="auto_update",
+                                 version=new_version, pre=sig_pre,
+                                 post=sig_post, state=sig_state,
+                                 notes=sig_notes)
+    except Exception:  # noqa: BLE001 - preservation must never break updates
+        sig_state, sig_notes = "preserved_partial", ["signature_receipt_error"]
+
+    return True, (f"swapped items={placed} preserved_restored={restored} "
+                  f"signature={sig_state}"), backup_dir
 
 
 def _write_json_atomic(path: Path, payload: dict) -> None:
@@ -568,6 +794,7 @@ def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
 
     live_app = kit_root / "app"
     preserved_live = _collect_preserved_app_files(live_app)
+    sig_pre = _snapshot_signature_bundle(kit_root)
 
     # 1. Park every replaceable live item (rename = atomic).
     live_items = _replaceable_root_items(kit_root)
@@ -638,6 +865,18 @@ def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
         _restore_park()
         return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=self_check_failed notes={check_notes[:3]}"]
 
+    try:
+        if sig_pre:
+            _copy_signature_bundle_into(kit_root, park_dir)
+        sig_state, sig_post, sig_notes = _ensure_signature_bundle_live(
+            kit_root, sig_pre, [park_dir, backup_dir])
+        _write_signature_receipt(runtime_dir, event="rollback",
+                                 version=backup_ver, pre=sig_pre,
+                                 post=sig_post, state=sig_state,
+                                 notes=sig_notes)
+    except Exception:  # noqa: BLE001 - preservation must never break rollback
+        sig_state = "preserved_partial"
+
     rolled_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     _write_json_atomic(runtime_dir / "ROLLBACK-APPLIED.json", {
         "schema": "KHATTRI_ROLLBACK_APPLIED_V1",
@@ -664,7 +903,8 @@ def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
     except OSError:
         pass
     notes.append(f"AUTO_ROLLBACK_APPLIED from={live_ver} to={backup_ver} "
-                 f"parked={park_dir.name} preserved_restored={restored}")
+                 f"parked={park_dir.name} preserved_restored={restored} "
+                 f"signature={sig_state}")
     return 0, notes
 
 
@@ -784,6 +1024,12 @@ def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
     except OSError:
         pass
     notes.append(f"AUTO_UPDATE_APPLIED from={current_str} to={new_version} backup={_diag_path(backup_dir)}")
+    try:
+        archive_receipt = archive_old_backups(runtime_dir)
+        notes.append(f"AUTO_UPDATE_ARCHIVED kept={len(archive_receipt.get('kept', []))} "
+                     f"archived={len(archive_receipt.get('archived', []))}")
+    except Exception:  # noqa: BLE001 - archiving never fails an applied update
+        notes.append("AUTO_UPDATE_ARCHIVED skipped=archiver_error")
     return 0, notes
 
 

@@ -13,6 +13,16 @@ WHAT CHANGED IN v11.16 — LEAN PRIVATE CLOUD, VIRTUAL-RAM WATCH, GENTLE STAGE-1
   P3. LOW-RAM STAGGER — Stage-1 runs sequential with settle pauses; at >=85%
       RAM, heavy modules with Owner inputs defer honestly (ram_deferred) while
       the light ch2 quote still runs. Inputs never touched, retried next run.
+  P4. ZERO RE-SIGNING — the verified Owner signature bundle
+      (KHATTRI-BLIND-OUTPUT/SAFE-UPLOAD-TO-DRIVE/) is hashed before every
+      update/rollback, copied into the backup, verified byte-identical after,
+      and receipted (hash-only) in runtime/SIGNATURE-PRESERVED.json, so
+      owner_signature_bound stays true with no Owner re-run. Local only —
+      the mirror still refuses every .pem/.key (RULE 10).
+  P5. CLEAN ARCHIVING — after each verified update, older runtime/backup-*
+      folders move (rename, never delete; newest 2 stay live) into
+      runtime/archive/ with a receipt; Drive mirrors this with
+      ARCHIVE/OLD_VERSIONS (latest 2 versions at root).
   Sidecar epoch-restart from v11.15 ships byte-identical (zero regression).
   Proven in sandbox: scheduler --once 7/7; pool compress/dedupe/route honest;
   updater applies 11.15.0 -> 11.16.0 end-to-end.

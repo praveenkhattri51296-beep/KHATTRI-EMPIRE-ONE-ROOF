@@ -324,5 +324,162 @@ class V1116LockTests(unittest.TestCase):
             self.assertNotIn("wipe", src.replace("no wipe semantics", ""), name)
 
 
+class V1116SignatureArchiveTests(unittest.TestCase):
+    BUNDLE = ("owner-pub.pem", "owner-attestation.json",
+              "owner-attestation.sig", "blind-manifest.json")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.updater = load_kit_module("auto_updater.py")
+
+    def _bundle_kit(self, root):
+        base = root / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE"
+        base.mkdir(parents=True, exist_ok=True)
+        blobs = {}
+        for i, name in enumerate(self.BUNDLE):
+            blob = f"owner-bundle-{name}-{i}".encode()
+            (base / name).write_bytes(blob)
+            blobs[name] = blob
+        return base, blobs
+
+    def test_snapshot_hashes_bundle_files(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _, blobs = self._bundle_kit(root)
+            snap = self.updater._snapshot_signature_bundle(root)
+            self.assertEqual(set(snap), set(self.BUNDLE))
+            for name, blob in blobs.items():
+                self.assertEqual(snap[name], hashlib.sha256(blob).hexdigest())
+            (root / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE"
+             / "owner-attestation.json").write_bytes(b"tampered")
+            snap2 = self.updater._snapshot_signature_bundle(root)
+            self.assertNotEqual(snap2["owner-attestation.json"],
+                                snap["owner-attestation.json"])
+
+    def test_snapshot_absent_is_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.updater._snapshot_signature_bundle(Path(tmp)), {})
+
+    def test_ensure_restores_missing_file_from_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            live = Path(tmp) / "live"
+            fallback = Path(tmp) / "fb"
+            live.mkdir()
+            _, blobs = self._bundle_kit(fallback)
+            pre = dict(self.updater._snapshot_signature_bundle(fallback))
+            state, post, notes = self.updater._ensure_signature_bundle_live(
+                live, pre, [fallback])
+            self.assertEqual(state, "restored")
+            self.assertEqual(set(post), set(self.BUNDLE))
+            for name, blob in blobs.items():
+                self.assertEqual(
+                    (live / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE" / name).read_bytes(),
+                    blob)
+
+    def test_ensure_refuses_wrong_bytes_in_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            live = Path(tmp) / "live"
+            fallback = Path(tmp) / "fb"
+            live.mkdir()
+            self._bundle_kit(fallback)
+            pre = dict(self.updater._snapshot_signature_bundle(fallback))
+            (fallback / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE"
+             / "owner-attestation.sig").write_bytes(b"evil-bytes")
+            state, post, notes = self.updater._ensure_signature_bundle_live(
+                live, pre, [fallback])
+            self.assertEqual(state, "preserved_partial")
+            self.assertTrue(any("unrestorable" in n for n in notes))
+            self.assertNotIn("owner-attestation.sig", post)
+
+    def test_apply_update_preserves_signature_and_receipts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            live = tmp / "live"
+            (live / "app" / "scripts").mkdir(parents=True)
+            (live / "VERSION.json").write_text('{"version": "11.15.0"}')
+            stub = ("def check_kit(root):\n"
+                    "    from pathlib import Path as P\n"
+                    "    return (0, ['KIT_OK']) if (P(str(root)) / 'VERSION.json').is_file() else (1, ['x'])\n")
+            (live / "app" / "scripts" / "kit_version.py").write_text(stub)
+            _, blobs = self._bundle_kit(live)
+            staged = tmp / "staged"
+            (staged / "app" / "scripts").mkdir(parents=True)
+            (staged / "VERSION.json").write_text('{"version": "11.16.0"}')
+            (staged / "app" / "scripts" / "kit_version.py").write_text(stub)
+            runtime = tmp / "runtime"
+            runtime.mkdir()
+            ok, reason, backup = self.updater.apply_update(
+                live, runtime, staged, "11.16.0")
+            self.assertTrue(ok, reason)
+            self.assertIn("signature=preserved", reason)
+            for name, blob in blobs.items():
+                self.assertEqual(
+                    (live / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE" / name).read_bytes(),
+                    blob)
+                self.assertEqual(
+                    (backup / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE" / name).read_bytes(),
+                    blob)
+            receipt = json.loads((runtime / "SIGNATURE-PRESERVED.json").read_text())
+            self.assertEqual(receipt["schema"], "KHATTRI_SIGNATURE_PRESERVED_V1")
+            self.assertEqual(receipt["state"], "preserved")
+            self.assertEqual(receipt["event"], "auto_update")
+            self.assertEqual(receipt["network_calls"], 0)
+            self.assertEqual(receipt["uploads_performed"], 0)
+            self.assertFalse(receipt["publish_authorized"])
+            blob_text = json.dumps(receipt)
+            self.assertNotIn("PRIVATE KEY", blob_text)
+            for blob in blobs.values():
+                self.assertNotIn(blob.decode(), blob_text)
+
+    def test_archive_keeps_two_moves_rest_never_deletes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            for stamp in ("20260101T000000Z", "20260201T000000Z",
+                          "20260301T000000Z", "20260401T000000Z"):
+                d = runtime / f"backup-{stamp}"
+                d.mkdir()
+                (d / "VERSION.json").write_text('{"version": "11.1.0"}')
+            receipt = self.updater.archive_old_backups(runtime)
+            live = sorted(p.name for p in runtime.iterdir() if p.is_dir())
+            self.assertEqual(live, ["archive", "backup-20260301T000000Z",
+                                    "backup-20260401T000000Z"])
+            archived = sorted(p.name for p in (runtime / "archive").iterdir())
+            self.assertEqual(archived, ["backup-20260101T000000Z",
+                                        "backup-20260201T000000Z"])
+            self.assertTrue((runtime / "archive" / archived[0] / "VERSION.json").is_file())
+            self.assertEqual(receipt["schema"], "KHATTRI_ARCHIVE_OLD_VERSIONS_V1")
+            self.assertEqual(receipt["deleted"], [])
+            self.assertEqual(sorted(receipt["archived"]), archived)
+            on_disk = json.loads((runtime / "ARCHIVE-OLD-VERSIONS.json").read_text())
+            self.assertEqual(on_disk["archived"], receipt["archived"])
+
+    def test_archive_ignores_failed_parks_and_strays(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            (runtime / "failed-11.15.0-xyz").mkdir()
+            (runtime / "notes.txt").write_text("owner note")
+            receipt = self.updater.archive_old_backups(runtime)
+            self.assertEqual(receipt["archived"], [])
+            self.assertTrue((runtime / "failed-11.15.0-xyz").is_dir())
+            self.assertTrue((runtime / "notes.txt").is_file())
+            self.assertFalse((runtime / "archive").exists())
+
+    def test_archive_never_touches_live_kit_or_runtime_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            (runtime / "backup-20260101T000000Z").mkdir()
+            hb = runtime / "heartbeat.json"
+            hb.write_text('{"ok": true}')
+            self.updater.archive_old_backups(runtime, keep=1)
+            self.assertTrue(hb.is_file())
+            self.assertEqual(hb.read_text(), '{"ok": true}')
+
+    def test_updater_still_zero_network_strings(self):
+        src = (SCRIPTS / "auto_updater.py").read_text(encoding="utf-8")
+        for banned in ("urllib", "requests.", "http.client", "socket.", "urlopen"):
+            self.assertNotIn(banned, src)
+
+
 if __name__ == "__main__":
     unittest.main()

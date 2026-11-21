@@ -180,7 +180,7 @@ class TestStartCmdSignatureCarryOver:
         assert "carried over" in cmd.lower() or "carry over" in cmd.lower()
         assert "STATE_CARRIED" in cmd
         assert "heartbeat.json" in cmd
-        assert "v11.25" in cmd
+        assert "v11.26" in cmd
 
     def test_start_cmd_never_resets_signature_bound_false(self):
         cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
@@ -216,3 +216,127 @@ def test_alert_config_zero_secrets():
     assert "sidecar_death" in config["critical_events"]
     assert "security_halt" in config["critical_events"]
     assert "upload_readiness_milestone" in config["critical_events"]
+
+
+class TestV1126PWA:
+    """v11.26: iPhone PWA live status + glassmorphism."""
+
+    def test_live_status_html_has_pwa_meta(self):
+        html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
+        assert 'apple-mobile-web-app-capable' in html
+        assert 'apple-mobile-web-app-status-bar-style' in html
+        assert 'apple-mobile-web-app-title' in html
+        assert 'viewport-fit=cover' in html
+        assert 'backdrop-filter' in html or 'blur(' in html
+        assert 'live-readiness.json' in html
+
+    def test_live_status_html_has_progress_rings(self):
+        html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
+        for pillar in ("ch1", "ch2", "ig", "fb", "trade"):
+            assert f'id="ring_{pillar}"' in html
+            assert f'id="p_{pillar}"' in html
+            assert f'id="txt_{pillar}"' in html
+
+    def test_live_status_html_has_seven_locks(self):
+        html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
+        for lock in ("lock_publish", "lock_upload", "lock_wipe", "lock_delete",
+                     "lock_finance", "lock_pem", "lock_zeromix"):
+            assert lock in html
+
+    def test_live_status_html_has_system_pills(self):
+        html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")
+        for pill in ("pill_laptop", "pill_drive", "pill_bridge", "pill_pool"):
+            assert pill in html
+
+    def test_build_live_readiness_honest_only(self):
+        from deployment.ch1_ch2_worker import worker as W
+
+        report = {
+            "ok": True,
+            "cycle": 37,
+            "publish_authorized": False,
+            "auto_upload_enabled": False,
+            "wipe_authorized": False,
+            "delete_existing_videos": False,
+            "trading_finance_access": False,
+            "owner_signature_bound": False,
+            "bridge_contract_verified": False,
+            "pool_drives": [],
+            "pool_drive_count": 0,
+            "alert_hook": {
+                "alert_count": 0,
+                "alerts": [],
+            },
+            "ctr_rescue": {
+                "analytics_state": "pending",
+                "rescues_needed": 0,
+            },
+            "stage1_feeders": {},
+            "stage1_ops": {},
+            "trading_paper": {"state": "not_reported"},
+            "checked_at_utc": "2026-11-20T00:00:00Z",
+        }
+        readiness = W._build_live_readiness(report, 37, REPO_ROOT)
+        assert readiness["schema"] == "KHATTRI_LIVE_READINESS_V1"
+        assert readiness["kit_version"] == "11.26"
+        assert readiness["publish_authorized"] is False
+        assert readiness["owner_signature_bound"] is False
+        assert readiness["pem_in_kit"] == 0
+        assert readiness["zero_mix"] is True
+        assert readiness["ch1_english_only"] is True
+        assert readiness["network_calls"] == 0
+        assert readiness["uploads_performed"] == 0
+        assert readiness["laptop_live"] is True
+        assert readiness["pool_drive_count"] == 0
+        assert readiness["per_pillar_percent"]["ch1"] == 0.0
+        assert readiness["alerts"]["laptop_stale_offline"] is False
+        assert readiness["alerts"]["security_halt"] is False
+        assert readiness["stage2"]["all_locked"] is True
+        assert readiness["stage1"]["ch2"] == "pre_go_prepared_report_only"
+        assert readiness["stage1"]["instagram"] == "igfb_prep_pending"
+        assert readiness["stage1"]["facebook"] == "igfb_prep_pending"
+
+    def test_build_live_readiness_reflects_alerts(self):
+        from deployment.ch1_ch2_worker import worker as W
+
+        report = {
+            "ok": True,
+            "cycle": 37,
+            "publish_authorized": False,
+            "auto_upload_enabled": False,
+            "wipe_authorized": False,
+            "delete_existing_videos": False,
+            "trading_finance_access": False,
+            "owner_signature_bound": False,
+            "bridge_contract_verified": False,
+            "pool_drives": [],
+            "pool_drive_count": 0,
+            "alert_hook": {
+                "alert_count": 2,
+                "alerts": [
+                    {"event": "laptop_stale_offline", "message": "Heartbeat stale"},
+                    {"event": "security_halt", "message": "SECURITY-HALT.flag present"},
+                ],
+            },
+            "ctr_rescue": {"analytics_state": "pending", "rescues_needed": 0},
+            "stage1_feeders": {},
+            "stage1_ops": {},
+            "trading_paper": {"state": "not_reported"},
+            "checked_at_utc": "2026-11-20T00:00:00Z",
+        }
+        readiness = W._build_live_readiness(report, 37, REPO_ROOT)
+        assert readiness["alert_count"] == 2
+        assert readiness["alerts"]["laptop_stale_offline"] is True
+        assert readiness["alerts"]["security_halt"] is True
+        assert readiness["last_alert"] == "SECURITY-HALT.flag present"
+
+    def test_mirror_includes_live_status_files(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "_t1126_mirror",
+            REPO_ROOT / "kit-source-v11.23" / "app" / "scripts" / "laptop_runtime_mirror.py",
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        assert "live-status.html" in mod.MIRRORABLE
+        assert "live-readiness.json" in mod.MIRRORABLE

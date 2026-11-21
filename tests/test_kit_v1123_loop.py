@@ -192,7 +192,7 @@ class V1123LoopMirrorTests(unittest.TestCase):
         self.assertIn("stage1-suite.json", self.mirror.MIRRORABLE)
         self.assertIn("legal-uploader-hook.json", self.mirror.MIRRORABLE)
         self.assertIn("e4d-probe.json", self.mirror.MIRRORABLE)
-        self.assertEqual(len(self.mirror.MIRRORABLE), 13)
+        self.assertEqual(len(self.mirror.MIRRORABLE), 15)
         self.assertIn("legal-uploader-result.json", self.mirror.MIRRORABLE_OPTIONAL)
 
     def test_mirror_once_copies_new_reports(self):

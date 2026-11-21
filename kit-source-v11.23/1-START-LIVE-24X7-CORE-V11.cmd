@@ -11,7 +11,7 @@ set "SAFE_SIGN_DIR=%KIT_DIR%\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE"
 
 if not exist "%SCRATCH_DIR%" mkdir "%SCRATCH_DIR%"
 
-rem --- v11.25 Zero-Manual Signature & State Carry-Over ---
+rem --- v11.26 Zero-Manual Signature & State Carry-Over + PWA Live Status ---
 rem --- Carry over Owner Ed25519 signature bundle + valid runtime state from ---
 rem --- any prior Khattri-Sovereign-Core-v11* folder on D: or G: so owner_signature_bound ---
 rem --- never resets to false across kit swaps. ---
@@ -94,7 +94,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.25 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.26 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C
@@ -186,6 +186,7 @@ python -I -B "%APP_DIR%\deployment\ch1_ch2_worker\worker.py" ^
   --ledger-path "%LEDGER_FILE%" ^
   --clean-dir "%SCRATCH_DIR%" ^
   --heartbeat-path "%HB_FILE%" ^
+  --live-dir "%RUNTIME_DIR%" ^
   %OPEN_FLAG% ^
   %EXTRA_ARGS%
 set "RC=%ERRORLEVEL%"

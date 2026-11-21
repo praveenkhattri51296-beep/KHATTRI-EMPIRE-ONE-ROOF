@@ -695,15 +695,18 @@ _SPAWN_VERIFY_POLLS = 6
 _SPAWN_VERIFY_SLEEP_SECONDS = 0.5
 
 
-def _sidecar_start_cmd(title: Any, argv: Any) -> list[str]:
+def _sidecar_start_cmd(title: Any, argv: Any) -> str:
     """Build the cmd line that opens a titled minimized sidecar console.
 
-    The title MUST be double-quoted: ``start`` treats an unquoted first
-    word as the program to run (live-proven v11.21 bug: Windows popped
-    "cannot find 'KHATTRI-...'" and every epoch respawn silently died).
+    Returns ONE string, passed verbatim to CreateProcess (never a list:
+    list2cmdline backslash-escapes the title quotes into \\"..."\\", which
+    cmd.exe does not understand — live-proven v11.22 bug, same popup as
+    the v11.21 unquoted title). The prefix is byte-exact like 1-START's
+    proven line; only the python argv tail uses list2cmdline (correct:
+    CPython parses its own command line with MSVC rules).
     """
-    return ["cmd", "/c", "start", f'"{title}"', "/min",
-            *[str(a) for a in argv]]
+    tail = subprocess.list2cmdline([str(a) for a in argv])
+    return f'cmd /c start "{title}" /min {tail}'
 
 
 def _window_present(tasklist_text: str, title: Any) -> bool:
@@ -757,6 +760,8 @@ def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
                 _sidecar_start_cmd(title, argv),
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 stdin=subprocess.DEVNULL, close_fds=True)
+            # NOTE: Popen takes the command STRING (see _sidecar_start_cmd):
+            # never convert back to a list, list2cmdline would re-mangle it.
             if _verify_spawned_window(title):
                 return True, "launched_verified"
             return True, "launched_unverified"
@@ -783,6 +788,31 @@ def _sidecar_spawn_argv(kit_root: Any, runtime: Any, rel: str,
     return [sys.executable, "-I", "-B", str(Path(kit_root) / rel)] + [
         a.replace("{kit}", str(kit_root)).replace("{runtime}", str(runtime))
         for a in tail]
+
+
+def _epoch_spawned_summary(receipt: Any) -> dict[str, str]:
+    """Extract {title: detail} from an epoch receipt. Never raises.
+
+    Lets the heartbeat (and therefore Drive) prove every respawn verified
+    instead of trusting a bare state word. Garbage in -> {} out.
+    """
+    try:
+        if not isinstance(receipt, dict):
+            return {}
+        spawned = receipt.get("spawned")
+        if not isinstance(spawned, dict):
+            return {}
+        out: dict[str, str] = {}
+        for title, entry in spawned.items():
+            if not isinstance(title, str) or not title.strip():
+                continue
+            detail = (entry or {}).get("detail") if isinstance(entry, dict) else None
+            out[title.strip()[:64]] = str(detail)[:64] if detail is not None else "?"
+            if len(out) >= 8:
+                break
+        return out
+    except Exception:  # noqa: BLE001 - summaries never raise
+        return {}
 
 
 def read_sidecar_epoch(ledger_path: Any) -> dict[str, Any] | None:
@@ -5151,6 +5181,7 @@ def main(argv: list[str] | None = None) -> int:
                             "sidecar_epoch": {
                                 "state": str((sidecar_epoch or {}).get("state", "unknown")),
                                 "version": (sidecar_epoch or {}).get("version"),
+                                "spawned": _epoch_spawned_summary(sidecar_epoch),
                             },
                             "supervisor": {
                                 "state": str(supervisor_receipt.get("state", "unknown")),

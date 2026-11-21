@@ -1,6 +1,6 @@
-"""v11.22 loop tests: RAM triage, stage-1/e4d loop, mirror, builder.
+"""v11.23 loop tests: RAM triage, stage-1/e4d loop, mirror, builder.
 
-Runs against the versioned kit source (kit-source-v11.22/) plus a real
+Runs against the versioned kit source (kit-source-v11.23/) plus a real
 builder-produced kit. unittest-compatible (run_bounded_tests) and
 pytest-compatible. Never writes bytecode caches into the kit source.
 """
@@ -20,14 +20,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-KIT_SOURCE = REPO_ROOT / "kit-source-v11.22"
+KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 FIXED_TS = datetime(2026, 11, 21, 12, 0, 0, tzinfo=timezone.utc)
 
 
 def load_kit_module(name):
     path = SCRIPTS / name
-    spec = importlib.util.spec_from_file_location(f"_t1122loop_{path.stem}", path)
+    spec = importlib.util.spec_from_file_location(f"_t1123loop_{path.stem}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -35,13 +35,13 @@ def load_kit_module(name):
 
 def load_builder():
     path = REPO_ROOT / "tools" / "build_laptop_kit.py"
-    spec = importlib.util.spec_from_file_location("_t1122loop_builder", path)
+    spec = importlib.util.spec_from_file_location("_t1123loop_builder", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-class V1122LoopThermalTests(unittest.TestCase):
+class V1123LoopThermalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tg = load_kit_module("thermal_guard.py")
@@ -85,7 +85,7 @@ class V1122LoopThermalTests(unittest.TestCase):
             self.assertNotIn(banned, src)
 
     def test_build_report_carries_triage_keys(self):
-        with tempfile.TemporaryDirectory(prefix="t1122loop-thermal-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="t1123loop-thermal-") as tmp:
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             report = self.tg.build_report(runtime, SCRIPTS)
@@ -95,16 +95,16 @@ class V1122LoopThermalTests(unittest.TestCase):
             self.assertFalse(report["publish_authorized"])
 
 
-class V1122LoopLoopTests(unittest.TestCase):
+class V1123LoopLoopTests(unittest.TestCase):
     """Scheduler --once on a real built kit: all six jobs, live reports."""
 
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(prefix="t1122loop-loop-")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="t1123loop-loop-")
         cls.builder = load_builder()
         out = Path(cls.tmp.name) / "dist"
         cls.build = cls.builder.build(
-            kit_source=KIT_SOURCE, version="11.22.0", main_commit="test-loop",
+            kit_source=KIT_SOURCE, version="11.23.0", main_commit="test-loop",
             notes="test", timestamp=FIXED_TS, out_dir=out)
         cls.kit = Path(cls.tmp.name) / "kit"
         with zipfile.ZipFile(cls.build["zip"]) as zf:
@@ -156,16 +156,16 @@ class V1122LoopLoopTests(unittest.TestCase):
         self.assertEqual(hook["network_calls"] if "network_calls" in hook else 0, 0)
 
 
-class V1122LoopMirrorTests(unittest.TestCase):
+class V1123LoopMirrorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(prefix="t1122loop-mirror-")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="t1123loop-mirror-")
         cls.mirror = load_kit_module("laptop_runtime_mirror.py")
         # Reuse a real scheduler --once runtime as the mirror source.
         sched = load_kit_module("sovereign_scheduler.py")
         builder = load_builder()
         out = Path(cls.tmp.name) / "dist"
-        build = builder.build(kit_source=KIT_SOURCE, version="11.22.0",
+        build = builder.build(kit_source=KIT_SOURCE, version="11.23.0",
                               main_commit="test-mirror", notes="test",
                               timestamp=FIXED_TS, out_dir=out)
         with zipfile.ZipFile(build["zip"]) as zf:
@@ -204,10 +204,10 @@ class V1122LoopMirrorTests(unittest.TestCase):
         self.assertEqual(status["secrets_copied"], 0)
 
 
-class V1122LoopBuilderTests(unittest.TestCase):
+class V1123LoopBuilderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(prefix="t1122loop-build-")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="t1123loop-build-")
         cls.builder = load_builder()
 
     @classmethod
@@ -216,7 +216,7 @@ class V1122LoopBuilderTests(unittest.TestCase):
 
     def _build(self, tag):
         out = Path(self.tmp.name) / tag
-        return self.builder.build(kit_source=KIT_SOURCE, version="11.22.0",
+        return self.builder.build(kit_source=KIT_SOURCE, version="11.23.0",
                                   main_commit="test-build", notes="test",
                                   timestamp=FIXED_TS, out_dir=out)
 
@@ -264,7 +264,7 @@ class V1122LoopBuilderTests(unittest.TestCase):
             dest = old_kit / target
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes((REPO_ROOT / "deployment/ch1_ch2_worker/worker.py").read_bytes())
-        manifest = kit_version.build_manifest(old_kit, version="11.21.0",
+        manifest = kit_version.build_manifest(old_kit, version="11.22.0",
                                               main_commit="test-old", previous=None, notes="")
         kit_version.write_manifest(old_kit, manifest)
         runtime = old_kit / "runtime"
@@ -276,13 +276,13 @@ class V1122LoopBuilderTests(unittest.TestCase):
         rc, notes = updater.check_once(old_kit, runtime, sync)
         self.assertEqual(rc, 0, notes)
         applied = json.loads((runtime / "AUTO-UPDATE-APPLIED.json").read_text())
-        self.assertEqual((applied["from_version"], applied["to_version"]), ("11.21.0", "11.22.0"))
+        self.assertEqual((applied["from_version"], applied["to_version"]), ("11.22.0", "11.23.0"))
         live_manifest = json.loads((old_kit / "VERSION.json").read_text())
-        self.assertEqual(live_manifest["version"], "11.22.0")
+        self.assertEqual(live_manifest["version"], "11.23.0")
         self.assertTrue((runtime / "RESTART-FOR-UPDATE.flag").is_file())
 
 
-class V1122LoopManifestTests(unittest.TestCase):
+class V1123LoopManifestTests(unittest.TestCase):
     def test_app_files_has_probe(self):
         kit_version = load_kit_module("kit_version.py")
         self.assertIn("app/scripts/e4d_probe.py", kit_version.APP_FILES)
@@ -294,13 +294,13 @@ class V1122LoopManifestTests(unittest.TestCase):
         self.assertIn("smart preflight", text)
         self.assertIn("boot_preflight.py", text)
         self.assertIn('--port 8090', text)
-        self.assertIn("v11.22", text)
+        self.assertIn("v11.23", text)
         self.assertGreater(raw.count(b"\r\n"), 100)
 
     def test_readme_documents_v1114(self):
         text = (KIT_SOURCE / "README-START-HERE-V11.txt").read_text(encoding="utf-8")
+        self.assertIn("WHAT CHANGED IN v11.23", text)
         self.assertIn("WHAT CHANGED IN v11.22", text)
-        self.assertIn("WHAT CHANGED IN v11.20", text)
         self.assertIn("WHAT CHANGED IN v11.21", text)
         self.assertIn("tools/build_laptop_kit.py", text)
 

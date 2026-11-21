@@ -1,4 +1,19 @@
-KHATTRI SOVEREIGN CORE v11.22 — LAPTOP KIT (epoch respawn actually works: quoted console titles + verified launch)
+KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)
+
+WHAT CHANGED IN v11.23 — SPAWN COMMAND STRING (V11.22 FIX DID NOT SURVIVE CMD)
+  Why: v11.22 quoted the title but passed it as a LIST arg — list2cmdline
+  rewrote it to start \"TITLE\" (backslash-quotes cmd.exe cannot parse),
+  so the 11.22 epoch refresh popped the SAME "cannot find" error and the
+  sidecars died again (Drive stale, proven by mirror code: first pass is
+  immediate and throttle-free, so silence means dead).
+  G1. _sidecar_start_cmd now returns ONE string, passed verbatim to
+      CreateProcess: cmd /c start "TITLE" /min + list2cmdline(python tail)
+      — byte-shape-identical to 1-START's live-proven sidecar launches.
+      Pinned character-exact by tests, including spaced-path quoting.
+  G2. Heartbeat sidecar_epoch gains "spawned": {title: verified-detail},
+      so Drive itself proves every respawn verified — no more blind trust.
+  G3. Zero-regression: only worker + banner + README differ vs v11.22; all
+      9 scripts byte-identical (chain-of-custody pin).
 
 WHAT CHANGED IN v11.22 — SIDECAR RESPAWN FIX (LIVE-PROVEN BUG)
   Why: the v11.18 boot (photo proof) showed the epoch refresh kill all 5

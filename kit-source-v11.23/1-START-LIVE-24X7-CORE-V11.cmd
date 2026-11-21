@@ -94,7 +94,7 @@ if exist "%SAFE_SIGN_DIR%\owner-pub.pem" (
 )
 
 echo ============================================================================
-echo   KHATTRI SOVEREIGN CORE v11.26 - LIVE 24/7 MONITOR + DEFENSE
+echo   KHATTRI SOVEREIGN CORE v11.27 - LIVE 24/7 MONITOR + DEFENSE
 echo   Dashboard: http://127.0.0.1:8090/    API: /inspector  /defense  /sovereign  /livez
 echo   PUBLISH LOCKED. Self-defense ARMED. Zero network calls.
 echo   Kill Switch: create STOP file inside app\  or press Ctrl+C
@@ -181,7 +181,7 @@ python -I -B "%APP_DIR%\deployment\ch1_ch2_worker\worker.py" ^
   --interval 60 ^
   --summary-only ^
   --vip-escort ^
-  --health-host 127.0.0.1 ^
+  --health-host 0.0.0.0 ^
   --health-port 8090 ^
   --ledger-path "%LEDGER_FILE%" ^
   --clean-dir "%SCRATCH_DIR%" ^

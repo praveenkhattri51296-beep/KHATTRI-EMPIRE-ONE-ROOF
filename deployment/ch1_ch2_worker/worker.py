@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Kit v11.26: local script imports (zero network, report-only).
+# Kit v11.27: local script imports (zero network, report-only).
 sys.path.insert(0, str(ROOT / "app" / "scripts"))
 from alert_hook import evaluate_alerts as _alert_evaluate_alerts
 from ctr_doctor import build_plan as _ctr_build_plan
@@ -60,7 +60,7 @@ LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
 ALERT_CONFIG_REL = Path("app/config/alert_config.json")
-# Kit v11.26: Stage-1 feeder scripts (auto-populate queues, never upload).
+# Kit v11.27: Stage-1 feeder scripts (auto-populate queues, never upload).
 CH2_PREP_REL = Path("app/scripts/ch2_prep.py")
 IGFB_PREP_REL = Path("app/scripts/igfb_prep.py")
 PILLAR_PACKAGE_REL = Path("app/scripts/pillar_package.py")
@@ -3462,7 +3462,7 @@ def evaluate_once(
     )
 
     # ------------------------------------------------------------------ #
-    # Kit v11.26: Phone Offline Push Alert Hook (zero-secret, report-only)
+    # Kit v11.27: Phone Offline Push Alert Hook (zero-secret, report-only)
     # ------------------------------------------------------------------ #
     alert_config_path = root / ALERT_CONFIG_REL
     try:
@@ -3483,7 +3483,7 @@ def evaluate_once(
     )
 
     # ------------------------------------------------------------------ #
-    # Kit v11.26: CH1 Live CTR Auto-Rescue + Stage-1 Input Feeders
+    # Kit v11.27: CH1 Live CTR Auto-Rescue + Stage-1 Input Feeders
     # ------------------------------------------------------------------ #
     analytics_path = runtime_dir / "analytics.json"
     ctr_plan = None
@@ -3524,7 +3524,7 @@ def evaluate_once(
             }
 
     # ------------------------------------------------------------------ #
-    # Kit v11.26: Multi-Drive / 1TB Pool Detection
+    # Kit v11.27: Multi-Drive / 1TB Pool Detection
     # ------------------------------------------------------------------ #
     pool_drives: list[str] = []
     if os.name == "nt":
@@ -3633,10 +3633,10 @@ def evaluate_once(
         # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
         # E4(d) legal-hook sidecars (missing sidecars surface as pending).
         "stage1_ops": summarize_stage1_ops(ledger_path),
-        # Kit v11.26: Phone Offline Push Alert Hook (zero-secret, report-only).
+        # Kit v11.27: Phone Offline Push Alert Hook (zero-secret, report-only).
         "alert_hook": alert_hook_report,
         "alert_config": alert_config if isinstance(alert_config, dict) else {},
-        # Kit v11.26: CH1 Live CTR Auto-Rescue (report-only, zero network).
+        # Kit v11.27: CH1 Live CTR Auto-Rescue (report-only, zero network).
         "ctr_rescue": ctr_plan if isinstance(ctr_plan, dict) else {
             "schema": "KHATTRI_CTR_DOCTOR_V1",
             "analytics_state": "missing",
@@ -3649,9 +3649,9 @@ def evaluate_once(
             "zero_mix": True,
             "ch1_english_only": True,
         },
-        # Kit v11.26: Stage-1 Input Feeders (auto-populate queues, never upload).
+        # Kit v11.27: Stage-1 Input Feeders (auto-populate queues, never upload).
         "stage1_feeders": stage1_feeder_results,
-        # Kit v11.26: Multi-Drive / 1TB Pool Detection.
+        # Kit v11.27: Multi-Drive / 1TB Pool Detection.
         "pool_drives": pool_drives,
         "pool_drive_count": len(pool_drives),
         "truth": (
@@ -3723,7 +3723,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     return {
         "schema": "KHATTRI_LIVE_READINESS_V1",
         "generated_utc": report.get("checked_at_utc") or "",
-        "kit_version": "11.26",
+        "kit_version": "11.27",
         "cycle": cycle,
         "publish_authorized": bool(report.get("publish_authorized", False)),
         "auto_upload_enabled": bool(report.get("auto_upload_enabled", False)),
@@ -3990,7 +3990,7 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="card"><div class="lbl">Single-owner loyalty</div><div id="loyalty" class="val warn">—</div></div>
   </div>
 
-  <h2>Kit v11.26 — Multi-Drive Pool · Alerts · CTR Rescue · Stage-1</h2>
+  <h2>Kit v11.27 — Multi-Drive Pool · Alerts · CTR Rescue · Stage-1</h2>
   <div class="grid">
     <div class="card"><div class="lbl">Pool drives</div><div id="pool_count" class="val">—</div></div>
     <div class="card"><div class="lbl">Alerts fired</div><div id="alert_count" class="val">—</div></div>
@@ -4122,7 +4122,7 @@ async function refresh(){
     set('cycle', 'Cycle #' + d.cycle + ' · schema v' + d.schema_version);
     set('loyalty', 'OWNER ONLY LOCKED', 'warn');
 
-    // Kit v11.26: pool drives, alerts, CTR rescue, stage-1 feeders.
+    // Kit v11.27: pool drives, alerts, CTR rescue, stage-1 feeders.
     set('pool_count', (d.pool_drive_count || 0) + ' drive' + ((d.pool_drive_count || 0) !== 1 ? 's' : ''));
     set('alert_count', (d.alert_hook && d.alert_hook.alert_count) || 0,
         (d.alert_hook && d.alert_hook.alert_count > 0) ? 'bad' : 'ok');
@@ -5461,7 +5461,7 @@ def main(argv: list[str] | None = None) -> int:
                         flush=True,
                     )
 
-            # Kit v11.26: write live-readiness.json (honest, zero fake greens)
+            # Kit v11.27: write live-readiness.json (honest, zero fake greens)
             # for the iPhone PWA at live-status.html. Reads strictly from the
             # current cycle report — never invents green.
             if args.live_dir is not None:

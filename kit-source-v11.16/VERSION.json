@@ -1,6 +1,6 @@
 {
   "builder": "tools/build_laptop_kit.py",
-  "built_utc": "2026-11-21T11:36:43+00:00",
+  "built_utc": "2026-11-21T12:00:43+00:00",
   "expected_files": [
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
@@ -35,6 +35,7 @@
     "app/scripts/secret_firewall.py",
     "app/scripts/sovereign_scheduler.py",
     "app/scripts/stage1_suite.py",
+    "app/scripts/storage_pool.py",
     "app/scripts/system_suite.py",
     "app/scripts/tax_reserve.py",
     "app/scripts/thermal_guard.py",
@@ -44,7 +45,7 @@
     "1-START-LIVE-24X7-CORE-V11.cmd": {
       "bytes": 7563,
       "present": true,
-      "sha256": "48de2d81b0df50dfbaa8f83b0d7508dac9c962469da6c82f99fe8919709831bd"
+      "sha256": "4158044f741a286d0d4cd083347d76ef6ede2e08f2c8746031a23c82fcc2da41"
     },
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd": {
       "bytes": 83,
@@ -87,9 +88,9 @@
       "sha256": "dc3ce7f3ed4d107e1a9a3183c66d279340af247f649f88d74554d7e049c4eeed"
     },
     "README-START-HERE-V11.txt": {
-      "bytes": 30116,
+      "bytes": 32091,
       "present": true,
-      "sha256": "923a336df2705bfa7d8128539f70e66b65fe8305b4bd95ffbbb4fcd892ed78e2"
+      "sha256": "2d4b8204f281270cae4099c72d16f1608e523e959da8cf160a3b43979d81b9e4"
     },
     "app/deployment/ch1_ch2_worker/worker.py": {
       "bytes": 215432,
@@ -102,9 +103,9 @@
       "sha256": "867fc915c8b5dd615c1b42a5a2d16453e4a5ced548537d9abd0d66bf614cf0e3"
     },
     "app/scripts/auto_updater.py": {
-      "bytes": 40053,
+      "bytes": 50584,
       "present": true,
-      "sha256": "3a582577b09d3113a8534eb239f24b49bd3843496ff012ba979c05f7750892ef"
+      "sha256": "166030b0d1e765083f122a6b34ab20921c3f78260c7c06c8edf5d027441b34a2"
     },
     "app/scripts/backup_verify.py": {
       "bytes": 17107,
@@ -147,9 +148,9 @@
       "sha256": "be47831fa58d9011176e1f351b18b3d15044c825fc993c0ed64a3542f05e4ad0"
     },
     "app/scripts/laptop_runtime_mirror.py": {
-      "bytes": 23447,
+      "bytes": 23481,
       "present": true,
-      "sha256": "e66f984626b678d60025074fc579bf9bfa704540539b8aa8da20e9f7a111decc"
+      "sha256": "7f377844700160f532441287a5bcfba0952a3ccf8c4812cdcca988c694831e12"
     },
     "app/scripts/legal_uploader_executor.py": {
       "bytes": 21977,
@@ -177,14 +178,19 @@
       "sha256": "982d52f77789cbf34687b927312b9f4a35d33fabf6d409ac43a565d97dc5e182"
     },
     "app/scripts/sovereign_scheduler.py": {
-      "bytes": 12574,
+      "bytes": 12879,
       "present": true,
-      "sha256": "8a37ea629ba532c7fad5fa136cd295a0ac76f880eafa8e63619190cb585e9277"
+      "sha256": "906ffec284419f537108af1e5e92fa489b8015c0cf05b3c7c6a2da2671f12bf3"
     },
     "app/scripts/stage1_suite.py": {
-      "bytes": 14502,
+      "bytes": 18386,
       "present": true,
-      "sha256": "46fa7f35e77991099272300c3680ef0adb87804de7028ed9f650fbebd46feb1c"
+      "sha256": "9809d2ec18b1579ea90afb29fbbf73f0d1407b71316cd5faba4899fd0c554aee"
+    },
+    "app/scripts/storage_pool.py": {
+      "bytes": 21533,
+      "present": true,
+      "sha256": "38a89cc047a612dc696407053b1018eeee5df4612be5d297254b4171048fe780"
     },
     "app/scripts/system_suite.py": {
       "bytes": 10237,
@@ -197,9 +203,9 @@
       "sha256": "423c0f7dbac0e6b49a645c38eddea94edbb79c716b3eb16813d84d19078e6289"
     },
     "app/scripts/thermal_guard.py": {
-      "bytes": 29239,
+      "bytes": 32829,
       "present": true,
-      "sha256": "bbf4fd5dcc0064e6b27ce42dad67894666ee79a8decd7185a5211ad254b750a5"
+      "sha256": "df98775eba3eec1f12b706bb5fc8a4a814f245a88ff79697f2d8e8b9cc58b49d"
     },
     "app/scripts/tpm_readiness.py": {
       "bytes": 11670,
@@ -227,14 +233,14 @@
       "sha256": "ca253e73ea9a56bb08790e9e499770818fb202008af5cdc11198a966ae3f9db6"
     }
   },
-  "main_commit": "9ef84abac44fd9aa7581f18337998fc47861c3d0",
+  "main_commit": "f7278a2e912f02e2a7b05ced102c3fbea42fa303",
   "network_calls": 0,
-  "notes": "v11.15: worker sidecar-epoch refresh (activation release)",
-  "previous_version": "11.14.0",
+  "notes": "v11.16: storage pool + pagefile watch + low-RAM stagger + zero re-signing + clean archiving",
+  "previous_version": "11.16.0",
   "publish_authorized": false,
   "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1",
   "tree_dirty": false,
   "uploads_performed": 0,
-  "version": "11.15.0",
+  "version": "11.16.0",
   "worker_sha256": "28cb5582dfef00b3ad3c9dfe2036f9930d6aae4a8f30f56ae4beaff04056196b"
 }

@@ -712,6 +712,26 @@ def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
     return False, f"unknown_op:{op}"
 
 
+def _sidecar_script_usable(script: Any) -> bool:
+    """True iff a sidecar script path is a real file (never a symlink)."""
+    try:
+        return not script.is_symlink() and script.is_file()
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _sidecar_spawn_argv(kit_root: Any, runtime: Any, rel: str,
+                        tail: list[str]) -> list[str]:
+    """Build the exact spawn argv for one SIDECAR_TABLE row.
+
+    Shared by the boot-once epoch refresh and the per-cycle supervisor: one
+    builder, zero drift. Identical to the 1-START launch command.
+    """
+    return [sys.executable, "-I", "-B", str(Path(kit_root) / rel)] + [
+        a.replace("{kit}", str(kit_root)).replace("{runtime}", str(runtime))
+        for a in tail]
+
+
 def read_sidecar_epoch(ledger_path: Any) -> dict[str, Any] | None:
     """Bounded read of the epoch receipt for the heartbeat. Never raises."""
     try:
@@ -815,16 +835,11 @@ def _ensure_sidecar_epoch_inner(ledger_path: Any, runner: Any, platform: str) ->
     all_spawned = True
     for title, rel, tail in SIDECAR_TABLE:
         script = kit_root / rel
-        try:
-            usable = not script.is_symlink() and script.is_file()
-        except OSError:
-            usable = False
-        if not usable:
+        if not _sidecar_script_usable(script):
             spawns[title] = {"ok": False, "detail": "script_missing"}
             all_spawned = False
             continue
-        argv = [sys.executable, "-I", "-B", str(script)] + [
-            a.replace("{kit}", str(kit_root)).replace("{runtime}", str(runtime)) for a in tail]
+        argv = _sidecar_spawn_argv(kit_root, runtime, rel, tail)
         try:
             ok, detail = runner("spawn", (title, argv))
         except Exception as exc:  # noqa: BLE001 - one spawn never stops the refresh
@@ -837,6 +852,215 @@ def _ensure_sidecar_epoch_inner(ledger_path: Any, runner: Any, platform: str) ->
                       {"killed": kills, "spawned": spawns, "retries": 0})
     return _write("refresh_partial", live,
                   {"killed": kills, "spawned": spawns, "retries": retries + 1})
+
+
+# Kit v11.19+: per-cycle sidecar supervision. The v11.15 epoch refresh only
+# respawns sidecars at boot; a sidecar that died mid-run stayed dead and
+# silent (mirror down => cloud stale, updater down => no auto-update) while
+# the heartbeat kept claiming ok:true. The worker now stats each proof-backed
+# sidecar's status file every cycle — 4 stat()+parse ops, microseconds — and
+# relaunches stale ones with the exact SIDECAR_TABLE spawn spec (the same
+# command 1-START uses: zero drift). A stale proof triggers kill-by-window-
+# title plus a minimized respawn (the proven epoch sequence), guarded by
+# STOP/PAUSE/SECURITY-HALT and a per-sidecar cooldown, so a persistently
+# failing sidecar can never become a respawn loop. THROTTLE.flag is
+# intentionally ignored: supervision is local, offline and near-free.
+SUPERVISE_TABLE = (
+    # (window title, proof file beside the ledger, proof timestamp key,
+    #  stale_after_seconds, respawn_cooldown_seconds)
+    ("KHATTRI-DRIVE-MIRROR", ".mirror-status.json", "last_pass_utc", 300, 600),
+    ("KHATTRI-NIGHTLY-STATUS", "nightly-status.json", "generated_utc", 300, 600),
+    ("KHATTRI-SCHEDULER", "scheduler-status.json", "tick_utc", 600, 900),
+    ("KHATTRI-AUTO-UPDATER", "auto-updater-status.json", "updated_utc", 1200, 1800),
+)
+# KHATTRI-KEEP-AWAKE is intentionally unsupervised: it writes no proof file,
+# and supervision without proof would be a claim, not a fact.
+SUPERVISE_STATE_NAME = ".supervisor-state.json"
+SUPERVISE_SCHEMA = "KHATTRI_SIDECAR_SUPERVISOR_V1"
+SUPERVISE_BOOT_GRACE_SECONDS = 240
+_SUPERVISE_SKEW_TOLERANCE_SECONDS = 60
+
+
+def _supervise_proof_state(ledger_path: Any, proof_name: str, proof_key: str,
+                           stale_after: float, *,
+                           _now: datetime | None = None) -> tuple[str, float | None]:
+    """Return (state, age_seconds) for one supervised sidecar proof.
+
+    state is one of fresh/stale/missing/invalid. Garbage, empty, tz-naive-
+    unparseable or far-future timestamps are invalid, never fresh. A missing
+    file is missing (not invalid): at boot every proof starts missing. Never
+    raises; garbage input yields ("invalid", None).
+    """
+    try:
+        now = _now if _now is not None else datetime.now(timezone.utc)
+        marker = _sibling_marker_path(ledger_path, proof_name)
+        if marker is None:
+            return "invalid", None
+        try:
+            if marker.is_symlink():
+                return "invalid", None
+            if not marker.is_file():
+                return "missing", None
+        except OSError:
+            return "invalid", None
+        doc = _read_bounded_json(marker, limit=65536)
+        if not isinstance(doc, dict):
+            return "invalid", None
+        raw = doc.get(proof_key)
+        if not isinstance(raw, str) or not raw.strip():
+            return "invalid", None
+        try:
+            ts = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return "invalid", None
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        age = (now - ts).total_seconds()
+        if age < -_SUPERVISE_SKEW_TOLERANCE_SECONDS:
+            return "invalid", age
+        if age > stale_after:
+            return "stale", age
+        return "fresh", age
+    except Exception:  # noqa: BLE001 - proof reads never break a cycle
+        return "invalid", None
+
+
+def supervise_sidecars(ledger_path: Any, *, boot_utc: datetime | None = None,
+                       _runner: Any = None, _platform: str | None = None,
+                       _now: datetime | None = None) -> dict[str, Any]:
+    """Supervise the proof-backed sidecars once. Heartbeat-ready receipt.
+
+    Returns {"schema", "state", "sidecars", "respawns_total", ...} where state
+    is green (every proof fresh), degraded (any proof stale/missing/invalid),
+    boot_grace (worker uptime below SUPERVISE_BOOT_GRACE_SECONDS), halted
+    (STOP/PAUSE/SECURITY-HALT present: observed only, never respawned),
+    skipped_non_windows / skipped_not_a_kit_layout /
+    skipped_ledger_unresolvable (fail-closed, repo/CI/dev runs unaffected) or
+    supervisor_error (bug: never raises, always reports). Never raises.
+    """
+    try:
+        return _supervise_sidecars_inner(
+            ledger_path, boot_utc, _runner or _default_sidecar_runner,
+            _platform if _platform is not None else os.name,
+            _now if _now is not None else datetime.now(timezone.utc))
+    except Exception as exc:  # noqa: BLE001 - supervision never breaks a cycle
+        return {"schema": SUPERVISE_SCHEMA, "state": "supervisor_error",
+                "sidecars": {}, "respawns_total": 0,
+                "error_type": type(exc).__name__}
+
+
+def _supervise_sidecars_inner(ledger_path: Any, boot_utc: datetime | None,
+                              runner: Any, platform: str,
+                              now: datetime) -> dict[str, Any]:
+    if platform != "nt":
+        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_non_windows",
+                "sidecars": {}, "respawns_total": 0}
+    kit_root = _resolve_kit_root_from_ledger(ledger_path)
+    if kit_root is None:
+        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_not_a_kit_layout",
+                "sidecars": {}, "respawns_total": 0}
+    try:
+        runtime = Path(ledger_path).parent
+    except (TypeError, ValueError, OSError):
+        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_ledger_unresolvable",
+                "sidecars": {}, "respawns_total": 0}
+    if boot_utc is not None:
+        try:
+            uptime = (now - boot_utc).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            uptime = None
+        if uptime is not None and uptime < SUPERVISE_BOOT_GRACE_SECONDS:
+            return {"schema": SUPERVISE_SCHEMA, "state": "boot_grace",
+                    "sidecars": {},
+                    "respawns_total": 0,
+                    "grace_remaining_seconds": int(SUPERVISE_BOOT_GRACE_SECONDS - uptime)}
+
+    halted = kill_switch_active(root=kit_root / "app")
+    if not halted:
+        try:
+            halt_marker = _security_halt_marker_path(ledger_path)
+            halted = bool(halt_marker is not None and os.path.lexists(halt_marker))
+        except (OSError, ValueError):
+            halted = False
+
+    state_marker = _sibling_marker_path(ledger_path, SUPERVISE_STATE_NAME)
+    state_doc = _read_bounded_json(state_marker, limit=65536)
+    state_doc = state_doc if isinstance(state_doc, dict) else {}
+    spawn_specs = {title: (rel, tail) for title, rel, tail in SIDECAR_TABLE}
+
+    sidecars: dict[str, Any] = {}
+    respawns_total = 0
+    for title, proof_name, proof_key, stale_after, cooldown in SUPERVISE_TABLE:
+        proof_state, age = _supervise_proof_state(
+            ledger_path, proof_name, proof_key, stale_after, _now=now)
+        entry: dict[str, Any] = {"proof": proof_state, "age_seconds": age,
+                                 "action": "none"}
+        sidecars[title] = entry
+        if proof_state == "fresh":
+            continue
+        if halted:
+            entry["action"] = "halted_owner_or_security"
+            continue
+        prev = state_doc.get(title)
+        last_raw = prev.get("last_spawn_utc") if isinstance(prev, dict) else None
+        if isinstance(last_raw, str) and last_raw.strip():
+            try:
+                last = datetime.fromisoformat(last_raw.strip().replace("Z", "+00:00"))
+                if last.tzinfo is None:
+                    last = last.replace(tzinfo=timezone.utc)
+                if (now - last).total_seconds() < cooldown:
+                    entry["action"] = "cooldown_wait"
+                    continue
+            except ValueError:
+                pass
+        rel, tail = spawn_specs[title]
+        if not _sidecar_script_usable(kit_root / rel):
+            entry["action"] = "script_missing"
+            continue
+        try:
+            kill_ok, kill_detail = runner("kill", title)
+        except Exception as exc:  # noqa: BLE001 - one kill never stops supervision
+            kill_ok, kill_detail = False, f"kill_crashed:{type(exc).__name__}"
+        try:
+            spawn_ok, spawn_detail = runner(
+                "spawn", (title, _sidecar_spawn_argv(kit_root, runtime, rel, tail)))
+        except Exception as exc:  # noqa: BLE001 - one spawn never stops supervision
+            spawn_ok, spawn_detail = False, f"spawn_crashed:{type(exc).__name__}"
+        entry["kill"] = {"ok": bool(kill_ok), "detail": str(kill_detail)[:64]}
+        if not spawn_ok:
+            entry["action"] = f"respawn_failed:{str(spawn_detail)[:48]}"
+            continue
+        entry["action"] = "respawned"
+        state_doc[title] = {"last_spawn_utc": now.replace(microsecond=0).isoformat(),
+                            "proof": proof_state}
+        respawns_total += 1
+        print(f"CH1_CH2_WORKER_SUPERVISOR action=respawn sidecar={title} "
+              f"proof={proof_state} age_seconds={age}", flush=True)
+
+    if state_marker is not None and respawns_total:
+        try:
+            if not state_marker.is_symlink():
+                tmp = state_marker.with_name(f".{state_marker.name}.tmp")
+                if not tmp.is_symlink():
+                    # Persist state_doc verbatim (title keys at top level):
+                    # the reader looks up state_doc[title], so any wrapping
+                    # would silently void cooldowns after a worker restart.
+                    tmp.write_text(json.dumps(
+                        dict(state_doc,
+                             schema=SUPERVISE_SCHEMA,
+                             updated_utc=now.replace(microsecond=0).isoformat()),
+                        sort_keys=True) + "\n", encoding="utf-8")
+                    os.replace(tmp, state_marker)
+        except OSError:
+            pass
+
+    if halted:
+        overall = "halted"
+    else:
+        overall = ("green" if all(e["proof"] == "fresh" for e in sidecars.values())
+                   else "degraded")
+    return {"schema": SUPERVISE_SCHEMA, "state": overall, "sidecars": sidecars,
+            "respawns_total": respawns_total, "halted": halted}
 
 
 # Kit Stage-1 ops sidecars (kit v11.8+): the Stage-1 suite runner
@@ -4493,6 +4717,12 @@ def main(argv: list[str] | None = None) -> int:
         server = _start_health_server(args.health_host, args.health_port, state_ref, lock)
         _open_local_dashboard_if_safe(args.health_host, args.health_port, args.open_browser)
 
+    # Kit v11.19+: supervision boot clock (fresh sidecars need boot grace).
+    worker_boot_utc = datetime.now(timezone.utc)
+    supervisor_receipt: dict[str, Any] = {"schema": SUPERVISE_SCHEMA,
+                                          "state": "boot_grace",
+                                          "sidecars": {},
+                                          "respawns_total": 0}
     try:
         cycle = 0
         throttled_prev = False
@@ -4715,6 +4945,17 @@ def main(argv: list[str] | None = None) -> int:
                         "review_only": True,
                     }
 
+            # Kit v11.19+: per-cycle sidecar supervision (microseconds when
+            # green). Never breaks a cycle: failures degrade the receipt only.
+            try:
+                supervisor_receipt = supervise_sidecars(
+                    ledger_path, boot_utc=worker_boot_utc)
+            except Exception:  # noqa: BLE001 - supervision never breaks a cycle
+                supervisor_receipt = {"schema": SUPERVISE_SCHEMA,
+                                      "state": "supervisor_error",
+                                      "sidecars": {},
+                                      "respawns_total": 0}
+
             if heartbeat_path is not None:
                 try:
                     write_atomic_heartbeat(
@@ -4738,6 +4979,11 @@ def main(argv: list[str] | None = None) -> int:
                             "sidecar_epoch": {
                                 "state": str((sidecar_epoch or {}).get("state", "unknown")),
                                 "version": (sidecar_epoch or {}).get("version"),
+                            },
+                            "supervisor": {
+                                "state": str(supervisor_receipt.get("state", "unknown")),
+                                "respawns_total": supervisor_receipt.get("respawns_total", 0),
+                                "sidecars": supervisor_receipt.get("sidecars", {}),
                             },
                             "throttled": bool(report.get("throttled")),
                         },

@@ -64,6 +64,15 @@ identity. Actual dashboard passkey login would require a real HTTPS domain,
 server-side verification and the owner's device enrollment; none is installed
 here. A compromised unlocked device/account can still expose accessible data.
 
+**Storage aur RAM alag hain:** 1 TB durable storage ka target kam-se-kam
+1,000,000,000,000 bytes ki verified provider allocation hai. 2026-11-21 ke
+connected Dropbox quota read mein allocation 2,147,483,648 bytes (2 GiB) aur
+used 182,036,211 bytes tha—1 TB nahin. Is Dropbox account se target poora nahin
+hota. Is session ke Drive connector mein account quota read available nahin tha;
+Drive folder/package listing se total quota prove nahin hota. RAM temporary
+working memory hai, persistent files, backup ya cloud storage nahin. Koi paid
+upgrade, plan change ya storage purchase nahin kiya.
+
 **Sync rule:** ek file ko ek time par ek device se edit karein; switch karne se
 pehle sync complete hone dein. Conflict aaye to dono versions preserve karke
 review karein; automatic delete, merge ya overwrite nahin. Google Drive sync

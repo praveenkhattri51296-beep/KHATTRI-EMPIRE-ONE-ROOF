@@ -3746,6 +3746,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     return {
         "schema": "KHATTRI_LIVE_READINESS_V1",
         "generated_utc": report.get("checked_at_utc") or "",
+        "cycle_ok": bool(report.get("ok", False)),
+        "bridge_contract_verified": bool(report.get("bridge_contract_verified", False)),
         "kit_version": "11.27",
         "cycle": cycle,
         "publish_authorized": bool(report.get("publish_authorized", False)),

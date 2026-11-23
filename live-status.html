@@ -188,7 +188,14 @@
 </div>
 <script>
 const READY_URL = './live-readiness.json';
-let lastEtag = null;
+const MAX_STATUS_AGE_MS = 15 * 60 * 1000;
+const MAX_CLOCK_SKEW_MS = 2 * 60 * 1000;
+function statusIsFresh(generatedUtc){
+  const generated = Date.parse(generatedUtc || '');
+  if(!Number.isFinite(generated)) return false;
+  const age = Date.now() - generated;
+  return age >= -MAX_CLOCK_SKEW_MS && age <= MAX_STATUS_AGE_MS;
+}
 
 function ring(elId, pct){
   const circ = document.getElementById(elId);
@@ -216,17 +223,17 @@ function pill(id, state, sub){
 
 async function refresh(){
   try{
-    const resp = await fetch(READY_URL, {cache:'no-store', headers: lastEtag ? {'If-None-Match': lastEtag} : {}});
-    if(resp.status === 304) return;
+    const resp = await fetch(READY_URL, {cache:'no-store'});
+    if(!resp.ok) throw new Error('readiness endpoint returned HTTP ' + resp.status);
     const d = await resp.json();
-    lastEtag = resp.headers.get('etag') || null;
 
     const g = document.getElementById('gate');
+    const fresh = statusIsFresh(d.generated_utc);
     const guardsClosed = d.publish_authorized === false && d.auto_upload_enabled === false && d.wipe_authorized === false;
-    const healthy = guardsClosed && d.ok === true && d.health_state === 'healthy' &&
+    const healthy = fresh && guardsClosed && d.cycle_ok === true &&
       d.laptop_live === true && d.bridge_contract_verified === true &&
       d.pool_drive_count > 0 && !(d.alerts && Object.values(d.alerts).some(Boolean));
-    g.textContent = healthy ? 'HEALTHY — VERIFIED' : (guardsClosed ? 'LOCKS CLOSED · HEALTH UNKNOWN' : 'SHIELD HALTED');
+    g.textContent = healthy ? 'HEALTHY — VERIFIED' : (!fresh ? 'STATUS STALE · HEALTH UNKNOWN' : (guardsClosed ? 'LOCKS CLOSED · HEALTH UNKNOWN' : 'SHIELD HALTED'));
     g.className = 'chip ' + (healthy ? 'ok' : (guardsClosed ? 'warn' : 'bad'));
 
     const L = (cls, cond) => cond ? 'ok' : (cond === false ? 'bad' : 'none');
@@ -240,22 +247,23 @@ async function refresh(){
 
     set('sig', d.owner_signature_bound ? 'ED25519 BOUND' : 'not bound', d.owner_signature_bound ? 'ok' : 'warn');
 
-    const pp = d.pool.per_pillar_percent || {};
+    const pp = d.per_pillar_percent || {};
     setRing('ch1', 'CH1', pp.ch1, pp.ch1 == null ? 'no drive' : (pp.ch1 >= 100 ? 'full' : 'partial'));
     setRing('ch2', 'CH2', pp.ch2, pp.ch2 == null ? 'no drive' : 'pre-go');
     setRing('ig', 'Instagram', pp.ig, pp.ig == null ? 'no drive' : 'pre-go');
     setRing('fb', 'Facebook', pp.fb, pp.fb == null ? 'no drive' : 'pre-go');
     setRing('trade', 'Trading', pp.trade, pp.trade == null ? 'paper only' : 'read-only');
 
-    pill('pill_laptop', d.laptop_live ? 'LIVE' : 'STALE', 'cycle ' + (d.cycle || '—'));
-    pill('pill_drive', d.pool_drive_count > 0 ? 'LIVE' : 'MISSING', 'drives: ' + d.pool_drive_count);
-    pill('pill_bridge', d.phone_bridge_ok ? 'LINKED' : 'OFF', 'alerts: ' + (d.alert_count || 0));
-    pill('pill_pool', d.pool_drive_count > 0 ? 'ACTIVE' : 'EMPTY', 'per-pillar % above');
+    pill('pill_laptop', fresh && d.laptop_live ? 'LIVE' : 'STALE', 'cycle ' + (d.cycle || '—'));
+    pill('pill_drive', fresh && d.pool_drive_count > 0 ? 'LIVE' : (fresh ? 'MISSING' : 'STALE'), 'drives: ' + d.pool_drive_count);
+    pill('pill_bridge', fresh && d.phone_bridge_ok ? 'LINKED' : (fresh ? 'OFF' : 'STALE'), 'alerts: ' + (d.alert_count || 0));
+    pill('pill_pool', fresh && d.pool_drive_count > 0 ? 'ACTIVE' : (fresh ? 'EMPTY' : 'STALE'), 'per-pillar % above');
 
     const alertsBox = document.getElementById('alerts');
     alertsBox.innerHTML = '';
     const alerts = [];
     const al = d.alerts || {};
+    if(!fresh) alerts.push('Readiness report is stale, missing a timestamp, or from a future clock');
     if(al.laptop_stale_offline) alerts.push('Laptop stale / offline');
     if(al.sidecar_death) alerts.push('Sidecar death');
     if(al.security_halt) alerts.push('Security halt');
@@ -278,7 +286,9 @@ async function refresh(){
     ab.textContent = hasAlert ? 'ACTIVE ALERT — CHECK' : 'Alert hook: armed';
     ab.className = 'btn ' + (hasAlert ? 'halt' : 'none');
 
-    document.getElementById('stamp').textContent = new Date().toLocaleTimeString() + ' · schema ' + d.schema;
+    const reportTime = Date.parse(d.generated_utc || '');
+    const ageSeconds = Number.isFinite(reportTime) ? Math.max(0, Math.floor((Date.now() - reportTime) / 1000)) : null;
+    document.getElementById('stamp').textContent = new Date().toLocaleTimeString() + ' · report ' + (ageSeconds == null ? 'time unknown' : ageSeconds + 's old') + ' · schema ' + d.schema;
   }catch(e){
     document.getElementById('gate').textContent = 'UNREACHABLE';
     document.getElementById('gate').className = 'chip bad';

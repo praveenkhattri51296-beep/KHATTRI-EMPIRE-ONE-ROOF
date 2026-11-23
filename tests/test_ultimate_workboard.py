@@ -1,8 +1,40 @@
-import contextlib,io,json,subprocess,tempfile,unittest
+import contextlib,io,json,os,subprocess,sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 from scripts import ultimate_workboard_gate
 ROOT=Path(__file__).resolve().parents[1];DATA=ROOT/'config/ultimate-master-workboard.json';PAGE=ROOT/'dashboard/ultimate-workboard.html'
+_BOOTSTRAPPED=False
+
+def _bootstrap_test_inputs():
+ global _BOOTSTRAPPED
+ if _BOOTSTRAPPED:return
+ # This test's builder consumes a generated report that is ignored by Git.
+ # Recreate it from current local gates on a clean checkout; capture all output
+ # so private diagnostics never leak into CI logs.
+ result=subprocess.run([sys.executable,str(ROOT/'scripts/ultimate_status.py')],cwd=ROOT,capture_output=True,text=True,timeout=120)
+ if result.returncode!=0:raise RuntimeError('bounded ultimate-status test bootstrap failed')
+ # The queue row is explicitly a saved, NOT LIVE snapshot. Supply only that
+ # tracked snapshot when no generated queue receipt exists; never run queue tasks
+ # or manufacture a current execution result merely to satisfy this test.
+ queue_path=ROOT/'reports/safe-improvement-queue.json'
+ if queue_path.is_symlink() or queue_path.parent.is_symlink():raise RuntimeError('unsafe queue fixture path')
+ if not queue_path.exists():
+  board=json.loads(DATA.read_text(encoding='utf-8'))
+  row=next(item for item in board['score_lines'] if item['name']=='Safe queue recorded snapshot')
+  fixture={'version':1,'generated_at_utc':row['recorded_at_utc'],'run_score':row['earned'],
+           'tasks_passed':row['tasks_passed'],'tasks_configured':row['tasks_configured'],
+           'ok':False,'test_fixture':True,'truth':'Recorded non-live snapshot copied from the tracked workboard; no queue run was performed.'}
+  payload=(json.dumps(fixture,indent=2,ensure_ascii=False)+'\n').encode('utf-8')
+  try:
+   fd=os.open(queue_path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600)
+  except FileExistsError:
+   pass
+  else:
+   with os.fdopen(fd,'wb') as stream:stream.write(payload)
+ _BOOTSTRAPPED=True
+
+def setUpModule():_bootstrap_test_inputs()
+def setup_module():_bootstrap_test_inputs()
 class UltimateWorkboardTests(unittest.TestCase):
  def test_builder_and_gate(self):
   before=DATA.read_bytes()

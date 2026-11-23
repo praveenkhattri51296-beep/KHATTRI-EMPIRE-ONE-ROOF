@@ -1,5 +1,11 @@
 # Overall automation status — 2026-11-23 (UTC)
 
+## Current owner-time correction — 2026-11-24 03:00 IST (owner supplied)
+
+- The owner states the current local time is 2026-11-24 03:00 IST. This differs from the sandbox's supplied clock; do not call Dropbox/GitHub/laptop source records dated Nov 22–24 stale or false solely because of that clock difference. Preserve source timestamps/revisions and determine chronology from provenance; where not independently authenticated, label exactly what is owner-reported, provider-reported, or independently tested.
+- The owner reports laptop v11.31 is live. This supersedes older status summaries as the latest owner statement; it does not convert stored telemetry into independent proof of health or 24/7 uptime.
+- Dropbox `/OWNER-AUTO-HOME/` is now the requested single navigation start point (README + current status ledger). Detailed history remains in its existing audit-pack path; no source history was moved or deleted. This is a navigation alignment, not full migration of all evidence.
+
 ## Percentage and scope — read this first
 
 - **35/100 is a repository-defined mission score only**, from `scripts/ultimate_status.py` (backend 0/10 + CH1 14/30 + Toonbaazi 18/50 + recovery 3/10). It is not a measured percentage of the user's full ecosystem, auto-fix completion, deployment, recovery readiness, or 24/7 uptime.

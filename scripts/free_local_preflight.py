@@ -22,6 +22,7 @@ SAFE_TESTS = (
     "tests/test_bridge_device_agent_safety.py",
     "tests/test_laptop_bridge_contract.py",
     "tests/test_owner_doctor.py",
+    "tests/test_storage_hygiene_gate.py",
 )
 SUMMARY = re.compile(r"(?m)^([0-9]+ passed(?:, [0-9]+ skipped)?(?:, [0-9]+ subtests passed)?(?: in [^\n]+)?)$")
 

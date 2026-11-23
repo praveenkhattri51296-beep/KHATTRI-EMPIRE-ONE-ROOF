@@ -81,7 +81,17 @@
   },
   "current_evidence": {
     "google_drive_owner_guardian_v4_package_matches_repository_md5": true,
-    "google_drive_personal_encrypted_vault_folder_has_active_vault_files": false,
+    "google_drive_personal_encrypted_vault_folder_has_active_vault_files": true,
+    "google_drive_vault_metadata_observation": {
+      "observed_on": "2026-11-21",
+      "folder_owner_only": true,
+      "direct_child_folders": 2,
+      "my_vault_01_direct_items": 7,
+      "nested_c9r_named_files": 2,
+      "content_opened": false,
+      "laptop_sync_verified": false,
+      "account_quota_bytes": null
+    },
     "dropbox_used_bytes": 0,
     "laptop_c_e_f_g_inventory_observed": false,
     "laptop_c_d_e_f_g_inventory_observed": false,

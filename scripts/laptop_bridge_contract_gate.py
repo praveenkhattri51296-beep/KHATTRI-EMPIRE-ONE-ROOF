@@ -71,6 +71,18 @@ def main():
             or evidence.get("laptop_c_d_e_f_g_inventory_observed") is not False
             or evidence.get("trading_material_touched") is not False):
         failures.append("unobserved laptop evidence overstated")
+    vault_observation = evidence.get("google_drive_vault_metadata_observation", {})
+    if (evidence.get("google_drive_personal_encrypted_vault_folder_has_active_vault_files") is not True
+            or vault_observation.get("folder_owner_only") is not True
+            or type(vault_observation.get("my_vault_01_direct_items")) is not int
+            or vault_observation.get("my_vault_01_direct_items") < 1
+            or type(vault_observation.get("nested_c9r_named_files")) is not int
+            or vault_observation.get("nested_c9r_named_files") < 1):
+        failures.append("Drive vault metadata observation missing or inconsistent")
+    if (vault_observation.get("content_opened") is not False
+            or vault_observation.get("laptop_sync_verified") is not False
+            or vault_observation.get("account_quota_bytes") is not None):
+        failures.append("Drive vault metadata overstated content, sync or quota proof")
 
     ch2 = contract.get("ch2_laptop_sync", {})
     ch2_required_keys = (
@@ -108,6 +120,13 @@ def main():
         "remote_laptop_access_available": readiness.get("remote_laptop_access_available"),
         "ch2_sync_status": ch2.get("sync_status"),
         "ch2_exact_take_state": ch2.get("exact_take_state"),
+        "drive_vault_metadata_observation": {
+            "observed_on": vault_observation.get("observed_on"),
+            "folder_owner_only": vault_observation.get("folder_owner_only"),
+            "active_files_observed": evidence.get("google_drive_personal_encrypted_vault_folder_has_active_vault_files"),
+            "laptop_sync_verified": vault_observation.get("laptop_sync_verified"),
+            "account_quota_bytes": vault_observation.get("account_quota_bytes"),
+        },
         "failures": failures,
         "truth": contract.get("truth"),
     }

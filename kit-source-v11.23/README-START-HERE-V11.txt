@@ -559,7 +559,7 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
       - config\ch1-youtube-launch-schedule.json pins it false,
       - worker.py raises ch1_publish_lock_breached on true,
       - tests\test_ch1_launch_schedule_gate.py asserts all of it,
-      - and there is NO videos.insert uploader anywhere in the tree.
+      - and this v11.23 kit package contains NO videos.insert uploader (the separate repository-root main.py has a guarded resumable upload path; its presence is not proof of use).
     FILE 04, Section E4: replacing that with a gate-derived + owner_final_go_lock
     model is a CONTROL change that needs the reviewed bootstrap identity
     (BOOTSTRAP_PR / BOOTSTRAP_BRANCH in scripts\scoped_pr_validation.py), not a normal
@@ -570,7 +570,7 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
     implying progress. CH2 / Instagram / Facebook stay PRE_STAGED_NOT_AUTHORIZED;
     their 1-tap owner_final_go_lock (app\OWNER-FINAL-GO-CH2.flag,
     app\OWNER-FINAL-GO-INSTAGRAM.flag, app\OWNER-FINAL-GO-FACEBOOK.flag) is detected
-    and reported — it cannot publish anything because no uploader exists.
+    and reported — this v11.23 kit package does not include the repository-root resumable uploader; do not infer that the separate guarded executor has been run or that publishing is authorized.
 
   THE ONE OWNER ACTION THAT UNBLOCKS CH1 (FILE 04, Section E4 b):
     Authorise ONE reviewed bootstrap-lane PR (the same lane as PR #86/#87) that

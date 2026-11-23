@@ -477,6 +477,7 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
     Returns only non-secret facts. The access token itself is returned for the
     immediate upload call and is never written to disk or printed.
     """
+    _engine_guard()
     payload = (
         "client_id=" + _formencode(session["client_id"])
         + "&client_secret=" + _formencode(session["client_secret"])
@@ -517,6 +518,7 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
 
 
 def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count: int) -> str:
+    _engine_guard()
     metadata = plan["youtube_api_v3_payload"]
     body = json.dumps({
         "snippet": metadata["snippet"],
@@ -546,6 +548,7 @@ def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count
 
 
 def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[str, Any]:
+    _engine_guard()
     size = asset_path.stat().st_size
     request = Request(
         location,
@@ -579,6 +582,7 @@ def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[st
 
 
 def _set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> bool:
+    _engine_guard()
     request = Request(
         YOUTUBE_THUMBNAIL_URL + "?videoId=" + _formencode(video_id),
         data=thumbnail_path.read_bytes(),
@@ -607,8 +611,8 @@ def execute_ch1_upload(
 ) -> dict[str, Any]:
     """Upload exactly one CH1 video, or refuse and do nothing.
 
-    Every precondition is proven offline by ``build_upload_execution_gate``
-    first. Only if that report says authorized does any network call happen.
+    The process guard runs before the offline gate. Only if the gate says
+    authorized and the helper-level Owner guard passes can network work begin.
     """
     _engine_guard()
     return run_ch1_upload(
@@ -636,11 +640,11 @@ def run_ch1_upload(
     consent_signature_path: Path,
     privacy: str = "private",
 ) -> dict[str, Any]:
-    """The upload work itself, with no process guard.
+    """The upload work itself, with a guard at the network boundary.
 
-    Kept separate so that the closed-gate behaviour can be tested without a
-    TTY. It is still fail-closed on its own: every precondition is proven
-    offline first, and a closed gate returns before any network call.
+    Kept separate so closed-gate behaviour can be tested without a TTY. A
+    closed offline gate returns first; if it authorizes, the Owner process
+    guard is enforced before plan, vault, token, or network work.
     """
     if privacy not in YT_ALLOWED_PRIVACY:
         raise UploadRefused("direct_public_publish_blocked")
@@ -657,6 +661,11 @@ def run_ch1_upload(
     )
     if not report.get("upload_authorized"):
         raise UploadRefused("offline_gate_closed:" + ",".join(report.get("failures") or []))
+
+    # Defense in depth: this lower-level function is importable and may be
+    # called directly, so enforce the interactive Owner boundary here too.
+    # Closed-gate dry-run tests still return above without requiring a TTY.
+    _engine_guard()
 
     plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy)
     session = load_oauth_session(vault or default_private_vault(), root)

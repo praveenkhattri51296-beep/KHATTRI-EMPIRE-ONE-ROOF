@@ -221,10 +221,12 @@
     "state": "STARTED_OWNER_GATED",
     "preservation_state": "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING",
     "registry": "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json",
-    "golu_identity": "voice-05",
+    "golu_identity": "voice-46",
     "golu_exact_take": "PENDING",
-    "khattri_identity": "PENDING_OWNER_SELECTION",
-    "rocky_identity": "PENDING_OWNER_SELECTION",
+    "khattri_identity": "voice-54",
+    "rocky_identity": "voice-55",
+    "professor_identity": "voice-59",
+    "professor_audition": "PENDING_OWNER_AUDITION",
     "auto_selection": false,
     "final_voice_score": null
   },
@@ -248,16 +250,16 @@
       "state": "PENDING_VOICE_STAGE"
     },
     {
-      "emoji": "🎭",
-      "name": "Khattri identity",
+      "emoji": "🎙️",
+      "name": "Professor one-cue audition",
       "score": null,
-      "state": "PENDING_OWNER_SELECTION"
+      "state": "PENDING_OWNER_AUDITION"
     },
     {
-      "emoji": "🪨",
-      "name": "Rocky identity",
+      "emoji": "🎚️",
+      "name": "Khattri/Rocky exact takes",
       "score": null,
-      "state": "PENDING_OWNER_SELECTION"
+      "state": "PENDING_OWNER_TAKE_SELECTION"
     },
     {
       "emoji": "🎙️",

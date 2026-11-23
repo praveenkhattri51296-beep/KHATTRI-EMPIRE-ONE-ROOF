@@ -95,6 +95,16 @@ def discover_slot(kit_root: Path) -> tuple[str | None, str, str | None]:
     ``no_*`` reason when nothing usable was found. Never raises.
     """
     try:
+        scripts_dir = kit_root / "app" / "scripts"
+        if scripts_dir.is_symlink() or not scripts_dir.is_dir():
+            return None, "no_worker_states", None
+        resolved_root = kit_root.resolve()
+        resolved_scripts = scripts_dir.resolve()
+        if resolved_root not in resolved_scripts.parents:
+            return None, "no_worker_states", None
+        scripts_path = str(resolved_scripts)
+        if scripts_path not in sys.path:
+            sys.path.insert(0, scripts_path)
         worker = _load_module(kit_root / WORKER_REL, "worker")
         sched_rel = worker.CH1_LAUNCH_SCHEDULE_REL
         ready_states = set(worker.QUEUE_SLOT_STATES_READY)

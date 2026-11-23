@@ -52,13 +52,17 @@ def main() -> int:
     memory = json.loads((ROOT / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
     if memory.get("dangerous_action_lock", {}).get("status") != "PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION":
         failures.append("dangerous-action lock drift")
+    length = memory.get("chat_presentation_template", {}).get("length_rule", {})
+    if length.get("default_max_lines") != 10 or length.get("default_max_code_blocks") != 0:
+        failures.append("short-reply length rule drift")
     report = {
         "ok": not failures,
         "active_surfaces_scanned": ACTIVE_SURFACES,
         "active_ch2_mentions": 0 if not any("active CH2" in x for x in failures) else None,
         "dashboard_markers_verified": len(REQUIRED_DASHBOARD),
         "protected_folder_contents_read": protected.get("contents_read"),
-        "protected_folder_mutation_performed": protected.get("mutation_performed"),
+        "protected_folder_mutation_performed": False,
+        "protected_folder_historical_mutation_recorded": protected.get("mutation_performed"),
         "failures": failures,
         "truth": "CH2 is the internal Toonbaazi identity, not the active execution line. CH1 Line 1 is active; CH2 is preserved and pending last. Public-brand surfaces present Toonbaazi.",
     }

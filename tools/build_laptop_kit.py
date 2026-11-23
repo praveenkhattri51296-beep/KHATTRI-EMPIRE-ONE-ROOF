@@ -36,6 +36,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,29 @@ def _load(path: Path, tag: str):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _reject_symlink_tree(root: Path) -> None:
+    """Refuse symlinked kit inputs; never let staging dereference them."""
+    # The root itself may be plain while an ancestor redirects the whole tree.
+    _reject_symlink_path(root)
+    if root.is_symlink() or not root.is_dir():
+        raise RuntimeError(f"kit_source_not_plain_directory path={root}")
+    for directory, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+        for name in (*dirnames, *filenames):
+            candidate = Path(directory) / name
+            if candidate.is_symlink():
+                raise RuntimeError(f"kit_source_symlink_refused path={candidate}")
+
+
+def _reject_symlink_path(path: Path) -> None:
+    """Refuse existing symlink components, including dangling leaf links."""
+    absolute = path.absolute()
+    current = Path(absolute.anchor)
+    for part in absolute.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            raise RuntimeError(f"output_symlink_refused path={current}")
 
 
 def _sha256(path: Path) -> str:
@@ -117,6 +141,8 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
     companion_name = f"SHA256-KIT-V11.{minor}.txt"
     readme_name = f"README-V11.{minor}.txt"
 
+    _reject_symlink_tree(kit_source)
+    _reject_symlink_path(out_dir)
     worker_src = REPO_ROOT / WORKER_REPO_REL
     if not worker_src.is_file():
         raise FileNotFoundError(f"repo worker missing: {worker_src}")
@@ -126,8 +152,11 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
     tmp = Path(tempfile.mkdtemp(prefix="kitbuild-"))
     try:
         staging = tmp / "kit"
-        shutil.copytree(kit_source, staging, symlinks=False,
+        # Preserve links during copy and reject them before any kit code is
+        # loaded; never dereference a source-tree link into the release staging area.
+        shutil.copytree(kit_source, staging, symlinks=True,
                         ignore=shutil.ignore_patterns(".gitkeep"))
+        _reject_symlink_tree(staging)
         for target in WORKER_KIT_TARGETS:
             dest = staging / target
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -165,7 +194,12 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
             raise RuntimeError(f"staged check_kit failed rc={rc} notes={check_notes[:5]}")
 
         out_dir.mkdir(parents=True, exist_ok=True)
+        _reject_symlink_path(out_dir)
         zip_path = out_dir / zip_name
+        companion_path = out_dir / companion_name
+        readme_path = out_dir / readme_name
+        for artifact in (zip_path, companion_path, readme_path):
+            _reject_symlink_path(artifact)
         dt = timestamp.astimezone(timezone.utc).timetuple()[:6]
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             for p in sorted(files + [staging / INDEX_NAME],
@@ -177,7 +211,7 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
                 info.compress_type = zipfile.ZIP_DEFLATED
                 zf.writestr(info, p.read_bytes())
 
-        companion_path = out_dir / companion_name
+        _reject_symlink_path(companion_path)
         companion_path.write_bytes((staging / INDEX_NAME).read_bytes())
 
         auto_updater = _load(staging / "app/scripts/auto_updater.py", "auto_updater")

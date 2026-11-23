@@ -95,10 +95,12 @@ def main():
     roles = obj(voice.get("roles"))
     golu_registry = obj(roles.get("GOLU"))
     golu_casting = obj(obj(casting.get("cast")).get("GOLU"))
-    if preserved.get("golu_identity_voice_id") != "voice-05":
+    locked_golu_id = golu_casting.get("voice_id")
+    if preserved.get("golu_identity_voice_id") != locked_golu_id:
         failures.append("contract Golu identity drift")
-    if golu_registry.get("identity_voice_id") != "voice-05" or golu_casting.get("voice_id") != "voice-05":
-        failures.append("Golu voice-05 identity was changed")
+    if (not locked_golu_id or golu_registry.get("identity_voice_id") != locked_golu_id
+            or golu_casting.get("identity_state") != "OWNER_LOCKED_IDENTITY_CONFIRMED"):
+        failures.append("Golu identity differs from owner casting lock")
     if golu_registry.get("exact_take_id") is not None or golu_casting.get("exact_performance_take_locked") is not False:
         failures.append("Golu exact take was silently selected")
     if preserved.get("automatic_voice_selection") is not False or preserved.get("golu_exact_take_locked") is not False:
@@ -122,7 +124,16 @@ def main():
     except (OSError, subprocess.CalledProcessError):
         source_commit, worktree, contract_hash, receipt_contract_hash = None, "UNKNOWN", None, None
     receipt_state = receipt.get("state")
-    evidence_state = ("BLOCKED" if failures else "VERIFIED" if receipt_state == "VERIFIED_READ_ONLY_OWNER_CONTROL" else "PENDING_EXTERNAL_EVIDENCE")
+    receipt_pending = (receipt_run.returncode == 0
+                       and receipt_state == "PENDING_OWNER_RECEIPT"
+                       and receipt.get("present") is False)
+    receipt_verified = (receipt_run.returncode == 0
+                        and receipt_state == "VERIFIED_READ_ONLY_OWNER_CONTROL"
+                        and receipt.get("present") is True)
+    # Report this evidence item's state independently of unrelated blockers.
+    # The overall gate still fails when any other invariant drifts.
+    evidence_state = ("PENDING_EXTERNAL_EVIDENCE" if receipt_pending else
+                      "VERIFIED" if receipt_verified else "BLOCKED")
     evidence_view = {
         "requirement_id": "CH1-L1-READ-ONLY-RECEIPT",
         "state": evidence_state,

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from scripts import ch1_launch_schedule_gate as gate
@@ -766,6 +767,44 @@ class UploadEngineFailClosedTests(unittest.TestCase):
                           consent_signature_path=attacker.signature)
         self.assertEqual(trap.calls, [])
 
+    def test_authorized_low_level_call_still_requires_owner_process_guard(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+        authorized = {"upload_authorized": True, "failures": []}
+        with mock.patch.object(_cli_main, "build_upload_execution_gate", return_value=authorized):
+            with _NetworkTrap() as trap:
+                with self.assertRaises(_cli_main.UploadRefused) as caught:
+                    self._run()
+        self.assertIn("engine_requires_an_interactive_owner_terminal", str(caught.exception))
+        self.assertEqual(trap.calls, [], "unguarded low-level call must stop before network")
+
+    def test_direct_network_helpers_require_owner_confirmation(self) -> None:
+        os.environ.pop("GITHUB_ACTIONS", None)
+        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
+
+        class _Tty:
+            def isatty(self):
+                return True
+
+        helpers = (
+            lambda: _cli_main.exchange_refresh_token({
+                "client_id": "id", "client_secret": "secret", "refresh_token": "refresh"
+            }),
+            lambda: _cli_main._start_resumable_session(
+                "token", {"youtube_api_v3_payload": {"snippet": {}, "status": {}}}, 1
+            ),
+            lambda: _cli_main._stream_video("https://example.invalid/session", self.asset, "token"),
+            lambda: _cli_main._set_thumbnail("video-id", self.thumbnail, "token"),
+        )
+        with mock.patch.object(_cli_main.sys, "stdin", _Tty()):
+            with _NetworkTrap() as trap:
+                for helper in helpers:
+                    with self.assertRaises(_cli_main.UploadRefused) as caught:
+                        helper()
+                    self.assertIn("engine_requires_explicit_owner_confirmation_env",
+                                  str(caught.exception))
+        self.assertEqual(trap.calls, [], "direct helper must refuse before network")
+
     def test_missing_vault_session_makes_zero_network_calls(self) -> None:
         empty = self.tmp / "empty-vault"
         empty.mkdir()
@@ -1364,7 +1403,8 @@ class DaemonAuditSeesRealFilesTests(unittest.TestCase):
         self.assertIn("owner_consent_not_supplied",
                       " ".join(r["detail"] for r in refusals))
 
-    def test_a_real_owner_signature_stops_being_a_consent_refusal(self) -> None:
+    def test_valid_temporary_ed25519_signature_passes_crypto_check_not_identity(self) -> None:
+        """A generated test key proves signature mechanics, never Owner identity."""
         if not shutil.which("openssl"):
             self.skipTest("openssl not available")
         key = self.tmp / "k.pem"

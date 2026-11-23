@@ -1,18 +1,18 @@
 # CH1 (`@unfortunatelyhuman_`) Live YouTube Setup, Unlist, V3 Thumbnails & Lifetime Guardrail Runbook
 
-> **STATUS 2026-11-20 (PR #161):** Section E4 (a), (b) and (c) landed. The static
-> `publish_authorized=false` lock is deleted (RULE 33) and publish authority is now
-> **gate-derived per slot**: the gate accepts `publish_authorized: true` only for a
-> slot that carries an unexpired, Ed25519-signed Owner consent bound to that slot and
-> its SHA-256 hashes. Every slot still rests at `false`; no consent is signed; zero
-> uploads have executed. The wording below that describes the pre-E4 static lock is
-> kept as history, not as current fact. See `docs/CONTINUE-HERE.md` → "FILE 04,
-> Section E4 — implementation status".
+> **Historical status snapshot (2026-11-20 / PR #161), not current authorization:**
+> Sections E4(a)-(c) were reported as implemented and committed slots were reported
+> false. Later source review confirms a network-capable root uploader exists, but
+> deployment, Owner identity, policy precedence, consent/vault contents, laptop state,
+> and historical YouTube uploads are not established by this snapshot. The verifier's
+> caller-supplied key lacks an independently pinned Owner fingerprint. Preserve the
+> old E4 description as history only; do not treat `publish_authorized` gate semantics
+> or old “zero uploads/no consent” wording as proof of present or historical state.
 
 ## 1. Lifetime Owner Guardrails (Gate-Derived Fail-Closed)
 
 Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_schedule_gate.py`:
-- `publish_authorized = false` per slot at rest (gate-derived since 2026-11-20, RULE 9/33 + FILE 04 Section E4: no static lock exists; a slot flips true only when a green gate verifies unexpired Owner consent for that exact slot. The remaining blocker is the missing Owner-signed consent + vault OAuth token, not intent, and not a hardcoded false).
+- `publish_authorized = false` per committed slot at rest. Historical E4 gate-derived semantics do not by themselves resolve current policy precedence or authenticate Owner identity. Consent/vault presence is unknown; a supplied-key signature is not an independently pinned Owner identity. Do not infer authorization from a flag or old policy claim.
 - `automated_direct_youtube_push_allowed = false`.
 - `delete_existing_videos_allowed = false` / `unlist_only_policy = true` (old/mismatched channel videos are **Unlisted only**, never permanently deleted).
 - `locked_originals_immutable = true` (locked A CLEAN, B DARK-VOICE-V3, C FIRST-PIC-V3 videos, their 3 voices, and original DP/Banner remain byte-for-byte untouched).
@@ -40,15 +40,18 @@ Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_sc
 
 ## 4. Honest Execution Boundary & Sovereign Defense Layer
 
-This sandbox does **not** hold physical TPM/HSM hardware (`/dev/tpm*` absent), live YouTube Studio login, YouTube Data API write access, live OAuth tokens, or external alert channels (`youtube_api_executed_from_sandbox = false`, `youtube_branding_applied_live = false`, `legacy_videos_unlisted_live = false`). Unlisting old live videos on `@unfortunatelyhuman_`, uploading the clean DP/Banner & V3 thumbnails, and scheduling Slots 1–3 must be executed in Owner's signed-in YouTube Studio session.
+This audit did not test for physical TPM/HSM hardware, authenticate to YouTube Studio/Data API, inspect protected OAuth vault contents, or probe external alert channels. Therefore hardware, live-login, token, and alert-channel presence are **not verified here**; absence of such credentials is not established. No YouTube API/Studio write, branding change, or unlisting was performed by this audit. Source code contains a network-capable uploader, but deployment and execution are unknown. Any channel changes require separately resolved policy/Owner identity and an explicitly authorized, reviewed session; do not treat this runbook paragraph as execution authority.
 
 Implemented local fail-closed defenses (honestly scoped, zero fake hardware or live-push claims):
 1. **Hardware Enclave Probe & Native OpenSSL Vault Lock Monitor (`deployment/ch1_ch2_worker/worker.py`):** Probes `/dev/tpm*` honestly (`hardware_enclave_bound = false` in cloud sandboxes), scans root and key subdirectories (`autopilot/`, `config/`, `credentials/`, `deployment/`, `scripts/`, `toonbaazi/`) to block any plaintext OAuth or excluded-pillar (`trading`, `instagram`, `facebook`) token files, and supports `--vault-path <outside-repo-vault>` calling `autopilot.secret_vault.locked_status()` read-only (`0700` dir, `0600` file, `O_NOFOLLOW`, zero passphrase in worker memory, zero secrets exposed).
 2. **Offline 3-Tier Adversarial Audit (`scripts/ch1_launch_schedule_gate.py --adversarial-audit --summary-only`):** Runs Tier 1 Generator → Tier 2 Compliance Auditor → Tier 3 Red-Team (10 deterministic exploit/bypass attacks); blocks 10/10 attacks and never auto-modifies repository code (`auto_self_modify_repo = false`).
 3. **Local Dead-Man Switch & Pre-Append Tamper-Proof Audit Ledger (`deployment/ch1_ch2_worker/worker.py`):** Halts immediately (`exit 2`) on kill-switches, unauthorized write env hooks (`AUTO_PUBLISH`, `ZERO_TOUCH_YOUTUBE_PUSH`, `YOUTUBE_WRITE_AUTHORIZED`), or any 1-byte tamper detected before appending to `--ledger-path <outside-repo-jsonl>`. Runtime `--vault-path` and `--ledger-path` are strictly blocked from residing inside the Git repository, while `publish_authorized = false` and `zero_touch_youtube_push_enabled = false` remain locked under Owner Khattri's lifetime boundary rule.
 
-### Owner Local Pairing Command (Linux / WSL / macOS — Outside Repo)
+### Historical Local Pairing Example — NOT APPROVED TO RUN
+This command block is preserved from an earlier proposal, not an instruction for this audit or a claim that a vault exists. Current policy precedence, Owner identity/trust anchor, and local device/vault state are unresolved or unverified. Do not initialize, open, or modify a real vault or passphrase file from this runbook without separate explicit Owner authorization and independent review; no command below was run by this audit.
+
 ```bash
+# Historical proposal only — not approved for execution in this audit.
 # 1. Initialize real OpenSSL AES-256 + HMAC vault outside repo (passphrase file chmod 600, >=16 bytes)
 python3 scripts/vault_control.py init --vault "$HOME/.ch1_ch2_vault/vault.enc" --passphrase-file "$HOME/.ch1_ch2_vault/pass.txt"
 
@@ -79,9 +82,9 @@ Cadence: CH1 `1 long → next day 2 shorts`, `shorts_cadence_hours = 48`. CH2 st
 Pre-staged means format, metadata, language/air-gap rules, thumbnails and target time-slots are written down, validated and drift-checked. It does **not** mean a queue exists that will fire on its own:
 
 - `publish_authorized`, `auto_upload_enabled`, `scheduler_active` and `performance_tracking_active` are `false` for every non-CH1 platform, and `scripts/ch1_launch_schedule_gate.py` fails closed if any of them flips.
-- The 24/7 host is the Owner's laptop, by Owner order 2026-11-19. It survives the Owner being offline — the loop needs no session, tab or human presence. GitHub scheduled runs remain best-effort and are explicitly not the host.
-- Authorization is a single Owner action: an explicit GO that flips the flags for one named platform. A merged PR never flips them.
-- The remaining blocker is concrete, not philosophical: no OAuth refresh token sits in the vault, and no Owner consent is signed. The gate no longer requires a static false; it derives authority per slot. Both remaining inputs are Owner-held.
+- A 2026-11-19 Owner-laptop host order is recorded historically, but the laptop/runtime has not been directly attested in this audit. GitHub scheduled runs remain best-effort and are not evidence of an Owner-hosted runtime.
+- No single GO/flag flip is sufficient authority. Committed publish flags are false, policy precedence remains unresolved, and source capability does not prove deployment or consent. A merged PR never establishes Owner identity or live authorization.
+- Protected OAuth-vault contents and real Owner consent were not inspected here. Do not assert they are absent or present. The reviewed verifier accepts a caller-supplied public key without a pinned Owner fingerprint; live publishing remains held until policy is resolved and Owner identity is independently authenticated.
 
 ### If any of this drifts
 
@@ -89,40 +92,49 @@ Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1
 
 ---
 
-# CH1 Live-Auto Activation Plan — Owner-Gated, host decided, credential pending
+# CH1 Live-Auto Activation Plan — HISTORICAL PROPOSAL, NOT APPROVED; activation held
 
-**Status: PHASE 0 of the activation path.** The host question is closed: the
-Owner's laptop runs 24/7. Every publish flag still reads `false` for one reason only:
-the uploader does not exist yet. **It is no longer a policy block.** On 2026-11-20 the
-Owner replaced FILE 04 Section D and Section E with RULE 9 and RULE 33, which delete
-the `publish_authorized=false` lock outright and authorize CH1 auto-upload/schedule
-after a strict green pass, with the Owner absent. This runbook is now a BUILD plan,
-not a permission request.
+> **Scope warning (2026-11-22):** The L1–L6 design and Phases 1–4 below are legacy proposals, not approved work orders or current operational instructions. In particular, the earlier “Phase 1 is safe to build now” sentence is superseded: no activation, vault, credential, laptop/Bridge, build, schedule, rehearsal upload, or publishing step is authorized by this document or this audit. Current policy, Owner trust anchor, and protected device/vault state remain unresolved/unverified. Do not execute these proposals without separate explicit authorization and independent review.
 
-## 0. Why a flag flip alone still does not make it work (the code blocker)
+**Status: activation path held; prior status claims are superseded.** Repository-root
+`main.py` contains a network-capable CH1 resumable-upload implementation, but this
+proves source capability only—not deployment, execution, valid Owner identity, or
+authorization. Committed publish flags remain `false`; the caller-supplied signing
+key is not bound to an independently pinned Owner fingerprint, and the RULE 9/33
+policy interpretation conflicts with current fail-closed controls. Older claims that
+the uploader is absent or policy is settled are historical, not current authority.
+The laptop-as-24/7-host statement is also an attributed Owner-order claim, not direct
+laptop attestation. Do not build, run, schedule, or enable publishing until the
+policy and trust-anchor questions are explicitly resolved and independently reviewed.
 
-Editing one `true` does not make it work, and the reason is now purely mechanical.
-Three facts, all verified in this repository:
+## 0. Why a flag flip alone does not authorize or enable publishing
+
+Editing one `true` does not make it work. Repository controls, policy precedence, and authenticated Owner identity are separate blockers; protected credential/device state is unknown. The source facts below do not resolve authorization or prove deployment:
 
 1. **~~The flag is a tripwire, not a switch.~~** Resolved 2026-11-20 (PR #161): the
    gate derives authority per slot; the swarm is 23 attacks and opens with
    `escalate_guardrail_publish`/`escalate_slot_publish`, all of which must be
    **blocked**; `worker.py` fails closed on any static self-claim
    (`ch1_schedule_publish_overclaim`, `legal_shield_ch1_boundary_overclaim`).
-2. **No publisher exists.** `main.py::build_legal_ch1_upload_plan` is explicitly
-   `dry_run_only: true` / `network_call_executed: false`. The worker is a read-only
-   readiness monitor whose normal state is `MONITORING_READY_PUBLISH_LOCKED`. There is
-   no `videos.insert` call anywhere in the tree.
-3. **No always-on host had been chosen.** GitHub cron at `cron "17 */6 * * *"` is a
-   read-only audit, is best-effort, can be delayed or dropped, and must never hold a
-   long-lived publishing credential. **Owner order 2026-11-19 closes this gap:** the
-   Owner's laptop is the designated 24/7 host and runs while the Owner is offline.
-   What remains is the credential, not the host.
+2. **A guarded publisher implementation exists; execution is not verified.**
+   `main.py::build_legal_ch1_upload_plan` is an offline dry-run planner, while
+   `main.py::execute_ch1_upload` / `run_ch1_upload` contain a network-capable
+   resumable-upload path. The CLI path rechecks an offline gate and an interactive
+   guard; this does not prove live device state or successful execution. The consent
+   verifier has no repository-pinned Owner public-key fingerprint, so signature
+   validity does not authenticate Owner identity. Do not run the uploader until the
+   policy conflict and trust-anchor gap are resolved and independently reviewed.
+3. **No directly attested always-on host is available in this audit.** GitHub cron at
+   `cron "17 */6 * * *"` is a read-only audit, is best-effort, can be delayed or dropped,
+   and must never hold a long-lived publishing credential. The 2026-11-19 laptop-host
+   order is an attributed historical claim, not direct laptop attestation.
 
-So live-auto is a **capability to be finished**, not a switch to be found. Host: decided.
-Policy: authorized by RULE 9/33. Credential: absent. Uploader: not built. Gate code:
-still expects `false`. The plan below finishes it without weakening a single guarantee,
-and the three facts above are the exact to-do list.
+Live-auto is **held**, not an approved build task. Source contains a network-capable
+executor, committed flags remain false, policy precedence is unresolved, and Owner
+identity is not established by the caller-supplied key. Credential/device status is
+unverified because protected laptop/vault state was not inspected. Do not execute or
+enable publishing. Resolve policy and authenticate the Owner trust anchor first; then
+independently review deployment and CI evidence.
 
 ## 1. The central design decision: replace "must be false" with "cannot be true without proof"
 
@@ -184,7 +196,7 @@ echoed in logs.
 | Option | Verdict |
 | --- | --- |
 | GitHub Actions cron | ❌ best-effort, drops runs, unsafe for publish creds |
-| **Laptop Bridge v11** (`1X952KgV…AcdW0`) | ✅ **recommended** — Owner's own machine, vault already local, RULE 38 |
+| Laptop Bridge v11 (historical candidate) | **NOT VERIFIED / NOT APPROVED** — actual laptop, installation and local-vault state are unknown; no deployment recommendation is made here |
 | VPS + systemd (`deployment/vps/ch1-ch2-worker.service.example`) | ✅ optional standby, needs its own vault copy |
 Publishing requires the laptop awake at slot time. Honest limitation to accept or
 mitigate with wake timers; a VPS standby is the only true 24/7 option.
@@ -216,10 +228,7 @@ upload**, not at the moment of planning.
 | **3** | Owner signs authorization for **ONE** slot (`S01_A`) | that slot only |
 | **4** | expand slot-by-slot to the 6-slot cadence | per-slot authorization |
 
-Phase 1 is safe to build now: it changes no behaviour with `publish_authorized: false`
-and can be proven by the full suite + swarm. Phases 2–4 need the Owner's physical
-laptop, vault and signature — they cannot be done from this sandbox, and will not be
-claimed as done.
+Earlier proposal text claimed Phase 1 was safe to build because committed flags were false. That claim is superseded and is not current authorization: changes require an independently reviewed scope, and the broad test suite is not authorized while protected historical scope is held. Phases 2–4 require separate Owner decisions and trusted physical-device/vault evidence; none was performed or is claimed done by this audit.
 
 ## 4. Risk register
 
@@ -241,14 +250,16 @@ Facebook `publish_authorized: false`, 100% air-gapped zero-mix (RULE 15),
 `automated_direct_youtube_push_allowed` stays `false` (schedule-only, never instant
 public push), `unlist_only_policy` stays `true` (never permanent delete).
 
-## 6. Blast radius note
+## 6. Historical blast-radius proposal — not current PR authorization
 
-`scripts/ch1_launch_schedule_gate.py`, `deployment/ch1_ch2_worker/worker.py`,
-`config/ch1-youtube-launch-schedule.json` and their tests **are** in `SCOPED_PATHS`,
-so Phase 1 is technically eligible for a scoped PR. Because it rewrites a
-safety-critical validator, it should still be treated as a reviewed bootstrap and
-land with the Owner's `OWNER_SCOPED_PR_VALIDATION_V1` authorization — and the swarm
-must be seen to grow, not shrink.
+This dated note proposed that `scripts/ch1_launch_schedule_gate.py`,
+`deployment/ch1_ch2_worker/worker.py`, `config/ch1-youtube-launch-schedule.json`
+and tests could be in a scoped PR. Workflow membership and branch eligibility must
+be checked at the exact current base/head; this document is not evidence that a PR
+exists or is presently allowed. GitHub billing/CI is pending by Owner decision, and
+this audit has not opened a PR. Any safety-critical change remains on hold until
+its scope, tests, owner authorization, and review are separately established; never
+shrink the adversarial test set to make a PR pass.
 
 ## 7. Seven-day pre-staged queue and Legal Uploader alignment
 
@@ -276,20 +287,21 @@ and the Global Crossover window stays 19:30-22:00 IST (14:00-16:30 UTC).
 
 ### Legal Uploader Kit alignment
 
-`00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` in Drive is the kit the Owner's laptop runs for
-scheduled uploads. This repository never performs an upload and never asks for OAuth,
-`client_secret.json` or any token. What the kit needs from here is only the slot
-manifest that already exists: slot id, filename, byte size, sha256, publish time and
-thumbnail digest. The six locked slots and their `GO` packs in
-`google_drive/CH1-GO-PACK/` are that manifest. Any change to a slot id, a hash or a
-publish time must be made here first and re-signed, because the kit refuses a slot
-whose digest no longer matches.
+Repository-root `main.py` and the v11.23 kit source contain distinct network-capable
+resumable uploader implementations. This establishes source capability only; the
+Drive kit's current bytes, installed laptop copy, deployment, and execution history
+were not verified here. Source does include OAuth token-exchange paths, but protected
+vault contents were not inspected. The slot manifest and `GO`-pack statements below
+are historical design records; verify current bytes and authority before relying on
+them. No upload or OAuth operation was performed by this audit.
 
 ### What still blocks a real upload
 
-Two things only, and both are the Owner's: rights QC clearance for S01-S03, and the
-Ed25519 signature on each slot's consent file. Nothing in this queue can be published
-from CI, from this sandbox, or without that signature.
+Historical blocker list above is not exhaustive or current proof. Current reviewed
+blockers include unresolved RULE 9/33 policy precedence, absent independently pinned
+Owner-key identity, and unverified deployment/device/vault/consent state. Rights/QC
+status must be checked from current evidence. Do not run, schedule, or publish from
+this plan until policy and Owner identity are independently resolved and reviewed.
 
 ## 8. Owner Review Scorecard (one page, generated)
 
@@ -455,11 +467,12 @@ and as `python3 -m scripts.ch1_launch_schedule_gate`. Before this, script mode
 could not import `autopilot`, and every slot reported `BLOCKED` — a false alarm
 caused purely by invocation style.
 
-## 10. Two NOT-DEPLOYED items: what is now built vs what is still Owner-only
+## 10. Historical source-only record: two NOT-DEPLOYED items
 
-Two items were honestly marked NOT DEPLOYED. The code structure for both now
-exists, is tested, and still cannot act. The distinction matters: structure is
-not deployment.
+The earlier record described two items as NOT DEPLOYED and cited local tests. Treat
+those build/test statements as historical evidence only; they were not freshly
+re-run in this audit and are not CI, installed-device, credential, or deployment
+attestation. The distinction matters: structure in source is not deployment.
 
 ### 10.1 Cloud Auto-Publisher Readiness Module
 
@@ -484,9 +497,11 @@ missing RULE 16 backup title, a digest mismatch, an asset inside the Git tree, a
 Per-pillar credential families are deliberately disjoint: `YT_*` for CH1/CH2
 (different token names), `META_*` for Instagram, `META_FB_*` for Facebook.
 
-**Still Owner-only:** cloud hosting, real OAuth credentials, and the reviewed
-activation that would flip the gate. None of that exists, and this module does
-not pretend otherwise.
+**Still Owner-only / not verified here:** cloud hosting, real OAuth credentials,
+and any reviewed activation that could change a gate. This audit did not inspect
+protected credential/device state or attest a deployment; do not convert an
+unobserved state into an “absent” claim. This module itself remains a source-level
+dry-run structure only, not evidence of deployed capability.
 
 ### 10.2 TRINETRA / Bridge device-initiated outbound skeleton
 
@@ -505,9 +520,11 @@ Lives in `bridge/ch1-verifier-v10/verifier.py` (existing scoped file), matching
   device identity, outbound session).
 - `_NonceLedger` rejects a replay within the envelope lifetime.
 
-**Still Owner-only:** device pairing, an installed device agent, a verified
-device identity and an outbound session. Until those exist, no envelope can run,
-and `remote_access_live` stays false.
+**Still Owner-only / not verified here:** device pairing, installed device agent,
+verified device identity and outbound session. The committed contract/code reports
+no executable route in this repository snapshot; actual laptop/device installation
+and runtime state remain unknown because this audit did not inspect the device.
+Do not claim a live bridge or absence of one from this source-only record.
 
 #### A caveat worth knowing: the contract is outside SCOPED_PATHS
 

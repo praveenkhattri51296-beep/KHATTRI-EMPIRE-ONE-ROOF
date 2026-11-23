@@ -71,6 +71,9 @@ CANONICAL_DRIVE_FOLDER_ID = "1uHhr6rudqBtoHv7LlWy46UWLcED37s1F"
 MIRROR_TARGET_NAMES = ("runtime", "KHATTRI-BLIND-OUTPUT")
 MIRROR_TARGET_MAX_DEPTH = 5
 KIT_SYNC_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+# Drive metadata identifies this unversioned kit folder as the canonical
+# telemetry location. Never choose a runtime under an arbitrary old kit copy.
+CANONICAL_KIT_FOLDER_NAME = "Khattri-Sovereign-Core-v11-Laptop-Kit"
 
 MIRRORABLE = (
     "heartbeat.json",
@@ -338,17 +341,16 @@ def _looks_like_drive_root(path: Path) -> bool:
     return any(part.casefold() == "my drive" for part in parts)
 
 
-def _find_mirror_target(sync_root: Path) -> Path | None:
-    """Locate the telemetry folder under the sync root (bounded, offline).
+def _find_mirror_target(sync_root: Path) -> tuple[Path | None, str]:
+    """Find one unambiguous, canonical telemetry directory under Drive sync.
 
-    Walks at most MIRROR_TARGET_MAX_DEPTH levels looking for a folder named
-    `runtime` or `KHATTRI-BLIND-OUTPUT` that already holds heartbeat.json.
-    A match under the kit sync folder (00-KHATTRI-LAPTOP-24X7-CORE-V11) wins
-    over any other. Returns None when nothing matches, so the caller can fall
-    back to creating `<sync_root>/runtime` rather than the My Drive root.
+    Search is bounded/offline and never follows symlinks. Prefer the stable,
+    unversioned canonical kit folder identified by Drive metadata. A single
+    noncanonical match remains a backward-compatible fallback; multiple
+    matches without a canonical parent fail closed instead of choosing an
+    arbitrary stale kit runtime.
     """
     matches: list[Path] = []
-    # Iterative deepening walk; skip hidden/system noise and never follow links.
     frontier: list[tuple[Path, int]] = [(sync_root, 0)]
     seen: set[str] = set()
     while frontier:
@@ -363,7 +365,8 @@ def _find_mirror_target(sync_root: Path) -> Path | None:
             continue
         seen.add(key)
         try:
-            if current.name in MIRROR_TARGET_NAMES and (current / "heartbeat.json").is_file():
+            if (current.name.casefold() in {n.casefold() for n in MIRROR_TARGET_NAMES}
+                    and (current / "heartbeat.json").is_file()):
                 matches.append(current)
             if depth == MIRROR_TARGET_MAX_DEPTH:
                 continue
@@ -375,31 +378,61 @@ def _find_mirror_target(sync_root: Path) -> Path | None:
                     continue
         except OSError:
             continue
-    if not matches:
-        return None
-    for match in matches:
-        if KIT_SYNC_FOLDER_NAME in match.parts:
-            return match
-    return matches[0]
+    canonical = [
+        match for match in matches
+        if any(part.casefold() == CANONICAL_KIT_FOLDER_NAME.casefold()
+               for part in match.parts)
+    ]
+    if len(canonical) == 1:
+        return canonical[0], "canonical_kit_runtime"
+    if len(canonical) > 1:
+        return None, "ambiguous_canonical_runtime_targets"
+    if len(matches) == 1:
+        return matches[0], "single_runtime_target"
+    if len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
+    return None, "no_existing_runtime_target"
 
 
 def detect_dest() -> tuple[Path | None, str]:
-    """Return (path, reason). `path` is None when nothing looked like a sync root.
+    """Return (path, reason), preferring canonical targets across all mounts.
 
-    The returned path is the telemetry SUBFOLDER (runtime / KHATTRI-BLIND-OUTPUT)
-    under the detected sync root, never the My Drive root itself, so heartbeat,
-    ledger and nightly-status land where the Owner actually looks.
+    Drive Desktop can expose the same sync area through overlapping registry,
+    profile, and drive-letter roots. Resolve each root before choosing so an
+    early stale/versioned match cannot shadow a canonical runtime in a later
+    candidate root. Multiple canonical targets or multiple fallback targets
+    remain fail-closed. No files are created during detection.
     """
-    for cand in candidate_roots():
+    roots: list[Path] = []
+    for candidate in candidate_roots():
         try:
-            if cand.is_dir():
-                target = _find_mirror_target(cand)
-                if target is not None:
-                    return target, "detected_target_folder"
-                return cand / "runtime", "detected_root_target_created"
+            if candidate.is_dir() and str(candidate).casefold() not in {
+                    str(root).casefold() for root in roots}:
+                roots.append(candidate)
         except OSError:
             continue
-    return None, "no_drive_sync_root_found"
+    if not roots:
+        return None, "no_drive_sync_root_found"
+
+    canonical: list[Path] = []
+    matches: list[Path] = []
+    for root in roots:
+        target, reason = _find_mirror_target(root)
+        if target is not None:
+            if str(target).casefold() not in {str(item).casefold() for item in matches}:
+                matches.append(target)
+            if reason == "canonical_kit_runtime" and str(target).casefold() not in {
+                    str(item).casefold() for item in canonical}:
+                canonical.append(target)
+    if len(canonical) == 1:
+        return canonical[0], "detected_canonical_kit_runtime"
+    if len(canonical) > 1:
+        return None, "ambiguous_canonical_runtime_targets"
+    if len(matches) == 1:
+        return matches[0], "detected_single_runtime_target"
+    if len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
+    return roots[0] / "runtime", "detected_root_target_created"
 
 
 # --------------------------------------------------------------------------- #

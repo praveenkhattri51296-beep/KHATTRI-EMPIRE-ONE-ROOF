@@ -140,7 +140,7 @@
             "keep_awake.py — SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED, prevents sleep, cannot wake",
             "safe_cleanup.py — dry-run default, archive + SHA-256 manifest, rollback, refuses secrets by name and content"
           ],
-          "still_no_uploader": "publish_authorized=false; no videos.insert in tree; token.local.json is not a repo concept and token.json is on FORBIDDEN_PLAINTEXT_SECRET_GLOBS",
+          "still_no_uploader": "This v11.2 laptop-kit package has no videos.insert executor; separate repository-root main.py contains a guarded resumable upload path. Kit publish_authorized=false; no package execution or live upload is established. token.local.json is not a repo concept and token.json is on FORBIDDEN_PLAINTEXT_SECRET_GLOBS",
           "supersedes_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF"
         }
       },
@@ -351,29 +351,29 @@
     },
     "ch1_live_auto_reality": {
       "flag_is_not_the_publisher": true,
-      "repository_contains_publish_call": false,
-      "main_py_mode": "DRY_RUN_UPLOAD_PLAN_ONLY",
+      "repository_contains_publish_call": true,
+      "main_py_mode": "DRY_RUN_PLAN_PLUS_GUARDED_NETWORK_UPLOAD_EXECUTOR_PRESENT",
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
       "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "NOTHING in the publish decision. RULE 33 (Owner order 2026-11-20) deletes the publish_authorized=false lock: the automated quality gate IS the approval and Owner absence is explicitly supported. What remains is not a permission but a BUILD: see build_blockers_remaining.",
+      "what_remains_manual": "External publishing remains DISABLED and the CH1 policy conflict between historical RULE 9/33 claims and current false-lock controls remains unresolved; owner policy authority is not established: platform_authority.CH1 and boundaries.authorizes_publish are false, the strict progression contract has boundaries.publish=false, committed schedule slots are false, worker/direct-push remain locked. The CH1 gate requires slot-specific Ed25519 consent but currently verifies against the supplied public key without a pinned Owner fingerprint; this proves signature mechanics/key possession, not Owner identity. Synthetic test consent is not live authorization. Do not run, schedule, or enable publishing until policy is reconciled and an Owner-authenticated trust anchor plus independent implementation review exist.",
       "owner_go_requires_all_of": [
-        "flag flip in config/ch1-youtube-launch-schedule.json",
-        "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
-        "matching worker + test expectations",
-        "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
+        "resolve the conflicting owner-policy statements and specify whether manual GO or gate-derived authorization is intended",
+        "explicit Owner authorization for the selected model and one named platform",
+        "a reviewed implementation plan and matching independent tests before any runtime-control change",
+        "if a future approved publisher needs a host/credential, separately verify host, credential custody, recovery and threat model on the Owner device"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED · HOST = OWNER LAPTOP 24/7 · PUBLISH POLICY = AUTHORIZED BY RULE 9/33 · UPLOADER = NOT BUILT YET",
-      "never_report": "CH1 as 'already auto-uploading' before build_blockers_remaining is done. The policy blocker is gone; the code blocker is not.",
-      "owner_order_2026_11_20": "Section D and Section E of FILE 04 replaced by RULE 9 + RULE 33. CH1 auto-upload/schedule after strict green pass. publish_authorized is the GREEN-PASS RESULT, not a false-lock.",
+      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive CLI guard; source presence is not execution evidence. Live channel, laptop host/runtime, OAuth vault, valid Owner identity proof and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. No live publishing claim; do not execute until policy and signature trust-anchor gaps are resolved.",
+      "never_report": "Do not describe CH1 as auto-uploading or its policy blocker as resolved. Keep publishing blocked until Owner resolves conflicting policy sources and separately approves/reviews implementation.",
+      "owner_order_2026_11_20": "HISTORICAL ATTRIBUTED CLAIM ONLY: prior record says RULE 9/33 made green-pass gate the authorization. This conflicts with current platform_authority false, boundaries.authorizes_publish false, strict progression boundaries.publish=false, and worker/gate rejection of true flags. Preserve as provenance, not executable authority; Owner reconciliation required.",
+      "owner_order_claim_effective_for_runtime": false,
       "build_blockers_remaining": [
-        "config/ch1-youtube-launch-schedule.json: publish_authorized must be allowed true per slot after gate pass",
-        "scripts/ch1_launch_schedule_gate.py: must expect a gate-derived true instead of blocking it (CONTROL change, needs BOOTSTRAP_PR identity)",
-        "deployment/ch1_ch2_worker/worker.py + tests: matching expectations",
-        "an actual videos.insert uploader bound to a local refresh token, plus its 24/7 host"
+        "Owner must reconcile the historical RULE 9/33 gate-derived-publish claim with the current manual/false-lock sources; publishing remains disabled during this conflict",
+        "no schedule flag, gate, worker, token, uploader or host change until the Owner has explicitly selected the policy model and an independent review approves a concrete plan",
+        "any future approved publisher requires separate device-side verification of host, credential storage, recovery and threat model"
       ],
-      "true_flag_treated_as_legacy": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
-      "true_flag_treated_as": "GATE RESULT under RULE 9/33. Still treated as a FAILURE by the current code (ch1_launch_schedule_gate.py, red-team attack #1, worker ch1_publish_lock_breached) until build_blockers_remaining is done. Policy changed; code has not yet."
+      "true_flag_treated_as_legacy": "FAILURE by current ch1_launch_schedule_gate.py, red-team attack #1, deployment/ch1_ch2_worker/worker.py, and hygiene gate",
+      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof is rejected; a supplied public key is not identity-pinned, so gate-level eligibility from such a proof does not authenticate Owner identity. Synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
     },
     "boundaries": {
       "mutates_laptop": false,

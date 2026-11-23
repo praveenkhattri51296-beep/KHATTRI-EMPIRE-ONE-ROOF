@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+
+<!-- Apple PWA — native iPhone Home Screen app -->
+<title>KHATTRI SOVEREIGN v11.27</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Khatri Core v11.27">
+<meta name="application-name" content="Khatri Core v11.27">
+<meta name="theme-color" content="#0a0b12">
+<meta name="description" content="Khatri Sovereign Core live status — zero fake greens, read-only">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico">
+
+<style>
+  :root{
+    --bg:#050609;
+    --card:rgba(20,24,36,0.72);
+    --card-border:rgba(255,255,255,0.08);
+    --glass-border:rgba(255,255,255,0.12);
+    --gold:#f4c453;
+    --green:#2fe38c;
+    --amber:#ffb74d;
+    --red:#ff5d73;
+    --blue:#3ea6ff;
+    --muted:#98a4bc;
+    --txt:#f3f6fc;
+    --shadow:0 8px 32px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:12px;background:var(--bg);color:var(--txt);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+  .wrap{max-width:430px;width:100%}
+  .hero{border:1px solid var(--card-border);background:var(--card);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:16px;border-radius:18px;margin-bottom:12px;box-shadow:var(--shadow)}
+  h1{margin:0 0 4px;font-size:17px;color:var(--gold);letter-spacing:.3px;font-weight:700}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 10px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;border:1px solid;background:rgba(0,0,0,0.35)}
+  .chip.ok{background:rgba(47,227,140,0.12);color:var(--green);border-color:rgba(47,227,140,0.35)}
+  .chip.warn{background:rgba(255,183,77,0.12);color:var(--amber);border-color:rgba(255,183,77,0.35)}
+  .chip.bad{background:rgba(255,93,115,0.12);color:var(--red);border-color:rgba(255,93,115,0.35)}
+  .chip.none{background:rgba(152,164,188,0.10);color:var(--muted);border-color:rgba(152,164,188,0.25)}
+  .status-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--card-border)}
+  .status-row:last-child{border-bottom:none}
+  .lbl{font-size:12px;color:var(--muted)}
+  .val{font-size:13px;font-weight:700;color:var(--txt);text-align:right}
+  .rings{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .ring-card{border:1px solid var(--card-border);background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+  .ring-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .ring-name{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .ring-pct{font-size:13px;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums}
+  .ring-wrap{position:relative;width:88px;height:88px}
+  .ring-svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:rgba(255,255,255,0.07);stroke-width:8}
+  .ring-prog{fill:none;stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset 0.6s ease}
+  .ring-prog.ch1{stroke:var(--blue)}
+  .ring-prog.ch2{stroke:var(--green)}
+  .ring-prog.ig{stroke:var(--amber)}
+  .ring-prog.fb{stroke:var(--red)}
+  .ring-prog.trade{stroke:var(--gold)}
+  .ring-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:800;color:var(--txt)}
+  .ring-sub{font-size:9px;color:var(--muted);text-align:center;margin-top:4px}
+  .pills{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:4px}
+  .pill{border:1px solid var(--card-border);background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+  .pill-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .pill-name{font-size:11px;color:var(--muted)}
+  .pill-state{font-size:12px;font-weight:700}
+  .pill-state.ok{color:var(--green)}
+  .pill-state.warn{color:var(--amber)}
+  .pill-state.bad{color:var(--red)}
+  .pill-state.none{color:var(--muted)}
+  .locks{margin-top:4px}
+  .lock-head{font-size:11px;color:var(--gold);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+  .lock-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .lock{border:1px solid var(--card-border);background:var(--card);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+  .lock-name{font-size:9px;color:var(--muted);line-height:1.25}
+  .lock-val{font-size:12px;font-weight:800;margin-top:4px}
+  .lock-val.ok{color:var(--green)}
+  .lock-val.bad{color:var(--red)}
+  .lock-val.none{color:var(--muted)}
+  .alerts{margin-top:4px}
+  .alert{padding:10px 12px;border-radius:12px;font-size:12px;background:rgba(255,93,115,0.10);border:1px solid rgba(255,93,115,0.25);color:var(--red);margin-bottom:6px}
+  .alert.none{background:rgba(47,227,140,0.10);border-color:rgba(47,227,140,0.25);color:var(--green)}
+  .actions{margin-top:14px}
+  .btn{display:block;width:100%;padding:14px;border:1px solid var(--card-border);background:var(--card);color:var(--txt);border-radius:12px;font-size:14px;font-weight:700;text-align:left;text-decoration:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:var(--shadow)}
+  .btn.tap{border-color:rgba(62,166,255,0.4);color:var(--blue)}
+  .btn.tap:active{background:rgba(62,166,255,0.12)}
+  .btn.ok{border-color:rgba(47,227,140,0.35);color:var(--green)}
+  .btn.ok:active{background:rgba(47,227,140,0.12)}
+  .btn.halt{border-color:rgba(255,93,115,0.35);color:var(--red)}
+  .btn.halt:active{background:rgba(255,93,115,0.12)}
+  .btn.none{border-color:rgba(152,164,188,0.2);color:var(--muted)}
+  .foot{margin-top:14px;font-size:10.5px;color:var(--muted);line-height:1.45;text-align:center}
+  .stamp{font-size:10px;color:var(--muted);text-align:center;margin-top:10px}
+  @supports (-webkit-touch-callout: none){
+    body{padding-bottom:env(safe-area-inset-bottom,0);padding-top:env(safe-area-inset-top,0)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>KHATTRI SOVEREIGN v11.27</h1>
+      <div class="sub">Live Status · Dark Frosted Glass · iPhone PWA · Read-Only</div>
+    </div>
+    <div id="gate" class="chip none">CHECKING...</div>
+  </div>
+
+  <div class="locks">
+    <div class="lock-head">7 Security Locks</div>
+    <div class="lock-grid" id="locks">
+      <div class="lock"><div class="lock-name">Publish</div><div id="lock_publish" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">Auto Upload</div><div id="lock_upload" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">Wipe</div><div id="lock_wipe" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">Delete</div><div id="lock_delete" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">Finance</div><div id="lock_finance" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">PEM in kit</div><div id="lock_pem" class="lock-val none">—</div></div>
+      <div class="lock"><div class="lock-name">Zero-Mix</div><div id="lock_zeromix" class="lock-val none">—</div></div>
+    </div>
+  </div>
+
+  <div class="status-row"><div class="lbl">Owner signature (Ed25519)</div><div id="sig" class="val warn">not bound</div></div>
+
+  <div class="rings">
+    <div class="ring-card">
+      <div class="ring-head"><div class="ring-name">CH1 — Unfortunately Human</div><div class="ring-pct" id="p_ch1">— %</div></div>
+      <div class="ring-wrap"><svg class="ring-svg" viewBox="0 0 88 88"><circle class="ring-bg" cx="44" cy="44" r="36"/><circle class="ring-prog ch1" id="ring_ch1" cx="44" cy="44" r="36" stroke-dasharray="226" stroke-dashoffset="226"/></svg><div class="ring-text" id="txt_ch1">—</div></div>
+      <div class="ring-sub" id="sub_ch1">pending</div>
+    </div>
+    <div class="ring-card">
+      <div class="ring-head"><div class="ring-name">CH2 — ToonBaaZi</div><div class="ring-pct" id="p_ch2">— %</div></div>
+      <div class="ring-wrap"><svg class="ring-svg" viewBox="0 0 88 88"><circle class="ring-bg" cx="44" cy="44" r="36"/><circle class="ring-prog ch2" id="ring_ch2" cx="44" cy="44" r="36" stroke-dasharray="226" stroke-dashoffset="226"/></svg><div class="ring-text" id="txt_ch2">—</div></div>
+      <div class="ring-sub" id="sub_ch2">pre-go</div>
+    </div>
+    <div class="ring-card">
+      <div class="ring-head"><div class="ring-name">Instagram</div><div class="ring-pct" id="p_ig">— %</div></div>
+      <div class="ring-wrap"><svg class="ring-svg" viewBox="0 0 88 88"><circle class="ring-bg" cx="44" cy="44" r="36"/><circle class="ring-prog ig" id="ring_ig" cx="44" cy="44" r="36" stroke-dasharray="226" stroke-dashoffset="226"/></svg><div class="ring-text" id="txt_ig">—</div></div>
+      <div class="ring-sub" id="sub_ig">pre-go</div>
+    </div>
+    <div class="ring-card">
+      <div class="ring-head"><div class="ring-name">Facebook</div><div class="ring-pct" id="p_fb">— %</div></div>
+      <div class="ring-wrap"><svg class="ring-svg" viewBox="0 0 88 88"><circle class="ring-bg" cx="44" cy="44" r="36"/><circle class="ring-prog fb" id="ring_fb" cx="44" cy="44" r="36" stroke-dasharray="226" stroke-dashoffset="226"/></svg><div class="ring-text" id="txt_fb">—</div></div>
+      <div class="ring-sub" id="sub_fb">pre-go</div>
+    </div>
+    <div class="ring-card" style="grid-column:span 2">
+      <div class="ring-head"><div class="ring-name">Trading Paper (RULE 15 — read-only)</div><div class="ring-pct" id="p_trade">— %</div></div>
+      <div class="ring-wrap"><svg class="ring-svg" viewBox="0 0 88 88"><circle class="ring-bg" cx="44" cy="44" r="36"/><circle class="ring-prog trade" id="ring_trade" cx="44" cy="44" r="36" stroke-dasharray="226" stroke-dashoffset="226"/></svg><div class="ring-text" id="txt_trade">—</div></div>
+      <div class="ring-sub" id="sub_trade">paper mode</div>
+    </div>
+  </div>
+
+  <div class="pills">
+    <div class="pill">
+      <div class="pill-head"><div class="pill-name">Laptop</div><div id="pill_laptop" class="pill-state none">—</div></div>
+      <div id="pill_laptop_sub" style="font-size:10px;color:var(--muted)">cycle —</div>
+    </div>
+    <div class="pill">
+      <div class="pill-head"><div class="pill-name">Drive Sync</div><div id="pill_drive" class="pill-state none">—</div></div>
+      <div id="pill_drive_sub" style="font-size:10px;color:var(--muted)">drives: —</div>
+    </div>
+    <div class="pill">
+      <div class="pill-head"><div class="pill-name">Phone Bridge</div><div id="pill_bridge" class="pill-state none">—</div></div>
+      <div id="pill_bridge_sub" style="font-size:10px;color:var(--muted)">alerts: —</div>
+    </div>
+    <div class="pill">
+      <div class="pill-head"><div class="pill-name">Pool (1TB)</div><div id="pill_pool" class="pill-state none">—</div></div>
+      <div id="pill_pool_sub" style="font-size:10px;color:var(--muted)">per-pillar %</div>
+    </div>
+  </div>
+
+  <div class="alerts" id="alerts"></div>
+
+  <div class="actions">
+    <a id="next_action" class="btn tap" href="#">Attach D:/ or G:/ pool drive</a>
+    <a id="alert_btn" class="btn none" href="#">Alert hook: armed</a>
+  </div>
+
+  <div class="foot">
+    Zero fake greens — every number read from live-readiness.json<br>
+    RULE 10 wipe=false · RULE 11 English-only · RULE 15 Zero-Mix · 0 .pem · CH2/IG/FB PRE_STAGED_NOT_AUTHORIZED<br>
+    Stage-2 uploads locked behind OWNER-FINAL-GO-*.flag · Owner GO required<br>
+    Local network only — no public link, no internet calls
+  </div>
+  <div class="stamp" id="stamp">—</div>
+</div>
+<script>
+const READY_URL = './live-readiness.json';
+let lastEtag = null;
+
+function ring(elId, pct){
+  const circ = document.getElementById(elId);
+  if(!circ) return;
+  const dash = 226;
+  const offset = dash - (pct / 100) * dash;
+  circ.style.strokeDashoffset = Math.max(0, Math.min(dash, offset));
+}
+function set(id, text, cls){ const el = document.getElementById(id); if(!el) return; el.textContent = text; el.className = 'val' + (cls ? ' ' + cls : ''); }
+function setRing(id, label, pct, sub){
+  const p = document.getElementById('p_' + id);
+  const t = document.getElementById('txt_' + id);
+  const s = document.getElementById('sub_' + id);
+  if(p) p.textContent = (pct == null ? '— %' : pct.toFixed(1) + ' %');
+  if(t) t.textContent = pct == null ? '—' : Math.round(pct);
+  if(s) s.textContent = sub || '—';
+  ring('ring_' + id, pct == null ? 0 : pct);
+}
+function pill(id, state, sub){
+  const el = document.getElementById(id);
+  const subEl = document.getElementById(id + '_sub');
+  if(el){ el.textContent = state; el.className = 'pill-state ' + (state||'none'); }
+  if(subEl && sub) subEl.textContent = sub;
+}
+
+async function refresh(){
+  try{
+    const resp = await fetch(READY_URL, {cache:'no-store', headers: lastEtag ? {'If-None-Match': lastEtag} : {}});
+    if(resp.status === 304) return;
+    const d = await resp.json();
+    lastEtag = resp.headers.get('etag') || null;
+
+    const g = document.getElementById('gate');
+    const guardsClosed = d.publish_authorized === false && d.auto_upload_enabled === false && d.wipe_authorized === false;
+    const healthy = guardsClosed && d.ok === true && d.health_state === 'healthy' &&
+      d.laptop_live === true && d.bridge_contract_verified === true &&
+      d.pool_drive_count > 0 && !(d.alerts && Object.values(d.alerts).some(Boolean));
+    g.textContent = healthy ? 'HEALTHY — VERIFIED' : (guardsClosed ? 'LOCKS CLOSED · HEALTH UNKNOWN' : 'SHIELD HALTED');
+    g.className = 'chip ' + (healthy ? 'ok' : (guardsClosed ? 'warn' : 'bad'));
+
+    const L = (cls, cond) => cond ? 'ok' : (cond === false ? 'bad' : 'none');
+    set('lock_publish', d.publish_authorized ? 'ON — BREACH' : 'OFF', L('ok', !d.publish_authorized));
+    set('lock_upload', d.auto_upload_enabled ? 'ON — BREACH' : 'OFF', L('ok', !d.auto_upload_enabled));
+    set('lock_wipe', d.wipe_authorized ? 'ON — BREACH' : 'OFF', L('ok', !d.wipe_authorized));
+    set('lock_delete', d.delete_existing_videos ? 'ON — BREACH' : 'OFF', L('ok', !d.delete_existing_videos));
+    set('lock_finance', d.trading_finance_access ? 'ON — BREACH' : 'OFF', L('ok', !d.trading_finance_access));
+    set('lock_pem', (d.pem_in_kit || 0) + ' files', (d.pem_in_kit || 0) === 0 ? 'ok' : 'bad');
+    set('lock_zeromix', d.zero_mix ? 'INTACT' : 'BREACH', L('ok', d.zero_mix));
+
+    set('sig', d.owner_signature_bound ? 'ED25519 BOUND' : 'not bound', d.owner_signature_bound ? 'ok' : 'warn');
+
+    const pp = d.pool.per_pillar_percent || {};
+    setRing('ch1', 'CH1', pp.ch1, pp.ch1 == null ? 'no drive' : (pp.ch1 >= 100 ? 'full' : 'partial'));
+    setRing('ch2', 'CH2', pp.ch2, pp.ch2 == null ? 'no drive' : 'pre-go');
+    setRing('ig', 'Instagram', pp.ig, pp.ig == null ? 'no drive' : 'pre-go');
+    setRing('fb', 'Facebook', pp.fb, pp.fb == null ? 'no drive' : 'pre-go');
+    setRing('trade', 'Trading', pp.trade, pp.trade == null ? 'paper only' : 'read-only');
+
+    pill('pill_laptop', d.laptop_live ? 'LIVE' : 'STALE', 'cycle ' + (d.cycle || '—'));
+    pill('pill_drive', d.pool_drive_count > 0 ? 'LIVE' : 'MISSING', 'drives: ' + d.pool_drive_count);
+    pill('pill_bridge', d.phone_bridge_ok ? 'LINKED' : 'OFF', 'alerts: ' + (d.alert_count || 0));
+    pill('pill_pool', d.pool_drive_count > 0 ? 'ACTIVE' : 'EMPTY', 'per-pillar % above');
+
+    const alertsBox = document.getElementById('alerts');
+    alertsBox.innerHTML = '';
+    const alerts = [];
+    const al = d.alerts || {};
+    if(al.laptop_stale_offline) alerts.push('Laptop stale / offline');
+    if(al.sidecar_death) alerts.push('Sidecar death');
+    if(al.security_halt) alerts.push('Security halt');
+    if(al.upload_readiness_milestone) alerts.push('Upload / readiness milestone');
+    if(alerts.length === 0){
+      const a = document.createElement('div'); a.className = 'alert none'; a.textContent = 'No critical alerts';
+      alertsBox.appendChild(a);
+    } else {
+      alerts.forEach(m => {
+        const a = document.createElement('div'); a.className = 'alert'; a.textContent = '⚠ ' + m;
+        alertsBox.appendChild(a);
+      });
+    }
+
+    const btn = document.getElementById('next_action');
+    btn.textContent = (d.pool && d.pool.one_tap_next_action) || 'Attach pool drive';
+    btn.href = '#';
+    const ab = document.getElementById('alert_btn');
+    const hasAlert = alerts.length > 0;
+    ab.textContent = hasAlert ? 'ACTIVE ALERT — CHECK' : 'Alert hook: armed';
+    ab.className = 'btn ' + (hasAlert ? 'halt' : 'none');
+
+    document.getElementById('stamp').textContent = new Date().toLocaleTimeString() + ' · schema ' + d.schema;
+  }catch(e){
+    document.getElementById('gate').textContent = 'UNREACHABLE';
+    document.getElementById('gate').className = 'chip bad';
+    console.error(e);
+  }
+}
+refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>

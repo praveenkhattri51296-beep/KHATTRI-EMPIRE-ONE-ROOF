@@ -21,15 +21,18 @@ AGENT_VERSION = "11.11"
 
 # Every token/credential/OAuth name the kit must never enumerate.
 SECRET_NAMES = (
-    "client_secret", "token.json", "token.local.json", "youtube_token", "oauth_token",
-    "ch1_token", "ch2_token", "ch1_creds", "ch2_creds", "trading_keys", "trading_api",
-    "instagram_token", "facebook_token", "github_token", "credentials.json",
-    "owner-priv.pem", "id_rsa", "id_ed25519", ".pem", ".pfx", ".p12", ".kdbx",
+    # Match broad credential material by name, not only the exact current
+    # OAuth filename. The legacy BRIDGE-LAPTOP recurrence used suffixed names
+    # such as old-bridge.key.txt and old-tokens-full.json.txt.
+    "client_secret", "token", "credential", "secret", "oauth", "youtube_token",
+    "ch1_creds", "ch2_creds", "trading_keys", "trading_api", "instagram_token",
+    "facebook_token", "github_token", "owner-priv", "bridge-private-key", "id_rsa",
+    "id_ed25519", ".key", ".pem", ".pfx", ".p12", ".kdbx",
 )
 
 # Directory names that are never descended into (blind inspector's 9 zones + more).
 FORBIDDEN_DIRS = (
-    "trading", "finance", "khattri", "cryptomator", "my-vault-01", "personal_vault",
+    "trading", "finance", "khattri", "bridge-laptop", "cryptomator", "my-vault-01", "personal_vault",
     "personal-vault", "crypto_wallets", "vault", "token-security", "private-keep",
     "credentials", "windows", "program files", "program files (x86)", "$recycle.bin",
     "system volume information", "appdata", "programdata", ".git", "node_modules",
@@ -88,6 +91,11 @@ def build_manifest(roots: list[Path], *, do_hash: bool = False,
     for root in roots:
         drives_seen.append(str(root))
         try:
+            # os.walk follows a symlink when it is supplied as the top-level
+            # root, even with followlinks=False. Refuse that root explicitly.
+            if root.is_symlink() or not root.is_dir():
+                skipped += 1
+                continue
             walker = os.walk(root, followlinks=False)
             for dirpath, dirnames, filenames in walker:
                 base = Path(dirpath)
@@ -111,6 +119,16 @@ def build_manifest(roots: list[Path], *, do_hash: bool = False,
                         skipped += 1
                         continue
                     fp = base / fn
+                    # Never follow file symlinks: even metadata-only stat() follows
+                    # the target, and --hash would otherwise read arbitrary bytes
+                    # outside the selected inventory root.
+                    try:
+                        if fp.is_symlink():
+                            skipped += 1
+                            continue
+                    except OSError:
+                        skipped += 1
+                        continue
                     if do_hash:
                         # L5: a file whose bytes look secret is never hashed
                         # and never listed — kind codes only, bytes never kept.

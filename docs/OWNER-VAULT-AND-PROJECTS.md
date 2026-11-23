@@ -64,20 +64,37 @@ identity. Actual dashboard passkey login would require a real HTTPS domain,
 server-side verification and the owner's device enrollment; none is installed
 here. A compromised unlocked device/account can still expose accessible data.
 
+**Storage aur RAM alag hain:** 1 TB durable storage ka target kam-se-kam
+1,000,000,000,000 bytes ki verified provider allocation hai. Owner ka target
+Google Drive ya owner laptop ki durable disk + Drive sync hai; Dropbox target
+nahin hai. 2026-11-21 ke Dropbox quota read mein allocation 2,147,483,648 bytes
+(2 GiB) aur used 182,036,211 bytes tha—sirf exclusion cross-check, target storage
+nahin. Is session ke Drive connector mein account quota read available nahin tha;
+Drive folder/package listing se total quota prove nahin hota. Laptop ki durable
+disk aur Drive sync bhi device par verify nahin huye. Offline work ke liye local
+disk chahiye; online aane par sync conflict ho sakta hai. RAM temporary working
+memory hai, persistent files, backup ya cloud storage nahin. Koi paid upgrade,
+plan change ya storage purchase nahin kiya.
+
 **Sync rule:** ek file ko ek time par ek device se edit karein; switch karne se
 pehle sync complete hone dein. Conflict aaye to dono versions preserve karke
 review karein; automatic delete, merge ya overwrite nahin. Google Drive sync
 alone is not an independent backup. No zero-conflict or zero-loss guarantee.
 
-The latest narrow Drive metadata read found the known `PERSONAL_ENCRYPTED_VAULT`
-folder at My Drive root with one direct active child folder. The earlier photo
-showed a same-named folder under the `DO NOT TOUCH — KHATTRI HERE` folder; the
-owner subsequently stated that they moved that same folder out themselves.
-Do not move it back, merge or delete anything automatically. The child
-previously reported one owner permission, `shared=false`, and zero direct active
-children at that earlier moment. These are point-in-time metadata observations,
-not proof of encryption, exclusive access, all other locations, backup, or
-recovery. This metadata read made no changes.
+A fresh read-only Drive metadata check on 2026-11-21 found the known
+`PERSONAL_ENCRYPTED_VAULT` at My Drive root, `shared=false`, with one owner
+permission. It has two direct child folders, including the existing
+`My-Vault-01`. That folder has seven direct items: Cryptomator-named config/key
+files and one `d` tree. Metadata-only inspection found nested `.c9r`-named
+files, consistent with encrypted-vault storage. No content was downloaded or
+decrypted; this does not prove the vault unlocks, is complete, is synced to the
+laptop, or has a tested restore. The separate `Privacy lock owner permission`
+folder remains present. The earlier photo showed a same-named folder under the
+`DO NOT TOUCH — KHATTRI HERE` folder; the owner subsequently stated that they
+moved that same folder out themselves. Do not move it back, merge or delete
+anything automatically. These are point-in-time metadata observations, not
+proof of account quota, full exclusivity, backup, or recovery. This metadata
+read made no changes.
 
 ## Bridge ZIP ka option — metadata-only
 
@@ -217,20 +234,17 @@ verified; list the folders before acting on those inner names.
 **RULE 9 and RULE 33** (Owner order 2026-11-20) the CH1 `publish_authorized: false`
 lock is **deleted** — CH1 uploads and schedules on its set time once the strict
 research/production/rights/policy/tests/audit/CI gate is green, with the Owner absent.
-That authorization is POLICY; the CODE has not shipped yet, so runtime still holds
-`publish_authorized: false` and zero uploads happen. **CH2, Instagram and Facebook**
-remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and
-wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped
-zero-mix rule (RULE 15) applies across every row.
+That authorization is POLICY; the source tree now contains a network-capable resumable CH1 upload executor in `main.py`, but its presence is not evidence it was run. The committed runtime flags remain `publish_authorized: false`, and this audit has no evidence of an upload. **CH2, Instagram and Facebook** remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies across every row.
 
 The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
 worker (`deployment/ch1_ch2_worker/worker.py` → `ch1_publish_lock_breached`) and the
-hygiene gate all still treat `publish_authorized: true` as a **failure**, and no code
-in this repository uploads to YouTube anyway. Per **Owner order 2026-11-19 the laptop
-is the designated 24/7 host**. Honest status: **CH1 ordered-autonomous · host decided
-· credential absent · uploader absent**. What is still missing is CODE, not
-permission: a vault-resident OAuth refresh token, a real `videos.insert` uploader,
-and the reviewed gate bootstrap that makes `publish_authorized: true` an expected
-value. See `config/operator-command-contract.json` →
+hygiene gate still reject a static `publish_authorized: true` self-claim. Separately,
+`main.py` contains a network-capable resumable uploader path; it is not proved executed
+and must not be run while policy and Owner-key identity remain unresolved. The supplied
+public key is not pinned to an independently authenticated Owner fingerprint, so a
+valid signature currently proves only possession of that supplied key. Per **Owner
+order 2026-11-19 the laptop is the designated 24/7 host** (live host status unverified).
+Honest status: **source executor present · credential and trusted identity proof
+unverified · zero live uploads evidenced**. See `config/operator-command-contract.json` →
 `ecosystem_index` for the machine-readable form.

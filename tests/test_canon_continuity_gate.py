@@ -19,7 +19,8 @@ class CanonContinuityTests(unittest.TestCase):
         paths = {'config/canon-continuity-registry.json', 'config/strict-line-progression.json',
                  'toonbaazi/production/episodes/tb-s01e01/active-selection.json',
                  'toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json',
-                 'config/toonbaazi-channel-lock.json'} | {x['source'] for x in source['entries']}
+                 'config/toonbaazi-channel-lock.json',
+                 'toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json'} | {x['source'] for x in source['entries']}
         for rel in paths:
             dest = self.root / rel; dest.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(ROOT / rel, dest)
         self.path = self.root / 'config/canon-continuity-registry.json'; self.data = source

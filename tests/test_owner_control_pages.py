@@ -10,7 +10,7 @@ class OwnerControlPagesTests(unittest.TestCase):
    self.assertTrue((D/page).is_file());self.assertIn('/'+page,index)
  def test_voice_page_rejects_auto_fallback_and_fake_score(self):
   page=(D/'voice-lab.html').read_text()
-  self.assertIn('voice-05',page);self.assertIn('REJECT_IMMEDIATELY',page);self.assertIn('Final voice score',page);self.assertIn('NULL',page)
+  self.assertIn('voice-46',page);self.assertIn('REJECT_IMMEDIATELY',page);self.assertIn('Final voice score',page);self.assertIn('NULL',page)
  def test_team_and_score_pages_keep_scope_truth(self):
   team=(D/'team-work.html').read_text();score=(D/'score-proof.html').read_text()
   self.assertIn('Registered roles',team);self.assertIn('22',team);self.assertIn('OWNER',team)

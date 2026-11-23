@@ -57,6 +57,23 @@ class LaptopBridgeContractTests(unittest.TestCase):
         self.assertIsNone(observation["account_quota_bytes"])
         self.assertNotIn("dropbox_used_bytes", evidence)
 
+    def test_owner_signature_policy_requires_a_pinned_non_cloud_trust_root(self):
+        contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
+        signature = contract["owner_signature_policy"]
+        self.assertEqual(signature["state"], "DESIGNED_NOT_PROVISIONED")
+        self.assertEqual(signature["algorithm"], "Ed25519")
+        self.assertTrue(signature["trust_anchor_fingerprint_required"])
+        self.assertFalse(signature["trust_anchor_fingerprint_provisioned"])
+        self.assertFalse(signature["public_key_supplied_with_request_is_authority"])
+        self.assertFalse(signature["private_key_exported"])
+        self.assertFalse(signature["cloud_attestation_authorizes_laptop"])
+        self.assertFalse(signature["verifier_deployed"])
+        self.assertEqual(signature["maximum_signature_age_seconds"], 300)
+        self.assertEqual(set(signature["signed_fields"]), {
+            "action", "target", "nonce", "issued_at", "expires_at",
+            "device_id", "scope", "contract_sha256",
+        })
+
     def test_owner_reported_drives_are_candidates_not_observed_evidence(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         default = contract["default_capability"]
@@ -85,6 +102,12 @@ class LaptopBridgeContractTests(unittest.TestCase):
         for key, value in (("content_opened", True), ("laptop_sync_verified", True), ("account_quota_bytes", 1_000_000_000_000)):
             variant = copy.deepcopy(original)
             variant["current_evidence"]["google_drive_vault_metadata_observation"][key] = value
+            cases.append(variant)
+        for key, value in (("trust_anchor_fingerprint_provisioned", True),
+                           ("public_key_supplied_with_request_is_authority", True),
+                           ("private_key_exported", True), ("verifier_deployed", True)):
+            variant = copy.deepcopy(original)
+            variant["owner_signature_policy"][key] = value
             cases.append(variant)
         with tempfile.TemporaryDirectory(prefix="laptop-bridge-contract-fixture-") as directory:
             path = Path(directory) / "contract.json"

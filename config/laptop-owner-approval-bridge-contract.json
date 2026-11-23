@@ -31,6 +31,23 @@
     "command_allowlist_required": true,
     "owner_visible_kill_switch_required": true
   },
+  "owner_signature_policy": {
+    "state": "DESIGNED_NOT_PROVISIONED",
+    "algorithm": "Ed25519",
+    "payload_encoding": "RFC8785_JSON_CANONICALIZATION",
+    "trust_anchor_fingerprint_required": true,
+    "trust_anchor_fingerprint_source": "owner-local-out-of-band-confirmation",
+    "trust_anchor_fingerprint_provisioned": false,
+    "public_key_supplied_with_request_is_authority": false,
+    "private_key_location": "owner-local-hardware-backed-vault",
+    "private_key_exported": false,
+    "signed_fields": ["action", "target", "nonce", "issued_at", "expires_at", "device_id", "scope", "contract_sha256"],
+    "maximum_signature_age_seconds": 300,
+    "one_time_nonce_required": true,
+    "replay_rejected": true,
+    "cloud_attestation_authorizes_laptop": false,
+    "verifier_deployed": false
+  },
   "default_capability": {
     "mode": "READ_ONLY_METADATA",
     "candidate_drives": [

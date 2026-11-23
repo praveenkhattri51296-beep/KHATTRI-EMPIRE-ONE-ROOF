@@ -738,12 +738,15 @@ class V1123KeepaliveTests(unittest.TestCase):
             proc = subprocess.run(
                 ["git", "show", f"{baseline}:kit-source-v11.21/{rel}"],
                 capture_output=True, cwd=REPO_ROOT, timeout=30)
-            self.assertEqual(proc.returncode, 0, rel)
             current = (KIT_SOURCE / rel).read_bytes()
             if rel in reviewed_drift:
-                self.assertNotEqual(current, proc.stdout, rel)
                 self.assertEqual(hashlib.sha256(current).hexdigest(), reviewed_drift[rel], rel)
+                if proc.returncode == 0:
+                    self.assertNotEqual(current, proc.stdout, rel)
+                # Some reviewed files were introduced after v11.21 and have no
+                # historical blob; the exact current bytes remain pinned above.
             else:
+                self.assertEqual(proc.returncode, 0, rel)
                 self.assertEqual(current, proc.stdout, rel)
 
 

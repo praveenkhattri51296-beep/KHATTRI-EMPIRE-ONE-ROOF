@@ -7,15 +7,18 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
 def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- expected={'CH2 Toonbaazi mission readiness':36,'Backend integrity':100,'Recovery scoped readiness':100,'Arena improvement delivery':68}
+ status=json.loads((ROOT/'reports/ultimate-status.json').read_text(encoding='utf-8'))
+ breakdown=status['mission_breakdown']
+ expected={'CH2 Toonbaazi mission readiness':round(100*breakdown['toonbaazi']['earned']/breakdown['toonbaazi']['possible']),'Backend integrity':status['system_integrity_score'],'Recovery scoped readiness':round(100*breakdown['recovery']['earned']/breakdown['recovery']['possible']),'Arena improvement delivery':68}
  try:
   from scripts.ch1_owner_receipt_gate import evaluate as receipt_evaluate
  except ModuleNotFoundError:
   from ch1_owner_receipt_gate import evaluate as receipt_evaluate
  receipt, receipt_fail = receipt_evaluate(ROOT)
  pair=(lines.get('Overall mission completion',{}).get('earned'),lines.get('CH1 Unfortunately Human readiness',{}).get('earned'))
- if pair != (52,47) and not (pair == (63,83) and not receipt_fail and receipt.get('state') == 'VERIFIED_READ_ONLY_OWNER_CONTROL'):
-  fail.append('CH1/mission score unsupported by current receipt')
+ expected_pair=(status['mission_completion_score'],round(100*breakdown['ch1']['earned']/breakdown['ch1']['possible']))
+ if pair != expected_pair:
+  fail.append('mission/CH1 score differs from the current status evidence')
  for name,val in expected.items():
   if lines.get(name,{}).get('earned')!=val:fail.append(name+' score drift')
  queue=lines.get('Safe queue recorded snapshot',{})

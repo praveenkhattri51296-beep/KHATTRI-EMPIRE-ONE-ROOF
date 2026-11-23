@@ -12,7 +12,7 @@
     {
       "emoji": "🏆",
       "name": "Overall mission completion",
-      "earned": 52,
+      "earned": 35,
       "possible": 100,
       "state": "ATTENTION"
     },
@@ -35,17 +35,17 @@
     {
       "emoji": "⚙️",
       "name": "Backend integrity",
-      "earned": 100,
+      "earned": 83,
       "possible": 100,
-      "weighted_points": "10/10",
+      "weighted_points": "0/10",
       "state": "PASS"
     },
     {
       "emoji": "💾",
       "name": "Recovery scoped readiness",
-      "earned": 100,
+      "earned": 30,
       "possible": 100,
-      "weighted_points": "10/10",
+      "weighted_points": "3/10",
       "state": "SCOPED_PASS_NOT_FULL_DR"
     },
     {
@@ -150,25 +150,25 @@
       "emoji": "⚙️",
       "name": "Backend Safety",
       "score_name": "system integrity",
-      "score": 100,
+      "score": 83,
       "process_completion": 100,
       "process_state": "NODE24_ACTION_PIN_MIGRATION_COMPLETE",
       "next": "Keep autonomy controls evidence-gated; re-review deferred controls only on measured trigger",
       "automatic": "Six-hour GitHub audit plus exact Node 24 action-pin drift checks",
       "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
-      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "💾",
       "name": "Recovery",
       "score_name": "scoped recovery readiness",
-      "score": 100,
+      "score": 30,
       "process_completion": 100,
       "process_state": "COMMITTED_BACKUP_DELTA_ACCOUNTING_READY",
       "next": "Owner-gated backup refresh is attention-required; protected Drive remains locked and full DR unproven",
       "automatic": "Hash/package checks plus privacy-minimal commit/path-count delta digest",
       "discipline_label": "ULTIMATE EXTREME GOD-TIER ✅ PROCESS VERIFIED",
-      "evidence_label": "✅ EVIDENCE VERIFIED IN NAMED SCOPE"
+      "evidence_label": "⏳ EVIDENCE PENDING"
     },
     {
       "emoji": "🧹",

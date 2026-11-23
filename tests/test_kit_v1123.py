@@ -588,6 +588,24 @@ class V1123CloudVsLaptopTests(unittest.TestCase):
                 runtime, liveness="fresh", heartbeat_age_s=20)["verdict"]
             self.assertEqual((a, b), ("laptop_live_cloud_mirrored",) * 2)
 
+    def test_future_heartbeat_and_mirror_timestamps_are_not_fresh(self):
+        from datetime import datetime, timezone, timedelta
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+            self._write(runtime, "heartbeat.json", {
+                "updated_at_utc": future, "cycle": 9, "ok": True})
+            self._write(runtime, ".mirror-status.json", {"last_pass_utc": future})
+            field = self.nightly.build_status(kit, runtime)["cloud_vs_laptop_24x7"]
+            self.assertEqual(field["laptop"]["liveness"], "unknown")
+            self.assertEqual(field["cloud_mirror"]["report_state"], "ok")
+            self.assertIsNone(field["cloud_mirror"]["last_pass_age_seconds"])
+            self.assertEqual(field["verdict"], "laptop_unknown_cloud_unknown")
+
     def test_garbage_inputs_never_crash_never_green(self):
         with tempfile.TemporaryDirectory() as tmp:
             runtime = Path(tmp)
@@ -606,6 +624,30 @@ class V1123CloudVsLaptopTests(unittest.TestCase):
         for banned in ("urllib", "requests.", "http.client", "socket.",
                        "urlopen", "shutil.rmtree", "os.remove", "unlink()"):
             self.assertNotIn(banned, src)
+
+
+class V1123FutureTimestampTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.health = load_kit_module("health_doctor.py", tag="future_health")
+        cls.alert = load_kit_module("alert_hook.py", tag="future_alert")
+
+    def test_health_doctor_does_not_call_future_heartbeat_healthy(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-future-") as tmp:
+            runtime = Path(tmp)
+            future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+            (runtime / "heartbeat.json").write_text(
+                json.dumps({"updated_at_utc": future, "cycle": 1}), encoding="utf-8")
+            self.assertEqual(self.health._check_liveness(runtime), {
+                "state": "attention", "detail": "heartbeat_timestamp_in_future"})
+
+    def test_alert_hook_marks_future_heartbeat_critical(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-future-") as tmp:
+            report = self.alert.evaluate_alerts(
+                Path(tmp), -1.0, {}, False, False, False, False)
+            first = report["alerts"][0]
+            self.assertEqual(first["reason"], "heartbeat_timestamp_in_future")
+            self.assertEqual(first["severity"], "critical")
 
 
 class V1123KeepaliveTests(unittest.TestCase):
@@ -665,14 +707,22 @@ class V1123KeepaliveTests(unittest.TestCase):
 
     def test_scripts_match_v1121_baseline_or_explicitly_pinned_drift(self):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
-        # Two intentional differences are explicit: laptop_runtime_mirror's later
-        # owner commits, and the locally audited E4D import-path repair.
+        # Intentional differences are explicit: later owner commits, E4D import
+        # repair, and rejection of future-dated heartbeat/mirror evidence.
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
+        available = subprocess.run(["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
+                                   capture_output=True, cwd=REPO_ROOT, timeout=30)
+        if available.returncode != 0:
+            self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
             "app/scripts/laptop_runtime_mirror.py": "d8b3d594c263fb13315783b3541fb77e54d55431b3dc38224a4d5f20eb240dae",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "73581009391d74fa20eebe1721f068657d95f4be18977cae8ad548f3a1aeaf0d",
+            "app/scripts/nightly_status.py": "2fec991facae4b8b2c28eb7ed4f142057dc0df12cdb8d6e73215d32271f4d8bc",
+            "app/scripts/boot_preflight.py": "f4a4dc6fe99f1c2b382cfa8d6e3a8a3f2686d833d1796590126399035916f339",
+            "app/scripts/health_doctor.py": "e0d91820a29a1f5489768265d8f84d77417e463f8d11fba4e4e55b7d2ed2a3a0",
+            "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
         }
         for rel in ("app/scripts/sovereign_scheduler.py",
                     "app/scripts/laptop_runtime_mirror.py",
@@ -682,7 +732,9 @@ class V1123KeepaliveTests(unittest.TestCase):
                     "app/scripts/stage1_suite.py",
                     "app/scripts/thermal_guard.py",
                     "app/scripts/e4d_probe.py",
-                    "app/scripts/boot_preflight.py"):
+                    "app/scripts/boot_preflight.py",
+                    "app/scripts/health_doctor.py",
+                    "app/scripts/alert_hook.py"):
             proc = subprocess.run(
                 ["git", "show", f"{baseline}:kit-source-v11.21/{rel}"],
                 capture_output=True, cwd=REPO_ROOT, timeout=30)
@@ -850,6 +902,21 @@ class V1123SupervisorTests(unittest.TestCase):
             receipt2 = self._run(ledger, runner)
             self.assertEqual(
                 receipt2["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
+
+    def test_future_cooldown_timestamp_cannot_suppress_recovery(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
+            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
+            kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
+            (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
+                {"KHATTRI-DRIVE-MIRROR": {
+                    "last_spawn_utc": (self.NOW + timedelta(days=1)).isoformat()}}))
+            runner = SuperviseRunner()
+            receipt = self._run(ledger, runner)
+            self.assertEqual(
+                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
+            self.assertEqual(runner.calls,
+                             [("kill", "KHATTRI-DRIVE-MIRROR"),
+                              ("spawn", "KHATTRI-DRIVE-MIRROR")])
 
     def test_halt_guards_forbid_respawn(self):
         for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
@@ -1207,6 +1274,16 @@ class V1123PreflightTests(unittest.TestCase):
             self.assertEqual((receipt["decision"], receipt["exit_code"]),
                              ("proceed", 0))
             self.assertEqual(receipt["reason"], "port_free")
+            self.assertEqual(self._kills(runner), [])
+
+    def test_future_heartbeat_refuses_without_killing_process(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
+            kit = self._kit(tmp, age_s=-300)
+            runner = FakePreflightRunner([netstat_held(1111)],
+                                         images={1111: "python.exe"})
+            receipt = self._run(kit, runner)
+            self.assertEqual(receipt["decision"], "refused")
+            self.assertEqual(receipt["reason"], "heartbeat_timestamp_in_future")
             self.assertEqual(self._kills(runner), [])
 
     def test_same_version_healthy_already_live(self):

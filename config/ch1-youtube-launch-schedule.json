@@ -676,7 +676,7 @@
     ],
     "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
   },
-  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish authority is gate-derived per slot (FILE 04 Section E4): every slot rests at publish_authorized=false with zero uploads executed. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
+  "truth": "Historical asset and cadence claims above are not freshly revalidated here. Every committed slot currently has publish_authorized=false; current policy precedence and Owner identity trust anchor remain unresolved. Repository source contains a network-capable direct-HTTP uploader, which does not establish deployment or execution. This audit did not execute an uploader, inspect protected vault/consent contents, or inventory authenticated YouTube upload history; do not infer zero uploads ever or live channel state from this field.",
   "seven_day_pre_staged_queue": {
     "schema": "ch1-seven-day-queue-v1",
     "scope": "documentation layer only — adds no slot and claims no hash",

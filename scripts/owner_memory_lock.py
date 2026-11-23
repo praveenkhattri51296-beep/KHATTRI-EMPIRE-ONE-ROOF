@@ -22,8 +22,10 @@ def verify():
  chat=x.get("chat_ui_boundary",{})
  if chat.get("arena_chat_buttons_controlled_by_repository") is not False or chat.get("arena_chat_pinned_banner_guaranteed") is not False or chat.get("dashboard_permanent_lock_panel") is not True:fail.append("chat/dashboard UI boundary drift")
  presentation=x.get("chat_presentation_template",{})
- expected_order=["🏆 ULTIMATE EXTREME GOD-TIER","🔁 repeat verification when applicable","❌ honest not-all-100 truth","🔒✅ LOCKED WORK","⏳ PENDING WORK","🎯 CURRENT MISSION","🧾 FRESH PROOF"]
+ expected_order=["1-2 line seedha jawab ya status","3-5 short points, emoji ke saath","1 chhota sawaal ya agla kadam"]
  if presentation.get("status")!="PERMANENT_DEFAULT" or presentation.get("surface")!="Arena chat response text, not an image and not a screenshot" or presentation.get("order")!=expected_order:fail.append("permanent chat presentation drift")
+ length=presentation.get("length_rule",{})
+ if length.get("default_max_lines")!=10 or length.get("default_max_code_blocks")!=0 or length.get("long_form_requires_explicit_owner_request") is not True:fail.append("short-reply length rule drift")
  ch2=x.get("recall_triggers",{}).get("CH2",{})
  if ch2.get("state")!="PERMANENT_CURRENT_PROJECT_RECALL_LOCKED" or ch2.get("silent_removal_forbidden") is not True or ch2.get("automatic_unlock_forbidden") is not True or ch2.get("presentation_mutation_authorized") is not False or "active parent-project subproject" not in ch2.get("meaning","") or "active internal subproject label" not in ch2.get("identity_boundary","") or "public channel identity remains Toonbaazi" not in ch2.get("identity_boundary","") or "TOONBAAZI ULTIMATE EXTREME GOD TIER" not in ch2.get("identity_boundary",""):fail.append("CH2 current-project hierarchy drift")
  ultimate=x.get("recall_triggers",{}).get("ULTIMATE",{})

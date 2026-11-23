@@ -217,20 +217,17 @@ verified; list the folders before acting on those inner names.
 **RULE 9 and RULE 33** (Owner order 2026-11-20) the CH1 `publish_authorized: false`
 lock is **deleted** — CH1 uploads and schedules on its set time once the strict
 research/production/rights/policy/tests/audit/CI gate is green, with the Owner absent.
-That authorization is POLICY; the CODE has not shipped yet, so runtime still holds
-`publish_authorized: false` and zero uploads happen. **CH2, Instagram and Facebook**
-remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and
-wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped
-zero-mix rule (RULE 15) applies across every row.
+That authorization is POLICY; the source tree now contains a network-capable resumable CH1 upload executor in `main.py`, but its presence is not evidence it was run. The committed runtime flags remain `publish_authorized: false`, and this audit has no evidence of an upload. **CH2, Instagram and Facebook** remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies across every row.
 
 The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
 worker (`deployment/ch1_ch2_worker/worker.py` → `ch1_publish_lock_breached`) and the
-hygiene gate all still treat `publish_authorized: true` as a **failure**, and no code
-in this repository uploads to YouTube anyway. Per **Owner order 2026-11-19 the laptop
-is the designated 24/7 host**. Honest status: **CH1 ordered-autonomous · host decided
-· credential absent · uploader absent**. What is still missing is CODE, not
-permission: a vault-resident OAuth refresh token, a real `videos.insert` uploader,
-and the reviewed gate bootstrap that makes `publish_authorized: true` an expected
-value. See `config/operator-command-contract.json` →
+hygiene gate still reject a static `publish_authorized: true` self-claim. Separately,
+`main.py` contains a network-capable resumable uploader path; it is not proved executed
+and must not be run while policy and Owner-key identity remain unresolved. The supplied
+public key is not pinned to an independently authenticated Owner fingerprint, so a
+valid signature currently proves only possession of that supplied key. Per **Owner
+order 2026-11-19 the laptop is the designated 24/7 host** (live host status unverified).
+Honest status: **source executor present · credential and trusted identity proof
+unverified · zero live uploads evidenced**. See `config/operator-command-contract.json` →
 `ecosystem_index` for the machine-readable form.

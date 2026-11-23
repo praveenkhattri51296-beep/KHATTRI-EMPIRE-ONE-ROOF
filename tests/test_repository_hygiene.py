@@ -230,8 +230,9 @@ class RepositoryHygieneTests(unittest.TestCase):
         source=(ROOT/"scripts/ultimate_status.py").read_text(encoding="utf-8")
         self.assertIn("python scripts/ultimate_status.py",workflow)
         self.assertIn('"external_publish_authorized": False',source)
-        self.assertIn('"money_or_trading_action": False',source)
-        self.assertIn('"permanent_deletion": False',source)
+        # These are explicitly unknown until legacy children/static inputs are independently audited.
+        self.assertIn('"money_or_trading_action": None',source)
+        self.assertIn('"permanent_deletion": None',source)
         self.assertNotIn("gh pr merge",source)
 
     def test_autonomy_engineering_adopts_only_proven_needed_controls(self):
@@ -391,5 +392,38 @@ class RepositoryHygieneTests(unittest.TestCase):
         self.assertIn("read-only inventory first",policy)
         self.assertIn("recoverable trash",policy)
         self.assertIn("checksum, completeness and restore proof",policy)
+
+    def test_owner_guidance_copies_keep_publish_authority_fail_closed(self):
+        agents=(ROOT/"AGENTS.md").read_text(encoding="utf-8")
+        claude=(ROOT/"CLAUDE.md").read_text(encoding="utf-8")
+        self.assertEqual(agents,claude)
+        strict=json.loads((ROOT/"config/strict-line-progression.json").read_text(encoding="utf-8"))
+        self.assertFalse(strict["boundaries"]["publish"])
+        self.assertIn("CURRENT SAFETY OVERRIDE",agents)
+        self.assertIn("never silently override the runtime gate",agents)
+        self.assertIn("A quality pass is not an execution receipt or authorization",agents)
+
+    def test_readme_distinguishes_guarded_executor_from_dry_run_workflow(self):
+        readme=(ROOT/"README.md").read_text(encoding="utf-8")
+        main_source=(ROOT/"main.py").read_text(encoding="utf-8")
+        self.assertIn("GitHub YouTube workflow is dry-run only",readme)
+        self.assertIn("guarded, network-capable resumable CH1 upload executor",readme)
+        self.assertIn("not evidence of execution, authorization",readme)
+        self.assertIn("def execute_ch1_upload(",main_source)
+        self.assertNotIn("The CLI and YouTube workflow are dry-run only and do not upload",readme)
+
+    def test_operator_publish_contract_matches_current_disabled_runtime(self):
+        contract=json.loads((ROOT/"config/operator-command-contract.json").read_text(encoding="utf-8"))
+        strict=json.loads((ROOT/"config/strict-line-progression.json").read_text(encoding="utf-8"))
+        ecosystem=contract["ecosystem_index"]
+        reality=ecosystem["ch1_live_auto_reality"]
+        self.assertFalse(strict["boundaries"]["publish"])
+        self.assertFalse(ecosystem["boundaries"]["authorizes_publish"])
+        self.assertFalse(ecosystem["platform_authority"]["CH1"]["publish_authorized"])
+        self.assertFalse(reality["owner_order_claim_effective_for_runtime"])
+        self.assertIn("policy conflict",reality["what_remains_manual"])
+        self.assertIn("cryptographically valid, slot-specific proof",reality["true_flag_current_result"])
+        self.assertIn("no external publish is authorized",reality["true_flag_current_result"])
+        self.assertNotIn("policy blocker is gone",reality["never_report"])
 
 if __name__=="__main__":unittest.main()

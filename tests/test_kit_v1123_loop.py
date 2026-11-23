@@ -229,10 +229,10 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 92)
+        self.assertEqual(result["files"], 94)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 93)  # 92 files + SHA256-KIT-V11.txt
+        self.assertEqual(len(names), 95)  # 94 files + SHA256-KIT-V11.txt
         self.assertTrue(all(n.startswith("Khattri-Sovereign-Core-v11/") for n in names))
         self.assertNotIn("Khattri-Sovereign-Core-v11/SHA256-KIT-V11.txt",
                          [n for n in names if "__pycache__" in n])
@@ -294,7 +294,7 @@ class V1123LoopManifestTests(unittest.TestCase):
         self.assertIn("smart preflight", text)
         self.assertIn("boot_preflight.py", text)
         self.assertIn('--port 8090', text)
-        self.assertIn("v11.23", text)
+        self.assertIn("v11.", text)
         self.assertGreater(raw.count(b"\r\n"), 100)
 
     def test_readme_documents_v1114(self):

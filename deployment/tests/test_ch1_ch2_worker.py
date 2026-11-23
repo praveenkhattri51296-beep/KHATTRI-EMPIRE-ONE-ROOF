@@ -919,6 +919,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
                     self.assertIn(field, dash_html)
             # A fixed safety string would hide a real flip; it must be absent.
             self.assertNotIn("'Publish OFF · Delete OFF · Wipe OFF'", dash_html)
+            self.assertIn("d.ch1_queue_state", dash_html)
 
             with urllib.request.urlopen(f"http://127.0.0.1:{free_port}/inspector", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
@@ -1157,6 +1158,25 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(blind["folder_count"], 2)
             self.assertIn("blind=bound", worker.format_summary_line(rep))
 
+            # Missing manifest digest must never be reported as cryptographically bound.
+            signed_attestation = att.read_bytes()
+            att.write_text(json.dumps({
+                "owner_id": "Parveen-Puri-Khattri-Owner",
+                "publish_authorized": False,
+                "auto_upload_enabled": False,
+                "trading_finance_access": False,
+                "allowed_channels": ["CH1", "CH2"],
+            }), encoding="utf-8")
+            no_hash = worker.probe_kingdom_blind_inspector(
+                ROOT,
+                blind_manifest_path=manifest_path,
+                owner_identity={"owner_verified": True},
+                owner_attestation_path=att,
+            )
+            self.assertFalse(no_hash["owner_signature_bound"])
+            self.assertIn("blind_manifest_signature_hash_missing", no_hash["failures"])
+            att.write_bytes(signed_attestation)
+
             # 3) Tamper 1 byte in blind manifest after Owner signed -> hash mismatch MUST HALT
             tampered = dict(valid_manifest, drives_checked=["C:", "D:", "E:", "F:"])
             manifest_path.write_text(json.dumps(tampered, indent=2), encoding="utf-8")
@@ -1380,6 +1400,29 @@ class CH1CH2WorkerTests(unittest.TestCase):
                 bad_res = worker.run_safe_auto_cleaner(ROOT, clean_dir=bad_path)
                 self.assertFalse(bad_res["ok"], f"Expected refusal for {bad_path}")
                 self.assertEqual(bad_res["state"], "AUTO_CLEANER_BLOCKED_UNSAFE_PATH")
+
+    def test_ledger_rotation_refuses_symlink_archive_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            runtime = base / "runtime"
+            runtime.mkdir()
+            elsewhere = base / "elsewhere"
+            elsewhere.mkdir()
+            ledger = runtime / "audit.jsonl"
+            worker.append_ledger_entry(ledger, {"kind": "synthetic", "publish_authorized": False}, root=ROOT)
+            archive_link = runtime / "ledger_archive"
+            try:
+                archive_link.symlink_to(elsewhere, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable on this platform")
+
+            before = ledger.read_bytes()
+            with self.assertRaises(worker.LedgerIntegrityError):
+                worker.rotate_ledger_if_needed(ledger, root=ROOT, max_bytes=1)
+
+            self.assertEqual(ledger.read_bytes(), before)
+            self.assertEqual(list(elsewhere.iterdir()), [])
+            self.assertTrue(archive_link.is_symlink())
 
     def test_v11_auto_self_defense_code_tamper_http_hardening_and_owner_loyalty(self) -> None:
         import socket
@@ -1642,7 +1685,9 @@ class CloudPublisherReadinessTests(unittest.TestCase):
             "asset_path": str(self.asset),
             "language": "en-US",
             "dubbing": False,
-            "publish_time_utc": "15:00",
+            # The planner now requires an absolute/future publish moment; an
+            # HH:MM clock alone cannot prove that the slot is not stale.
+            "publish_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
         }
 
     def tearDown(self) -> None:
@@ -1806,6 +1851,23 @@ class AutoCleanerScopeTests(unittest.TestCase):
         checked = worker._validate_safe_clean_dir(scratch, ROOT)
         self.assertEqual(checked, scratch)
 
+    def test_nested_protected_directory_is_never_swept(self):
+        import time
+
+        scratch = self.tmp / "scratch-work"
+        nested = scratch / "trading" / "cache"
+        nested.mkdir(parents=True)
+        protected = nested / "stale.tmp"
+        protected.write_text("preserve", encoding="utf-8")
+        old = time.time() - 86400
+        os.utime(protected, (old, old))
+
+        report = worker.run_safe_auto_cleaner(ROOT, clean_dir=scratch, max_age_seconds=0)
+        self.assertTrue(report["ok"], report)
+        self.assertTrue(protected.exists())
+        self.assertEqual(protected.read_text(encoding="utf-8"), "preserve")
+        self.assertGreaterEqual(report["preserved_files"], 1)
+
     def test_a_path_inside_the_repo_is_refused(self):
         with self.assertRaises(ValueError):
             worker._validate_safe_clean_dir(ROOT / "tmp", ROOT)
@@ -1920,6 +1982,11 @@ class PublisherPillarBindingTests(unittest.TestCase):
         """A bad date must not silently read as 'not in the past' = approved."""
         self.assertIsNone(worker._parse_slot_datetime({"publish_at": "not-a-date"}))
         self.assertIsNone(worker._parse_slot_datetime({"publish_time_iso": "??"}))
+        malformed = worker.plan_publish(
+            "CH1", dict(self.slot, publish_at="not-a-date"), env=self.env)
+        self.assertTrue(any("missing or unparseable" in r for r in malformed["refusals"]))
+        missing = worker.plan_publish("CH1", self.slot, env=self.env)
+        self.assertTrue(any("missing or unparseable" in r for r in missing["refusals"]))
         # The schedule's own shape resolves correctly.
         resolved = worker._parse_slot_datetime(
             {"publish_date": "2026-12-01", "publish_time_utc": "15:00"})
@@ -1936,6 +2003,101 @@ class PublisherPillarBindingTests(unittest.TestCase):
         self.assertIs(plan["deletion_performed"], False)
 
 
+class KitDeploymentWorkerRegressionTests(unittest.TestCase):
+    """Pin fail-closed behavior in the launcher-selected kit worker copy."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        import importlib.util
+        target = ROOT / "kit-source-v11.23/app/deployment/ch1_ch2_worker/worker.py"
+        spec = importlib.util.spec_from_file_location("_kit_deployment_worker_regression", target)
+        if spec is None or spec.loader is None:
+            raise RuntimeError("kit deployment worker cannot be imported")
+        cls.kit_worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.kit_worker)
+
+    def test_kit_launcher_preserves_explicit_phone_lan_bind_request(self):
+        # PR #182 merged this bind for same-Wi-Fi phone access. This checks only
+        # requested source configuration, not firewall isolation or safe exposure.
+        launcher = (ROOT / "kit-source-v11.23/1-START-LIVE-24X7-CORE-V11.cmd").read_text(
+            encoding="utf-8",
+        )
+        self.assertIn("--health-host 0.0.0.0", launcher)
+
+    def test_kit_queue_failure_is_degraded_not_raised(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "kit"
+            root.mkdir()
+            receipt = self.kit_worker.safe_queue_advance_plan(root=root)
+        self.assertEqual(receipt["state"], "QUEUE_PLAN_UNAVAILABLE")
+        self.assertIs(receipt["publish_authorized"], False)
+
+    def test_kit_cleaner_preserves_nested_protected_disposable_file(self):
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "kit"
+            root.mkdir()
+            protected = base / "scratch" / "trading" / "cache" / "stale.tmp"
+            protected.parent.mkdir(parents=True)
+            protected.write_text("keep", encoding="utf-8")
+            old = time.time() - 86400
+            os.utime(protected, (old, old))
+            report = self.kit_worker.run_safe_auto_cleaner(
+                root, clean_dir=protected.parents[2], max_age_seconds=0,
+            )
+            self.assertTrue(protected.exists())
+            self.assertGreaterEqual(report["preserved_files"], 1)
+
+    def test_kit_health_api_exposes_degraded_queue_state(self):
+        import socket
+        import threading
+        import urllib.request
+
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        state = {"ok": True, "ch1_queue_state": "QUEUE_PLAN_UNAVAILABLE"}
+        server = self.kit_worker._start_health_server(
+            "127.0.0.1", port, state, threading.Lock(),
+        )
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/inspector", timeout=5,
+            ) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(payload["ch1_queue_state"], "QUEUE_PLAN_UNAVAILABLE")
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as response:
+                dashboard = response.read().decode("utf-8")
+            self.assertIn("d.ch1_queue_state", dashboard)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_kit_blind_attestation_without_manifest_hash_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = base / "kit"
+            root.mkdir()
+            manifest = base / "blind-manifest.json"
+            manifest.write_text(json.dumps({
+                "schema": "khattri-blind-laptop-manifest-v1",
+                "blind_mode": True,
+                "zero_file_content_read": True,
+                "remote_execution_enabled": False,
+                "vault_opened": False,
+                "drives_checked": ["D:"],
+                "important_folders": [],
+            }), encoding="utf-8")
+            attestation = base / "attestation.json"
+            attestation.write_text("{}", encoding="utf-8")
+            result = self.kit_worker.probe_kingdom_blind_inspector(
+                root, manifest, {"owner_verified": True}, attestation,
+            )
+        self.assertFalse(result["ok"])
+        self.assertIn("blind_manifest_signature_hash_missing", result["failures"])
+
+
 class Rule12RenderEngineTests(unittest.TestCase):
     """RULE 12 offline render spec + queue advancer. Nothing here executes."""
 
@@ -1947,6 +2109,22 @@ class Rule12RenderEngineTests(unittest.TestCase):
             "language": "en-US",
             "dubbing": False,
         }
+
+    def test_queue_plan_failure_returns_degraded_receipt_instead_of_raising(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            receipt = worker.safe_queue_advance_plan(root=Path(tmp))
+        self.assertEqual(receipt["state"], "QUEUE_PLAN_UNAVAILABLE")
+        self.assertIsNone(receipt["next_slot_id"])
+        self.assertIs(receipt["publish_authorized"], False)
+        self.assertEqual(receipt["error_type"], "RenderRefused")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "config"
+            config.mkdir()
+            (config / "ch1-youtube-launch-schedule.json").write_text("[]", encoding="utf-8")
+            malformed = worker.safe_queue_advance_plan(root=Path(tmp))
+        self.assertEqual(malformed["state"], "QUEUE_PLAN_UNAVAILABLE")
+        self.assertEqual(malformed["error_type"], "AttributeError")
 
     def test_rule12_locks_are_the_owners_exact_values(self):
         locks = worker.RULE12_VOICE

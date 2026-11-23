@@ -95,6 +95,25 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertFalse(contract["safe_cycle"]["credential_access"])
         self.assertFalse(contract["safe_cycle"]["permanent_deletion"])
         self.assertIn("Babloo or retired-channel upload paths", contract["rejected_legacy_features"])
+        rows = {row.get("row"): row for row in contract["ecosystem_index"]["unverified_or_stale"]}
+        self.assertEqual(rows["B1"]["drive_id"], "1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8")
+        self.assertFalse(rows["B1"]["resolves"])
+        self.assertEqual(rows["B1"]["canonical_id"], "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ")
+        self.assertEqual(rows["B2"]["drive_id"], "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ")
+        self.assertTrue(rows["B2"]["resolves"])
+        self.assertNotEqual(rows["B1"]["drive_id"], rows["B2"]["drive_id"])
+        self.assertEqual(rows["B2"]["retired_ids"][0]["id"], rows["B1"]["drive_id"])
+
+    def test_operator_contract_reports_guarded_upload_source_truthfully(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        reality = contract["ecosystem_index"]["ch1_live_auto_reality"]
+        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertTrue(reality["repository_contains_publish_call"])
+        self.assertEqual(reality["main_py_mode"], "DRY_RUN_PLAN_PLUS_GUARDED_NETWORK_UPLOAD_EXECUTOR_PRESENT")
+        self.assertIn("def execute_ch1_upload(", source)
+        self.assertIn("def _start_resumable_session(", source)
+        self.assertIn("not execution evidence", reality["honest_status_until_then"])
+        self.assertFalse(reality["owner_order_claim_effective_for_runtime"])
 
 
 if __name__ == "__main__":

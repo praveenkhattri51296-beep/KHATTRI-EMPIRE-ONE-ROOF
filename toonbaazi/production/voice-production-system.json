@@ -50,12 +50,13 @@
   ],
   "score_policy": "No averaging bypass. Missing any hard gate keeps final voice score null, regardless of how attractive one audition sounds.",
   "current_state": {
-    "GOLU_identity": "voice-05 owner-locked in current conversation",
-    "GOLU_exact_take": "not locked; liked audition performance was not preserved",
-    "KHATTRI_identity": "pending",
-    "ROCKY_identity": "pending",
+    "GOLU_identity": "voice-46 owner-locked per commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46",
+    "GOLU_exact_take": "not locked; exact approved take and rights remain pending",
+    "KHATTRI_identity": "voice-54 owner-locked per commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46",
+    "ROCKY_identity": "voice-55 owner-locked per commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46",
     "engine_selected": false,
-    "final_voice_score": null
+    "final_voice_score": null,
+    "PROFESSOR_identity": "voice-59 pending owner audition for one cue"
   },
   "boundaries": {
     "authorizes_voice_cloning": false,

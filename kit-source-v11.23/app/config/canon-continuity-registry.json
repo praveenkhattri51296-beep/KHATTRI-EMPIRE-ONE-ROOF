@@ -73,12 +73,14 @@
     {
       "id": "CANON-GOLU",
       "category": "voice",
-      "statement": "Golu voice-05 identity is owner locked; the exact performance take is not selected.",
+      "statement": "Golu voice-46 identity is owner locked by commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46; exact performance take is not selected.",
       "status": "LOCKED_CANON",
       "source": "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json",
-      "version": "owner-addendum-2026-11-13",
+      "version": "owner-identity-lock-commit-3d99cc5-2026-11-18",
       "owner_approval_required_for_change": true,
-      "supersession_history": [],
+      "supersession_history": [
+        "Supersedes voice-05 identity record; owner-authored commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46 explicitly locked GOLU voice-46 identity while leaving exact take and rights pending."
+      ],
       "affected_scope": "CH2/S01/EP01/Golu"
     },
     {

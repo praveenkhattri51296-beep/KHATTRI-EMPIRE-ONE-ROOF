@@ -182,25 +182,29 @@
   "chat_presentation_template": {
     "status": "PERMANENT_DEFAULT",
     "surface": "Arena chat response text, not an image and not a screenshot",
-    "header": "🏆 ULTIMATE EXTREME GOD-TIER",
+    "header": "short only — no giant headings",
     "order": [
-      "🏆 ULTIMATE EXTREME GOD-TIER",
-      "🔁 repeat verification when applicable",
-      "❌ honest not-all-100 truth",
-      "🔒✅ LOCKED WORK",
-      "⏳ PENDING WORK",
-      "🎯 CURRENT MISSION",
-      "🧾 FRESH PROOF"
+      "1-2 line seedha jawab ya status",
+      "3-5 short points, emoji ke saath",
+      "1 chhota sawaal ya agla kadam"
     ],
     "style": [
-      "large markdown headings",
-      "emoji-led short lines",
-      "phone-readable Hinglish",
-      "locked work before pending work",
+      "phone-readable short Hinglish",
+      "default 5-8 line, max 10 line",
+      "lambi detail sirf jab owner 'detail' ya 'poora' bole",
+      "koi bada technical box ya code nahi",
+      "emoji har section ke saath taaki turant samajh aaye",
+      "locked work pehle, pending baad me, par chhota",
       "no fake universal score",
       "do not describe the response as a screenshot"
     ],
-    "locked_recall": "When owner says locked work dikhao, render every ledger item in this chat format plus the complete numbered pending chain.",
+    "length_rule": {
+      "default_max_lines": 10,
+      "default_max_code_blocks": 0,
+      "long_form_requires_explicit_owner_request": true,
+      "reason": "Owner 2026-11-21: lamba message aur technical black box words se confusion hota hai."
+    },
+    "locked_recall": "Jab owner 'locked work dikhao' bole, tab har ledger item dikhao — ye ekmatra exception hai lamba jawab dene ka.",
     "cannot_control": "Arena provider UI buttons or pinning; this contract controls response formatting only."
   },
   "recall_triggers": {

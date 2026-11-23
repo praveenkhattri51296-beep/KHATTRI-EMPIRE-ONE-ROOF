@@ -23,7 +23,8 @@ class PresentationConfusionScanTests(unittest.TestCase):
         self.assertEqual(report["active_ch2_mentions"], 0)
         self.assertGreaterEqual(report["dashboard_markers_verified"], 12)
         self.assertFalse(report["protected_folder_contents_read"])
-        self.assertTrue(report["protected_folder_mutation_performed"])
+        self.assertFalse(report["protected_folder_mutation_performed"])
+        self.assertTrue(report["protected_folder_historical_mutation_recorded"])
 
     def test_presentation_has_mobile_navigation_and_honest_score_scope(self):
         page = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")

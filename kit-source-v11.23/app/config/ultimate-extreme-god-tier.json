@@ -11,6 +11,10 @@
     "language": "simple Hinglish",
     "short_main_points": true,
     "helpful_emojis": true,
+    "default_max_lines": 10,
+    "no_technical_box_by_default": true,
+    "plain_words_only": true,
+    "long_detail_only_when_owner_asks": true,
     "include_backend_improvement_footer": true,
     "footer_label": "⚙️ Backend sudhar",
     "never_hide_failures": true

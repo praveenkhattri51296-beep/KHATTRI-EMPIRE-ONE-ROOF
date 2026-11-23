@@ -3,7 +3,16 @@
 
 NEVER reads file contents, NEVER opens vaults, NEVER connects to internet.
 Skips all 9 sacred zones strictly. Separates SAFE-UPLOAD-TO-DRIVE (public files)
-from PRIVATE-KEEP-IN-CRYPTOMATOR-MY-VAULT-01 (NEVER upload private key to Drive!).
+from the private key directory, which lives OUTSIDE any cloud-synced folder.
+
+OWNER FIX 2026-11-21: the private key directory used to be created inside the
+kit folder. On this laptop the kit folder sits inside a synced Google Drive
+mount, so the key was synced to Drive four times (17, 18, 19, 19 Nov 2026).
+The docstring above always said "NEVER upload private key to Drive" but no code
+enforced it. This version refuses paths matching known cloud-sync markers. That
+heuristic cannot detect every custom mount or sync client and does NOT prove a
+candidate is local or unsynced; verify the destination on the Owner's device
+before generating or storing any private key.
 """
 from __future__ import annotations
 import hashlib, json, os, shutil, string, subprocess, sys
@@ -16,6 +25,42 @@ FORBIDDEN = (
     "private-keep", "credentials", "windows", "program files", "$recycle.bin",
     "system volume information", "appdata", "programdata",
 )
+
+# Any folder whose resolved path contains one of these is treated as cloud-synced.
+# The private key must NEVER be written under any of them.
+CLOUD_SYNC_MARKERS = (
+    "my drive", "google drive", "googledrive", "drivefs", "onedrive",
+    "dropbox", "icloud", "box sync", "mega sync", "pcloud",
+)
+
+def is_cloud_synced(path: Path) -> bool:
+    """True when the resolved path sits inside a known cloud-synced root."""
+    text = str(path.resolve()).replace("/", "\\").lower()
+    return any(marker in text for marker in CLOUD_SYNC_MARKERS)
+
+def private_key_dir(base: Path) -> Path:
+    """Choose a candidate outside paths matching known cloud-sync markers.
+
+    This string/path heuristic is NOT proof that a path is local or unsynced.
+    Custom mounts, junctions, sync clients, and OS-managed sync roots can evade
+    marker matching. Owner must verify the destination on-device before use.
+
+    Preference order:
+      1. ~/.khattri-vault, if no known marker matches
+      2. <base>/PRIVATE-KEEP-..., if no known marker matches
+    Raises only when both candidates match known markers; it cannot certify
+    either candidate safe from synchronization.
+    """
+    local = Path.home() / ".khattri-vault"
+    if not is_cloud_synced(local):
+        return local
+    fallback = base / "PRIVATE-KEEP-IN-CRYPTOMATOR-MY-VAULT-01"
+    if not is_cloud_synced(fallback):
+        return fallback
+    raise RuntimeError(
+        "REFUSED: every candidate private-key path is cloud-synced. "
+        "Move the kit out of Drive, or set a local HOME, before running."
+    )
 
 def find_openssl() -> str:
     found = shutil.which("openssl")
@@ -33,9 +78,14 @@ def find_openssl() -> str:
 def main() -> int:
     base = Path(__file__).resolve().parent / "KHATTRI-BLIND-OUTPUT"
     safe_dir = base / "SAFE-UPLOAD-TO-DRIVE"
-    priv_dir = base / "PRIVATE-KEEP-IN-CRYPTOMATOR-MY-VAULT-01"
+    # FIX 2026-11-21: never place the private key under a cloud-synced root.
+    priv_dir = private_key_dir(base)
+    if is_cloud_synced(safe_dir):
+        print("WARN: public output folder is cloud-synced (that is intended; only public files live here).")
     safe_dir.mkdir(parents=True, exist_ok=True)
     priv_dir.mkdir(parents=True, exist_ok=True)
+    if is_cloud_synced(priv_dir):
+        raise RuntimeError("REFUSED: private key directory is cloud-synced: " + str(priv_dir))
 
     drives = []
     folders = []
@@ -101,7 +151,7 @@ def main() -> int:
     )
     print("OK: Signed blind manifest generated.")
     print("  SAFE TO UPLOAD ONLY ->", safe_dir)
-    print("  NEVER UPLOAD TO DRIVE ->", priv_dir, "(move owner-priv.pem into Cryptomator My-Vault-01!)")
+    print("  PRIVATE KEY CANDIDATE (sync status NOT verified) ->", priv_dir)
     return 0
 
 if __name__ == "__main__":

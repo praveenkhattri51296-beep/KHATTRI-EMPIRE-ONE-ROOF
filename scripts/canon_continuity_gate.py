@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / 'config/canon-continuity-registry.json'
 BASELINE_COUNT = 14
-BASELINE_SHA256 = 'f47d8d013f95291bdbb55d914f228fc3ee3929403f134de3abf1b3db2d0f4960'
+BASELINE_SHA256 = '4641cdafade9c99bc316fea6aef3cab4059ffab2cb6108b73ecb10dda616cc25'
 MAX_BYTES = 200_000
 MAX_FUTURE = 500
 FUTURE_STATES = {'DRAFT', 'OWNER_PROPOSED', 'PENDING_OWNER_APPROVAL', 'SUPERSEDED', 'REJECTED', 'RESERVED', 'NOT_AUTHORIZED'}
@@ -98,11 +98,17 @@ def evaluate(root: Path = ROOT):
         selection = read_json(root / 'toonbaazi/production/episodes/tb-s01e01/active-selection.json')
         voices = read_json(root / 'toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json')
         identity = read_json(root / 'config/toonbaazi-channel-lock.json')
+        casting = read_json(root / 'toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json')
         if progression['active_line'] != 1 or progression['downstream_execution_paused'] is not True or progression['future_intake']['instagram']['state'] != 'RESERVED_PENDING_OWNER_CONCEPT' or progression['ch2_preservation']['production_revision'] != 4:
             raise ValueError('progression or reserved concept drift')
         if selection['episode'] != 'tb-s01e01' or selection['production_revision'] != 4 or selection['active_script_sha256'] != progression['ch2_preservation']['active_script_sha256']:
             raise ValueError('active revision conflict')
-        if voices['roles']['GOLU']['identity_voice_id'] != 'voice-05' or voices['roles']['GOLU']['exact_take_id'] is not None or voices['rejected_voice_ids'] != ['voice-06', 'voice-07', 'voice-08', 'voice-09', 'voice-10', 'voice-11'] or voices['boundaries']['auto_select_voice'] is not False:
+        golu_cast = casting['cast']['GOLU']
+        if (voices['roles']['GOLU']['identity_voice_id'] != golu_cast['voice_id']
+                or golu_cast['identity_state'] != 'OWNER_LOCKED_IDENTITY_CONFIRMED'
+                or voices['roles']['GOLU']['exact_take_id'] is not None
+                or voices['rejected_voice_ids'] != ['voice-06', 'voice-07', 'voice-08', 'voice-09', 'voice-10', 'voice-11']
+                or voices['boundaries']['auto_select_voice'] is not False):
             raise ValueError('voice lock or rejection drift')
         if identity['channel_identity'] != 'Toonbaazi' or identity['production_system_name'] != 'TOONBAAZI ULTIMATE EXTREME GOD TIER' or identity['external_publish_authorized'] is not False:
             raise ValueError('identity or authorization drift')

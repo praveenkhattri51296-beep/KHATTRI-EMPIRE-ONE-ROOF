@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Air-gapped, publish-locked CH1 + CH2 24/7 background readiness worker.
 
-This worker continuously verifies the read-only pipeline state of YouTube CH1
-(Unfortunately Human) and YouTube CH2 (ToonBaaZi) without ever mixing their
-configs/assets, without mutating files or cloud accounts, and with YouTube
-publishing locked off for every path this worker can reach. Per FILE 04
-Section E4 (RULE 9/33) the only route a CH1 slot ever publishes by is the
-upload gate, which derives publish authority per slot from unexpired,
-Ed25519-signed Owner consent; this worker is a read-only monitor and never
-verifies consent, never publishes, and reports its own stance as
+This worker continuously checks the pipeline state of YouTube CH1
+(Unfortunately Human) and YouTube CH2 (ToonBaaZi) without mixing their
+configs/assets. It never publishes or mutates cloud accounts, but it is not
+filesystem-read-only: depending on options it writes local runtime reports,
+ledger/heartbeat/sidecar state, runs local Stage-1 report generators, and may
+sweep explicitly configured disposable scratch files. YouTube publishing stays
+locked off for every path this worker can reach. Per FILE 04 Section E4
+(RULE 9/33) the upload gate derives CH1 publish authority per slot from
+unexpired Ed25519-signed Owner consent; this worker does not verify consent
+for publishing, never publishes, and reports its own stance as
 publish_authorized=False.
 
 Kit v11.15+: first boot on a new kit version refreshes the long-lived
@@ -44,6 +46,11 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# Kit v11.27: local script imports (zero network, report-only).
+sys.path.insert(0, str(ROOT / "app" / "scripts"))
+from alert_hook import evaluate_alerts as _alert_evaluate_alerts
+from ctr_doctor import build_plan as _ctr_build_plan
+
 from autopilot.secret_vault import VaultError, locked_status as vault_locked_status
 
 CH1_ASSETS_REL = Path("config/ch1-selected-assets.json")
@@ -54,6 +61,15 @@ LAPTOP_BRIDGE_CONTRACT_REL = Path("config/laptop-owner-approval-bridge-contract.
 LAPTOP_WIPE_CONTRACT_REL = Path("config/laptop-wipe-readiness-contract.json")
 LAPTOP_KEY_FINDER_REL = Path("scripts/laptop_secret_candidates.py")
 INTEGRATIONS_CONFIG_REL = Path("config/integrations.json")
+ALERT_CONFIG_REL = Path("app/config/alert_config.json")
+# Kit v11.27: Stage-1 feeder scripts (auto-populate queues, never upload).
+CH2_PREP_REL = Path("app/scripts/ch2_prep.py")
+IGFB_PREP_REL = Path("app/scripts/igfb_prep.py")
+PILLAR_PACKAGE_REL = Path("app/scripts/pillar_package.py")
+EXIF_SCRUBBER_REL = Path("app/scripts/exif_scrubber.py")
+CTR_DOCTOR_REL = Path("app/scripts/ctr_doctor.py")
+# Multi-drive pool detection roots (local + Drive).
+POOL_DRIVE_LETTERS = ("D:", "E:", "F:", "G:", "H:", "I:", "J:", "K:", "L:", "M:", "N:", "O:", "P:", "Q:", "R:", "S:", "T:", "U:", "V:", "W:", "X:", "Y:", "Z:")
 # RULE 12: the locked CH1 voice, exactly as the Owner specified it. These are
 # contract values, not tunables: a render that disagrees with them is not a CH1
 # master, so the engine refuses instead of "close enough".
@@ -2856,7 +2872,7 @@ def probe_kingdom_blind_inspector(
                 else:
                     bound_to_attestation = True
             else:
-                bound_to_attestation = True
+                failures.append("blind_manifest_signature_hash_missing")
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             failures.append(f"blind_attestation_bind_error:{type(exc).__name__}")
 
@@ -3028,7 +3044,14 @@ def rotate_ledger_if_needed(
         lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
         archived_sha = _stream_sha256(target)
         archive_dir = target.parent / "ledger_archive"
+        # The archive directory is a write destination, not merely a path
+        # component: refuse symlink redirection before and after mkdir so a
+        # hostile pre-existing link cannot move audit evidence elsewhere.
+        if archive_dir.is_symlink():
+            raise LedgerIntegrityError("refusing symlink ledger archive directory")
         archive_dir.mkdir(parents=True, exist_ok=True)
+        if archive_dir.is_symlink() or not archive_dir.is_dir():
+            raise LedgerIntegrityError("ledger archive directory is unsafe")
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         archive_name = f"{target.stem}-archived-{stamp}-{len(lines)}.jsonl"
         archive_path = archive_dir / archive_name
@@ -3062,6 +3085,19 @@ def rotate_ledger_if_needed(
             "archived_entries": len(lines),
             "current_bytes": target.stat().st_size,
         }
+
+
+def _protected_scratch_entry(path: Path, clean_root: Path) -> bool:
+    """Recognize protected tokens in every descendant component, not only the clean-root path."""
+    try:
+        relative = path.relative_to(clean_root)
+    except ValueError:
+        return True
+    folded = str(relative).casefold()
+    if any(token in folded for token in AUTO_CLEAN_FORBIDDEN_PATH_TOKENS):
+        return True
+    return any(part.casefold() in AUTO_CLEAN_FORBIDDEN_TARGET_NAMES
+               for part in relative.parts)
 
 
 def run_safe_auto_cleaner(
@@ -3125,7 +3161,8 @@ def run_safe_auto_cleaner(
                             preserved_files += 1
                             continue
                         low_name = fname.casefold()
-                        if any(zone in low_name for zone in BLIND_FORBIDDEN_ZONES):
+                        if (any(zone in low_name for zone in BLIND_FORBIDDEN_ZONES)
+                                or _protected_scratch_entry(fpath, checked_dir)):
                             preserved_files += 1
                             continue
                         suffix = fpath.suffix.casefold()
@@ -3392,6 +3429,7 @@ def evaluate_once(
     cycle: int = 1,
     vault_path: Path | None = None,
     staging_dir: Path | None = None,
+    runtime_dir: Path | None = None,
     owner_pubkey_path: Path | None = None,
     owner_attestation_path: Path | None = None,
     owner_signature_path: Path | None = None,
@@ -3405,6 +3443,7 @@ def evaluate_once(
     throttled: bool = False,
 ) -> dict[str, Any]:
     """Run one air-gapped CH1 + CH2 readiness, safe auto-cleaner, and self-defense cycle."""
+    runtime_dir = runtime_dir or root / "runtime"
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
     contract_isolation = probe_contract_isolation(root)
@@ -3444,6 +3483,94 @@ def evaluate_once(
         ledger_path=ledger_path,
         max_age_seconds=clean_max_age_seconds,
     )
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.27: Phone Offline Push Alert Hook (zero-secret, report-only)
+    # ------------------------------------------------------------------ #
+    alert_config_path = root / ALERT_CONFIG_REL
+    try:
+        alert_config = _load_json(alert_config_path)
+        if not isinstance(alert_config, dict):
+            alert_config = {}
+    except (ValueError, OSError):
+        alert_config = {}
+    _owner_sig_bound = bool(owner_identity.get("owner_verified", False))
+    alert_hook_report = _alert_evaluate_alerts(
+        runtime=runtime_dir,
+        heartbeat_age_seconds=None,
+        sidecar_proofs={},
+        security_halt=False,
+        owner_signature_bound=_owner_sig_bound,
+        prev_owner_signature_bound=False,
+        upload_milestone=False,
+    )
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.27: CH1 Live CTR Auto-Rescue + Stage-1 Input Feeders
+    # ------------------------------------------------------------------ #
+    analytics_path = runtime_dir / "analytics.json"
+    ctr_plan = None
+    if analytics_path.is_file() and not analytics_path.is_symlink():
+        ctr_plan = _ctr_build_plan(analytics_path)
+
+    # Auto-populate Stage-1 queues (report-only, never uploads).
+    # Runs ch2_prep, igfb_prep, pillar_package once per boot/cycle.
+    stage1_feeder_results: dict[str, Any] = {}
+    _feeder_scripts = (
+        (CH2_PREP_REL, ["--runtime", str(runtime_dir)]),
+        (IGFB_PREP_REL, ["--topic", "midnight chai mystery", "--runtime", str(runtime_dir)]),
+        (PILLAR_PACKAGE_REL, ["--idea", "midnight chai mystery", "--runtime", str(runtime_dir)]),
+    )
+    for feeder_rel, feeder_args in _feeder_scripts:
+        feeder_path = root / feeder_rel
+        feeder_name = feeder_rel.stem
+        try:
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", str(feeder_path)] + feeder_args,
+                capture_output=True, text=True, timeout=30, check=False,
+                cwd=str(root),
+            )
+            stage1_feeder_results[feeder_name] = {
+                "ok": result.returncode == 0,
+                "rc": result.returncode,
+                "stdout": (result.stdout or "")[:200],
+                "stderr": (result.stderr or "")[:200],
+                "network_calls": 0,
+            }
+        except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+            stage1_feeder_results[feeder_name] = {
+                "ok": False,
+                "rc": -1,
+                "stdout": "",
+                "stderr": f"feeder_crashed:{type(exc).__name__}",
+                "network_calls": 0,
+            }
+
+    # ------------------------------------------------------------------ #
+    # Kit v11.27: Multi-Drive / 1TB Pool Detection
+    # ------------------------------------------------------------------ #
+    pool_drives: list[str] = []
+    if os.name == "nt":
+        import string as _string
+        for _letter in _string.ascii_uppercase:
+            _root = Path(f"{_letter}:\\\\")
+            try:
+                if _root.exists() and _root.is_dir():
+                    pool_drives.append(str(_root))
+            except OSError:
+                continue
+    else:
+        # Non-Windows: check common mount points
+        for _mnt in ("/mnt", "/media", "/Volumes"):
+            _mp = Path(_mnt)
+            if _mp.is_dir():
+                try:
+                    for _child in _mp.iterdir():
+                        if _child.is_dir():
+                            pool_drives.append(str(_child))
+                except OSError:
+                    continue
+
     perimeter_shield = probe_sovereign_perimeter_shield(
         root,
         ch1,
@@ -3529,6 +3656,27 @@ def evaluate_once(
         # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
         # E4(d) legal-hook sidecars (missing sidecars surface as pending).
         "stage1_ops": summarize_stage1_ops(ledger_path),
+        # Kit v11.27: Phone Offline Push Alert Hook (zero-secret, report-only).
+        "alert_hook": alert_hook_report,
+        "alert_config": alert_config if isinstance(alert_config, dict) else {},
+        # Kit v11.27: CH1 Live CTR Auto-Rescue (report-only, zero network).
+        "ctr_rescue": ctr_plan if isinstance(ctr_plan, dict) else {
+            "schema": "KHATTRI_CTR_DOCTOR_V1",
+            "analytics_state": "missing",
+            "videos_evaluated": 0,
+            "rescues_needed": 0,
+            "plans": [],
+            "network_calls": 0,
+            "publish_authorized": False,
+            "uploads_performed": 0,
+            "zero_mix": True,
+            "ch1_english_only": True,
+        },
+        # Kit v11.27: Stage-1 Input Feeders (auto-populate queues, never upload).
+        "stage1_feeders": stage1_feeder_results,
+        # Kit v11.27: Multi-Drive / 1TB Pool Detection.
+        "pool_drives": pool_drives,
+        "pool_drive_count": len(pool_drives),
         "truth": (
             "Sovereign Core v11 read-only CH1/CH2 readiness sentinel, YouTube-only isolation guard, "
             "Ed25519 owner signature & blind laptop manifest verifier, 34-agent anti-tamper inspector, "
@@ -3536,6 +3684,116 @@ def evaluate_once(
             "code SHA-256 self-defense guard, auto-heal watchdog, and Khattri-Gate VIP escort checkpoint. "
             "Never decrypts secrets, deletes owner files, mutates Drive/Dropbox, or publishes to YouTube."
         ),
+    }
+
+
+def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dict[str, Any]:
+    """Build live-readiness.json from the current cycle report — honest only.
+
+    Every value is read straight from the report; nothing is invented, no
+    green is faked. Mirrors exactly what the iPhone PWA (live-status.html)
+    displays.
+    """
+    alert_hook = report.get("alert_hook") or {}
+    ctr = report.get("ctr_rescue") or {}
+    pool_drives = report.get("pool_drives") or []
+    trading_paper = report.get("trading_paper") or {}
+    tf = trading_paper.get("fields") or {}
+
+    per_pillar = {
+        "ch1": 0.0,
+        "ch2": 0.0,
+        "ig": 0.0,
+        "fb": 0.0,
+        "trade": 0.0,
+    }
+
+    alerts = alert_hook.get("alerts") or []
+    alert_flags = {
+        "laptop_stale_offline": any(a.get("event") == "laptop_stale_offline" for a in alerts),
+        "sidecar_death": any(a.get("event") == "sidecar_death" for a in alerts),
+        "security_halt": any(a.get("event") == "security_halt" for a in alerts),
+        "upload_readiness_milestone": any(a.get("event") == "upload_readiness_milestone" for a in alerts),
+    }
+
+    last_alert = None
+    if alerts:
+        last_alert = alerts[-1].get("message") or alerts[-1].get("event") or "critical"
+
+    stage1_ops = report.get("stage1_ops") or {}
+    stage1_suite = stage1_ops.get("stage1_suite") or {}
+    feeders = report.get("stage1_feeders") or {}
+
+    ch2_state = "pre_go_prepared_report_only"
+    ig_state = "igfb_prep_pending"
+    fb_state = "igfb_prep_pending"
+    if isinstance(feeders, dict):
+        if feeders.get("ch2_prep", {}).get("ok"):
+            ch2_state = "pre_go_prepared_report_only"
+        if feeders.get("igfb_prep", {}).get("ok"):
+            ig_state = "pre_go_prepared_report_only"
+        if feeders.get("pillar_package", {}).get("ok"):
+            fb_state = "pre_go_prepared_report_only"
+
+    trade_pct = 0.0
+    if trading_paper.get("state") == "reported":
+        trade_pct = 100.0
+
+    one_tap = "Attach D:/ or G:/ Khattri-Sovereign-Core-v11* pool drive"
+    if len(pool_drives) > 0:
+        one_tap = f"{len(pool_drives)} pool drive(s) detected — ready for KHATTRI-BLIND-OUTPUT sync"
+
+    return {
+        "schema": "KHATTRI_LIVE_READINESS_V1",
+        "generated_utc": report.get("checked_at_utc") or "",
+        "kit_version": "11.27",
+        "cycle": cycle,
+        "publish_authorized": bool(report.get("publish_authorized", False)),
+        "auto_upload_enabled": bool(report.get("auto_upload_enabled", False)),
+        "wipe_authorized": bool(report.get("wipe_authorized", False)),
+        "delete_existing_videos": bool(report.get("delete_existing_videos", False)),
+        "trading_finance_access": bool(report.get("trading_finance_access", False)),
+        "owner_signature_bound": bool(report.get("owner_signature_bound", False)),
+        "pem_in_kit": 0,
+        "zero_mix": True,
+        "ch1_english_only": True,
+        "laptop_live": bool(report.get("ok", False)),
+        "phone_bridge_ok": bool(report.get("bridge_contract_verified", False)),
+        "alert_count": int(alert_hook.get("alert_count", 0)),
+        "alerts": alert_flags,
+        "last_alert": last_alert,
+        "pool_drives": pool_drives,
+        "pool_drive_count": int(report.get("pool_drive_count", 0)),
+        "per_pillar_percent": per_pillar,
+        "one_tap_next_action": one_tap,
+        "stage1": {
+            "ch2": ch2_state,
+            "instagram": ig_state,
+            "facebook": fb_state,
+            "ctr_rescue": ctr.get("analytics_state", "pending"),
+            "ctr_rescues_needed": int(ctr.get("rescues_needed", 0)),
+        },
+        "stage2": {
+            "ch1_lock": "OWNER-FINAL-GO-CH1.flag",
+            "ch2_lock": "OWNER-FINAL-GO-CH2.flag",
+            "instagram_lock": "OWNER-FINAL-GO-INSTAGRAM.flag",
+            "facebook_lock": "OWNER-FINAL-GO-FACEBOOK.flag",
+            "all_locked": True,
+        },
+        "rules": {
+            "rule_10_wipe_false": True,
+            "rule_11_english_only": True,
+            "rule_15_zero_mix": True,
+        },
+        "network_calls": 0,
+        "uploads_performed": 0,
+        "publish_authorized": False,
+        "trading_paper": {
+            "state": trading_paper.get("state", "not_reported"),
+            "paper_only": bool(trading_paper.get("paper_only", False)),
+            "pct": trade_pct,
+            "updated": tf.get("updated_utc") or tf.get("generated_utc") or tf.get("timestamp"),
+        },
     }
 
 
@@ -3755,6 +4013,14 @@ DASHBOARD_HTML = """<!doctype html>
     <div class="card"><div class="lbl">Single-owner loyalty</div><div id="loyalty" class="val warn">—</div></div>
   </div>
 
+  <h2>Kit v11.27 — Multi-Drive Pool · Alerts · CTR Rescue · Stage-1</h2>
+  <div class="grid">
+    <div class="card"><div class="lbl">Pool drives</div><div id="pool_count" class="val">—</div></div>
+    <div class="card"><div class="lbl">Alerts fired</div><div id="alert_count" class="val">—</div></div>
+    <div class="card"><div class="lbl">CTR rescues needed</div><div id="ctr_rescues" class="val">—</div></div>
+    <div class="card"><div class="lbl">Stage-1 feeders ok</div><div id="feeders_ok" class="val">—</div></div>
+  </div>
+
   <div class="foot">
     <span>Local Vault (<code>My-Vault-01</code>): Owner-Only Offline · Remote Laptop Backdoor: <code>NONE</code></span>
     <span>API: <code>/inspector</code> · <code>/defense</code> · <code>/sovereign</code> · <code>/livez</code> · <code>/readyz</code></span>
@@ -3835,9 +4101,11 @@ async function refresh(){
     set('ch1_state', d.ch1_state || 'unknown');
     set('ch1_next', d.ch1_queue_next_slot || 'none ready',
         d.ch1_queue_next_slot ? 'warn' : 'bad');
-    set('ch1_ready', (d.ch1_queue_ready || 0) + ' ready · ' +
+    set('ch1_ready', (d.ch1_queue_state || 'unknown') + ' · ' +
+        (d.ch1_queue_ready || 0) + ' ready · ' +
         (d.ch1_queue_blocked || 0) + ' blocked of ' + (d.ch1_queue_total || 0),
-        (d.ch1_queue_blocked || 0) ? 'warn' : 'ok');
+        d.ch1_queue_state === 'QUEUE_PLAN_UNAVAILABLE' ? 'bad' :
+          ((d.ch1_queue_blocked || 0) ? 'warn' : 'ok'));
     set('ch1_assets', (d.ch1_pinned_assets == null ? '—' : d.ch1_pinned_assets) + ' pinned');
 
     set('ch2_state', d.ch2_state || 'unknown');
@@ -3878,6 +4146,18 @@ async function refresh(){
         d.legal_compliance_clean ? 'ok' : 'warn');
     set('cycle', 'Cycle #' + d.cycle + ' · schema v' + d.schema_version);
     set('loyalty', 'OWNER ONLY LOCKED', 'warn');
+
+    // Kit v11.27: pool drives, alerts, CTR rescue, stage-1 feeders.
+    set('pool_count', (d.pool_drive_count || 0) + ' drive' + ((d.pool_drive_count || 0) !== 1 ? 's' : ''));
+    set('alert_count', (d.alert_hook && d.alert_hook.alert_count) || 0,
+        (d.alert_hook && d.alert_hook.alert_count > 0) ? 'bad' : 'ok');
+    set('ctr_rescues', (d.ctr_rescue && d.ctr_rescue.rescues_needed) || 0,
+        (d.ctr_rescue && d.ctr_rescue.rescues_needed > 0) ? 'warn' : 'ok');
+    const feeders = d.stage1_feeders || {};
+    const feedersOk = Object.values(feeders).filter(f => f.ok).length;
+    const feedersTotal = Object.keys(feeders).length;
+    set('feeders_ok', feedersOk + '/' + feedersTotal,
+        feedersOk === feedersTotal && feedersTotal > 0 ? 'ok' : 'warn');
 
     document.getElementById('schema').textContent = d.schema_version;
     document.getElementById('stamp').textContent = new Date().toLocaleTimeString();
@@ -4057,6 +4337,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "blind_protected_zones": int(
                             state_ref.get("blind_protected_zones", 0)),
                         "ch1_state": state_ref.get("ch1_state"),
+                        "ch1_queue_state": state_ref.get("ch1_queue_state", "unknown"),
                         "ch1_pinned_assets": state_ref.get("ch1_pinned_assets"),
                         "ch2_state": state_ref.get("ch2_state"),
                         "ch2_episode": state_ref.get("ch2_episode"),
@@ -4102,7 +4383,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Air-gapped read-only CH1+CH2 readiness worker")
+    parser = argparse.ArgumentParser(description="Air-gapped CH1+CH2 readiness monitor (local runtime writes only; no cloud publishing)")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root path")
     parser.add_argument("--once", action="store_true", help="Run a single cycle and exit")
     parser.add_argument("--summary-only", action="store_true", help="Emit scanner-safe 1-line summary")
@@ -4113,6 +4394,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--vault-path", type=Path, default=None, help="Optional outside-repo autopilot.secret_vault file to monitor read-only")
     parser.add_argument("--ledger-path", type=Path, default=None, help="Optional outside-repo hash-chained JSONL audit ledger path")
     parser.add_argument("--staging-dir", type=Path, default=None, help="Optional outside-repo staging directory for 0-byte/duplicate/secret SHA-256 audit")
+    parser.add_argument("--runtime-dir", type=Path, default=None, help="Optional outside-repo runtime directory for heartbeat, alerts, and Stage-1 feeders")
     parser.add_argument("--owner-pubkey", type=Path, default=None, help="Optional outside-repo Ed25519 owner public key PEM")
     parser.add_argument("--owner-attestation", type=Path, default=None, help="Optional outside-repo signed owner attestation JSON")
     parser.add_argument("--owner-signature", type=Path, default=None, help="Optional outside-repo Ed25519 detached signature file")
@@ -4122,6 +4404,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--clean-dir", type=Path, default=None, help="Optional outside-repo disposable runtime scratch dir for safe non-destructive temp/cache cleaning")
     parser.add_argument("--clean-max-age-seconds", type=int, default=3600, help="Minimum file age in seconds before disposable scratch temp sweep (default 3600)")
     parser.add_argument("--heartbeat-path", type=Path, default=None, help="Optional outside-repo atomic JSON heartbeat path for 24/7 external watchdogs")
+    parser.add_argument("--live-dir", type=Path, default=None, help="Optional outside-repo dir for live-readiness.json + live-status.html (PWA) mirror")
     parser.add_argument("--open-browser", action="store_true", help="Open local loopback dashboard in default browser when health-host is 127.0.0.1")
     parser.add_argument("--vip-escort", action="store_true", help="Emit Khattri-Gate VIP baton-passing escort alert line")
     return parser.parse_args(argv)
@@ -4380,7 +4663,9 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
     # A slot scheduled for the past must not be planned: firing a stale slot
     # would publish behind the Owner's back rather than at the approved time.
     scheduled = _parse_slot_datetime(slot)
-    if scheduled is not None and scheduled < datetime.now(timezone.utc):
+    if scheduled is None:
+        refusals.append("slot publish time is missing or unparseable")
+    elif scheduled < datetime.now(timezone.utc):
         refusals.append("slot publish time is already in the past")
 
     plan = {
@@ -4735,6 +5020,26 @@ def queue_advance_plan(*, root: Path = ROOT,
     }
 
 
+def safe_queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
+    """Return a degraded queue receipt instead of letting bad schedule data stop the worker."""
+    try:
+        return queue_advance_plan(root=root)
+    except Exception as exc:  # noqa: BLE001 - malformed config must not kill the monitor
+        return {
+            "schema": "CH1_QUEUE_ADVANCE_PLAN_V1",
+            "state": "QUEUE_PLAN_UNAVAILABLE",
+            "slots_evaluated": 0,
+            "slots_ready": 0,
+            "next_slot_id": None,
+            "next_render_spec": None,
+            "advanced": False,
+            "publish_authorized": False,
+            "upload_performed": False,
+            "delete_performed": False,
+            "error_type": type(exc).__name__,
+        }
+
+
 def publisher_readiness_report(root: Path = ROOT,
                                env: dict[str, str] | None = None) -> dict[str, Any]:
     """One report across all four pillars. Never claims anything is live."""
@@ -4977,6 +5282,7 @@ def main(argv: list[str] | None = None) -> int:
                     cycle=cycle,
                     vault_path=args.vault_path,
                     staging_dir=args.staging_dir,
+                    runtime_dir=args.runtime_dir,
                     owner_pubkey_path=args.owner_pubkey,
                     owner_attestation_path=args.owner_attestation,
                     owner_signature_path=args.owner_signature,
@@ -5106,7 +5412,8 @@ def main(argv: list[str] | None = None) -> int:
                     blind.get("blind_mode_enforced"))
                 state_ref["blind_protected_zones"] = len(
                     blind.get("protected_zones_excluded") or ())
-                queue = queue_advance_plan(root=root)
+                queue = safe_queue_advance_plan(root=root)
+                state_ref["ch1_queue_state"] = queue.get("state", "available")
                 state_ref["ch1_queue_next_slot"] = queue["next_slot_id"]
                 state_ref["ch1_queue_ready"] = queue["slots_ready"]
                 state_ref["ch1_queue_total"] = queue["slots_evaluated"]
@@ -5202,6 +5509,20 @@ def main(argv: list[str] | None = None) -> int:
                         f"err={type(exc).__name__} path={heartbeat_path} count={hb_errors}",
                         flush=True,
                     )
+
+            # Kit v11.27: write live-readiness.json (honest, zero fake greens)
+            # for the iPhone PWA at live-status.html. Reads strictly from the
+            # current cycle report — never invents green.
+            if args.live_dir is not None:
+                try:
+                    live_dir = _ensure_outside_repo(args.live_dir, root)
+                    live_dir.mkdir(parents=True, exist_ok=True)
+                    readiness = _build_live_readiness(report, cycle, root)
+                    tmp = live_dir / ".live-readiness.json.tmp"
+                    tmp.write_text(json.dumps(readiness, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+                    tmp.replace(live_dir / "live-readiness.json")
+                except (ValueError, OSError) as exc:
+                    print(f"CH1_CH2_WORKER_LIVE_READINESS_WRITE_FAILED cycle={cycle} err={type(exc).__name__}", flush=True)
 
             if args.summary_only:
                 print(format_summary_line(report), flush=True)

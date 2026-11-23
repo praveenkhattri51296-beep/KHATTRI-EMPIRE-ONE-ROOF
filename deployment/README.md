@@ -124,28 +124,26 @@ upload, verify the exact new context, target project/environment, ownership,
 cost, network boundaries and data handling; do not deploy from the whole repo or
 assume `.dockerignore` controls what a provider or CLI initially uploads.
 
-## Owner laptop: run the worker permanently (no cloud, no account)
+## Owner laptop deployment plan — historical, not verified or approved to run
 
-The Owner designates the laptop as the 24/7 host. It runs while the Owner is
-offline: close the lid's network and the process keeps looping, because nothing in
-it depends on a session, a browser tab, or the Owner being present.
+This section is a preserved deployment plan, not evidence that the Owner's laptop
+currently hosts or runs the worker. A 2026-11-19 laptop-host order is recorded in
+prior notes, but no direct device attestation is available here. Do not infer a live
+loop, availability, OAuth-vault contents, or upload capability from this README.
 
-Owner KHATTRI's standing order (2026-11-19) replaces the earlier "monitoring only,
-uploads are manual" framing. The laptop is the host. Auto-upload is the target.
-What is still missing is not the host and not the intent -- it is two Owner-held
-inputs: the OAuth refresh token (vault-only, never in Git) and the reviewed gate
-bootstrap that makes `publish_authorized: true` an expected value.
+The repository contains a network-capable uploader, but committed publish controls
+remain false; policy precedence is unresolved and the consent verifier has no pinned
+Owner-key fingerprint. Credential and consent presence are unknown because protected
+vault/device state was not inspected. Keep execution, scheduling, and setup instructions
+below on hold until Owner policy and identity are independently authenticated and the
+specific host/package is reviewed. A green status is not proof of an upload.
 
-So: the host is real, the loop is real, the credential is absent. Until both Owner
-inputs land, the worker's normal state stays `MONITORING_READY_PUBLISH_LOCKED` --
-not because the laptop cannot upload, but because no credential exists for it to
-upload with. A green page is still not proof of an upload.
+### Historical setup instructions — reference only; do not run until approved
 
-### One-time: create two files next to `worker.py`
+The following Windows batch-file instructions are retained for provenance only.
+They are not current operational authorization.
 
-Windows. Save both with **ANSI or UTF-8 without BOM**; `.bat` files break on a BOM.
-
-**`START-WORKER.bat`** — runs until you close the window:
+**`START-WORKER.bat`** — historical launcher instructions follow:
 
 ```bat
 @echo off

@@ -8,6 +8,6 @@ class VoiceSystemGateTests(unittest.TestCase):
   self.assertTrue(x['ok']);self.assertGreaterEqual(x['research_candidates'],8);self.assertEqual(x['score_maximum'],100);self.assertEqual(x['hard_gates'],10);self.assertIsNone(x['final_voice_score'])
  def test_golu_identity_is_not_a_lost_take_claim(self):
   x=json.loads((ROOT/'toonbaazi/production/voice-production-system.json').read_text())
-  self.assertEqual(x['current_state']['GOLU_identity'],'voice-05 owner-locked in current conversation')
+  self.assertEqual(x['current_state']['GOLU_identity'],'voice-46 owner-locked per commit 3d99cc51a9d3ef7e928e130c5533e1a2b7a58a46')
   self.assertIn('not locked',x['current_state']['GOLU_exact_take']);self.assertFalse(x['current_state']['engine_selected'])
 if __name__=='__main__':unittest.main()

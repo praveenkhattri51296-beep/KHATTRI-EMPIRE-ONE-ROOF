@@ -357,7 +357,7 @@ def continuity_export(report):
         registry = json.loads(registry_path.read_text(encoding='utf-8'), object_pairs_hook=unique_pairs)
         baseline = registry['entries']
         encoded = json.dumps(baseline, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()
-        if hashlib.sha256(encoded).hexdigest() != 'f47d8d013f95291bdbb55d914f228fc3ee3929403f134de3abf1b3db2d0f4960':
+        if hashlib.sha256(encoded).hexdigest() != '4641cdafade9c99bc316fea6aef3cab4059ffab2cb6108b73ecb10dda616cc25':
             raise ValueError('baseline changed')
         # Keep the pinned canon's reviewed identifiers, but no free text, paths,
         # archive IDs/hashes, private evidence details, or future proposal values.

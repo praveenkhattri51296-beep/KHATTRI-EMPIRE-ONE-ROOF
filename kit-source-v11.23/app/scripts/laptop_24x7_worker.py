@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Air-gapped, publish-locked CH1 + CH2 24/7 background readiness worker.
 
-This worker continuously verifies the read-only pipeline state of YouTube CH1
-(Unfortunately Human) and YouTube CH2 (ToonBaaZi) without ever mixing their
-configs/assets, without mutating files or cloud accounts, and with YouTube
-publishing locked off for every path this worker can reach. Per FILE 04
-Section E4 (RULE 9/33) the only route a CH1 slot ever publishes by is the
-upload gate, which derives publish authority per slot from unexpired,
-Ed25519-signed Owner consent; this worker is a read-only monitor and never
-verifies consent, never publishes, and reports its own stance as
+This worker continuously checks the pipeline state of YouTube CH1
+(Unfortunately Human) and YouTube CH2 (ToonBaaZi) without mixing their
+configs/assets. It never publishes or mutates cloud accounts, but it is not
+filesystem-read-only: depending on options it writes local runtime reports,
+ledger/heartbeat/sidecar state, runs local Stage-1 report generators, and may
+sweep explicitly configured disposable scratch files. YouTube publishing stays
+locked off for every path this worker can reach. Per FILE 04 Section E4
+(RULE 9/33) the upload gate derives CH1 publish authority per slot from
+unexpired Ed25519-signed Owner consent; this worker does not verify consent
+for publishing, never publishes, and reports its own stance as
 publish_authorized=False.
 
 Kit v11.15+: first boot on a new kit version refreshes the long-lived
@@ -2870,7 +2872,7 @@ def probe_kingdom_blind_inspector(
                 else:
                     bound_to_attestation = True
             else:
-                bound_to_attestation = True
+                failures.append("blind_manifest_signature_hash_missing")
         except (ValueError, OSError, json.JSONDecodeError) as exc:
             failures.append(f"blind_attestation_bind_error:{type(exc).__name__}")
 
@@ -3042,7 +3044,14 @@ def rotate_ledger_if_needed(
         lines = [ln for ln in target.read_text(encoding="utf-8").splitlines() if ln.strip()]
         archived_sha = _stream_sha256(target)
         archive_dir = target.parent / "ledger_archive"
+        # The archive directory is a write destination, not merely a path
+        # component: refuse symlink redirection before and after mkdir so a
+        # hostile pre-existing link cannot move audit evidence elsewhere.
+        if archive_dir.is_symlink():
+            raise LedgerIntegrityError("refusing symlink ledger archive directory")
         archive_dir.mkdir(parents=True, exist_ok=True)
+        if archive_dir.is_symlink() or not archive_dir.is_dir():
+            raise LedgerIntegrityError("ledger archive directory is unsafe")
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         archive_name = f"{target.stem}-archived-{stamp}-{len(lines)}.jsonl"
         archive_path = archive_dir / archive_name
@@ -3076,6 +3085,19 @@ def rotate_ledger_if_needed(
             "archived_entries": len(lines),
             "current_bytes": target.stat().st_size,
         }
+
+
+def _protected_scratch_entry(path: Path, clean_root: Path) -> bool:
+    """Recognize protected tokens in every descendant component, not only the clean-root path."""
+    try:
+        relative = path.relative_to(clean_root)
+    except ValueError:
+        return True
+    folded = str(relative).casefold()
+    if any(token in folded for token in AUTO_CLEAN_FORBIDDEN_PATH_TOKENS):
+        return True
+    return any(part.casefold() in AUTO_CLEAN_FORBIDDEN_TARGET_NAMES
+               for part in relative.parts)
 
 
 def run_safe_auto_cleaner(
@@ -3139,7 +3161,8 @@ def run_safe_auto_cleaner(
                             preserved_files += 1
                             continue
                         low_name = fname.casefold()
-                        if any(zone in low_name for zone in BLIND_FORBIDDEN_ZONES):
+                        if (any(zone in low_name for zone in BLIND_FORBIDDEN_ZONES)
+                                or _protected_scratch_entry(fpath, checked_dir)):
                             preserved_files += 1
                             continue
                         suffix = fpath.suffix.casefold()
@@ -4078,9 +4101,11 @@ async function refresh(){
     set('ch1_state', d.ch1_state || 'unknown');
     set('ch1_next', d.ch1_queue_next_slot || 'none ready',
         d.ch1_queue_next_slot ? 'warn' : 'bad');
-    set('ch1_ready', (d.ch1_queue_ready || 0) + ' ready · ' +
+    set('ch1_ready', (d.ch1_queue_state || 'unknown') + ' · ' +
+        (d.ch1_queue_ready || 0) + ' ready · ' +
         (d.ch1_queue_blocked || 0) + ' blocked of ' + (d.ch1_queue_total || 0),
-        (d.ch1_queue_blocked || 0) ? 'warn' : 'ok');
+        d.ch1_queue_state === 'QUEUE_PLAN_UNAVAILABLE' ? 'bad' :
+          ((d.ch1_queue_blocked || 0) ? 'warn' : 'ok'));
     set('ch1_assets', (d.ch1_pinned_assets == null ? '—' : d.ch1_pinned_assets) + ' pinned');
 
     set('ch2_state', d.ch2_state || 'unknown');
@@ -4312,6 +4337,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "blind_protected_zones": int(
                             state_ref.get("blind_protected_zones", 0)),
                         "ch1_state": state_ref.get("ch1_state"),
+                        "ch1_queue_state": state_ref.get("ch1_queue_state", "unknown"),
                         "ch1_pinned_assets": state_ref.get("ch1_pinned_assets"),
                         "ch2_state": state_ref.get("ch2_state"),
                         "ch2_episode": state_ref.get("ch2_episode"),
@@ -4357,7 +4383,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Air-gapped read-only CH1+CH2 readiness worker")
+    parser = argparse.ArgumentParser(description="Air-gapped CH1+CH2 readiness monitor (local runtime writes only; no cloud publishing)")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root path")
     parser.add_argument("--once", action="store_true", help="Run a single cycle and exit")
     parser.add_argument("--summary-only", action="store_true", help="Emit scanner-safe 1-line summary")
@@ -4637,7 +4663,9 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
     # A slot scheduled for the past must not be planned: firing a stale slot
     # would publish behind the Owner's back rather than at the approved time.
     scheduled = _parse_slot_datetime(slot)
-    if scheduled is not None and scheduled < datetime.now(timezone.utc):
+    if scheduled is None:
+        refusals.append("slot publish time is missing or unparseable")
+    elif scheduled < datetime.now(timezone.utc):
         refusals.append("slot publish time is already in the past")
 
     plan = {
@@ -4990,6 +5018,26 @@ def queue_advance_plan(*, root: Path = ROOT,
                   "and live YouTube publish stays locked until the Owner runs the "
                   "Legal Uploader Kit or says GO."),
     }
+
+
+def safe_queue_advance_plan(*, root: Path = ROOT) -> dict[str, Any]:
+    """Return a degraded queue receipt instead of letting bad schedule data stop the worker."""
+    try:
+        return queue_advance_plan(root=root)
+    except Exception as exc:  # noqa: BLE001 - malformed config must not kill the monitor
+        return {
+            "schema": "CH1_QUEUE_ADVANCE_PLAN_V1",
+            "state": "QUEUE_PLAN_UNAVAILABLE",
+            "slots_evaluated": 0,
+            "slots_ready": 0,
+            "next_slot_id": None,
+            "next_render_spec": None,
+            "advanced": False,
+            "publish_authorized": False,
+            "upload_performed": False,
+            "delete_performed": False,
+            "error_type": type(exc).__name__,
+        }
 
 
 def publisher_readiness_report(root: Path = ROOT,
@@ -5364,7 +5412,8 @@ def main(argv: list[str] | None = None) -> int:
                     blind.get("blind_mode_enforced"))
                 state_ref["blind_protected_zones"] = len(
                     blind.get("protected_zones_excluded") or ())
-                queue = queue_advance_plan(root=root)
+                queue = safe_queue_advance_plan(root=root)
+                state_ref["ch1_queue_state"] = queue.get("state", "available")
                 state_ref["ch1_queue_next_slot"] = queue["next_slot_id"]
                 state_ref["ch1_queue_ready"] = queue["slots_ready"]
                 state_ref["ch1_queue_total"] = queue["slots_evaluated"]

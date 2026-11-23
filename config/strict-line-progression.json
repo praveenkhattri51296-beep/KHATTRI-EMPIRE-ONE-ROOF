@@ -19,7 +19,7 @@
   "ch2_preservation": {
     "active_script_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
     "production_revision": 4,
-    "golu_identity_voice_id": "voice-05",
+    "golu_identity_voice_id": "voice-46",
     "golu_exact_take_locked": false,
     "automatic_voice_selection": false,
     "preserve_completed_prevoice_work": true

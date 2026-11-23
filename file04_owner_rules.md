@@ -1,3 +1,16 @@
+> ## ⚠️ YE FILE PURANI HAI — SUPERSEDED (2026-11-21)
+>
+> Ye repo ke andar ki purani copy hai. **Live authoritative FILE 04** ye hai:
+>
+> - **Google Drive ID:** `153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ`
+> - **Size:** 31,431 B · **Modified:** 2026-11-20 18:06 UTC
+>
+> Purana id `1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8` **404 hai — gayab**.
+> Naya kaam karne se pehle Drive wali live copy padho.
+> Neeche jo hai wo sirf history ke liye rakha hai.
+
+---
+
 # FILE 04 — OWNER RULES (KHATTRI SUPREME V1)
 
 ## Owner Rules — Supreme Priority (Sabse Upar)

@@ -23,6 +23,10 @@
 
 Keep originals and historical evidence in their provider locations until an exact inventory, hashes/IDs, permissions, backup and restore path are checked. This start page should link/index canonical source paths. Do not permanently delete or relocate items classified as unique, locked, ambiguous, private, or historically evidentiary. Any cleanup is itemized and recoverable first.
 
+**Sensitive-data boundary:** owner-only encrypted-vault folders, Cryptomator configuration/master-key material, signing material, OAuth credentials and private keys must remain in their protected stores, never copied into this general index/home. A user-facing signed JSON attestation says publishing and auto-upload are false; signature verification has not been performed.
+
+**Version discrepancy under review:** the provided Windows screenshot shows a v11.23 installation; Drive lists two different v11.31 ZIP artifacts in separate folders with different SHA-256 values. Neither is being deleted or replaced until exact provenance/current-install identity is reconciled.
+
 ## Known source locations
 
 - Main ecosystem repository: `/TRILL-IMMORTAL-ECOSYSTEM-BRAIN/`

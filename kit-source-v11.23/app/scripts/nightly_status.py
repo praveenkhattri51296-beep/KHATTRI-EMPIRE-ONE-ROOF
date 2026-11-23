@@ -258,7 +258,11 @@ def _age_seconds(iso_text: object) -> int | None:
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=timezone.utc)
     try:
-        return max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
+        age = (datetime.now(timezone.utc) - stamp).total_seconds()
+        # A future timestamp is invalid evidence, not a zero-age heartbeat.
+        if age < 0:
+            return None
+        return int(age)
     except (OverflowError, ValueError):
         return None
 
@@ -351,15 +355,7 @@ def build_status(kit_root: Path, runtime_dir: Path) -> dict:
     hb, hb_state = _read_json(runtime_dir / "heartbeat.json")
     ver, ver_state = _read_json(kit_root / "VERSION.json")
 
-    hb_age_s = None
-    if hb and isinstance(hb.get("updated_at_utc"), str):
-        try:
-            stamp = datetime.fromisoformat(hb["updated_at_utc"])
-            if stamp.tzinfo is None:
-                stamp = stamp.replace(tzinfo=timezone.utc)
-            hb_age_s = max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
-        except ValueError:
-            hb_age_s = None
+    hb_age_s = _age_seconds(hb.get("updated_at_utc")) if hb else None
 
     # Heartbeat liveness: 60s interval, so >3 intervals of silence is not fine.
     if hb_state != "ok":

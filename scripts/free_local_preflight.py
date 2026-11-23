@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "deployment/ch1_ch2_worker/worker.py"
 SAFE_TESTS = (
     "tests/test_kit_v1125.py",
+    "tests/test_kit_v1123.py",
     "tests/test_kit_v1123_loop.py",
     "tests/test_live_status_truth_safety.py",
     "tests/test_bridge_device_agent_safety.py",

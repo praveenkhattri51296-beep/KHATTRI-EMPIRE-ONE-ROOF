@@ -87,8 +87,11 @@ def _check_liveness(runtime: Path) -> dict:
         stamp = datetime.fromisoformat(str((hb or {}).get("updated_at_utc")))
         if stamp.tzinfo is None:
             stamp = stamp.replace(tzinfo=timezone.utc)
-        age = max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
-    except (ValueError, TypeError):
+        delta = (datetime.now(timezone.utc) - stamp).total_seconds()
+        if delta < 0:
+            return {"state": "attention", "detail": "heartbeat_timestamp_in_future"}
+        age = int(delta)
+    except (ValueError, TypeError, OverflowError):
         pass
     if age is None:
         return {"state": "attention", "detail": "heartbeat_timestamp_unparseable"}

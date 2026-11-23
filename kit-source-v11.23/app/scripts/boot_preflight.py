@@ -172,7 +172,9 @@ def _heartbeat_age_seconds(doc: dict | None, now: datetime) -> float | None:
         stamp = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
         if stamp.tzinfo is None:
             stamp = stamp.replace(tzinfo=timezone.utc)
-        return (now - stamp).total_seconds()
+        age = (now - stamp).total_seconds()
+        # Preserve negative age so preflight can refuse future-dated evidence.
+        return age
     except (ValueError, TypeError, OverflowError):
         return None
 
@@ -273,6 +275,11 @@ def preflight(kit_root: Path, runtime_dir: Path, port: int, *,
             return receipt
         age = _heartbeat_age_seconds(heartbeat, now)
         receipt["heartbeat_age_seconds"] = age
+        if age is not None and age < 0:
+            receipt.update(decision="refused",
+                           reason="heartbeat_timestamp_in_future",
+                           exit_code=EXIT_REFUSED)
+            return receipt
         stale = age is None or age > stale_after
         manifest = _read_bounded_json(Path(kit_root) / VERSION_NAME)
         live = (manifest or {}).get("version")

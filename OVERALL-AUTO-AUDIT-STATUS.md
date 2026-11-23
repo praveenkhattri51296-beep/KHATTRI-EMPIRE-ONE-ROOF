@@ -6,6 +6,7 @@
 - Curated offline-safe local preflight: **PASS** — 204 tests passed, 113 subtests passed; temporary worker cycle passed.
 - Full bounded repository unit suite: **PASS** — 1,302 tests, 3 skipped, completed in 109.2 seconds. Raw bounded log is in `/tmp/unit-tests.log` (temporary sandbox storage, not a durable artifact).
 - Owner-provided Windows desktop screenshot reviewed: a CMD session shows commands invoking `Khatri Keep-Awake`, Drive mirror, nightly status, auto-updater, scheduler, and the CH1/CH2 worker. This is evidence that launch commands were issued, not independent proof the processes started successfully, remain healthy, sync correctly, or run 24/7; no post-launch health output is visible in the image.
+- Dropbox `.../01-MASTER-ORDER/07-OWNER-CHAT-RECORDS/heartbeat.json` was read: its self-reported `ok` is true, cycle 543, timestamp `2026-11-19T09:02:31Z`; Dropbox metadata says modified `2026-11-19T10:15:40Z`. This is an old stored snapshot, not a live heartbeat; it predates the submitted laptop screenshot and does not verify the current CMD processes.
 - Fresh `ultimate_status.py` report: **mission completion 35%**, system integrity 83/100, overall ATTENTION. These are repository-defined evidence scores, not a general guarantee or uptime percentage.
 - Its breakdown: backend 0/10; CH1 14/30; Toonbaazi 18/50; recovery 3/10.
 - Open PR: #169, “Kit v11.16: storage pool + pagefile watch + low-RAM stagger”. It remains open; no evidence inspected here establishes it is ready to merge.

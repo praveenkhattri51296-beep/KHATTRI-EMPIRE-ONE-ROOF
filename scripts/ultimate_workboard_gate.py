@@ -5,9 +5,20 @@ import json,sys
 from datetime import datetime
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];P=ROOT/'config/ultimate-master-workboard.json'
+STATUS_MAX_BYTES=1_000_000
+def _load_status_report():
+ path=ROOT/'reports/ultimate-status.json'
+ if path.is_symlink() or path.parent.is_symlink() or not path.is_file():return None
+ try:
+  if path.stat().st_size>STATUS_MAX_BYTES:return None
+  value=json.loads(path.read_text(encoding='utf-8'))
+ except (OSError,UnicodeError,json.JSONDecodeError):return None
+ return value if isinstance(value,dict) else None
 def main():
+ status=_load_status_report()
+ if status is None:
+  print(json.dumps({'ok':False,'failures':['current ultimate-status report is missing, unsafe, oversized, or invalid'],'truth':'Gate stopped without regenerating reports or running child audits.'},indent=2,ensure_ascii=False));return 1
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
- status=json.loads((ROOT/'reports/ultimate-status.json').read_text(encoding='utf-8'))
  breakdown=status['mission_breakdown']
  expected={'CH2 Toonbaazi mission readiness':round(100*breakdown['toonbaazi']['earned']/breakdown['toonbaazi']['possible']),'Backend integrity':status['system_integrity_score'],'Recovery scoped readiness':round(100*breakdown['recovery']['earned']/breakdown['recovery']['possible']),'Arena improvement delivery':66}
  try:

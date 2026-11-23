@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def evaluate(root:Path=ROOT)->tuple[dict,list[str]]:
  contract=json.loads((root/'config/storage-hygiene-contract.json').read_text(encoding='utf-8'));fail=[];ignored=set(contract['ignored_roots']);dirs=set(contract['forbidden_directory_names']);suffixes=tuple(contract['forbidden_file_suffixes']);names=set(contract['forbidden_exact_filenames']);counts={'cache_directories':0,'cache_files':0,'symlink_residue':0}
+ if contract.get('ignored_roots') != ['.git','.venv']:fail.append('storage ignored-root boundary drift')
  for current,dirnames,filenames in os.walk(root,topdown=True,followlinks=False):
   base=Path(current);dirnames[:]=[name for name in dirnames if not (base==root and name in ignored)]
   for name in list(dirnames):

@@ -114,6 +114,16 @@ def build_manifest(roots: list[Path], *, do_hash: bool = False,
                         skipped += 1
                         continue
                     fp = base / fn
+                    # Never follow file symlinks: even metadata-only stat() follows
+                    # the target, and --hash would otherwise read arbitrary bytes
+                    # outside the selected inventory root.
+                    try:
+                        if fp.is_symlink():
+                            skipped += 1
+                            continue
+                    except OSError:
+                        skipped += 1
+                        continue
                     if do_hash:
                         # L5: a file whose bytes look secret is never hashed
                         # and never listed — kind codes only, bytes never kept.

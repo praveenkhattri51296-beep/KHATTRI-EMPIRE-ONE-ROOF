@@ -28,6 +28,26 @@ class BridgeDeviceAgentSafetyTests(unittest.TestCase):
     def test_legacy_bridge_folder_is_never_traversed(self):
         self.assertIsNotNone(AGENT._blocked(("BRIDGE-LAPTOP",)))
 
+    def test_manifest_never_follows_file_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            root = Path(tmp)
+            secret = Path(outside) / "ordinary-name.txt"
+            secret.write_text("outside-root secret bytes", encoding="utf-8")
+            link = root / "linked-note.txt"
+            try:
+                link.symlink_to(secret)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is unavailable")
+
+            metadata = AGENT.build_manifest([root], do_hash=False)
+            hashed = AGENT.build_manifest([root], do_hash=True)
+
+            for manifest in (metadata, hashed):
+                self.assertEqual(manifest["file_count"], 0)
+                self.assertEqual(manifest["excluded_paths_counted"], 1)
+                self.assertEqual(manifest["files"], [])
+                self.assertNotIn("outside-root secret bytes", str(manifest))
+
     def test_manifest_excludes_bridge_key_and_token_material(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

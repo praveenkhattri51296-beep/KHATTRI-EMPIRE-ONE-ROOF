@@ -13,9 +13,12 @@ class StorageHygieneGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root=self.root(temp);cache=root/'scripts/__pycache__';cache.mkdir(parents=True);bytecode=cache/'x.pyc';bytecode.write_bytes(b'cache');report,fail=evaluate(root);self.assertTrue(cache.exists());self.assertTrue(bytecode.exists())
   self.assertIn('reproducible cache residue detected',fail);self.assertEqual(report['state'],'ATTENTION_REPRODUCIBLE_RESIDUE');self.assertGreaterEqual(report['residue_items'],1)
- def test_ignored_git_cache_is_outside_workspace_hygiene_scope(self):
+ def test_ignored_repository_metadata_and_local_venv_caches_are_outside_scope(self):
   with tempfile.TemporaryDirectory() as temp:
-   root=self.root(temp);cache=root/'.git/__pycache__';cache.mkdir(parents=True);(cache/'x.pyc').write_bytes(b'cache');report,fail=evaluate(root)
+   root=self.root(temp)
+   for cache in (root/'.git/__pycache__',root/'.venv/lib/python3.12/site-packages/__pycache__'):
+    cache.mkdir(parents=True);(cache/'x.pyc').write_bytes(b'cache')
+   report,fail=evaluate(root)
   self.assertFalse(fail);self.assertEqual(report['residue_items'],0)
  def test_ci_and_scheduled_runner_prevent_python_bytecode(self):
   workflow=(ROOT/'.github/workflows/control-plane.yml').read_text();upload=(ROOT/'.github/workflows/upload.yml').read_text();runner=(ROOT/'scripts/safe_improvement_runner.py').read_text()

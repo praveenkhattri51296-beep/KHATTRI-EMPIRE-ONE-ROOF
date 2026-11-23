@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "ULTIMATE EXTREME GOD-TIER — Reproducible Cache Prevention",
-  "ignored_roots": [".git"],
+  "ignored_roots": [".git", ".venv"],
   "forbidden_directory_names": ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
   "forbidden_file_suffixes": [".pyc", ".pyo"],
   "forbidden_exact_filenames": [".DS_Store", "Thumbs.db"],

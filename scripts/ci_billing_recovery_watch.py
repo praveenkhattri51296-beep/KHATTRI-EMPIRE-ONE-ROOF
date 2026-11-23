@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,10 +50,26 @@ def load_state() -> dict:
 
 
 def save_state(state: dict) -> None:
-    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary = STATE_PATH.with_suffix(".tmp")
-    temporary.write_text(json.dumps(state, sort_keys=True) + "\n", encoding="utf-8")
-    temporary.replace(STATE_PATH)
+    parent = STATE_PATH.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    if parent.is_symlink() or STATE_PATH.is_symlink():
+        raise OSError("CI recovery state path must not be a symlink")
+    fd, temporary_name = tempfile.mkstemp(prefix=f".{STATE_PATH.name}.", suffix=".tmp", dir=parent)
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(state, sort_keys=True) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        # Recheck before atomic replace; replace never follows a target symlink.
+        if STATE_PATH.is_symlink():
+            raise OSError("CI recovery state path became a symlink")
+        os.replace(temporary, STATE_PATH)
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def retry_candidate() -> tuple[str, int] | None:

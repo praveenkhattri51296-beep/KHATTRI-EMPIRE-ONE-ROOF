@@ -9,7 +9,7 @@ def main():
  x=json.loads(P.read_text());fail=[];lines={r['name']:r for r in x.get('score_lines',[])}
  status=json.loads((ROOT/'reports/ultimate-status.json').read_text(encoding='utf-8'))
  breakdown=status['mission_breakdown']
- expected={'CH2 Toonbaazi mission readiness':round(100*breakdown['toonbaazi']['earned']/breakdown['toonbaazi']['possible']),'Backend integrity':status['system_integrity_score'],'Recovery scoped readiness':round(100*breakdown['recovery']['earned']/breakdown['recovery']['possible']),'Arena improvement delivery':68}
+ expected={'CH2 Toonbaazi mission readiness':round(100*breakdown['toonbaazi']['earned']/breakdown['toonbaazi']['possible']),'Backend integrity':status['system_integrity_score'],'Recovery scoped readiness':round(100*breakdown['recovery']['earned']/breakdown['recovery']['possible']),'Arena improvement delivery':66}
  try:
   from scripts.ch1_owner_receipt_gate import evaluate as receipt_evaluate
  except ModuleNotFoundError:
@@ -33,7 +33,7 @@ def main():
      or (counts_valid and (earned!=round(100*passed/configured) or queue.get('state')!=f'SNAPSHOT NOT LIVE · {passed}/{configured} CHECKS'))):
   fail.append('safe queue snapshot must have consistent counts, a timestamp and a not-live label')
  dims=x.get('arena_improvement',{}).get('dimensions',[])
- if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=68:fail.append('Arena improvement arithmetic drift')
+ if len(dims)!=10 or sum(r.get('maximum',0) for r in dims)!=100 or sum(r.get('earned',0) for r in dims)!=66:fail.append('Arena improvement arithmetic drift')
  work_lines=x.get('work_lines',[])
  if lines.get('CH2 Toonbaazi mission readiness',{}).get('state')!='PENDING_LAST_PRESERVED_PLANNING':fail.append('CH2 score presentation conflicts with strict progression')
  if len(work_lines)!=7 or len(x.get('scheduled',[]))!=6:fail.append('parent work line coverage drift')

@@ -51,7 +51,7 @@
     {
       "emoji": "🤖",
       "name": "Arena improvement delivery",
-      "earned": 68,
+      "earned": 66,
       "possible": 100,
       "state": "NON_INDEPENDENT_DELIVERY_SCORE"
     },
@@ -67,7 +67,7 @@
     }
   ],
   "arena_improvement": {
-    "score": 68,
+    "score": 66,
     "maximum": 100,
     "scope": "non-independent repository/operator delivery; not final creative quality",
     "dimensions": [
@@ -98,8 +98,8 @@
       {
         "name": "backend_verification",
         "maximum": 10,
-        "earned": 10,
-        "evidence": "Tests, CI, kill switch and fail-closed gates healthy"
+        "earned": 8,
+        "evidence": "Local tests and fail-closed gates pass; GitHub Actions is billing-blocked before test steps"
       },
       {
         "name": "secure_backup_and_storage",

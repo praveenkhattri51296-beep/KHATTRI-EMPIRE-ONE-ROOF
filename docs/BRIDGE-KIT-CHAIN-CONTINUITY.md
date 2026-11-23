@@ -1,0 +1,35 @@
+# Bridge ↔ Kit continuity map
+
+Status: evidence-linked engineering record; **not** a claim of live device access, and not an install/run instruction.
+
+## Owner report and previous-agent gap
+
+The owner says the laptop bridge and its key were already created and used for the earlier live/automatic workflow, while a separate agent produced the laptop kit. Record that as owner-provided history. The repo/provider evidence now available does not show those two paths connected: it shows bridge artifacts and kit artifacts side by side, but no authenticated key hand-off, no live bridge session, and no bridge agent launched by the kit's 24/7 start script. The earlier handoff confused “bridge code/key exists” with “bridge is connected to the current kit and proven live.”
+
+## What the files actually chain together
+
+| Layer | Evidence | Capability proven | Not proven |
+|---|---|---|---|
+| Existing user-reported bridge key | Owner report; cloud metadata also shows an active `BRIDGE-LAPTOP` folder containing files named `bridge-private-key.pem`, `public-key.pem`, and old bridge/token artifacts | A key artifact/folder exists by report/metadata | Key contents, exact key lineage, permissions, laptop possession, current validity, or relationship to the kit. Secret bytes were not opened or copied. |
+| Retired legacy bridge | Quarantine record and static review identify the old `bridge.js` / `autopilot.py` / installer family; prior review found upload-capable legacy code and unsafe persistence/bypass paths | This is legacy material requiring isolation | Safe to run, or the owner's new key belongs to it. Do not revive it or use its private key in the kit. |
+| Current portable verifier | `bridge/ch1-verifier-v10/` is a user-run, read-only YouTube channel verifier. Its README says owner consent is required; it is not a remote laptop bridge and is not a publisher. | Local verifier behavior in source and tests | That the owner ran it on this laptop, that an OAuth receipt is fresh, or that it connects to the kit. |
+| Kit bridge inventory agent | `kit-source-v11.23/bridge_device_agent.py` is a bounded local metadata inventory agent; default mode does not read file contents. The `--hash` option does read allowed file bytes for hashes. `5-RUN-BRIDGE-DEVICE-AGENT.cmd` launches both metadata and hash modes and explicitly says to upload the manifest by hand. | The source/package contains a local inventory tool | A key-based session, autonomous Drive upload, or 24/7 agent operation. |
+| Kit 24/7 launcher | `1-START-LIVE-24X7-CORE-V11.cmd` launches worker, updater, runtime mirror, nightly status, and scheduler. It does not launch `bridge_device_agent.py` or the manual bridge command. | Source-level auto-start/watchdog for those kit components | Windows task registration, live process health, or bridge connectivity on the laptop. |
+| Owner-approval bridge contract | `config/laptop-owner-approval-bridge-contract.json` and `bridge/ch1-verifier-v10/verifier.py` explicitly hold live readiness at zero unless device identity and an outbound session are verified. | Fail-closed policy intent | Installed agent, pinned Owner public-key fingerprint, authenticated device, or a working live session. |
+| v11.30 kit candidate | Drive package root has one corrected v11.30 ZIP and SHA index. Builder self-check and isolated apply/rollback passed. | Candidate package integrity and updater compatibility in a disposable fixture | Drive Desktop receipt, laptop application, startup, or a healthy bridge session. |
+
+## Key-safety and cleanup decision
+
+A cloud folder contains private-key-named material and retired bridge/token artifacts. Its contents were not read. Because the owner says a bridge key is an important existing asset, it was not deleted, moved, copied into the kit, or used to authenticate anything. Filename presence alone cannot establish that it is the current key or that it is safe. Keep this folder isolated and preserve the evidence; do not reuse the legacy private key unless its provenance, access controls, and intended protocol are independently established. This is not a claim that the key is compromised.
+
+No other same-named runtime/bridge copy is automatically disposable. No bulk delete or folder consolidation is authorized by similarity of name/version alone.
+
+## Correct combined-chain status
+
+1. **Bridge source/key:** exists by owner report and metadata, but the key-to-device-to-current-kit binding is unverified.
+2. **Kit source/package:** v11.30.0 is built, uploaded to the kit sync root, and passes local package verification plus isolated apply/rollback.
+3. **Composition:** not implemented as a live bridge. The 24/7 launcher does not call the inventory agent; the current inventory command is manual and does not use the reported key.
+4. **Laptop runtime:** unverified. Drive status records conflict on kit version and point to stale/degraded heartbeat/mirror data; timestamps also include future-dated provider values relative to the trusted session date.
+5. **Publishing:** remains disabled/unauthorized. Bridge key possession is not Owner identity proof and must not unlock publishing or arbitrary remote execution.
+
+This continuity record corrects earlier agent handoffs: **“bridge key created,” “kit built,” “package uploaded,” and “bridge live with kit” are four different states.** Only the first three have some supporting evidence; the fourth has not been demonstrated. No user restatement is needed; continue from this chain and preserve the key material without reviving unsafe legacy code.

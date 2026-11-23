@@ -1107,9 +1107,12 @@ def _supervise_sidecars_inner(ledger_path: Any, boot_utc: datetime | None,
                 last = datetime.fromisoformat(last_raw.strip().replace("Z", "+00:00"))
                 if last.tzinfo is None:
                     last = last.replace(tzinfo=timezone.utc)
-                if (now - last).total_seconds() < cooldown:
+                since_spawn = (now - last).total_seconds()
+                if (-_SUPERVISE_SKEW_TOLERANCE_SECONDS <= since_spawn < cooldown):
                     entry["action"] = "cooldown_wait"
                     continue
+                # A far-future cooldown stamp is invalid evidence; do not let it
+                # suppress recovery indefinitely. A successful respawn rewrites it.
             except ValueError:
                 pass
         rel, tail = spawn_specs[title]

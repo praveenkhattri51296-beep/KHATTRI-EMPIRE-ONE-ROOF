@@ -903,6 +903,21 @@ class V1123SupervisorTests(unittest.TestCase):
             self.assertEqual(
                 receipt2["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
 
+    def test_future_cooldown_timestamp_cannot_suppress_recovery(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
+            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
+            kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
+            (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
+                {"KHATTRI-DRIVE-MIRROR": {
+                    "last_spawn_utc": (self.NOW + timedelta(days=1)).isoformat()}}))
+            runner = SuperviseRunner()
+            receipt = self._run(ledger, runner)
+            self.assertEqual(
+                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
+            self.assertEqual(runner.calls,
+                             [("kill", "KHATTRI-DRIVE-MIRROR"),
+                              ("spawn", "KHATTRI-DRIVE-MIRROR")])
+
     def test_halt_guards_forbid_respawn(self):
         for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
                             ("SECURITY-HALT.flag", "runtime")):

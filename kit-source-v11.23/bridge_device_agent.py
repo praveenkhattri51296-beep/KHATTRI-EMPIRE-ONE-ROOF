@@ -91,6 +91,11 @@ def build_manifest(roots: list[Path], *, do_hash: bool = False,
     for root in roots:
         drives_seen.append(str(root))
         try:
+            # os.walk follows a symlink when it is supplied as the top-level
+            # root, even with followlinks=False. Refuse that root explicitly.
+            if root.is_symlink() or not root.is_dir():
+                skipped += 1
+                continue
             walker = os.walk(root, followlinks=False)
             for dirpath, dirnames, filenames in walker:
                 base = Path(dirpath)

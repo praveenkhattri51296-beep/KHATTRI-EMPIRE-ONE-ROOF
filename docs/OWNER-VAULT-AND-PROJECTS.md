@@ -81,15 +81,20 @@ pehle sync complete hone dein. Conflict aaye to dono versions preserve karke
 review karein; automatic delete, merge ya overwrite nahin. Google Drive sync
 alone is not an independent backup. No zero-conflict or zero-loss guarantee.
 
-The latest narrow Drive metadata read found the known `PERSONAL_ENCRYPTED_VAULT`
-folder at My Drive root with one direct active child folder. The earlier photo
-showed a same-named folder under the `DO NOT TOUCH — KHATTRI HERE` folder; the
-owner subsequently stated that they moved that same folder out themselves.
-Do not move it back, merge or delete anything automatically. The child
-previously reported one owner permission, `shared=false`, and zero direct active
-children at that earlier moment. These are point-in-time metadata observations,
-not proof of encryption, exclusive access, all other locations, backup, or
-recovery. This metadata read made no changes.
+A fresh read-only Drive metadata check on 2026-11-21 found the known
+`PERSONAL_ENCRYPTED_VAULT` at My Drive root, `shared=false`, with one owner
+permission. It has two direct child folders, including the existing
+`My-Vault-01`. That folder has seven direct items: Cryptomator-named config/key
+files and one `d` tree. Metadata-only inspection found nested `.c9r`-named
+files, consistent with encrypted-vault storage. No content was downloaded or
+decrypted; this does not prove the vault unlocks, is complete, is synced to the
+laptop, or has a tested restore. The separate `Privacy lock owner permission`
+folder remains present. The earlier photo showed a same-named folder under the
+`DO NOT TOUCH — KHATTRI HERE` folder; the owner subsequently stated that they
+moved that same folder out themselves. Do not move it back, merge or delete
+anything automatically. These are point-in-time metadata observations, not
+proof of account quota, full exclusivity, backup, or recovery. This metadata
+read made no changes.
 
 ## Bridge ZIP ka option — metadata-only
 

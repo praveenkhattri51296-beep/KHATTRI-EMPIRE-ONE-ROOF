@@ -55,6 +55,7 @@ class LaptopBridgeContractTests(unittest.TestCase):
         self.assertFalse(observation["content_opened"])
         self.assertFalse(observation["laptop_sync_verified"])
         self.assertIsNone(observation["account_quota_bytes"])
+        self.assertNotIn("dropbox_used_bytes", evidence)
 
     def test_owner_reported_drives_are_candidates_not_observed_evidence(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))

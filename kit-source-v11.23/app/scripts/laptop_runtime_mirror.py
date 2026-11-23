@@ -71,6 +71,9 @@ CANONICAL_DRIVE_FOLDER_ID = "1uHhr6rudqBtoHv7LlWy46UWLcED37s1F"
 MIRROR_TARGET_NAMES = ("runtime", "KHATTRI-BLIND-OUTPUT")
 MIRROR_TARGET_MAX_DEPTH = 5
 KIT_SYNC_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+# Drive metadata identifies this unversioned kit folder as the canonical
+# telemetry location. Never choose a runtime under an arbitrary old kit copy.
+CANONICAL_KIT_FOLDER_NAME = "Khattri-Sovereign-Core-v11-Laptop-Kit"
 
 MIRRORABLE = (
     "heartbeat.json",
@@ -338,17 +341,16 @@ def _looks_like_drive_root(path: Path) -> bool:
     return any(part.casefold() == "my drive" for part in parts)
 
 
-def _find_mirror_target(sync_root: Path) -> Path | None:
-    """Locate the telemetry folder under the sync root (bounded, offline).
+def _find_mirror_target(sync_root: Path) -> tuple[Path | None, str]:
+    """Find one unambiguous, canonical telemetry directory under Drive sync.
 
-    Walks at most MIRROR_TARGET_MAX_DEPTH levels looking for a folder named
-    `runtime` or `KHATTRI-BLIND-OUTPUT` that already holds heartbeat.json.
-    A match under the kit sync folder (00-KHATTRI-LAPTOP-24X7-CORE-V11) wins
-    over any other. Returns None when nothing matches, so the caller can fall
-    back to creating `<sync_root>/runtime` rather than the My Drive root.
+    Search is bounded/offline and never follows symlinks. Prefer the stable,
+    unversioned canonical kit folder identified by Drive metadata. A single
+    noncanonical match remains a backward-compatible fallback; multiple
+    matches without a canonical parent fail closed instead of choosing an
+    arbitrary stale kit runtime.
     """
     matches: list[Path] = []
-    # Iterative deepening walk; skip hidden/system noise and never follow links.
     frontier: list[tuple[Path, int]] = [(sync_root, 0)]
     seen: set[str] = set()
     while frontier:
@@ -363,7 +365,8 @@ def _find_mirror_target(sync_root: Path) -> Path | None:
             continue
         seen.add(key)
         try:
-            if current.name in MIRROR_TARGET_NAMES and (current / "heartbeat.json").is_file():
+            if (current.name.casefold() in {n.casefold() for n in MIRROR_TARGET_NAMES}
+                    and (current / "heartbeat.json").is_file()):
                 matches.append(current)
             if depth == MIRROR_TARGET_MAX_DEPTH:
                 continue
@@ -375,12 +378,20 @@ def _find_mirror_target(sync_root: Path) -> Path | None:
                     continue
         except OSError:
             continue
-    if not matches:
-        return None
-    for match in matches:
-        if KIT_SYNC_FOLDER_NAME in match.parts:
-            return match
-    return matches[0]
+    canonical = [
+        match for match in matches
+        if any(part.casefold() == CANONICAL_KIT_FOLDER_NAME.casefold()
+               for part in match.parts)
+    ]
+    if len(canonical) == 1:
+        return canonical[0], "canonical_kit_runtime"
+    if len(canonical) > 1:
+        return None, "ambiguous_canonical_runtime_targets"
+    if len(matches) == 1:
+        return matches[0], "single_runtime_target"
+    if len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
+    return None, "no_existing_runtime_target"
 
 
 def detect_dest() -> tuple[Path | None, str]:
@@ -393,9 +404,11 @@ def detect_dest() -> tuple[Path | None, str]:
     for cand in candidate_roots():
         try:
             if cand.is_dir():
-                target = _find_mirror_target(cand)
+                target, target_reason = _find_mirror_target(cand)
                 if target is not None:
-                    return target, "detected_target_folder"
+                    return target, f"detected_{target_reason}"
+                if target_reason.startswith("ambiguous_"):
+                    return None, target_reason
                 return cand / "runtime", "detected_root_target_created"
         except OSError:
             continue

@@ -667,7 +667,6 @@ class V1123KeepaliveTests(unittest.TestCase):
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         reviewed_drift = {
             "app/scripts/laptop_runtime_mirror.py": "c68aa2b60d91f7a79b193ea3fef73102350142d49ea870c85e3556b2121711ce",
-            "app/scripts/e4d_probe.py": "2bf9de4b847b657aac4cd475951b3a016f61b0498ecc9b970c59ddb6e1acd060",
             "app/scripts/auto_updater.py": "73581009391d74fa20eebe1721f068657d95f4be18977cae8ad548f3a1aeaf0d",
         }
         for rel in ("app/scripts/sovereign_scheduler.py",

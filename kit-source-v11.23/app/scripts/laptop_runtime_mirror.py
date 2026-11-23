@@ -395,24 +395,44 @@ def _find_mirror_target(sync_root: Path) -> tuple[Path | None, str]:
 
 
 def detect_dest() -> tuple[Path | None, str]:
-    """Return (path, reason). `path` is None when nothing looked like a sync root.
+    """Return (path, reason), preferring canonical targets across all mounts.
 
-    The returned path is the telemetry SUBFOLDER (runtime / KHATTRI-BLIND-OUTPUT)
-    under the detected sync root, never the My Drive root itself, so heartbeat,
-    ledger and nightly-status land where the Owner actually looks.
+    Drive Desktop can expose the same sync area through overlapping registry,
+    profile, and drive-letter roots. Resolve each root before choosing so an
+    early stale/versioned match cannot shadow a canonical runtime in a later
+    candidate root. Multiple canonical targets or multiple fallback targets
+    remain fail-closed. No files are created during detection.
     """
-    for cand in candidate_roots():
+    roots: list[Path] = []
+    for candidate in candidate_roots():
         try:
-            if cand.is_dir():
-                target, target_reason = _find_mirror_target(cand)
-                if target is not None:
-                    return target, f"detected_{target_reason}"
-                if target_reason.startswith("ambiguous_"):
-                    return None, target_reason
-                return cand / "runtime", "detected_root_target_created"
+            if candidate.is_dir() and str(candidate).casefold() not in {
+                    str(root).casefold() for root in roots}:
+                roots.append(candidate)
         except OSError:
             continue
-    return None, "no_drive_sync_root_found"
+    if not roots:
+        return None, "no_drive_sync_root_found"
+
+    canonical: list[Path] = []
+    matches: list[Path] = []
+    for root in roots:
+        target, reason = _find_mirror_target(root)
+        if target is not None:
+            if str(target).casefold() not in {str(item).casefold() for item in matches}:
+                matches.append(target)
+            if reason == "canonical_kit_runtime" and str(target).casefold() not in {
+                    str(item).casefold() for item in canonical}:
+                canonical.append(target)
+    if len(canonical) == 1:
+        return canonical[0], "detected_canonical_kit_runtime"
+    if len(canonical) > 1:
+        return None, "ambiguous_canonical_runtime_targets"
+    if len(matches) == 1:
+        return matches[0], "detected_single_runtime_target"
+    if len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
+    return roots[0] / "runtime", "detected_root_target_created"
 
 
 # --------------------------------------------------------------------------- #

@@ -1,6 +1,7 @@
 import importlib.util
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -44,6 +45,35 @@ class MirrorTargetRoutingTests(unittest.TestCase):
 
             self.assertIsNone(target)
             self.assertEqual(reason, "ambiguous_runtime_targets")
+
+    def test_detect_dest_prefers_canonical_across_overlapping_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            stale_root = base / "My Drive" / "stale-view"
+            canonical_root = base / "My Drive" / "canonical-view"
+            stale = self._runtime(stale_root, "Khattri-Sovereign-Core-v11.17-Laptop-Kit")
+            canonical = self._runtime(canonical_root, MIRROR.CANONICAL_KIT_FOLDER_NAME)
+
+            with mock.patch.object(MIRROR, "candidate_roots", return_value=[stale_root, canonical_root]):
+                target, reason = MIRROR.detect_dest()
+
+            self.assertEqual(target, canonical)
+            self.assertNotEqual(target, stale)
+            self.assertEqual(reason, "detected_canonical_kit_runtime")
+
+    def test_detect_dest_refuses_multiple_canonical_targets_across_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            first_root = base / "My Drive" / "first"
+            second_root = base / "My Drive" / "second"
+            self._runtime(first_root, MIRROR.CANONICAL_KIT_FOLDER_NAME)
+            self._runtime(second_root, MIRROR.CANONICAL_KIT_FOLDER_NAME)
+
+            with mock.patch.object(MIRROR, "candidate_roots", return_value=[first_root, second_root]):
+                target, reason = MIRROR.detect_dest()
+
+            self.assertIsNone(target)
+            self.assertEqual(reason, "ambiguous_canonical_runtime_targets")
 
     def test_no_existing_target_reports_absence_for_safe_root_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:

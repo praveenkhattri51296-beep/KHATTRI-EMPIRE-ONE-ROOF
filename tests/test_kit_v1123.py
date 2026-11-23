@@ -670,7 +670,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "18181e835664e8b932c1139c7b66c6b713681050d1c71bb509809e6202a95d74",
+            "app/scripts/laptop_runtime_mirror.py": "d8b3d594c263fb13315783b3541fb77e54d55431b3dc38224a4d5f20eb240dae",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "73581009391d74fa20eebe1721f068657d95f4be18977cae8ad548f3a1aeaf0d",
         }

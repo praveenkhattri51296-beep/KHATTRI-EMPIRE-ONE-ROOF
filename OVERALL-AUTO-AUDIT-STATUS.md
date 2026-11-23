@@ -1,5 +1,12 @@
 # Overall automation status — 2026-11-23 (UTC)
 
+## Percentage and scope — read this first
+
+- **35/100 is a repository-defined mission score only**, from `scripts/ultimate_status.py` (backend 0/10 + CH1 14/30 + Toonbaazi 18/50 + recovery 3/10). It is not a measured percentage of the user's full ecosystem, auto-fix completion, deployment, recovery readiness, or 24/7 uptime.
+- **Overall end-to-end completion remains unquantified**: no verified finite inventory/denominator across all cloud files, devices, services, history, and future requirements. Do not convert `?%` into a guessed global percentage. This is an evidence limitation, not a missing progress report.
+- **Acceptance chain status:** repo-local tests/preflight = verified for their recorded scope; remote CI = billing blocked before job steps; cloud package presence = verified for specifically named artifacts only; laptop install/health, owner-offline operation, continuous hosted backend, private 1 TB capacity, end-to-end recovery, and publishing authorization = not verified; cleanup = held pending content/provenance/disposition proof. Nothing here constitutes deployment/live 24/7 proof.
+- **Next safe chain:** reconcile one bounded source/inventory slice → record exact evidence and contradictions → assign a finite denominator only for that slice → fix/test repository-owned defects in isolation → verify package/source provenance → deploy only with authorized durable host/device access → test independent health/restore → propose exact-item reversible cleanup only after provenance and backup proof. No background agent persists after this session; no perpetual work is running between turns.
+
 ## Verified now
 
 - Branch: `arena/23b5902b-youtube-uploader`; current local HEAD checked during this audit: `94bb79e` before the next report-only update.

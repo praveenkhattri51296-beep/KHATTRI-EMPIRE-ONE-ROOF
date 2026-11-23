@@ -278,34 +278,68 @@ def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
 # --------------------------------------------------------------------------- #
 # Candidate discovery + verification
 # --------------------------------------------------------------------------- #
+MAX_CANDIDATE_SCAN_DEPTH = 6
+MAX_CANDIDATE_SCAN_DIRS = 4096
+_SKIP_CANDIDATE_DIRS = {"archive", "archives", "scratch"}
+
+
 def find_candidates(sync_dir: Path) -> list[tuple[tuple[int, int, int], Path, Path]]:
-    """(version, zip, sha_index) for every well-formed candidate, newest first."""
+    """Find paired kit archives in a bounded Drive-sync subtree, newest first.
+
+    Releases may be in the sync folder itself or in a nested ``runtime``
+    directory. Do not follow symlinks/reparse-like links or inspect updater
+    backups/staging; hitting the directory bound raises rather than claiming
+    ``up_to_date`` from a partial scan.
+    """
     out: list[tuple[tuple[int, int, int], Path, Path]] = []
-    if not sync_dir.is_dir():
+    if not sync_dir.is_dir() or sync_dir.is_symlink():
         return out
-    try:
-        names = [p.name for p in sync_dir.iterdir() if p.is_file()]
-    except OSError:
-        return out
-    by_minor: dict[int, Path] = {}
-    sha_by_minor: dict[int, Path] = {}
-    for name in names:
-        m = ZIP_RE.match(name)
-        if m:
-            by_minor[int(m.group(1))] = sync_dir / name
-            continue
-        s = SHA_RE.match(name)
-        if s:
-            sha_by_minor[int(s.group(1))] = sync_dir / name
-    for minor, zpath in by_minor.items():
-        spath = sha_by_minor.get(minor)
-        if spath is None:
-            continue
-        # Filename carries v11.<minor>; the kit's own VERSION.json (checked
-        # after extraction) carries the full x.y.z. Treat the filename minor
-        # as the ordering key and require a strictly newer minor.
-        out.append(((11, minor, 0), zpath, spath))
-    out.sort(key=lambda t: t[0], reverse=True)
+    stack: list[tuple[Path, int]] = [(sync_dir, 0)]
+    visited = 0
+    while stack:
+        folder, depth = stack.pop()
+        visited += 1
+        if visited > MAX_CANDIDATE_SCAN_DIRS:
+            raise ValueError("candidate_scan_directory_limit")
+        try:
+            entries = sorted(folder.iterdir(), key=lambda p: p.name.casefold())
+        except OSError:
+            # A partial traversal cannot establish that the selected version
+            # is the newest, so fail closed rather than reporting up_to_date.
+            raise OSError("candidate_scan_unreadable_directory")
+        by_minor: dict[int, Path] = {}
+        sha_by_minor: dict[int, Path] = {}
+        child_dirs: list[Path] = []
+        for path in entries:
+            try:
+                if path.is_symlink():
+                    continue
+                if path.is_dir():
+                    if (depth < MAX_CANDIDATE_SCAN_DEPTH
+                            and path.name.casefold() not in _SKIP_CANDIDATE_DIRS
+                            and not path.name.casefold().startswith(("backup-", "failed-", ".update-staging-"))):
+                        child_dirs.append(path)
+                    continue
+                if not path.is_file():
+                    continue
+            except OSError:
+                raise OSError("candidate_scan_unreadable_entry")
+            m = ZIP_RE.match(path.name)
+            if m:
+                by_minor[int(m.group(1))] = path
+                continue
+            match = SHA_RE.match(path.name)
+            if match:
+                sha_by_minor[int(match.group(1))] = path
+        for minor, zpath in by_minor.items():
+            spath = sha_by_minor.get(minor)
+            if spath is not None:
+                out.append(((11, minor, 0), zpath, spath))
+        # Reverse push makes traversal order deterministic; final sort below
+        # is also stable across filesystem enumeration orders.
+        stack.extend((child, depth + 1) for child in reversed(child_dirs))
+    out.sort(key=lambda t: (-t[0][0], -t[0][1], -t[0][2],
+                            str(t[1]).casefold(), str(t[2]).casefold()))
     return out
 
 
@@ -926,6 +960,24 @@ def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
     if not candidates:
         return 2, notes + ["AUTO_UPDATE_NO_CANDIDATE"]
 
+    newer = [item for item in candidates if _cmp(item[0], current) > 0]
+    if newer:
+        newest_version = newer[0][0]
+        same_version = [item for item in newer if item[0] == newest_version]
+        try:
+            identities = {
+                (_sha256_file(zip_path), _sha256_file(index_path))
+                for _, zip_path, index_path in same_version
+            }
+        except OSError:
+            return 1, notes + ["AUTO_UPDATE_REFUSED reason=candidate_identity_unreadable"]
+        if len(identities) != 1:
+            locations = [str(zip_path) for _, zip_path, _ in same_version]
+            return 1, notes + [
+                "AUTO_UPDATE_REFUSED reason=conflicting_same_version_candidates "
+                f"version={newest_version} locations={json.dumps(locations, ensure_ascii=True)}"
+            ]
+
     # Newest candidate strictly newer than the running kit. Zero-byte zips
     # (Drive placeholders mid-sync) are skipped, never chosen, so a newer
     # but not-yet-downloaded zip cannot shadow an older ready one.
@@ -947,7 +999,7 @@ def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
         return 2, notes + [f"AUTO_UPDATE_UP_TO_DATE newest={newest} current={current_str}"]
 
     version, zpath, spath = chosen
-    notes.append(f"AUTO_UPDATE_CANDIDATE zip={zpath.name} version={version}")
+    notes.append(f"AUTO_UPDATE_CANDIDATE zip={_diag_path(zpath)} version={version}")
 
     index = parse_sha_index(spath)
     ok, reason = verify_zip_against_index(zpath, index)

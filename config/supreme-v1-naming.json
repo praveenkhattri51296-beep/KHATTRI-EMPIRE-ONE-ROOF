@@ -10,13 +10,48 @@
     "canonical_folder_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
     "legacy_folder_name": "00-KHATTRI-LAPTOP-24X7-CORE-V11",
     "layout": [
-      {"order": "00", "name": "00-CONTROL", "job": "Owner rules, naming contract, release manifest"},
-      {"order": "01", "name": "01-CORE-KIT", "job": "Only the current verified kit trio"},
-      {"order": "02", "name": "02-TESTS-AND-DIAMONDS", "job": "Non-junk tests, diamonds, voices, QC winners"},
-      {"order": "03", "name": "03-RUNTIME-PROOF", "job": "Device heartbeat, updater, mirror and manifest receipts"},
-      {"order": "04", "name": "04-UPLOADER", "job": "YouTube legal uploader only"},
-      {"order": "05", "name": "05-REPORTS", "job": "Human-readable status reports only"},
-      {"order": "09", "name": "09-VERSION-HISTORY", "job": "Superseded but retained kits; never active candidates"}
+      {
+        "order": "00",
+        "name": "00-CONTROL",
+        "job": "Owner rules, naming contract, release manifest",
+        "folder_id": "1_QXuOXLSW7lk6hLZjrIa2FAxs9pyuPmk"
+      },
+      {
+        "order": "01",
+        "name": "01-CORE-KIT",
+        "job": "Only the current verified kit trio",
+        "folder_id": "1tsBHT1t3KljMj7B5ipfBuyBhFSqa9cFK"
+      },
+      {
+        "order": "02",
+        "name": "02-TESTS-AND-DIAMONDS",
+        "job": "Non-junk tests, diamonds, voices, QC winners",
+        "folder_id": "1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL"
+      },
+      {
+        "order": "03",
+        "name": "03-RUNTIME-PROOF",
+        "job": "Device heartbeat, updater, mirror and manifest receipts",
+        "folder_id": "14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2"
+      },
+      {
+        "order": "04",
+        "name": "04-UPLOADER",
+        "job": "YouTube legal uploader only",
+        "folder_id": "1n2FxuP129evpiAjBx71V7WkBLwI6838d"
+      },
+      {
+        "order": "05",
+        "name": "05-REPORTS",
+        "job": "Human-readable status reports only",
+        "folder_id": "1h0d9E7DJCfnY1wGllxOe7sgdcGqmmxNM"
+      },
+      {
+        "order": "09",
+        "name": "09-VERSION-HISTORY",
+        "job": "Superseded but retained kits; never active candidates",
+        "folder_id": "1TSjtVuHlOt3EHa7qiV8ilEnhxWMTiw3O"
+      }
     ]
   },
   "dropbox": {
@@ -33,8 +68,14 @@
     "legacy_index_template": "SHA256-KIT-V11.{minor}.txt"
   },
   "sync": {
-    "canonical_kit_folder_names": ["KHATTRI-SUPREME-V1-Laptop-Kit", "KHATTRI-SUPREME-V1"],
-    "legacy_kit_folder_names": ["Khattri-Sovereign-Core-v11-Laptop-Kit", "Khattri-Sovereign-Core-v11"]
+    "canonical_kit_folder_names": [
+      "KHATTRI-SUPREME-V1-Laptop-Kit",
+      "KHATTRI-SUPREME-V1"
+    ],
+    "legacy_kit_folder_names": [
+      "Khattri-Sovereign-Core-v11-Laptop-Kit",
+      "Khattri-Sovereign-Core-v11"
+    ]
   },
   "retention": {
     "old_versions": "retain inside 09-VERSION-HISTORY, never as active updater candidates",

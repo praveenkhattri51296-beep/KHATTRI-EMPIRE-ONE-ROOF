@@ -18,6 +18,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CH1LaunchScheduleGateTests(unittest.TestCase):
+    def test_drive_owner_public_key_matches_hardcoded_spki_pin(self):
+        # Public key only; the private key is never present in tests/repository.
+        pem = (
+            "-----BEGIN PUBLIC KEY-----\n"
+            "MCowBQYDK2VwAyEAPLp99l/ha1rIgO2bzU3s62v2Xp3zaGyw6+SBV185jDA=\n"
+            "-----END PUBLIC KEY-----\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            public_key = Path(tmp) / "owner-pub.pem"
+            public_key.write_text(pem, encoding="ascii")
+            self.assertEqual(
+                gate.owner_public_key_fingerprint(public_key),
+                gate.TRUSTED_OWNER_PUBKEY_SHA256,
+            )
+
     def test_committed_launch_schedule_passes_and_summary_is_scanner_safe(self):
         report, failures = gate.run_gate(ROOT)
         self.assertEqual(failures, [])
@@ -465,7 +480,9 @@ class UploadExecutionGateTests(unittest.TestCase):
             consent_signature_path=self.owner.signature,
         )
         arguments.update(overrides)
-        return _cli_main.build_upload_execution_gate(ROOT, **arguments)
+        pinned_test_key = gate.owner_public_key_fingerprint(self.owner.public_key)
+        with mock.patch.object(gate, "TRUSTED_OWNER_PUBKEY_SHA256", pinned_test_key):
+            return _cli_main.build_upload_execution_gate(ROOT, **arguments)
 
     def test_closed_by_default_when_no_consent_is_supplied(self) -> None:
         report = _cli_main.build_upload_execution_gate(ROOT, slot_id=UPLOAD_SLOT)
@@ -538,6 +555,17 @@ class UploadExecutionGateTests(unittest.TestCase):
         self.assertFalse(report["upload_authorized"])
         self.assertEqual(report["state"], "BLOCKED_CONSENT")
         self.assertIn("ed25519_signature_mismatch", report["failures"])
+
+    def test_consent_signed_by_unpinned_key_is_rejected(self) -> None:
+        attacker = _SignedOwner(self.tmp / "attacker-unpinned", _consent_document())
+        report = self._gate(
+            consent_path=attacker.consent,
+            owner_pubkey_path=attacker.public_key,
+            consent_signature_path=attacker.signature,
+        )
+        self.assertFalse(report["upload_authorized"])
+        self.assertIn("owner_pubkey_fingerprint_mismatch", report["failures"])
+        self.assertFalse(report["consent"]["owner_verified"])
 
     def test_delete_authorization_can_never_be_granted(self) -> None:
         self.owner.sign(_consent_document(delete_authorized=True))
@@ -1306,8 +1334,8 @@ class Ch1GoPackTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertIn("unknown_slot", report["reason"])
 
-    def test_pack_document_passes_the_real_consent_verifier(self) -> None:
-        """End-to-end: build, sign with a throwaway key, verify through the gate."""
+    def test_pack_document_with_throwaway_key_is_rejected_as_unpinned(self) -> None:
+        """A cryptographically valid throwaway key cannot impersonate the Owner."""
         if not shutil.which("openssl"):
             self.skipTest("openssl not available")
         key = self.tmp / "k.pem"
@@ -1328,8 +1356,9 @@ class Ch1GoPackTests(unittest.TestCase):
             consent_signature_path=sig,
             slot_id="S01_A",
         )
-        self.assertTrue(verdict["authorized"], verdict.get("failures"))
-        self.assertTrue(verdict["owner_verified"])
+        self.assertFalse(verdict["authorized"])
+        self.assertIn("owner_pubkey_fingerprint_mismatch", verdict["failures"])
+        self.assertFalse(verdict["owner_verified"])
         self.assertIs(verdict["upload_executed"], False)
 
     def test_a_tampered_pack_fails_verification(self) -> None:
@@ -1420,7 +1449,9 @@ class DaemonAuditSeesRealFilesTests(unittest.TestCase):
                        check=True, capture_output=True)
         shutil.copy(consent, self.tmp / "S01_A.consent.json")
         refusals = self._audit(consent_dir=self.tmp, owner_pubkey_path=pub)
-        self.assertNotIn("R-CONSENT", [r["rule"] for r in refusals])
+        self.assertIn("R-CONSENT", [r["rule"] for r in refusals])
+        self.assertIn("owner_pubkey_fingerprint_mismatch",
+                      " ".join(r["detail"] for r in refusals))
 
     def test_tampered_consent_is_refused(self) -> None:
         if not shutil.which("openssl"):
@@ -2077,17 +2108,15 @@ class GateDerivedPublishAuthorityTests(unittest.TestCase):
         self.assertEqual(report["slots_gate_authorized"], [])
 
     @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
-    def test_valid_signed_consent_authorizes_exactly_that_slot(self) -> None:
+    def test_valid_signature_from_unpinned_test_key_cannot_authorize_slot(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fake = self._fake_root(Path(tmp) / "root", claim_slots=[UPLOAD_SLOT])
             owner = _SignedOwner(Path(tmp) / "owner")
             report, failures = gate.run_gate(fake, **self._consent_kwargs(owner))
-        self.assertEqual(failures, [])
-        self.assertIs(report["publish_authorized"], True)
-        self.assertEqual(report["slots_gate_authorized"], [UPLOAD_SLOT])
-        self.assertEqual(report["slot_publish_authorized"][UPLOAD_SLOT], True)
-        self.assertTrue(all(v is False for sid, v in report["slot_publish_authorized"].items() if sid != UPLOAD_SLOT))
-        self.assertEqual(report["state"], "LAUNCH_KIT_VERIFIED_GATE_DERIVED_AUTHORIZATION_ACTIVE")
+        self.assertTrue(failures)
+        self.assertIs(report["publish_authorized"], False)
+        self.assertEqual(report["slots_gate_authorized"], [])
+        self.assertFalse(report["slot_publish_authorized"][UPLOAD_SLOT])
 
     @unittest.skipIf(_openssl() is None, "openssl binary is required for Ed25519 consent proofs")
     def test_consent_scoped_to_another_slot_does_not_authorize(self) -> None:

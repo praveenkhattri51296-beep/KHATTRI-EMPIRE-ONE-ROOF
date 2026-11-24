@@ -106,6 +106,16 @@ class SupremeV1NamingTests(unittest.TestCase):
             found = UPDATER.find_candidates(sync)
             self.assertEqual([item[0] for item in found], [(11, 40, 0), (11, 39, 0)])
 
+    def test_version_history_folder_is_not_an_active_update_candidate(self):
+        self.assertIn("09-version-history", UPDATER._SKIP_CANDIDATE_DIRS)
+        with tempfile.TemporaryDirectory() as tmp:
+            sync = Path(tmp) / "sync"
+            history = sync / "09-VERSION-HISTORY"
+            history.mkdir(parents=True)
+            (history / "KHATTRI-SUPREME-V1.40-Laptop-Kit.zip").write_bytes(b"old")
+            (history / "SHA256-KHATTRI-SUPREME-V1.40.txt").write_bytes(b"old-index")
+            self.assertEqual(UPDATER.find_candidates(sync), [])
+
     def test_same_version_canonical_and_legacy_candidates_fail_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

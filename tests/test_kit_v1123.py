@@ -726,7 +726,7 @@ class V1123KeepaliveTests(unittest.TestCase):
             "app/scripts/laptop_runtime_mirror.py": "516cebeb17fc44c64d31316719bde29fe09a28ee00b81db712f2fa27917d2f08",
             "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "cec0ff8232d093978d17456071d0ea618c26def6f13b6c2484f8148d9eab02ad",
+            "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",
             "app/scripts/nightly_status.py": "2fec991facae4b8b2c28eb7ed4f142057dc0df12cdb8d6e73215d32271f4d8bc",
             "app/scripts/boot_preflight.py": "f4a4dc6fe99f1c2b382cfa8d6e3a8a3f2686d833d1796590126399035916f339",
             "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",

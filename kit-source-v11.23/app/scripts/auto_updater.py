@@ -297,7 +297,10 @@ def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
 # --------------------------------------------------------------------------- #
 MAX_CANDIDATE_SCAN_DEPTH = 6
 MAX_CANDIDATE_SCAN_DIRS = 4096
-_SKIP_CANDIDATE_DIRS = {"archive", "archives", "scratch"}
+_SKIP_CANDIDATE_DIRS = {
+    "archive", "archives", "scratch", "09-version-history", "version-history",
+    "old-versions",
+}
 
 
 def find_candidates(sync_dir: Path) -> list[tuple[tuple[int, int, int], Path, Path]]:

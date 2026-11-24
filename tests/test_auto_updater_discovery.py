@@ -22,17 +22,17 @@ _spec.loader.exec_module(UPDATER)
 class AutoUpdaterDiscoveryTests(unittest.TestCase):
     def _candidate(self, folder: Path, version: int, zip_bytes=b"zip", index_bytes=b"index"):
         folder.mkdir(parents=True, exist_ok=True)
-        zip_path = folder / f"Khattri-Sovereign-Core-v11.{version}-Laptop-Kit.zip"
-        index_path = folder / f"SHA256-KIT-V11.{version}.txt"
+        zip_path = folder / f"KHATTRI-SUPREME-V1.{version}-Laptop-Kit.zip"
+        index_path = folder / f"SHA256-KHATTRI-SUPREME-V1.{version}.txt"
         zip_path.write_bytes(zip_bytes)
         index_path.write_bytes(index_bytes)
         return zip_path, index_path
 
     def test_discovers_newer_pair_in_nested_runtime_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+            root = Path(tmp) / "KHATTRI SUPREME V1"
             self._candidate(root, 23)
-            runtime = root / "Khattri-Sovereign-Core-v11.17-Laptop-Kit" / "Khattri-Sovereign-Core-v11" / "runtime"
+            runtime = root / "KHATTRI-SUPREME-V1.17-Laptop-Kit" / "KHATTRI-SUPREME-V1" / "runtime"
             self._candidate(runtime, 27)
 
             found = UPDATER.find_candidates(root)

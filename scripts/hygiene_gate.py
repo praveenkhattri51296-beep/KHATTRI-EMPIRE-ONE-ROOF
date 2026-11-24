@@ -433,6 +433,26 @@ def main() -> int:
     evidence["toonbaazi_rights_ready"] = rights_ready
     evidence["toonbaazi_source_retirement_safe"] = retirement_safe
 
+    # KHATTRI SUPREME V1 naming: one public name, alias-safe technical line.
+    naming = load("config/supreme-v1-naming.json")
+    builder_text = (ROOT / "tools/build_laptop_kit.py").read_text(encoding="utf-8")
+    updater_text = (ROOT / "kit-source-v11.23/app/scripts/auto_updater.py").read_text(encoding="utf-8")
+    mirror_text = (ROOT / "kit-source-v11.23/app/scripts/laptop_runtime_mirror.py").read_text(encoding="utf-8")
+    naming_safe = (
+        naming.get("canonical_display_name") == "KHATTRI SUPREME V1"
+        and len({row["name"] for row in naming["drive"]["layout"]}) == len(naming["drive"]["layout"])
+        and naming["boundaries"]["permanent_deletion"] is False
+        and naming["boundaries"]["real_money_access"] is False
+        and naming["boundaries"]["ch2_unlock"] is False
+        and 'ZIP_WRAPPER = "KHATTRI-SUPREME-V1"' in builder_text
+        and 'CANONICAL_FOLDER_NAME = "KHATTRI SUPREME V1"' in updater_text
+        and 'CANONICAL_KIT_SYNC_FOLDER_NAME = "KHATTRI SUPREME V1"' in mirror_text
+        and "Khattri-Sovereign-Core-v11" in updater_text  # installed-kit alias, not a second root
+    )
+    evidence["supreme_v1_naming_safe"] = naming_safe
+    if not naming_safe:
+        failures.append("KHATTRI SUPREME V1 naming contract or alias pins drifted")
+
     report = {
         "version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(),

@@ -179,13 +179,13 @@ class TestWorkerIntegration:
                 capture_output=True, text=True, check=False, timeout=60,
             )
             assert result.returncode == 0, result.stdout + result.stderr
-            archive = out_dir / "Khattri-Sovereign-Core-v11.34-Laptop-Kit.zip"
+            archive = out_dir / "KHATTRI-SUPREME-V1.34-Laptop-Kit.zip"
             with zipfile.ZipFile(archive) as package:
                 for relative in (
                     "app/deployment/ch1_ch2_worker/worker.py",
                     "app/scripts/laptop_24x7_worker.py",
                 ):
-                    assert package.read(f"Khattri-Sovereign-Core-v11/{relative}") == repo
+                    assert package.read(f"KHATTRI-SUPREME-V1/{relative}") == repo
 
 
 class TestStartCmdSignatureCarryOver:

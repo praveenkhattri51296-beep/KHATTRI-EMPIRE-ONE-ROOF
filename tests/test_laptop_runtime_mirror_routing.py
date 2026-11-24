@@ -15,8 +15,8 @@ SPEC.loader.exec_module(MIRROR)
 
 class MirrorTargetRoutingTests(unittest.TestCase):
     def _runtime(self, root: Path, kit_folder: str) -> Path:
-        runtime = (root / "00-KHATTRI-LAPTOP-24X7-CORE-V11" / kit_folder /
-                   "Khattri-Sovereign-Core-v11" / "runtime")
+        runtime = (root / "KHATTRI SUPREME V1" / kit_folder /
+                   "KHATTRI-SUPREME-V1" / "runtime")
         runtime.mkdir(parents=True)
         (runtime / "heartbeat.json").write_text("{}\n", encoding="utf-8")
         return runtime

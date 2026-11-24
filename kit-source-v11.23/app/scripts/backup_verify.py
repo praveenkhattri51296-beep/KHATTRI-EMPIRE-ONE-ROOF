@@ -21,7 +21,7 @@ Checks performed (all reads, no writes except the report):
   fails (disk full), the module falls back to a read-only in-place check
   and says so honestly.
 * drive_sync: ``--sync-dir`` holds ``Khattri-Sovereign-Core-v11.*-Laptop-Kit.zip``
-  + matching ``SHA256-KIT-V11.*.txt``; the NEWEST pair is fully SHA-256
+  + matching ``SHA256-KHATTRI-SUPREME-V1.*.txt``; the NEWEST pair is fully SHA-256
   verified (streamed, like the updater). Without ``--sync-dir`` this leg
   reports ``sync_dir_not_configured`` — never guessed, never scanned blindly.
 * mirror_freshness: ``heartbeat.json`` + ``khattri_v11_ledger.jsonl`` present
@@ -52,8 +52,8 @@ from pathlib import Path
 
 SCHEMA = "KHATTRI_BACKUP_VERIFY_V1"
 REPORT_NAME = "backup-verify.json"
-ZIP_RE = re.compile(r"^Khattri-Sovereign-Core-v11\.(\d+)\.(\d+)\.(\d+)-Laptop-Kit\.zip$"
-                    r"|^Khattri-Sovereign-Core-v11\.(\d+)-Laptop-Kit\.zip$")
+ZIP_RE = re.compile(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)\.(\d+)\.(\d+)-Laptop-Kit\.zip$"
+                    r"|^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)-Laptop-Kit\.zip$")
 FRESH_SECONDS = 24 * 3600
 
 
@@ -88,10 +88,10 @@ def _read_json(path: Path) -> tuple[dict | None, str]:
 
 
 def _zip_version(name: str) -> tuple | None:
-    m = re.match(r"^Khattri-Sovereign-Core-v11\.(\d+)-Laptop-Kit\.zip$", name)
+    m = re.match(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)-Laptop-Kit\.zip$", name)
     if m:
         return (11, int(m.group(1)), 0)
-    m = re.match(r"^Khattri-Sovereign-Core-v11\.(\d+)\.(\d+)-Laptop-Kit\.zip$", name)
+    m = re.match(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)\.(\d+)-Laptop-Kit\.zip$", name)
     if m:
         return (11, int(m.group(1)), int(m.group(2)))
     return None
@@ -196,9 +196,11 @@ def _check_drive_sync(sync_dir: Path | None) -> dict:
     if not zips:
         return {"state": "empty", "detail": "no_kit_zip_in_sync_dir"}
     _ver, name = zips[0]
-    # Index name carries the minor version: SHA256-KIT-V11.<minor>.txt
+    # Index name carries the minor version; canonical and legacy pairs both work.
     minor = name.split("-Laptop-Kit.zip")[0].rsplit(".", 1)[-1]
-    index_name = f"SHA256-KIT-V11.{minor}.txt"
+    index_prefix = ("SHA256-KHATTRI-SUPREME-V1" if name.startswith("KHATTRI-SUPREME-V1.")
+                    else "SHA256-KIT-V11")
+    index_name = f"{index_prefix}.{minor}.txt"
     index_path = sync_dir / index_name
     if index_path.is_symlink() or not index_path.is_file():
         return {"state": "unverified", "zip": name,
@@ -219,7 +221,7 @@ def _check_drive_sync(sync_dir: Path | None) -> dict:
                 want = expected.get(rel)
                 if want is None:
                     # The index itself ships inside the zip but is not indexed.
-                    if rel == "SHA256-KIT-V11.txt":
+                    if rel in ("SHA256-KHATTRI-SUPREME-V1.txt", "SHA256-KIT-V11.txt"):
                         continue
                     return {"state": "failed", "zip": name,
                             "detail": f"member_not_indexed:{rel[:80]}"}

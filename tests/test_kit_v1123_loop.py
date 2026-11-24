@@ -233,9 +233,9 @@ class V1123LoopBuilderTests(unittest.TestCase):
         self.assertEqual(result["files"], 96)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 97)  # 96 files + SHA256-KIT-V11.txt
-        self.assertTrue(all(n.startswith("Khattri-Sovereign-Core-v11/") for n in names))
-        self.assertNotIn("Khattri-Sovereign-Core-v11/SHA256-KIT-V11.txt",
+        self.assertEqual(len(names), 97)  # 96 files + SHA256-KHATTRI-SUPREME-V1.txt
+        self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
+        self.assertNotIn("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt",
                          [n for n in names if "__pycache__" in n])
 
     def test_no_caches_in_zip(self):
@@ -251,7 +251,7 @@ class V1123LoopBuilderTests(unittest.TestCase):
             for rel in ("app/deployment/ch1_ch2_worker/worker.py",
                         "app/scripts/laptop_24x7_worker.py"):
                 self.assertEqual(
-                    zf.read(f"Khattri-Sovereign-Core-v11/{rel}"), repo_worker, rel)
+                    zf.read(f"KHATTRI-SUPREME-V1/{rel}"), repo_worker, rel)
 
     def test_updater_applies_1113_to_1114(self):
         result = self._build("update")

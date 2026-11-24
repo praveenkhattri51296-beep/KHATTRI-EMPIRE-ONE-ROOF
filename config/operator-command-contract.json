@@ -84,9 +84,9 @@
     "vaults": [
       {
         "row": "A1",
-        "key": "laptop_kit_v11",
+        "key": "laptop_kit_supreme_v1",
         "drive_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
-        "name": "00-KHATTRI-LAPTOP-24X7-CORE-V11",
+        "name": "KHATTRI SUPREME V1",
         "type": "folder",
         "status": "ACTIVE_SINGLE_ACTIVE_KIT",
         "in_use": true,
@@ -95,8 +95,8 @@
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_modified_utc": "2026-11-17T16:02:33Z",
         "holds": [
-          "Khattri-Sovereign-Core-v11-Laptop-Kit.zip",
-          "Khattri-Sovereign-Core-v11-Laptop-Kit/",
+          "KHATTRI-SUPREME-V1-Laptop-Kit.zip",
+          "KHATTRI-SUPREME-V1/",
           "README-START-HERE-V11.txt",
           "SHA256-KIT-V11.txt",
           "blind_inspector.py",
@@ -112,7 +112,7 @@
         "fail_closed": false,
         "current_kit_v11_1": {
           "zip_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF",
-          "zip_name": "Khattri-Sovereign-Core-v11.1-Laptop-Kit.zip",
+          "zip_name": "KHATTRI-SUPREME-V1.1-Laptop-Kit.zip",
           "zip_size_bytes": 155750,
           "zip_md5": "cb079a9578ac761083a8d83f4a381a7c",
           "zip_sha256": "d4ad5f0fff954d3a71a2e036d16d07c479411daf41e4238361353ea863b43a01",
@@ -127,7 +127,7 @@
         },
         "current_kit_v11_2": {
           "zip_drive_id": "1qROxFQsjojV4gtyWI-WGWGWWWazX0n8C",
-          "zip_name": "Khattri-Sovereign-Core-v11.2-Laptop-Kit.zip",
+          "zip_name": "KHATTRI-SUPREME-V1.2-Laptop-Kit.zip",
           "zip_size_bytes": 162950,
           "zip_md5": "51b1ce2403f80a4979289c6f7f3c0dda",
           "zip_sha256": "53b94d3f2fe03411dadb402596f682a14085cd54c68456a9ddcdbe1e38ad9e11",

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
-set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11\"
+set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\"
 if not exist "%KIT_DIR%VERSION.json" exit /b 2
 set "RUNTIME_DIR=%KIT_DIR%runtime"
 

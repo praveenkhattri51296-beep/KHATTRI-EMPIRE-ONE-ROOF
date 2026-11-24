@@ -56,6 +56,23 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         self.assertTrue("Historical hash is not proof of package safety" in page, "hash warning absent")
         self.assertFalse("file://" in page, "local file URL present")
 
+    def test_live_systems_panel_refreshes_authenticated_json_and_fails_honestly(self):
+        page = DASHBOARD.read_text(encoding="utf-8")
+        self.assertIn('id="refreshLivePanel"', page)
+        self.assertIn("/api/status?refresh=${Date.now()}", page)
+        self.assertIn("cache: 'no-store'", page)
+        self.assertIn("OFFLINE — cannot reach the local status service.", page)
+        self.assertIn("LOCKED — enter the current dashboard process token.", page)
+        self.assertIn("Not reported", page)
+        self.assertIn("— (not scored)", page)
+        self.assertNotIn("http://127.0.0.1:8090", page)
+        self.assertNotIn("LIVE — :8090", page)
+        for category, icon in (("Security", "🛡️"), ("Bridges", "⚡"),
+                               ("Core", "💪🏻"), ("YouTube", "🎬"),
+                               ("Trading", "📈"), ("Standby", "⏳")):
+            with self.subTest(category=category):
+                self.assertIn(f"{category}: ['{icon}'", page)
+
 
 if __name__ == "__main__":
     unittest.main()

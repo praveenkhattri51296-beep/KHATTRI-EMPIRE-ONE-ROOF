@@ -46,8 +46,17 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-# Kit v11.27: local script imports (zero network, report-only).
-sys.path.insert(0, str(ROOT / "app" / "scripts"))
+# Source checkout: ROOT/app/scripts. Packaged laptop kit: ROOT is already the
+# app directory, so the scripts live at ROOT/scripts. Resolve by the exact
+# dependency file instead of assuming one layout; this keeps `-I` isolated
+# launches working without relying on PYTHONPATH.
+_SCRIPT_DIR_CANDIDATES = (ROOT / "app" / "scripts", ROOT / "scripts")
+_SCRIPT_DIR = next((p for p in _SCRIPT_DIR_CANDIDATES
+                   if (p / "alert_hook.py").is_file()), None)
+if _SCRIPT_DIR is None:
+    raise ModuleNotFoundError("worker_local_scripts_unavailable")
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
 from alert_hook import evaluate_alerts as _alert_evaluate_alerts
 from ctr_doctor import build_plan as _ctr_build_plan
 

@@ -13,6 +13,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -164,10 +165,27 @@ class TestWorkerIntegration:
         pem_files = list(KIT_SOURCE.rglob("*.pem"))
         assert pem_files == [], f"Found .pem files: {pem_files}"
 
-    def test_worker_hash_matches_staged_copy(self):
+    def test_release_builder_overlays_repo_worker_into_both_kit_paths(self):
         repo = (REPO_ROOT / "deployment/ch1_ch2_worker/worker.py").read_bytes()
-        staged = (KIT_SOURCE / "app/scripts/laptop_24x7_worker.py").read_bytes()
-        assert hashlib.sha256(repo).hexdigest() == hashlib.sha256(staged).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp) / "dist"
+            result = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "tools/build_laptop_kit.py"),
+                 "--version", "11.34.0", "--kit-source", str(KIT_SOURCE),
+                 "--main-commit", "worker-overlay-test",
+                 "--notes", "worker overlay test",
+                 "--timestamp", "2026-11-21T00:00:00+00:00",
+                 "--out-dir", str(out_dir)],
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            assert result.returncode == 0, result.stdout + result.stderr
+            archive = out_dir / "Khattri-Sovereign-Core-v11.34-Laptop-Kit.zip"
+            with zipfile.ZipFile(archive) as package:
+                for relative in (
+                    "app/deployment/ch1_ch2_worker/worker.py",
+                    "app/scripts/laptop_24x7_worker.py",
+                ):
+                    assert package.read(f"Khattri-Sovereign-Core-v11/{relative}") == repo
 
 
 class TestStartCmdSignatureCarryOver:

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -26,16 +27,29 @@ RAILWAY_TS = ROOT / "deployment/railway/ch1-ch2-worker.ts"
 
 class CH1CH2WorkerTests(unittest.TestCase):
     def test_packaged_nightly_queue_plan_imports_under_isolated_python(self):
-        # The laptop kit moves this worker beneath app/deployment/. Under -I,
-        # no caller PYTHONPATH is available; the worker must resolve app/scripts
-        # from its own packaged layout so nightly_status can compute the queue.
+        # Exercise the same worker overlay, manifest, index, and ZIP layout used
+        # for releases; then run the extracted package with isolated Python.
         with tempfile.TemporaryDirectory() as tmp:
-            kit_root = Path(tmp) / "kit"
+            out_dir = Path(tmp) / "dist"
+            build = subprocess.run(
+                [sys.executable, str(ROOT / "tools/build_laptop_kit.py"),
+                 "--version", "11.34.0", "--kit-source", str(KIT_APP_SOURCE.parent),
+                 "--main-commit", "queue-plan-test",
+                 "--notes", "isolated queue import test",
+                 "--timestamp", "2026-11-21T00:00:00+00:00",
+                 "--out-dir", str(out_dir)],
+                capture_output=True, text=True, check=False, timeout=60,
+            )
+            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            extracted = Path(tmp) / "extracted"
+            extracted.mkdir()
+            zip_path = out_dir / "Khattri-Sovereign-Core-v11.34-Laptop-Kit.zip"
+            with zipfile.ZipFile(zip_path) as package:
+                package.extractall(extracted)
+            kit_root = extracted / "Khattri-Sovereign-Core-v11"
             app_root = kit_root / "app"
-            shutil.copytree(KIT_APP_SOURCE, app_root)
             packaged_worker = app_root / "deployment/ch1_ch2_worker/worker.py"
-            packaged_worker.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(WORKER_SCRIPT, packaged_worker)
+            self.assertTrue(packaged_worker.is_file(), "built kit must include its worker")
             runtime = Path(tmp) / "runtime"
             runtime.mkdir()
             output = Path(tmp) / "nightly-status.json"

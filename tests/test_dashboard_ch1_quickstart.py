@@ -64,14 +64,35 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         self.assertIn("OFFLINE — cannot reach the local status service.", page)
         self.assertIn("LOCKED — enter the current dashboard process token.", page)
         self.assertIn("Not reported", page)
-        self.assertIn("— (not scored)", page)
+        self.assertIn("LOCAL API RESPONSE · SNAPSHOTS", page)
+        self.assertIn("local configuration or stored snapshots—not live Drive/Dropbox connections", page)
         self.assertNotIn("http://127.0.0.1:8090", page)
         self.assertNotIn("LIVE — :8090", page)
+        self.assertNotIn("CONNECTED · FRESH RESPONSE", page)
         for category, icon in (("Security", "🛡️"), ("Bridges", "⚡"),
                                ("Core", "💪🏻"), ("YouTube", "🎬"),
                                ("Trading", "📈"), ("Standby", "⏳")):
             with self.subTest(category=category):
                 self.assertIn(f"{category}: ['{icon}'", page)
+
+    def test_pillar_snapshot_names_sources_and_locked_states_honestly(self):
+        from autopilot.server import Dashboard
+
+        app = object.__new__(Dashboard)
+        app.root = ROOT
+        snapshot = app.pillar_status_snapshot({"status": "ok", "created_at": "2026-11-24T00:00:00Z"})
+        self.assertTrue(snapshot["read_only"])
+        self.assertFalse(snapshot["cloud_connectors_refreshed"])
+        self.assertFalse(snapshot["trading_connected"])
+        rows = {row["name"]: row for row in snapshot["pillars"]}
+        self.assertEqual(rows["Control-plane run"]["status"], "ok")
+        self.assertEqual(rows["CH1 scheduled slots"]["status"], "HELD_NO_AUTHORIZED_SLOT")
+        self.assertEqual(rows["CH2 Toonbaazi standby"]["status"], "PRE_STAGED_NOT_AUTHORIZED")
+        self.assertEqual(rows["Instagram standby"]["status"], "PRE_STAGED_NOT_AUTHORIZED")
+        self.assertEqual(rows["Facebook standby"]["status"], "PRE_STAGED_NOT_AUTHORIZED")
+        self.assertEqual(rows["Trading status"]["status"], "NOT_CONNECTED_BY_POLICY")
+        self.assertIn("stored local snapshot", rows["Security & storage snapshot"]["source"])
+        self.assertIn("not a live connector refresh", snapshot["stored_cloud_snapshot"]["note"])
 
 
 if __name__ == "__main__":

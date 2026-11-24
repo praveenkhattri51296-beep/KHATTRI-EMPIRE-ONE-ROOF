@@ -27,7 +27,7 @@ Exit code is always 0 when the summary is written (truth lives in ``state``:
 be written.
 
 Usage (Owner laptop):
-    python -I -B app/scripts/system_suite.py --sync-dir "G:\\My Drive\\00-KHATTRI-LAPTOP-24X7-CORE-V11"
+    python -I -B app/scripts/system_suite.py  (Drive Desktop source auto-detected)
 """
 from __future__ import annotations
 

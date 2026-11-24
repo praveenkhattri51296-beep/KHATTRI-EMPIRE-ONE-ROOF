@@ -202,7 +202,7 @@ WHAT CHANGED IN v11.13 — NO SIDECAR CAN DIE SILENTLY ANYMORE + GUARDS RUN ON S
       thermal/backup/suite reports join the required set; crash logs ride
       as optional (copied when present, silent when absent, never fatal).
   S5. 9-APPLY AUTO-FALLBACK — when auto-detect finds no sync folder it now
-      retries automatically with G:\My Drive\00-KHATTRI-LAPTOP-24X7-CORE-V11.
+      retries by re-detecting the Drive Desktop source (any mounted letter).
       Recovery is one double-click, zero typing.
   Proven in sandbox: all 10 crash receipts fire on a forced death; scheduler
   --once runs all four jobs with honest states; 11.12.0 -> 11.13.0 applied by
@@ -241,7 +241,7 @@ WHAT CHANGED IN v11.12 — THE UPDATER CAN NO LONGER DIE SILENTLY
       the 1-START window and double-click 1-START again so the new
       sidecars launch.
   Recovery for a stuck laptop (one command, then re-run 1-START):
-      9-APPLY-PENDING-UPDATE.cmd "G:\My Drive\00-KHATTRI-LAPTOP-24X7-CORE-V11"
+      9-APPLY-PENDING-UPDATE.cmd  (Drive Desktop source auto-detected)
   Proven in sandbox: v11.7-installed kit jumped 11.7.0 -> 11.12.0 in one
   verified pass (backup holds 11.7.0, runtime preserved, restart flag
   written); torn-zip pass refused then applied on retry without a watcher

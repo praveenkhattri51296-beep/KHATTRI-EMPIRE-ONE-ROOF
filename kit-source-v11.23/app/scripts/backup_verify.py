@@ -37,7 +37,7 @@ Exit code is always 0 when the report is written (truth lives in ``state``:
 ``verified`` / ``degraded`` / ``unverified``); 1 only on write failure.
 
 Usage:
-    python -I -B app/scripts/backup_verify.py --sync-dir "G:\\My Drive\\00-KHATTRI-LAPTOP-24X7-CORE-V11"
+    python -I -B app/scripts/backup_verify.py  (Drive Desktop source auto-detected)
 """
 from __future__ import annotations
 import sys

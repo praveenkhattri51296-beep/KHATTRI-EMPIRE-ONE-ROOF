@@ -241,6 +241,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             runtime_dir.mkdir(parents=True, exist_ok=True)
             _write_json_atomic(out, _build_status(tick_count, jobs, state, kit_root))
+            # The PWA and external agents consume this secret-free identity and
+            # health snapshot; write atomically on every scheduler tick.
+            manifest_mod = _load_job_module(scripts_dir, "system_manifest.py")
+            manifest_mod.write_manifest(kit_root, runtime_dir)
         except OSError as exc:
             print(f"SCHEDULER_STATUS_WRITE_FAILED err={type(exc).__name__}", flush=True)
 

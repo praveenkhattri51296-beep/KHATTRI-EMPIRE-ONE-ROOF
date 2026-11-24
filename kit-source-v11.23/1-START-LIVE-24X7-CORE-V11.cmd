@@ -1,7 +1,13 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
-set "KIT_DIR=%~dp0"
+rem Canonical install root. Python resolves the D: junction before update writes.
+set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11\"
+if not exist "%KIT_DIR%VERSION.json" (
+  echo [KHATTRI-ERROR] Canonical kit missing: %KIT_DIR%
+  echo Extract the verified release into the canonical D: folder before first start.
+  exit /b 2
+)
 set "APP_DIR=%KIT_DIR%app"
 set "RUNTIME_DIR=%KIT_DIR%runtime"
 set "SCRATCH_DIR=%RUNTIME_DIR%\scratch"

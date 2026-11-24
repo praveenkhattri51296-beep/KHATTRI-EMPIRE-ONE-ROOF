@@ -192,7 +192,8 @@ class V1123LoopMirrorTests(unittest.TestCase):
         self.assertIn("stage1-suite.json", self.mirror.MIRRORABLE)
         self.assertIn("legal-uploader-hook.json", self.mirror.MIRRORABLE)
         self.assertIn("e4d-probe.json", self.mirror.MIRRORABLE)
-        self.assertEqual(len(self.mirror.MIRRORABLE), 15)
+        self.assertEqual(len(self.mirror.MIRRORABLE), 16)
+        self.assertIn("SYSTEM-MANIFEST.json", self.mirror.MIRRORABLE)
         self.assertIn("legal-uploader-result.json", self.mirror.MIRRORABLE_OPTIONAL)
 
     def test_mirror_once_copies_new_reports(self):
@@ -229,10 +230,10 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 95)
+        self.assertEqual(result["files"], 96)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 96)  # 95 files + SHA256-KIT-V11.txt
+        self.assertEqual(len(names), 97)  # 96 files + SHA256-KIT-V11.txt
         self.assertTrue(all(n.startswith("Khattri-Sovereign-Core-v11/") for n in names))
         self.assertNotIn("Khattri-Sovereign-Core-v11/SHA256-KIT-V11.txt",
                          [n for n in names if "__pycache__" in n])

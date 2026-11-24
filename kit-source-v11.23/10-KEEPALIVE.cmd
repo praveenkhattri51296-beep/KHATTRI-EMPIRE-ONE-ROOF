@@ -1,7 +1,8 @@
 @echo off
 chcp 65001 >nul
 setlocal
-set "KIT_DIR=%~dp0"
+set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11\"
+if not exist "%KIT_DIR%VERSION.json" exit /b 2
 set "APP_DIR=%KIT_DIR%app"
 set "RUNTIME_DIR=%KIT_DIR%runtime"
 rem KHATTRI v11.18 keep-alive: relaunches 1-START only when the worker is

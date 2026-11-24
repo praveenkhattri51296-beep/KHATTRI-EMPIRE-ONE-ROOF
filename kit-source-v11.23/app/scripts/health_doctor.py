@@ -27,7 +27,7 @@ Exit codes: 0 healthy, 2 needs attention (attention or critical — the state
 field says which), 1 only when the report itself cannot be written.
 
 Usage:
-    python -I -B app/scripts/health_doctor.py --sync-dir "G:\\My Drive\\00-KHATTRI-LAPTOP-24X7-CORE-V11"
+    python -I -B app/scripts/health_doctor.py  (Drive Desktop source auto-detected)
 """
 from __future__ import annotations
 

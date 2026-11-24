@@ -723,12 +723,13 @@ class V1123KeepaliveTests(unittest.TestCase):
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "d8b3d594c263fb13315783b3541fb77e54d55431b3dc38224a4d5f20eb240dae",
+            "app/scripts/laptop_runtime_mirror.py": "44e1d442b7d061b73f7646c7c70baa6cbbe62976d4e9052e8e03b9922446368c",
+            "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "73581009391d74fa20eebe1721f068657d95f4be18977cae8ad548f3a1aeaf0d",
+            "app/scripts/auto_updater.py": "8fcbd3dd86b78bba04e060660b063c14152dbe3950d6c88a10d00362294bd05a",
             "app/scripts/nightly_status.py": "2fec991facae4b8b2c28eb7ed4f142057dc0df12cdb8d6e73215d32271f4d8bc",
             "app/scripts/boot_preflight.py": "f4a4dc6fe99f1c2b382cfa8d6e3a8a3f2686d833d1796590126399035916f339",
-            "app/scripts/health_doctor.py": "e0d91820a29a1f5489768265d8f84d77417e463f8d11fba4e4e55b7d2ed2a3a0",
+            "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",
             "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
         }
         for rel in ("app/scripts/sovereign_scheduler.py",

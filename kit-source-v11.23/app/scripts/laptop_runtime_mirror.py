@@ -81,6 +81,7 @@ MIRRORABLE = (
     "nightly-status.json",
     "auto-updater-status.json",
     "scheduler-status.json",
+    "SYSTEM-MANIFEST.json",
     "integrity-guard.json",
     "thermal-guard.json",
     "backup-verify.json",

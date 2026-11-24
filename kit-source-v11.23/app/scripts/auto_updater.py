@@ -219,7 +219,9 @@ def _sync_root_candidates() -> list[Path]:
         out.append(Path(local) / "Google" / "DriveFS" / "My Drive")
     if os.name == "nt":
         import string
-        for letter in "GHIJKLMNOPQRSTUVWXYZ" + string.ascii_uppercase:
+        # Probe every mounted drive letter without walking whole volumes; only
+        # conventional Google Drive Desktop roots are considered.
+        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
             root = Path(f"{letter}:\\")
             try:
                 if root.exists():
@@ -1199,6 +1201,12 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
 
     kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
+    # Resolve Windows junctions (notably the canonical D: entry point) before
+    # staging, backup, swap, or rollback so all writes land in one real root.
+    try:
+        kit_root = kit_root.resolve(strict=False)
+    except OSError:
+        pass
     runtime_dir = Path(clean_path_arg(args.runtime)).expanduser()
     explicit = Path(clean_path_arg(args.sync_dir)).expanduser() if args.sync_dir else None
 

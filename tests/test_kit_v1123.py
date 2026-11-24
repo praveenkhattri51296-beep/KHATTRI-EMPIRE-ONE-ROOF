@@ -311,6 +311,15 @@ class V1123EpochRegressionTests(unittest.TestCase):
         self.assertIn("SIG_CARRIED", text)
         self.assertIn("carry over", text.lower())
 
+    def test_shipped_cmd_files_use_crlf_only(self):
+        """Mixed LF lines break caret continuations in cmd.exe at runtime."""
+        for path in sorted(KIT_SOURCE.glob("*.cmd")):
+            for number, line in enumerate(path.read_bytes().splitlines(keepends=True), 1):
+                self.assertFalse(
+                    line.endswith(b"\n") and not line.endswith(b"\r\n"),
+                    f"{path.name}:{number} has an LF-only line",
+                )
+
 
 class V1123LockTests(unittest.TestCase):
     def test_rule10_no_keys_in_kit(self):

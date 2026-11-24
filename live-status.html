@@ -124,6 +124,8 @@
   </div>
 
   <div class="status-row"><div class="lbl">Owner signature (Ed25519)</div><div id="sig" class="val warn">not bound</div></div>
+  <div class="status-row"><div class="lbl">Paper readiness</div><div id="paper_ready" class="val warn">—</div></div>
+  <div class="status-row"><div class="lbl">Real money</div><div id="real_money" class="val none">LOCKED · OWNER GO</div></div>
 
   <div class="rings">
     <div class="ring-card">
@@ -256,6 +258,13 @@ async function refresh(){
     set('lock_zeromix', d.zero_mix ? 'INTACT' : 'BREACH', L('ok', d.zero_mix));
 
     set('sig', d.owner_signature_bound ? 'ED25519 BOUND' : 'not bound', d.owner_signature_bound ? 'ok' : 'warn');
+
+    const pg = (d.trading_paper && d.trading_paper.gates) || {};
+    const ppct = (pg.readiness_pct == null ? null : pg.readiness_pct);
+    set('paper_ready',
+      ppct == null ? 'UNKNOWN' : ppct + '% · ' + (pg.evidence_ready ? 'EVIDENCE READY' : 'GATES PENDING'),
+      ppct == null ? 'warn' : (pg.evidence_ready ? 'ok' : 'warn'));
+    set('real_money', 'LOCKED · OWNER GO', 'none');
 
     const pp = d.per_pillar_percent || {};
     setRing('ch1', 'CH1', pp.ch1, pp.ch1 == null ? 'no drive' : (pp.ch1 >= 100 ? 'full' : 'partial'));

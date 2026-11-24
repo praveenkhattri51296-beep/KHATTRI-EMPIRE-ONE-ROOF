@@ -720,6 +720,36 @@ SIDECAR_TABLE = (
     ("KHATTRI-AUTO-UPDATER", "app/scripts/auto_updater.py",
      ["--watch", "--interval", "300", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
 )
+# v11.39+ release cadence. Kept separate so legacy byte-pinned contracts stay
+# intact; the active table is selected by the live kit's VERSION.json.
+FAST_SIDECAR_TABLE = (
+    ("KHATTRI-KEEP-AWAKE", "keep_awake.py",
+     ["--interval", "30"]),
+    ("KHATTRI-DRIVE-MIRROR", "app/scripts/laptop_runtime_mirror.py",
+     ["--watch", "--interval", "5", "--source-dir", "{runtime}"]),
+    ("KHATTRI-NIGHTLY-STATUS", "app/scripts/nightly_status.py",
+     ["--watch", "--interval", "5", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+    ("KHATTRI-SCHEDULER", "app/scripts/sovereign_scheduler.py",
+     ["--watch", "--tick", "5", "--every-integrity", "60", "--every-thermal", "60",
+      "--every-suite", "300", "--every-stage1", "300", "--every-e4d", "300",
+      "--every-backup", "900", "--every-storage", "900",
+      "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+    ("KHATTRI-AUTO-UPDATER", "app/scripts/auto_updater.py",
+     ["--watch", "--interval", "10", "--kit-root", "{kit}", "--runtime", "{runtime}"]),
+)
+
+
+def _kit_version_tuple(kit_root: Path) -> tuple[int, int, int]:
+    try:
+        doc = _read_bounded_json(kit_root / "VERSION.json", limit=65_536) or {}
+        parts = str(doc.get("version", "0.0.0")).split(".")
+        return (int(parts[0]), int(parts[1]), int(parts[2]))
+    except (OSError, ValueError, IndexError, TypeError):
+        return (0, 0, 0)
+
+
+def _active_sidecar_table(kit_root: Path) -> tuple:
+    return FAST_SIDECAR_TABLE if _kit_version_tuple(kit_root) >= (11, 39, 0) else SIDECAR_TABLE
 
 
 # Kit v11.22: spawn verification budget. After launching a sidecar console,
@@ -991,6 +1021,19 @@ SUPERVISE_TABLE = (
     ("KHATTRI-SCHEDULER", "scheduler-status.json", "tick_utc", 600, 900),
     ("KHATTRI-AUTO-UPDATER", "auto-updater-status.json", "updated_utc", 1200, 1800),
 )
+# v11.39+: proof freshness now matches the 5s/10s producer cadence.
+FAST_SUPERVISE_TABLE = (
+    ("KHATTRI-DRIVE-MIRROR", ".mirror-status.json", "last_pass_utc", 60, 120),
+    ("KHATTRI-NIGHTLY-STATUS", "nightly-status.json", "generated_utc", 60, 120),
+    ("KHATTRI-SCHEDULER", "scheduler-status.json", "tick_utc", 30, 180),
+    ("KHATTRI-AUTO-UPDATER", "auto-updater-status.json", "updated_utc", 120, 180),
+)
+
+
+def _active_supervise_table(kit_root: Path) -> tuple:
+    return FAST_SUPERVISE_TABLE if _kit_version_tuple(kit_root) >= (11, 39, 0) else SUPERVISE_TABLE
+
+
 # KHATTRI-KEEP-AWAKE is intentionally unsupervised: it writes no proof file,
 # and supervision without proof would be a claim, not a fact.
 SUPERVISE_STATE_NAME = ".supervisor-state.json"
@@ -1104,11 +1147,13 @@ def _supervise_sidecars_inner(ledger_path: Any, boot_utc: datetime | None,
     state_marker = _sibling_marker_path(ledger_path, SUPERVISE_STATE_NAME)
     state_doc = _read_bounded_json(state_marker, limit=65536)
     state_doc = state_doc if isinstance(state_doc, dict) else {}
-    spawn_specs = {title: (rel, tail) for title, rel, tail in SIDECAR_TABLE}
+    spawn_specs = {title: (rel, tail)
+                   for title, rel, tail in _active_sidecar_table(kit_root)}
+    supervise_table = _active_supervise_table(kit_root)
 
     sidecars: dict[str, Any] = {}
     respawns_total = 0
-    for title, proof_name, proof_key, stale_after, cooldown in SUPERVISE_TABLE:
+    for title, proof_name, proof_key, stale_after, cooldown in supervise_table:
         proof_state, age = _supervise_proof_state(
             ledger_path, proof_name, proof_key, stale_after, _now=now)
         entry: dict[str, Any] = {"proof": proof_state, "age_seconds": age,
@@ -3715,6 +3760,92 @@ def evaluate_once(
     }
 
 
+def _readiness_number(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+def _readiness_truth(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value > 0
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lower() in ("true", "yes", "enabled", "verified", "passed", "ok"):
+            return True
+        try:
+            return float(text) > 0
+        except ValueError:
+            return False
+    return False
+
+
+def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
+    """Write a secret-free SYSTEM-MANIFEST.json beside the runtime proofs.
+
+    The scheduler also writes one, but a frozen scheduler previously left the
+    mirror with no manifest at all. This bounded per-cycle writer closes that
+    gap using only the known status files — never keys, tokens or content.
+    """
+    if runtime is None:
+        return False
+    try:
+        if runtime.is_symlink() or not runtime.is_dir():
+            return False
+        names = ("heartbeat.json", "scheduler-status.json", "nightly-status.json",
+                 "auto-updater-status.json")
+        docs: dict[str, Any] = {}
+        for name in names:
+            path = runtime / name
+            try:
+                if path.is_symlink() or not path.is_file() or path.stat().st_size > 262_144:
+                    docs[name] = {}
+                    continue
+                value = json.loads(path.read_text(encoding="utf-8"))
+                docs[name] = value if isinstance(value, dict) else {}
+            except (OSError, ValueError):
+                docs[name] = {}
+        version_doc = _read_bounded_json(root / "VERSION.json", limit=65_536) or {}
+        payload = {
+            "schema": "KHATTRI_SYSTEM_MANIFEST_V1",
+            "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "system": {
+                "kit_version": version_doc.get("version"),
+                "publish_authorized": False,
+                "bootstrap_pr": 87,
+            },
+            "health": {
+                "heartbeat_ok": docs["heartbeat.json"].get("ok"),
+                "heartbeat_utc": (docs["heartbeat.json"].get("updated_at_utc")
+                                  or docs["heartbeat.json"].get("timestamp")),
+                "scheduler_tick_utc": docs["scheduler-status.json"].get("tick_utc"),
+                "nightly_health": docs["nightly-status.json"].get("health_state")
+                or docs["nightly-status.json"].get("health"),
+                "updater_version": docs["auto-updater-status.json"].get("current_version"),
+            },
+            "network_calls": 0,
+            "uploads_performed": 0,
+        }
+        target = runtime / "SYSTEM-MANIFEST.json"
+        if target.is_symlink():
+            return False
+        tmp = runtime / ".SYSTEM-MANIFEST.json.tmp"
+        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        tmp.replace(target)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
 def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dict[str, Any]:
     """Build live-readiness.json from the current cycle report — honest only.
 
@@ -3727,6 +3858,42 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     pool_drives = report.get("pool_drives") or []
     trading_paper = report.get("trading_paper") or {}
     tf = trading_paper.get("fields") or {}
+
+    # Evidence-only paper gate. It never grants real-money authority: the
+    # external trading bot owns the two-key live lock and Owner final GO.
+    readiness_pct = _readiness_number(tf.get("readiness_pct"))
+    paper_pnl = _readiness_number(tf.get("paper_pnl"))
+    drawdown_pct = _readiness_number(tf.get("drawdown_pct"))
+    live_orders = _readiness_number(tf.get("live_orders"))
+    paper_gates = {
+        "feed_live": str(tf.get("feed_health", "")).upper() == "LIVE",
+        "simulation_enabled": str(tf.get("paper_simulation_state", "")).upper() == "ENABLED",
+        "entries_enabled": _readiness_truth(tf.get("paper_entries_enabled")),
+        "ledger_verified": str(tf.get("paper_ledger_state", "")).upper() in ("VERIFIED", "OK"),
+        "positive_paper_pnl": paper_pnl is not None and paper_pnl > 0,
+        "tests_passed": _readiness_truth(tf.get("tests_passed")),
+        "drawdown_controlled": drawdown_pct is not None and 0 <= drawdown_pct <= 10,
+        "readiness_complete": readiness_pct is not None and readiness_pct >= 100,
+        "zero_live_orders": live_orders is not None and live_orders == 0,
+        "readiness_pct": int(readiness_pct) if readiness_pct is not None else None,
+        "historical_oos_points": _readiness_number(tf.get("historical_oos_points")),
+        "forward_paper_points": _readiness_number(tf.get("forward_paper_points")),
+        "live_release": str(tf.get("live_release", "UNKNOWN")),
+    }
+    paper_gates["evidence_ready"] = all(
+        paper_gates[key] for key in (
+            "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
+            "positive_paper_pnl", "tests_passed", "drawdown_controlled",
+            "readiness_complete", "zero_live_orders",
+        )
+    )
+    paper_gates["missing"] = [
+        key for key in (
+            "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
+            "positive_paper_pnl", "tests_passed", "drawdown_controlled",
+            "readiness_complete", "zero_live_orders")
+        if paper_gates[key] is False
+    ]
 
     per_pillar = {
         "ch1": 0.0,
@@ -3823,6 +3990,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
             "paper_only": bool(trading_paper.get("paper_only", False)),
             "pct": trade_pct,
             "updated": tf.get("updated_utc") or tf.get("generated_utc") or tf.get("timestamp"),
+            "gates": paper_gates,
+            "real_money_authorization": "OWNER_ONLY_NOT_GRANTED",
         },
     }
 
@@ -5709,6 +5878,7 @@ def main(argv: list[str] | None = None) -> int:
                     tmp.replace(live_dir / "live-readiness.json")
                     with lock:
                         state_ref["live_readiness"] = readiness
+                    _write_system_manifest(root, live_dir)
                     # Kit v11.39: keep the phone HTML beside readiness so the
                     # Drive mirror can carry a visible, provable PWA artifact.
                     pwa_html = _read_pwa_asset(root, "live-status.html")

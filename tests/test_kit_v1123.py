@@ -651,6 +651,12 @@ class V1123FutureTimestampTests(unittest.TestCase):
 
 
 class V1123KeepaliveTests(unittest.TestCase):
+    def test_packaged_ch1_consent_gate_matches_pinned_repository_gate(self):
+        packaged = KIT_SOURCE / "app/scripts/ch1_launch_schedule_gate.py"
+        repository = REPO_ROOT / "scripts/ch1_launch_schedule_gate.py"
+        self.assertEqual(packaged.read_bytes(), repository.read_bytes())
+        self.assertIn("TRUSTED_OWNER_PUBKEY_SHA256", packaged.read_text(encoding="utf-8"))
+
     def _read_cmd(self, name):
         raw = (KIT_SOURCE / name).read_bytes()
         return raw, raw.decode("utf-8")
@@ -700,10 +706,11 @@ class V1123KeepaliveTests(unittest.TestCase):
         self.assertIn('schtasks /Delete /TN "KhattriSovereignCoreV11-KeepAlive" /F', text)
         self.assertNotIn("/Create", text)
 
-    def test_app_files_40_includes_keepalive(self):
+    def test_app_files_include_keepalive_and_pinned_consent_gate(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 40)
+        self.assertEqual(len(kit_version.APP_FILES), 41)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
+        self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 
     def test_scripts_match_v1121_baseline_or_explicitly_pinned_drift(self):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
@@ -1456,8 +1463,9 @@ class V1123PreflightTests(unittest.TestCase):
 
     def test_app_files_40_includes_preflight(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 40)
+        self.assertEqual(len(kit_version.APP_FILES), 41)
         self.assertIn("app/scripts/boot_preflight.py", kit_version.APP_FILES)
+        self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 
     def test_no_network_surface_in_preflight(self):
         src = (SCRIPTS / "boot_preflight.py").read_text(encoding="utf-8")

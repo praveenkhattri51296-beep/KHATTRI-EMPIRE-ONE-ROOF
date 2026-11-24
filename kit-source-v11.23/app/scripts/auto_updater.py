@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Bridge auto-updater for the v11 laptop kit (kit v11.7+).
+"""Bridge auto-updater for the KHATTRI SUPREME V1 laptop kit.
 
 Watches the LOCAL Google Drive Desktop synced folder
-``00-KHATTRI-LAPTOP-24X7-CORE-V11`` for a newer
-``Khattri-Sovereign-Core-v11.X-Laptop-Kit.zip`` + ``SHA256-KIT-V11.X.txt`` and,
+``KHATTRI SUPREME V1`` (legacy alias ``00-KHATTRI-LAPTOP-24X7-CORE-V11``)
+for a newer
+``KHATTRI-SUPREME-V1.X-Laptop-Kit.zip`` + ``SHA256-KHATTRI-SUPREME-V1.X.txt`` and,
 only when every check passes, swaps the running kit for the newer one.
 
 Zero remote backdoor: this module makes NO network calls. It reads only files
@@ -15,7 +16,7 @@ Update gate (all must pass, in order, before anything on disk changes):
   1. A candidate zip whose version (parsed from its filename) is STRICTLY newer
      than the running kit's VERSION.json. Equal or older is ignored.
   2. The zip is a valid archive, and EVERY file inside it hashes (SHA-256) to
-     the exact value recorded in the matching SHA256-KIT-V11.X.txt. One
+     the exact value recorded in the matching SHA256-KHATTRI-SUPREME-V1.X.txt. One
      mismatch aborts the whole update. This streaming check runs before any
      byte is written to disk.
   3. After extraction, the kit's own VERSION.json agrees with the candidate
@@ -78,9 +79,16 @@ from pathlib import Path
 
 SCHEMA = "KHATTRI_AUTO_UPDATER_V1"
 
-KIT_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
-ZIP_RE = re.compile(r"^Khattri-Sovereign-Core-v11\.(\d+)-Laptop-Kit\.zip$")
-SHA_RE = re.compile(r"^SHA256-KIT-V11\.(\d+)\.txt$")
+CANONICAL_FOLDER_NAME = "KHATTRI SUPREME V1"
+LEGACY_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+KIT_FOLDER_NAMES = (CANONICAL_FOLDER_NAME, LEGACY_FOLDER_NAME)
+KIT_FOLDER_NAME = CANONICAL_FOLDER_NAME  # backward-compatible alias for older callers
+CANONICAL_WRAPPER = "KHATTRI-SUPREME-V1"
+LEGACY_WRAPPER = "Khattri-Sovereign-Core-v11"
+WRAPPER_NAMES = (CANONICAL_WRAPPER, LEGACY_WRAPPER)
+ZIP_RE = re.compile(
+    r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)-Laptop-Kit\.zip$")
+SHA_RE = re.compile(r"^(?:SHA256-KHATTRI-SUPREME-V1|SHA256-KIT-V11)\.(\d+)\.txt$")
 VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 # Kit-root entries the updater must never delete or overwrite.
@@ -118,6 +126,7 @@ ARCHIVE_RECEIPT_SCHEMA = "KHATTRI_ARCHIVE_OLD_VERSIONS_V1"
 # Top-level kit entries a new kit replaces (everything else is left alone).
 REPLACE_ROOT_FILES = (
     "VERSION.json", "README-START-HERE-V11.txt", "SHA256-KIT-V11.txt",
+    "README-KHATTRI-SUPREME-V1.txt", "SHA256-KHATTRI-SUPREME-V1.txt",
 )
 REPLACE_ROOT_SUFFIXES = (".cmd", ".py")
 
@@ -247,7 +256,7 @@ def _sync_root_candidates() -> list[Path]:
 def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
     """Return (kit sync folder, reason). Explicit --sync-dir always wins.
 
-    v11.12+: a candidate root only counts when the kit folder actually
+    v11.12+: a candidate root only counts when a canonical or legacy kit folder actually
     exists under it. Pre-11.12 code returned the FIRST existing root even
     when the kit folder was absent there (e.g. the DriveFS database dir),
     so --watch idled forever on a nonexistent path. Roots without the kit
@@ -265,11 +274,17 @@ def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
         except OSError:
             continue
         kit_dir = cand / KIT_FOLDER_NAME
-        try:
-            if kit_dir.is_dir():
-                return kit_dir, "detected"
-        except OSError:
-            continue
+        found = None
+        for name in KIT_FOLDER_NAMES:
+            candidate_dir = cand / name
+            try:
+                if candidate_dir.is_dir():
+                    found = candidate_dir
+                    break
+            except OSError:
+                continue
+        if found is not None:
+            return found, "detected"
         if fallback is None:
             fallback = kit_dir
     if fallback is not None:
@@ -282,7 +297,10 @@ def detect_sync_dir(explicit: Path | None) -> tuple[Path | None, str]:
 # --------------------------------------------------------------------------- #
 MAX_CANDIDATE_SCAN_DEPTH = 6
 MAX_CANDIDATE_SCAN_DIRS = 4096
-_SKIP_CANDIDATE_DIRS = {"archive", "archives", "scratch"}
+_SKIP_CANDIDATE_DIRS = {
+    "archive", "archives", "scratch", "09-version-history", "version-history",
+    "old-versions",
+}
 
 
 def find_candidates(sync_dir: Path) -> list[tuple[tuple[int, int, int], Path, Path]]:
@@ -366,7 +384,7 @@ def parse_sha_index(path: Path) -> dict[str, str]:
 
 
 def verify_zip_against_index(zpath: Path, index: dict[str, str],
-                             index_name: str = "SHA256-KIT-V11.txt") -> tuple[bool, str]:
+                             index_name: str = "SHA256-KHATTRI-SUPREME-V1.txt") -> tuple[bool, str]:
     """Stream every member of the zip and SHA-256 it against the index.
 
     Runs entirely in memory: nothing is written to disk until every member
@@ -379,7 +397,7 @@ def verify_zip_against_index(zpath: Path, index: dict[str, str],
     def _rel(name: str) -> str:
         parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
         # The zip wraps the kit in one top-level folder; strip it if present.
-        if len(parts) > 1 and parts[0] == "Khattri-Sovereign-Core-v11":
+        if len(parts) > 1 and parts[0] in WRAPPER_NAMES:
             parts = parts[1:]
         return "/".join(parts)
 

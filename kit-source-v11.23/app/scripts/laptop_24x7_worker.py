@@ -3742,7 +3742,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     if trading_paper.get("state") == "reported":
         trade_pct = 100.0
 
-    one_tap = "Attach D:/ or G:/ Khattri-Sovereign-Core-v11* pool drive"
+    one_tap = "Attach D:/ or G:/ KHATTRI-SUPREME-V1 pool drive"
     if len(pool_drives) > 0:
         one_tap = f"{len(pool_drives)} pool drive(s) detected — ready for KHATTRI-BLIND-OUTPUT sync"
 

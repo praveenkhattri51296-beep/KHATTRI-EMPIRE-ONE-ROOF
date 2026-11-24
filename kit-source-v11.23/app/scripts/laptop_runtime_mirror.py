@@ -70,10 +70,17 @@ CANONICAL_DRIVE_FOLDER_ID = "1uHhr6rudqBtoHv7LlWy46UWLcED37s1F"
 # heartbeat.json, instead of dumping telemetry into the My Drive root.
 MIRROR_TARGET_NAMES = ("runtime", "KHATTRI-BLIND-OUTPUT")
 MIRROR_TARGET_MAX_DEPTH = 5
-KIT_SYNC_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
-# Drive metadata identifies this unversioned kit folder as the canonical
-# telemetry location. Never choose a runtime under an arbitrary old kit copy.
-CANONICAL_KIT_FOLDER_NAME = "Khattri-Sovereign-Core-v11-Laptop-Kit"
+CANONICAL_KIT_SYNC_FOLDER_NAME = "KHATTRI SUPREME V1"
+LEGACY_KIT_SYNC_FOLDER_NAME = "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+KIT_SYNC_FOLDER_NAMES = (CANONICAL_KIT_SYNC_FOLDER_NAME, LEGACY_KIT_SYNC_FOLDER_NAME)
+KIT_SYNC_FOLDER_NAME = CANONICAL_KIT_SYNC_FOLDER_NAME
+# Canonical kit-root names accepted as telemetry parents. Legacy unversioned
+# names remain aliases so an installed kit keeps mirroring until it updates.
+CANONICAL_KIT_FOLDER_NAMES = (
+    "KHATTRI-SUPREME-V1-Laptop-Kit", "KHATTRI SUPREME V1",
+    "Khattri-Sovereign-Core-v11-Laptop-Kit",
+)
+CANONICAL_KIT_FOLDER_NAME = CANONICAL_KIT_FOLDER_NAMES[0]
 
 MIRRORABLE = (
     "heartbeat.json",
@@ -342,6 +349,22 @@ def _looks_like_drive_root(path: Path) -> bool:
     return any(part.casefold() == "my drive" for part in parts)
 
 
+def _is_canonical_runtime(match: Path) -> bool:
+    """Only the immediate kit parent (or runtime parent) makes a match canonical.
+
+    The Drive sync folder itself is now named ``KHATTRI SUPREME V1``. Counting
+    every ancestor with that name would mark every old kit subfolder as
+    canonical and silently disable fail-closed ambiguity detection.
+    """
+    try:
+        names = [part.name.casefold() for part in (match.parent, match.parent.parent)
+                 if part.name]
+    except OSError:
+        return False
+    return any(name in {candidate.casefold() for candidate in CANONICAL_KIT_FOLDER_NAMES}
+               for name in names)
+
+
 def _find_mirror_target(sync_root: Path) -> tuple[Path | None, str]:
     """Find one unambiguous, canonical telemetry directory under Drive sync.
 
@@ -379,11 +402,7 @@ def _find_mirror_target(sync_root: Path) -> tuple[Path | None, str]:
                     continue
         except OSError:
             continue
-    canonical = [
-        match for match in matches
-        if any(part.casefold() == CANONICAL_KIT_FOLDER_NAME.casefold()
-               for part in match.parts)
-    ]
+    canonical = [match for match in matches if _is_canonical_runtime(match)]
     if len(canonical) == 1:
         return canonical[0], "canonical_kit_runtime"
     if len(canonical) > 1:

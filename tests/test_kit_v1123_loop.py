@@ -230,12 +230,12 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 96)
+        self.assertEqual(result["files"], 97)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 97)  # 96 files + SHA256-KIT-V11.txt
-        self.assertTrue(all(n.startswith("Khattri-Sovereign-Core-v11/") for n in names))
-        self.assertNotIn("Khattri-Sovereign-Core-v11/SHA256-KIT-V11.txt",
+        self.assertEqual(len(names), 98)  # 97 files + SHA256-KHATTRI-SUPREME-V1.txt
+        self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
+        self.assertNotIn("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt",
                          [n for n in names if "__pycache__" in n])
 
     def test_no_caches_in_zip(self):
@@ -251,7 +251,7 @@ class V1123LoopBuilderTests(unittest.TestCase):
             for rel in ("app/deployment/ch1_ch2_worker/worker.py",
                         "app/scripts/laptop_24x7_worker.py"):
                 self.assertEqual(
-                    zf.read(f"Khattri-Sovereign-Core-v11/{rel}"), repo_worker, rel)
+                    zf.read(f"KHATTRI-SUPREME-V1/{rel}"), repo_worker, rel)
 
     def test_updater_applies_1113_to_1114(self):
         result = self._build("update")
@@ -288,7 +288,7 @@ class V1123LoopManifestTests(unittest.TestCase):
         kit_version = load_kit_module("kit_version.py")
         self.assertIn("app/scripts/e4d_probe.py", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
-        self.assertEqual(len(kit_version.APP_FILES), 41)
+        self.assertEqual(len(kit_version.APP_FILES), 42)
 
     def test_start_guard_present_and_crlf(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()

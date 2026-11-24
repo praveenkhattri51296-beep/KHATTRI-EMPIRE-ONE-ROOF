@@ -43,10 +43,10 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             extracted = Path(tmp) / "extracted"
             extracted.mkdir()
-            zip_path = out_dir / "Khattri-Sovereign-Core-v11.34-Laptop-Kit.zip"
+            zip_path = out_dir / "KHATTRI-SUPREME-V1.34-Laptop-Kit.zip"
             with zipfile.ZipFile(zip_path) as package:
                 package.extractall(extracted)
-            kit_root = extracted / "Khattri-Sovereign-Core-v11"
+            kit_root = extracted / "KHATTRI-SUPREME-V1"
             app_root = kit_root / "app"
             packaged_worker = app_root / "deployment/ch1_ch2_worker/worker.py"
             self.assertTrue(packaged_worker.is_file(), "built kit must include its worker")

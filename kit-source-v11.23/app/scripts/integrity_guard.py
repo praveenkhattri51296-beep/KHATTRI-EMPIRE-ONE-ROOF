@@ -3,7 +3,7 @@
 Verifies, against PINNED SHA-256 values shipped with the kit:
   1. every ``VERSION.json`` manifest entry (via this kit's own
      ``kit_version.check_kit`` — the same checker the updater trusts), and
-  2. every file listed in ``SHA256-KIT-V11.txt`` (all .py, .cmd and
+  2. every file listed in ``SHA256-KHATTRI-SUPREME-V1.txt`` (all .py, .cmd and
      app/config/*.json — the full tree the index pins).
 
 On drift the guard tries to HEAL before it ever halts: the newest local
@@ -45,9 +45,20 @@ from pathlib import Path
 
 SCHEMA = "KHATTRI_INTEGRITY_GUARD_V1"
 REPORT_NAME = "integrity-guard.json"
-INDEX_NAME = "SHA256-KIT-V11.txt"
+INDEX_NAME = "SHA256-KHATTRI-SUPREME-V1.txt"
+LEGACY_INDEX_NAME = "SHA256-KIT-V11.txt"
 HALT_NAME = "SECURITY-HALT.flag"
 HALT_REASON = "kit_integrity_tamper_unrecoverable"
+
+
+def _index_name_for(kit_root: Path) -> str:
+    """Accept a legacy index on an old installed kit until it auto-updates."""
+    try:
+        if (kit_root / INDEX_NAME).is_file():
+            return INDEX_NAME
+    except OSError:
+        pass
+    return LEGACY_INDEX_NAME
 
 
 def clean_path_arg(raw: object) -> str:
@@ -132,7 +143,8 @@ def verify_tree(kit_root: Path) -> tuple[list[str], dict]:
                         drifted.append(token.split("rel=", 1)[1])
         if not drifted:
             drifted.append(".manifest_check_failed")
-    index_path = kit_root / INDEX_NAME
+    active_index_name = _index_name_for(kit_root)
+    index_path = kit_root / active_index_name
     try:
         if index_path.is_symlink() or not index_path.is_file():
             info["index"] = "missing"
@@ -143,7 +155,7 @@ def verify_tree(kit_root: Path) -> tuple[list[str], dict]:
         return drifted + [".index_unreadable"], info
     info["indexed"] = len(expected)
     for rel, want in expected.items():
-        if rel == INDEX_NAME:
+        if rel == active_index_name:
             continue
         info["checked"] += 1
         got = _sha256_file(kit_root / rel)
@@ -295,7 +307,7 @@ def run_once(kit_root: Path, runtime: Path, scripts_dir: Path) -> dict:
         return report
     source = runtime / snaps[0]["name"]
     try:
-        expected = _parse_index((kit_root / INDEX_NAME).read_text(encoding="utf-8"))
+        expected = _parse_index((kit_root / _index_name_for(kit_root)).read_text(encoding="utf-8"))
     except OSError:
         expected = {}
     for rel in drifted:

@@ -2,7 +2,7 @@
 
 A kit is only trustworthy if it can say, offline and without guessing, exactly
 which build it is and whether it is behind. This module is the machine-readable
-half of that promise; `SHA256-KIT-V11.txt` is the byte half.
+half of that promise; `SHA256-KHATTRI-SUPREME-V1.txt` is the byte half.
 
 Design rules that matter for correctness:
 
@@ -27,7 +27,8 @@ from pathlib import Path
 SCHEMA = "KHATTRI_KIT_VERSION_MANIFEST_V1"
 
 MANIFEST_NAME = "VERSION.json"
-SHA_INDEX_NAME = "SHA256-KIT-V11.txt"
+SHA_INDEX_NAME = "SHA256-KHATTRI-SUPREME-V1.txt"
+LEGACY_SHA_INDEX_NAME = "SHA256-KIT-V11.txt"
 
 # Semver-ish: MAJOR.MINOR.PATCH, tolerant of a leading "v".
 VERSION_RE = r"^v?(\d+)\.(\d+)\.(\d+)$"
@@ -95,6 +96,7 @@ APP_FILES = (
     "blind_inspector.py",
     "bridge_device_agent.py",
     "keep_awake.py",
+    "heartbeat_watchdog.py",
     "safe_cleanup.py",
     "app/deployment/ch1_ch2_worker/worker.py",
     "app/scripts/audit_receipts.py",

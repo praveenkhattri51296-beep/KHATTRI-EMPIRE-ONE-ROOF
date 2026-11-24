@@ -1,8 +1,8 @@
 @echo off
 chcp 65001 >nul
 setlocal
-set "TARGET=D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11\1-START-LIVE-24X7-CORE-V11.cmd"
-set "KEEPALIVE=D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11\10-KEEPALIVE.cmd"
+set "TARGET=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\1-START-LIVE-24X7-CORE-V11.cmd"
+set "KEEPALIVE=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\10-KEEPALIVE.cmd"
 echo Installing standard user-level Windows Logon Auto-Start (No Admin needed)...
 schtasks /Create /TN "KhattriSovereignCoreV11" /TR ""%TARGET%"" /SC ONLOGON /RL LIMITED /F
 if %ERRORLEVEL%==0 (

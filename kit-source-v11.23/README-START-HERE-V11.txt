@@ -220,7 +220,7 @@ WHAT CHANGED IN v11.12 — THE UPDATER CAN NO LONGER DIE SILENTLY
   staged VERSION agree + check_kit, backup + atomic swap, runtime/ never
   touched, rollback on failure):
   U1. DETECTION PROVES THE KIT FOLDER (app/scripts/auto_updater.py)
-      A sync root only counts when 00-KHATTRI-LAPTOP-24X7-CORE-V11 exists
+      A sync root only counts when KHATTRI SUPREME V1 exists (legacy alias accepted)
       under it; roots without it are skipped, and the sync dir is
       re-detected on EVERY watch pass (Drive mounts move).
   U2. WATCH NEVER EXITS ON A BAD PASS — a refused/failed/crashed pass is
@@ -441,9 +441,9 @@ WHAT CHANGED IN v11.8
 WHAT CHANGED IN v11.7
   1. BRIDGE AUTO-UPDATER (app/scripts/auto_updater.py) — the kit now updates itself.
      The START watchdog launches it as a sidecar (--watch, 300s). It reads ONLY the
-     local synced Drive folder 00-KHATTRI-LAPTOP-24X7-CORE-V11 (zero network, zero
+     local synced Drive folder KHATTRI SUPREME V1 (legacy alias 00-KHATTRI-LAPTOP-24X7-CORE-V11) (zero network, zero
      remote backdoor) for a newer Khattri-Sovereign-Core-v11.X-Laptop-Kit.zip +
-     SHA256-KIT-V11.X.txt. Before anything on disk changes it verifies: the zip
+     SHA256-KHATTRI-SUPREME-V1.X.txt. Before anything on disk changes it verifies: the zip
      version is STRICTLY newer than VERSION.json, and EVERY file inside the zip
      SHA-256-matches the index (streamed, in memory). It then extracts, re-checks
      VERSION.json + kit_version.check_kit, backs the current kit up to

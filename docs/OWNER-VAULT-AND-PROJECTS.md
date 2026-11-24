@@ -202,7 +202,7 @@ they ever disagree. Old Dropbox copies are superseded and are never written to.
 
 | Row | Vault | Drive ID | Live name | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Active Laptop Kit v11 (single active kit) | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `00-KHATTRI-LAPTOP-24X7-CORE-V11` | ACTIVE — the only laptop kit to use |
+| A1 | Active Laptop Kit (single active kit) | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | ACTIVE — canonical public name; technical line remains v11.40 until Owner orders a new line |
 | A2 | Old Laptop Kit v10 | `15RNnX42GuburSAECYrmq0Kb5sovql6X2` | `00-KHATTRI-LAPTOP-24X7-CORE-V10` | ARCHIVED / SUPERSEDED — do not use |
 | A3 | Legal YouTube Uploader Kit | `1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0` | `00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` | ACTIVE reference kit |
 | A4 | Master Continuity Vault (KHATTRI HERE) | `14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy` | `🚫 DO NOT TOUCH — KHATTRI HERE 🧿` | OWNER-PROTECTED — read only |

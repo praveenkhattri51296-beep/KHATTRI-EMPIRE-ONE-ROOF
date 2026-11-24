@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_SUPREME_V1_NAMING_V1",
+  "canonical_display_name": "KHATTRI SUPREME V1",
+  "canonical_slug": "KHATTRI-SUPREME-V1",
+  "canonical_windows_root": "D:\\Khattri-Supreme-V1\\CORE-LIVE\\KHATTRI-SUPREME-V1",
+  "legacy_windows_root": "D:\\Khattri-Supreme-V1\\CORE-LIVE\\Khattri-Sovereign-Core-v11",
+  "drive": {
+    "canonical_folder_name": "KHATTRI SUPREME V1",
+    "canonical_folder_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
+    "legacy_folder_name": "00-KHATTRI-LAPTOP-24X7-CORE-V11",
+    "layout": [
+      {
+        "order": "00",
+        "name": "00-CONTROL",
+        "job": "Owner rules, naming contract, release manifest",
+        "folder_id": "1_QXuOXLSW7lk6hLZjrIa2FAxs9pyuPmk"
+      },
+      {
+        "order": "01",
+        "name": "01-CORE-KIT",
+        "job": "Only the current verified kit trio",
+        "folder_id": "1tsBHT1t3KljMj7B5ipfBuyBhFSqa9cFK"
+      },
+      {
+        "order": "02",
+        "name": "02-TESTS-AND-DIAMONDS",
+        "job": "Non-junk tests, diamonds, voices, QC winners",
+        "folder_id": "1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL"
+      },
+      {
+        "order": "03",
+        "name": "03-RUNTIME-PROOF",
+        "job": "Device heartbeat, updater, mirror and manifest receipts",
+        "folder_id": "14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2"
+      },
+      {
+        "order": "04",
+        "name": "04-UPLOADER",
+        "job": "YouTube legal uploader only",
+        "folder_id": "1n2FxuP129evpiAjBx71V7WkBLwI6838d"
+      },
+      {
+        "order": "05",
+        "name": "05-REPORTS",
+        "job": "Human-readable status reports only",
+        "folder_id": "1h0d9E7DJCfnY1wGllxOe7sgdcGqmmxNM"
+      },
+      {
+        "order": "09",
+        "name": "09-VERSION-HISTORY",
+        "job": "Superseded but retained kits; never active candidates",
+        "folder_id": "1TSjtVuHlOt3EHa7qiV8ilEnhxWMTiw3O"
+      }
+    ]
+  },
+  "dropbox": {
+    "root": "/OWNER-AUTO-HOME",
+    "canonical_folder": "/OWNER-AUTO-HOME/KHATTRI SUPREME V1"
+  },
+  "kit": {
+    "wrapper": "KHATTRI-SUPREME-V1",
+    "legacy_wrapper": "Khattri-Sovereign-Core-v11",
+    "zip_template": "KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip",
+    "index_template": "SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
+    "readme_template": "README-KHATTRI-SUPREME-V1.{minor}.txt",
+    "legacy_zip_template": "Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip",
+    "legacy_index_template": "SHA256-KIT-V11.{minor}.txt"
+  },
+  "sync": {
+    "canonical_kit_folder_names": [
+      "KHATTRI-SUPREME-V1-Laptop-Kit",
+      "KHATTRI-SUPREME-V1"
+    ],
+    "legacy_kit_folder_names": [
+      "Khattri-Sovereign-Core-v11-Laptop-Kit",
+      "Khattri-Sovereign-Core-v11"
+    ]
+  },
+  "retention": {
+    "old_versions": "retain inside 09-VERSION-HISTORY, never as active updater candidates",
+    "junk": "recoverable trash only, never permanent purge",
+    "protected": [
+      "DO NOT TOUCH — KHATTRI HERE",
+      "DO NOT TOUCH — MONEY TRADING BOT",
+      "PERSONAL_ENCRYPTED_VAULT",
+      "00-TOKEN-SECURITY-VAULT",
+      "01-CH1-QUEUE-unfortunatelyhuman",
+      "02-CH2-QUEUE-ToonBaaZi"
+    ]
+  },
+  "boundaries": {
+    "network_calls": false,
+    "real_money_access": false,
+    "ch2_unlock": false,
+    "permanent_deletion": false,
+    "external_publish": false
+  }
+}

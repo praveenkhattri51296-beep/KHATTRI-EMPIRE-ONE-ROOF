@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic builder for the Khattri Sovereign Core v11 laptop kit.
+"""Deterministic builder for the KHATTRI SUPREME V1 laptop kit.
 
-Builds ``Khattri-Sovereign-Core-v11.<minor>-Laptop-Kit.zip`` +
-``SHA256-KIT-V11.<minor>.txt`` (+ release README) from versioned sources only:
+Builds ``KHATTRI-SUPREME-V1.<minor>-Laptop-Kit.zip`` +
+``SHA256-KHATTRI-SUPREME-V1.<minor>.txt`` (+ release README) from versioned sources only:
 
   * kit source tree   = ``kit-source-v11.<minor>/`` in this repo
   * worker bytes      = ``deployment/ch1_ch2_worker/worker.py`` in this repo
@@ -18,9 +18,9 @@ Pipeline (fails closed at every step):
   1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker overlay).
   2. Rebuild ``VERSION.json`` with the kit's OWN ``kit_version.build_manifest``
      (previous version carried over, ``main_commit`` recorded).
-  3. Regenerate ``SHA256-KIT-V11.txt`` over every staged file (sorted).
+  3. Regenerate ``SHA256-KHATTRI-SUPREME-V1.txt`` over every staged file (sorted).
   4. ``kit_version.check_kit`` on the staged tree must be rc 0.
-  5. Write the deterministic zip (members wrapped in ``Khattri-Sovereign-Core-v11/``).
+  5. Write the deterministic zip (members wrapped in ``KHATTRI-SUPREME-V1/``).
   6. Self-verify with the kit's OWN ``auto_updater.verify_zip_against_index``
      against the companion index (the exact gate the laptop runs).
 
@@ -51,8 +51,8 @@ WORKER_KIT_TARGETS = (
     Path("app/deployment/ch1_ch2_worker/worker.py"),
     Path("app/scripts/laptop_24x7_worker.py"),
 )
-ZIP_WRAPPER = "Khattri-Sovereign-Core-v11"
-INDEX_NAME = "SHA256-KIT-V11.txt"
+ZIP_WRAPPER = "KHATTRI-SUPREME-V1"
+INDEX_NAME = "SHA256-KHATTRI-SUPREME-V1.txt"
 MANIFEST_NAME = "VERSION.json"
 
 
@@ -122,7 +122,7 @@ def _kit_files(staging: Path) -> list[Path]:
         if not p.is_file() or p.is_symlink() or p.name == ".gitkeep":
             return False
         rel = p.relative_to(staging).as_posix()
-        if rel == INDEX_NAME:
+        if rel in (INDEX_NAME, "SHA256-KIT-V11.txt"):
             return False
         # Never ship interpreter caches or editor droppings.
         if "__pycache__" in p.relative_to(staging).parts:
@@ -137,9 +137,9 @@ def _kit_files(staging: Path) -> list[Path]:
 def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
           timestamp: datetime, out_dir: Path) -> dict:
     minor = version.strip().lstrip("v").split(".")[1]
-    zip_name = f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip"
-    companion_name = f"SHA256-KIT-V11.{minor}.txt"
-    readme_name = f"README-V11.{minor}.txt"
+    zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
+    companion_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
+    readme_name = f"README-KHATTRI-SUPREME-V1.{minor}.txt"
 
     _reject_symlink_tree(kit_source)
     _reject_symlink_path(out_dir)
@@ -222,7 +222,8 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
 
         zip_sha = _sha256(zip_path)
         readme_body = (
-            f"KHATTRI SOVEREIGN CORE v11.{minor} — LAPTOP KIT RELEASE TRIO\n"
+            f"KHATTRI SUPREME V1 — LAPTOP KIT RELEASE TRIO\n"
+            f"technical_line: v11.{minor} (canonical public name: KHATTRI SUPREME V1)\n"
             f"version: {version} (previous: {previous})\n"
             f"built_utc: {manifest['built_utc']}\n"
             f"main_commit: {main_commit}\n"

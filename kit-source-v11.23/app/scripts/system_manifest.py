@@ -35,7 +35,9 @@ def build_manifest(kit_root: Path, runtime: Path) -> dict:
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "system": {
             "kit_version": version.get("version"),
-            "canonical_windows_root": r"D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11",
+            "canonical_display_name": "KHATTRI SUPREME V1",
+            "canonical_windows_root": r"D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1",
+            "legacy_windows_root": r"D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11",
             "publish_authorized": False,
             "bootstrap_pr": 87,
         },

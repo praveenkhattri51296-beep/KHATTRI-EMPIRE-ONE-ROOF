@@ -122,6 +122,66 @@ class Dashboard:
             "truth":center.get("truth") if contract_valid else "Security control-center evidence is missing or unsafe.",
         }
 
+    def pillar_status_snapshot(self, run: dict | None = None) -> dict:
+        """Build a truthful local-only pillar view; never contacts cloud or trading services."""
+        try:
+            schedule = json.loads((self.root / "config/ch1-youtube-launch-schedule.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            schedule = {}
+        try:
+            center = json.loads((self.root / "state/security-control-center.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            center = {}
+        staging = schedule.get("cross_platform_staging", {})
+        platforms = staging.get("platforms", {}) if isinstance(staging, dict) else {}
+        slots = schedule.get("slots", [])
+        if not isinstance(slots, list):
+            slots = []
+        authorized_slots = sum(isinstance(slot, dict) and slot.get("publish_authorized") is True for slot in slots)
+        security_snapshot = self.security_control_center()
+        security_time = security_snapshot.get("verified_at")
+        cloud_services = security_snapshot.get("services", {})
+        drive = cloud_services.get("google_drive", {}) if isinstance(cloud_services, dict) else {}
+        dropbox = cloud_services.get("dropbox", {}) if isinstance(cloud_services, dict) else {}
+
+        def platform_state(name: str) -> str:
+            item = platforms.get(name, {}) if isinstance(platforms, dict) else {}
+            value = item.get("queue_status") if isinstance(item, dict) else None
+            return value if isinstance(value, str) and value else "NOT_REPORTED"
+
+        core_state = run.get("status") if isinstance(run, dict) else None
+        return {
+            "source": "local repository configuration and recorded snapshots only",
+            "read_only": True,
+            "cloud_connectors_refreshed": False,
+            "trading_connected": False,
+            "pillars": [
+                {"category": "Core", "name": "Control-plane run", "status": core_state or "NO_RUN_REPORTED",
+                 "source_time": run.get("created_at") if isinstance(run, dict) else None,
+                 "source": "local run history"},
+                {"category": "Security", "name": "Security & storage snapshot", "status": security_snapshot.get("status", "NOT_REPORTED"),
+                 "source_time": security_time, "source": "stored local snapshot; not a live Drive/Dropbox check"},
+                {"category": "Bridges", "name": "Laptop / remote bridge", "status": "UNAVAILABLE_BY_POLICY",
+                 "source_time": security_time, "source": "stored local security snapshot"},
+                {"category": "YouTube", "name": "CH1 scheduled slots", "status": "AUTHORIZED_SLOTS_REPORTED" if authorized_slots else "HELD_NO_AUTHORIZED_SLOT",
+                 "authorized_slots": authorized_slots, "source_time": None, "source": "repository schedule configuration"},
+                {"category": "YouTube", "name": "CH2 Toonbaazi standby", "status": platform_state("CH2"),
+                 "source_time": None, "source": "repository staging configuration"},
+                {"category": "Standby", "name": "Instagram standby", "status": platform_state("Instagram"),
+                 "source_time": None, "source": "repository staging configuration"},
+                {"category": "Standby", "name": "Facebook standby", "status": platform_state("Facebook"),
+                 "source_time": None, "source": "repository staging configuration"},
+                {"category": "Trading", "name": "Trading status", "status": "NOT_CONNECTED_BY_POLICY",
+                 "source_time": None, "source": "not queried by this service"},
+            ],
+            "stored_cloud_snapshot": {
+                "verified_at": security_time,
+                "google_drive_state": drive.get("credential_validation", "NOT_REPORTED"),
+                "dropbox_state": dropbox.get("credential_validation", "NOT_REPORTED"),
+                "note": "These are stored snapshot fields, not a live connector refresh or duplicate scan.",
+            },
+        }
+
     def owner_approval_inbox(self) -> dict:
         def read(relative: str) -> dict:
             try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
@@ -241,6 +301,7 @@ class Dashboard:
                     data["local_security"] = app.local_security_status()
                     data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
+                    data["pillar_snapshot"] = app.pillar_status_snapshot(data.get("run"))
                     try:
                         data["owner_operating_memory"] = json.loads((app.root / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
                         data["locked_work_ledger"] = json.loads((app.root / "config/locked-work-ledger.json").read_text(encoding="utf-8"))

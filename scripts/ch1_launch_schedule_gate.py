@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
 import shutil
@@ -826,6 +827,28 @@ CONSENT_CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 MAX_CONSENT_BYTES = 64 * 1024
 MAX_OWNER_PUBKEY_BYTES = 8 * 1024
 MAX_OWNER_SIGNATURE_BYTES = 1 * 1024
+# DER/SPKI SHA-256 fingerprint of the Owner public key explicitly identified in
+# Drive (owner-pub.pem, ID 1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3). The detached
+# owner-attestation.sig was verified against owner-attestation.json before this
+# pin was introduced. A caller-supplied key is not sufficient by itself.
+TRUSTED_OWNER_PUBKEY_SHA256 = "ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94"
+
+
+def owner_public_key_fingerprint(pubkey: Path) -> str | None:
+    """Return SHA-256 of a PEM public key's DER/SPKI bytes, or None on failure."""
+    binary = shutil.which("openssl")
+    if not binary or pubkey.is_symlink() or not pubkey.is_file():
+        return None
+    try:
+        proc = subprocess.run(
+            [binary, "pkey", "-pubin", "-in", str(pubkey), "-outform", "DER"],
+            capture_output=True, timeout=10, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0 or not proc.stdout:
+        return None
+    return hashlib.sha256(proc.stdout).hexdigest()
 
 
 def _parse_utc(value: Any) -> datetime | None:
@@ -900,6 +923,7 @@ def verify_publish_consent(
         "upload_executed": False,
         "delete_capable": False,
         "owner_verified": False,
+        "owner_key_pinned": False,
         "algorithm": "ED25519",
         "failures": [],
     }
@@ -932,6 +956,18 @@ def verify_publish_consent(
     if failures:
         report["state"] = "CONSENT_PROOF_PATH_REJECTED"
         return report
+
+    expected_pin = TRUSTED_OWNER_PUBKEY_SHA256
+    actual_pin = owner_public_key_fingerprint(owner_pubkey_path)
+    if not SHA256_RE.fullmatch(expected_pin) or actual_pin is None:
+        report["state"] = "CONSENT_OWNER_TRUST_ANCHOR_UNAVAILABLE"
+        failures.append("owner_pubkey_fingerprint_unavailable_or_invalid")
+        return report
+    if not hmac.compare_digest(actual_pin, expected_pin):
+        report["state"] = "CONSENT_OWNER_KEY_UNPINNED"
+        failures.append("owner_pubkey_fingerprint_mismatch")
+        return report
+    report["owner_key_pinned"] = True
 
     ok, reason = _openssl_ed25519_verify(owner_pubkey_path, consent_path, consent_signature_path)
     if not ok:
@@ -1094,6 +1130,9 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
             subprocess.run([ "openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
                            capture_output=True, check=True, timeout=10)
         except (OSError, subprocess.SubprocessError):
+            return True
+        probe_pin = owner_public_key_fingerprint(pub)
+        if probe_pin is None:
             return True
 
         try:

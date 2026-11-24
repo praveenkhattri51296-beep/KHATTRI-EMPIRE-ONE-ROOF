@@ -1672,6 +1672,10 @@ def build_legal_ch1_upload_plan(
     guard = schedule.get("lifetime_guardrails") or {}
     if guard.get("delete_existing_videos_allowed") is not False:
         raise ValueError("ch1_delete_guardrail_breached")
+    # Owner order 2026-11-24: private/scheduled uploads may be automated after
+    # gate pass; PUBLIC go-live always needs a separate manual Owner action.
+    if guard.get("public_go_live_manual") is not True:
+        raise ValueError("ch1_public_go_live_guardrail_breached")
     channel = schedule.get("channel") or {}
     if channel.get("dubbing_allowed") is not False:
         raise ValueError("ch1_english_only_guardrail_breached")

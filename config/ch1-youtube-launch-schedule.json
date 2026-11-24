@@ -12,6 +12,7 @@
   "lifetime_guardrails": {
     "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17); publish authority is gate-derived per slot after a green gate pass (Owner order 2026-11-20, RULE 9/33, FILE 04 Section E4)",
     "automated_direct_youtube_push_allowed": false,
+    "public_go_live_manual": true,
     "owner_manual_review_and_green_signal_required": true,
     "delete_existing_videos_allowed": false,
     "unlist_only_policy": true,

@@ -1102,7 +1102,18 @@ class CH1CH2WorkerTests(unittest.TestCase):
             bad_shield = worker.probe_sovereign_perimeter_shield(troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
             self.assertIn("legal_shield_ch1_publish_authority_drift", bad_shield["failures"])
 
-            # 3) A per-slot gate-derived claim is surfaced, never a breach, never published
+            # 3) PUBLIC go-live may never be automated (Owner order 2026-11-24)
+            shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
+            sched = json.loads(sched_path.read_text(encoding="utf-8"))
+            sched["lifetime_guardrails"]["public_go_live_manual"] = False
+            sched_path.write_text(json.dumps(sched), encoding="utf-8")
+            bad_public = worker.probe_ch1(troot)
+            self.assertIn("ch1_schedule_public_go_live_lock_breached", bad_public["failures"])
+            bad_public_shield = worker.probe_sovereign_perimeter_shield(
+                troot, ok_stub, ok_stub, ok_stub, ok_stub, ok_stub)
+            self.assertIn("legal_shield_ch1_public_go_live_lock_breached", bad_public_shield["failures"])
+
+            # 4) A per-slot gate-derived claim is surfaced, never a breach, never published
             shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
             sched = json.loads(sched_path.read_text(encoding="utf-8"))
             for slot in sched["slots"]:
@@ -1115,7 +1126,7 @@ class CH1CH2WorkerTests(unittest.TestCase):
             self.assertIs(claimed["publish_authorized"], False)
             self.assertIs(claimed["auto_upload_enabled"], False)
 
-            # 4) The deleted boundaries publish key fails the shield closed
+            # 5) The deleted boundaries publish key fails the shield closed
             shutil.copy2(ROOT / "config/ch1-youtube-launch-schedule.json", sched_path)
             sched = json.loads(sched_path.read_text(encoding="utf-8"))
             sched["boundaries"]["publish_authorized"] = False

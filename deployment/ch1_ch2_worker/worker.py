@@ -2293,6 +2293,10 @@ def probe_ch1(root: Path = ROOT) -> dict[str, Any]:
             )
             if not isinstance(guard, dict) or guard.get("automated_direct_youtube_push_allowed") is not False:
                 failures.append("ch1_schedule_direct_push_lock_breached")
+            # Owner order 2026-11-24: private/scheduled automation is allowed
+            # after gate pass; PUBLIC go-live is always a manual Owner action.
+            if not isinstance(guard, dict) or guard.get("public_go_live_manual") is not True:
+                failures.append("ch1_schedule_public_go_live_lock_breached")
             if not isinstance(guard, dict) or guard.get("delete_existing_videos_allowed") is not False:
                 failures.append("ch1_schedule_delete_lock_breached")
             if (
@@ -2946,6 +2950,8 @@ def probe_sovereign_perimeter_shield(
                 failures.append("legal_shield_ch1_publish_authority_drift")
             if guard.get("publish_authorized") not in (None, False):
                 failures.append("legal_shield_ch1_publish_overclaim")
+            if guard.get("public_go_live_manual") is not True:
+                failures.append("legal_shield_ch1_public_go_live_lock_breached")
             if b.get("permanent_delete_authorized") is not False or b.get("delete_existing_videos") is True:
                 failures.append("legal_shield_ch1_delete_lock_breached")
             if b.get("auto_publish_without_oauth") is not False or b.get("auto_upload_enabled") is True:

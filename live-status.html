@@ -107,6 +107,7 @@
       <div class="sub">Live Status · Dark Frosted Glass · iPhone PWA · Read-Only</div>
     </div>
     <div id="gate" class="chip none">CHECKING...</div>
+    <noscript><div style="color:#ffb74d;font-size:12px;margin-top:8px">JavaScript off — health UNKNOWN. Enable JavaScript to read live status.</div></noscript>
   </div>
 
   <div class="locks">
@@ -188,7 +189,16 @@
 </div>
 <script>
 const READY_URL = './live-readiness.json';
+const REFRESH_MS = 2000;
 const MAX_STATUS_AGE_MS = 15 * 60 * 1000;
+function showBootError(){
+  const g = document.getElementById('gate');
+  if(!g || g.textContent !== 'CHECKING...') return;
+  g.textContent = 'PWA ERROR · CHECK BRIDGE';
+  g.className = 'chip bad';
+}
+window.addEventListener('error', showBootError);
+window.addEventListener('unhandledrejection', showBootError);
 const MAX_CLOCK_SKEW_MS = 2 * 60 * 1000;
 function statusIsFresh(generatedUtc){
   const generated = Date.parse(generatedUtc || '');
@@ -295,7 +305,7 @@ async function refresh(){
     console.error(e);
   }
 }
-refresh(); setInterval(refresh, 4000);
+refresh(); setInterval(refresh, REFRESH_MS);
 </script>
 </body>
 </html>

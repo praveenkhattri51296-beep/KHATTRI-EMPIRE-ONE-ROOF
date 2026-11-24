@@ -25,6 +25,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import base64
 import fnmatch
 import hashlib
 import json
@@ -99,6 +100,15 @@ LEDGER_AUTO_ROTATE_BYTES = 5 * 1024 * 1024
 DEAD_MAN_ADVISORY_WINDOW_HOURS = 72
 MAX_CONSECUTIVE_HEAL_RETRIES = 5
 MAX_HTTP_PATH_LEN = 128
+# Kit v11.39: the phone PWA is served by this read-only health server, so a
+# Tailscale/Wi-Fi client never depends on a second static server or a copied
+# file on the phone. Assets stay small, local and secret-free.
+PWA_SUBDIR = "pwa"
+PWA_ASSET_LIMIT_BYTES = 262_144
+PWA_ROUTES = frozenset({
+    "/phone", "/live", "/live-status.html", "/manifest.json",
+    "/live-readiness.json", "/apple-touch-icon.png", "/favicon.ico",
+})
 SINGLE_OWNER_LOYALTY_MODE = "EXCLUSIVE_SINGLE_OWNER_PARVEEN_KHATTRI"
 AUTO_CLEAN_DISPOSABLE_SUFFIXES = frozenset({".tmp", ".temp", ".part", ".cache", ".pyc"})
 AUTO_CLEAN_PROTECTED_SUFFIXES = frozenset({
@@ -4194,7 +4204,129 @@ refresh(); setInterval(refresh, 5000);
 """
 
 
-def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock) -> HTTPServer:
+# Kit v11.39 phone bridge. A missing asset must still render a visible,
+# fail-closed screen — never a black PWA splash. No secrets, no network calls.
+PWA_FALLBACK_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KHATTRI CORE — PWA BOOT</title></head>
+<body style="margin:0;padding:24px;background:#050609;color:#f3f6fc;font:16px system-ui,sans-serif">
+<div style="max-width:520px;margin:auto;border:1px solid #ffb74d;border-radius:14px;padding:18px">
+<div style="color:#f4c453;font-weight:700">KHATTRI SOVEREIGN CORE</div>
+<p style="color:#ffb74d">PWA assets missing — health UNKNOWN.</p>
+<p>The worker is reachable, but the phone status files are not installed yet.
+No status is claimed. Retry after the next self-heal pass.</p>
+<p style="color:#98a4bc">Endpoint /inspector stays read-only. publish_authorized=false.</p>
+</div></body></html>
+"""
+PWA_ICON_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
+)
+
+
+def _pwa_candidates(root: Path | None, name: str) -> tuple[Path, ...]:
+    if root is None:
+        return ()
+    return (root / PWA_SUBDIR / name, root / name)
+
+
+def _valid_pwa_file(path: Path) -> bool:
+    try:
+        return (not path.is_symlink() and path.is_file()
+                and 0 < path.stat().st_size <= PWA_ASSET_LIMIT_BYTES)
+    except OSError:
+        return False
+
+
+def _read_pwa_asset(root: Path | None, name: str) -> bytes | None:
+    for candidate in _pwa_candidates(root, name):
+        if _valid_pwa_file(candidate):
+            try:
+                return candidate.read_bytes()
+            except OSError:
+                return None
+    return None
+
+
+def _ensure_pwa_assets(root: Path) -> str:
+    """Local-only self-heal: restore the two phone assets from the kit root.
+
+    Never reads outside the kit, never touches keys, never makes a network
+    call. A refusal leaves the visible fallback screen instead of a black one.
+    """
+    # Source checkout already keeps both assets at the root. Never create a
+    # duplicate folder there — the HTTP reader accepts either layout.
+    if all(_valid_pwa_file(root / name)
+           for name in ("live-status.html", "manifest.json")):
+        return "PWA_READY"
+
+    restored: list[str] = []
+    for name in ("live-status.html", "manifest.json"):
+        dest = root / PWA_SUBDIR / name
+        if _valid_pwa_file(dest):
+            continue
+        for source in (root.parent / name, root / name):
+            if source == dest or not _valid_pwa_file(source):
+                continue
+            try:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dest.with_name(dest.name + ".tmp")
+                tmp.write_bytes(source.read_bytes())
+                tmp.replace(dest)
+                restored.append(name)
+                break
+            except OSError:
+                continue
+    for name in restored:
+        print(f"KHATTRI_PWA_SELF_HEAL_RESTORED asset={name}", flush=True)
+    missing = [n for n in ("live-status.html", "manifest.json")
+               if not _valid_pwa_file(root / PWA_SUBDIR / n)]
+    return "PWA_READY" if not missing else "PWA_ASSET_MISSING_FALLBACK_VISIBLE"
+
+
+def _pwa_payload(root: Path | None, state_ref: dict[str, Any]) -> tuple[bytes, str]:
+    """Return the live-readiness bytes for the phone plus their source label."""
+    live = state_ref.get("live_readiness")
+    if isinstance(live, dict):
+        return (json.dumps(live, sort_keys=True).encode("utf-8"), "worker_cycle")
+    raw = _read_pwa_asset(root, "live-readiness.json")
+    if raw is not None:
+        return (raw, "runtime_file")
+    unknown = {
+        "schema": "KHATTRI_LIVE_READINESS_V1",
+        "generated_utc": None,
+        "health": "UNKNOWN",
+        "laptop_live": False,
+        "cycle_ok": False,
+        "publish_authorized": False,
+        "auto_upload_enabled": False,
+        "wipe_authorized": False,
+        "owner_signature_bound": False,
+        "network_calls": 0,
+        "uploads_performed": 0,
+    }
+    return (json.dumps(unknown, sort_keys=True).encode("utf-8"), "fail_closed_unknown")
+
+
+def _pwa_manifest(root: Path | None) -> bytes:
+    raw = _read_pwa_asset(root, "manifest.json")
+    if raw is not None:
+        return raw
+    return json.dumps({
+        "name": "KHATTRI SOVEREIGN CORE v11.39",
+        "short_name": "Khatri Core",
+        "start_url": "/phone",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#050609",
+        "theme_color": "#0a0b12",
+        "icons": [{"src": "/apple-touch-icon.png", "sizes": "180x180",
+                   "type": "image/png", "purpose": "any maskable"}],
+    }, sort_keys=True).encode("utf-8")
+
+
+def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock,
+                         pwa_dir: Path | None = None) -> HTTPServer:
     if host not in ALLOWED_HEALTH_HOSTS:
         raise ValueError("health host must be 127.0.0.1 or 0.0.0.0")
     if not (1 <= port <= 65535):
@@ -4245,7 +4377,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
                 self._send_hardened(404, "application/json", b"")
                 return
-            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign"):
+            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
                 self._send_hardened(200, "application/json", b"")
             else:
                 self._send_hardened(404, "application/json", b"")
@@ -4259,6 +4391,29 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 body = DASHBOARD_HTML.encode("utf-8")
                 ctype = "text/html; charset=utf-8"
                 code = 200
+            elif self.path in ("/phone", "/live", "/live-status.html"):
+                raw = _read_pwa_asset(pwa_dir, "live-status.html")
+                body = raw if raw is not None else PWA_FALLBACK_HTML.encode("utf-8")
+                ctype = "text/html; charset=utf-8"
+                code = 200
+            elif self.path == "/manifest.json":
+                body = _pwa_manifest(pwa_dir)
+                ctype = "application/manifest+json"
+                code = 200
+            elif self.path == "/live-readiness.json":
+                body, source = _pwa_payload(pwa_dir, state_ref)
+                with lock:
+                    state_ref["phone_readiness_source"] = source
+                ctype = "application/json"
+                code = 200
+            elif self.path == "/apple-touch-icon.png":
+                body = PWA_ICON_PNG
+                ctype = "image/png"
+                code = 200
+            elif self.path == "/favicon.ico":
+                body = b""
+                ctype = "image/x-icon"
+                code = 204
             elif self.path == "/livez":
                 body = b'{"live":true,"worker":"ch1_ch2_readiness","schema_version":11,"publish_authorized":false}\n'
                 code = 200
@@ -4350,6 +4505,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                             state_ref.get("bridge_contract_verified", False)),
                         "trinetra_vajra_verified": bool(
                             state_ref.get("trinetra_vajra_verified", False)),
+                        # Kit v11.39: phone bridge proof, never a fake green.
+                        "phone_pwa_state": str(
+                            state_ref.get("phone_pwa_state", "not_reported")),
+                        "phone_pwa_url": "/phone",
+                        "phone_readiness_source": str(
+                            state_ref.get("phone_readiness_source", "not_requested")),
                         "blind_zero_content_read": bool(
                             state_ref.get("blind_zero_content_read", True)),
                         "blind_mode_enforced": bool(
@@ -5231,9 +5392,13 @@ def main(argv: list[str] | None = None) -> int:
         "http_restarts": 0,
     }
     lock = Lock()
+    # Kit v11.39: bounded local self-heal of the phone assets before binding.
+    # A failure never blocks the read-only worker; it renders a visible fallback.
+    state_ref["phone_pwa_state"] = _ensure_pwa_assets(root)
     server: HTTPServer | None = None
     if args.health_port > 0:
-        server = _start_health_server(args.health_host, args.health_port, state_ref, lock)
+        server = _start_health_server(args.health_host, args.health_port, state_ref, lock,
+                                      pwa_dir=root)
         _open_local_dashboard_if_safe(args.health_host, args.health_port, args.open_browser)
 
     # Kit v11.19+: supervision boot clock (fresh sidecars need boot grace).
@@ -5292,7 +5457,8 @@ def main(argv: list[str] | None = None) -> int:
                         server.server_close()
                     except OSError:
                         pass
-                    server = _start_health_server(args.health_host, args.health_port, state_ref, lock)
+                    server = _start_health_server(args.health_host, args.health_port, state_ref, lock,
+                                                  pwa_dir=root)
                     auto_heal_stats["http_restarts"] += 1
 
             cycle += 1
@@ -5541,6 +5707,15 @@ def main(argv: list[str] | None = None) -> int:
                     tmp = live_dir / ".live-readiness.json.tmp"
                     tmp.write_text(json.dumps(readiness, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                     tmp.replace(live_dir / "live-readiness.json")
+                    with lock:
+                        state_ref["live_readiness"] = readiness
+                    # Kit v11.39: keep the phone HTML beside readiness so the
+                    # Drive mirror can carry a visible, provable PWA artifact.
+                    pwa_html = _read_pwa_asset(root, "live-status.html")
+                    if pwa_html is not None:
+                        html_tmp = live_dir / ".live-status.html.tmp"
+                        html_tmp.write_bytes(pwa_html)
+                        html_tmp.replace(live_dir / "live-status.html")
                 except (ValueError, OSError) as exc:
                     print(f"CH1_CH2_WORKER_LIVE_READINESS_WRITE_FAILED cycle={cycle} err={type(exc).__name__}", flush=True)
 

@@ -708,7 +708,7 @@ class V1123KeepaliveTests(unittest.TestCase):
 
     def test_app_files_include_keepalive_and_pinned_consent_gate(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 41)
+        self.assertEqual(len(kit_version.APP_FILES), 42)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 
@@ -1464,7 +1464,7 @@ class V1123PreflightTests(unittest.TestCase):
 
     def test_app_files_40_includes_preflight(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 41)
+        self.assertEqual(len(kit_version.APP_FILES), 42)
         self.assertIn("app/scripts/boot_preflight.py", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 

@@ -51,6 +51,14 @@ class HeartbeatWatchdogTests(unittest.TestCase):
         self.assertIn("HEARTBEAT_WATCHDOG_", source)
         self.assertIn("'STALE'", source)
         self.assertIn("never writes", source)
+        kit_source = ROOT / "kit-source-v11.23"
+        self.assertTrue((kit_source / "heartbeat_watchdog.py").is_file())
+        self.assertEqual((kit_source / "heartbeat_watchdog.py").read_bytes(),
+                         (ROOT / "scripts" / "heartbeat_watchdog.py").read_bytes())
+        keepalive = (kit_source / "10-KEEPALIVE.cmd").read_text(encoding="utf-8")
+        self.assertIn("heartbeat_watchdog.py", keepalive)
+        self.assertIn("--max-age 300", keepalive)
+        self.assertIn("STALE_HB", keepalive)
 
 
 if __name__ == "__main__":

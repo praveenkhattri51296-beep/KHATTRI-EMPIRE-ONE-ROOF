@@ -96,6 +96,7 @@ APP_FILES = (
     "blind_inspector.py",
     "bridge_device_agent.py",
     "keep_awake.py",
+    "heartbeat_watchdog.py",
     "safe_cleanup.py",
     "app/deployment/ch1_ch2_worker/worker.py",
     "app/scripts/audit_receipts.py",

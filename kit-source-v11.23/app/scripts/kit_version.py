@@ -100,6 +100,7 @@ APP_FILES = (
     "app/scripts/audit_receipts.py",
     "app/scripts/auto_updater.py",
     "app/scripts/backup_verify.py",
+    "app/scripts/ch1_launch_schedule_gate.py",
     "app/scripts/boot_preflight.py",
     "app/scripts/ch2_prep.py",
     "app/scripts/health_doctor.py",

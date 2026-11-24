@@ -108,6 +108,14 @@ def evaluate_alerts(
             "message": "Worker heartbeat missing — laptop may be offline.",
             "at_utc": now.replace(microsecond=0).isoformat(),
         })
+    elif heartbeat_age_seconds < 0:
+        alerts.append({
+            "event": "laptop_stale_offline",
+            "severity": "critical",
+            "reason": "heartbeat_timestamp_in_future",
+            "message": "Heartbeat timestamp is in the future — liveness cannot be verified.",
+            "at_utc": now.replace(microsecond=0).isoformat(),
+        })
     elif heartbeat_age_seconds > STALE_AFTER_SECONDS:
         alerts.append({
             "event": "laptop_stale_offline",

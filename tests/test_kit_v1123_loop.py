@@ -229,10 +229,10 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 94)
+        self.assertEqual(result["files"], 95)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 95)  # 94 files + SHA256-KIT-V11.txt
+        self.assertEqual(len(names), 96)  # 95 files + SHA256-KIT-V11.txt
         self.assertTrue(all(n.startswith("Khattri-Sovereign-Core-v11/") for n in names))
         self.assertNotIn("Khattri-Sovereign-Core-v11/SHA256-KIT-V11.txt",
                          [n for n in names if "__pycache__" in n])
@@ -286,7 +286,8 @@ class V1123LoopManifestTests(unittest.TestCase):
     def test_app_files_has_probe(self):
         kit_version = load_kit_module("kit_version.py")
         self.assertIn("app/scripts/e4d_probe.py", kit_version.APP_FILES)
-        self.assertEqual(len(kit_version.APP_FILES), 40)
+        self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
+        self.assertEqual(len(kit_version.APP_FILES), 41)
 
     def test_start_guard_present_and_crlf(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()

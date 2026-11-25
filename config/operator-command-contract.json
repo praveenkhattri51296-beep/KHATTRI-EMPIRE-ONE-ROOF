@@ -127,7 +127,7 @@
           "runtime/",
           "KHATTRI-BLIND-OUTPUT/"
         ],
-        "note": "The inventory and v11.1/v11.2 receipts below are historical, never active feed pointers. Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes); never upload that snapshot back over GitHub main. Review the existing 01-CORE-KIT feed and a trusted release hash before any cutover.",
+        "note": "The inventory and v11.1/v11.2 receipts below are historical, never active feed pointers. Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes); never upload that snapshot back over GitHub main. Preflight the existing 01-CORE-KIT against the independently reviewed release hash and full GitHub main commit. No reviewed package or device route is cleared here.",
         "fail_closed": true,
         "historical_kit_v11_1": {
           "zip_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF",
@@ -375,15 +375,16 @@
       "main_py_mode": "DRY_RUN_PLAN_PLUS_GUARDED_NETWORK_UPLOAD_EXECUTOR_PRESENT",
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
-      "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "External publishing remains DISABLED and the CH1 policy conflict between historical RULE 9/33 claims and current false-lock controls remains unresolved; owner policy authority is not established: platform_authority.CH1 and boundaries.authorizes_publish are false, the strict progression contract has boundaries.publish=false, committed schedule slots are false, worker/direct-push remain locked. The CH1 gate requires slot-specific Ed25519 consent but currently verifies against the supplied public key without a pinned Owner fingerprint; this proves signature mechanics/key possession, not Owner identity. Synthetic test consent is not live authorization. Do not run, schedule, or enable publishing until policy is reconciled and an Owner-authenticated trust anchor plus independent implementation review exist.",
+      "what_automated_continuously": "Source defines system-side quality, rights, policy, retention, English-only, channel-isolation and no-delete checks. Source or a schedule is not evidence that these checks run continuously on a device.",
+      "owner_key_gate": "SOURCE_FINGERPRINT_PIN_PRESENT_NO_LIVE_CONSENT",
+      "what_remains_manual": "External publishing remains DISABLED. The CH1 policy conflict between historical RULE 9/33 claims and current false-lock controls is unresolved: platform_authority.CH1 and boundaries.authorizes_publish are false, the strict progression contract has boundaries.publish=false, committed schedule slots are false, and worker/direct-push remain locked. Repository and packaged CH1 gate source pin the same Ed25519 public-key fingerprint; a caller-supplied key alone is insufficient. A source pin is not signed consent for a live slot, a device trust anchor, or an approved unattended publisher.",
       "owner_go_requires_all_of": [
-        "resolve the conflicting owner-policy statements and specify whether manual GO or gate-derived authorization is intended",
-        "explicit Owner authorization for the selected model and one named platform",
+        "resolve the conflicting Owner-policy statements; for Owner-offline execution require explicit bounded authorization before the Owner goes offline, not self-approval by agents",
+        "exact Owner authorization for the selected model and named platform/channel, with independently verified per-slot consent, asset hashes, time window and limits",
         "a reviewed implementation plan and matching independent tests before any runtime-control change",
         "if a future approved publisher needs a host/credential, separately verify host, credential custody, recovery and threat model on the Owner device"
       ],
-      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive CLI guard; source presence is not execution evidence. Live channel, laptop host/runtime, OAuth vault, valid Owner identity proof and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. No live publishing claim; do not execute until policy and signature trust-anchor gaps are resolved.",
+      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive Owner-terminal guard; source presence is not execution evidence. The current executor does not meet the Owner-offline requirement. Live channel, laptop host/runtime, credential custody, valid slot consent and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. Do not run or schedule publishing during this hold.",
       "never_report": "Do not describe CH1 as auto-uploading or its policy blocker as resolved. Keep publishing blocked until Owner resolves conflicting policy sources and separately approves/reviews implementation.",
       "owner_order_2026_11_20": "HISTORICAL ATTRIBUTED CLAIM ONLY: prior record says RULE 9/33 made green-pass gate the authorization. This conflicts with current platform_authority false, boundaries.authorizes_publish false, strict progression boundaries.publish=false, and worker/gate rejection of true flags. Preserve as provenance, not executable authority; Owner reconciliation required.",
       "owner_order_claim_effective_for_runtime": false,
@@ -393,7 +394,7 @@
         "any future approved publisher requires separate device-side verification of host, credential storage, recovery and threat model"
       ],
       "true_flag_treated_as_legacy": "FAILURE by current ch1_launch_schedule_gate.py, red-team attack #1, deployment/ch1_ch2_worker/worker.py, and hygiene gate",
-      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof is rejected; a supplied public key is not identity-pinned, so gate-level eligibility from such a proof does not authenticate Owner identity. Synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
+      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof from the pinned key is rejected. Gate-level eligibility and synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
     },
     "boundaries": {
       "mutates_laptop": false,

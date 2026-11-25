@@ -442,19 +442,36 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(self._doc()["update_layout_audit"], "core_feed_zip_missing_or_ambiguous")
         self.assertEqual(extra.read_bytes(), b"second release name only")
 
+    def test_manual_preflight_requires_full_commit_pin_before_inspecting_the_route(self):
+        checker = load_kit_module("kit_version.py")
+        with mock.patch.object(checker, "audit_v1_home_layout") as audit:
+            self.assertEqual(checker.review_v1_home(
+                self.runtime.parent, self.proof.parent, version="11.45.0", zip_sha256="2" * 64,
+            ), (1, ["V1_HOME_REVIEW_REFUSED reason=main_commit_pin_required"]))
+            for pin in ("", "a" * 7, "g" * 40, "b" * 41):
+                with self.subTest(pin=pin):
+                    self.assertEqual(checker.review_v1_home(
+                        self.runtime.parent, self.proof.parent, version="11.45.0",
+                        zip_sha256="2" * 64, expected_main_commit=pin,
+                    ), (1, ["V1_HOME_REVIEW_REFUSED reason=main_commit_pin_required"]))
+            audit.assert_not_called()
+
     def test_manual_preflight_still_requires_the_exact_requested_trio(self):
         checker = load_kit_module("kit_version.py")
         home = self.proof.parent
         with mock.patch.object(checker, "review_update_source", return_value=(0, [])) as pinned:
             self.assertEqual(checker.review_v1_home(
                 self.runtime.parent, home, version="11.43.0", zip_sha256="1" * 64,
+                expected_main_commit="a" * 40,
             ), (1, ["V1_HOME_REVIEW_REFUSED reason=unexpected_core_feed_entries"]))
             pinned.assert_not_called()
             self.assertEqual(checker.review_v1_home(
                 self.runtime.parent, home, version="11.45.0", zip_sha256="2" * 64,
+                expected_main_commit="a" * 40,
             )[0], 0)
             pinned.assert_called_once_with(self.runtime.parent, self.core_kit, version="11.45.0",
-                                           zip_sha256="2" * 64, verify_readme=True)
+                                           zip_sha256="2" * 64, verify_readme=True,
+                                           expected_main_commit="a" * 40)
 
     def test_absent_folder_preserves_old_and_never_creates_fallback(self):
         self.proof.rmdir()
@@ -765,9 +782,21 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
             shutil.copyfile(source, core / source.name)
         return home, core
 
-    def _review_home(self, home):
-        return self.kit_version.review_v1_home(self.installed, home, version=self.VERSION,
-                                                zip_sha256=self.release["zip_sha256"])
+    def _review_home(self, home, *, expected_main_commit=None):
+        return self.kit_version.review_v1_home(
+            self.installed, home, version=self.VERSION, zip_sha256=self.release["zip_sha256"],
+            expected_main_commit=self.COMMIT if expected_main_commit is None else expected_main_commit)
+
+    def test_v1_home_rejects_exact_bytes_with_a_different_reviewed_main_commit(self):
+        home, core = self._v1_layout()
+        different_commit = ("a" if not self.COMMIT.startswith("a") else "b") * 40
+        before = {path: path.read_bytes() for path in core.iterdir()}
+        rc, notes = self._review_home(home, expected_main_commit=different_commit)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=candidate_main_commit_mismatch", notes[0])
+        self.assertEqual(self._review_home(home)[0], 0)
+        self.assertEqual({path: path.read_bytes() for path in core.iterdir()}, before)
+        self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
 
     def test_v1_home_cli_checks_exact_trio_and_never_enumerates_history(self):
         home, core = self._v1_layout()
@@ -785,11 +814,13 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
             self.assertEqual(self.kit_version.main([
                 "--kit-root", str(self.installed), "--review-v1-home", str(home),
                 "--expect-version", self.VERSION, "--release-sha256", self.release["zip_sha256"],
+                "--expect-main-commit", self.COMMIT,
             ]), 0)
         report = output.call_args_list[-1].args[0]
         self.assertIn("V1_HOME_REVIEW_ONLY feed=01-CORE-KIT proof=03-RUNTIME-PROOF", report)
         self.assertIn("history=09-VERSION-HISTORY history_contents_verified=false", report)
-        self.assertIn("updater_changed=false", report)
+        self.assertIn("release_commit_matches_pin=true installed_bytes_verified=false", report)
+        self.assertIn("updater_changed=false provider_delivery_verified=false", report)
         self.assertTrue(all(p.read_bytes() == data for p, data in before.items()))
         self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
 

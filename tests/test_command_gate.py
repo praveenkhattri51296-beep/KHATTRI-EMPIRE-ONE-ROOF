@@ -165,7 +165,11 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertIn("def execute_ch1_upload(", source)
         self.assertIn("def _start_resumable_session(", source)
         self.assertIn("not execution evidence", reality["honest_status_until_then"])
+        self.assertEqual(reality["owner_key_gate"], "SOURCE_FINGERPRINT_PIN_PRESENT_NO_LIVE_CONSENT")
+        self.assertIn("interactive", reality["honest_status_until_then"])
         self.assertFalse(reality["owner_order_claim_effective_for_runtime"])
+        self.assertFalse(contract["ecosystem_index"]["boundaries"]["authorizes_publish"])
+        self.assertFalse(contract["ecosystem_index"]["platform_authority"]["CH1"]["publish_authorized"])
 
 
 if __name__ == "__main__":

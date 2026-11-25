@@ -317,18 +317,25 @@ def _review_release_readme(path: Path, expected: dict[str, str]) -> None:
         raise ValueError("release_readme_mismatch")
 
 
+def _full_commit_sha(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+
+
 def review_update_source(kit_root: Path, sync_dir: Path, *, version: str,
-                         zip_sha256: str, verify_readme: bool = False) -> tuple[int, list[str]]:
+                         zip_sha256: str, verify_readme: bool = False,
+                         expected_main_commit: str | None = None) -> tuple[int, list[str]]:
     """Review one pinned canonical release without running old or new kit code.
 
-    The caller must obtain the whole-ZIP hash from a trusted release record.
-    V1 home review also checks the external README's release identity. This
-    does not authorize changes or prove main, live device, or bridge state.
+    Use independently reviewed inputs, not values copied from the candidate.
+    A commit pin checks the build's claim against that input; this does not
+    authenticate the build, contact GitHub, or prove live device state.
     """
     if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
         return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=version_invalid"]
     if not re.fullmatch(r"[0-9a-f]{64}", zip_sha256):
         return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=zip_sha256_required"]
+    if expected_main_commit is not None and not _full_commit_sha(expected_main_commit):
+        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=main_commit_pin_required"]
     minor = version.split(".")[1]
     zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
     index_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
@@ -374,9 +381,10 @@ def review_update_source(kit_root: Path, sync_dir: Path, *, version: str,
         if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
                 or manifest.get("version") != version or manifest.get("tree_dirty") is not False
                 or manifest.get("publish_authorized") is not False
-                or not isinstance(manifest.get("main_commit"), str)
-                or not re.fullmatch(r"[0-9a-f]{40}", manifest["main_commit"])):
+                or not _full_commit_sha(manifest.get("main_commit"))):
             raise ValueError("candidate_manifest_not_clean_or_version_mismatch")
+        if expected_main_commit is not None and manifest["main_commit"] != expected_main_commit:
+            raise ValueError("candidate_main_commit_mismatch")
         if verify_readme:
             _review_release_readme(sync_dir / f"README-KHATTRI-SUPREME-V1.{minor}.txt", {
                 "version": version,
@@ -480,17 +488,21 @@ def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | Non
     return None
 
 
-def review_v1_home(kit_root: Path, home: Path, *,
-                   version: str, zip_sha256: str) -> tuple[int, list[str]]:
+def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
+                   expected_main_commit: str | None = None) -> tuple[int, list[str]]:
     """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
+    if not _full_commit_sha(expected_main_commit):
+        return 1, ["V1_HOME_REVIEW_REFUSED reason=main_commit_pin_required"]
     reason = audit_v1_home_layout(home, version=version)
     if reason is not None:
         return 1, [f"V1_HOME_REVIEW_REFUSED reason={reason}"]
     rc, notes = review_update_source(kit_root, home / V1_CORE_FEED, version=version,
-                                     zip_sha256=zip_sha256, verify_readme=True)
+                                     zip_sha256=zip_sha256, verify_readme=True,
+                                     expected_main_commit=expected_main_commit)
     if rc == 0:
         notes.append(f"V1_HOME_REVIEW_ONLY feed={V1_CORE_FEED} proof={V1_PROOF_FOLDER} "
                      f"history={V1_HISTORY_FOLDER} history_contents_verified=false "
+                     "release_commit_matches_pin=true installed_bytes_verified=false "
                      "updater_changed=false provider_delivery_verified=false")
     return rc, notes
 
@@ -507,6 +519,8 @@ def main(argv: list[str] | None = None) -> int:
     review_modes.add_argument("--review-v1-home", metavar="V1_SYNC_HOME",
                               help="Check one V1 feed and proof location plus exact release bytes; no apply")
     ap.add_argument("--release-sha256", help="Whole-ZIP hash from the trusted release record")
+    ap.add_argument("--expect-main-commit", metavar="COMMIT",
+                    help="Full independently reviewed GitHub main commit (required for --review-v1-home)")
     ap.add_argument("--bump", metavar="VERSION", default=None,
                     help="Rewrite VERSION.json for a new release (auto-version progression)")
     ap.add_argument("--main-commit", default=None, help="Repo commit the kit is built from (with --bump)")
@@ -530,12 +544,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         review = review_v1_home if args.review_v1_home is not None else review_update_source
         rc, notes = review(root, Path(raw_sync).expanduser(), version=args.expect_version,
-                           zip_sha256=args.release_sha256)
+                           zip_sha256=args.release_sha256, expected_main_commit=args.expect_main_commit)
         for line in notes:
             print(line)
         return rc
     if args.release_sha256 is not None:
         ap.error("--release-sha256 requires a review mode")
+    if args.expect_main_commit is not None:
+        ap.error("--expect-main-commit requires a review mode")
 
     if args.bump is not None:
         version = args.bump.strip()

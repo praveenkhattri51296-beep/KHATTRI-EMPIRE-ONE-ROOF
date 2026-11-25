@@ -16,16 +16,18 @@ ONE-TIME UPDATE REVIEW (read-only)
   are the existing separate folders. From a trusted staged kit (replace
   the bracketed values):
 
-  python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-v1-home "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256>
+  python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-v1-home "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256> --expect-main-commit <reviewed 40-character GitHub main commit>
 
-  A split feed, conflict copy, missing path or mismatched README identity is
-  a review hold. This command never searches the history/test folders or moves
-  a file. It does not run or reconfigure the updater, write status, install
-  the kit or prove a live bridge. Never point an updater at history.
-  For an approved migration, use the verified staged release's current updater,
-  not the old installed updater. Apply only to the existing kit, with the exact
-  selected trio, backup and rollback verified; require fresh matching device
-  status before reporting deployment. No archive or test is a publish approval.
+  Obtain the hash and exact main commit independently of the candidate.
+  A wrong commit, split feed, conflict copy, missing path or mismatched README
+  holds review. This command never searches history/tests, moves files or
+  verifies installed bytes. It does not run or reconfigure the updater, write
+  status, install the kit or prove a live bridge. Never point an updater at
+  history or Dropbox copies. The existing updater's watch and manual apply
+  paths do not use this preflight. A status HOLD does not pause those paths.
+  Before an approved cutover, verify the real updater route, the one exact
+  release, backup and rollback; require fresh matching device and Drive
+  evidence before reporting deployment. No archive or test authorizes publish.
 
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT
   During the approved cutover, stop the old watcher and verify the laptop's

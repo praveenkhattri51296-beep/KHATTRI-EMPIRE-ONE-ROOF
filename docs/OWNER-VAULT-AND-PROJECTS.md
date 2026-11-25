@@ -246,12 +246,15 @@ Keep old tests as evidence and rerun reviewed tests against current source in
 isolation; do not install test artifacts or legacy code. The archived v11.38
 updater needs the old folder and ZIP names, so it will not discover the
 canonical V1 pair; even an explicit path does not fix its filename matching.
-Use the staged kit's `kit_version.py --review-v1-home` on the reviewed local
-sync path, with the exact newer version and independent ZIP hash. It checks
-one release trio in `01-CORE-KIT`, including the README's release identity,
-and requires the separate `03-RUNTIME-PROOF` and `09-VERSION-HISTORY` folders.
-It does not read archive contents. A loose release at the V1 root or a
-conflict copy blocks review without moving anything.
+Use the trusted staged `kit_version.py --review-v1-home` on the reviewed
+local sync path with `--expect-version`, `--release-sha256` and
+`--expect-main-commit` (the full 40-character reviewed GitHub `main` commit).
+Obtain the expected ZIP hash and commit independently, not from the folder
+being checked. It verifies one exact trio in `01-CORE-KIT`, including the
+manifest's commit against the pin and the README's release identity, and
+requires separate `03-RUNTIME-PROOF` and `09-VERSION-HISTORY` directories.
+It does not authenticate the build or inspect installed bytes or history.
+Wrong commit, loose release or conflict copy holds review without writes.
 
 **Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
 V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
@@ -266,6 +269,29 @@ IDs, hashes and permissions. Keep old tests, data, and logs in their existing
 homes. Do not point an updater at history or create a parallel feed. A live
 apply still needs its own approval, backup and rollback, matching CI, and
 fresh matching device proof. Package review does not connect the bridge.
+
+**Reconciliation (2026-11-25, read-only):** Drive has eight root spec Docs.
+Two have the same display name but different IDs and text; one of those
+shares its body (not its title) with the V5 Doc. Treat all eight as reference
+material, not rules or permission. Preserve their original links and content;
+review the title collision before any separately approved archive move. The
+nine observed kit files also match Dropbox copy sizes and content hashes.
+Dropbox has V1.42/V1.43 in its `01-CORE-KIT` and V1.40 in its history. Keep
+those as records, not a second feed. Both reviewed proof folders are empty.
+The historical Drive runtime's last observed updater receipt reported
+`11.38.0`, `once` at `2026-11-24T20:28:11Z`; it does not identify what
+is installed now or prove a paused updater.
+
+**Old bot / apply paths:** `app/scripts/telegram_status_notifier.py` exists in
+the V1.43 ZIP and the matching repo kit source. The standard startup and
+sidecar paths do not call it. It is a separate status notifier, not the updater
+or uploader; device use is unverified. Do not start it or read its trading
+inputs or credentials from this workflow. Do not revive retired bridge/bot
+routes. The existing updater's background watch (including sidecar recovery)
+and `9-APPLY-PENDING-UPDATE.cmd` do not enforce this preflight. A mirror HOLD
+is not an updater stop. Prove the actual route and pause/unaffected status
+before moving release files. No reviewed existing package clears this cutover;
+do not rebuild or replace one under the no-new-version scope.
 
 **V1 status link:** After device and Drive-folder review, bind the existing
 synced proof folder once on the laptop as described in the kit README. The
@@ -299,11 +325,14 @@ The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
 worker (`deployment/ch1_ch2_worker/worker.py` → `ch1_publish_lock_breached`) and the
 hygiene gate still reject a static `publish_authorized: true` self-claim. Separately,
-`main.py` contains a network-capable resumable uploader path; it is not proved executed
-and must not be run while policy and Owner-key identity remain unresolved. The supplied
-public key is not pinned to an independently authenticated Owner fingerprint, so a
-valid signature currently proves only possession of that supplied key. Per **Owner
-order 2026-11-19 the laptop is the designated 24/7 host** (live host status unverified).
-Honest status: **source executor present · credential and trusted identity proof
-unverified · zero live uploads evidenced**. See `config/operator-command-contract.json` →
-`ecosystem_index` for the machine-readable form.
+`main.py` contains a network-capable resumable uploader path. The repository
+and packaged CH1 gate source pin the same Ed25519 public-key fingerprint;
+that is not live slot consent or verified key custody. Older archive copies
+are not evidence of which gate is installed. The current executor requires
+an interactive Owner terminal. Owner-offline publishing would need bounded
+advance authorization and a separately reviewed path enforcing the exact
+channel, assets, window and limits. Strict checks run on the system side;
+a passing check or Owner absence never substitutes for consent. Per **Owner
+order 2026-11-19 the laptop is the designated 24/7 host** (live host unverified).
+Current status: **publish locked · no verified live consent or uploads**.
+See `config/operator-command-contract.json` → `ecosystem_index`.

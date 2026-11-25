@@ -192,7 +192,7 @@ class V1123LoopMirrorTests(unittest.TestCase):
         self.assertIn("stage1-suite.json", self.mirror.MIRRORABLE)
         self.assertIn("legal-uploader-hook.json", self.mirror.MIRRORABLE)
         self.assertIn("e4d-probe.json", self.mirror.MIRRORABLE)
-        self.assertEqual(len(self.mirror.MIRRORABLE), 16)
+        self.assertEqual(len(self.mirror.MIRRORABLE), 17)
         self.assertIn("SYSTEM-MANIFEST.json", self.mirror.MIRRORABLE)
         self.assertIn("legal-uploader-result.json", self.mirror.MIRRORABLE_OPTIONAL)
 
@@ -230,10 +230,10 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 97)
+        self.assertEqual(result["files"], 98)
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 98)  # 97 files + SHA256-KHATTRI-SUPREME-V1.txt
+        self.assertEqual(len(names), 99)  # 98 files + SHA256-KHATTRI-SUPREME-V1.txt
         self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
         self.assertNotIn("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt",
                          [n for n in names if "__pycache__" in n])
@@ -288,7 +288,7 @@ class V1123LoopManifestTests(unittest.TestCase):
         kit_version = load_kit_module("kit_version.py")
         self.assertIn("app/scripts/e4d_probe.py", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
-        self.assertEqual(len(kit_version.APP_FILES), 42)
+        self.assertEqual(len(kit_version.APP_FILES), 43)
 
     def test_start_guard_present_and_crlf(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()

@@ -2,7 +2,13 @@
 chcp 65001 >nul
 setlocal
 set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\"
+rem v11.42: repair canonical alias BEFORE the guard, then one supervisor pass.
+python -I -B "%KIT_DIR%app\scripts\core_supervisor.py" --alias-only > "%TEMP%\khattri-core-alias.log" 2>&1
 if not exist "%KIT_DIR%VERSION.json" exit /b 2
+if exist "%KIT_DIR%VERSION.json" (
+  if not exist "%KIT_DIR%runtime" mkdir "%KIT_DIR%runtime"
+  python -I -B "%KIT_DIR%app\scripts\core_supervisor.py" --once > "%KIT_DIR%runtime\core-supervisor-pass.log" 2>&1
+)
 set "APP_DIR=%KIT_DIR%app"
 set "RUNTIME_DIR=%KIT_DIR%runtime"
 rem KHATTRI v11.18 keep-alive: relaunches 1-START only when the worker is
@@ -26,6 +32,8 @@ if not errorlevel 1 if "%STALE_HB%"=="0" goto :EOF
 rem 5. Worker absent or heartbeat stale -> relaunch minimized. 1-START's own double-launch
 rem guard dedupes the tiny race if two keep-alive fires ever overlap.
 if not exist "%RUNTIME_DIR%" mkdir "%RUNTIME_DIR%"
+rem 6. Self-heal legacy LF-only lines in 1-START before relaunch (cmd.exe parse bug).
+python -I -B -c "p=r'%KIT_DIR%1-START-LIVE-24X7-CORE-V11.cmd'; b=open(p,'rb').read().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'); open(p,'wb').write(b)" >nul 2>&1
 >> "%RUNTIME_DIR%\keepalive.log" echo [%DATE% %TIME%] relaunching 1-START reason=worker_absent_or_heartbeat_stale stale_hb=%STALE_HB%
 start "KHATTRI-1-START" /min "%KIT_DIR%1-START-LIVE-24X7-CORE-V11.cmd"
 :EOF

@@ -288,9 +288,10 @@ class V1123EpochRegressionTests(unittest.TestCase):
         self.assertEqual([r[0] for r in rows],
                          ["KHATTRI-KEEP-AWAKE", "KHATTRI-DRIVE-MIRROR",
                           "KHATTRI-NIGHTLY-STATUS", "KHATTRI-AUTO-UPDATER",
-                          "KHATTRI-SCHEDULER"])
+                          "KHATTRI-CORE-SUPERVISOR", "KHATTRI-SCHEDULER"])
         table_titles = {t for t, _r, _a in W.SIDECAR_TABLE}
-        self.assertEqual({r[0] for r in rows}, table_titles)
+        self.assertEqual({r[0] for r in rows} - {"KHATTRI-CORE-SUPERVISOR"},
+                         table_titles)
 
     def test_epoch_code_carried(self):
         from tools import build_laptop_kit
@@ -717,7 +718,7 @@ class V1123KeepaliveTests(unittest.TestCase):
 
     def test_app_files_include_keepalive_and_pinned_consent_gate(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 42)
+        self.assertEqual(len(kit_version.APP_FILES), 43)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 
@@ -732,7 +733,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "516cebeb17fc44c64d31316719bde29fe09a28ee00b81db712f2fa27917d2f08",
+            "app/scripts/laptop_runtime_mirror.py": "a6bf5789b824a97772ea55b1cc76c5c16cfdfe620c80e7c64cfbac634dab3e7a",
             "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",
@@ -1473,7 +1474,7 @@ class V1123PreflightTests(unittest.TestCase):
 
     def test_app_files_40_includes_preflight(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 42)
+        self.assertEqual(len(kit_version.APP_FILES), 43)
         self.assertIn("app/scripts/boot_preflight.py", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
 

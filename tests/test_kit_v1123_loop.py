@@ -655,6 +655,76 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("reason=candidate_not_newer", notes[0])
 
+    def _v1_layout(self):
+        home = self.sync.parent.resolve() / "My Drive" / "KHATTRI SUPREME V1"
+        core = home / "01-CORE-KIT"
+        core.mkdir(parents=True)
+        (home / "03-RUNTIME-PROOF").mkdir()
+        for key in ("zip", "companion", "readme"):
+            source = Path(self.release[key])
+            shutil.copyfile(source, core / source.name)
+        return home, core
+
+    def _review_home(self, home):
+        return self.kit_version.review_v1_home(self.installed, home, version=self.VERSION,
+                                                zip_sha256=self.release["zip_sha256"])
+
+    def test_v1_home_cli_checks_exact_trio_and_never_enumerates_history(self):
+        home, core = self._v1_layout()
+        history = home / "09-VERSION-HISTORY"
+        history.mkdir()
+        preserved = history / self.zip.name
+        preserved.write_bytes(b"old revision and test evidence")
+        before = {p: p.read_bytes() for p in (*core.iterdir(), preserved, self.manifest)}
+        iterdir = Path.iterdir
+
+        def bounded(path):
+            self.assertIn(path, (home, core))
+            return iterdir(path)
+
+        with mock.patch.object(Path, "iterdir", bounded), mock.patch("builtins.print") as output:
+            self.assertEqual(self.kit_version.main([
+                "--kit-root", str(self.installed), "--review-v1-home", str(home),
+                "--expect-version", self.VERSION, "--release-sha256", self.release["zip_sha256"],
+            ]), 0)
+        report = output.call_args_list[-1].args[0]
+        self.assertIn("V1_HOME_REVIEW_ONLY feed=01-CORE-KIT proof=03-RUNTIME-PROOF", report)
+        self.assertIn("updater_changed=false", report)
+        self.assertTrue(all(p.read_bytes() == data for p, data in before.items()))
+        self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
+
+    def test_v1_home_does_not_accept_a_second_release_at_root(self):
+        home, _core = self._v1_layout()
+        other = home / "KHATTRI-SUPREME-V1.42-Laptop-Kit.zip"
+        other.write_bytes(b"preserve outside feed")
+        with mock.patch.object(self.kit_version, "review_update_source",
+                               side_effect=AssertionError("must not read the package")):
+            self.assertEqual(self._review_home(home), (1, [
+                "V1_HOME_REVIEW_REFUSED reason=release_outside_core_feed"]))
+        self.assertEqual(other.read_bytes(), b"preserve outside feed")
+
+    def test_v1_feed_holds_on_a_conflict_copy_or_missing_file(self):
+        home, core = self._v1_layout()
+        extra = core / f"{self.zip.stem} (1).zip"
+        extra.write_bytes(b"sync conflict")
+        self.assertIn("reason=unexpected_core_feed_entries", self._review_home(home)[1][0])
+        self.assertEqual(extra.read_bytes(), b"sync conflict")
+        extra.unlink()  # Fixture only.
+        (core / self.companion.name).unlink()
+        self.assertIn("reason=release_trio_incomplete", self._review_home(home)[1][0])
+
+    def test_v1_proof_must_exist_and_not_be_linked(self):
+        home, _core = self._v1_layout()
+        proof = home / "03-RUNTIME-PROOF"
+        proof.rmdir()
+        self.assertIn("reason=route_unavailable", self._review_home(home)[1][0])
+        self.assertFalse(proof.exists())
+        try:
+            proof.symlink_to(self.sync, target_is_directory=True)
+        except OSError:
+            self.skipTest("directory symlinks unavailable")
+        self.assertIn("reason=linked_or_invalid_route", self._review_home(home)[1][0])
+
 
 class V1123LoopManifestTests(unittest.TestCase):
     def test_app_files_has_probe(self):

@@ -368,14 +368,91 @@ def review_update_source(kit_root: Path, sync_dir: Path, *,
     ]
 
 
+V1_HOME_NAME = "KHATTRI SUPREME V1"
+V1_CORE_FEED = "01-CORE-KIT"
+V1_PROOF_FOLDER = "03-RUNTIME-PROOF"
+V1_MAX_ROUTE_ENTRIES = 256
+_V1_RELEASE_PREFIXES = (
+    "khattri-supreme-v1", "sha256-khattri-supreme-v1", "readme-khattri-supreme-v1",
+    "khattri-sovereign-core-v11", "sha256-kit-v11", "readme-kit-v11", "readme-khattri-sovereign-core-v11",
+)
+
+
+def _v1_route_entries(directory: Path) -> set[str]:
+    names: set[str] = set()
+    seen: set[str] = set()
+    for count, path in enumerate(directory.iterdir(), 1):
+        if count > V1_MAX_ROUTE_ENTRIES:
+            raise ValueError("route_entry_limit")
+        folded = path.name.casefold()
+        if folded in seen:
+            raise ValueError("case_colliding_entries")
+        seen.add(folded)
+        names.add(path.name)
+    return names
+
+
+def _plain_v1_directory(directory: Path) -> bool:
+    info = directory.lstat()
+    return (stat.S_ISDIR(info.st_mode)
+            and getattr(info, "st_reparse_tag", None) not in (
+                getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1),
+                getattr(stat, "IO_REPARSE_TAG_SYMLINK", -1),
+            )
+            and directory.resolve(strict=True) == directory)
+
+
+def review_v1_home(kit_root: Path, home: Path, *,
+                   version: str, zip_sha256: str) -> tuple[int, list[str]]:
+    """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
+    if (not home.is_absolute() or home.name.casefold() != V1_HOME_NAME.casefold()
+            or home.parent.name.casefold() != "my drive" or ".." in home.parts):
+        return 1, ["V1_HOME_REVIEW_REFUSED reason=not_canonical_home"]
+    if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
+        return 1, ["V1_HOME_REVIEW_REFUSED reason=version_invalid"]
+    minor = version.split(".")[1]
+    core = home / V1_CORE_FEED
+    expected = {f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip",
+                f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
+                f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
+    try:
+        if not all(_plain_v1_directory(p) for p in (home.parent, home, core, home / V1_PROOF_FOLDER)):
+            raise ValueError("linked_or_invalid_route")
+        # Compare immediate entries only. A legacy release at the V1 root or
+        # another file inside the active feed is a hold, not a license to move
+        # or remove it. Do not enumerate history, test or protected subtrees.
+        if any(name.casefold().startswith(_V1_RELEASE_PREFIXES) for name in _v1_route_entries(home)):
+            raise ValueError("release_outside_core_feed")
+        active = _v1_route_entries(core)
+        if active - expected:
+            raise ValueError("unexpected_core_feed_entries")
+        if active != expected:
+            raise ValueError("release_trio_incomplete")
+        for name in expected:
+            if not stat.S_ISREG((core / name).lstat().st_mode):
+                raise ValueError("linked_or_invalid_release_entry")
+    except (OSError, RuntimeError):
+        return 1, ["V1_HOME_REVIEW_REFUSED reason=route_unavailable"]
+    except ValueError as exc:
+        return 1, [f"V1_HOME_REVIEW_REFUSED reason={exc}"]
+    rc, notes = review_update_source(kit_root, core, version=version, zip_sha256=zip_sha256)
+    if rc == 0:
+        notes.append("V1_HOME_REVIEW_ONLY feed=01-CORE-KIT proof=03-RUNTIME-PROOF "
+                     "updater_changed=false provider_delivery_verified=false")
+    return rc, notes
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="Check a v11 laptop kit's version manifest.")
     ap.add_argument("--kit-root", default=".", help="Kit root containing VERSION.json")
     ap.add_argument("--expect-version", default=None, help="Version main says is current")
     ap.add_argument("--json", action="store_true", help="Emit the manifest as JSON")
-    ap.add_argument("--review-update", metavar="SYNC_FOLDER",
-                    help="Check one canonical release in an explicit folder; never apply it")
+    review_modes = ap.add_mutually_exclusive_group()
+    review_modes.add_argument("--review-update", metavar="SYNC_FOLDER",
+                              help="Check one canonical release in an explicit folder; never apply it")
+    review_modes.add_argument("--review-v1-home", metavar="V1_SYNC_HOME",
+                              help="Check one V1 feed and proof location plus exact release bytes; no apply")
     ap.add_argument("--release-sha256", help="Whole-ZIP hash from the trusted release record")
     ap.add_argument("--bump", metavar="VERSION", default=None,
                     help="Rewrite VERSION.json for a new release (auto-version progression)")
@@ -390,20 +467,22 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     root = Path(raw_root).expanduser()
 
-    if args.review_update is not None:
+    review_path = args.review_v1_home if args.review_v1_home is not None else args.review_update
+    if review_path is not None:
         if args.bump is not None or args.json or not args.expect_version or not args.release_sha256:
-            ap.error("--review-update requires --expect-version and --release-sha256; no --bump or --json")
-        raw_sync = clean_path_arg(args.review_update)
-        if not args.review_update.strip() or path_problem(raw_sync):
+            ap.error("review requires --expect-version and --release-sha256; no --bump or --json")
+        raw_sync = clean_path_arg(review_path)
+        if not review_path.strip() or path_problem(raw_sync):
             print("KIT_UPDATE_REVIEW_REFUSED reason=sync_folder_invalid")
             return 1
-        rc, notes = review_update_source(root, Path(raw_sync).expanduser(),
-                                         version=args.expect_version, zip_sha256=args.release_sha256)
+        review = review_v1_home if args.review_v1_home is not None else review_update_source
+        rc, notes = review(root, Path(raw_sync).expanduser(), version=args.expect_version,
+                           zip_sha256=args.release_sha256)
         for line in notes:
             print(line)
         return rc
     if args.release_sha256 is not None:
-        ap.error("--release-sha256 requires --review-update")
+        ap.error("--release-sha256 requires a review mode")
 
     if args.bump is not None:
         version = args.bump.strip()

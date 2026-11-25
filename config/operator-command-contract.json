@@ -70,6 +70,22 @@
       "branch": "main",
       "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
     },
+    "owner_rules_references": {
+      "unified_guardrails": {
+        "name": "KHATTRI SUPREME V1 — Unified Rules & Auto-Safety Guardrails",
+        "drive_file_id": "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE",
+        "lookup": "Use the exact original ID via the active FILE 04 description. No title-based fallback or copied body.",
+        "state": "REFERENCE_ONLY_REVIEW_HOLD",
+        "observed_utc_date": "2026-11-25",
+        "observed_drive_version": "19",
+        "observed_text_export_sha256": "ca5f9994e57d713e6e63074600b7241df1363eda32cb87d8ac7ca1c5b27c3440",
+        "review_blockers": [
+          "The visible text ends at an empty Rule 7; do not infer missing rules.",
+          "The one-time auth/auto-publish wording does not supersede FILE 04 or the runtime Owner Go-Live gate."
+        ],
+        "authorizes_actions": false
+      }
+    },
     "parity": {
       "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
       "repo_config": "config/operator-command-contract.json",

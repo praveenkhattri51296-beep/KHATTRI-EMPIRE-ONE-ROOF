@@ -33,7 +33,8 @@ class OperatorCommandGateTests(unittest.TestCase):
             self.gate.claim(self.command(), now=self.now)
 
     def test_publish_cloud_laptop_and_payload_actions_are_not_available(self):
-        for action in ("publish", "upload", "drive_write", "laptop_install", "trade"):
+        for action in ("publish", "upload", "drive_write", "laptop_install", "trade",
+                       "auto_delete", "activate_rules", "sync_rules"):
             with self.subTest(action=action), self.assertRaises(CommandRejected):
                 self.gate.claim(self.command(id=f"cmd-rejected-{action}-0001", action=action), now=self.now)
         with self.assertRaisesRegex(CommandRejected, "no payload"):
@@ -123,6 +124,21 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertTrue(index["locks"]["second_file_04_forbidden"])
         self.assertTrue(index["locks"]["delete_off"])
         self.assertTrue(index["locks"]["dropbox_write_forbidden"])
+
+    def test_unified_guardrails_is_an_exact_id_reference_and_not_an_authority(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        index = contract["ecosystem_index"]
+        source = index["owner_rules_references"]["unified_guardrails"]
+        active = index["canonical_source_of_truth"]["owner_rules_document"]
+        self.assertEqual(source["drive_file_id"], "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE")
+        self.assertNotEqual(source["drive_file_id"], active["drive_file_id"])
+        self.assertEqual(source["state"], "REFERENCE_ONLY_REVIEW_HOLD")
+        self.assertRegex(source["observed_text_export_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotIn("body", source)
+        self.assertFalse(source["authorizes_actions"])
+        self.assertEqual(contract["allowed_actions"], ["safe_cycle"])
+        self.assertTrue(index["locks"]["delete_off"])
+        self.assertFalse(index["boundaries"]["authorizes_publish"])
 
     def test_operator_contract_reports_guarded_upload_source_truthfully(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))

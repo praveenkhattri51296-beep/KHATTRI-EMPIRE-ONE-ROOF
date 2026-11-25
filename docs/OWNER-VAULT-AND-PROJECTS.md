@@ -228,6 +228,14 @@ and hash on the known FILE 04 ID instead of treating an older hash as current.
 The retired ID still appears in read-only Brain `BOOT.md`, `CONTEXT.md` and
 `CONTRACT.md`; do not follow it or edit those records as part of this cutover.
 
+**Unified Guardrails intake (2026-11-25):** The active FILE 04 description and
+`ecosystem_index.owner_rules_references.unified_guardrails` in the existing
+operator contract point to the same original Google Doc. No new copy, folder,
+rules authority, or archive was made. The observed v19 export ends at an empty
+Rule 7; the one-time-auth/auto-publish line is not a change to the current
+Owner Go-Live gate. Keep both originals and their revisions untouched. A
+successful test or matching hash never makes either source disposable.
+
 **Laptop handoff:** The [V1 release folder](https://drive.google.com/drive/folders/1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0)
 includes [tests and evidence](https://drive.google.com/drive/folders/1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL),
 [runtime proof](https://drive.google.com/drive/folders/14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2)
@@ -236,9 +244,13 @@ Keep old tests as evidence and rerun reviewed tests against current source in
 isolation; do not install test artifacts or legacy code. The archived v11.38
 updater needs the old folder and ZIP names, so it will not discover the
 canonical V1 pair; even an explicit path does not fix its filename matching.
-Use the staged kit's `kit_version.py --review-update` with the exact newer
-version and independent ZIP hash before considering a migration. It checks one
-pair without writing or running either updater. A reviewed apply still needs
+Use the staged kit's `kit_version.py --review-v1-home` on the reviewed local
+sync path, with the exact newer version and independent ZIP hash. It verifies
+one existing `01-CORE-KIT` feed with a single release trio and the separate
+`03-RUNTIME-PROOF` folder. A loose release at the V1 root or a conflict copy
+blocks review without moving anything. On 2026-11-25, Drive still showed the
+V1.40 trio in `01-CORE-KIT` and V1.42/V1.43 at the root; that is a split
+layout, not proof of the laptop's update route. A reviewed apply still needs
 exact device/target approval, backup and rollback, matching CI, and a fresh
 post-apply version and heartbeat. Package review does not connect the bridge.
 

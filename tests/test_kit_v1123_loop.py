@@ -230,13 +230,15 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 98)
+        self.assertEqual(result["files"], 99)  # Includes the v11.43 notifier source.
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
-        self.assertEqual(len(names), 99)  # 98 files + SHA256-KHATTRI-SUPREME-V1.txt
+            self.assertEqual(zf.read("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt"),
+                             Path(result["companion"]).read_bytes())
+        self.assertEqual(len(names), 100)  # 99 files + SHA256-KHATTRI-SUPREME-V1.txt
+        self.assertEqual(len({n.casefold() for n in names}), len(names))
         self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
-        self.assertNotIn("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt",
-                         [n for n in names if "__pycache__" in n])
+        self.assertIn("KHATTRI-SUPREME-V1/app/scripts/telegram_status_notifier.py", names)
 
     def test_no_caches_in_zip(self):
         result = self._build("clean")
@@ -281,6 +283,108 @@ class V1123LoopBuilderTests(unittest.TestCase):
         live_manifest = json.loads((old_kit / "VERSION.json").read_text())
         self.assertEqual(live_manifest["version"], "11.23.0")
         self.assertTrue((runtime / "RESTART-FOR-UPDATE.flag").is_file())
+
+
+class CanonicalUpdateReviewTests(unittest.TestCase):
+    VERSION = "11.44.0"
+    COMMIT = "b" * 40
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kit_version = load_kit_module("kit_version.py")
+        cls.builder = load_builder()
+        cls.build_tmp = tempfile.TemporaryDirectory(prefix="canonical-release-")
+        cls.addClassCleanup(cls.build_tmp.cleanup)
+        with mock.patch.object(cls.builder, "_git_dirty", return_value=False):
+            cls.release = cls.builder.build(
+                kit_source=KIT_SOURCE, version=cls.VERSION, main_commit=cls.COMMIT,
+                notes="synthetic release", timestamp=FIXED_TS, out_dir=Path(cls.build_tmp.name))
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="update-review-")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.installed = root / "existing kit"
+        self.installed.mkdir()
+        self.manifest = self.installed / "VERSION.json"
+        self.manifest.write_text(json.dumps({"schema": self.kit_version.SCHEMA,
+                                             "version": "11.38.0"}), encoding="utf-8")
+        self.sync = root / "KHATTRI SUPREME V1"
+        self.sync.mkdir()
+        self.zip = self.sync / Path(self.release["zip"]).name
+        self.companion = self.sync / Path(self.release["companion"]).name
+        shutil.copyfile(self.release["zip"], self.zip)
+        shutil.copyfile(self.release["companion"], self.companion)
+
+    def _review(self, digest=None):
+        return self.kit_version.review_update_source(
+            self.installed, self.sync, version=self.VERSION,
+            zip_sha256=self.release["zip_sha256"] if digest is None else digest)
+
+    def test_canonical_pair_review_with_legacy_installed_version_is_read_only(self):
+        before = {p: p.read_bytes() for p in (self.manifest, self.zip, self.companion)}
+        with mock.patch("builtins.print") as output:
+            self.assertEqual(self.kit_version.main([
+                "--kit-root", str(self.installed), "--review-update", str(self.sync),
+                "--expect-version", self.VERSION, "--release-sha256", self.release["zip_sha256"],
+            ]), 0)
+        self.assertIn("KIT_UPDATE_SOURCE_VERIFIED", output.call_args_list[0].args[0])
+        self.assertIn("live_bridge_verified=false", output.call_args_list[1].args[0])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        self.assertEqual(set(self.installed.iterdir()), {self.manifest})
+        self.assertEqual(set(self.sync.iterdir()), {self.zip, self.companion})
+
+    def test_wrong_zip_hash_is_refused(self):
+        rc, notes = self._review("0" * 64)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=zip_hash_mismatch", notes[0])
+
+    def test_index_disagrees_with_package(self):
+        original = self.companion.read_bytes()
+        replacement = b"0" if original[:1] != b"0" else b"1"
+        self.companion.write_bytes(replacement + original[1:])
+        rc, notes = self._review()
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=embedded_index_mismatch", notes[0])
+
+    def test_incomplete_pair_is_refused(self):
+        self.companion.unlink()
+        self.assertEqual(self._review()[0], 1)
+
+    def test_matching_hash_does_not_make_a_dirty_build_eligible(self):
+        with mock.patch.object(self.builder, "_git_dirty", return_value=True):
+            dirty = self.builder.build(
+                kit_source=KIT_SOURCE, version=self.VERSION, main_commit=self.COMMIT,
+                notes="scratch build", timestamp=FIXED_TS, out_dir=self.sync)
+        rc, notes = self._review(dirty["zip_sha256"])
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=candidate_manifest_not_clean_or_version_mismatch", notes[0])
+
+    def test_duplicate_index_entry_refused(self):
+        before = self.companion.read_bytes()
+        self.companion.write_bytes(before + before.splitlines(keepends=True)[0])
+        rc, notes = self._review()
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=index_entry_invalid_or_duplicate", notes[0])
+
+    def test_same_version_legacy_alias_refused_but_old_archive_preserved(self):
+        history = self.sync / "09-VERSION-HISTORY"
+        history.mkdir()
+        alias = history / "Khattri-Sovereign-Core-v11.44-Laptop-Kit.zip"
+        alias.write_bytes(b"history")
+        self.assertEqual(self._review()[0], 0)
+        shutil.copyfile(alias, self.sync / alias.name)
+        rc, notes = self._review()
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=same_version_alias", notes[0])
+        self.assertEqual(alias.read_bytes(), b"history")
+
+    def test_no_update_when_version_matches(self):
+        self.manifest.write_text(json.dumps({"schema": self.kit_version.SCHEMA,
+                                             "version": self.VERSION}), encoding="utf-8")
+        rc, notes = self._review()
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=candidate_not_newer", notes[0])
 
 
 class V1123LoopManifestTests(unittest.TestCase):

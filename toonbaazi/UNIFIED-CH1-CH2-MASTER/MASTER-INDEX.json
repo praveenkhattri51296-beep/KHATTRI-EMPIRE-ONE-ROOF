@@ -1,0 +1,42 @@
+{
+  "schema": "TOONBAAZI_UNIFIED_MASTER_V1",
+  "single_source_of_truth": true,
+  "vibe_and_style_dna": {
+    "storytelling_style": "Casual dost ko kissa sunana style (desi, entertaining, zero dry technical tone)",
+    "visual_style": "2D limited animation, hand-drawn frame-by-frame cartoon/anime + sketch/doodle story/explainer feel",
+    "forbidden_drift": "No 3D, no random style drift"
+  },
+  "ch1": {
+    "channel_dna": "Original CH1 ToonBazi / storytelling channel",
+    "default_voice_ref": "voice-00",
+    "mascot_and_visual_lock": "2D limited animation + hand-drawn doodle/cartoon lock",
+    "publish_authorized": false
+  },
+  "ch2": {
+    "episode": "tb-s01e01",
+    "cast_voice_locks": {
+      "GOLU": "voice-46",
+      "KHATTRI": "voice-54",
+      "ROCKY": "voice-55",
+      "PROFESSOR": "voice-59"
+    },
+    "auto_selection": false,
+    "source_registry": "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json",
+    "source_board": "toonbaazi/production/episodes/tb-s01e01/ch2-pre-voice-master-board.json",
+    "source_table_read": "toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json",
+    "source_selection": "toonbaazi/production/episodes/tb-s01e01/active-selection.json"
+  },
+  "safety_locks": {
+    "live_orders": 0,
+    "real_api_keys": "OFF",
+    "live_release": "DISABLED",
+    "publish_authorized": false,
+    "zero_manual_laptop_touch": true
+  },
+  "pending_items": [
+    "Professor one-cue audition (Owner-only)",
+    "Khattri/Rocky/Golu exact takes (Owner-only)",
+    "Final tb-s01e01 animatic + lip-sync render & Owner YouTube Go-Live",
+    "Trading Bot: 1000 OOS + 50 forward closes verification"
+  ]
+}

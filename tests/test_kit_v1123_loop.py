@@ -180,6 +180,7 @@ class V1123LoopMirrorTests(unittest.TestCase):
         (cls.kit / "runtime" / "heartbeat.json").write_text('{"cycle":1,"ok":true}\n')
         (cls.kit / "runtime" / "khattri_v11_ledger.jsonl").write_text('{"test":1}\n')
         cls.dest = Path(cls.tmp.name) / "mdest"
+        cls.dest.mkdir()
         rc, cls.notes = cls.mirror.mirror_once(
             cls.kit / "runtime", cls.dest, allow_any_dest=True)
         assert rc == 0, cls.notes
@@ -290,12 +291,14 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.mirror = load_kit_module("laptop_runtime_mirror.py")
         tmp = tempfile.TemporaryDirectory(prefix="single-v1-bridge-")
         self.addCleanup(tmp.cleanup)
-        self.folder = Path(tmp.name)
+        self.folder = Path(tmp.name).resolve()
         self.runtime = self.folder / "existing-kit" / "runtime"
         self.runtime.mkdir(parents=True)
         self.root = self.folder / "My Drive"
         self.proof = self.root / "KHATTRI SUPREME V1" / "03-RUNTIME-PROOF"
         self.proof.mkdir(parents=True)
+        self.core_kit = self.proof.parent / "01-CORE-KIT"
+        self.core_kit.mkdir()
         self.old = self.root / "old-kit" / "runtime"
         self.old.mkdir(parents=True)
         self.old_result = self.old / "old-test-result.txt"
@@ -320,7 +323,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         })
         self._write("auto-updater-status.json", {
             "schema": "KHATTRI_AUTO_UPDATER_STATUS_V1", "current_version": "11.45.0",
-            "updated_utc": stamp, "notes_tail": ["NEVER COPY ME"],
+            "updated_utc": stamp, "mode": "watch", "sync_dir": str(self.core_kit),
+            "notes_tail": ["NEVER COPY ME"],
         })
         self._write("stage1-suite.json", {
             "schema": "KHATTRI_STAGE1_SUITE_V1", "generated_utc": stamp, "state": "partial",
@@ -329,6 +333,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         (self.runtime / "old-unique.log").write_bytes(b"keep whole log locally\n")
         self.target = self.proof / "SYSTEM-MANIFEST.json"
         self.receipt = self.runtime / ".mirror-status.json"
+        self.binding = self.runtime / self.mirror.BRIDGE_BINDING
+        self.assertEqual(self.mirror._bind_bridge_dest(self.runtime, self.proof), (0, "destination_bound"))
 
     def _write(self, name, value):
         (self.runtime / name).write_text(json.dumps(value), encoding="utf-8")
@@ -345,6 +351,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(list(self.proof.iterdir()), [self.target])
         doc = self._doc()
         self.assertEqual(doc["kit_version"], "11.45.0")
+        self.assertEqual(doc["update_route"], "reported_v1_core_kit")
+        self.assertGreater(doc["signals"]["scheduler"]["fresh_through_utc"], self.now.isoformat())
         self.assertEqual(doc["local_stage1_summary"]["result"], "partial")
         self.assertFalse(doc["publish_authorized"])
         self.assertFalse(doc["provider_delivery_verified"])
@@ -369,6 +377,40 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         })
         self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
         self.assertEqual(self._doc()["signals"]["scheduler"]["state"], "unknown")
+
+    def test_current_versions_do_not_hide_an_old_updater_route(self):
+        status = self._doc(self.runtime / "auto-updater-status.json")
+        status["sync_dir"] = str(self.old)
+        self._write("auto-updater-status.json", status)
+        self.assertEqual(self._once(), (0, "local_handoff_update_route_unconfirmed"))
+        self.assertEqual(self._doc()["update_route"], "not_v1_core_kit")
+        self.assertNotIn(str(self.old), self.target.read_text(encoding="utf-8"))
+
+    def test_binding_is_local_review_only_and_cannot_be_silently_replaced(self):
+        self.binding.unlink()  # Clear only this fixture's binding.
+        args = ["--source-dir", str(self.runtime)]
+        self.assertEqual(self.mirror.main(args + ["--once", "--dest-dir", str(self.proof)]), 2)
+        self.assertEqual(self._doc(self.receipt)["state"], "destination_not_bound")
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.mirror.main(args + ["--bind-dest", str(self.proof)]), 0)
+        initial = self.binding.read_bytes()
+        self.assertFalse(self.target.exists())
+        other = self.folder / "other-mount" / "My Drive" / self.proof.parent.name / self.proof.name
+        other.mkdir(parents=True)
+        self.roots[:] = [other.parent.parent]
+        self.assertEqual(self.mirror.main(args + ["--bind-dest", str(other)]), 1)
+        self.assertEqual(self.binding.read_bytes(), initial)
+        self.assertEqual(list(other.iterdir()), [])
+
+    def test_replacement_folder_at_same_path_is_not_the_bound_folder(self):
+        parked = self.proof.with_name("temp-disconnect")
+        self.proof.rename(parked)
+        self.proof.mkdir()
+        self.assertEqual(self._once(), (2, "bound_destination_changed"))
+        self.assertFalse(self.target.exists())
+        self.proof.rmdir()
+        parked.rename(self.proof)
+        self.assertEqual(self._once(), (0, "local_handoff_matching_local_reports"))
 
     def test_absent_folder_preserves_old_and_never_creates_fallback(self):
         self.proof.rmdir()
@@ -414,14 +456,40 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(self._once(), (1, "unknown_status_owner"))
         self.assertEqual(self._doc()["schema"], "another-writer")
 
-    def test_paused_system_does_not_publish_status(self):
+    def test_halt_markers_leave_the_last_status_unchanged(self):
         self.assertEqual(self._once()[0], 0)
         before = self.target.read_bytes()
-        flag = self.runtime / "PAUSE.flag"
-        flag.touch()
-        self.assertEqual(self._once(), (2, "paused"))
+        app = self.runtime.parent / "app"
+        app.mkdir()
+        for flag in (app / "STOP", app / "PAUSE.flag", self.runtime / "SECURITY-HALT.flag",
+                     self.runtime / "ROLLBACK-REQUESTED.flag"):
+            with self.subTest(flag=flag.name):
+                flag.touch()
+                self.assertEqual(self._once(), (2, "paused"))
+                self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
+                self.assertEqual(self.target.read_bytes(), before)
+                flag.unlink()  # Fixture only.
+
+    def test_busy_drive_file_remains_intact_and_the_next_pass_retries(self):
+        self.assertEqual(self._once()[0], 0)
+        original = self.target.read_bytes()
+        worker = self._doc(self.runtime / "heartbeat.json")
+        worker["ok"] = False
+        self._write("heartbeat.json", worker)
+        replace = self.mirror.os.replace
+
+        def busy(source, target):
+            if target == self.target:
+                raise PermissionError("Drive is temporarily busy")
+            return replace(source, target)
+
+        with mock.patch.object(self.mirror.os, "replace", side_effect=busy):
+            self.assertEqual(self._once(), (2, "handoff_unavailable"))
         self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
-        self.assertEqual(self.target.read_bytes(), before)
+        self.assertEqual(self.target.read_bytes(), original)
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
+        self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
 
     def test_detector_does_not_create_watcher_artifacts(self):
         self.assertEqual(self.mirror.main(["--detect-only"]), 0)
@@ -430,30 +498,54 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
     def test_watcher_retries_after_drive_disconnect_and_resumes_one_file(self):
+        self.assertEqual(self._once()[0], 0)
+        original = self.target.read_bytes()
+        other = self.folder / "other-mount" / "My Drive" / self.proof.parent.name / self.proof.name
+        other.mkdir(parents=True)
         self.roots.clear()
         seen = []
 
         def wait(seconds):
             self.assertEqual(seconds, 30)  # No spin or wait beyond proof cadence.
             seen.append(self._doc(self.receipt)["state"])
+            self.assertEqual(list(other.iterdir()), [])
             if len(seen) == 1:
-                self.assertFalse(self.target.exists())
-                self.roots.append(self.root)
+                self.roots.append(other.parent.parent)
+            elif len(seen) == 2:
+                self.roots[:] = [self.root]
             else:
                 self.assertEqual(list(self.proof.iterdir()), [self.target])
+                self.assertEqual(self.target.read_bytes(), original)
                 raise KeyboardInterrupt
 
         with mock.patch.object(self.mirror.time, "sleep", side_effect=wait):
             self.assertEqual(self.mirror.main([
                 "--source-dir", str(self.runtime), "--watch", "--interval", "60",
             ]), 0)
-        self.assertEqual(seen, ["v1_home_missing", "local_handoff_matching_local_reports"])
+        self.assertEqual(seen, ["v1_home_missing", "bound_destination_changed",
+                                "local_handoff_matching_local_reports"])
 
     def test_second_local_watcher_refuses_concurrent_write(self):
         with self.mirror._bridge_writer(self.runtime):
             self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 2)
         self.assertFalse(self.target.exists())
         self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 0)
+
+    def test_different_local_kit_cannot_take_over_status_file(self):
+        self.assertEqual(self._once()[0], 0)
+        before = self.target.read_bytes()
+        second_runtime = self.folder / "another-kit" / "runtime"
+        second_runtime.mkdir(parents=True)
+        self.assertEqual(self.mirror._bind_bridge_dest(second_runtime, self.proof)[0], 0)
+        self.assertEqual(self.mirror._bridge_pass(second_runtime, None, self.now), (1, "unknown_status_owner"))
+        self.assertEqual(self.target.read_bytes(), before)
+
+    def test_historical_helper_refuses_to_create_missing_destination(self):
+        # No fallback even if an old caller still imports the retired API.
+        self.assertEqual(self.mirror.detect_dest(), (None, "no_existing_runtime_target"))
+        fallback = self.root / "runtime"
+        self.assertEqual(self.mirror.mirror_once(self.runtime, fallback)[0], 1)
+        self.assertFalse(fallback.exists())
 
     def test_override_cannot_select_legacy_folder(self):
         self.assertEqual(self.mirror._bridge_pass(self.runtime, self.old, self.now),

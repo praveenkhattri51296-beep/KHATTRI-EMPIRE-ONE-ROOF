@@ -7,9 +7,10 @@ logs, test results, credentials, archives, or the Owner-rules document.
 Local source reports stay in place. The old detailed mirror helpers remain
 for historical compatibility tests; the launcher does not use them.
 
---detect-only is read-only. --watch retries when the target is unavailable;
-local watcher activity is separate from a successful handoff to Drive
-Desktop. Neither proves provider delivery, device identity, or remote access.
+--detect-only is a read-only preview. --bind-dest records the reviewed
+local folder once, without writing to Drive. --watch retries only that
+folder. Watcher activity and filesystem handoff are separate, and neither
+proves provider delivery, device identity, or remote access.
 """
 from __future__ import annotations
 
@@ -25,8 +26,9 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from uuid import uuid4
 
 SCHEMA = "KHATTRI_RUNTIME_MIRROR_V2"
 
@@ -408,8 +410,13 @@ def detect_dest() -> tuple[Path | None, str]:
 
     canonical: list[Path] = []
     matches: list[Path] = []
+    ambiguous = False
     for root in roots:
         target, reason = _find_mirror_target(root)
+        if reason == "ambiguous_canonical_runtime_targets":
+            return None, reason
+        if reason == "ambiguous_runtime_targets":
+            ambiguous = True
         if target is not None:
             if str(target).casefold() not in {str(item).casefold() for item in matches}:
                 matches.append(target)
@@ -420,11 +427,11 @@ def detect_dest() -> tuple[Path | None, str]:
         return canonical[0], "detected_canonical_kit_runtime"
     if len(canonical) > 1:
         return None, "ambiguous_canonical_runtime_targets"
+    if ambiguous or len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
     if len(matches) == 1:
         return matches[0], "detected_single_runtime_target"
-    if len(matches) > 1:
-        return None, "ambiguous_runtime_targets"
-    return roots[0] / "runtime", "detected_root_target_created"
+    return None, "no_existing_runtime_target"
 
 
 # --------------------------------------------------------------------------- #
@@ -457,9 +464,10 @@ def mirror_once(
         ]
 
     try:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return 1, [f"MIRROR_REFUSED reason=dest_not_writable err={type(exc).__name__}"]
+        if not _plain(dest_dir, stat.S_ISDIR):
+            return 1, ["MIRROR_REFUSED reason=dest_not_an_existing_directory"]
+    except OSError:
+        return 1, ["MIRROR_REFUSED reason=dest_not_an_existing_directory"]
 
     copied = skipped = missing = failed = blocked = 0
     opt_copied = opt_failed = 0
@@ -526,12 +534,14 @@ BRIDGE_PROOF_DIR = "03-RUNTIME-PROOF"
 BRIDGE_PROOF_FILE = "SYSTEM-MANIFEST.json"
 BRIDGE_PROOF_SCHEMA = "KHATTRI_V1_RUNTIME_STATUS_V1"
 BRIDGE_WATCH_SCHEMA = "KHATTRI_V1_BRIDGE_WATCH_V1"
+BRIDGE_UPDATE_DIR = "01-CORE-KIT"
+BRIDGE_BINDING = ".v1-bridge-binding.json"
+BRIDGE_BINDING_SCHEMA = "KHATTRI_V1_LOCAL_FOLDER_BINDING_V1"
 BRIDGE_LOCK = ".v1-bridge.lock"
 BRIDGE_REPORT_LIMIT = 256 * 1024
 
 
-def _plain(path: Path, kind) -> bool:
-    info = path.lstat()
+def _plain_stat(info, kind) -> bool:
     # Junctions and symlinks are not Drive Desktop folders. Other reparse
     # tags may be used by the sync client for its regular files.
     return kind(info.st_mode) and getattr(info, "st_reparse_tag", None) not in (
@@ -540,18 +550,29 @@ def _plain(path: Path, kind) -> bool:
     )
 
 
+def _plain(path: Path, kind) -> bool:
+    return _plain_stat(path.lstat(), kind)
+
+
+def _folder_identity(folder: Path) -> list[int] | None:
+    info = folder.lstat()
+    if _plain_stat(info, stat.S_ISDIR) and info.st_ino > 0:
+        return [info.st_dev, info.st_ino]
+    return None
+
+
 def detect_bridge_dest() -> tuple[Path | None, str]:
     """Select one existing canonical home, without traversing other folders."""
     homes: set[Path] = set()
     for root in candidate_roots():
-        if root.name.casefold() != "my drive":
+        if root.name.casefold() != "my drive" or not root.is_absolute():
             continue
         home = root / CANONICAL_KIT_SYNC_FOLDER_NAME
         try:
-            home.lstat()
-            if not _plain(root, stat.S_ISDIR) or not _plain(home, stat.S_ISDIR):
+            if (not _plain(home, stat.S_ISDIR) or not _plain(root, stat.S_ISDIR)
+                    or home.resolve(strict=True) != home):
                 return None, "linked_or_invalid_v1_home"
-            homes.add(home.resolve(strict=True))
+            homes.add(home)
         except FileNotFoundError:
             continue
         except (OSError, RuntimeError):
@@ -604,14 +625,32 @@ def _sample(raw: object, now: datetime, max_age_seconds: int) -> dict:
             if when.tzinfo is not None:
                 age = (now - when).total_seconds()
                 if age >= 0:
-                    return {"at_utc": when.astimezone(timezone.utc).isoformat(),
+                    utc = when.astimezone(timezone.utc)
+                    return {"at_utc": utc.isoformat(),
+                            "fresh_through_utc": (utc + timedelta(seconds=max_age_seconds)).isoformat(),
                             "state": "current" if age <= max_age_seconds else "stale"}
         except (ValueError, OverflowError):
             pass
-    return {"at_utc": None, "state": "unknown"}
+    return {"at_utc": None, "fresh_through_utc": None, "state": "unknown"}
 
 
-def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
+def _update_route(updater: dict, v1_home: Path) -> str:
+    """Report route drift without exporting the absolute path or applying a kit."""
+    configured = updater.get("sync_dir")
+    if not isinstance(configured, str) or not configured or len(configured) > 1024:
+        return "unreported"
+    update_dir = v1_home / BRIDGE_UPDATE_DIR
+    if Path(configured) != update_dir:
+        return "not_v1_core_kit"
+    try:
+        if not _plain(update_dir, stat.S_ISDIR):
+            return "update_folder_unavailable"
+    except OSError:
+        return "update_folder_unavailable"
+    return "reported_v1_core_kit" if updater.get("mode") == "watch" else "not_watching"
+
+
+def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path) -> dict:
     # Explicit fields only; do not forward notes, logs, paths, PIDs, payloads,
     # or even raw copies of the status files. A fresh write is not live proof.
     manifest = _read_bridge_report(runtime.parent / "VERSION.json")
@@ -644,12 +683,15 @@ def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
         "updater": {**_sample(updater.get("updated_utc"), now, 300),
                     "version": _version(updater.get("current_version"))},
     }
+    route = _update_route(updater, v1_home)
     observed = {signal["version"] for signal in signals.values() if signal["version"]}
     if len(observed | ({installed} if installed else set())) > 1:
         state = "version_mismatch"
     elif not (clean_build and installed and signals["worker"]["ok"] and all(
             s["state"] == "current" and s["version"] == installed for s in signals.values())):
         state = "waiting_for_matching_reports"
+    elif route != "reported_v1_core_kit":
+        state = "update_route_unconfirmed"
     else:
         state = "matching_local_reports"
     test_sample = _sample(checks.get("generated_utc"), now, 7200)
@@ -658,7 +700,7 @@ def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
     return {
         "schema": BRIDGE_PROOF_SCHEMA, "name": "KHATTRI SUPREME V1", "state": state,
         "kit_version": installed, "build_commit": commit, "clean_build_reported": clean_build,
-        "signals": signals, "local_stage1_summary": test_sample,
+        "update_route": route, "signals": signals, "local_stage1_summary": test_sample,
         "remote_device_access": False, "provider_delivery_verified": False,
         "publish_authorized": False, "uploads_performed": 0,
     }
@@ -681,6 +723,46 @@ def _replace_bridge_report(folder: Path, name: str, payload: dict) -> None:
         os.replace(scratch, target)
     finally:
         Path(scratch).unlink(missing_ok=True)
+
+
+def _matches_binding(binding: dict, dest: Path) -> bool:
+    raw_path = binding.get("proof_dir")
+    identity = _folder_identity(dest)
+    return (binding.get("schema") == BRIDGE_BINDING_SCHEMA
+            and isinstance(raw_path, str) and Path(raw_path) == dest
+            and identity is not None and binding.get("directory_id") == identity)
+
+
+def _bind_bridge_dest(runtime: Path, requested: Path) -> tuple[int, str]:
+    """Pin the operator-reviewed folder locally. No Drive writes or silent rebind."""
+    if _bridge_halted(runtime):
+        return 2, "paused"
+    dest, reason = detect_bridge_dest()
+    if dest is None:
+        return 2, reason
+    if requested != dest:
+        return 1, "destination_not_canonical"
+    identity = _folder_identity(dest)
+    if identity is None:
+        return 2, "destination_identity_unavailable"
+    path = runtime / BRIDGE_BINDING
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        _replace_bridge_report(runtime, BRIDGE_BINDING, {
+            "schema": BRIDGE_BINDING_SCHEMA, "proof_dir": str(dest),
+            "directory_id": identity, "writer_id": uuid4().hex,
+        })
+        return 0, "destination_bound"
+    binding = _read_bridge_report(path)
+    if _writer_id(binding) and _matches_binding(binding, dest):
+        return 0, "destination_already_bound"
+    return 1, "binding_change_requires_review"
+
+
+def _writer_id(binding: dict) -> str | None:
+    writer = binding.get("writer_id")
+    return writer if isinstance(writer, str) and re.fullmatch(r"[0-9a-f]{32}", writer) else None
 
 
 @contextmanager
@@ -721,12 +803,18 @@ def _bridge_halted(runtime: Path) -> bool:
 def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
     if _bridge_halted(runtime):
         return 2, "paused"
+    binding = _read_bridge_report(runtime / BRIDGE_BINDING)
+    writer = _writer_id(binding)
+    if writer is None:
+        return 2, "destination_not_bound"
     dest, reason = detect_bridge_dest()
     if dest is None:
         return 2, reason
     try:
-        if explicit_dest is not None and explicit_dest.resolve(strict=True) != dest:
+        if explicit_dest is not None and explicit_dest != dest:
             return 1, "destination_not_canonical"
+        if not _matches_binding(binding, dest):
+            return 2, "bound_destination_changed"
         # Refuse conflict copies or a report we do not own. Do not delete or
         # rename someone else's file to manufacture a clean result.
         for count, path in enumerate(dest.iterdir(), 1):
@@ -742,13 +830,20 @@ def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) ->
             previous = None
         else:
             previous = _read_bridge_report(target)
-            if previous.get("schema") != BRIDGE_PROOF_SCHEMA:
+            if previous.get("schema") != BRIDGE_PROOF_SCHEMA or previous.get("writer_id") != writer:
                 return 1, "unknown_status_owner"
-        payload = _bridge_snapshot(runtime, now)
+        payload = _bridge_snapshot(runtime, now, v1_home=dest.parent)
+        payload["writer_id"] = writer
         if _bridge_halted(runtime):
             return 2, "paused"
         if payload != previous:
-            _replace_bridge_report(dest, BRIDGE_PROOF_FILE, payload)
+            # The mount may have changed while the local reports were read.
+            current, reason = detect_bridge_dest()
+            if current is None:
+                return 2, reason
+            if not _matches_binding(binding, current):
+                return 2, "bound_destination_changed"
+            _replace_bridge_report(current, BRIDGE_PROOF_FILE, payload)
         return 0, "local_handoff_" + payload["state"]
     except (OSError, RuntimeError):
         return 2, "handoff_unavailable"
@@ -770,13 +865,27 @@ def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime) -> tu
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Write the single V1 status summary via Drive Desktop.")
-    parser.add_argument("--source-dir", default="runtime", help="Existing local kit runtime folder")
-    parser.add_argument("--dest-dir", help="Optional exact check against the detected V1 proof folder")
-    parser.add_argument("--detect-only", action="store_true", help="Inspect the destination without writing")
-    parser.add_argument("--once", action="store_true", help="Run one pass and exit")
-    parser.add_argument("--watch", action="store_true", help="Retry until stopped")
+    parser.add_argument("--source-dir", default=str(Path(__file__).resolve().parents[2] / "runtime"),
+                        help="Existing local kit runtime folder")
+    parser.add_argument("--dest-dir", help="Optional exact check against the bound V1 proof folder")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--detect-only", action="store_true", help="Preview the candidate without writing")
+    modes.add_argument("--bind-dest", metavar="REVIEWED_FOLDER", help="Save one reviewed V1 path locally before starting")
+    modes.add_argument("--once", action="store_true", help="Run one pass and exit")
+    modes.add_argument("--watch", action="store_true", help="Retry until stopped")
     parser.add_argument("--interval", type=int, default=30, help="Retry interval in seconds (10–30)")
     return parser.parse_args(argv)
+
+
+def _local_runtime(path_arg: str) -> Path:
+    path = Path(clean_path_arg(path_arg)).expanduser()
+    if not _plain(path, stat.S_ISDIR):
+        raise OSError("not a plain runtime")
+    path = path.resolve(strict=True)
+    if (_looks_like_drive_root(path) or path.name.casefold() != "runtime"
+            or not _plain(path.parent / "VERSION.json", stat.S_ISREG)):
+        raise OSError("runtime is not local kit runtime")
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -785,15 +894,15 @@ def main(argv: list[str] | None = None) -> int:
         dest, reason = detect_bridge_dest()
         print(f"V1_BRIDGE_DETECT reason={reason} path={_diag_path(dest)}")
         return 0 if dest is not None else 2
-    runtime = Path(clean_path_arg(args.source_dir)).expanduser()
     explicit = Path(clean_path_arg(args.dest_dir)).expanduser() if args.dest_dir else None
     try:
-        if not _plain(runtime, stat.S_ISDIR):
-            raise OSError("not a plain runtime")
-        runtime = runtime.resolve(strict=True)
-        if _looks_like_drive_root(runtime) or runtime.name.casefold() != "runtime":
-            raise OSError("runtime is not local kit runtime")
+        runtime = _local_runtime(args.source_dir)
         with _bridge_writer(runtime):
+            if args.bind_dest is not None:
+                requested = Path(clean_path_arg(args.bind_dest)).expanduser()
+                rc, state = _bind_bridge_dest(runtime, requested)
+                print(f"V1_BRIDGE_BIND state={state}", flush=True)
+                return rc
             previous = None
             while True:
                 rc, state = _bridge_pass(runtime, explicit, datetime.now(timezone.utc))
@@ -814,35 +923,16 @@ CRASH_LOG_NAME = "runtime-mirror-crash.log"
 CRASH_SCHEMA = "KHATTRI_SIDECAR_CRASH_V1"
 
 
-def _crash_runtime_dir(argv=None):
-    """Best-effort runtime dir from --runtime (default: ./runtime)."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    for i, arg in enumerate(args):
-        if arg == "--runtime" and i + 1 < len(args):
-            try:
-                return Path(args[i + 1]).expanduser()
-            except Exception:
-                break
-    return Path("runtime")
-
-
 def _write_crash_log(crash_name, exc, argv=None):
-    """One-line crash receipt. Never raises, never prints secrets."""
+    """Best effort. Never creates a runtime folder or logs the command arguments."""
     try:
-        args = [str(a) for a in (sys.argv[1:] if argv is None else argv)][-4:]
-        payload = {
-            "schema": CRASH_SCHEMA,
-            "sidecar": crash_name,
-            "utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-            "error_type": type(exc).__name__,
-            "argv_tail": args,
-        }
-        runtime_dir = _crash_runtime_dir(argv)
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-        tmp = runtime_dir / (crash_name + ".tmp")
-        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(runtime_dir / crash_name)
-    except Exception:
+        args = parse_args(sys.argv[1:] if argv is None else argv)
+        if not args.detect_only:
+            _replace_bridge_report(_local_runtime(args.source_dir), crash_name, {
+                "schema": CRASH_SCHEMA, "sidecar": crash_name,
+                "utc": datetime.now(timezone.utc).isoformat(), "error_type": type(exc).__name__,
+            })
+    except (Exception, SystemExit):
         pass
 
 

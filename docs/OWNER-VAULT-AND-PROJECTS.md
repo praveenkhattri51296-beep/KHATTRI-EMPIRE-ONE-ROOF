@@ -205,7 +205,7 @@ install, publish or otherwise act beyond the approved scope.
 
 | Row | Vault | Drive ID | Live name | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Laptop kit release home | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | One canonical release folder; an uploaded ZIP does not prove laptop installation |
+| A1 | Laptop kit release home | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | One canonical home; feed review on hold. Historical v11.1/v11.2 inventory is not an update pointer. |
 | A2 | Old Laptop Kit v10 | `15RNnX42GuburSAECYrmq0Kb5sovql6X2` | `00-KHATTRI-LAPTOP-24X7-CORE-V10` | ARCHIVED / SUPERSEDED — do not use |
 | A3 | Legal YouTube Uploader Kit | `1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0` | `00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` | ACTIVE reference kit |
 | A4 | Master Continuity Vault (KHATTRI HERE) | `14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy` | `🚫 DO NOT TOUCH — KHATTRI HERE 🧿` | OWNER-PROTECTED — read only |
@@ -218,7 +218,8 @@ install, publish or otherwise act beyond the approved scope.
 **RETIRED**. It no longer appears in FILE 04's header or in RULE 26 — on
 2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
-**Observed 2026-11-25:** The FILE 04 folder contains one active document and
+**Observed 2026-11-25:** The existing FILE 04 folder is directly under A1.
+It contains one active rules file, the original Guardrails reference and
 [one inactive Archive](https://drive.google.com/drive/folders/19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy).
 The readable old file, the nested 11-byte placeholder and the archive ZIP are
 preserved there. They are not candidates for startup, even when a name search
@@ -230,11 +231,12 @@ The retired ID still appears in read-only Brain `BOOT.md`, `CONTEXT.md` and
 
 **Unified Guardrails intake (2026-11-25):** The active FILE 04 description and
 `ecosystem_index.owner_rules_references.unified_guardrails` in the existing
-operator contract point to the same original Google Doc. No new copy, folder,
-rules authority, or archive was made. The observed v19 export ends at an empty
-Rule 7; the one-time-auth/auto-publish line is not a change to the current
-Owner Go-Live gate. Keep both originals and their revisions untouched. A
-successful test or matching hash never makes either source disposable.
+operator contract point to the same original Google Doc. Its text export was
+byte-identical after the approved parent move (Drive metadata v19 → v20).
+Rule 7 is still empty; the one-time-auth/auto-publish line does not change the
+Owner Go-Live gate. This map does not make old packaged or Dropbox snapshots
+current. Keep the original content and history; matching bytes are not delete
+approval.
 
 **Laptop handoff:** The [V1 release folder](https://drive.google.com/drive/folders/1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0)
 includes [tests and evidence](https://drive.google.com/drive/folders/1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL),
@@ -245,14 +247,25 @@ isolation; do not install test artifacts or legacy code. The archived v11.38
 updater needs the old folder and ZIP names, so it will not discover the
 canonical V1 pair; even an explicit path does not fix its filename matching.
 Use the staged kit's `kit_version.py --review-v1-home` on the reviewed local
-sync path, with the exact newer version and independent ZIP hash. It verifies
-one existing `01-CORE-KIT` feed with a single release trio and the separate
-`03-RUNTIME-PROOF` folder. A loose release at the V1 root or a conflict copy
-blocks review without moving anything. On 2026-11-25, Drive still showed the
-V1.40 trio in `01-CORE-KIT` and V1.42/V1.43 at the root; that is a split
-layout, not proof of the laptop's update route. A reviewed apply still needs
-exact device/target approval, backup and rollback, matching CI, and a fresh
-post-apply version and heartbeat. Package review does not connect the bridge.
+sync path, with the exact newer version and independent ZIP hash. It checks
+one release trio in `01-CORE-KIT`, including the README's release identity,
+and requires the separate `03-RUNTIME-PROOF` and `09-VERSION-HISTORY` folders.
+It does not read archive contents. A loose release at the V1 root or a
+conflict copy blocks review without moving anything.
+
+**Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
+V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
+`app/scripts/core_supervisor.py` required by this checker, V1.42 has an
+abbreviated build commit, and V1.43 reports a dirty build. None is cleared by
+this check for cutover. The two loose trios can be reviewed for a parent-only
+move to the existing `09-VERSION-HISTORY`, never as a promotion. First verify
+that the laptop updater is paused or that its reviewed route is unaffected;
+changing the files visible to a running watcher can change its selection.
+A move needs exact approval, destination collision checks and a readback of
+IDs, hashes and permissions. Keep old tests, data, and logs in their existing
+homes. Do not point an updater at history or create a parallel feed. A live
+apply still needs its own approval, backup and rollback, matching CI, and
+fresh matching device proof. Package review does not connect the bridge.
 
 **V1 status link:** After device and Drive-folder review, bind the existing
 synced proof folder once on the laptop as described in the kit README. The

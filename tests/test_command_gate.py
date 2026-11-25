@@ -125,6 +125,22 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertTrue(index["locks"]["delete_off"])
         self.assertTrue(index["locks"]["dropbox_write_forbidden"])
 
+    def test_single_v1_home_keeps_historical_kit_receipts_out_of_active_navigation(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        index = contract["ecosystem_index"]
+        rules = index["canonical_source_of_truth"]["owner_rules_document"]
+        homes = [row for row in index["vaults"] if row["drive_id"] == "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0"]
+        self.assertEqual(len(homes), 1)
+        home, = homes
+        self.assertEqual(home["row"], rules["home_vault_row"])
+        self.assertEqual(home["status"], "CANONICAL_V1_HOME_UPDATE_HOLD")
+        self.assertTrue(home["fail_closed"])
+        self.assertNotIn("holds", home)
+        self.assertFalse(any(key.startswith("current_kit_") for key in home))
+        self.assertTrue(home["historical_root_inventory"])
+        self.assertNotEqual(home["historical_kit_v11_1"]["zip_drive_id"],
+                            home["historical_kit_v11_2"]["zip_drive_id"])
+
     def test_unified_guardrails_is_an_exact_id_reference_and_not_an_authority(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
         index = contract["ecosystem_index"]

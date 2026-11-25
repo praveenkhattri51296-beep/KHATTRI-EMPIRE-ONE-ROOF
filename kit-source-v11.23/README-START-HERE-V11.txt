@@ -1,28 +1,30 @@
 KHATTRI SUPREME V1 — LAPTOP KIT / READ FIRST
 
 Owner rules: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
-FILE 04 folder and inactive Archive: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
-The links point to the existing files. This kit is not another copy of the
-Owner rules. The FILE 04 description links the original Unified Guardrails
-Doc as reference only. GitHub main is the code source; this kit's VERSION.json
-identifies its build, not what is currently running on the laptop.
+FILE 04 folder and inactive Archive inside V1: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
+These links point to the existing originals. Use FILE 04 for Owner rules;
+its description links the original Unified Guardrails Doc as reference only.
+GitHub main is the code source. Old bundled config snapshots are not current
+navigation or rules; VERSION.json identifies the build, not the live laptop.
 
 ONE-TIME UPDATE REVIEW (read-only)
   The archived v11.38 updater looks for the old folder and old ZIP names.
   It cannot discover the new pair just because the files are on Drive. Do not
   recreate that folder, rename releases as a workaround, or install a second kit.
   On the reviewed local Drive Desktop V1 path, check that 01-CORE-KIT holds
-  exactly one release trio and that the existing 03-RUNTIME-PROOF folder is
-  separate. From a trusted staged kit (replace the bracketed values):
+  exactly one release trio and that 03-RUNTIME-PROOF and 09-VERSION-HISTORY
+  are the existing separate folders. From a trusted staged kit (replace
+  the bracketed values):
 
   python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-v1-home "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256>
 
-  A split feed, conflict copy or missing path is a review hold. This command
-  never searches the history/test folders or moves a file. It does not run or
-  reconfigure the updater, write status, install the kit or prove a live bridge.
+  A split feed, conflict copy, missing path or mismatched README identity is
+  a review hold. This command never searches the history/test folders or moves
+  a file. It does not run or reconfigure the updater, write status, install
+  the kit or prove a live bridge. Never point an updater at history.
   For an approved migration, use the verified staged release's current updater,
   not the old installed updater. Apply only to the existing kit, with the exact
-  selected pair, backup and rollback verified; require fresh matching device
+  selected trio, backup and rollback verified; require fresh matching device
   status before reporting deployment. No archive or test is a publish approval.
 
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT

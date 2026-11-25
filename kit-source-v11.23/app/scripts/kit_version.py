@@ -299,13 +299,31 @@ def _review_release_index(data: bytes) -> dict[str, str]:
     return members
 
 
-def review_update_source(kit_root: Path, sync_dir: Path, *,
-                         version: str, zip_sha256: str) -> tuple[int, list[str]]:
+def _review_release_readme(path: Path, expected: dict[str, str]) -> None:
+    """Match the builder's identity fields; notes are never an authority."""
+    fields = {}
+    for line in _read_review_input(path, MAX_INDEX_BYTES).decode("utf-8").splitlines():
+        label, sep, value = line.partition(":")
+        key = label.strip().casefold()
+        if not sep or key not in expected:
+            continue
+        if key in fields:
+            raise ValueError("release_readme_duplicate_field")
+        value = value.strip()
+        if key in ("version", "companion_index"):
+            value = value.split(" (", 1)[0]
+        fields[key] = value
+    if fields != expected:
+        raise ValueError("release_readme_mismatch")
+
+
+def review_update_source(kit_root: Path, sync_dir: Path, *, version: str,
+                         zip_sha256: str, verify_readme: bool = False) -> tuple[int, list[str]]:
     """Review one pinned canonical release without running old or new kit code.
 
     The caller must obtain the whole-ZIP hash from a trusted release record.
-    This checks bytes and version only; it does not authorize app changes or
-    prove the release is on main, the device is live, or a bridge is connected.
+    V1 home review also checks the external README's release identity. This
+    does not authorize changes or prove main, live device, or bridge state.
     """
     if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
         return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=version_invalid"]
@@ -356,8 +374,18 @@ def review_update_source(kit_root: Path, sync_dir: Path, *,
         if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
                 or manifest.get("version") != version or manifest.get("tree_dirty") is not False
                 or manifest.get("publish_authorized") is not False
-                or not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("main_commit")))):
+                or not isinstance(manifest.get("main_commit"), str)
+                or not re.fullmatch(r"[0-9a-f]{40}", manifest["main_commit"])):
             raise ValueError("candidate_manifest_not_clean_or_version_mismatch")
+        if verify_readme:
+            _review_release_readme(sync_dir / f"README-KHATTRI-SUPREME-V1.{minor}.txt", {
+                "version": version,
+                "main_commit": manifest["main_commit"],
+                "zip": zip_name,
+                "zip_bytes": str(len(raw_zip)),
+                "zip_sha256": zip_sha256,
+                "companion_index": index_name,
+            })
     except (OSError, UnicodeError, json.JSONDecodeError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
         return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=unreadable_release_input"]
     except ValueError as exc:
@@ -371,6 +399,7 @@ def review_update_source(kit_root: Path, sync_dir: Path, *,
 V1_HOME_NAME = "KHATTRI SUPREME V1"
 V1_CORE_FEED = "01-CORE-KIT"
 V1_PROOF_FOLDER = "03-RUNTIME-PROOF"
+V1_HISTORY_FOLDER = "09-VERSION-HISTORY"
 V1_MAX_ROUTE_ENTRIES = 256
 _V1_RELEASE_PREFIXES = (
     "khattri-supreme-v1", "sha256-khattri-supreme-v1", "readme-khattri-supreme-v1",
@@ -416,7 +445,8 @@ def review_v1_home(kit_root: Path, home: Path, *,
                 f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
                 f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
     try:
-        if not all(_plain_v1_directory(p) for p in (home.parent, home, core, home / V1_PROOF_FOLDER)):
+        route = (home.parent, home, core, home / V1_PROOF_FOLDER, home / V1_HISTORY_FOLDER)
+        if not all(_plain_v1_directory(p) for p in route):
             raise ValueError("linked_or_invalid_route")
         # Compare immediate entries only. A legacy release at the V1 root or
         # another file inside the active feed is a hold, not a license to move
@@ -435,9 +465,11 @@ def review_v1_home(kit_root: Path, home: Path, *,
         return 1, ["V1_HOME_REVIEW_REFUSED reason=route_unavailable"]
     except ValueError as exc:
         return 1, [f"V1_HOME_REVIEW_REFUSED reason={exc}"]
-    rc, notes = review_update_source(kit_root, core, version=version, zip_sha256=zip_sha256)
+    rc, notes = review_update_source(kit_root, core, version=version, zip_sha256=zip_sha256,
+                                     verify_readme=True)
     if rc == 0:
-        notes.append("V1_HOME_REVIEW_ONLY feed=01-CORE-KIT proof=03-RUNTIME-PROOF "
+        notes.append(f"V1_HOME_REVIEW_ONLY feed={V1_CORE_FEED} proof={V1_PROOF_FOLDER} "
+                     f"history={V1_HISTORY_FOLDER} history_contents_verified=false "
                      "updater_changed=false provider_delivery_verified=false")
     return rc, notes
 

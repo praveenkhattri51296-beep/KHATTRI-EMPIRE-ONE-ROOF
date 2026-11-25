@@ -639,7 +639,8 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
     def test_same_version_legacy_alias_refused_but_old_archive_preserved(self):
         history = self.sync / "09-VERSION-HISTORY"
         history.mkdir()
-        alias = history / "Khattri-Sovereign-Core-v11.44-Laptop-Kit.zip"
+        minor = self.VERSION.split(".")[1]
+        alias = history / f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip"
         alias.write_bytes(b"history")
         self.assertEqual(self._review()[0], 0)
         shutil.copyfile(alias, self.sync / alias.name)
@@ -660,6 +661,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         core = home / "01-CORE-KIT"
         core.mkdir(parents=True)
         (home / "03-RUNTIME-PROOF").mkdir()
+        (home / "09-VERSION-HISTORY").mkdir()
         for key in ("zip", "companion", "readme"):
             source = Path(self.release[key])
             shutil.copyfile(source, core / source.name)
@@ -672,7 +674,6 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
     def test_v1_home_cli_checks_exact_trio_and_never_enumerates_history(self):
         home, core = self._v1_layout()
         history = home / "09-VERSION-HISTORY"
-        history.mkdir()
         preserved = history / self.zip.name
         preserved.write_bytes(b"old revision and test evidence")
         before = {p: p.read_bytes() for p in (*core.iterdir(), preserved, self.manifest)}
@@ -689,6 +690,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
             ]), 0)
         report = output.call_args_list[-1].args[0]
         self.assertIn("V1_HOME_REVIEW_ONLY feed=01-CORE-KIT proof=03-RUNTIME-PROOF", report)
+        self.assertIn("history=09-VERSION-HISTORY history_contents_verified=false", report)
         self.assertIn("updater_changed=false", report)
         self.assertTrue(all(p.read_bytes() == data for p, data in before.items()))
         self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
@@ -713,17 +715,45 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         (core / self.companion.name).unlink()
         self.assertIn("reason=release_trio_incomplete", self._review_home(home)[1][0])
 
-    def test_v1_proof_must_exist_and_not_be_linked(self):
+    def test_v1_feed_rejects_wrong_or_duplicate_release_details_in_readme(self):
+        home, core = self._v1_layout()
+        readme = core / Path(self.release["readme"]).name
+        original = readme.read_text(encoding="utf-8")
+        replacements = {
+            "version": f"11.1.0 (previous: {self.VERSION})",
+            "main_commit": "a" * 40,
+            "zip": "KHATTRI-SUPREME-V1.1-Laptop-Kit.zip",
+            "zip_bytes": "1",
+            "zip_sha256": "0" * 64,
+            "companion_index": "SHA256-KHATTRI-SUPREME-V1.1.txt (1 entry)",
+        }
+        for key, value in replacements.items():
+            with self.subTest(key=key):
+                changed = "\n".join(f"{key}: {value}" if s.startswith(f"{key}: ") else s
+                                    for s in original.splitlines()) + "\n"
+                self.assertNotEqual(original, changed)
+                readme.write_text(changed, encoding="utf-8")
+                self.assertIn("reason=release_readme_mismatch", self._review_home(home)[1][0])
+                self.assertEqual(readme.read_text(encoding="utf-8"), changed)
+        repeated = original + f"ZIP_SHA256: {self.release['zip_sha256']}\n"
+        readme.write_text(repeated, encoding="utf-8")
+        self.assertIn("reason=release_readme_duplicate_field", self._review_home(home)[1][0])
+        self.assertEqual(readme.read_text(encoding="utf-8"), repeated)
+
+    def test_v1_proof_and_history_must_exist_and_not_be_linked(self):
         home, _core = self._v1_layout()
-        proof = home / "03-RUNTIME-PROOF"
-        proof.rmdir()
-        self.assertIn("reason=route_unavailable", self._review_home(home)[1][0])
-        self.assertFalse(proof.exists())
-        try:
-            proof.symlink_to(self.sync, target_is_directory=True)
-        except OSError:
-            self.skipTest("directory symlinks unavailable")
-        self.assertIn("reason=linked_or_invalid_route", self._review_home(home)[1][0])
+        for folder in (home / "03-RUNTIME-PROOF", home / "09-VERSION-HISTORY"):
+            with self.subTest(folder=folder.name):
+                folder.rmdir()
+                self.assertIn("reason=route_unavailable", self._review_home(home)[1][0])
+                self.assertFalse(folder.exists())
+                try:
+                    folder.symlink_to(self.sync, target_is_directory=True)
+                except OSError:
+                    self.skipTest("directory symlinks unavailable")
+                self.assertIn("reason=linked_or_invalid_route", self._review_home(home)[1][0])
+                folder.unlink()  # Fixture only.
+                folder.mkdir()
 
 
 class V1123LoopManifestTests(unittest.TestCase):

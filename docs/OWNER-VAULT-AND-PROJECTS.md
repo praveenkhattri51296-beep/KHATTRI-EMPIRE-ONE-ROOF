@@ -256,6 +256,17 @@ requires separate `03-RUNTIME-PROOF` and `09-VERSION-HISTORY` directories.
 It does not authenticate the build or inspect installed bytes or history.
 Wrong commit, loose release or conflict copy holds review without writes.
 
+**Readback after a separately approved install:** The same trusted checker has
+`--verify-installed-v1-home` for the reviewed physical `CORE-LIVE` slot,
+using the same version/hash/commit pins. A version string alone cannot pass:
+this compares `VERSION.json` and a fixed list of kit files to the verified
+release bytes, including the updater, guards, mirror and, if shipped, status
+notifier. Linked/reparse paths and changed or unreadable files fail closed.
+It does not enumerate local folders or read keys, local config, runtime data
+or history. A match is a local timestamped comparison, not a claim that a
+process is running, a device is authenticated, or a receipt reached Drive.
+It never applies an update or grants unattended laptop access.
+
 **Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
 V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
 `app/scripts/core_supervisor.py` required by this checker, V1.42 has an

@@ -29,6 +29,15 @@ ONE-TIME UPDATE REVIEW (read-only)
   release, backup and rollback; require fresh matching device and Drive
   evidence before reporting deployment. No archive or test authorizes publish.
 
+READ-ONLY INSTALLED FILE CHECK (after an approved install)
+  Use the same trusted checker and pins with --verify-installed-v1-home in
+  place of --review-v1-home. Set --kit-root to the reviewed absolute physical
+  CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
+  VERSION.json alone cannot pass: this compares the fixed kit-file set with
+  the pinned release, including the updater and guards. It does not enumerate
+  the install, read keys or local settings, start a process, or upload proof.
+  A local timestamped match is not fresh device/Drive proof or Go-Live.
+
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT
   During the approved cutover, stop the old watcher and verify the laptop's
   Drive Desktop account and folder against this existing proof folder:

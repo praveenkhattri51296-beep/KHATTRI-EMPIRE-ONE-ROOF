@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -823,6 +824,179 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertIn("updater_changed=false provider_delivery_verified=false", report)
         self.assertTrue(all(p.read_bytes() == data for p, data in before.items()))
         self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
+
+    def _installed_v1_layout(self, populate=True):
+        home, core = self._v1_layout()
+        installed = home.parents[1] / "Khattri-Supreme-V1" / "CORE-LIVE" / "KHATTRI-SUPREME-V1"
+        installed.mkdir(parents=True)
+        files = (*self.kit_version.APP_FILES, "VERSION.json", "app/scripts/kit_version.py",
+                 "app/scripts/telegram_status_notifier.py")
+        if populate:
+            with zipfile.ZipFile(self.release["zip"]) as archive:
+                for name in files:
+                    path = installed / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(archive.read(f"KHATTRI-SUPREME-V1/{name}"))
+        return home, core, installed, files
+
+    def _verify_installation(self, installed, home, *, commit=None):
+        return self.kit_version.verify_installed_v1_home(
+            installed, home, version=self.VERSION, zip_sha256=self.release["zip_sha256"],
+            expected_main_commit=self.COMMIT if commit is None else commit)
+
+    def test_installed_v1_cli_checks_exact_code_without_enumerating_installed_or_private_data(self):
+        home, core, installed, files = self._installed_v1_layout()
+        private = installed / "app/.secure/fixture.key"
+        private.parent.mkdir()
+        private.write_bytes(b"never read outside the fixed comparison set")
+        originals = {installed / name: (installed / name).read_bytes() for name in files}
+        originals.update({path: path.read_bytes() for path in core.iterdir()})
+        open_file, iterdir, open_fd = Path.open, Path.iterdir, os.open
+        opened_install_files = []
+
+        def bounded_open(path, *args, **kwargs):
+            self.assertIn(path, originals)
+            return open_file(path, *args, **kwargs)
+
+        def bounded_descriptor(path, flags):
+            self.assertIn(path, originals)
+            self.assertIn(installed, path.parents)
+            self.assertEqual(flags & (os.O_WRONLY | os.O_RDWR), os.O_RDONLY)
+            opened_install_files.append(path)
+            return open_fd(path, flags)
+
+        def bounded_listing(path):
+            self.assertIn(path, (home, core))
+            return iterdir(path)
+
+        with (mock.patch.object(Path, "open", bounded_open),
+              mock.patch.object(os, "open", bounded_descriptor),
+              mock.patch.object(Path, "iterdir", bounded_listing),
+              mock.patch("builtins.print") as output):
+            self.assertEqual(self.kit_version.main([
+                "--verify-installed-v1-home", str(home), "--kit-root", str(installed),
+                "--expect-version", self.VERSION, "--expect-main-commit", self.COMMIT,
+                "--release-sha256", self.release["zip_sha256"],
+            ]), 0)
+        self.assertIn("V1_INSTALLED_FILES_MATCH", output.call_args_list[0].args[0])
+        self.assertCountEqual(opened_install_files, [installed / name for name in files])
+        boundary = output.call_args_list[-1].args[0]
+        for flag in ("scope=fixed_kit_files", "updater_changed=false", "live_runtime_verified=false",
+                     "device_identity_verified=false", "provider_delivery_verified=false",
+                     "publish_authorized=false"):
+            self.assertIn(flag, boundary)
+        self.assertTrue(all(path.read_bytes() == data for path, data in originals.items()))
+        self.assertEqual(private.read_bytes(), b"never read outside the fixed comparison set")
+        self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
+        self.assertIn("reason=candidate_not_newer", self.kit_version.review_v1_home(
+            installed, home, version=self.VERSION, zip_sha256=self.release["zip_sha256"],
+            expected_main_commit=self.COMMIT)[1][0])
+
+    def test_installed_v1_refuses_drift_even_if_manifest_and_version_match(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        for rel in ("app/scripts/auto_updater.py", "app/scripts/telegram_status_notifier.py", "VERSION.json"):
+            with self.subTest(path=rel):
+                path = installed / rel
+                original = path.read_bytes()
+                changed = bytes([original[0] ^ 1]) + original[1:]
+                path.write_bytes(changed)  # Same size, fixture only.
+                self.assertIn("reason=installed_file_mismatch file=" + rel,
+                              self._verify_installation(installed, home)[1][0])
+                self.assertEqual(path.read_bytes(), changed)
+                path.write_bytes(original)
+
+    def test_installed_v1_refuses_file_changed_after_it_was_hashed(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        manifest = installed / "VERSION.json"
+        before = manifest.stat()
+        open_fd, changed = os.open, False
+
+        def mutate_on_next_open(path, flags):
+            nonlocal changed
+            if path != manifest and not changed:
+                os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns + 10_000_000_000))
+                changed = True  # Fixture only; simulate a concurrent replacement/write.
+            return open_fd(path, flags)
+
+        with mock.patch.object(os, "open", mutate_on_next_open):
+            self.assertIn("reason=installed_file_changed file=VERSION.json",
+                          self._verify_installation(installed, home)[1][0])
+        self.assertTrue(changed)
+
+    def test_installed_v1_ignores_unrelated_directory_updates(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        extra = installed.parent / "fixture-background.tmp"
+        open_fd = os.open
+
+        def background_on_next_open(path, flags):
+            if path != installed / "VERSION.json" and not extra.exists():
+                extra.write_bytes(b"unrelated data")  # Fixture activity, not verifier output.
+            return open_fd(path, flags)
+
+        with mock.patch.object(os, "open", background_on_next_open):
+            self.assertEqual(self._verify_installation(installed, home)[0], 0)
+        self.assertEqual(extra.read_bytes(), b"unrelated data")
+
+    def test_installed_v1_requires_the_full_release_before_reading_local_files(self):
+        home, _core, installed, _files = self._installed_v1_layout(populate=False)
+        wrong = ("a" if not self.COMMIT.startswith("a") else "b") * 40
+        with mock.patch.object(self.kit_version, "_compare_installed_files",
+                               side_effect=AssertionError("must not inspect installed files")):
+            self.assertIn("reason=candidate_main_commit_mismatch",
+                          self._verify_installation(installed, home, commit=wrong)[1][0])
+            (home / self.zip.name).write_bytes(b"another release in the wrong folder")
+            self.assertIn("reason=release_outside_core_feed", self._verify_installation(installed, home)[1][0])
+
+    def test_installed_v1_refuses_linked_parent_without_following_it(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        scripts = installed / "app/scripts"
+        parked = installed / "app/fixture-parked"  # Mock a link into another local tree.
+        scripts.rename(parked)
+        try:
+            scripts.symlink_to(parked, target_is_directory=True)
+        except OSError:
+            self.skipTest("directory symlinks unavailable")
+        real_open = Path.open
+
+        def refuse_child(path, *args, **kwargs):
+            self.assertNotIn(scripts, path.parents)
+            self.assertNotIn(parked, path.parents)
+            return real_open(path, *args, **kwargs)
+
+        open_fd = os.open
+
+        def refuse_child_descriptor(path, flags):
+            self.assertNotIn(scripts, path.parents)
+            self.assertNotIn(parked, path.parents)
+            return open_fd(path, flags)
+
+        with (mock.patch.object(Path, "open", refuse_child),
+              mock.patch.object(os, "open", refuse_child_descriptor)):
+            self.assertIn("reason=installed_directory_unsafe", self._verify_installation(installed, home)[1][0])
+        self.assertTrue(scripts.is_symlink())
+
+    def test_installed_v1_refuses_hardlinked_file_even_when_bytes_match(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        path = installed / "VERSION.json"
+        alias = installed.parent / "fixture-other-manifest.json"
+        try:
+            os.link(path, alias)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        with mock.patch.object(os, "open", side_effect=AssertionError("must not open a hard link")):
+            self.assertIn("reason=installed_file_unsafe file=VERSION.json",
+                          self._verify_installation(installed, home)[1][0])
+        self.assertTrue(os.path.samefile(path, alias))
+
+    def test_installed_v1_rejects_roots_in_feed_or_protected_ancestors_before_probing(self):
+        home, _core, installed, _files = self._installed_v1_layout(populate=False)
+        tail = Path(*installed.parts[-3:])
+        with mock.patch.object(self.kit_version, "audit_v1_home_layout") as audit:
+            for root in (tail, home / tail, home.parent.parent / "PERSONAL_ENCRYPTED_VAULT" / tail):
+                with self.subTest(root=root):
+                    self.assertEqual(self._verify_installation(root, home), (1, [
+                        "V1_INSTALLED_REVIEW_REFUSED reason=installed_root_not_reviewable"]))
+            audit.assert_not_called()
 
     def test_v1_home_does_not_accept_a_second_release_at_root(self):
         home, _core = self._v1_layout()

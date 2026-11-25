@@ -62,7 +62,7 @@ class V1115EpochTests(unittest.TestCase):
         text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
         rows = re.findall(r'^start "([^"]+)" /min python -I -B "([^"]+)"(.*)$',
                           text, flags=re.M)
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 6)
         kit_dir = "%KIT_DIR%"; app_dir = "%APP_DIR%"; rt_dir = "%RUNTIME_DIR%"
         by_title = {}
         for title, script, tail in rows:
@@ -71,11 +71,25 @@ class V1115EpochTests(unittest.TestCase):
             argv = [a.replace(f"{kit_dir}.", "{kit}").replace(rt_dir, "{runtime}").strip('"')
                    for a in argv]
             by_title[title] = (rel, argv)
-        self.assertEqual(set(by_title), {t for t, _r, _a in W.SIDECAR_TABLE})
+        # v11.42 adds an independent supervisor window; the worker's own
+        # five sidecars stay byte-pinned and the extra line is pinned here.
+        self.assertEqual(set(by_title) - {"KHATTRI-CORE-SUPERVISOR"},
+                         {t for t, _r, _a in W.SIDECAR_TABLE})
+        self.assertEqual(by_title["KHATTRI-CORE-SUPERVISOR"],
+                         ("app/scripts/core_supervisor.py",
+                          ["--watch", "--interval", "60", "--kit-root", "{kit}",
+                           "--runtime", "{runtime}"]))
         for title, rel, tail in W.SIDECAR_TABLE:
             want_rel, want_argv = by_title[title]
             self.assertEqual(rel, want_rel, title)
-            self.assertEqual(list(tail), want_argv, title)
+            if title == "KHATTRI-AUTO-UPDATER":
+                # v11.42 intentionally tightens the continuous watcher from
+                # 300s to 10s; the worker table stays as the legacy baseline.
+                expected = list(tail)
+                expected[expected.index("300")] = "10"
+                self.assertEqual(want_argv, expected, title)
+            else:
+                self.assertEqual(list(tail), want_argv, title)
 
     def test_updater_killed_last(self):
         titles = [t for t, _r, _a in W.SIDECAR_TABLE]

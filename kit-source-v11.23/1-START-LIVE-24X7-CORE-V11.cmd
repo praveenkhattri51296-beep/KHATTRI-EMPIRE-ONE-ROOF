@@ -1,6 +1,8 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
+rem --- v11.42: repair the ONE canonical root as a junction before any guard ---
+python -I -B "%~dp0app\scripts\core_supervisor.py" --alias-only > "%TEMP%\khattri-core-alias.log" 2>&1
 rem Canonical install root. Python resolves the D: junction before update writes.
 set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\"
 if not exist "%KIT_DIR%VERSION.json" (
@@ -14,6 +16,8 @@ set "SCRATCH_DIR=%RUNTIME_DIR%\scratch"
 set "LEDGER_FILE=%RUNTIME_DIR%\khattri_v11_ledger.jsonl"
 set "HB_FILE=%RUNTIME_DIR%\heartbeat.json"
 set "SAFE_SIGN_DIR=%KIT_DIR%\KHATTRI-BLIND-OUTPUT\SAFE-UPLOAD-TO-DRIVE"
+rem --- v11.42: keep logon + 5-minute keep-alive tasks self-registered ---
+python -I -B "%APP_DIR%\scripts\core_supervisor.py" --autostart-only > "%RUNTIME_DIR%\core-autostart.log" 2>&1
 
 if not exist "%SCRATCH_DIR%" mkdir "%SCRATCH_DIR%"
 
@@ -169,7 +173,9 @@ start "KHATTRI-NIGHTLY-STATUS" /min python -I -B "%APP_DIR%\scripts\nightly_stat
 
 rem --- bridge auto-updater: watches the synced Drive kit folder for a newer kit zip,
 rem --- verifies VERSION + 100% SHA-256, swaps atomically, rolls back on failure ---
-start "KHATTRI-AUTO-UPDATER" /min python -I -B "%APP_DIR%\scripts\auto_updater.py" --watch --interval 300 --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%"
+start "KHATTRI-AUTO-UPDATER" /min python -I -B "%APP_DIR%\scripts\auto_updater.py" --watch --interval 10 --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%"
+rem --- v11.42: independent continuous supervisor (alias, tasks, sidecar proofs) ---
+start "KHATTRI-CORE-SUPERVISOR" /min python -I -B "%APP_DIR%\scripts\core_supervisor.py" --watch --interval 60 --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%"
 
 rem --- sovereign scheduler: runs the periodic guard jobs (integrity +
 rem --- thermal + suite + backup rehearsal) so every layer stays live ---

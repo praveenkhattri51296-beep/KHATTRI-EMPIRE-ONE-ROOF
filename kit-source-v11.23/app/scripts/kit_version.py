@@ -104,6 +104,7 @@ APP_FILES = (
     "app/scripts/backup_verify.py",
     "app/scripts/ch1_launch_schedule_gate.py",
     "app/scripts/boot_preflight.py",
+    "app/scripts/core_supervisor.py",
     "app/scripts/ch2_prep.py",
     "app/scripts/health_doctor.py",
     "app/scripts/integrity_guard.py",

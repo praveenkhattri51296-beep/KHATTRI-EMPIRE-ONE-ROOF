@@ -2,6 +2,8 @@
 chcp 65001 >nul
 setlocal
 set "KIT_DIR=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1\"
+rem v11.42: repair canonical alias before applying a pending release.
+python -I -B "%~dp0app\scripts\core_supervisor.py" --alias-only > "%TEMP%\khattri-core-alias.log" 2>&1
 if not exist "%KIT_DIR%VERSION.json" exit /b 2
 set "RUNTIME_DIR=%KIT_DIR%runtime"
 
@@ -10,7 +12,7 @@ rem  Applies ONE pending kit update right now (then exits).
 rem
 rem  The 1-START watchdog already runs the auto-updater every 300s, so this is
 rem  only for recovery: if Drive shows a newer kit zip but the laptop did not
-rem  pick it up, double-click this. It runs exactly one verified update pass:
+rem  pick it up, run this. It applies one pass then auto-starts the loop.
 rem
 rem      auto_updater.py --once  (SHA-256 every file, staged self-check,
 rem      backup + atomic swap, runtime/ untouched, rollback on failure)
@@ -19,7 +21,7 @@ rem  The updater re-detects the local Google Drive Desktop source on each pass.
 rem
 rem  Read the AUTO_UPDATE_* lines it prints:
 rem      APPLIED      a newer kit was swapped in. Close the 1-START window
-rem                   and double-click 1-START again so the NEW sidecars run.
+rem                   the supervisor auto-starts 1-START and the NEW sidecars.
 rem      UP_TO_DATE   nothing newer. You are current.
 rem      NO_SYNC_DIR  Google Drive Desktop source was not detected.
 rem                   Fix Drive Desktop sync; the next watchdog pass retries.
@@ -57,9 +59,9 @@ if "%~1"=="" (
 )
 echo.
 if "%RC%"=="0" (
-  echo [OK] rc=0. Read the AUTO_UPDATE_* lines above for APPLIED or UP_TO_DATE.
-  echo If it says APPLIED: close the 1-START window, then double-click
-  echo 1-START-LIVE-24X7-CORE-V11.cmd again so the new sidecars launch.
+  echo [OK] rc=0. Continuous supervisor and 24x7 loop are starting now.
+  start "KHATTRI-CORE-SUPERVISOR" /min python -I -B "%KIT_DIR%app\scripts\core_supervisor.py" --watch --interval 60 --kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%"
+  start "KHATTRI-1-START" /min "%KIT_DIR%1-START-LIVE-24X7-CORE-V11.cmd"
 ) else (
   echo [rc=%RC%] No update was applied. Read the AUTO_UPDATE_* lines above -
   echo NO_SYNC_DIR / NO_CANDIDATE / REFUSED each say what to do next.

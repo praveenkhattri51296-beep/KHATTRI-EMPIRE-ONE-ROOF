@@ -588,14 +588,19 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
   refuses to restart until a human inspects the ledger and deletes the flag. Normal
   nightly operation never creates this file.
 
-THREE STEPS FOR TONIGHT
-  1. Double-click  3-INSTALL-WINDOWS-AUTOSTART.cmd        (once, no admin)
-  2. Double-click  1-START-LIVE-24X7-CORE-V11.cmd
-     Leave the window open and minimised.
-     Windows power settings: "Lid close action = Do nothing".
-  3. Within ~60s, Drive should show heartbeat.json moving and
-     nightly-status.json updating. If not, run 8-MIRROR-RUNTIME-TO-DRIVE.cmd by
-     hand and read its last line.
+CONTINUOUS LOOP (v11.42+)
+  1. 1-START repairs the ONE canonical root as a junction, re-registers the
+     logon + 5-minute keep-alive tasks, then starts the worker and sidecars.
+  2. KHATTRI-CORE-SUPERVISOR runs every 60s. It respawns the auto-updater in
+     --watch mode (never mode=once), the Drive mirror, nightly status and the
+     scheduler whenever their proof timestamps go stale. STOP, PAUSE.flag,
+     SECURITY-HALT.flag and rollback markers always win: nothing is spawned
+     through an Owner or security halt.
+  3. The updater applies a newer verified Drive kit on its first watch pass;
+     no second CMD run is needed. Drive receives heartbeat.json,
+     scheduler-status.json, SYSTEM-MANIFEST.json and core-supervisor-status.json
+     from the real laptop processes. Windows power settings: "Lid close action
+     = Do nothing".
 
   Stop worker: Ctrl+C, or create a file named STOP inside app\
   Remove autostart: 4-REMOVE-WINDOWS-AUTOSTART.cmd

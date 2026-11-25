@@ -59,6 +59,8 @@ class HeartbeatWatchdogTests(unittest.TestCase):
         self.assertIn("heartbeat_watchdog.py", keepalive)
         self.assertIn("--max-age 300", keepalive)
         self.assertIn("STALE_HB", keepalive)
+        self.assertIn("1-START-LIVE-24X7-CORE-V11.cmd", keepalive)
+        self.assertIn("replace(b'\\r\\n',b'\\n').replace(b'\\n',b'\\r\\n')", keepalive)
 
 
 if __name__ == "__main__":

@@ -242,6 +242,16 @@ pair without writing or running either updater. A reviewed apply still needs
 exact device/target approval, backup and rollback, matching CI, and a fresh
 post-apply version and heartbeat. Package review does not connect the bridge.
 
+**V1 status link:** The kit launcher now targets one derived
+`03-RUNTIME-PROOF/SYSTEM-MANIFEST.json` in the existing V1 release home. It does
+not copy raw logs/tests or change FILE 04. Missing or multiple V1 homes, an
+unknown file or a same-name conflict block writes (no legacy fallback).
+While the laptop stays on, the local watcher retries on its own and respects
+pause, security halt, and rollback. A local watcher receipt is never proof
+of cloud delivery. Check the actual V1 proof folder and versions; a local
+summary does not prove installation, a remote bridge session or permission to
+publish. Retain existing older receipts as historical, not current status.
+
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and
 `ULTIMATE-EXTREME-GOD-TIER-MASTER-HANDOFF-POST-PR62.txt`,

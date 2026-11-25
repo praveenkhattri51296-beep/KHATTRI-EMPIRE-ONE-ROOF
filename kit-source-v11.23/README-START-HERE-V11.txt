@@ -22,6 +22,19 @@ ONE-TIME UPDATE REVIEW (read-only)
   selected pair, backup and rollback verified; require fresh matching device
   status before reporting deployment. No archive or test is a publish approval.
 
+ONE V1 STATUS FILE / AUTOMATIC RECONNECT
+  The kit's existing watcher writes one status summary in the existing
+  KHATTRI SUPREME V1 / 03-RUNTIME-PROOF folder: SYSTEM-MANIFEST.json.
+  It leaves raw reports, old tests and archives in place. If Drive disappears,
+  two V1 homes are visible, or the target has a naming conflict, it waits and
+  retries the same destination without writing to the old folder. It also
+  honours PAUSE.flag, STOP, security halt and rollback markers. A second local
+  watcher cannot write concurrently. Missing, stale or mismatched reports
+  do not show as current. The laptop must remain powered on with Drive Desktop
+  running. This is a status link, not remote control or permission to publish.
+  --detect-only on app\scripts\laptop_runtime_mirror.py previews the destination.
+  New setup still needs the one approved install into the existing kit.
+
 HISTORICAL KIT NOTES (not current device status)
 KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)
 

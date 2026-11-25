@@ -7,14 +7,18 @@ logs, test results, credentials, archives, or the Owner-rules document.
 Local source reports stay in place. The old detailed mirror helpers remain
 for historical compatibility tests; the launcher does not use them.
 
---detect-only is read-only. --watch retries when the target is unavailable;
-local watcher activity is separate from a successful handoff to Drive
-Desktop. Neither proves provider delivery, device identity, or remote access.
+--detect-only is a read-only preview. --bind-dest records the reviewed
+local folder, optionally with independently reviewed release pins. --watch
+rechecks only that folder, the local reports, and the fixed installed files
+when pinned. --review-proof checks a downloaded receipt without writing.
+Nothing here repairs or activates a release, authorizes remote access, or
+attests device identity. Handoff and provider readback are separate checks.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -25,8 +29,10 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
+from uuid import uuid4
 
 SCHEMA = "KHATTRI_RUNTIME_MIRROR_V2"
 
@@ -408,8 +414,13 @@ def detect_dest() -> tuple[Path | None, str]:
 
     canonical: list[Path] = []
     matches: list[Path] = []
+    ambiguous = False
     for root in roots:
         target, reason = _find_mirror_target(root)
+        if reason == "ambiguous_canonical_runtime_targets":
+            return None, reason
+        if reason == "ambiguous_runtime_targets":
+            ambiguous = True
         if target is not None:
             if str(target).casefold() not in {str(item).casefold() for item in matches}:
                 matches.append(target)
@@ -420,11 +431,11 @@ def detect_dest() -> tuple[Path | None, str]:
         return canonical[0], "detected_canonical_kit_runtime"
     if len(canonical) > 1:
         return None, "ambiguous_canonical_runtime_targets"
+    if ambiguous or len(matches) > 1:
+        return None, "ambiguous_runtime_targets"
     if len(matches) == 1:
         return matches[0], "detected_single_runtime_target"
-    if len(matches) > 1:
-        return None, "ambiguous_runtime_targets"
-    return roots[0] / "runtime", "detected_root_target_created"
+    return None, "no_existing_runtime_target"
 
 
 # --------------------------------------------------------------------------- #
@@ -457,9 +468,10 @@ def mirror_once(
         ]
 
     try:
-        dest_dir.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return 1, [f"MIRROR_REFUSED reason=dest_not_writable err={type(exc).__name__}"]
+        if not _plain(dest_dir, stat.S_ISDIR):
+            return 1, ["MIRROR_REFUSED reason=dest_not_an_existing_directory"]
+    except OSError:
+        return 1, ["MIRROR_REFUSED reason=dest_not_an_existing_directory"]
 
     copied = skipped = missing = failed = blocked = 0
     opt_copied = opt_failed = 0
@@ -526,12 +538,18 @@ BRIDGE_PROOF_DIR = "03-RUNTIME-PROOF"
 BRIDGE_PROOF_FILE = "SYSTEM-MANIFEST.json"
 BRIDGE_PROOF_SCHEMA = "KHATTRI_V1_RUNTIME_STATUS_V1"
 BRIDGE_WATCH_SCHEMA = "KHATTRI_V1_BRIDGE_WATCH_V1"
+BRIDGE_UPDATE_DIR = "01-CORE-KIT"
+BRIDGE_BINDING = ".v1-bridge-binding.json"
+BRIDGE_BINDING_SCHEMA = "KHATTRI_V1_LOCAL_FOLDER_BINDING_V1"
 BRIDGE_LOCK = ".v1-bridge.lock"
 BRIDGE_REPORT_LIMIT = 256 * 1024
+BRIDGE_SIGNAL_MAX_AGE = {"worker": 180, "scheduler": 120, "updater": 300}
+BRIDGE_READBACK_MAX_AGE = 90
+BRIDGE_PINNED_STATE = "pinned_local_reports_match"
+BRIDGE_READBACK_SCOPE = "fixed_kit_files"
 
 
-def _plain(path: Path, kind) -> bool:
-    info = path.lstat()
+def _plain_stat(info, kind) -> bool:
     # Junctions and symlinks are not Drive Desktop folders. Other reparse
     # tags may be used by the sync client for its regular files.
     return kind(info.st_mode) and getattr(info, "st_reparse_tag", None) not in (
@@ -540,18 +558,29 @@ def _plain(path: Path, kind) -> bool:
     )
 
 
+def _plain(path: Path, kind) -> bool:
+    return _plain_stat(path.lstat(), kind)
+
+
+def _folder_identity(folder: Path) -> list[int] | None:
+    info = folder.lstat()
+    if _plain_stat(info, stat.S_ISDIR) and info.st_ino > 0:
+        return [info.st_dev, info.st_ino]
+    return None
+
+
 def detect_bridge_dest() -> tuple[Path | None, str]:
     """Select one existing canonical home, without traversing other folders."""
     homes: set[Path] = set()
     for root in candidate_roots():
-        if root.name.casefold() != "my drive":
+        if root.name.casefold() != "my drive" or not root.is_absolute():
             continue
         home = root / CANONICAL_KIT_SYNC_FOLDER_NAME
         try:
-            home.lstat()
-            if not _plain(root, stat.S_ISDIR) or not _plain(home, stat.S_ISDIR):
+            if (not _plain(home, stat.S_ISDIR) or not _plain(root, stat.S_ISDIR)
+                    or home.resolve(strict=True) != home):
                 return None, "linked_or_invalid_v1_home"
-            homes.add(home.resolve(strict=True))
+            homes.add(home)
         except FileNotFoundError:
             continue
         except (OSError, RuntimeError):
@@ -576,19 +605,31 @@ def _unique_report_object(pairs):
     return result
 
 
-def _read_bridge_report(path: Path) -> dict:
+def _read_bridge_bytes(path: Path) -> bytes:
     try:
-        if not _plain(path, stat.S_ISREG):
-            return {}
-        with path.open("rb") as stream:
-            raw = stream.read(BRIDGE_REPORT_LIMIT + 1)
-        if len(raw) <= BRIDGE_REPORT_LIMIT:
+        if _plain(path, stat.S_ISREG):
+            with path.open("rb") as stream:
+                raw = stream.read(BRIDGE_REPORT_LIMIT + 1)
+            if len(raw) <= BRIDGE_REPORT_LIMIT:
+                return raw
+    except (OSError, ValueError):
+        pass
+    return b""
+
+
+def _decode_bridge_report(raw: bytes) -> dict:
+    if raw:
+        try:
             doc = json.loads(raw, object_pairs_hook=_unique_report_object)
             if isinstance(doc, dict):
                 return doc
-    except (OSError, ValueError, RecursionError):
-        pass
+        except (ValueError, RecursionError):
+            pass
     return {}
+
+
+def _read_bridge_report(path: Path) -> dict:
+    return _decode_bridge_report(_read_bridge_bytes(path))
 
 
 def _version(raw: object) -> str | None:
@@ -597,21 +638,128 @@ def _version(raw: object) -> str | None:
     return None
 
 
-def _sample(raw: object, now: datetime, max_age_seconds: int) -> dict:
+def _read_utc(raw: object) -> datetime | None:
     if isinstance(raw, str) and len(raw) <= 48:
         try:
             when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
             if when.tzinfo is not None:
-                age = (now - when).total_seconds()
-                if age >= 0:
-                    return {"at_utc": when.astimezone(timezone.utc).isoformat(),
-                            "state": "current" if age <= max_age_seconds else "stale"}
+                return when.astimezone(timezone.utc)
         except (ValueError, OverflowError):
             pass
-    return {"at_utc": None, "state": "unknown"}
+    return None
 
 
-def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
+def _sample(raw: object, now: datetime, max_age_seconds: int) -> dict:
+    when = _read_utc(raw)
+    if when is not None and when <= now:
+        try:
+            expiry = when + timedelta(seconds=max_age_seconds)
+            return {"at_utc": when.isoformat(), "fresh_through_utc": expiry.isoformat(),
+                    "state": "current" if now <= expiry else "stale"}
+        except OverflowError:
+            pass
+    return {"at_utc": None, "fresh_through_utc": None, "state": "unknown"}
+
+
+def _release_pin(version: object, digest: object, commit: object) -> dict | None:
+    if (isinstance(version, str) and re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version)
+            and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
+            and isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{40}", commit)):
+        return {"version": version, "release_sha256": digest, "main_commit": commit}
+    return None
+
+
+def _update_route(updater: dict, v1_home: Path) -> str:
+    """Report route drift without exporting the absolute path or applying a kit."""
+    configured = updater.get("sync_dir")
+    if not isinstance(configured, str) or not configured or len(configured) > 1024:
+        return "unreported"
+    update_dir = v1_home / BRIDGE_UPDATE_DIR
+    if Path(configured) == v1_home:
+        return "whole_v1_home_not_core_feed"
+    if Path(configured) != update_dir:
+        return "not_v1_core_kit"
+    try:
+        if not _plain(update_dir, stat.S_ISDIR):
+            return "update_folder_unavailable"
+    except OSError:
+        return "update_folder_unavailable"
+    return "reported_v1_core_kit" if updater.get("mode") == "watch" else "not_watching"
+
+
+@lru_cache(maxsize=1)
+def _load_kit_checker():
+    # The launcher uses python -I. Load only the exact local sibling, never
+    # code from the sync folder or from the updater's reported path.
+    path = Path(__file__).resolve(strict=True).with_name("kit_version.py")
+    if not _plain(path, stat.S_ISREG):
+        raise ImportError("invalid kit checker")
+    spec = importlib.util.spec_from_file_location("_v1_kit_checker", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("kit checker unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_layout_audit():
+    audit = getattr(_load_kit_checker(), "audit_v1_home_layout", None)
+    if not callable(audit):
+        raise ImportError("layout checker missing")
+    return audit
+
+
+def _audit_update_layout(home: Path, *, version: str | None = None) -> str | None:
+    # Cache the code, not the audit result. Every pass rechecks the same home.
+    try:
+        return _load_layout_audit()(home, version=version)
+    except (OSError, ImportError, RuntimeError, SyntaxError):
+        return "layout_checker_unavailable"
+
+
+def _readback_matches(runtime: Path, home: Path, pin: dict) -> bool:
+    try:
+        verify = getattr(_load_kit_checker(), "verify_installed_v1_home", None)
+        if callable(verify):
+            rc, _ = verify(runtime.parent, home, version=pin["version"],
+                           zip_sha256=pin["release_sha256"], expected_main_commit=pin["main_commit"])
+            return rc == 0
+    except (OSError, ImportError, RuntimeError, SyntaxError):
+        pass
+    return False
+
+
+def _add_pinned_readback(payload: dict, runtime: Path, home: Path, now: datetime,
+                         pin: object, updater: dict) -> None:
+    if pin is None:
+        return  # Existing unpinned bindings still report only what they know.
+    readback = {"state": "not_checked", "scope": BRIDGE_READBACK_SCOPE}
+    payload["installed_readback"] = readback
+    if payload["state"] != "matching_local_reports":
+        return
+    if updater.get("decision") != "up_to_date":
+        payload["state"] = "updater_attention"
+        return
+    validated = (_release_pin(pin.get("version"), pin.get("release_sha256"), pin.get("main_commit"))
+                 if isinstance(pin, dict) else None)
+    if (validated is None or pin != validated
+            or payload["kit_version"] != validated["version"]
+            or payload["build_commit"] != validated["main_commit"]
+            or not _readback_matches(runtime, home, validated)):
+        readback["state"] = "unconfirmed"
+        payload["state"] = "installed_readback_unconfirmed"
+        return
+    # A sync conflict may land while hashing. Recheck the exact pinned names
+    # before reporting a match; this is not an atomic provider transaction.
+    issue = _audit_update_layout(home, version=validated["version"])
+    if issue is not None:
+        payload.update(state="update_layout_unconfirmed", update_layout_audit=issue)
+        return
+    readback.update(state="match", checked_utc=now.isoformat(), release_sha256=validated["release_sha256"])
+    payload.update(state=BRIDGE_PINNED_STATE, release_bytes_verified=True)
+
+
+def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path, pin: object = None) -> dict:
     # Explicit fields only; do not forward notes, logs, paths, PIDs, payloads,
     # or even raw copies of the status files. A fresh write is not live proof.
     manifest = _read_bridge_report(runtime.parent / "VERSION.json")
@@ -637,31 +785,91 @@ def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
     epoch = worker.get("sidecar_epoch")
     worker_version = _version(epoch.get("version")) if isinstance(epoch, dict) else None
     signals = {
-        "worker": {**_sample(worker.get("updated_at_utc"), now, 180),
+        "worker": {**_sample(worker.get("updated_at_utc"), now, BRIDGE_SIGNAL_MAX_AGE["worker"]),
                    "version": worker_version, "ok": worker.get("ok") is True},
-        "scheduler": {**_sample(scheduler.get("tick_utc"), now, 120),
+        "scheduler": {**_sample(scheduler.get("tick_utc"), now, BRIDGE_SIGNAL_MAX_AGE["scheduler"]),
                       "version": _version(scheduler.get("kit_version"))},
-        "updater": {**_sample(updater.get("updated_utc"), now, 300),
+        "updater": {**_sample(updater.get("updated_utc"), now, BRIDGE_SIGNAL_MAX_AGE["updater"]),
                     "version": _version(updater.get("current_version"))},
     }
+    route = _update_route(updater, v1_home)
+    layout_checked = route == "reported_v1_core_kit"
+    layout_issue = _audit_update_layout(v1_home) if layout_checked else None
+    layout = layout_issue or ("single_core_trio_names_only" if layout_checked else "not_checked")
     observed = {signal["version"] for signal in signals.values() if signal["version"]}
     if len(observed | ({installed} if installed else set())) > 1:
         state = "version_mismatch"
     elif not (clean_build and installed and signals["worker"]["ok"] and all(
             s["state"] == "current" and s["version"] == installed for s in signals.values())):
         state = "waiting_for_matching_reports"
+    elif not layout_checked:
+        state = "update_route_unconfirmed"
+    elif layout_issue is not None:
+        state = "update_layout_unconfirmed"
     else:
         state = "matching_local_reports"
     test_sample = _sample(checks.get("generated_utc"), now, 7200)
     result = checks.get("state")
     test_sample["result"] = result if result in ("ok", "partial", "pending", "blocked", "error") else "unknown"
-    return {
+    payload = {
         "schema": BRIDGE_PROOF_SCHEMA, "name": "KHATTRI SUPREME V1", "state": state,
         "kit_version": installed, "build_commit": commit, "clean_build_reported": clean_build,
+        "update_route": route, "update_layout_audit": layout, "release_bytes_verified": False,
         "signals": signals, "local_stage1_summary": test_sample,
         "remote_device_access": False, "provider_delivery_verified": False,
         "publish_authorized": False, "uploads_performed": 0,
     }
+    _add_pinned_readback(payload, runtime, v1_home, now, pin, updater)
+    return payload
+
+
+def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str,
+                         provider_modified_utc: str, now: datetime) -> tuple[int, str]:
+    """Readback of exact provider bytes, not device authentication or approval."""
+    received = _read_utc(provider_modified_utc)
+    if path.name != BRIDGE_PROOF_FILE or received is None or received > now:
+        return 1, "receipt_input_invalid"
+    raw = _read_bridge_bytes(path)
+    if not raw:
+        return 1, "receipt_unavailable"
+    if hashlib.sha256(raw).hexdigest() != receipt_sha256:
+        return 1, "receipt_hash_mismatch"
+    doc = _decode_bridge_report(raw)
+    if (doc.get("schema") != BRIDGE_PROOF_SCHEMA or doc.get("name") != CANONICAL_KIT_SYNC_FOLDER_NAME
+            or _writer_id(doc) is None):
+        return 1, "receipt_schema_invalid"
+    if (doc.get("state") != BRIDGE_PINNED_STATE or doc.get("release_bytes_verified") is not True
+            or doc.get("clean_build_reported") is not True
+            or doc.get("update_route") != "reported_v1_core_kit"
+            or doc.get("update_layout_audit") != "single_core_trio_names_only"):
+        return 1, "pinned_readback_missing"
+    if (any(doc.get(key) is not False for key in (
+            "publish_authorized", "remote_device_access", "provider_delivery_verified"))
+            or type(doc.get("uploads_performed")) is not int or doc["uploads_performed"] != 0):
+        return 1, "receipt_boundary_mismatch"
+    readback = doc.get("installed_readback")
+    if (not isinstance(readback, dict) or readback.get("state") != "match"
+            or readback.get("scope") != BRIDGE_READBACK_SCOPE
+            or doc.get("kit_version") != pin["version"] or doc.get("build_commit") != pin["main_commit"]
+            or readback.get("release_sha256") != pin["release_sha256"]):
+        return 1, "release_pin_mismatch"
+    checked = _read_utc(readback.get("checked_utc"))
+    if checked is None or not checked <= received <= now or (now - checked).total_seconds() > BRIDGE_READBACK_MAX_AGE:
+        return 1, "receipt_not_fresh"
+    signals = doc.get("signals")
+    if not isinstance(signals, dict) or signals.keys() != BRIDGE_SIGNAL_MAX_AGE.keys():
+        return 1, "runtime_signals_not_current"
+    for name, max_age in BRIDGE_SIGNAL_MAX_AGE.items():
+        signal = signals[name]
+        if not isinstance(signal, dict) or signal.get("version") != pin["version"]:
+            return 1, "runtime_signals_not_current"
+        sampled = _sample(signal.get("at_utc"), now, max_age)
+        at = _read_utc(sampled["at_utc"])
+        if (at is None or at > checked or sampled["state"] != "current"
+                or any(sampled[k] != signal.get(k) for k in sampled)
+                or (name == "worker" and signal.get("ok") is not True)):
+            return 1, "runtime_signals_not_current"
+    return 0, "fresh_pinned_report"
 
 
 def _replace_bridge_report(folder: Path, name: str, payload: dict) -> None:
@@ -681,6 +889,57 @@ def _replace_bridge_report(folder: Path, name: str, payload: dict) -> None:
         os.replace(scratch, target)
     finally:
         Path(scratch).unlink(missing_ok=True)
+
+
+def _matches_binding(binding: dict, dest: Path) -> bool:
+    raw_path = binding.get("proof_dir")
+    identity = _folder_identity(dest)
+    return (binding.get("schema") == BRIDGE_BINDING_SCHEMA
+            and isinstance(raw_path, str) and Path(raw_path) == dest
+            and identity is not None and binding.get("directory_id") == identity)
+
+
+def _bind_bridge_dest(runtime: Path, requested: Path, pin: dict | None = None) -> tuple[int, str]:
+    """Pin the reviewed folder and optionally the installed release, local-only."""
+    if _bridge_halted(runtime):
+        return 2, "paused"
+    dest, reason = detect_bridge_dest()
+    if dest is None:
+        return 2, reason
+    if requested != dest:
+        return 1, "destination_not_canonical"
+    identity = _folder_identity(dest)
+    if identity is None:
+        return 2, "destination_identity_unavailable"
+    path = runtime / BRIDGE_BINDING
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        binding = {"schema": BRIDGE_BINDING_SCHEMA, "proof_dir": str(dest),
+                   "directory_id": identity, "writer_id": uuid4().hex}
+        state = "destination_bound"
+    else:
+        binding = _read_bridge_report(path)
+        if not _writer_id(binding) or not _matches_binding(binding, dest):
+            return 1, "binding_change_requires_review"
+        if pin is None or pin == binding.get("release_pin"):
+            return 0, "destination_already_bound"
+        state = "release_pin_updated"
+    if pin is not None:
+        if not _readback_matches(runtime, dest.parent, pin):
+            return 1, "installed_readback_unconfirmed"
+        if detect_bridge_dest()[0] != dest or not _matches_binding(binding, dest):
+            return 2, "bound_destination_changed"
+        binding["release_pin"] = pin
+    if _bridge_halted(runtime):
+        return 2, "paused"
+    _replace_bridge_report(runtime, BRIDGE_BINDING, binding)
+    return 0, state
+
+
+def _writer_id(binding: dict) -> str | None:
+    writer = binding.get("writer_id")
+    return writer if isinstance(writer, str) and re.fullmatch(r"[0-9a-f]{32}", writer) else None
 
 
 @contextmanager
@@ -718,37 +977,62 @@ def _bridge_halted(runtime: Path) -> bool:
     return False
 
 
+def _owned_proof(dest: Path, writer: str) -> tuple[dict | None, str | None]:
+    # Detect conflicts without inspecting other files or destinations.
+    for count, path in enumerate(dest.iterdir(), 1):
+        if count > 1024:
+            return None, "proof_folder_inventory_limit"
+        if (path.name != BRIDGE_PROOF_FILE and path.suffix.lower() == ".json"
+                and path.stem.casefold().startswith("system-manifest")):
+            return None, "status_name_conflict"
+    target = dest / BRIDGE_PROOF_FILE
+    try:
+        target.lstat()
+    except FileNotFoundError:
+        return None, None
+    doc = _read_bridge_report(target)
+    if doc.get("schema") != BRIDGE_PROOF_SCHEMA or doc.get("writer_id") != writer:
+        return None, "unknown_status_owner"
+    return doc, None
+
+
 def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
     if _bridge_halted(runtime):
         return 2, "paused"
+    binding = _read_bridge_report(runtime / BRIDGE_BINDING)
+    writer = _writer_id(binding)
+    if writer is None:
+        return 2, "destination_not_bound"
     dest, reason = detect_bridge_dest()
     if dest is None:
         return 2, reason
     try:
-        if explicit_dest is not None and explicit_dest.resolve(strict=True) != dest:
+        if explicit_dest is not None and explicit_dest != dest:
             return 1, "destination_not_canonical"
-        # Refuse conflict copies or a report we do not own. Do not delete or
-        # rename someone else's file to manufacture a clean result.
-        for count, path in enumerate(dest.iterdir(), 1):
-            if count > 1024:
-                return 1, "proof_folder_inventory_limit"
-            if (path.name != BRIDGE_PROOF_FILE and path.suffix.lower() == ".json"
-                    and path.stem.casefold().startswith("system-manifest")):
-                return 1, "status_name_conflict"
-        target = dest / BRIDGE_PROOF_FILE
-        try:
-            target.lstat()
-        except FileNotFoundError:
-            previous = None
-        else:
-            previous = _read_bridge_report(target)
-            if previous.get("schema") != BRIDGE_PROOF_SCHEMA:
-                return 1, "unknown_status_owner"
-        payload = _bridge_snapshot(runtime, now)
+        if not _matches_binding(binding, dest):
+            return 2, "bound_destination_changed"
+        previous, issue = _owned_proof(dest, writer)
+        if issue:
+            return 1, issue
+        payload = _bridge_snapshot(runtime, now, v1_home=dest.parent, pin=binding.get("release_pin"))
+        payload["writer_id"] = writer
         if _bridge_halted(runtime):
             return 2, "paused"
         if payload != previous:
-            _replace_bridge_report(dest, BRIDGE_PROOF_FILE, payload)
+            # The mount may have changed while the local reports were read.
+            current, reason = detect_bridge_dest()
+            if current is None:
+                return 2, reason
+            if not _matches_binding(binding, current):
+                return 2, "bound_destination_changed"
+            latest, issue = _owned_proof(current, writer)
+            if issue:
+                return 1, issue
+            if latest != previous:
+                return 2, "status_changed_during_readback"
+            if _bridge_halted(runtime):
+                return 2, "paused"
+            _replace_bridge_report(current, BRIDGE_PROOF_FILE, payload)
         return 0, "local_handoff_" + payload["state"]
     except (OSError, RuntimeError):
         return 2, "handoff_unavailable"
@@ -770,30 +1054,67 @@ def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime) -> tu
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Write the single V1 status summary via Drive Desktop.")
-    parser.add_argument("--source-dir", default="runtime", help="Existing local kit runtime folder")
-    parser.add_argument("--dest-dir", help="Optional exact check against the detected V1 proof folder")
-    parser.add_argument("--detect-only", action="store_true", help="Inspect the destination without writing")
-    parser.add_argument("--once", action="store_true", help="Run one pass and exit")
-    parser.add_argument("--watch", action="store_true", help="Retry until stopped")
+    parser.add_argument("--source-dir", default=str(Path(__file__).resolve().parents[2] / "runtime"),
+                        help="Existing local kit runtime folder")
+    parser.add_argument("--dest-dir", help="Optional exact check against the bound V1 proof folder")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--detect-only", action="store_true", help="Preview the candidate without writing")
+    modes.add_argument("--bind-dest", metavar="REVIEWED_FOLDER", help="Save one reviewed V1 path locally before starting")
+    modes.add_argument("--review-proof", metavar="DOWNLOADED_SYSTEM_MANIFEST", help="Check a downloaded receipt; read-only")
+    modes.add_argument("--once", action="store_true", help="Run one pass and exit")
+    modes.add_argument("--watch", action="store_true", help="Retry until stopped")
+    parser.add_argument("--expect-version", help="Independently reviewed release version")
+    parser.add_argument("--expect-main-commit", help="Independently reviewed full main commit")
+    parser.add_argument("--release-sha256", help="Independently reviewed release ZIP SHA-256")
+    parser.add_argument("--receipt-sha256", help="SHA-256 from the exact provider receipt metadata")
+    parser.add_argument("--provider-modified-utc", help="Modified time from the same provider receipt metadata")
     parser.add_argument("--interval", type=int, default=30, help="Retry interval in seconds (10–30)")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    pins = (args.expect_version, args.release_sha256, args.expect_main_commit)
+    args.release_pin = _release_pin(*pins)
+    if args.review_proof is not None:
+        if (args.release_pin is None or not re.fullmatch(r"[0-9a-f]{64}", args.receipt_sha256 or "")
+                or _read_utc(args.provider_modified_utc) is None or args.dest_dir is not None):
+            parser.error("proof review needs all release pins and exact receipt metadata; no --dest-dir")
+    elif args.receipt_sha256 is not None or args.provider_modified_utc is not None:
+        parser.error("receipt metadata requires --review-proof")
+    elif any(pin is not None for pin in pins) and (args.bind_dest is None or args.release_pin is None):
+        parser.error("all three release pins are required together with --bind-dest")
+    return args
+
+
+def _local_runtime(path_arg: str) -> Path:
+    path = Path(clean_path_arg(path_arg)).expanduser()
+    if not _plain(path, stat.S_ISDIR):
+        raise OSError("not a plain runtime")
+    path = path.resolve(strict=True)
+    if (_looks_like_drive_root(path) or path.name.casefold() != "runtime"
+            or not _plain(path.parent / "VERSION.json", stat.S_ISREG)):
+        raise OSError("runtime is not local kit runtime")
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.review_proof is not None:
+        rc, state = _review_bridge_proof(Path(clean_path_arg(args.review_proof)).expanduser(), args.release_pin,
+                                         args.receipt_sha256, args.provider_modified_utc, datetime.now(timezone.utc))
+        print(f"V1_BRIDGE_PROOF state={state} device_identity_verified=false provider_route_verified=false "
+              "live_deployment_verified=false remote_access=false publish_authorized=false")
+        return rc
     if args.detect_only:
         dest, reason = detect_bridge_dest()
         print(f"V1_BRIDGE_DETECT reason={reason} path={_diag_path(dest)}")
         return 0 if dest is not None else 2
-    runtime = Path(clean_path_arg(args.source_dir)).expanduser()
     explicit = Path(clean_path_arg(args.dest_dir)).expanduser() if args.dest_dir else None
     try:
-        if not _plain(runtime, stat.S_ISDIR):
-            raise OSError("not a plain runtime")
-        runtime = runtime.resolve(strict=True)
-        if _looks_like_drive_root(runtime) or runtime.name.casefold() != "runtime":
-            raise OSError("runtime is not local kit runtime")
+        runtime = _local_runtime(args.source_dir)
         with _bridge_writer(runtime):
+            if args.bind_dest is not None:
+                requested = Path(clean_path_arg(args.bind_dest)).expanduser()
+                rc, state = _bind_bridge_dest(runtime, requested, pin=args.release_pin)
+                print(f"V1_BRIDGE_BIND state={state}", flush=True)
+                return rc
             previous = None
             while True:
                 rc, state = _bridge_pass(runtime, explicit, datetime.now(timezone.utc))
@@ -814,35 +1135,16 @@ CRASH_LOG_NAME = "runtime-mirror-crash.log"
 CRASH_SCHEMA = "KHATTRI_SIDECAR_CRASH_V1"
 
 
-def _crash_runtime_dir(argv=None):
-    """Best-effort runtime dir from --runtime (default: ./runtime)."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    for i, arg in enumerate(args):
-        if arg == "--runtime" and i + 1 < len(args):
-            try:
-                return Path(args[i + 1]).expanduser()
-            except Exception:
-                break
-    return Path("runtime")
-
-
 def _write_crash_log(crash_name, exc, argv=None):
-    """One-line crash receipt. Never raises, never prints secrets."""
+    """Best effort. Never creates a runtime folder or logs the command arguments."""
     try:
-        args = [str(a) for a in (sys.argv[1:] if argv is None else argv)][-4:]
-        payload = {
-            "schema": CRASH_SCHEMA,
-            "sidecar": crash_name,
-            "utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-            "error_type": type(exc).__name__,
-            "argv_tail": args,
-        }
-        runtime_dir = _crash_runtime_dir(argv)
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-        tmp = runtime_dir / (crash_name + ".tmp")
-        tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(runtime_dir / crash_name)
-    except Exception:
+        args = parse_args(sys.argv[1:] if argv is None else argv)
+        if not args.detect_only and args.review_proof is None:
+            _replace_bridge_report(_local_runtime(args.source_dir), crash_name, {
+                "schema": CRASH_SCHEMA, "sidecar": crash_name,
+                "utc": datetime.now(timezone.utc).isoformat(), "error_type": type(exc).__name__,
+            })
+    except (Exception, SystemExit):
         pass
 
 

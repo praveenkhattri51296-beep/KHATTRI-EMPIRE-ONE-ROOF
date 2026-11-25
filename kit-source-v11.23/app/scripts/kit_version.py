@@ -11,7 +11,8 @@ Design rules that matter for correctness:
   so a stale kit is detected by comparing the files it actually carries against
   the files main says it should carry. A kit cannot certify itself.
 * A hash mismatch on the kit's own `VERSION.json` manifest entry is a hard fail.
-* Nothing here touches the network, the registry, Drive, or any runtime path.
+* No network, registry, or runtime access. Explicit V1 reviews read only the
+  selected local feed and the defined manifest or kit-file paths.
 
 Exit codes for the CLI: 0 current and consistent, 1 stale or inconsistent,
 2 manifest missing/unreadable.
@@ -21,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
 import stat
 import sys
@@ -299,72 +301,356 @@ def _review_release_index(data: bytes) -> dict[str, str]:
     return members
 
 
-def review_update_source(kit_root: Path, sync_dir: Path, *,
-                         version: str, zip_sha256: str) -> tuple[int, list[str]]:
-    """Review one pinned canonical release without running old or new kit code.
+def _review_release_readme(path: Path, expected: dict[str, str]) -> None:
+    """Match the builder's identity fields; notes are never an authority."""
+    fields = {}
+    for line in _read_review_input(path, MAX_INDEX_BYTES).decode("utf-8").splitlines():
+        label, sep, value = line.partition(":")
+        key = label.strip().casefold()
+        if not sep or key not in expected:
+            continue
+        if key in fields:
+            raise ValueError("release_readme_duplicate_field")
+        value = value.strip()
+        if key in ("version", "companion_index"):
+            value = value.split(" (", 1)[0]
+        fields[key] = value
+    if fields != expected:
+        raise ValueError("release_readme_mismatch")
 
-    The caller must obtain the whole-ZIP hash from a trusted release record.
-    This checks bytes and version only; it does not authorize app changes or
-    prove the release is on main, the device is live, or a bridge is connected.
-    """
-    if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
-        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=version_invalid"]
-    if not re.fullmatch(r"[0-9a-f]{64}", zip_sha256):
-        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=zip_sha256_required"]
+
+def _full_commit_sha(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+
+
+def _release_pin_error(version: str, zip_sha256: str, expected_main_commit: str | None) -> str | None:
+    if not isinstance(version, str) or not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
+        return "version_invalid"
+    if not isinstance(zip_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", zip_sha256):
+        return "zip_sha256_required"
+    if expected_main_commit is not None and not _full_commit_sha(expected_main_commit):
+        return "main_commit_pin_required"
+    return None
+
+
+def _review_release_members(
+    sync_dir: Path, *, version: str, zip_sha256: str,
+    verify_readme: bool, expected_main_commit: str | None,
+) -> tuple[str, dict[str, tuple[str, int]]]:
+    """Read the pinned trio without extracting bytes to disk or running kit code."""
     minor = version.split(".")[1]
     zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
     index_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
     legacy_names = {f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip".casefold(),
                     f"SHA256-KIT-V11.{minor}.txt".casefold()}
+    if sync_dir.is_symlink() or not sync_dir.is_dir():
+        raise ValueError("sync_folder_missing_or_linked")
+    # No search of other drives or archive folders. Reject aliases of the
+    # same release at the top level instead of choosing one by sort order.
+    allowed = {zip_name.casefold(): zip_name, index_name.casefold(): index_name}
+    for count, entry in enumerate(sync_dir.iterdir(), 1):
+        if count > 4096:
+            raise ValueError("sync_folder_entry_limit")
+        name = entry.name.casefold()
+        if name in legacy_names or (name in allowed and entry.name != allowed[name]):
+            raise ValueError("same_version_alias")
+    raw_zip = _read_review_input(sync_dir / zip_name, MAX_RELEASE_BYTES)
+    if hashlib.sha256(raw_zip).hexdigest() != zip_sha256:
+        raise ValueError("zip_hash_mismatch")
+    index_data = _read_review_input(sync_dir / index_name, MAX_INDEX_BYTES)
+    index = _review_release_index(index_data)
+    prefix = "KHATTRI-SUPREME-V1/"
+    verified = {}
+    with zipfile.ZipFile(io.BytesIO(raw_zip)) as archive:
+        rows = archive.infolist()
+        expected = {prefix + name for name in (*index, SHA_INDEX_NAME)}
+        if (len(rows) != len(expected) or {row.filename for row in rows} != expected
+                or sum(row.file_size for row in rows) > MAX_EXPANDED_BYTES):
+            raise ValueError("zip_member_set_mismatch")
+        if archive.read(prefix + SHA_INDEX_NAME) != index_data:
+            raise ValueError("embedded_index_mismatch")
+        for name, digest in index.items():
+            data = archive.read(prefix + name)
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError("member_hash_mismatch")
+            verified[name] = digest, len(data)
+        if not {MANIFEST_NAME, *APP_FILES} <= index.keys():
+            raise ValueError("required_member_missing")
+        manifest = json.loads(archive.read(prefix + MANIFEST_NAME))
+    if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
+            or manifest.get("version") != version or manifest.get("tree_dirty") is not False
+            or manifest.get("publish_authorized") is not False
+            or not _full_commit_sha(manifest.get("main_commit"))):
+        raise ValueError("candidate_manifest_not_clean_or_version_mismatch")
+    commit = manifest["main_commit"]
+    if expected_main_commit is not None and commit != expected_main_commit:
+        raise ValueError("candidate_main_commit_mismatch")
+    if verify_readme:
+        _review_release_readme(sync_dir / f"README-KHATTRI-SUPREME-V1.{minor}.txt", {
+            "version": version,
+            "main_commit": commit,
+            "zip": zip_name,
+            "zip_bytes": str(len(raw_zip)),
+            "zip_sha256": zip_sha256,
+            "companion_index": index_name,
+        })
+    return commit, verified
+
+
+_REVIEW_READ_ERRORS = (OSError, UnicodeError, json.JSONDecodeError, zipfile.BadZipFile,
+                       RuntimeError, NotImplementedError)
+
+
+def review_update_source(kit_root: Path, sync_dir: Path, *, version: str,
+                         zip_sha256: str, verify_readme: bool = False,
+                         expected_main_commit: str | None = None) -> tuple[int, list[str]]:
+    """Review one pinned update; use pins from outside the candidate folder.
+
+    The commit pin checks the build's claim, not its authenticity. No kit code
+    is run. This path checks version progression, not installed file bytes.
+    """
+    reason = _release_pin_error(version, zip_sha256, expected_main_commit)
+    if reason is not None:
+        return 1, [f"KIT_UPDATE_REVIEW_REFUSED reason={reason}"]
     try:
         installed = json.loads(_read_review_input(kit_root / MANIFEST_NAME, MAX_INDEX_BYTES))
         if not isinstance(installed, dict) or installed.get("schema") != SCHEMA:
             raise ValueError("installed_manifest_invalid")
         if compare_versions(installed.get("version"), version) != -1:
             raise ValueError("candidate_not_newer")
-        if sync_dir.is_symlink() or not sync_dir.is_dir():
-            raise ValueError("sync_folder_missing_or_linked")
-        # No search of other drives or archive folders. Reject aliases of the
-        # same release at the top level instead of choosing one by sort order.
-        allowed = {zip_name.casefold(): zip_name, index_name.casefold(): index_name}
-        for count, entry in enumerate(sync_dir.iterdir(), 1):
-            if count > 4096:
-                raise ValueError("sync_folder_entry_limit")
-            name = entry.name.casefold()
-            if name in legacy_names or (name in allowed and entry.name != allowed[name]):
-                raise ValueError("same_version_alias")
-        raw_zip = _read_review_input(sync_dir / zip_name, MAX_RELEASE_BYTES)
-        if hashlib.sha256(raw_zip).hexdigest() != zip_sha256:
-            raise ValueError("zip_hash_mismatch")
-        index_data = _read_review_input(sync_dir / index_name, MAX_INDEX_BYTES)
-        index = _review_release_index(index_data)
-        prefix = "KHATTRI-SUPREME-V1/"
-        with zipfile.ZipFile(io.BytesIO(raw_zip)) as archive:
-            rows = archive.infolist()
-            expected = {prefix + name for name in (*index, SHA_INDEX_NAME)}
-            if (len(rows) != len(expected) or {row.filename for row in rows} != expected
-                    or sum(row.file_size for row in rows) > MAX_EXPANDED_BYTES):
-                raise ValueError("zip_member_set_mismatch")
-            if archive.read(prefix + SHA_INDEX_NAME) != index_data:
-                raise ValueError("embedded_index_mismatch")
-            for name, digest in index.items():
-                if hashlib.sha256(archive.read(prefix + name)).hexdigest() != digest:
-                    raise ValueError("member_hash_mismatch")
-            if not {MANIFEST_NAME, *APP_FILES} <= index.keys():
-                raise ValueError("required_member_missing")
-            manifest = json.loads(archive.read(prefix + MANIFEST_NAME))
-        if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
-                or manifest.get("version") != version or manifest.get("tree_dirty") is not False
-                or manifest.get("publish_authorized") is not False
-                or not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("main_commit")))):
-            raise ValueError("candidate_manifest_not_clean_or_version_mismatch")
-    except (OSError, UnicodeError, json.JSONDecodeError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
+        commit, members = _review_release_members(
+            sync_dir, version=version, zip_sha256=zip_sha256, verify_readme=verify_readme,
+            expected_main_commit=expected_main_commit)
+    except _REVIEW_READ_ERRORS:
         return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=unreadable_release_input"]
     except ValueError as exc:
         return 1, [f"KIT_UPDATE_REVIEW_REFUSED reason={exc}"]
     return 0, [
-        f"KIT_UPDATE_SOURCE_VERIFIED candidate={version} commit={manifest['main_commit']} files={len(index)}",
+        f"KIT_UPDATE_SOURCE_VERIFIED candidate={version} commit={commit} files={len(members)}",
         "REVIEW_ONLY no_files_changed=true live_bridge_verified=false publish_authorized=false",
+    ]
+
+
+V1_HOME_NAME = "KHATTRI SUPREME V1"
+V1_CORE_FEED = "01-CORE-KIT"
+V1_PROOF_FOLDER = "03-RUNTIME-PROOF"
+V1_HISTORY_FOLDER = "09-VERSION-HISTORY"
+V1_MAX_ROUTE_ENTRIES = 256
+_V1_MINOR = r"0|[1-9][0-9]{0,3}"
+_V1_VERSION = re.compile(rf"11\.({_V1_MINOR})\.0")
+_V1_ZIP_NAME = re.compile(rf"KHATTRI-SUPREME-V1\.({_V1_MINOR})-Laptop-Kit\.zip")
+_V1_RELEASE_PREFIXES = (
+    "khattri-supreme-v1", "sha256-khattri-supreme-v1", "readme-khattri-supreme-v1",
+    "khattri-sovereign-core-v11", "sha256-kit-v11", "readme-kit-v11", "readme-khattri-sovereign-core-v11",
+)
+
+
+def _v1_route_entries(directory: Path) -> set[str]:
+    names: set[str] = set()
+    seen: set[str] = set()
+    for count, path in enumerate(directory.iterdir(), 1):
+        if count > V1_MAX_ROUTE_ENTRIES:
+            raise ValueError("route_entry_limit")
+        folded = path.name.casefold()
+        if folded in seen:
+            raise ValueError("case_colliding_entries")
+        seen.add(folded)
+        names.add(path.name)
+    return names
+
+
+def _plain_v1_directory(directory: Path) -> bool:
+    info = directory.lstat()
+    return (stat.S_ISDIR(info.st_mode)
+            and getattr(info, "st_reparse_tag", None) not in (
+                getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1),
+                getattr(stat, "IO_REPARSE_TAG_SYMLINK", -1),
+            )
+            and directory.resolve(strict=True) == directory)
+
+
+def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | None:
+    """Return a layout hold reason, or None for one exact trio of names.
+
+    Only inspect immediate names and file types in the reviewed home and
+    core feed. No package bytes, archive traversal, selection, or writes.
+    Without a pin, a sole canonical ZIP name identifies the expected layout
+    only; it does not identify an approved release.
+    """
+    if (not home.is_absolute() or home.name.casefold() != V1_HOME_NAME.casefold()
+            or home.parent.name.casefold() != "my drive" or ".." in home.parts):
+        return "not_canonical_home"
+    pinned = _V1_VERSION.fullmatch(version) if version is not None else None
+    if version is not None and pinned is None:
+        return "version_invalid"
+    core = home / V1_CORE_FEED
+    try:
+        route = (home.parent, home, core, home / V1_PROOF_FOLDER, home / V1_HISTORY_FOLDER)
+        if not all(_plain_v1_directory(p) for p in route):
+            return "linked_or_invalid_route"
+        if any(name.casefold().startswith(_V1_RELEASE_PREFIXES) for name in _v1_route_entries(home)):
+            return "release_outside_core_feed"
+        active = _v1_route_entries(core)
+        if pinned is None:
+            zip_names = [match for name in active if (match := _V1_ZIP_NAME.fullmatch(name))]
+            if len(zip_names) != 1:
+                return "core_feed_zip_missing_or_ambiguous"
+            minor = zip_names[0].group(1)
+        else:
+            minor = pinned.group(1)
+        expected = {f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip",
+                    f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
+                    f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
+        if active - expected:
+            return "unexpected_core_feed_entries"
+        if active != expected:
+            return "release_trio_incomplete"
+        if any(not stat.S_ISREG((core / name).lstat().st_mode) for name in expected):
+            return "linked_or_invalid_release_entry"
+    except (OSError, RuntimeError):
+        return "route_unavailable"
+    except ValueError as exc:
+        reason = str(exc)
+        return reason if reason in {"route_entry_limit", "case_colliding_entries"} else "route_unavailable"
+    return None
+
+
+def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
+                   expected_main_commit: str | None = None) -> tuple[int, list[str]]:
+    """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
+    if not _full_commit_sha(expected_main_commit):
+        return 1, ["V1_HOME_REVIEW_REFUSED reason=main_commit_pin_required"]
+    reason = audit_v1_home_layout(home, version=version)
+    if reason is not None:
+        return 1, [f"V1_HOME_REVIEW_REFUSED reason={reason}"]
+    rc, notes = review_update_source(kit_root, home / V1_CORE_FEED, version=version,
+                                     zip_sha256=zip_sha256, verify_readme=True,
+                                     expected_main_commit=expected_main_commit)
+    if rc == 0:
+        notes.append(f"V1_HOME_REVIEW_ONLY feed={V1_CORE_FEED} proof={V1_PROOF_FOLDER} "
+                     f"history={V1_HISTORY_FOLDER} history_contents_verified=false "
+                     "release_commit_matches_pin=true installed_bytes_verified=false "
+                     "updater_changed=false provider_delivery_verified=false")
+    return rc, notes
+
+
+# The supervisor loads the packaged worker alias before the deployment path.
+# Comparing only the manifest-listed worker would miss drift in that alias.
+_INSTALLED_REVIEW_FILES = (MANIFEST_NAME, "app/scripts/kit_version.py",
+                           "app/scripts/laptop_24x7_worker.py", *APP_FILES)
+_INSTALLED_REVIEW_OPTIONAL = ("app/scripts/telegram_status_notifier.py",)
+
+
+def _install_slot_shape(root: Path, home: Path) -> bool:
+    # Require the known physical CORE-LIVE slot, not an autodetected path,
+    # staging tree, remote share, vault or a directory in the Drive feed.
+    parts = tuple(part.casefold() for part in root.parts)
+    private = {".secure", "personal_encrypted_vault", "00-token-security-vault", "my drive",
+               "runtime", V1_HISTORY_FOLDER.casefold()}
+    return (root.is_absolute() and path_problem(root) is None and 4 <= len(parts) <= 24 and ".." not in parts
+            and not root.drive.startswith("\\\\")
+            and parts[-3:-1] == ("khattri-supreme-v1", "core-live")
+            and parts[-1] in {"khattri-supreme-v1", "khattri-sovereign-core-v11"}
+            and not any(p in private or "do not touch" in p for p in parts)
+            and root != home and home not in root.parents and root not in home.parents)
+
+
+def _install_reparse_point(info: os.stat_result) -> bool:
+    return bool(getattr(info, "st_file_attributes", 0)
+                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _install_file_identity(info: os.stat_result) -> tuple[int, ...]:
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns, int(_install_reparse_point(info)))
+
+
+def _install_dir_identity(path: Path) -> tuple[int, int, int]:
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or _install_reparse_point(info):
+        raise ValueError("installed_directory_unsafe")
+    # Unrelated runtime or temp-directory writes do not change route identity.
+    # Detect path replacement here and selected file changes separately.
+    return info.st_dev, info.st_ino, info.st_mode
+
+
+def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) -> int:
+    # Never convert ZIP or installed manifest paths into disk lookups. Only
+    # this fixed code list is read, so sibling configs, vaults and data stay out.
+    if not set(_INSTALLED_REVIEW_FILES) <= members.keys():
+        raise ValueError("required_installed_review_member_missing")
+    scope = (*_INSTALLED_REVIEW_FILES, *(rel for rel in _INSTALLED_REVIEW_OPTIONAL if rel in members))
+    dirs = {}
+    files = {}
+    flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
+             | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    for rel in scope:
+        path = root / rel
+        for parent in reversed(path.parents):
+            identity = _install_dir_identity(parent)
+            if dirs.setdefault(parent, identity) != identity:
+                raise ValueError("installed_directory_changed")
+        info = path.lstat()
+        fingerprint = _install_file_identity(info)
+        if not stat.S_ISREG(info.st_mode) or _install_reparse_point(info) or info.st_nlink != 1:
+            raise ValueError(f"installed_file_unsafe file={rel}")
+        digest, size = members[rel]
+        if info.st_size != size:
+            raise ValueError(f"installed_file_mismatch file={rel}")
+        with os.fdopen(os.open(path, flags), "rb") as handle:
+            # Check the opened object before reading; detect replacements and
+            # writes during the comparison rather than reporting a stale match.
+            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+                raise ValueError(f"installed_file_changed file={rel}")
+            payload = handle.read(size + 1)
+            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+                raise ValueError(f"installed_file_changed file={rel}")
+        if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
+            raise ValueError(f"installed_file_mismatch file={rel}")
+        files[path] = rel, fingerprint
+    for parent, identity in dirs.items():
+        if _install_dir_identity(parent) != identity:
+            raise ValueError("installed_directory_changed")
+    for path, (rel, fingerprint) in files.items():
+        if _install_file_identity(path.lstat()) != fingerprint:
+            raise ValueError(f"installed_file_changed file={rel}")
+    return len(scope)
+
+
+def verify_installed_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
+                             expected_main_commit: str | None = None) -> tuple[int, list[str]]:
+    """Compare the fixed local kit files, not a deployment or live bridge proof."""
+    prefix = "V1_INSTALLED_REVIEW_REFUSED"
+    if not _full_commit_sha(expected_main_commit):
+        return 1, [f"{prefix} reason=main_commit_pin_required"]
+    reason = _release_pin_error(version, zip_sha256, expected_main_commit)
+    if reason is not None:
+        return 1, [f"{prefix} reason={reason}"]
+    if not _install_slot_shape(kit_root, home):
+        return 1, [f"{prefix} reason=installed_root_not_reviewable"]
+    reason = audit_v1_home_layout(home, version=version)
+    if reason is not None:
+        return 1, [f"{prefix} reason={reason}"]
+    try:
+        commit, members = _review_release_members(home / V1_CORE_FEED, version=version,
+                                                   zip_sha256=zip_sha256, verify_readme=True,
+                                                   expected_main_commit=expected_main_commit)
+    except _REVIEW_READ_ERRORS:
+        return 1, [f"{prefix} reason=unreadable_release_input"]
+    except ValueError as exc:
+        return 1, [f"{prefix} reason={exc}"]
+    try:
+        count = _compare_installed_files(kit_root, members)
+    except OSError:
+        return 1, [f"{prefix} reason=installed_input_unavailable"]
+    except ValueError as exc:
+        return 1, [f"{prefix} reason={exc}"]
+    checked = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    return 0, [
+        f"V1_INSTALLED_FILES_MATCH version={version} commit={commit} files={count} checked_utc={checked}",
+        "LOCAL_COMPARISON_ONLY scope=fixed_kit_files no_files_changed=true updater_changed=false "
+        "live_runtime_verified=false device_identity_verified=false provider_delivery_verified=false "
+        "publish_authorized=false",
     ]
 
 
@@ -374,9 +660,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kit-root", default=".", help="Kit root containing VERSION.json")
     ap.add_argument("--expect-version", default=None, help="Version main says is current")
     ap.add_argument("--json", action="store_true", help="Emit the manifest as JSON")
-    ap.add_argument("--review-update", metavar="SYNC_FOLDER",
-                    help="Check one canonical release in an explicit folder; never apply it")
+    review_modes = ap.add_mutually_exclusive_group()
+    review_modes.add_argument("--review-update", metavar="SYNC_FOLDER",
+                              help="Check one canonical release in an explicit folder; never apply it")
+    review_modes.add_argument("--review-v1-home", metavar="V1_SYNC_HOME",
+                              help="Check a newer release in the single V1 feed; no apply")
+    review_modes.add_argument("--verify-installed-v1-home", metavar="V1_SYNC_HOME",
+                              help="Compare fixed installed files against the exact V1 release; read-only")
     ap.add_argument("--release-sha256", help="Whole-ZIP hash from the trusted release record")
+    ap.add_argument("--expect-main-commit", metavar="COMMIT",
+                    help="Full independently reviewed GitHub main commit (required for V1 home modes)")
     ap.add_argument("--bump", metavar="VERSION", default=None,
                     help="Rewrite VERSION.json for a new release (auto-version progression)")
     ap.add_argument("--main-commit", default=None, help="Repo commit the kit is built from (with --bump)")
@@ -390,20 +683,28 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     root = Path(raw_root).expanduser()
 
-    if args.review_update is not None:
+    if args.verify_installed_v1_home is not None:
+        review_path, review = args.verify_installed_v1_home, verify_installed_v1_home
+    elif args.review_v1_home is not None:
+        review_path, review = args.review_v1_home, review_v1_home
+    else:
+        review_path, review = args.review_update, review_update_source
+    if review_path is not None:
         if args.bump is not None or args.json or not args.expect_version or not args.release_sha256:
-            ap.error("--review-update requires --expect-version and --release-sha256; no --bump or --json")
-        raw_sync = clean_path_arg(args.review_update)
-        if not args.review_update.strip() or path_problem(raw_sync):
+            ap.error("review requires --expect-version and --release-sha256; no --bump or --json")
+        raw_sync = clean_path_arg(review_path)
+        if not review_path.strip() or path_problem(raw_sync):
             print("KIT_UPDATE_REVIEW_REFUSED reason=sync_folder_invalid")
             return 1
-        rc, notes = review_update_source(root, Path(raw_sync).expanduser(),
-                                         version=args.expect_version, zip_sha256=args.release_sha256)
+        rc, notes = review(root, Path(raw_sync).expanduser(), version=args.expect_version,
+                           zip_sha256=args.release_sha256, expected_main_commit=args.expect_main_commit)
         for line in notes:
             print(line)
         return rc
     if args.release_sha256 is not None:
-        ap.error("--release-sha256 requires --review-update")
+        ap.error("--release-sha256 requires a review mode")
+    if args.expect_main_commit is not None:
+        ap.error("--expect-main-commit requires a review mode")
 
     if args.bump is not None:
         version = args.bump.strip()

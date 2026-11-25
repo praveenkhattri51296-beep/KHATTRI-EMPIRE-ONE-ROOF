@@ -205,7 +205,7 @@ install, publish or otherwise act beyond the approved scope.
 
 | Row | Vault | Drive ID | Live name | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Laptop kit release home | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | One canonical release folder; an uploaded ZIP does not prove laptop installation |
+| A1 | Laptop kit release home | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | One canonical home; feed review on hold. Historical v11.1/v11.2 inventory is not an update pointer. |
 | A2 | Old Laptop Kit v10 | `15RNnX42GuburSAECYrmq0Kb5sovql6X2` | `00-KHATTRI-LAPTOP-24X7-CORE-V10` | ARCHIVED / SUPERSEDED — do not use |
 | A3 | Legal YouTube Uploader Kit | `1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0` | `00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` | ACTIVE reference kit |
 | A4 | Master Continuity Vault (KHATTRI HERE) | `14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy` | `🚫 DO NOT TOUCH — KHATTRI HERE 🧿` | OWNER-PROTECTED — read only |
@@ -218,7 +218,8 @@ install, publish or otherwise act beyond the approved scope.
 **RETIRED**. It no longer appears in FILE 04's header or in RULE 26 — on
 2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
-**Observed 2026-11-25:** The FILE 04 folder contains one active document and
+**Observed 2026-11-25:** The existing FILE 04 folder is directly under A1.
+It contains one active rules file, the original Guardrails reference and
 [one inactive Archive](https://drive.google.com/drive/folders/19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy).
 The readable old file, the nested 11-byte placeholder and the archive ZIP are
 preserved there. They are not candidates for startup, even when a name search
@@ -228,6 +229,15 @@ and hash on the known FILE 04 ID instead of treating an older hash as current.
 The retired ID still appears in read-only Brain `BOOT.md`, `CONTEXT.md` and
 `CONTRACT.md`; do not follow it or edit those records as part of this cutover.
 
+**Unified Guardrails intake (2026-11-25):** The active FILE 04 description and
+`ecosystem_index.owner_rules_references.unified_guardrails` in the existing
+operator contract point to the same original Google Doc. Its text export was
+byte-identical after the approved parent move (Drive metadata v19 → v20).
+Rule 7 is still empty; the one-time-auth/auto-publish line does not change the
+Owner Go-Live gate. This map does not make old packaged or Dropbox snapshots
+current. Keep the original content and history; matching bytes are not delete
+approval.
+
 **Laptop handoff:** The [V1 release folder](https://drive.google.com/drive/folders/1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0)
 includes [tests and evidence](https://drive.google.com/drive/folders/1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL),
 [runtime proof](https://drive.google.com/drive/folders/14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2)
@@ -236,21 +246,102 @@ Keep old tests as evidence and rerun reviewed tests against current source in
 isolation; do not install test artifacts or legacy code. The archived v11.38
 updater needs the old folder and ZIP names, so it will not discover the
 canonical V1 pair; even an explicit path does not fix its filename matching.
-Use the staged kit's `kit_version.py --review-update` with the exact newer
-version and independent ZIP hash before considering a migration. It checks one
-pair without writing or running either updater. A reviewed apply still needs
-exact device/target approval, backup and rollback, matching CI, and a fresh
-post-apply version and heartbeat. Package review does not connect the bridge.
+Use the trusted staged `kit_version.py --review-v1-home` on the reviewed
+local sync path with `--expect-version`, `--release-sha256` and
+`--expect-main-commit` (the full 40-character reviewed GitHub `main` commit).
+Obtain the expected ZIP hash and commit independently, not from the folder
+being checked. It verifies one exact trio in `01-CORE-KIT`, including the
+manifest's commit against the pin and the README's release identity, and
+requires separate `03-RUNTIME-PROOF` and `09-VERSION-HISTORY` directories.
+It does not authenticate the build or inspect installed bytes or history.
+Wrong commit, loose release or conflict copy holds review without writes.
 
-**V1 status link:** The kit launcher now targets one derived
-`03-RUNTIME-PROOF/SYSTEM-MANIFEST.json` in the existing V1 release home. It does
-not copy raw logs/tests or change FILE 04. Missing or multiple V1 homes, an
-unknown file or a same-name conflict block writes (no legacy fallback).
-While the laptop stays on, the local watcher retries on its own and respects
-pause, security halt, and rollback. A local watcher receipt is never proof
-of cloud delivery. Check the actual V1 proof folder and versions; a local
-summary does not prove installation, a remote bridge session or permission to
-publish. Retain existing older receipts as historical, not current status.
+**Readback after a separately approved install:** The same trusted checker has
+`--verify-installed-v1-home` for the reviewed physical `CORE-LIVE` slot,
+using the same version/hash/commit pins. A version string alone cannot pass:
+this compares `VERSION.json` and a fixed list of kit files to the verified
+release bytes, including the updater, guards, mirror, both shipped worker
+paths and, if shipped, the status notifier. Linked/reparse paths and changed
+or unreadable files fail closed.
+It does not enumerate local folders or read keys, local config, runtime data
+or history. A match is a local timestamped comparison, not a claim that a
+process is running, a device is authenticated, or a receipt reached Drive.
+It never applies an update or grants unattended laptop access.
+
+**Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
+V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
+`app/scripts/core_supervisor.py` required by this checker, V1.42 has an
+abbreviated build commit, and V1.43 reports a dirty build. None is cleared by
+this check for cutover. The two loose trios can be reviewed for a parent-only
+move to the existing `09-VERSION-HISTORY`, never as a promotion. First verify
+that the laptop updater is paused or that its reviewed route is unaffected;
+changing the files visible to a running watcher can change its selection.
+A move needs exact approval, destination collision checks and a readback of
+IDs, hashes and permissions. Keep old tests, data, and logs in their existing
+homes. Do not point an updater at history or create a parallel feed. A live
+apply still needs its own approval, backup and rollback, matching CI, and
+fresh matching device proof. Package review does not connect the bridge.
+
+**Reconciliation (2026-11-25, read-only):** Drive has eight root spec Docs.
+Two have the same display name but different IDs and text; one of those
+shares its body (not its title) with the V5 Doc. Treat all eight as reference
+material, not rules or permission. Preserve their original links and content;
+review the title collision before any separately approved archive move. The
+nine observed kit files also match Dropbox copy sizes and content hashes.
+Dropbox has V1.42/V1.43 in its `01-CORE-KIT` and V1.40 in its history. Keep
+those as records, not a second feed. Both reviewed proof folders are empty.
+The historical Drive runtime's last observed updater receipt reported
+`11.38.0`, `once` at `2026-11-24T20:28:11Z`; it does not identify what
+is installed now or prove a paused updater.
+
+**Old bot / apply paths:** `app/scripts/telegram_status_notifier.py` exists in
+the V1.43 ZIP and the matching repo kit source. The standard startup and
+sidecar paths do not call it. It is a separate status notifier, not the updater
+or uploader; device use is unverified. Do not start it or read its trading
+inputs or credentials from this workflow. Do not revive retired bridge/bot
+routes. The existing updater's background watch (including sidecar recovery)
+and `9-APPLY-PENDING-UPDATE.cmd` do not enforce this preflight. A mirror HOLD
+is not an updater stop. Prove the actual route and pause/unaffected status
+before moving release files. No reviewed existing package clears this cutover.
+Local draft builds are rehearsal artifacts only; build a live candidate from
+reviewed `main` after the release and device gates are satisfied.
+
+**V1 status link:** After device and Drive-folder review, bind the existing
+synced proof folder once on the laptop as described in the kit README. The
+watcher then writes one derived `03-RUNTIME-PROOF/SYSTEM-MANIFEST.json`. It
+retries when Drive disappears but won't switch to another same-name folder,
+create a fallback, overwrite another writer's report or cross a pause,
+security halt, or rollback. The binding is a local filesystem check, not
+provider or device authentication. On each pass it rechecks the reported
+`01-CORE-KIT` route, the immediate feed layout and fresh local signals. A
+split or ambiguous feed stays on hold in the report. When the same bound
+route and fresh evidence match again, normal status resumes without a prompt.
+A report of the whole V1 home is not the exact `01-CORE-KIT` route. By
+itself this is a name/type and reported-status check, not a byte comparison.
+
+**Pinned proof path for an approved installation:** When binding the same
+reviewed folder, the local operator can supply the same three trusted release
+pins. The watcher then compares the fixed installed bytes when the updater
+reports `up_to_date` on the exact feed and the live-status inputs are current.
+It does not take pins or commands from Drive. The same `SYSTEM-MANIFEST.json`
+reports a match or hold; no new sender, input mailbox, or second updater feed.
+A restore, conflict or STOP during comparison must not be reported as fresh
+solely because the old file still exists.
+
+**Proof check from the operator side:** List the exact reviewed Drive proof
+folder for one non-conflicted report. Read that object's ID, revision, SHA-256
+and modified time, download that exact file, and recheck unchanged metadata.
+Run `laptop_runtime_mirror.py --review-proof` offline with that downloaded file,
+its separate provider metadata and the three trusted release pins. It checks
+that the receipt bytes match, the installed comparison is at most 90 seconds
+old, and the worker, scheduler and updater timestamps have not expired. A
+passing unsigned report is still not authenticated device identity, process
+or 24/7 uptime proof. Keep the exact target, trusted identity/key enrollment,
+Windows startup checks, backup/rollback and fresh provider receipt separate.
+
+The watcher never moves kit files, resets a halt, reconfigures the updater,
+opens vaults or approves installs or publishing. No raw logs/tests or FILE 04
+copies are written. Keep older receipts as history.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and
@@ -269,11 +360,14 @@ The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2
 worker (`deployment/ch1_ch2_worker/worker.py` → `ch1_publish_lock_breached`) and the
 hygiene gate still reject a static `publish_authorized: true` self-claim. Separately,
-`main.py` contains a network-capable resumable uploader path; it is not proved executed
-and must not be run while policy and Owner-key identity remain unresolved. The supplied
-public key is not pinned to an independently authenticated Owner fingerprint, so a
-valid signature currently proves only possession of that supplied key. Per **Owner
-order 2026-11-19 the laptop is the designated 24/7 host** (live host status unverified).
-Honest status: **source executor present · credential and trusted identity proof
-unverified · zero live uploads evidenced**. See `config/operator-command-contract.json` →
-`ecosystem_index` for the machine-readable form.
+`main.py` contains a network-capable resumable uploader path. The repository
+and packaged CH1 gate source pin the same Ed25519 public-key fingerprint;
+that is not live slot consent or verified key custody. Older archive copies
+are not evidence of which gate is installed. The current executor requires
+an interactive Owner terminal. Owner-offline publishing would need bounded
+advance authorization and a separately reviewed path enforcing the exact
+channel, assets, window and limits. Strict checks run on the system side;
+a passing check or Owner absence never substitutes for consent. Per **Owner
+order 2026-11-19 the laptop is the designated 24/7 host** (live host unverified).
+Current status: **publish locked · no verified live consent or uploads**.
+See `config/operator-command-contract.json` → `ecosystem_index`.

@@ -33,7 +33,8 @@ class OperatorCommandGateTests(unittest.TestCase):
             self.gate.claim(self.command(), now=self.now)
 
     def test_publish_cloud_laptop_and_payload_actions_are_not_available(self):
-        for action in ("publish", "upload", "drive_write", "laptop_install", "trade"):
+        for action in ("publish", "upload", "drive_write", "laptop_install", "trade",
+                       "auto_delete", "activate_rules", "sync_rules"):
             with self.subTest(action=action), self.assertRaises(CommandRejected):
                 self.gate.claim(self.command(id=f"cmd-rejected-{action}-0001", action=action), now=self.now)
         with self.assertRaisesRegex(CommandRejected, "no payload"):
@@ -124,6 +125,37 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertTrue(index["locks"]["delete_off"])
         self.assertTrue(index["locks"]["dropbox_write_forbidden"])
 
+    def test_single_v1_home_keeps_historical_kit_receipts_out_of_active_navigation(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        index = contract["ecosystem_index"]
+        rules = index["canonical_source_of_truth"]["owner_rules_document"]
+        homes = [row for row in index["vaults"] if row["drive_id"] == "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0"]
+        self.assertEqual(len(homes), 1)
+        home, = homes
+        self.assertEqual(home["row"], rules["home_vault_row"])
+        self.assertEqual(home["status"], "CANONICAL_V1_HOME_UPDATE_HOLD")
+        self.assertTrue(home["fail_closed"])
+        self.assertNotIn("holds", home)
+        self.assertFalse(any(key.startswith("current_kit_") for key in home))
+        self.assertTrue(home["historical_root_inventory"])
+        self.assertNotEqual(home["historical_kit_v11_1"]["zip_drive_id"],
+                            home["historical_kit_v11_2"]["zip_drive_id"])
+
+    def test_unified_guardrails_is_an_exact_id_reference_and_not_an_authority(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
+        index = contract["ecosystem_index"]
+        source = index["owner_rules_references"]["unified_guardrails"]
+        active = index["canonical_source_of_truth"]["owner_rules_document"]
+        self.assertEqual(source["drive_file_id"], "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE")
+        self.assertNotEqual(source["drive_file_id"], active["drive_file_id"])
+        self.assertEqual(source["state"], "REFERENCE_ONLY_REVIEW_HOLD")
+        self.assertRegex(source["observed_text_export_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotIn("body", source)
+        self.assertFalse(source["authorizes_actions"])
+        self.assertEqual(contract["allowed_actions"], ["safe_cycle"])
+        self.assertTrue(index["locks"]["delete_off"])
+        self.assertFalse(index["boundaries"]["authorizes_publish"])
+
     def test_operator_contract_reports_guarded_upload_source_truthfully(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
         reality = contract["ecosystem_index"]["ch1_live_auto_reality"]
@@ -133,7 +165,11 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertIn("def execute_ch1_upload(", source)
         self.assertIn("def _start_resumable_session(", source)
         self.assertIn("not execution evidence", reality["honest_status_until_then"])
+        self.assertEqual(reality["owner_key_gate"], "SOURCE_FINGERPRINT_PIN_PRESENT_NO_LIVE_CONSENT")
+        self.assertIn("interactive", reality["honest_status_until_then"])
         self.assertFalse(reality["owner_order_claim_effective_for_runtime"])
+        self.assertFalse(contract["ecosystem_index"]["boundaries"]["authorizes_publish"])
+        self.assertFalse(contract["ecosystem_index"]["platform_authority"]["CH1"]["publish_authorized"])
 
 
 if __name__ == "__main__":

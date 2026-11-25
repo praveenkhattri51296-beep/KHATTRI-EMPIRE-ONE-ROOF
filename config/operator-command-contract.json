@@ -64,11 +64,28 @@
         "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
         "drive_folder_id": "1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi",
         "archive_folder_id": "19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy",
-        "role": "The single active Owner-rules original. Edit in place only. The Archive preserves inactive historical sources, not another rules authority."
+        "home_vault_row": "A1",
+        "role": "The single active Owner-rules original. Its existing FILE 04 folder is inside A1. Edit in place only. The Archive preserves inactive historical sources, not another rules authority."
       },
       "repository": "praveenkhattri51296-beep/youtube-uploader",
       "branch": "main",
-      "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
+      "note": "Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Old Dropbox copies are superseded and must never be written to."
+    },
+    "owner_rules_references": {
+      "unified_guardrails": {
+        "name": "KHATTRI SUPREME V1 — Unified Rules & Auto-Safety Guardrails",
+        "drive_file_id": "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE",
+        "lookup": "Use the original in the same FILE 04 folder by the exact ID in the active FILE 04 description. No title-based fallback or copied body.",
+        "state": "REFERENCE_ONLY_REVIEW_HOLD",
+        "observed_utc_date": "2026-11-25",
+        "observed_drive_version": "20",
+        "observed_text_export_sha256": "ca5f9994e57d713e6e63074600b7241df1363eda32cb87d8ac7ca1c5b27c3440",
+        "review_blockers": [
+          "The visible text ends at an empty Rule 7; do not infer missing rules.",
+          "The one-time auth/auto-publish wording does not supersede FILE 04 or the runtime Owner Go-Live gate."
+        ],
+        "authorizes_actions": false
+      }
     },
     "parity": {
       "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
@@ -80,7 +97,7 @@
     "hard_rules": [
       "I1. This index is a READ-ONLY map. A row existing here grants NO publishing, trading, deletion or wipe authority (CANON-DRIVE, CANON-ACTIONS).",
       "I2. Never create a second FILE 04 and never create a second index. Update in place only; a duplicate is exactly the drift this record prevents.",
-      "I3. Only Google Drive FILE 04 and GitHub main are authoritative for owner rules. Any old Dropbox copy is superseded and must not be written to.",
+      "I3. Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Any old Dropbox copy is superseded and must not be written to.",
       "I4. Trading/finance access is LOCKED for every agent on every row below, including the Trading Bot Vault row itself (RULE 15, CANON-FINANCE)."
     ],
     "vaults": [
@@ -90,13 +107,13 @@
         "drive_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
         "name": "KHATTRI SUPREME V1",
         "type": "folder",
-        "status": "ACTIVE_SINGLE_ACTIVE_KIT",
+        "status": "CANONICAL_V1_HOME_UPDATE_HOLD",
         "in_use": true,
-        "use": "The only laptop kit to use.",
+        "use": "The one V1 home for FILE 04, one reviewed kit feed, tests, proof and inactive history. This row approves no kit or device.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_modified_utc": "2026-11-17T16:02:33Z",
-        "holds": [
+        "historical_root_inventory": [
           "KHATTRI-SUPREME-V1-Laptop-Kit.zip",
           "KHATTRI-SUPREME-V1/",
           "README-START-HERE-V11.txt",
@@ -110,9 +127,9 @@
           "runtime/",
           "KHATTRI-BLIND-OUTPUT/"
         ],
-        "note": "Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes). GitHub main has since moved ahead; GitHub main wins on any disagreement. Never upload this older inner config back over main.",
-        "fail_closed": false,
-        "current_kit_v11_1": {
+        "note": "The inventory and v11.1/v11.2 receipts below are historical, never active feed pointers. Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes); never upload that snapshot back over GitHub main. Preflight the existing 01-CORE-KIT against the independently reviewed release hash and full GitHub main commit. No reviewed package or device route is cleared here.",
+        "fail_closed": true,
+        "historical_kit_v11_1": {
           "zip_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF",
           "zip_name": "KHATTRI-SUPREME-V1.1-Laptop-Kit.zip",
           "zip_size_bytes": 155750,
@@ -127,7 +144,7 @@
           "bridge_device_agent": "included, outbound-only, read-only metadata, no internet",
           "supersedes_drive_id": "1MpheBtF3xHSUd73TTkf7ygyNZYuq9_nz"
         },
-        "current_kit_v11_2": {
+        "historical_kit_v11_2": {
           "zip_drive_id": "1qROxFQsjojV4gtyWI-WGWGWWWazX0n8C",
           "zip_name": "KHATTRI-SUPREME-V1.2-Laptop-Kit.zip",
           "zip_size_bytes": 162950,
@@ -358,15 +375,16 @@
       "main_py_mode": "DRY_RUN_PLAN_PLUS_GUARDED_NETWORK_UPLOAD_EXECUTOR_PRESENT",
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
-      "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "External publishing remains DISABLED and the CH1 policy conflict between historical RULE 9/33 claims and current false-lock controls remains unresolved; owner policy authority is not established: platform_authority.CH1 and boundaries.authorizes_publish are false, the strict progression contract has boundaries.publish=false, committed schedule slots are false, worker/direct-push remain locked. The CH1 gate requires slot-specific Ed25519 consent but currently verifies against the supplied public key without a pinned Owner fingerprint; this proves signature mechanics/key possession, not Owner identity. Synthetic test consent is not live authorization. Do not run, schedule, or enable publishing until policy is reconciled and an Owner-authenticated trust anchor plus independent implementation review exist.",
+      "what_automated_continuously": "Source defines system-side quality, rights, policy, retention, English-only, channel-isolation and no-delete checks. Source or a schedule is not evidence that these checks run continuously on a device.",
+      "owner_key_gate": "SOURCE_FINGERPRINT_PIN_PRESENT_NO_LIVE_CONSENT",
+      "what_remains_manual": "External publishing remains DISABLED. The CH1 policy conflict between historical RULE 9/33 claims and current false-lock controls is unresolved: platform_authority.CH1 and boundaries.authorizes_publish are false, the strict progression contract has boundaries.publish=false, committed schedule slots are false, and worker/direct-push remain locked. Repository and packaged CH1 gate source pin the same Ed25519 public-key fingerprint; a caller-supplied key alone is insufficient. A source pin is not signed consent for a live slot, a device trust anchor, or an approved unattended publisher.",
       "owner_go_requires_all_of": [
-        "resolve the conflicting owner-policy statements and specify whether manual GO or gate-derived authorization is intended",
-        "explicit Owner authorization for the selected model and one named platform",
+        "resolve the conflicting Owner-policy statements; for Owner-offline execution require explicit bounded authorization before the Owner goes offline, not self-approval by agents",
+        "exact Owner authorization for the selected model and named platform/channel, with independently verified per-slot consent, asset hashes, time window and limits",
         "a reviewed implementation plan and matching independent tests before any runtime-control change",
         "if a future approved publisher needs a host/credential, separately verify host, credential custody, recovery and threat model on the Owner device"
       ],
-      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive CLI guard; source presence is not execution evidence. Live channel, laptop host/runtime, OAuth vault, valid Owner identity proof and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. No live publishing claim; do not execute until policy and signature trust-anchor gaps are resolved.",
+      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive Owner-terminal guard; source presence is not execution evidence. The current executor does not meet the Owner-offline requirement. Live channel, laptop host/runtime, credential custody, valid slot consent and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. Do not run or schedule publishing during this hold.",
       "never_report": "Do not describe CH1 as auto-uploading or its policy blocker as resolved. Keep publishing blocked until Owner resolves conflicting policy sources and separately approves/reviews implementation.",
       "owner_order_2026_11_20": "HISTORICAL ATTRIBUTED CLAIM ONLY: prior record says RULE 9/33 made green-pass gate the authorization. This conflicts with current platform_authority false, boundaries.authorizes_publish false, strict progression boundaries.publish=false, and worker/gate rejection of true flags. Preserve as provenance, not executable authority; Owner reconciliation required.",
       "owner_order_claim_effective_for_runtime": false,
@@ -376,7 +394,7 @@
         "any future approved publisher requires separate device-side verification of host, credential storage, recovery and threat model"
       ],
       "true_flag_treated_as_legacy": "FAILURE by current ch1_launch_schedule_gate.py, red-team attack #1, deployment/ch1_ch2_worker/worker.py, and hygiene gate",
-      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof is rejected; a supplied public key is not identity-pinned, so gate-level eligibility from such a proof does not authenticate Owner identity. Synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
+      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof from the pinned key is rejected. Gate-level eligibility and synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
     },
     "boundaries": {
       "mutates_laptop": false,

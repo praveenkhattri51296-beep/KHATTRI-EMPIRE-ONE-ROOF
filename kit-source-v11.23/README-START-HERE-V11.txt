@@ -1,39 +1,84 @@
 KHATTRI SUPREME V1 — LAPTOP KIT / READ FIRST
 
 Owner rules: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
-FILE 04 folder and inactive Archive: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
-The links point to the existing files. This kit is not another copy of the
-Owner rules. GitHub main is the code source; this kit's VERSION.json identifies
-its build, not what is currently running on the laptop.
+FILE 04 folder and inactive Archive inside V1: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
+These links point to the existing originals. Use FILE 04 for Owner rules;
+its description links the original Unified Guardrails Doc as reference only.
+GitHub main is the code source. Old bundled config snapshots are not current
+navigation or rules; VERSION.json identifies the build, not the live laptop.
 
 ONE-TIME UPDATE REVIEW (read-only)
   The archived v11.38 updater looks for the old folder and old ZIP names.
   It cannot discover the new pair just because the files are on Drive. Do not
   recreate that folder, rename releases as a workaround, or install a second kit.
-  From a trusted staged release, review the exact new ZIP and its companion in
-  the synced KHATTRI SUPREME V1 folder (replace the bracketed values):
+  On the reviewed local Drive Desktop V1 path, check that 01-CORE-KIT holds
+  exactly one release trio and that 03-RUNTIME-PROOF and 09-VERSION-HISTORY
+  are the existing separate folders. From a trusted staged kit (replace
+  the bracketed values):
 
-  python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-update "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256>
+  python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-v1-home "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256> --expect-main-commit <reviewed 40-character GitHub main commit>
 
-  This does not run the updater or write a status file. A pass means those
-  package bytes match, not that the kit is installed or the bridge is live.
-  For an approved migration, use the verified staged release's current updater,
-  not the old installed updater. Apply only to the existing kit, with the exact
-  selected pair, backup and rollback verified; require fresh matching device
-  status before reporting deployment. No archive or test is a publish approval.
+  Obtain the hash and exact main commit independently of the candidate.
+  A wrong commit, split feed, conflict copy, missing path or mismatched README
+  holds review. This command never searches history/tests, moves files or
+  verifies installed bytes. It does not run or reconfigure the updater, write
+  status, install the kit or prove a live bridge. Never point an updater at
+  history or Dropbox copies. The existing updater's watch and manual apply
+  paths do not use this preflight. A status HOLD does not pause those paths.
+  Before an approved cutover, verify the real updater route, the one exact
+  release, backup and rollback; require fresh matching device and Drive
+  evidence before reporting deployment. No archive or test authorizes publish.
+
+READ-ONLY INSTALLED FILE CHECK (after an approved install)
+  Use the same trusted checker and pins with --verify-installed-v1-home in
+  place of --review-v1-home. Set --kit-root to the reviewed absolute physical
+  CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
+  VERSION.json alone cannot pass: this compares the fixed kit-file set with
+  the pinned release, including the updater, guards and both worker paths.
+  It does not enumerate the install, read keys or local settings, start a
+  process, or upload proof.
+  A local timestamped match is not fresh device/Drive proof or Go-Live.
 
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT
-  The kit's existing watcher writes one status summary in the existing
-  KHATTRI SUPREME V1 / 03-RUNTIME-PROOF folder: SYSTEM-MANIFEST.json.
-  It leaves raw reports, old tests and archives in place. If Drive disappears,
-  two V1 homes are visible, or the target has a naming conflict, it waits and
-  retries the same destination without writing to the old folder. It also
-  honours PAUSE.flag, STOP, security halt and rollback markers. A second local
-  watcher cannot write concurrently. Missing, stale or mismatched reports
-  do not show as current. The laptop must remain powered on with Drive Desktop
-  running. This is a status link, not remote control or permission to publish.
-  --detect-only on app\scripts\laptop_runtime_mirror.py previews the destination.
-  New setup still needs the one approved install into the existing kit.
+  During the approved cutover, stop the old watcher and verify the laptop's
+  Drive Desktop account and folder against this existing proof folder:
+  https://drive.google.com/drive/folders/14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2
+  From the approved kit folder, --detect-only previews the local candidate.
+  After review and before starting the watcher, bind that exact path once:
+  python -I -B app\scripts\laptop_runtime_mirror.py --bind-dest "<reviewed local proof folder>"
+  Binding is local-only. The watcher writes a single SYSTEM-MANIFEST.json in
+  that folder. It retries safely if Drive disappears; a different folder,
+  multiple V1 homes, or a conflict never becomes a fallback. If the path or
+  folder identity changes permanently, review it again rather than replacing
+  the binding automatically. STOP, PAUSE, security halt and rollback still win.
+  Tests and raw reports stay in place. Check the timestamps and freshness
+  limits, not just the last reported state. The watcher rechecks the reported
+  01-CORE-KIT route and its immediate layout automatically. A watcher scanning
+  the whole V1 home, a split feed or an ambiguous copy is not that exact route.
+  Normal reporting resumes when the same bound route and fresh reports match.
+  Without release pins this checks layout and reported status, not kit bytes.
+
+OPTIONAL INSTALLED BYTE READBACK IN THE SAME STATUS FILE
+  After an approved install, with the watcher stopped, add the same three
+  trusted release pins to the local --bind-dest command. The bind checks the
+  installed files before saving the pins. An existing same-folder binding
+  keeps its writer; a new release pin needs that same explicit local review.
+  The watcher compares the fixed kit files only when fresh reports agree and
+  the updater reports up_to_date on the exact feed. A mismatch or outage
+  never applies a repair or copies another kit. Restored matching inputs are
+  rechecked on the next pass. No vault, settings, keys or raw reports sync.
+
+  For provider readback, list the reviewed Drive proof folder. Download its
+  one exact SYSTEM-MANIFEST.json only if there is no conflict copy. Use the
+  SHA-256 and modified time from that same live provider object, not values
+  inside the file. Review from a trusted staged copy of the script:
+  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC>
+
+  A receipt over 90 seconds old or stale/mismatched runtime signals cannot
+  pass, even if the cloud file was just touched. A pass checks the bytes and
+  claims of one unsigned report, not device identity, 24/7 uptime or approval.
+  The kit needs a real running laptop and Drive Desktop. None of these checks
+  changes the updater, grants remote control or authorizes install or publish.
 
 HISTORICAL KIT NOTES (not current device status)
 KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)

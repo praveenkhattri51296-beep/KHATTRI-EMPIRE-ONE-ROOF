@@ -273,11 +273,14 @@ watcher then writes one derived `03-RUNTIME-PROOF/SYSTEM-MANIFEST.json`. It
 retries when Drive disappears but won't switch to another same-name folder,
 create a fallback, overwrite another writer's report or cross a pause,
 security halt, or rollback. The binding is a local filesystem check, not
-provider or device authentication. Check the source timestamps and freshness
-limits in the actual Drive folder. The summary flags updater route drift
-against `01-CORE-KIT`; it does not change which folder the updater watches.
-No raw logs/tests or FILE 04 copies are written. Retain older receipts as
-historical; a new summary is not permission to publish.
+provider or device authentication. On each pass it rechecks the reported
+`01-CORE-KIT` route, the immediate feed layout and fresh local signals. A
+split or ambiguous feed stays on hold in the report. When the same bound
+route and fresh evidence match again, normal status resumes without a prompt.
+This checks names and file types, not package bytes. It does not move files,
+reset any halt, reconfigure the updater, or approve installs or publishing.
+Check source timestamps and freshness limits in the actual Drive folder. No
+raw logs/tests or FILE 04 copies are written. Keep older receipts as history.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and

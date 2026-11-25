@@ -299,6 +299,11 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.proof.mkdir(parents=True)
         self.core_kit = self.proof.parent / "01-CORE-KIT"
         self.core_kit.mkdir()
+        self.history = self.proof.parent / "09-VERSION-HISTORY"
+        self.history.mkdir()
+        for name in ("KHATTRI-SUPREME-V1.45-Laptop-Kit.zip", "SHA256-KHATTRI-SUPREME-V1.45.txt",
+                     "README-KHATTRI-SUPREME-V1.45.txt"):
+            (self.core_kit / name).write_bytes(b"layout fixture only, not a release")
         self.old = self.root / "old-kit" / "runtime"
         self.old.mkdir(parents=True)
         self.old_result = self.old / "old-test-result.txt"
@@ -352,6 +357,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         doc = self._doc()
         self.assertEqual(doc["kit_version"], "11.45.0")
         self.assertEqual(doc["update_route"], "reported_v1_core_kit")
+        self.assertEqual(doc["update_layout_audit"], "single_core_trio_names_only")
+        self.assertFalse(doc["release_bytes_verified"])
         self.assertGreater(doc["signals"]["scheduler"]["fresh_through_utc"], self.now.isoformat())
         self.assertEqual(doc["local_stage1_summary"]["result"], "partial")
         self.assertFalse(doc["publish_authorized"])
@@ -377,14 +384,30 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         })
         self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
         self.assertEqual(self._doc()["signals"]["scheduler"]["state"], "unknown")
+        self._write("scheduler-status.json", {
+            "schema": "KHATTRI_SCHEDULER_STATUS_V1", "kit_version": "11.45.0",
+            "tick_utc": self.now.isoformat(),
+        })
+        self.assertEqual(self._once(), (0, "local_handoff_matching_local_reports"))
 
     def test_current_versions_do_not_hide_an_old_updater_route(self):
         status = self._doc(self.runtime / "auto-updater-status.json")
         status["sync_dir"] = str(self.old)
         self._write("auto-updater-status.json", status)
-        self.assertEqual(self._once(), (0, "local_handoff_update_route_unconfirmed"))
+        with mock.patch.object(self.mirror, "_audit_update_layout",
+                               side_effect=AssertionError("must not audit a different route")):
+            self.assertEqual(self._once(), (0, "local_handoff_update_route_unconfirmed"))
         self.assertEqual(self._doc()["update_route"], "not_v1_core_kit")
+        self.assertEqual(self._doc()["update_layout_audit"], "not_checked")
         self.assertNotIn(str(self.old), self.target.read_text(encoding="utf-8"))
+
+    def test_missing_layout_checker_holds_and_recovers_on_recheck(self):
+        with mock.patch.object(self.mirror, "_load_layout_audit", side_effect=ImportError):
+            self.assertEqual(self._once(), (0, "local_handoff_update_layout_unconfirmed"))
+            self.assertEqual(self._doc()["update_layout_audit"], "layout_checker_unavailable")
+            self.assertFalse(self._doc()["release_bytes_verified"])
+        self.assertEqual(self._once(), (0, "local_handoff_matching_local_reports"))
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
 
     def test_binding_is_local_review_only_and_cannot_be_silently_replaced(self):
         self.binding.unlink()  # Clear only this fixture's binding.
@@ -411,6 +434,27 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.proof.rmdir()
         parked.rename(self.proof)
         self.assertEqual(self._once(), (0, "local_handoff_matching_local_reports"))
+
+    def test_two_release_names_hold_without_selecting_one(self):
+        extra = self.core_kit / "KHATTRI-SUPREME-V1.43-Laptop-Kit.zip"
+        extra.write_bytes(b"second release name only")
+        self.assertEqual(self._once(), (0, "local_handoff_update_layout_unconfirmed"))
+        self.assertEqual(self._doc()["update_layout_audit"], "core_feed_zip_missing_or_ambiguous")
+        self.assertEqual(extra.read_bytes(), b"second release name only")
+
+    def test_manual_preflight_still_requires_the_exact_requested_trio(self):
+        checker = load_kit_module("kit_version.py")
+        home = self.proof.parent
+        with mock.patch.object(checker, "review_update_source", return_value=(0, [])) as pinned:
+            self.assertEqual(checker.review_v1_home(
+                self.runtime.parent, home, version="11.43.0", zip_sha256="1" * 64,
+            ), (1, ["V1_HOME_REVIEW_REFUSED reason=unexpected_core_feed_entries"]))
+            pinned.assert_not_called()
+            self.assertEqual(checker.review_v1_home(
+                self.runtime.parent, home, version="11.45.0", zip_sha256="2" * 64,
+            )[0], 0)
+            pinned.assert_called_once_with(self.runtime.parent, self.core_kit, version="11.45.0",
+                                           zip_sha256="2" * 64, verify_readme=True)
 
     def test_absent_folder_preserves_old_and_never_creates_fallback(self):
         self.proof.rmdir()
@@ -524,6 +568,60 @@ class V1CanonicalBridgeTests(unittest.TestCase):
             ]), 0)
         self.assertEqual(seen, ["v1_home_missing", "bound_destination_changed",
                                 "local_handoff_matching_local_reports"])
+
+    def test_watch_rechecks_split_feed_without_nag_or_touching_release_bytes(self):
+        home = self.proof.parent
+        loose = home / "SHA256-KHATTRI-SUPREME-V1.42.txt"
+        loose.write_bytes(b"old loose companion")
+        archived = self.history / "keep-old-evidence.txt"
+        archived.write_bytes(b"history unchanged")
+        before_binding = self.binding.read_bytes()
+        states = []
+        iterdir, open_path = Path.iterdir, Path.open
+
+        def check_entries(path):
+            self.assertIn(path, (home, self.core_kit, self.proof))
+            return iterdir(path)
+
+        def check_open(path, *args, **kwargs):
+            self.assertNotIn(path.parent, (home, self.core_kit, self.history))
+            return open_path(path, *args, **kwargs)
+
+        def tick(seconds):
+            self.assertEqual(seconds, 30)
+            report = self._doc()
+            states.append((report["state"], report.get("update_layout_audit")))
+            self.assertFalse(report["publish_authorized"])
+            self.assertFalse(report["provider_delivery_verified"])
+            self.assertEqual(report["uploads_performed"], 0)
+            if len(states) == 2:
+                self.assertTrue(loose.exists())
+                # Simulate the reviewed layout returning. The watcher itself
+                # never moves, deletes or repairs a kit or archived file.
+                loose.rename(self.history / loose.name)
+            if len(states) == 3:
+                raise KeyboardInterrupt
+
+        with (mock.patch.object(Path, "iterdir", check_entries),
+              mock.patch.object(Path, "open", check_open),
+              mock.patch.object(self.mirror.time, "sleep", side_effect=tick),
+              mock.patch("builtins.print") as console):
+            self.assertEqual(self.mirror.main([
+                "--source-dir", str(self.runtime), "--watch",
+            ]), 0)
+        self.assertEqual(states, [
+            ("update_layout_unconfirmed", "release_outside_core_feed"),
+            ("update_layout_unconfirmed", "release_outside_core_feed"),
+            ("matching_local_reports", "single_core_trio_names_only"),
+        ])
+        self.assertEqual([call.args[0] for call in console.call_args_list], [
+            "V1_BRIDGE_STATUS state=local_handoff_update_layout_unconfirmed",
+            "V1_BRIDGE_STATUS state=local_handoff_matching_local_reports",
+        ])
+        self.assertEqual(self.binding.read_bytes(), before_binding)
+        self.assertEqual(archived.read_bytes(), b"history unchanged")
+        self.assertEqual((self.history / loose.name).read_bytes(), b"old loose companion")
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
 
     def test_second_local_watcher_refuses_concurrent_write(self):
         with self.mirror._bridge_writer(self.runtime):

@@ -733,7 +733,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "db7c496981f23f0f78350dd16fe8dfcadabfb54aeefe747cea55a7fa47c94ca6",
+            "app/scripts/laptop_runtime_mirror.py": "0cc8293aad766ed3ba9d9ffde247570547cac9163aa155690d7f2bb64daad873",
             "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",

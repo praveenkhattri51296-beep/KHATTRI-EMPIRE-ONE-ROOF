@@ -401,6 +401,9 @@ V1_CORE_FEED = "01-CORE-KIT"
 V1_PROOF_FOLDER = "03-RUNTIME-PROOF"
 V1_HISTORY_FOLDER = "09-VERSION-HISTORY"
 V1_MAX_ROUTE_ENTRIES = 256
+_V1_MINOR = r"0|[1-9][0-9]{0,3}"
+_V1_VERSION = re.compile(rf"11\.({_V1_MINOR})\.0")
+_V1_ZIP_NAME = re.compile(rf"KHATTRI-SUPREME-V1\.({_V1_MINOR})-Laptop-Kit\.zip")
 _V1_RELEASE_PREFIXES = (
     "khattri-supreme-v1", "sha256-khattri-supreme-v1", "readme-khattri-supreme-v1",
     "khattri-sovereign-core-v11", "sha256-kit-v11", "readme-kit-v11", "readme-khattri-sovereign-core-v11",
@@ -431,42 +434,60 @@ def _plain_v1_directory(directory: Path) -> bool:
             and directory.resolve(strict=True) == directory)
 
 
-def review_v1_home(kit_root: Path, home: Path, *,
-                   version: str, zip_sha256: str) -> tuple[int, list[str]]:
-    """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
+def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | None:
+    """Return a layout hold reason, or None for one exact trio of names.
+
+    Only inspect immediate names and file types in the reviewed home and
+    core feed. No package bytes, archive traversal, selection, or writes.
+    Without a pin, a sole canonical ZIP name identifies the expected layout
+    only; it does not identify an approved release.
+    """
     if (not home.is_absolute() or home.name.casefold() != V1_HOME_NAME.casefold()
             or home.parent.name.casefold() != "my drive" or ".." in home.parts):
-        return 1, ["V1_HOME_REVIEW_REFUSED reason=not_canonical_home"]
-    if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
-        return 1, ["V1_HOME_REVIEW_REFUSED reason=version_invalid"]
-    minor = version.split(".")[1]
+        return "not_canonical_home"
+    pinned = _V1_VERSION.fullmatch(version) if version is not None else None
+    if version is not None and pinned is None:
+        return "version_invalid"
     core = home / V1_CORE_FEED
-    expected = {f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip",
-                f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
-                f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
     try:
         route = (home.parent, home, core, home / V1_PROOF_FOLDER, home / V1_HISTORY_FOLDER)
         if not all(_plain_v1_directory(p) for p in route):
-            raise ValueError("linked_or_invalid_route")
-        # Compare immediate entries only. A legacy release at the V1 root or
-        # another file inside the active feed is a hold, not a license to move
-        # or remove it. Do not enumerate history, test or protected subtrees.
+            return "linked_or_invalid_route"
         if any(name.casefold().startswith(_V1_RELEASE_PREFIXES) for name in _v1_route_entries(home)):
-            raise ValueError("release_outside_core_feed")
+            return "release_outside_core_feed"
         active = _v1_route_entries(core)
+        if pinned is None:
+            zip_names = [match for name in active if (match := _V1_ZIP_NAME.fullmatch(name))]
+            if len(zip_names) != 1:
+                return "core_feed_zip_missing_or_ambiguous"
+            minor = zip_names[0].group(1)
+        else:
+            minor = pinned.group(1)
+        expected = {f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip",
+                    f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
+                    f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
         if active - expected:
-            raise ValueError("unexpected_core_feed_entries")
+            return "unexpected_core_feed_entries"
         if active != expected:
-            raise ValueError("release_trio_incomplete")
-        for name in expected:
-            if not stat.S_ISREG((core / name).lstat().st_mode):
-                raise ValueError("linked_or_invalid_release_entry")
+            return "release_trio_incomplete"
+        if any(not stat.S_ISREG((core / name).lstat().st_mode) for name in expected):
+            return "linked_or_invalid_release_entry"
     except (OSError, RuntimeError):
-        return 1, ["V1_HOME_REVIEW_REFUSED reason=route_unavailable"]
+        return "route_unavailable"
     except ValueError as exc:
-        return 1, [f"V1_HOME_REVIEW_REFUSED reason={exc}"]
-    rc, notes = review_update_source(kit_root, core, version=version, zip_sha256=zip_sha256,
-                                     verify_readme=True)
+        reason = str(exc)
+        return reason if reason in {"route_entry_limit", "case_colliding_entries"} else "route_unavailable"
+    return None
+
+
+def review_v1_home(kit_root: Path, home: Path, *,
+                   version: str, zip_sha256: str) -> tuple[int, list[str]]:
+    """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
+    reason = audit_v1_home_layout(home, version=version)
+    if reason is not None:
+        return 1, [f"V1_HOME_REVIEW_REFUSED reason={reason}"]
+    rc, notes = review_update_source(kit_root, home / V1_CORE_FEED, version=version,
+                                     zip_sha256=zip_sha256, verify_readme=True)
     if rc == 0:
         notes.append(f"V1_HOME_REVIEW_ONLY feed={V1_CORE_FEED} proof={V1_PROOF_FOLDER} "
                      f"history={V1_HISTORY_FOLDER} history_contents_verified=false "

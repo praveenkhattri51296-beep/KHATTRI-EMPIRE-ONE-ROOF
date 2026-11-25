@@ -9,13 +9,15 @@ for historical compatibility tests; the launcher does not use them.
 
 --detect-only is a read-only preview. --bind-dest records the reviewed
 local folder once, without writing to Drive. --watch retries only that
-folder. Watcher activity and filesystem handoff are separate, and neither
-proves provider delivery, device identity, or remote access.
+folder and rechecks the local update layout and reports on each pass. It
+never repairs or activates a release. Watcher and handoff receipts do not
+prove provider delivery, device identity, or remote access.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -27,6 +29,7 @@ import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
@@ -650,6 +653,32 @@ def _update_route(updater: dict, v1_home: Path) -> str:
     return "reported_v1_core_kit" if updater.get("mode") == "watch" else "not_watching"
 
 
+@lru_cache(maxsize=1)
+def _load_layout_audit():
+    # The launcher uses python -I. Load only the exact local sibling, never
+    # code from the sync folder or from the updater's reported path.
+    path = Path(__file__).resolve(strict=True).with_name("kit_version.py")
+    if not _plain(path, stat.S_ISREG):
+        raise ImportError("invalid layout checker")
+    spec = importlib.util.spec_from_file_location("_v1_layout_checker", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("layout checker unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    audit = getattr(module, "audit_v1_home_layout", None)
+    if not callable(audit):
+        raise ImportError("layout checker missing")
+    return audit
+
+
+def _audit_update_layout(home: Path) -> str | None:
+    # Cache the code, not the audit result. Every pass rechecks the same home.
+    try:
+        return _load_layout_audit()(home)
+    except (OSError, ImportError, RuntimeError, SyntaxError):
+        return "layout_checker_unavailable"
+
+
 def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path) -> dict:
     # Explicit fields only; do not forward notes, logs, paths, PIDs, payloads,
     # or even raw copies of the status files. A fresh write is not live proof.
@@ -684,14 +713,19 @@ def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path) -> dict:
                     "version": _version(updater.get("current_version"))},
     }
     route = _update_route(updater, v1_home)
+    layout_checked = route == "reported_v1_core_kit"
+    layout_issue = _audit_update_layout(v1_home) if layout_checked else None
+    layout = layout_issue or ("single_core_trio_names_only" if layout_checked else "not_checked")
     observed = {signal["version"] for signal in signals.values() if signal["version"]}
     if len(observed | ({installed} if installed else set())) > 1:
         state = "version_mismatch"
     elif not (clean_build and installed and signals["worker"]["ok"] and all(
             s["state"] == "current" and s["version"] == installed for s in signals.values())):
         state = "waiting_for_matching_reports"
-    elif route != "reported_v1_core_kit":
+    elif not layout_checked:
         state = "update_route_unconfirmed"
+    elif layout_issue is not None:
+        state = "update_layout_unconfirmed"
     else:
         state = "matching_local_reports"
     test_sample = _sample(checks.get("generated_utc"), now, 7200)
@@ -700,7 +734,8 @@ def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path) -> dict:
     return {
         "schema": BRIDGE_PROOF_SCHEMA, "name": "KHATTRI SUPREME V1", "state": state,
         "kit_version": installed, "build_commit": commit, "clean_build_reported": clean_build,
-        "update_route": route, "signals": signals, "local_stage1_summary": test_sample,
+        "update_route": route, "update_layout_audit": layout, "release_bytes_verified": False,
+        "signals": signals, "local_stage1_summary": test_sample,
         "remote_device_access": False, "provider_delivery_verified": False,
         "publish_authorized": False, "uploads_performed": 0,
     }

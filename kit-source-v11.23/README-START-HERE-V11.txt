@@ -40,10 +40,13 @@ ONE V1 STATUS FILE / AUTOMATIC RECONNECT
   folder identity changes permanently, review it again rather than replacing
   the binding automatically. STOP, PAUSE, security halt and rollback still win.
   Tests and raw reports stay in place. Check the timestamps and freshness
-  limits, not just the last reported state. The expected update route is
-  01-CORE-KIT under the same V1 home; the summary flags route mismatches but
-  does not reconfigure the updater. The laptop must stay on with Drive Desktop
-  running. This link does not prove cloud delivery or authorize publishing.
+  limits, not just the last reported state. The watcher rechecks the reported
+  01-CORE-KIT route and its immediate layout automatically. A split or ambiguous
+  feed is a hold in the summary. Normal status resumes when that same bound
+  route and fresh reports match, without a new prompt. This checks names and
+  file types only, not release hashes. It does not move files, reconfigure the
+  updater or authorize installs or publishing. The laptop must stay on with
+  Drive Desktop running. This link does not prove cloud delivery.
 
 HISTORICAL KIT NOTES (not current device status)
 KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)

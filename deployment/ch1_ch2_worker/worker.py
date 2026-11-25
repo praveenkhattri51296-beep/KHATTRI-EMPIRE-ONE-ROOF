@@ -1067,6 +1067,10 @@ def _supervise_proof_state(ledger_path: Any, proof_name: str, proof_key: str,
         doc = _read_bounded_json(marker, limit=65536)
         if not isinstance(doc, dict):
             return "invalid", None
+        # V1 separates an active retry loop from a successful Drive handoff.
+        # An offline status watcher must not be killed as if it were dead.
+        if proof_name == ".mirror-status.json" and doc.get("schema") == "KHATTRI_V1_BRIDGE_WATCH_V1":
+            proof_key = "watcher_utc"
         raw = doc.get(proof_key)
         if not isinstance(raw, str) or not raw.strip():
             return "invalid", None

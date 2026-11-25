@@ -725,7 +725,7 @@ class V1123KeepaliveTests(unittest.TestCase):
     def test_scripts_match_v1121_baseline_or_explicitly_pinned_drift(self):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
         # Intentional differences are explicit: later owner commits, E4D import
-        # repair, and rejection of future-dated heartbeat/mirror evidence.
+        # repair, future-dated evidence rejection, and the V1 single-file status link.
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         available = subprocess.run(["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
@@ -733,7 +733,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "a6bf5789b824a97772ea55b1cc76c5c16cfdfe620c80e7c64cfbac634dab3e7a",
+            "app/scripts/laptop_runtime_mirror.py": "0855f0946110e2b5b23108b0affb48e04e1bd9fc38c53ce7b4ca94e014477bf5",
             "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",
@@ -843,6 +843,26 @@ class V1123SupervisorTests(unittest.TestCase):
             for entry in receipt["sidecars"].values():
                 self.assertEqual(entry["proof"], "fresh")
                 self.assertEqual(entry["action"], "none")
+
+    def test_bridge_retry_loop_is_alive_without_a_cloud_success_claim(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
+            _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
+            proof = ledger.parent / ".mirror-status.json"
+            proof.write_text(json.dumps({
+                "schema": "KHATTRI_V1_BRIDGE_WATCH_V1",
+                "watcher_utc": self.NOW.isoformat(),
+                "state": "v1_home_missing",
+                "local_handoff_utc": None,
+                "provider_delivery_verified": False,
+            }), encoding="utf-8")
+            runner = SuperviseRunner()
+            receipt = self._run(ledger, runner)
+            self.assertEqual(receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["proof"], "fresh")
+            self.assertEqual(runner.calls, [])
+            nightly = load_kit_module("nightly_status.py")
+            status = nightly.cloud_vs_laptop_24x7(ledger.parent, liveness="fresh", heartbeat_age_s=0)
+            self.assertIsNone(status["cloud_mirror"]["last_pass_utc"])
+            self.assertIn("cloud_unknown", status["verdict"])
 
     def test_stale_boundary_exact(self):
         with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:

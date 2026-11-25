@@ -1,49 +1,15 @@
 #!/usr/bin/env python3
-"""Mirror the laptop runtime telemetry (heartbeat + ledger + nightly-status +
-auto-updater-status + scheduler/integrity/thermal/backup/suite/stage1/e4d/
-storage reports, plus any sidecar crash receipts) into a Google Drive Desktop folder.
+"""V1 status-only link to the existing Drive Desktop sync folder.
 
-Why this exists
----------------
-`1-START-LIVE-24X7-CORE-V11.cmd` writes `runtime/heartbeat.json` and
-`runtime/khattri_v11_ledger.jsonl` NEXT TO the kit, wherever it was unzipped.
-When the kit lives on `D:\\` and the Drive Desktop sync root is on `G:\\`, nothing
-ever copies those two files across, so Drive's `heartbeat.json`
-(1TLsHXMXn9iTfbPVriIfastvq8KaPZGUY) freezes at whatever a human last uploaded by
-hand. That is the "cycle 83 then silence" symptom.
+The CLI writes one derived SYSTEM-MANIFEST.json in KHATTRI SUPREME V1's
+03-RUNTIME-PROOF folder. It never falls back to an old kit or copies local
+logs, test results, credentials, archives, or the Owner-rules document.
+Local source reports stay in place. The old detailed mirror helpers remain
+for historical compatibility tests; the launcher does not use them.
 
-This script is that missing link. It COPIES ONLY.
-
-How the destination is found
-----------------------------
-`--dest-dir` wins when given. Otherwise the script auto-detects a Drive Desktop
-sync root (registry `PerUserDbLocation` / `MountPoint` / `DriveFSRoot`, then
-`%USERPROFILE%` / `%LOCALAPPDATA%`, then `G:\\My Drive`, `H:\\`, `I:\\`, ...),
-and then locates the telemetry SUBFOLDER inside it: a folder named `runtime`
-or `KHATTRI-BLIND-OUTPUT` that already holds `heartbeat.json` (the canonical
-live folder `1uHhr6rudqBtoHv7LlWy46UWLcED37s1F`). Telemetry is NEVER dumped
-into the My Drive root; if no target folder exists yet, `<sync root>/runtime`
-is created instead.
-
-Detection is read-only and offline. It never writes to the registry, never
-uploads, and never claims a folder is synced when no marker is present.
-
-Safety posture
---------------
-- Copy only. Never deletes, never renames, never touches the source.
-- Refuses any file outside the mirrorable set, by name AND by suffix.
-- No network calls. The Drive client does the uploading.
-- Idempotent: identical content is skipped, so the Drive client sees no churn.
-- Writes a `.mirror-status.json` beside the copies so the Owner can see, in
-  Drive itself, whether the last pass worked.
-
-Usage
------
-    python -I -B scripts/laptop_runtime_mirror.py --once
-    python -I -B scripts/laptop_runtime_mirror.py --watch --interval 60
-    python -I -B scripts/laptop_runtime_mirror.py --detect-only
-
-Exit codes: 0 ok, 1 refused/config error, 2 nothing to mirror yet.
+--detect-only is read-only. --watch retries when the target is unavailable;
+local watcher activity is separate from a successful handoff to Drive
+Desktop. Neither proves provider delivery, device identity, or remote access.
 """
 from __future__ import annotations
 
@@ -51,10 +17,14 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
+import stat
 import string
 import sys
+import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -552,79 +522,292 @@ def mirror_once(
     return 0, notes
 
 
+BRIDGE_PROOF_DIR = "03-RUNTIME-PROOF"
+BRIDGE_PROOF_FILE = "SYSTEM-MANIFEST.json"
+BRIDGE_PROOF_SCHEMA = "KHATTRI_V1_RUNTIME_STATUS_V1"
+BRIDGE_WATCH_SCHEMA = "KHATTRI_V1_BRIDGE_WATCH_V1"
+BRIDGE_LOCK = ".v1-bridge.lock"
+BRIDGE_REPORT_LIMIT = 256 * 1024
+
+
+def _plain(path: Path, kind) -> bool:
+    info = path.lstat()
+    # Junctions and symlinks are not Drive Desktop folders. Other reparse
+    # tags may be used by the sync client for its regular files.
+    return kind(info.st_mode) and getattr(info, "st_reparse_tag", None) not in (
+        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1),
+        getattr(stat, "IO_REPARSE_TAG_SYMLINK", -1),
+    )
+
+
+def detect_bridge_dest() -> tuple[Path | None, str]:
+    """Select one existing canonical home, without traversing other folders."""
+    homes: set[Path] = set()
+    for root in candidate_roots():
+        if root.name.casefold() != "my drive":
+            continue
+        home = root / CANONICAL_KIT_SYNC_FOLDER_NAME
+        try:
+            home.lstat()
+            if not _plain(root, stat.S_ISDIR) or not _plain(home, stat.S_ISDIR):
+                return None, "linked_or_invalid_v1_home"
+            homes.add(home.resolve(strict=True))
+        except FileNotFoundError:
+            continue
+        except (OSError, RuntimeError):
+            return None, "v1_home_unreadable"
+    if len(homes) != 1:
+        return None, "multiple_v1_homes" if homes else "v1_home_missing"
+    target = next(iter(homes)) / BRIDGE_PROOF_DIR
+    try:
+        if _plain(target, stat.S_ISDIR):
+            return target, "v1_proof_folder"
+    except FileNotFoundError:
+        return None, "v1_proof_folder_missing"
+    except OSError:
+        return None, "v1_proof_folder_unreadable"
+    return None, "linked_or_invalid_v1_proof_folder"
+
+
+def _unique_report_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate report field")
+    return result
+
+
+def _read_bridge_report(path: Path) -> dict:
+    try:
+        if not _plain(path, stat.S_ISREG):
+            return {}
+        with path.open("rb") as stream:
+            raw = stream.read(BRIDGE_REPORT_LIMIT + 1)
+        if len(raw) <= BRIDGE_REPORT_LIMIT:
+            doc = json.loads(raw, object_pairs_hook=_unique_report_object)
+            if isinstance(doc, dict):
+                return doc
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {}
+
+
+def _version(raw: object) -> str | None:
+    if isinstance(raw, str) and re.fullmatch(r"11\.[0-9]{1,4}\.[0-9]{1,4}", raw):
+        return raw
+    return None
+
+
+def _sample(raw: object, now: datetime, max_age_seconds: int) -> dict:
+    if isinstance(raw, str) and len(raw) <= 48:
+        try:
+            when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if when.tzinfo is not None:
+                age = (now - when).total_seconds()
+                if age >= 0:
+                    return {"at_utc": when.astimezone(timezone.utc).isoformat(),
+                            "state": "current" if age <= max_age_seconds else "stale"}
+        except (ValueError, OverflowError):
+            pass
+    return {"at_utc": None, "state": "unknown"}
+
+
+def _bridge_snapshot(runtime: Path, now: datetime) -> dict:
+    # Explicit fields only; do not forward notes, logs, paths, PIDs, payloads,
+    # or even raw copies of the status files. A fresh write is not live proof.
+    manifest = _read_bridge_report(runtime.parent / "VERSION.json")
+    installed = _version(manifest.get("version"))
+    commit = manifest.get("main_commit")
+    if not isinstance(commit, str) or not re.fullmatch(r"[a-f0-9]{40}", commit):
+        commit = None
+    clean_build = (manifest.get("schema") == "KHATTRI_KIT_VERSION_MANIFEST_V1"
+                   and manifest.get("tree_dirty") is False
+                   and manifest.get("publish_authorized") is False and commit is not None)
+    worker = _read_bridge_report(runtime / "heartbeat.json")
+    if worker.get("schema_version") != 11:
+        worker = {}
+    reports = {}
+    for name, schema in (
+        ("scheduler-status", "KHATTRI_SCHEDULER_STATUS_V1"),
+        ("auto-updater-status", "KHATTRI_AUTO_UPDATER_STATUS_V1"),
+        ("stage1-suite", "KHATTRI_STAGE1_SUITE_V1"),
+    ):
+        doc = _read_bridge_report(runtime / f"{name}.json")
+        reports[name] = doc if doc.get("schema") == schema else {}
+    scheduler, updater, checks = reports.values()
+    epoch = worker.get("sidecar_epoch")
+    worker_version = _version(epoch.get("version")) if isinstance(epoch, dict) else None
+    signals = {
+        "worker": {**_sample(worker.get("updated_at_utc"), now, 180),
+                   "version": worker_version, "ok": worker.get("ok") is True},
+        "scheduler": {**_sample(scheduler.get("tick_utc"), now, 120),
+                      "version": _version(scheduler.get("kit_version"))},
+        "updater": {**_sample(updater.get("updated_utc"), now, 300),
+                    "version": _version(updater.get("current_version"))},
+    }
+    observed = {signal["version"] for signal in signals.values() if signal["version"]}
+    if len(observed | ({installed} if installed else set())) > 1:
+        state = "version_mismatch"
+    elif not (clean_build and installed and signals["worker"]["ok"] and all(
+            s["state"] == "current" and s["version"] == installed for s in signals.values())):
+        state = "waiting_for_matching_reports"
+    else:
+        state = "matching_local_reports"
+    test_sample = _sample(checks.get("generated_utc"), now, 7200)
+    result = checks.get("state")
+    test_sample["result"] = result if result in ("ok", "partial", "pending", "blocked", "error") else "unknown"
+    return {
+        "schema": BRIDGE_PROOF_SCHEMA, "name": "KHATTRI SUPREME V1", "state": state,
+        "kit_version": installed, "build_commit": commit, "clean_build_reported": clean_build,
+        "signals": signals, "local_stage1_summary": test_sample,
+        "remote_device_access": False, "provider_delivery_verified": False,
+        "publish_authorized": False, "uploads_performed": 0,
+    }
+
+
+def _replace_bridge_report(folder: Path, name: str, payload: dict) -> None:
+    if not _plain(folder, stat.S_ISDIR):
+        raise OSError("unsafe destination folder")
+    target = folder / name
+    try:
+        if not _plain(target, stat.S_ISREG):
+            raise OSError("unsafe destination file")
+    except FileNotFoundError:
+        pass
+    fd, scratch = tempfile.mkstemp(prefix=".v1-bridge-", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            json.dump(payload, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+        os.replace(scratch, target)
+    finally:
+        Path(scratch).unlink(missing_ok=True)
+
+
+@contextmanager
+def _bridge_writer(runtime: Path):
+    """One local writer; OS lock releases after a crash (no stale PID file)."""
+    path = runtime / BRIDGE_LOCK
+    try:
+        if not _plain(path, stat.S_ISREG):
+            raise OSError("unsafe writer lock")
+    except FileNotFoundError:
+        pass
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _bridge_halted(runtime: Path) -> bool:
+    for folder in (runtime.parent, runtime.parent / "app", runtime):
+        for flag in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"):
+            try:
+                (folder / flag).lstat()
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return True
+            return True
+    return False
+
+
+def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
+    if _bridge_halted(runtime):
+        return 2, "paused"
+    dest, reason = detect_bridge_dest()
+    if dest is None:
+        return 2, reason
+    try:
+        if explicit_dest is not None and explicit_dest.resolve(strict=True) != dest:
+            return 1, "destination_not_canonical"
+        # Refuse conflict copies or a report we do not own. Do not delete or
+        # rename someone else's file to manufacture a clean result.
+        for count, path in enumerate(dest.iterdir(), 1):
+            if count > 1024:
+                return 1, "proof_folder_inventory_limit"
+            if (path.name != BRIDGE_PROOF_FILE and path.suffix.lower() == ".json"
+                    and path.stem.casefold().startswith("system-manifest")):
+                return 1, "status_name_conflict"
+        target = dest / BRIDGE_PROOF_FILE
+        try:
+            target.lstat()
+        except FileNotFoundError:
+            previous = None
+        else:
+            previous = _read_bridge_report(target)
+            if previous.get("schema") != BRIDGE_PROOF_SCHEMA:
+                return 1, "unknown_status_owner"
+        payload = _bridge_snapshot(runtime, now)
+        if _bridge_halted(runtime):
+            return 2, "paused"
+        if payload != previous:
+            _replace_bridge_report(dest, BRIDGE_PROOF_FILE, payload)
+        return 0, "local_handoff_" + payload["state"]
+    except (OSError, RuntimeError):
+        return 2, "handoff_unavailable"
+
+
+def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
+    rc, state = _handoff_bridge(runtime, explicit_dest, now)
+    stamp = now.isoformat()
+    try:
+        _replace_bridge_report(runtime, STATUS_NAME, {
+            "schema": BRIDGE_WATCH_SCHEMA, "watcher_utc": stamp, "state": state,
+            "local_handoff_utc": stamp if rc == 0 else None,
+            "provider_delivery_verified": False, "publish_authorized": False,
+        })
+    except OSError:
+        return 1, "local_status_unwritable"
+    return rc, state
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Mirror laptop runtime telemetry into Drive.")
-    parser.add_argument("--source-dir", default="runtime",
-                        help="Folder holding heartbeat.json + khattri_v11_ledger.jsonl")
-    parser.add_argument("--dest-dir", default=None,
-                        help="Drive Desktop synced folder (auto-detected when omitted)")
-    parser.add_argument("--allow-any-dest", action="store_true",
-                        help="Skip the Drive-sync-root check (use only when certain)")
-    parser.add_argument("--detect-only", action="store_true",
-                        help="Print the detected sync root and exit")
+    parser = argparse.ArgumentParser(description="Write the single V1 status summary via Drive Desktop.")
+    parser.add_argument("--source-dir", default="runtime", help="Existing local kit runtime folder")
+    parser.add_argument("--dest-dir", help="Optional exact check against the detected V1 proof folder")
+    parser.add_argument("--detect-only", action="store_true", help="Inspect the destination without writing")
     parser.add_argument("--once", action="store_true", help="Run one pass and exit")
-    parser.add_argument("--watch", action="store_true", help="Loop forever")
-    parser.add_argument("--interval", type=int, default=60, help="Seconds between passes")
+    parser.add_argument("--watch", action="store_true", help="Retry until stopped")
+    parser.add_argument("--interval", type=int, default=30, help="Retry interval in seconds (10–30)")
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
-
     if args.detect_only:
-        detected, reason = detect_dest()
-        for cand in candidate_roots()[:10]:
-            try:
-                state = "exists" if cand.is_dir() else "absent"
-            except OSError:
-                state = "error"
-            print(f"MIRROR_CANDIDATE path={_diag_path(cand)} state={state}")
-        if detected is None:
-            print(f"MIRROR_DETECT_FAILED reason={reason}")
-            print("  Point --dest-dir at your Drive folder, e.g. \"G:\\My Drive\\KHATTRI-LIVE\".")
-            return 1
-        print(f"MIRROR_DETECTED path={_diag_path(detected)} reason={reason}")
-        print(f"  canonical Drive folder 1uHhr6rudqBtoHv7LlWy46UWLcED37s1F (runtime / KHATTRI-BLIND-OUTPUT)")
-        print(f"  telemetry lands in this SUBFOLDER, never the My Drive root")
+        dest, reason = detect_bridge_dest()
+        print(f"V1_BRIDGE_DETECT reason={reason} path={_diag_path(dest)}")
+        return 0 if dest is not None else 2
+    runtime = Path(clean_path_arg(args.source_dir)).expanduser()
+    explicit = Path(clean_path_arg(args.dest_dir)).expanduser() if args.dest_dir else None
+    try:
+        if not _plain(runtime, stat.S_ISDIR):
+            raise OSError("not a plain runtime")
+        runtime = runtime.resolve(strict=True)
+        if _looks_like_drive_root(runtime) or runtime.name.casefold() != "runtime":
+            raise OSError("runtime is not local kit runtime")
+        with _bridge_writer(runtime):
+            previous = None
+            while True:
+                rc, state = _bridge_pass(runtime, explicit, datetime.now(timezone.utc))
+                if state != previous:
+                    print(f"V1_BRIDGE_STATUS state={state}", flush=True)
+                previous = state
+                if args.once or not args.watch:
+                    return rc
+                time.sleep(max(10, min(args.interval, 30)))
+    except KeyboardInterrupt:
         return 0
-
-    source_dir = Path(clean_path_arg(args.source_dir)).expanduser()
-    if args.dest_dir is not None:
-        dest_dir = Path(clean_path_arg(args.dest_dir)).expanduser()
-        notes_prefix = []
-    else:
-        detected, reason = detect_dest()
-        if detected is None:
-            print(f"MIRROR_REFUSED reason={reason}", flush=True)
-            print("  No Drive Desktop sync root was found. Run --detect-only, or pass "
-                  "--dest-dir explicitly.", flush=True)
-            return 1
-        dest_dir = detected
-        notes_prefix = [f"MIRROR_DEST_AUTO_DETECTED path={_diag_path(dest_dir)} reason={reason}"]
-
-    if not args.watch or args.once:
-        rc, notes = mirror_once(source_dir, dest_dir, allow_any_dest=args.allow_any_dest)
-        for line in notes_prefix + notes:
-            print(line, flush=True)
-        return rc
-
-    print(f"MIRROR_WATCH_ACTIVE schema={SCHEMA} interval={args.interval}s dest={_diag_path(dest_dir)}",
-          flush=True)
-    for line in notes_prefix:
-        print(line, flush=True)
-    while True:
-        rc, notes = mirror_once(source_dir, dest_dir, allow_any_dest=args.allow_any_dest)
-        for line in notes:
-            print(line, flush=True)
-        if rc == 1:
-            return 1
-        try:
-            time.sleep(max(10, args.interval))
-        except KeyboardInterrupt:
-            print("MIRROR_WATCH_STOPPED reason=interrupt", flush=True)
-            return 0
-
-
+    except (OSError, RuntimeError):
+        print("V1_BRIDGE_NOT_STARTED reason=runtime_or_writer_unavailable", flush=True)
+        return 2
 
 
 CRASH_LOG_NAME = "runtime-mirror-crash.log"

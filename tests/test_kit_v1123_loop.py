@@ -285,6 +285,183 @@ class V1123LoopBuilderTests(unittest.TestCase):
         self.assertTrue((runtime / "RESTART-FOR-UPDATE.flag").is_file())
 
 
+class V1CanonicalBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.mirror = load_kit_module("laptop_runtime_mirror.py")
+        tmp = tempfile.TemporaryDirectory(prefix="single-v1-bridge-")
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.runtime = self.folder / "existing-kit" / "runtime"
+        self.runtime.mkdir(parents=True)
+        self.root = self.folder / "My Drive"
+        self.proof = self.root / "KHATTRI SUPREME V1" / "03-RUNTIME-PROOF"
+        self.proof.mkdir(parents=True)
+        self.old = self.root / "old-kit" / "runtime"
+        self.old.mkdir(parents=True)
+        self.old_result = self.old / "old-test-result.txt"
+        self.old_result.write_bytes(b"prior test, preserved\n")
+        self.roots = [self.root]
+        patch = mock.patch.object(self.mirror, "candidate_roots", side_effect=lambda: self.roots)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.now = datetime.now(timezone.utc).replace(microsecond=0)
+        stamp = self.now.isoformat()
+        self._write("../VERSION.json", {
+            "schema": "KHATTRI_KIT_VERSION_MANIFEST_V1", "version": "11.45.0",
+            "main_commit": "d" * 40, "tree_dirty": False, "publish_authorized": False,
+        })
+        self._write("heartbeat.json", {
+            "schema_version": 11, "ok": True, "updated_at_utc": stamp,
+            "sidecar_epoch": {"version": "11.45.0"}, "pid": 4678,
+            "publish_authorized": True, "private_note": "NEVER COPY ME",
+        })
+        self._write("scheduler-status.json", {
+            "schema": "KHATTRI_SCHEDULER_STATUS_V1", "kit_version": "11.45.0", "tick_utc": stamp,
+        })
+        self._write("auto-updater-status.json", {
+            "schema": "KHATTRI_AUTO_UPDATER_STATUS_V1", "current_version": "11.45.0",
+            "updated_utc": stamp, "notes_tail": ["NEVER COPY ME"],
+        })
+        self._write("stage1-suite.json", {
+            "schema": "KHATTRI_STAGE1_SUITE_V1", "generated_utc": stamp, "state": "partial",
+            "modules": {"private": "NEVER COPY ME"},
+        })
+        (self.runtime / "old-unique.log").write_bytes(b"keep whole log locally\n")
+        self.target = self.proof / "SYSTEM-MANIFEST.json"
+        self.receipt = self.runtime / ".mirror-status.json"
+
+    def _write(self, name, value):
+        (self.runtime / name).write_text(json.dumps(value), encoding="utf-8")
+
+    def _once(self):
+        return self.mirror._bridge_pass(self.runtime, None, self.now)
+
+    def _doc(self, path=None):
+        return json.loads((path or self.target).read_text(encoding="utf-8"))
+
+    def test_single_sanitized_summary_replaces_in_place_only_on_change(self):
+        before = {p.name: p.read_bytes() for p in self.runtime.iterdir()}
+        self.assertEqual(self._once(), (0, "local_handoff_matching_local_reports"))
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
+        doc = self._doc()
+        self.assertEqual(doc["kit_version"], "11.45.0")
+        self.assertEqual(doc["local_stage1_summary"]["result"], "partial")
+        self.assertFalse(doc["publish_authorized"])
+        self.assertFalse(doc["provider_delivery_verified"])
+        self.assertFalse(doc["remote_device_access"])
+        self.assertNotIn("NEVER COPY ME", self.target.read_text(encoding="utf-8"))
+        self.assertNotIn("last_pass_utc", self._doc(self.receipt))  # No fake cloud receipt.
+        self.assertEqual({n: (self.runtime / n).read_bytes() for n in before}, before)
+        with mock.patch.object(self.mirror, "_replace_bridge_report",
+                               wraps=self.mirror._replace_bridge_report) as write:
+            self.assertEqual(self._once()[0], 0)
+            self.assertEqual([call.args[1] for call in write.call_args_list], [self.receipt.name])
+        self.assertEqual(self.old_result.read_bytes(), b"prior test, preserved\n")
+
+    def test_mismatched_and_future_dated_versions_are_never_current(self):
+        self._write("scheduler-status.json", {
+            "schema": "KHATTRI_SCHEDULER_STATUS_V1", "kit_version": "11.38.0", "tick_utc": self.now.isoformat(),
+        })
+        self.assertEqual(self._once(), (0, "local_handoff_version_mismatch"))
+        self.assertEqual(self._doc()["state"], "version_mismatch")
+        self._write("scheduler-status.json", {
+            "schema": "KHATTRI_SCHEDULER_STATUS_V1", "kit_version": "11.45.0", "tick_utc": "2099-01-01T00:00:00+00:00",
+        })
+        self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
+        self.assertEqual(self._doc()["signals"]["scheduler"]["state"], "unknown")
+
+    def test_absent_folder_preserves_old_and_never_creates_fallback(self):
+        self.proof.rmdir()
+        self.assertEqual(self._once(), (2, "v1_proof_folder_missing"))
+        self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
+        self.assertFalse((self.root / "runtime").exists())
+        self.assertFalse(self.proof.exists())
+        self.assertEqual(list(self.old.iterdir()), [self.old_result])
+
+    def test_linked_proof_folder_is_refused(self):
+        other = self.folder / "not-the-proof-folder"
+        self.proof.rename(other)
+        try:
+            self.proof.symlink_to(other, target_is_directory=True)
+        except OSError:
+            self.skipTest("test environment does not allow directory symlinks")
+        self.assertEqual(self._once(), (2, "linked_or_invalid_v1_proof_folder"))
+        self.assertEqual(list(other.iterdir()), [])
+
+    def test_duplicate_report_keys_cannot_hide_a_version_mismatch(self):
+        (self.runtime / "scheduler-status.json").write_text(
+            '{"schema":"KHATTRI_SCHEDULER_STATUS_V1","kit_version":"11.38.0",'
+            f'"kit_version":"11.45.0","tick_utc":"{self.now.isoformat()}"}}', encoding="utf-8",
+        )
+        self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
+        self.assertIsNone(self._doc()["signals"]["scheduler"]["version"])
+
+    def test_multiple_v1_homes_refused_even_if_one_lacks_a_proof_folder(self):
+        second = self.folder / "another-mount" / "My Drive"
+        (second / "KHATTRI SUPREME V1").mkdir(parents=True)
+        self.roots.append(second)
+        self.assertEqual(self._once(), (2, "multiple_v1_homes"))
+        self.assertFalse(self.target.exists())
+
+    def test_conflicts_never_overwritten_or_duplicated(self):
+        conflict = self.proof / "SYSTEM-MANIFEST (1).json"
+        conflict.write_bytes(b"preserve this earlier copy")
+        self.assertEqual(self._once(), (1, "status_name_conflict"))
+        self.assertEqual(conflict.read_bytes(), b"preserve this earlier copy")
+        self.assertFalse(self.target.exists())
+        conflict.unlink()  # Fixture only.
+        self.target.write_bytes(b"{\"schema\": \"another-writer\"}")
+        self.assertEqual(self._once(), (1, "unknown_status_owner"))
+        self.assertEqual(self._doc()["schema"], "another-writer")
+
+    def test_paused_system_does_not_publish_status(self):
+        self.assertEqual(self._once()[0], 0)
+        before = self.target.read_bytes()
+        flag = self.runtime / "PAUSE.flag"
+        flag.touch()
+        self.assertEqual(self._once(), (2, "paused"))
+        self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
+        self.assertEqual(self.target.read_bytes(), before)
+
+    def test_detector_does_not_create_watcher_artifacts(self):
+        self.assertEqual(self.mirror.main(["--detect-only"]), 0)
+        self.assertFalse(self.receipt.exists())
+        self.assertFalse((self.runtime / self.mirror.BRIDGE_LOCK).exists())
+        self.assertFalse(self.target.exists())
+
+    def test_watcher_retries_after_drive_disconnect_and_resumes_one_file(self):
+        self.roots.clear()
+        seen = []
+
+        def wait(seconds):
+            self.assertEqual(seconds, 30)  # No spin or wait beyond proof cadence.
+            seen.append(self._doc(self.receipt)["state"])
+            if len(seen) == 1:
+                self.assertFalse(self.target.exists())
+                self.roots.append(self.root)
+            else:
+                self.assertEqual(list(self.proof.iterdir()), [self.target])
+                raise KeyboardInterrupt
+
+        with mock.patch.object(self.mirror.time, "sleep", side_effect=wait):
+            self.assertEqual(self.mirror.main([
+                "--source-dir", str(self.runtime), "--watch", "--interval", "60",
+            ]), 0)
+        self.assertEqual(seen, ["v1_home_missing", "local_handoff_matching_local_reports"])
+
+    def test_second_local_watcher_refuses_concurrent_write(self):
+        with self.mirror._bridge_writer(self.runtime):
+            self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 2)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 0)
+
+    def test_override_cannot_select_legacy_folder(self):
+        self.assertEqual(self.mirror._bridge_pass(self.runtime, self.old, self.now),
+                         (1, "destination_not_canonical"))
+        self.assertFalse(self.target.exists())
+        self.assertEqual(list(self.old.iterdir()), [self.old_result])
+
+
 class CanonicalUpdateReviewTests(unittest.TestCase):
     VERSION = "11.44.0"
     COMMIT = "b" * 40

@@ -195,14 +195,17 @@ and [sync conflicts](https://github.com/cryptomator/docs/blob/main/docs/desktop/
 Written 2026-11-19. Every `drive_id` below was resolved **live** through the Drive
 API that day; each row carries the name and timestamp actually returned. Rows that
 could not be verified say so instead of guessing. This block is a read-only map:
-**it flips no flag and grants no authority.** Drive FILE 04
-(`153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ`) is the canonical original; this page and
-`config/operator-command-contract.json` are the repo mirrors, and FILE 04 wins if
-they ever disagree. Old Dropbox copies are superseded and are never written to.
+**it flips no flag and grants no authority.** [FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view)
+in the [FILE 04 folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi)
+is the single active Owner-rules original. This page, the kit readme and
+`config/operator-command-contract.json` are navigation, not additional rule
+copies. Old Dropbox copies stay untouched. Consolidation rules govern the V1
+automation, not the Owner. They do not allow the system to move, delete, share,
+install, publish or otherwise act beyond the approved scope.
 
 | Row | Vault | Drive ID | Live name | Status |
 | --- | --- | --- | --- | --- |
-| A1 | Active Laptop Kit (single active kit) | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | ACTIVE — canonical public name; technical line remains v11.40 until Owner orders a new line |
+| A1 | Laptop kit release home | `1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0` | `KHATTRI SUPREME V1` | One canonical release folder; an uploaded ZIP does not prove laptop installation |
 | A2 | Old Laptop Kit v10 | `15RNnX42GuburSAECYrmq0Kb5sovql6X2` | `00-KHATTRI-LAPTOP-24X7-CORE-V10` | ARCHIVED / SUPERSEDED — do not use |
 | A3 | Legal YouTube Uploader Kit | `1AQGdK3-AAvqt0PLpgNuMZpKlHYNGu3W0` | `00-KHATTRI-YOUTUBE-LEGAL-UPLOADER` | ACTIVE reference kit |
 | A4 | Master Continuity Vault (KHATTRI HERE) | `14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy` | `🚫 DO NOT TOUCH — KHATTRI HERE 🧿` | OWNER-PROTECTED — read only |
@@ -215,14 +218,29 @@ they ever disagree. Old Dropbox copies are superseded and are never written to.
 **RETIRED**. It no longer appears in FILE 04's header or in RULE 26 — on
 2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
-**Current FILE 04 id (final, 2026-11-20):** `153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ`
-— the only FILE 04 in existence (a Drive search for `FILE 04` with
-`trashed = false` returns exactly one file). Two earlier ids are RETIRED and sit in
-Trash: `1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ` and `1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn`
-(the latter could not be written as valid UTF-8 and carried a 3,573-character
-garbled block). Neither may be restored or reused, and no third copy may be created.
-This document does not pin a byte size or sha256 for FILE 04: it is rewritten in
-place, so read the live value from Drive instead of trusting a stored hash.
+**Observed 2026-11-25:** The FILE 04 folder contains one active document and
+[one inactive Archive](https://drive.google.com/drive/folders/19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy).
+The readable old file, the nested 11-byte placeholder and the archive ZIP are
+preserved there. They are not candidates for startup, even when a name search
+finds the same title. The unavailable original, its damaged text and unseen
+laptop-only files are not recovered by this listing. Read the live revision
+and hash on the known FILE 04 ID instead of treating an older hash as current.
+The retired ID still appears in read-only Brain `BOOT.md`, `CONTEXT.md` and
+`CONTRACT.md`; do not follow it or edit those records as part of this cutover.
+
+**Laptop handoff:** The [V1 release folder](https://drive.google.com/drive/folders/1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0)
+includes [tests and evidence](https://drive.google.com/drive/folders/1QxVQTxYKaoSQTPFBzD9fNW3APHU3cwHL),
+[runtime proof](https://drive.google.com/drive/folders/14rr3k4X3Ywi5iSAmMpohnIaAxC498Qs2)
+and [version history](https://drive.google.com/drive/folders/1TSjtVuHlOt3EHa7qiV8ilEnhxWMTiw3O).
+Keep old tests as evidence and rerun reviewed tests against current source in
+isolation; do not install test artifacts or legacy code. The archived v11.38
+updater needs the old folder and ZIP names, so it will not discover the
+canonical V1 pair; even an explicit path does not fix its filename matching.
+Use the staged kit's `kit_version.py --review-update` with the exact newer
+version and independent ZIP hash before considering a migration. It checks one
+pair without writing or running either updater. A reviewed apply still needs
+exact device/target approval, backup and rollback, matching CI, and a fresh
+post-apply version and heartbeat. Package review does not connect the bridge.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and
@@ -230,11 +248,12 @@ place, so read the live value from Drive instead of trusting a stored hash.
 `TOONBAZI_LONG_FORM_MASTER_USER_ORIGINAL.py` (inside A4). The parent folder IDs are
 verified; list the folders before acting on those inner names.
 
-**What is authorized and what stays locked regardless of this index:** under
-**RULE 9 and RULE 33** (Owner order 2026-11-20) the CH1 `publish_authorized: false`
-lock is **deleted** — CH1 uploads and schedules on its set time once the strict
-research/production/rights/policy/tests/audit/CI gate is green, with the Owner absent.
-That authorization is POLICY; the source tree now contains a network-capable resumable CH1 upload executor in `main.py`, but its presence is not evidence it was run. The committed runtime flags remain `publish_authorized: false`, and this audit has no evidence of an upload. **CH2, Instagram and Facebook** remain `PRE_STAGED_NOT_AUTHORIZED` and keep `publish_authorized: false`; delete and wipe stay OFF; trading/finance access stays false everywhere; and the 100% air-gapped zero-mix rule (RULE 15) applies across every row.
+**Current execution boundary:** Historical Rule 9/33 text proposed CH1 automatic
+uploads after checks. The current FILE 04 (rules 24–25) retains that history but
+still requires Owner Go-Live and all applicable gates. The committed runtime
+flags remain `publish_authorized: false`; an uploader in source or a kit upgrade
+is not evidence of a publish. CH2, Instagram and Facebook are prep only;
+zero-mix remains in force, delete/wipe stay off, and trading stays locked.
 
 The code lock is real and current, and this document does not hide it:
 `scripts/ch1_launch_schedule_gate.py`, its 12-attack red-team swarm, the CH1/CH2

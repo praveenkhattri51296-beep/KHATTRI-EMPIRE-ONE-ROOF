@@ -2,6 +2,17 @@
 
 A secure, local-first automation layer around the existing content bank and publish queue.
 
+## KHATTRI SUPREME V1 — start here
+
+Read the [Owner Chat Log](toonbaazi/UNIFIED-CH1-CH2-MASTER/OWNER-CHAT-LOG.md) first,
+then use [FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view)
+in the [one FILE 04 folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi).
+It is the active Owner-rules file, not a second copy of this repository. The
+Archive in that folder preserves the old FILE 04 sources; do not run or sync
+from an archive. This repository's `main` is the code source. The
+[V1 project and laptop kit map](docs/OWNER-VAULT-AND-PROJECTS.md#master-ecosystem-index--canonical-vault-owner_scoped_pr_validation_v1)
+links to the existing kit/evidence without moving data or declaring any of it live.
+
 ## Selected source capabilities — not deployment proof
 
 - health-agent source for integrity, content stock, queue, credentials and policy

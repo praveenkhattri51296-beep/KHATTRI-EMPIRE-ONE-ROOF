@@ -104,6 +104,26 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertNotEqual(rows["B1"]["drive_id"], rows["B2"]["drive_id"])
         self.assertEqual(rows["B2"]["retired_ids"][0]["id"], rows["B1"]["drive_id"])
 
+    def test_repo_and_kit_use_same_file04_home_without_copying_rules(self):
+        contract_path = ROOT / "config/operator-command-contract.json"
+        index = json.loads(contract_path.read_text(encoding="utf-8"))["ecosystem_index"]
+        self.assertEqual(ROOT / index["parity"]["repo_config"], contract_path)
+        self.assertTrue((ROOT / index["parity"]["repo_doc"]).is_file())
+        doc = index["canonical_source_of_truth"]["owner_rules_document"]
+        file_url = f"https://drive.google.com/file/d/{doc['drive_file_id']}/view"
+        folder_url = f"https://drive.google.com/drive/folders/{doc['drive_folder_id']}"
+        for name in ("README.md", index["parity"]["repo_doc"],
+                     "kit-source-v11.23/README-START-HERE-V11.txt"):
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertEqual(text.count(file_url), 1)
+                self.assertEqual(text.count(folder_url), 1)
+        self.assertEqual(len({doc["drive_folder_id"], doc["archive_folder_id"],
+                              doc["drive_file_id"]}), 3)
+        self.assertTrue(index["locks"]["second_file_04_forbidden"])
+        self.assertTrue(index["locks"]["delete_off"])
+        self.assertTrue(index["locks"]["dropbox_write_forbidden"])
+
     def test_operator_contract_reports_guarded_upload_source_truthfully(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
         reality = contract["ecosystem_index"]["ch1_live_auto_reality"]

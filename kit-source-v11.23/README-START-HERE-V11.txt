@@ -1,3 +1,28 @@
+KHATTRI SUPREME V1 — LAPTOP KIT / READ FIRST
+
+Owner rules: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
+FILE 04 folder and inactive Archive: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
+The links point to the existing files. This kit is not another copy of the
+Owner rules. GitHub main is the code source; this kit's VERSION.json identifies
+its build, not what is currently running on the laptop.
+
+ONE-TIME UPDATE REVIEW (read-only)
+  The archived v11.38 updater looks for the old folder and old ZIP names.
+  It cannot discover the new pair just because the files are on Drive. Do not
+  recreate that folder, rename releases as a workaround, or install a second kit.
+  From a trusted staged release, review the exact new ZIP and its companion in
+  the synced KHATTRI SUPREME V1 folder (replace the bracketed values):
+
+  python -I -B "<staged kit>\app\scripts\kit_version.py" --kit-root "<existing laptop kit>" --review-update "<synced V1 folder>" --expect-version <release version> --release-sha256 <trusted ZIP SHA-256>
+
+  This does not run the updater or write a status file. A pass means those
+  package bytes match, not that the kit is installed or the bridge is live.
+  For an approved migration, use the verified staged release's current updater,
+  not the old installed updater. Apply only to the existing kit, with the exact
+  selected pair, backup and rollback verified; require fresh matching device
+  status before reporting deployment. No archive or test is a publish approval.
+
+HISTORICAL KIT NOTES (not current device status)
 KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)
 
 WHAT CHANGED IN v11.23 — SPAWN COMMAND STRING (V11.22 FIX DID NOT SURVIVE CMD)

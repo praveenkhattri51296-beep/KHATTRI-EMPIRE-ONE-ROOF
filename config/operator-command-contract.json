@@ -62,7 +62,9 @@
       "owner_rules_document": {
         "drive_file_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
-        "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
+        "drive_folder_id": "1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi",
+        "archive_folder_id": "19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy",
+        "role": "The single active Owner-rules original. Edit in place only. The Archive preserves inactive historical sources, not another rules authority."
       },
       "repository": "praveenkhattri51296-beep/youtube-uploader",
       "branch": "main",
@@ -70,9 +72,9 @@
     },
     "parity": {
       "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
-      "repo_config": "config/ecosystem-index.json",
+      "repo_config": "config/operator-command-contract.json",
       "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
-      "precedence": "If this repo mirror ever disagrees with Drive FILE 04, FILE 04 wins and this mirror is corrected.",
+      "precedence": "FILE 04 is authoritative for Owner rules; GitHub main is authoritative for code. Repo and kit entrypoints link to FILE 04 instead of copying the rules. A link is not sync or live proof.",
       "verification": "Drive IDs resolved live through the Drive API on 2026-11-19 before this record was written; each verified entry carries the returned name and timestamp."
     },
     "hard_rules": [
@@ -259,7 +261,8 @@
         "resolves": false,
         "observed": "Drive API returns 404",
         "appears_in": [
-          "FILE 04 historical text only (no longer the header or RULE 26)"
+          "Inactive FILE 04 history",
+          "Stale read-only Brain BOOT.md, CONTEXT.md and CONTRACT.md (not active pointers)"
         ],
         "status": "RETIRED_NEVER_RESOLVED",
         "canonical_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
@@ -267,12 +270,12 @@
       },
       {
         "row": "B2",
-        "resolved_utc": "2026-11-20",
+        "resolved_utc": "2026-11-25",
         "drive_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "resolves": true,
-        "observed": "text/plain, 31431 bytes, modified 2026-11-20T18:06:07Z, version 5",
+        "observed": "One active text file directly under the FILE 04 folder; old same-named objects are preserved below its inactive Archive.",
         "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
-        "action": "A Drive search for 'FILE 04' with trashed = false returns exactly one file. This is it. Never create a second FILE 04; it is rewritten IN PLACE only.",
+        "action": "Read the exact active ID within its known parent; a name search includes archives. Edit in place only; never create a second active FILE 04.",
         "no_hash_pinned_here": "FILE 04 is rewritten in place, so no sha256 is pinned in this repo mirror. Read the live value from Drive instead of trusting a stored hash.",
         "retired_ids": [
           {
@@ -281,11 +284,11 @@
           },
           {
             "id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
-            "reason": "Canonical until 2026-11-20. Retired: 987 invalid UTF-8 byte sequences and a 3,573-character garbled block; no Drive text write could round-trip it. Trashed."
+            "reason": "Previously retired after a corrupted revision. Only the 11-byte placeholder is now readable, in the subfolder Archive — Placeholder (not active); it is not a recovered original."
           },
           {
             "id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-            "reason": "Interim id created 2026-11-19. Retired 2026-11-20 and trashed: it still carried the 987 invalid UTF-8 sequences and the garbled block."
+            "reason": "Retired interim ID from 2026-11-19. Its readable 33,143-byte head is preserved in Archive — Old rules (not active); do not promote it."
           }
         ]
       },

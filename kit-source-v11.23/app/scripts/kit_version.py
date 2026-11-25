@@ -19,10 +19,14 @@ Exit codes for the CLI: 0 current and consistent, 1 stale or inconsistent,
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import re
+import stat
 import sys
+import zipfile
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SCHEMA = "KHATTRI_KIT_VERSION_MANIFEST_V1"
 
@@ -263,12 +267,116 @@ def check_kit(kit_root: Path, *, expected_version: str | None = None,
     return 0, [f"KIT_CURRENT version={version} files={len(APP_FILES)}"] + notes
 
 
+MAX_RELEASE_BYTES = 16 * 1024 * 1024
+MAX_INDEX_BYTES = 256 * 1024
+MAX_EXPANDED_BYTES = 32 * 1024 * 1024
+
+
+def _read_review_input(path: Path, limit: int) -> bytes:
+    # Fixed release paths only; no links, devices, or unlimited reads.
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise ValueError("not_regular_file")
+    with path.open("rb") as handle:
+        data = handle.read(limit + 1)
+    if not data or len(data) > limit:
+        raise ValueError("missing_or_oversize_input")
+    return data
+
+
+def _review_release_index(data: bytes) -> dict[str, str]:
+    members: dict[str, str] = {}
+    folded: set[str] = set()
+    for line in data.decode("utf-8").splitlines():
+        digest, sep, name = line.partition("  ")
+        path = PurePosixPath(name)
+        if (not sep or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or not name or path.is_absolute() or path.as_posix() != name
+                or ".." in path.parts or any(c in name for c in "\\:\0")
+                or name.casefold() in folded or name.casefold() == SHA_INDEX_NAME.casefold()):
+            raise ValueError("index_entry_invalid_or_duplicate")
+        members[name] = digest
+        folded.add(name.casefold())
+    return members
+
+
+def review_update_source(kit_root: Path, sync_dir: Path, *,
+                         version: str, zip_sha256: str) -> tuple[int, list[str]]:
+    """Review one pinned canonical release without running old or new kit code.
+
+    The caller must obtain the whole-ZIP hash from a trusted release record.
+    This checks bytes and version only; it does not authorize app changes or
+    prove the release is on main, the device is live, or a bridge is connected.
+    """
+    if not re.fullmatch(r"11\.(?:0|[1-9][0-9]{0,3})\.0", version):
+        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=version_invalid"]
+    if not re.fullmatch(r"[0-9a-f]{64}", zip_sha256):
+        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=zip_sha256_required"]
+    minor = version.split(".")[1]
+    zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
+    index_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
+    legacy_names = {f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip".casefold(),
+                    f"SHA256-KIT-V11.{minor}.txt".casefold()}
+    try:
+        installed = json.loads(_read_review_input(kit_root / MANIFEST_NAME, MAX_INDEX_BYTES))
+        if not isinstance(installed, dict) or installed.get("schema") != SCHEMA:
+            raise ValueError("installed_manifest_invalid")
+        if compare_versions(installed.get("version"), version) != -1:
+            raise ValueError("candidate_not_newer")
+        if sync_dir.is_symlink() or not sync_dir.is_dir():
+            raise ValueError("sync_folder_missing_or_linked")
+        # No search of other drives or archive folders. Reject aliases of the
+        # same release at the top level instead of choosing one by sort order.
+        allowed = {zip_name.casefold(): zip_name, index_name.casefold(): index_name}
+        for count, entry in enumerate(sync_dir.iterdir(), 1):
+            if count > 4096:
+                raise ValueError("sync_folder_entry_limit")
+            name = entry.name.casefold()
+            if name in legacy_names or (name in allowed and entry.name != allowed[name]):
+                raise ValueError("same_version_alias")
+        raw_zip = _read_review_input(sync_dir / zip_name, MAX_RELEASE_BYTES)
+        if hashlib.sha256(raw_zip).hexdigest() != zip_sha256:
+            raise ValueError("zip_hash_mismatch")
+        index_data = _read_review_input(sync_dir / index_name, MAX_INDEX_BYTES)
+        index = _review_release_index(index_data)
+        prefix = "KHATTRI-SUPREME-V1/"
+        with zipfile.ZipFile(io.BytesIO(raw_zip)) as archive:
+            rows = archive.infolist()
+            expected = {prefix + name for name in (*index, SHA_INDEX_NAME)}
+            if (len(rows) != len(expected) or {row.filename for row in rows} != expected
+                    or sum(row.file_size for row in rows) > MAX_EXPANDED_BYTES):
+                raise ValueError("zip_member_set_mismatch")
+            if archive.read(prefix + SHA_INDEX_NAME) != index_data:
+                raise ValueError("embedded_index_mismatch")
+            for name, digest in index.items():
+                if hashlib.sha256(archive.read(prefix + name)).hexdigest() != digest:
+                    raise ValueError("member_hash_mismatch")
+            if not {MANIFEST_NAME, *APP_FILES} <= index.keys():
+                raise ValueError("required_member_missing")
+            manifest = json.loads(archive.read(prefix + MANIFEST_NAME))
+        if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
+                or manifest.get("version") != version or manifest.get("tree_dirty") is not False
+                or manifest.get("publish_authorized") is not False
+                or not re.fullmatch(r"[0-9a-f]{40}", str(manifest.get("main_commit")))):
+            raise ValueError("candidate_manifest_not_clean_or_version_mismatch")
+    except (OSError, UnicodeError, json.JSONDecodeError, zipfile.BadZipFile, RuntimeError, NotImplementedError):
+        return 1, ["KIT_UPDATE_REVIEW_REFUSED reason=unreadable_release_input"]
+    except ValueError as exc:
+        return 1, [f"KIT_UPDATE_REVIEW_REFUSED reason={exc}"]
+    return 0, [
+        f"KIT_UPDATE_SOURCE_VERIFIED candidate={version} commit={manifest['main_commit']} files={len(index)}",
+        "REVIEW_ONLY no_files_changed=true live_bridge_verified=false publish_authorized=false",
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="Check a v11 laptop kit's version manifest.")
     ap.add_argument("--kit-root", default=".", help="Kit root containing VERSION.json")
     ap.add_argument("--expect-version", default=None, help="Version main says is current")
     ap.add_argument("--json", action="store_true", help="Emit the manifest as JSON")
+    ap.add_argument("--review-update", metavar="SYNC_FOLDER",
+                    help="Check one canonical release in an explicit folder; never apply it")
+    ap.add_argument("--release-sha256", help="Whole-ZIP hash from the trusted release record")
     ap.add_argument("--bump", metavar="VERSION", default=None,
                     help="Rewrite VERSION.json for a new release (auto-version progression)")
     ap.add_argument("--main-commit", default=None, help="Repo commit the kit is built from (with --bump)")
@@ -281,6 +389,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"KIT_PATH_INVALID reason={problem} path={_diag_path(raw_root)}")
         return 2
     root = Path(raw_root).expanduser()
+
+    if args.review_update is not None:
+        if args.bump is not None or args.json or not args.expect_version or not args.release_sha256:
+            ap.error("--review-update requires --expect-version and --release-sha256; no --bump or --json")
+        raw_sync = clean_path_arg(args.review_update)
+        if not args.review_update.strip() or path_problem(raw_sync):
+            print("KIT_UPDATE_REVIEW_REFUSED reason=sync_folder_invalid")
+            return 1
+        rc, notes = review_update_source(root, Path(raw_sync).expanduser(),
+                                         version=args.expect_version, zip_sha256=args.release_sha256)
+        for line in notes:
+            print(line)
+        return rc
+    if args.release_sha256 is not None:
+        ap.error("--release-sha256 requires --review-update")
 
     if args.bump is not None:
         version = args.bump.strip()

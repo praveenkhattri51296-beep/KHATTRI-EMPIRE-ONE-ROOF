@@ -8,6 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -17,7 +18,7 @@ import tempfile
 import unittest
 from unittest import mock
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -401,6 +402,14 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(self._doc()["update_route"], "not_v1_core_kit")
         self.assertEqual(self._doc()["update_layout_audit"], "not_checked")
         self.assertNotIn(str(self.old), self.target.read_text(encoding="utf-8"))
+
+    def test_automatic_updater_root_discovery_is_not_the_exact_core_feed(self):
+        status = self._doc(self.runtime / "auto-updater-status.json")
+        status["sync_dir"] = str(self.proof.parent)
+        self._write("auto-updater-status.json", status)
+        with mock.patch.object(self.mirror, "_audit_update_layout", side_effect=AssertionError("unconfirmed route")):
+            self.assertEqual(self._once(), (0, "local_handoff_update_route_unconfirmed"))
+        self.assertEqual(self._doc()["update_route"], "whole_v1_home_not_core_feed")
 
     def test_missing_layout_checker_holds_and_recovers_on_recheck(self):
         with mock.patch.object(self.mirror, "_load_layout_audit", side_effect=ImportError):
@@ -830,7 +839,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         installed = home.parents[1] / "Khattri-Supreme-V1" / "CORE-LIVE" / "KHATTRI-SUPREME-V1"
         installed.mkdir(parents=True)
         files = (*self.kit_version.APP_FILES, "VERSION.json", "app/scripts/kit_version.py",
-                 "app/scripts/telegram_status_notifier.py")
+                 "app/scripts/laptop_24x7_worker.py", "app/scripts/telegram_status_notifier.py")
         if populate:
             with zipfile.ZipFile(self.release["zip"]) as archive:
                 for name in files:
@@ -843,6 +852,143 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         return self.kit_version.verify_installed_v1_home(
             installed, home, version=self.VERSION, zip_sha256=self.release["zip_sha256"],
             expected_main_commit=self.COMMIT if commit is None else commit)
+
+    def _bridge_readback_fixture(self):
+        home, core, installed, _files = self._installed_v1_layout()
+        runtime = installed / "runtime"
+        runtime.mkdir()
+        mirror = load_kit_module("laptop_runtime_mirror.py")
+        patch = mock.patch.object(mirror, "candidate_roots", return_value=[home.parent])
+        patch.start()
+        self.addCleanup(patch.stop)
+        proof = home / mirror.BRIDGE_PROOF_DIR
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        stamp = now.isoformat()
+        for name, body in {
+            "heartbeat.json": {"schema_version": 11, "ok": True, "updated_at_utc": stamp,
+                               "sidecar_epoch": {"version": self.VERSION}},
+            "scheduler-status.json": {"schema": "KHATTRI_SCHEDULER_STATUS_V1",
+                                      "tick_utc": stamp, "kit_version": self.VERSION},
+            "auto-updater-status.json": {"schema": "KHATTRI_AUTO_UPDATER_STATUS_V1",
+                                         "updated_utc": stamp, "current_version": self.VERSION,
+                                         "mode": "watch", "decision": "up_to_date", "sync_dir": str(core)},
+        }.items():
+            (runtime / name).write_text(json.dumps(body), encoding="utf-8")
+        cli = ["--source-dir", str(runtime), "--bind-dest", str(proof)]
+        pins = ["--expect-version", self.VERSION, "--expect-main-commit", self.COMMIT,
+                "--release-sha256", self.release["zip_sha256"]]
+        return mirror, runtime, proof, now, cli, pins
+
+    def test_pinned_bridge_round_trip_refuses_drift_and_can_recover(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        binding = runtime / m.BRIDGE_BINDING
+        target = proof / m.BRIDGE_PROOF_FILE
+        self.assertEqual(m.main(cli), 0)
+        first = json.loads(binding.read_bytes())
+        self.assertEqual(m.main(cli + pins), 0)
+        self.assertEqual(list(proof.iterdir()), [])
+        pinned = binding.read_bytes()
+        self.assertEqual(json.loads(pinned)["writer_id"], first["writer_id"])
+        bad_pins = pins[:-1] + ["1" * 64]
+        self.assertEqual(m.main(cli + bad_pins), 1)
+        self.assertEqual(binding.read_bytes(), pinned)
+        self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_pinned_local_reports_match"))
+        report = json.loads(target.read_bytes())
+        self.assertTrue(report["release_bytes_verified"])
+        self.assertEqual(report["installed_readback"]["release_sha256"], self.release["zip_sha256"])
+        self.assertFalse(report["provider_delivery_verified"])
+        self.assertFalse(report["remote_device_access"])
+        self.assertFalse(report["publish_authorized"])
+        path = runtime.parent / "app/scripts/core_supervisor.py"
+        original = path.read_bytes()
+        path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_installed_readback_unconfirmed"))
+        self.assertFalse(json.loads(target.read_bytes())["release_bytes_verified"])
+        path.write_bytes(original)
+        self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_pinned_local_reports_match"))
+        self.assertEqual(list(proof.iterdir()), [target])
+        self.assertEqual(binding.read_bytes(), pinned)
+
+    def test_bridge_proof_review_binds_provider_bytes_and_never_refreshes_a_stale_signal(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        target = proof / m.BRIDGE_PROOF_FILE
+        self.assertEqual(m.main(cli + pins), 0)
+        self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        payload = target.read_bytes()
+        digest = hashlib.sha256(payload).hexdigest()
+        metadata = ["--provider-modified-utc", now.isoformat(), "--receipt-sha256", digest]
+        review = ["--review-proof", str(target), *pins, *metadata]
+        with (mock.patch.object(m, "_local_runtime", side_effect=AssertionError("proof review is offline")),
+              mock.patch.object(m, "_replace_bridge_report", side_effect=AssertionError("no writes")),
+              mock.patch("builtins.print") as output):
+            self.assertEqual(m.main(review), 0)
+            self.assertIn("state=fresh_pinned_report", output.call_args.args[0])
+            self.assertIn("device_identity_verified=false", output.call_args.args[0])
+            self.assertIn("publish_authorized=false", output.call_args.args[0])
+            self.assertEqual(m.main(review[:-1] + ["2" * 64]), 1)
+            self.assertIn("state=receipt_hash_mismatch", output.call_args.args[0])
+        self.assertEqual(target.read_bytes(), payload)
+        pin = {"version": self.VERSION, "main_commit": self.COMMIT,
+               "release_sha256": self.release["zip_sha256"]}
+        later = now + timedelta(minutes=5)
+        self.assertEqual(m._review_bridge_proof(target, pin, digest, later.isoformat(), later),
+                         (1, "receipt_not_fresh"))
+        report = json.loads(payload)
+        report["installed_readback"]["checked_utc"] = later.isoformat()
+        target.write_text(json.dumps(report), encoding="utf-8")
+        self.assertEqual(m._review_bridge_proof(target, pin, hashlib.sha256(target.read_bytes()).hexdigest(),
+                                                later.isoformat(), later),
+                         (1, "runtime_signals_not_current"))
+
+    def test_pinned_readback_refuses_a_late_conflict_or_stop(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        readback = m._readback_matches
+        conflict = proof / "SYSTEM-MANIFEST (1).json"
+        stop = runtime / "STOP"
+        for marker, expected in ((conflict, (1, "status_name_conflict")), (stop, (2, "paused"))):
+            with self.subTest(marker=marker.name):
+                def interrupted(*args):
+                    self.assertTrue(readback(*args))
+                    marker.write_bytes(b"fixture activity during a comparison")
+                    return True
+
+                with mock.patch.object(m, "_readback_matches", side_effect=interrupted):
+                    self.assertEqual(m._bridge_pass(runtime, None, now), expected)
+                self.assertFalse((proof / m.BRIDGE_PROOF_FILE).exists())
+                self.assertEqual(marker.read_bytes(), b"fixture activity during a comparison")
+                marker.unlink()  # Fixture cleanup only.
+
+    def test_pinned_readback_rechecks_trio_if_a_loose_release_arrives_mid_pass(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        readback = m._readback_matches
+        loose = proof.parent / "SHA256-KHATTRI-SUPREME-V1.42.txt"
+
+        def split_layout(*args):
+            self.assertTrue(readback(*args))
+            loose.write_bytes(b"fixture conflict landed during comparison")
+            return True
+
+        with mock.patch.object(m, "_readback_matches", side_effect=split_layout):
+            self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_update_layout_unconfirmed"))
+        report = json.loads((proof / m.BRIDGE_PROOF_FILE).read_bytes())
+        self.assertEqual(report["update_layout_audit"], "release_outside_core_feed")
+        self.assertFalse(report["release_bytes_verified"])
+        self.assertEqual(loose.read_bytes(), b"fixture conflict landed during comparison")
+
+    def test_bridge_proof_does_not_treat_updater_refusal_as_pinned_match(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        updater = runtime / "auto-updater-status.json"
+        doc = json.loads(updater.read_bytes())
+        doc["decision"] = "refused"
+        updater.write_text(json.dumps(doc), encoding="utf-8")
+        with mock.patch.object(m, "_readback_matches", side_effect=AssertionError("updater has not settled")):
+            self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_updater_attention"))
+        report = json.loads((proof / m.BRIDGE_PROOF_FILE).read_bytes())
+        self.assertFalse(report["release_bytes_verified"])
+        self.assertEqual(report["installed_readback"]["state"], "not_checked")
 
     def test_installed_v1_cli_checks_exact_code_without_enumerating_installed_or_private_data(self):
         home, core, installed, files = self._installed_v1_layout()
@@ -894,7 +1040,8 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
     def test_installed_v1_refuses_drift_even_if_manifest_and_version_match(self):
         home, _core, installed, _files = self._installed_v1_layout()
-        for rel in ("app/scripts/auto_updater.py", "app/scripts/telegram_status_notifier.py", "VERSION.json"):
+        for rel in ("app/scripts/auto_updater.py", "app/scripts/laptop_24x7_worker.py",
+                    "app/scripts/telegram_status_notifier.py", "VERSION.json"):
             with self.subTest(path=rel):
                 path = installed / rel
                 original = path.read_bytes()

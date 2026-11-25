@@ -534,7 +534,10 @@ def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
     return rc, notes
 
 
-_INSTALLED_REVIEW_FILES = (MANIFEST_NAME, "app/scripts/kit_version.py", *APP_FILES)
+# The supervisor loads the packaged worker alias before the deployment path.
+# Comparing only the manifest-listed worker would miss drift in that alias.
+_INSTALLED_REVIEW_FILES = (MANIFEST_NAME, "app/scripts/kit_version.py",
+                           "app/scripts/laptop_24x7_worker.py", *APP_FILES)
 _INSTALLED_REVIEW_OPTIONAL = ("app/scripts/telegram_status_notifier.py",)
 
 

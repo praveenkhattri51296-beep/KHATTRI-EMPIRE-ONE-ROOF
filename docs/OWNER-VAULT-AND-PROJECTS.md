@@ -260,8 +260,9 @@ Wrong commit, loose release or conflict copy holds review without writes.
 `--verify-installed-v1-home` for the reviewed physical `CORE-LIVE` slot,
 using the same version/hash/commit pins. A version string alone cannot pass:
 this compares `VERSION.json` and a fixed list of kit files to the verified
-release bytes, including the updater, guards, mirror and, if shipped, status
-notifier. Linked/reparse paths and changed or unreadable files fail closed.
+release bytes, including the updater, guards, mirror, both shipped worker
+paths and, if shipped, the status notifier. Linked/reparse paths and changed
+or unreadable files fail closed.
 It does not enumerate local folders or read keys, local config, runtime data
 or history. A match is a local timestamped comparison, not a claim that a
 process is running, a device is authenticated, or a receipt reached Drive.
@@ -301,8 +302,9 @@ inputs or credentials from this workflow. Do not revive retired bridge/bot
 routes. The existing updater's background watch (including sidecar recovery)
 and `9-APPLY-PENDING-UPDATE.cmd` do not enforce this preflight. A mirror HOLD
 is not an updater stop. Prove the actual route and pause/unaffected status
-before moving release files. No reviewed existing package clears this cutover;
-do not rebuild or replace one under the no-new-version scope.
+before moving release files. No reviewed existing package clears this cutover.
+Local draft builds are rehearsal artifacts only; build a live candidate from
+reviewed `main` after the release and device gates are satisfied.
 
 **V1 status link:** After device and Drive-folder review, bind the existing
 synced proof folder once on the laptop as described in the kit README. The
@@ -314,10 +316,32 @@ provider or device authentication. On each pass it rechecks the reported
 `01-CORE-KIT` route, the immediate feed layout and fresh local signals. A
 split or ambiguous feed stays on hold in the report. When the same bound
 route and fresh evidence match again, normal status resumes without a prompt.
-This checks names and file types, not package bytes. It does not move files,
-reset any halt, reconfigure the updater, or approve installs or publishing.
-Check source timestamps and freshness limits in the actual Drive folder. No
-raw logs/tests or FILE 04 copies are written. Keep older receipts as history.
+A report of the whole V1 home is not the exact `01-CORE-KIT` route. By
+itself this is a name/type and reported-status check, not a byte comparison.
+
+**Pinned proof path for an approved installation:** When binding the same
+reviewed folder, the local operator can supply the same three trusted release
+pins. The watcher then compares the fixed installed bytes when the updater
+reports `up_to_date` on the exact feed and the live-status inputs are current.
+It does not take pins or commands from Drive. The same `SYSTEM-MANIFEST.json`
+reports a match or hold; no new sender, input mailbox, or second updater feed.
+A restore, conflict or STOP during comparison must not be reported as fresh
+solely because the old file still exists.
+
+**Proof check from the operator side:** List the exact reviewed Drive proof
+folder for one non-conflicted report. Read that object's ID, revision, SHA-256
+and modified time, download that exact file, and recheck unchanged metadata.
+Run `laptop_runtime_mirror.py --review-proof` offline with that downloaded file,
+its separate provider metadata and the three trusted release pins. It checks
+that the receipt bytes match, the installed comparison is at most 90 seconds
+old, and the worker, scheduler and updater timestamps have not expired. A
+passing unsigned report is still not authenticated device identity, process
+or 24/7 uptime proof. Keep the exact target, trusted identity/key enrollment,
+Windows startup checks, backup/rollback and fresh provider receipt separate.
+
+The watcher never moves kit files, resets a halt, reconfigures the updater,
+opens vaults or approves installs or publishing. No raw logs/tests or FILE 04
+copies are written. Keep older receipts as history.
 
 **Owner-supplied but not re-enumerated here:** `00-SUPREME-LOYALTY`,
 `00-DELTA-EXCHANGE-RESEARCH-LAB` (inside A5), and

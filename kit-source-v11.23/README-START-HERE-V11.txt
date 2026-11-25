@@ -34,8 +34,9 @@ READ-ONLY INSTALLED FILE CHECK (after an approved install)
   place of --review-v1-home. Set --kit-root to the reviewed absolute physical
   CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
   VERSION.json alone cannot pass: this compares the fixed kit-file set with
-  the pinned release, including the updater and guards. It does not enumerate
-  the install, read keys or local settings, start a process, or upload proof.
+  the pinned release, including the updater, guards and both worker paths.
+  It does not enumerate the install, read keys or local settings, start a
+  process, or upload proof.
   A local timestamped match is not fresh device/Drive proof or Go-Live.
 
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT
@@ -52,12 +53,32 @@ ONE V1 STATUS FILE / AUTOMATIC RECONNECT
   the binding automatically. STOP, PAUSE, security halt and rollback still win.
   Tests and raw reports stay in place. Check the timestamps and freshness
   limits, not just the last reported state. The watcher rechecks the reported
-  01-CORE-KIT route and its immediate layout automatically. A split or ambiguous
-  feed is a hold in the summary. Normal status resumes when that same bound
-  route and fresh reports match, without a new prompt. This checks names and
-  file types only, not release hashes. It does not move files, reconfigure the
-  updater or authorize installs or publishing. The laptop must stay on with
-  Drive Desktop running. This link does not prove cloud delivery.
+  01-CORE-KIT route and its immediate layout automatically. A watcher scanning
+  the whole V1 home, a split feed or an ambiguous copy is not that exact route.
+  Normal reporting resumes when the same bound route and fresh reports match.
+  Without release pins this checks layout and reported status, not kit bytes.
+
+OPTIONAL INSTALLED BYTE READBACK IN THE SAME STATUS FILE
+  After an approved install, with the watcher stopped, add the same three
+  trusted release pins to the local --bind-dest command. The bind checks the
+  installed files before saving the pins. An existing same-folder binding
+  keeps its writer; a new release pin needs that same explicit local review.
+  The watcher compares the fixed kit files only when fresh reports agree and
+  the updater reports up_to_date on the exact feed. A mismatch or outage
+  never applies a repair or copies another kit. Restored matching inputs are
+  rechecked on the next pass. No vault, settings, keys or raw reports sync.
+
+  For provider readback, list the reviewed Drive proof folder. Download its
+  one exact SYSTEM-MANIFEST.json only if there is no conflict copy. Use the
+  SHA-256 and modified time from that same live provider object, not values
+  inside the file. Review from a trusted staged copy of the script:
+  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC>
+
+  A receipt over 90 seconds old or stale/mismatched runtime signals cannot
+  pass, even if the cloud file was just touched. A pass checks the bytes and
+  claims of one unsigned report, not device identity, 24/7 uptime or approval.
+  The kit needs a real running laptop and Drive Desktop. None of these checks
+  changes the updater, grants remote control or authorizes install or publish.
 
 HISTORICAL KIT NOTES (not current device status)
 KHATTRI SOVEREIGN CORE v11.23 — LAPTOP KIT (respawn command as one verbatim string: the popup bug really dies here)

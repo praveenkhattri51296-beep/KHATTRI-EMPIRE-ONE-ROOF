@@ -101,14 +101,12 @@ def _present(path: Path) -> bool:
     return True
 
 
-def halt_reason(kit: Path, runtime: Path, *, rollback=False) -> str | None:
+def halt_reason(kit: Path, runtime: Path) -> str | None:
     if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
         return "stop_env"
     for name, token in (("STOP", "stop"), ("PAUSE.flag", "pause"),
                         ("SECURITY-HALT.flag", "security_halt"), ("ROLLBACK-REQUESTED.flag", "rollback_requested")):
         for folder in (kit, kit / "app", runtime):
-            if rollback and folder == runtime and token == "rollback_requested":
-                continue  # Only the explicit reviewed recovery can consume this marker.
             try:
                 if _present(folder / name):
                     return token
@@ -454,6 +452,11 @@ def main(argv=None) -> int:
     if os.name != "nt":
         print("V1_OWNER_HOLD reason=native_windows_required", flush=True)
         return 2
+    if args.rollback:
+        # The legacy multi-item rename has no crash-recovery journal. Its
+        # Job can die on STOP, timeout, or owner exit between two moves.
+        print("V1_ROLLBACK_HOLD reason=crash_safe_stopped_recovery_required", flush=True)
+        return 2
     here = Path(__file__).resolve(strict=True)
     try:
         boot = _load(here.with_name("boot_preflight.py"), "_v1_boot")
@@ -473,9 +476,9 @@ def main(argv=None) -> int:
                 return mirror._physical_kit_root(CANONICAL_ROOT) == kit and _plain(runtime, stat.S_ISDIR)
 
             def allowed():
-                return route_current() and not halt_reason(kit, runtime, rollback=args.rollback)
+                return route_current() and not halt_reason(kit, runtime)
 
-            if not (args.watch or args.rollback or args.autostart_only):
+            if not (args.watch or args.autostart_only):
                 print("V1_OWNER_STATUS state=owner_not_observed install_route=matches_configuration_only", flush=True)
                 return 0
             if boot.prior_job_exists():
@@ -484,7 +487,7 @@ def main(argv=None) -> int:
             if _present(runtime) and not route_current():
                 print("V1_OWNER_HOLD reason=runtime_route_unconfirmed", flush=True)
                 return 2
-            reason = halt_reason(kit, runtime, rollback=args.rollback)
+            reason = halt_reason(kit, runtime)
             if reason:
                 print(f"V1_OWNER_HOLD reason={reason}", flush=True)
                 return 2
@@ -509,17 +512,6 @@ def main(argv=None) -> int:
                 if not all(_plain_file(kit / name) for name in (START_SCRIPT, KEEPALIVE_SCRIPT)):
                     return 2
                 return 0 if ensure_autostart(boot.system_directory()) else 2
-            if args.rollback:
-                requested = runtime / "ROLLBACK-REQUESTED.flag"
-                if not allowed() or not _plain_file(requested):
-                    return 2
-                # Only explicit, stopped rollback to a verified kit that keeps
-                # this same launch/ownership contract. Never start it from #9.
-                rc = _run_checked_job(boot.OwnedJob, "rollback", _script_argv(
-                    kit, "app/scripts/auto_updater.py", ["--rollback", "--kit-root", str(kit), "--runtime", str(runtime)]),
-                    kit, allowed, timeout=900, sleep=time.sleep, clock=time.monotonic)
-                print(f"V1_ROLLBACK rc={rc} runner_started=false", flush=True)
-                return rc
             runtime.mkdir(exist_ok=True)
             if not allowed():
                 return 2

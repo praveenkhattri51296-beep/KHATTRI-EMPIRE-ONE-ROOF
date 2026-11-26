@@ -21,6 +21,6 @@
 - **Time aur restart:** UTC with explicit offset; display Asia/Kolkata (+05:30) with date. Wrong, stale, future ya ambiguous timing HOLD; clock nahi badalna aur expired slot ko kal shift nahi karna. Same verified runner/kit aur previous result recheck; restart par duplicate kaam/prompt nahi.
 - **Auto-upload target:** Owner ka design GO recorded hai. Reviewed signed account/slot/asset/window scope active aur gates pass hone ke baad per-run approval nahi. Abhi uploader aur cutover HOLD hain; One-Tap publish nahi karta.
 - **Purana/new:** Storage sirf capacity batata hai. Purane logs, kit ZIPs, archives aur unclear duplicates waise hi; koi wipe, cold move ya vault access nahi. Prep sirf apni temporary file clean karta hai.
-- **Proof:** Clean release pin, asli Windows run, exact feed aur fresh proof alag checks hain. Ye button task create, update/install ya publish nahi karta. Manual Start, logon aur KeepAlive ek hi supervisor use karte hain. Ye 1-Tap PM2 ya poora setup start nahi karta.
+- **Proof:** Fresh report akeli kaafi nahi. Button Windows par check karta hai ki zaroori runner jobs abhi chal rahe hain; ye check sirf local hai. Button task create, update/install ya publish nahi karta. Manual Start, logon aur KeepAlive ek hi supervisor use karte hain. Windows rollback bhi HOLD hai.
 
 **Abhi release HOLD.** Is guide ya passing test ko install ya live deployment ka proof na samjho. Ek hi V1 home use hoga; active release, proof aur history alag rahenge.

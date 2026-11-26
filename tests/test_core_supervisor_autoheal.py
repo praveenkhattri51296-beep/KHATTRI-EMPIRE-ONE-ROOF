@@ -335,7 +335,7 @@ class StartAndTaskTests(unittest.TestCase):
         for mode, rc in (("--watch", 0), ("--autostart-only", 2), ("--rollback", 2), ("--once", 2)):
             self.assertEqual(SUP.main([mode]), rc)
         # Only the local module needed to acquire the lease was loaded.
-        self.assertEqual(self.loader.call_count - before, 4)
+        self.assertEqual(self.loader.call_count - before, 3)  # Rollback holds before loading anything.
         self.assertTrue(all(c.args[1] == "_v1_boot" for c in self.loader.call_args_list))
         self.start.assert_not_called()
         self.assertFalse(self.model.runtime.exists())
@@ -375,26 +375,24 @@ class StartAndTaskTests(unittest.TestCase):
         self.boot.port_available.assert_not_called()
         self.start.assert_not_called()
 
-    def test_rollback_is_explicit_with_a_marker_and_never_enters_watch(self):
+    def test_rollback_marker_does_not_start_an_interruptible_swap(self):
         self.model.runtime.mkdir()
         marker = self.model.runtime / "ROLLBACK-REQUESTED.flag"
+        marker.write_bytes(b"keep the failed boot marker")
+        before = {p: p.read_bytes() for p in self.model.kit.rglob("*") if p.is_file()}
         with mock.patch.object(self.boot, "OwnedJob", create=True), \
              mock.patch.object(SUP, "_run_checked_job", return_value=0) as recover:
+            self.assertEqual(SUP.main(["--watch"]), 2)
             self.assertEqual(SUP.main(["--rollback"]), 2)
             recover.assert_not_called()
-            marker.write_text("boot probe failed")
-            self.assertEqual(SUP.main(["--watch"]), 2)
-            recover.assert_not_called()
-            self.assertEqual(SUP.main(["--rollback"]), 0)
-            self.assertEqual(recover.call_args.args[1], "rollback")
-            self.assertIn("--rollback", recover.call_args.args[2])
             self.assertFalse(self.busy)
         self.start.assert_not_called()
+        self.assertEqual({p: p.read_bytes() for p in self.model.kit.rglob("*") if p.is_file()}, before)
 
-    def test_unconfirmed_packaged_worker_blocks_watch_task_install_and_rollback(self):
+    def test_unconfirmed_packaged_worker_blocks_watch_and_task_install(self):
         with mock.patch.object(SUP, "_load_worker", return_value=None), \
              mock.patch.object(SUP, "ensure_autostart") as register:
-            for mode in ("--watch", "--autostart-only", "--rollback"):
+            for mode in ("--watch", "--autostart-only"):
                 with self.subTest(mode=mode):
                     self.assertEqual(SUP.main([mode]), 2)
             register.assert_not_called()
@@ -510,6 +508,16 @@ class ProcessContractTests(unittest.TestCase):
                 self.assertEqual(mod.main(args), 2)
                 effect.assert_not_called()
 
+    def test_native_updater_rollback_holds_even_if_a_job_would_accept_it(self):
+        with (mock.patch.object(UPDATER, "os", SimpleNamespace(name="nt")),
+              mock.patch("runpy.run_path", return_value={"in_owned_job": lambda *_: True}) as boot,
+              mock.patch.object(UPDATER, "rollback_once") as rollback,
+              mock.patch.object(UPDATER, "_write_status") as write):
+            self.assertEqual(UPDATER.main(["--rollback"]), 2)
+        boot.assert_not_called()
+        rollback.assert_not_called()
+        write.assert_not_called()
+
     def test_local_legacy_inventory_only_projects_ids_and_controls_a_probe_job(self):
         system = Path("System32")
         target = r"D:\\Khattri-Supreme-V1\\CORE-LIVE\\KHATTRI-SUPREME-V1\\app\\scripts\\auto_updater.py"
@@ -558,6 +566,37 @@ class ProcessContractTests(unittest.TestCase):
                 fake.ReleaseMutex.assert_not_called()
             self.assertEqual(fake.ReleaseMutex.call_count, int(acquired))
             fake.CloseHandle.assert_called_once_with(12)
+
+    def test_probe_queries_only_live_membership_and_releases_handles(self):
+        def member(_process, _job, result):
+            result._obj.value = 1
+            return 1
+
+        for case in ("live", "exit_during_check", "not_a_member", "no_job", "no_process"):
+            with self.subTest(case=case):
+                kernel = mock.Mock()
+                kernel.OpenProcess.return_value = 9 if case != "no_process" else None
+                kernel.OpenJobObjectW.return_value = 12 if case != "no_job" else None
+                kernel.IsProcessInJob.side_effect = member if case != "not_a_member" else None
+                kernel.IsProcessInJob.return_value = 1
+                kernel.WaitForSingleObject.side_effect = [
+                    BOOT.WAIT_TIMEOUT, BOOT.WAIT_OBJECT_0 if case == "exit_during_check" else BOOT.WAIT_TIMEOUT,
+                ]
+                self.assertEqual(BOOT.owned_jobs_running({"worker": 91}, kernel=kernel, namespace="fixture"),
+                                 case == "live")
+                kernel.OpenProcess.assert_called_once_with(BOOT.PROCESS_QUERY_LIMITED_INFORMATION | BOOT.SYNCHRONIZE,
+                                                          False, 91)
+                if case != "no_process":
+                    kernel.OpenJobObjectW.assert_called_once_with(BOOT.JOB_OBJECT_QUERY, False, "fixture.Job.worker")
+                self.assertEqual([call.args[0] for call in kernel.CloseHandle.call_args_list],
+                                 [] if case == "no_process" else [9] if case == "no_job" else [12, 9])
+                kernel.TerminateJobObject.assert_not_called()
+                kernel.CreateJobObjectW.assert_not_called()
+        kernel = mock.Mock()
+        for invalid in ({}, {"unknown": 91}, {"worker": True}, {"worker": 0},
+                        {"worker": 91, "KHATTRI-SCHEDULER": 91}):
+            self.assertFalse(BOOT.owned_jobs_running(invalid, kernel=kernel))
+        self.assertEqual(kernel.mock_calls, [])
 
     def test_role_job_created_with_atomic_membership_or_not_at_all(self):
         fake = mock.Mock()
@@ -658,14 +697,15 @@ class NativeWindowsOwnershipTests(unittest.TestCase):
                     self.assertTrue(BOOT.prior_job_exists(namespace=namespace))
                     # Observe the original fixture handles, not a later PID lookup.
                     k = BOOT._kernel()
-                    k.OpenProcess.argtypes = (BOOT.W.DWORD, BOOT.W.BOOL, BOOT.W.DWORD)
-                    k.OpenProcess.restype = BOOT.W.HANDLE
                     receipts = (root / "test-pids").read_text().split()
                     self.assertEqual(len(receipts), 2)
+                    members = {"worker": int(receipts[0])}
+                    self.assertTrue(BOOT.owned_jobs_running(members, namespace=namespace))
+                    self.assertFalse(BOOT.owned_jobs_running({"worker": outside.pid}, namespace=namespace))
                     handles = []
                     try:
                         for pid in receipts:
-                            handle = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE only
+                            handle = k.OpenProcess(BOOT.SYNCHRONIZE, False, int(pid))
                             self.assertTrue(handle)
                             handles.append(handle)
                             self.assertEqual(k.WaitForSingleObject(handle, 0), BOOT.WAIT_TIMEOUT)
@@ -673,6 +713,7 @@ class NativeWindowsOwnershipTests(unittest.TestCase):
                         owner.wait(5)
                         for handle in handles:
                             self.assertEqual(k.WaitForSingleObject(handle, 5000), BOOT.WAIT_OBJECT_0)
+                        self.assertFalse(BOOT.owned_jobs_running(members, namespace=namespace))
                     finally:
                         for handle in handles:
                             k.CloseHandle(handle)

@@ -16,13 +16,17 @@ new rules authority; VERSION.json identifies the build, not the live laptop.
   1-TAP-START-HERE.md is navigation only. The installed 0-ONE-TAP-V1.cmd
   runs existing pending Stage-1 topic/idea prep only after exact installed
   bytes, the saved V1 release/route, the logon definition and fresh native
-  observer evidence match. It never launches a task, updater or second watcher.
+  observer evidence match. The current worker, scheduler, updater and mirror
+  must also still be running in their expected Windows Jobs. These are local
+  read-only checks before prep and each output, not remote uptime proof.
+  The launcher never starts a task, updater or second watcher.
   The existing canonical Windows junction is accepted only if its target is
   the known physical CORE-LIVE legacy directory. The mirror and Stage-1 use
   that same install, without creating, following or repairing any other link.
   It uses the same inputs and result names as the running scheduler. Matching
   outputs are reused; collisions stay in place; only this run's temp is removed.
-  STOP, PAUSE, security halt and rollback still win. Nothing is published.
+  STOP (including CONTROL_PLANE_STOP), PAUSE, security halt and rollback
+  markers still win. Nothing is published.
   Paper trading freshness comes only from the existing redacted nightly quote
   and its source time. Stale/missing is unverified, not offline; no trading
   system, orders, account or lock is read or changed by 1-Tap.
@@ -768,10 +772,10 @@ CURRENT WINDOWS OWNERSHIP (source behavior; not native or provider proof)
 
   #6 and #8 are status/preview only. #9 is a hold; it neither applies a
   release nor starts a process. The running updater remains an observer of
-  the pinned feed. Keep verified backups and history. During separately
-  approved stopped recovery, core_supervisor.py --rollback requires the
-  rollback marker and a verified backup with matching ownership files; an
-  earlier legacy boot layout stays on HOLD for reviewed offline recovery.
+  the pinned feed. Keep verified backups and history. Both Windows rollback
+  entry points hold without consuming the recovery marker. The legacy
+  per-file swap is not restart-safe if interrupted. A reviewed, crash-safe
+  stopped recovery and native rollback rehearsal are still required.
   No clock settings change: receipts use UTC (+00:00/Z); display and schedules
   retain IST (Asia/Kolkata, +05:30) where already configured.
 

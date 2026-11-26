@@ -14,9 +14,9 @@ when pinned. On Windows it tags a matching proof with the mirror process's
 run ID. --capture-windows-receipt reads that exact local artifact without
 starting a watcher. --review-proof checks a downloaded receipt without writing.
 --one-tap-status checks the binding and task without writes. --one-tap-resume
-uses the same reviewed native route and fresh matching runtime evidence to
-run only the existing staged topic and idea prep; it cannot start the legacy
-updater, install/start tasks or publish. The trading row quotes freshness of
+uses the same reviewed native route, fresh runtime evidence and live local
+Job checks to run only existing staged topic and idea prep. It cannot start
+the legacy updater, install/start tasks or publish. The trading row quotes freshness of
 the existing redacted paper-status export, never a broker or trading path.
 Nothing here repairs or activates a release, authorizes remote access, or
 attests device identity. Handoff and provider readback are separate checks.
@@ -552,6 +552,10 @@ BRIDGE_LOCK = ".v1-bridge.lock"
 BRIDGE_REPORT_LIMIT = 256 * 1024
 BRIDGE_SIGNAL_MAX_AGE = {"worker": 180, "scheduler": 120, "updater": 300}
 BRIDGE_READBACK_MAX_AGE = 90
+_PROOF_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 BRIDGE_PINNED_STATE = "pinned_local_reports_match"
 BRIDGE_READBACK_SCOPE = "fixed_kit_files"
 WINDOWS_RECEIPT_SCHEMA = "KHATTRI_V1_WINDOWS_OBSERVER_RECEIPT_V1"
@@ -662,14 +666,13 @@ def _version(raw: object) -> str | None:
 
 
 def _read_utc(raw: object) -> datetime | None:
-    if isinstance(raw, str) and len(raw) <= 48:
-        try:
-            when = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-            if when.tzinfo is not None:
-                return when.astimezone(timezone.utc)
-        except (ValueError, OverflowError):
-            pass
-    return None
+    # Do not normalize unknown offsets (-00:00) or malformed offset minutes.
+    if not isinstance(raw, str) or not _PROOF_TIMESTAMP.fullmatch(raw) or raw.endswith("-00:00"):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _bridge_utc(now: datetime | None) -> datetime:
@@ -1082,6 +1085,8 @@ def _bridge_writer(runtime: Path):
 
 
 def _bridge_halted(runtime: Path) -> bool:
+    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
+        return True
     for folder in (runtime.parent, runtime.parent / "app", runtime):
         for flag in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"):
             try:
@@ -1601,28 +1606,70 @@ def _prep_counts(modules: object) -> dict:
     return result
 
 
-def _load_pinned_stage1(root: Path, manifest: bytes):
-    entries = _decode_bridge_report(manifest).get("files")
-    if not isinstance(entries, dict):
-        raise ValueError("recipe_index_unavailable")
-    pins = {}
-    scripts = root / "app" / "scripts"
-    if not _plain_local_info(scripts.lstat(), stat.S_ISDIR):
-        raise ValueError("recipe_route_unavailable")
-    for name in ("stage1_suite", *_ONE_TAP_PREP):
-        entry = entries.get(f"app/scripts/{name}.py")
-        sha = entry.get("sha256") if isinstance(entry, dict) else None
-        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
-            raise ValueError("recipe_pin_unavailable")
-        pins[name] = sha
-    path = scripts / "stage1_suite.py"
+def _app_script_pin(entries: object, name: str) -> str:
+    entry = entries.get(f"app/scripts/{name}.py") if isinstance(entries, dict) else None
+    sha = entry.get("sha256") if isinstance(entry, dict) else None
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise ValueError("app_script_pin_unavailable")
+    return sha
+
+
+def _load_pinned_app_script(root: Path, name: str, sha: str):
+    path = root / "app" / "scripts" / f"{name}.py"
+    if not _plain_local_info(path.parent.lstat(), stat.S_ISDIR):
+        raise ValueError("app_script_route_unavailable")
     raw = _read_plain_local_bytes(path)
-    if not raw or hashlib.sha256(raw).hexdigest() != pins["stage1_suite"]:
-        raise ValueError("recipe_pin_mismatch")
-    module = ModuleType("_v1_stage1_prep")
+    if not raw or hashlib.sha256(raw).hexdigest() != sha:
+        raise ValueError("app_script_pin_mismatch")
+    module = ModuleType(f"_v1_one_tap_{name}")
     module.__file__ = str(path)
     exec(compile(raw, str(path), "exec"), module.__dict__)
+    return module
+
+
+def _load_pinned_stage1(root: Path, manifest: bytes):
+    entries = _decode_bridge_report(manifest).get("files")
+    pins = {name: _app_script_pin(entries, name) for name in ("stage1_suite", *_ONE_TAP_PREP)}
+    module = _load_pinned_app_script(root, "stage1_suite", pins["stage1_suite"])
     return module.resume_pending_content, pins
+
+
+def _load_pinned_job_probe(root: Path, manifest: bytes):
+    entries = _decode_bridge_report(manifest).get("files")
+    module = _load_pinned_app_script(root, "boot_preflight", _app_script_pin(entries, "boot_preflight"))
+    return module.owned_jobs_running
+
+
+_ONE_TAP_REQUIRED_JOBS = ("worker", "KHATTRI-DRIVE-MIRROR", "KHATTRI-SCHEDULER", "KHATTRI-AUTO-UPDATER")
+
+
+def _one_tap_reported_jobs(runtime: Path, version: str) -> dict[str, int] | None:
+    # This receipt selects only known roles and is not proof of liveness.
+    # The caller checks those exact PIDs against native Job/process handles.
+    status = _one_tap_binding(runtime / "core-supervisor-status.json")
+    worker = _one_tap_binding(runtime / "heartbeat.json")
+    now = _bridge_utc(None)
+    rows = status.get("sidecars")
+    if (status.get("schema") != "KHATTRI_CORE_SUPERVISOR_V1" or status.get("loop") != "watch"
+            or status.get("supervisor_state") not in ("running", "degraded")
+            or status.get("publish_authorized") is not False or not isinstance(rows, dict)
+            or _sample(status.get("generated_utc"), now, BRIDGE_READBACK_MAX_AGE)["state"] != "current"):
+        return None
+    pids = {}
+    for role in _ONE_TAP_REQUIRED_JOBS:
+        row = rows.get(role)
+        pid = row.get("pid") if isinstance(row, dict) and row.get("state") == "owned_running" else None
+        if type(pid) is not int or not 0 < pid <= 0xffffffff:
+            return None
+        pids[role] = pid
+    epoch = worker.get("sidecar_epoch")
+    if (worker.get("schema_version") != 11 or worker.get("ok") is not True
+            or type(worker.get("pid")) is not int or worker["pid"] != pids["worker"]
+            or worker.get("publish_authorized") is not False
+            or not isinstance(epoch, dict) or epoch.get("version") != version
+            or _sample(worker.get("updated_at_utc"), now, BRIDGE_SIGNAL_MAX_AGE["worker"])["state"] != "current"):
+        return None
+    return pids
 
 
 def _resume_pending_content(root: Path, runtime: Path, dest: Path, binding: dict,
@@ -1670,7 +1717,7 @@ def _resume_pending_content(root: Path, runtime: Path, dest: Path, binding: dict
         return (not issue and current is not None and current.get(WINDOWS_RUN_FIELD) == payload[WINDOWS_RUN_FIELD]
                 and _review_pinned_report(current, pin, None)[0] == 0)
 
-    def allowed() -> bool:
+    def evidence_current() -> bool:
         try:
             return (manifest_identity is not None and runtime_id is not None
                     and _folder_identity(runtime) == runtime_id
@@ -1689,6 +1736,23 @@ def _resume_pending_content(root: Path, runtime: Path, dest: Path, binding: dict
             return False
 
     result["resume_reason"] = "paused_or_evidence_changed"
+    if not evidence_current():
+        return result
+    # A recent synchronized receipt may outlive a stopped or restarted runner.
+    # Recheck the same owned jobs before using prep and at each local write.
+    result["resume_reason"] = "existing_owned_runner_not_current"
+    job_pids = _one_tap_reported_jobs(runtime, pin["version"])
+    if job_pids is None:
+        return result
+    try:
+        jobs_running = _load_pinned_job_probe(root, manifest)
+    except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
+        return result
+
+    def allowed() -> bool:
+        return (evidence_current() and _one_tap_reported_jobs(runtime, pin["version"]) == job_pids
+                and jobs_running(job_pids) and not _bridge_halted(runtime))
+
     if not allowed():
         return result
     try:

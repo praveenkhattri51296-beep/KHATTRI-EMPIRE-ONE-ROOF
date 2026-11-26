@@ -273,22 +273,28 @@ and existing native runtime, `0-ONE-TAP-V1.cmd` runs the same two staged
 content recipes as the existing scheduler (`stage1-topics.json` and
 `stage1-ideas.json`). The fixed Windows slot, saved pin, installed bytes,
 logon definition, one feed and current native observer/updater reports must
-agree first. If the canonical `CORE-LIVE\KHATTRI-SUPREME-V1` route is the
+agree first. A recent report can outlive a stopped runner. Before prep and
+before each output, One-Tap also queries whether the reported worker, mirror,
+scheduler and updater are still live in their expected Windows Jobs. This is
+read-only local evidence, not provider or 24/7 proof. If the canonical
+`CORE-LIVE\KHATTRI-SUPREME-V1` route is the
 supervisor's existing junction, only its exact known sibling
 `Khattri-Sovereign-Core-v11` is accepted as the physical install. One-Tap,
 the mirror and subsequent Stage-1 use that one install. Wrong targets,
 ordinary links, and a changed junction during prep hold the affected work;
-nothing creates or repairs the alias. STOP/PAUSE/security/rollback and
-release/route ambiguity still hold writes. Matching derived outputs are reused;
-conflicting files stay in place and do
-not block independent items. Only the current pass's own temp is removed.
+nothing creates or repairs the alias. STOP (including `CONTROL_PLANE_STOP`),
+PAUSE, security halt, rollback markers and release/route ambiguity still hold
+writes. Matching derived outputs are reused; conflicting files stay in place
+and do not block independent items. Only the current pass's own temp is removed.
 No new task, watcher, guide copy, feed, updater apply, or cross-provider sync
 is required by this path. The user need not click again for later scheduled
 prep. A successful prep pass is not observed logon or live deployment proof.
 The existing CORE-LIVE updater watch observes only the bound `01-CORE-KIT`
 release against the saved pin and installed bytes. A missing, changed or split
 feed holds; the watch does not apply a newer archive, scan history or choose a
-backup feed. Operator apply and rollback remain separate from this watch.
+backup feed. The Windows rollback commands remain on HOLD: an interrupted
+multi-file swap can leave the install incomplete. Retain the stop markers,
+backups and history until a separately reviewed crash-safe recovery is verified.
 The shipped One-Tap guide moves with an approved update; the previous guide
 stays in its existing kit backup and unrelated Markdown is not replaced.
 
@@ -374,8 +380,9 @@ Run `laptop_runtime_mirror.py --review-proof` offline with that downloaded file,
 its separate provider metadata and the three trusted release pins. It checks
 that the receipt bytes match, the installed comparison is at most 90 seconds
 old, and the worker, scheduler and updater timestamps have not expired.
-Timestamps with an explicit offset are normalized to UTC, never guessed
-from the displayed time zone. Capture the observer clock after reading, and
+Timestamps with a valid, known offset are normalized to UTC. Unknown and
+malformed offsets are rejected, never guessed from the displayed time zone.
+Capture the observer clock after reading, and
 recheck before handoff; a slow read or a clock step cannot renew old evidence.
 Future device/provider times and a provider time preceding the comparison
 are different from an expired report. Check the real clocks or the exact

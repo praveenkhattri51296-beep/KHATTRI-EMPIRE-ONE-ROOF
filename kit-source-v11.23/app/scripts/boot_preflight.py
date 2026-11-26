@@ -30,6 +30,8 @@ ERROR_ALREADY_EXISTS = 183
 ERROR_INSUFFICIENT_BUFFER = 122
 ERROR_FILE_NOT_FOUND = 2
 JOB_OBJECT_QUERY = 0x4
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+SYNCHRONIZE = 0x00100000
 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 JOB_OBJECT_BASIC_ACCOUNTING = 1
 JOB_OBJECT_EXTENDED_LIMIT = 9
@@ -85,7 +87,7 @@ def _kernel():
         "SetInformationJobObject": (b, h, C.c_int, p, d),
         "QueryInformationJobObject": (b, h, C.c_int, p, d, p),
         "TerminateJobObject": (b, h, W.UINT), "IsProcessInJob": (b, h, h, C.POINTER(b)),
-        "GetCurrentProcess": (h,), "CloseHandle": (b, h),
+        "GetCurrentProcess": (h,), "OpenProcess": (h, d, b, d), "CloseHandle": (b, h),
         "WaitForSingleObject": (d, h, d), "GetExitCodeProcess": (b, h, C.POINTER(d)),
         "InitializeProcThreadAttributeList": (b, p, d, d, C.POINTER(sz)),
         "UpdateProcThreadAttribute": (b, p, d, sz, p, sz, p, p),
@@ -162,6 +164,40 @@ def in_owned_job(*roles: str) -> bool:
         pass
     print("V1_ROLE_HOLD reason=not_in_supervisor_job", flush=True)
     return False
+
+
+def owned_jobs_running(pids: dict[str, int], *, kernel=None, namespace=NAMESPACE) -> bool:
+    """Query only the reported processes and exact named Jobs; never adopt or stop them."""
+    if (not pids or any(role not in ROLE_NAMES or type(pid) is not int or not 0 < pid <= 0xffffffff
+                        for role, pid in pids.items()) or len(set(pids.values())) != len(pids)):
+        return False
+    try:
+        k = kernel if kernel is not None else _kernel()
+        for role, pid in pids.items():
+            process = k.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, False, pid)
+            if not process:
+                return False
+            try:
+                if k.WaitForSingleObject(process, 0) != WAIT_TIMEOUT:
+                    return False
+                job = k.OpenJobObjectW(JOB_OBJECT_QUERY, False, _job_name(role, namespace))
+                if not job:
+                    return False
+                try:
+                    member = W.BOOL()
+                    if not k.IsProcessInJob(process, job, C.byref(member)) or not member.value:
+                        return False
+                finally:
+                    k.CloseHandle(job)
+                # An exit during the query, even after a positive membership
+                # result, is not a live process. Release the Job before rechecking.
+                if k.WaitForSingleObject(process, 0) != WAIT_TIMEOUT:
+                    return False
+            finally:
+                k.CloseHandle(process)
+        return True
+    except (AttributeError, OSError):
+        return False
 
 
 class OwnedJob:

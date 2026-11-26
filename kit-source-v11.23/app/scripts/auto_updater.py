@@ -6,9 +6,9 @@ The existing CORE-LIVE V1 watcher observes the single local bound
 already installed bytes reports up to date. Missing, split, or changed feeds
 hold without scanning history, falling back to another folder, or installing.
 
-The separate operator apply path and legacy watches outside that slot use the
-local Drive Desktop ZIP/index checks below. Watching the V1 feed is not
-approval to run an update or to publish.
+The legacy swap and rollback mechanics below remain for isolated rehearsal.
+Windows apply and rollback entry points stay on HOLD; observing the V1 feed
+is not approval to run an update or to publish.
 
 Zero remote backdoor: this module makes NO network calls. It reads only files
 Drive Desktop has already synced to disk. It never downloads, never uploads,
@@ -40,13 +40,10 @@ Swap (atomic per item, fully reversible):
     ``runtime/RESTART-FOR-UPDATE.flag``; the worker sees the flag, clears it and
     exits 2 so the START watchdog restarts it with the new code.
 
-Crash-safe watchdog (v11.11+): the first worker boot on swapped code must
-prove the kit healthy (``UPDATE-HEALTH-REQUIRED.json``) or it writes
-``ROLLBACK-REQUESTED.flag`` and exits 2. The START loop then runs this
-updater with ``--rollback``: the newest VERIFIED backup is swapped back
-(live code parked in ``runtime/failed-<ver>-<ts>/``, never deleted; live
-Owner secrets overwrite the backup's older copies), markers are consumed,
-and ``RESTART-FOR-UPDATE.flag`` reboots the worker on known-good code.
+Post-swap health (legacy): the first worker boot on swapped code still
+checks ``UPDATE-HEALTH-REQUIRED.json`` and can write ``ROLLBACK-REQUESTED.flag``.
+The current Windows runner does not consume that recovery marker or start a
+rollback. Per-item atomic renames do not make the whole swap crash-safe.
 
 Exit codes: 0 up-to-date or updated, 1 refused/error, 2 nothing to do yet.
 
@@ -1236,7 +1233,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--interval", type=int, default=300,
                         help="Seconds between passes in --watch mode")
     parser.add_argument("--rollback", action="store_true",
-                        help="Restore the newest verified backup (consumes rollback markers)")
+                        help="Legacy rehearsal: restore newest verified backup; Windows stays on HOLD")
     return parser.parse_args(argv)
 
 
@@ -1294,16 +1291,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if os.name == "nt":
         if args.rollback:
-            role = "rollback"
-        elif args.watch and not args.once:
-            role = "KHATTRI-AUTO-UPDATER"
-        else:
+            print("AUTO_ROLLBACK_REFUSED reason=crash_safe_stopped_recovery_required", flush=True)
+            return 2
+        if not args.watch or args.once:
             print("AUTO_UPDATE_REFUSED reason=separately_reviewed_v1_cutover_required", flush=True)
             return 2
         from runpy import run_path
 
         try:
-            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"](role)
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("KHATTRI-AUTO-UPDATER")
         except (OSError, KeyError, RuntimeError, SyntaxError):
             allowed = False
         if not allowed:
@@ -1329,7 +1325,7 @@ def main(argv: list[str] | None = None) -> int:
     explicit = Path(clean_path_arg(args.sync_dir)).expanduser() if args.sync_dir else None
 
     if args.rollback:
-        rc, notes = rollback_once(kit_root, runtime_dir, require_owned_boot=os.name == "nt")
+        rc, notes = rollback_once(kit_root, runtime_dir)
         for line in notes:
             print(line, flush=True)
         _write_status(runtime_dir, _build_status(

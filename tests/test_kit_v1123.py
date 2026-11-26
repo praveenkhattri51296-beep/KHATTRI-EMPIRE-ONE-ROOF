@@ -810,13 +810,13 @@ class V1123KeepaliveTests(unittest.TestCase):
         reviewed_drift = {
             "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
             "app/scripts/thermal_guard.py": "1338114641b4384127071a2fd068ed554d512141b55e6218a6afa4d76c2f3a7a",
-            "app/scripts/laptop_runtime_mirror.py": "27d3af6fb12c1a6e9361d5e8ed42e457b41b5673f2e828f94d2ee8448118e5fb",
-            "app/scripts/stage1_suite.py": "4ee0f45e34806c4b658acc97881faf3a9d34e7d10c9a8f926f484928e2db51ae",
+            "app/scripts/laptop_runtime_mirror.py": "4aa1d98a3f7d56fbbc26c2b27c267d08452c3d2c8378382b6ec07f0ba73cd33e",
+            "app/scripts/stage1_suite.py": "4300e41531e9f4de5916d10db3bb118649fd05b9480ef11eded28dfb90856dc1",
             "app/scripts/sovereign_scheduler.py": "0d591ba83564718a9afbbbeb1d3f3a18528debe0249fe0734dc9f5a5024571b6",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "5526a4fb482604ec77f0a22ca773b862d6f74d4611394a0a085592c3ffc81ca1",
+            "app/scripts/auto_updater.py": "a8710e26be2781fb5938aba399f4a3af1d02b2350a4bee6db4a001eab7f03fc8",
             "app/scripts/nightly_status.py": "e518ab1604299672b33624a7a4c2929d87f21c41b61bf409c82713692dcb6d14",
-            "app/scripts/boot_preflight.py": "cbe6f9656d24593d96adea5a6d4f2a24a5889cff84a38ec8b4d001a8dd4a9bbe",
+            "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
             "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",
             "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
         }

@@ -1266,6 +1266,27 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 "--release-sha256", self.release["zip_sha256"]]
         return mirror, runtime, proof, now, cli, pins
 
+    def _simulate_live_jobs(self, mirror, runtime, now):
+        expected = {"worker": 201, "KHATTRI-DRIVE-MIRROR": 202,
+                    "KHATTRI-SCHEDULER": 203, "KHATTRI-AUTO-UPDATER": 204}
+        heartbeat = runtime / "heartbeat.json"
+        heartbeat.write_text(json.dumps({**json.loads(heartbeat.read_bytes()), "pid": expected["worker"]}))
+        (runtime / "core-supervisor-status.json").write_text(json.dumps({
+            "schema": "KHATTRI_CORE_SUPERVISOR_V1", "loop": "watch", "supervisor_state": "running",
+            "generated_utc": now.isoformat(), "publish_authorized": False,
+            "sidecars": {name: {"state": "owned_running", "pid": pid} for name, pid in expected.items()},
+        }))
+
+        def job_probe(pids):
+            self.assertEqual(pids, expected)
+            return True
+
+        probe = mock.Mock(side_effect=job_probe)
+        patch = mock.patch.object(mirror, "_load_pinned_job_probe", return_value=probe)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return probe
+
     def test_one_tap_compares_bound_kit_but_not_a_live_claim_or_history_reader(self):
         m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
         root, home = runtime.parent, proof.parent
@@ -1320,6 +1341,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
     def test_one_tap_runs_existing_content_recipes_once_on_a_pinned_running_fixture(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self._simulate_live_jobs(m, runtime, now)
         root = runtime.parent
         self.assertEqual(m.main(cli + pins), 0)
         topics = runtime / "stage1-topics.json"
@@ -1398,6 +1420,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
     def test_resume_accepts_windows_creation_time_and_open_file_change_time(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self._simulate_live_jobs(m, runtime, now)
         root = runtime.parent
         (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["evening rain mystery"]}))
         (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["forest cabin mystery"]}))
@@ -1484,6 +1507,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
     def test_existing_windows_junction_runs_one_tap_and_continues_in_same_scheduler(self):
         m, alias, physical, proof, now, cli, pins = self._legacy_slot_fixture()
         runtime = physical / "runtime"
+        self._simulate_live_jobs(m, runtime, now)
         topics = runtime / "stage1-topics.json"
         topics.write_text(json.dumps({"topics": ["rainy evening mystery"]}))
         (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["forest cabin mystery"]}))
@@ -1561,6 +1585,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
     def test_resume_rechecks_junction_after_loading_the_pinned_recipe(self):
         m, alias, physical, _proof, now, cli, pins = self._legacy_slot_fixture()
         runtime = physical / "runtime"
+        self._simulate_live_jobs(m, runtime, now)
         (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["keep this original"]}))
         load = m._load_pinned_stage1
         with (_windows_junction(alias, physical) as (_info, target),
@@ -1583,6 +1608,72 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertIs(result["files_changed"], False)
         self.assertEqual(list(runtime.glob("igfb-prep-*.json")), [])
         self.assertEqual(list(runtime.glob(".stage1-*")), [])
+
+    def test_one_tap_holds_when_fresh_proof_outlives_the_runner(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["local fixture"]}))
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "_bridge_utc", return_value=now)):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            proof_file = proof / m.BRIDGE_PROOF_FILE
+            snapshot = proof_file.read_bytes()
+            self.assertEqual(json.loads(snapshot)["state"], m.BRIDGE_PINNED_STATE)
+            with mock.patch.object(m, "_load_pinned_stage1", side_effect=AssertionError("no prep without live runner")):
+                for evidence in ("no_runner_receipt", "fresh_receipt_but_job_gone", "worker_pid_changed"):
+                    with self.subTest(evidence=evidence):
+                        if evidence == "fresh_receipt_but_job_gone":
+                            probe = self._simulate_live_jobs(m, runtime, now)
+                            probe.side_effect = None
+                            probe.return_value = False
+                        elif evidence == "worker_pid_changed":
+                            probe.reset_mock()
+                            heartbeat = runtime / "heartbeat.json"
+                            heartbeat.write_text(json.dumps({**json.loads(heartbeat.read_bytes()), "pid": 409}))
+                        result = m._one_tap_status(root, resume=True)
+                        self.assertEqual(result["resume_reason"], "existing_owned_runner_not_current")
+                        self.assertIs(result["files_changed"], False)
+                        self.assertEqual(proof_file.read_bytes(), snapshot)
+                probe.assert_not_called()  # The drifted receipt is not a process selector.
+        self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
+
+    def test_one_tap_job_probe_loads_only_the_pinned_app_script(self):
+        m, runtime, _proof, _now, _cli, _pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        manifest = (root / "VERSION.json").read_bytes()
+        self.assertTrue(callable(m._load_pinned_job_probe(root, manifest)))
+        boot = root / "app/scripts/boot_preflight.py"
+        boot.write_bytes(boot.read_bytes() + b"\n# Synthetic unpinned drift.\n")
+        with self.assertRaisesRegex(ValueError, "app_script_pin_mismatch"):
+            m._load_pinned_job_probe(root, manifest)
+
+    def test_one_tap_rechecks_jobs_after_loading_the_pinned_recipe(self):
+        m, runtime, _proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        probe = self._simulate_live_jobs(m, runtime, now)
+        (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["existing topic fixture"]}))
+        load_stage1 = m._load_pinned_stage1
+
+        def load_then_stop_runner(*args):
+            loaded = load_stage1(*args)
+            probe.side_effect = None
+            probe.return_value = False
+            return loaded
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "_bridge_utc", return_value=now),
+              mock.patch.object(m, "_load_pinned_stage1", side_effect=load_then_stop_runner) as load):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            result = m._one_tap_status(root, resume=True)
+        load.assert_called_once()
+        self.assertEqual(result["execution_state"], "hold", result)
+        self.assertFalse(result["files_changed"])
+        self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
+        self.assertFalse(list(runtime.glob(".stage1-*")))
 
     def test_resume_needs_fresh_exact_route_report_and_never_changes_binding(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
@@ -2307,6 +2398,26 @@ class V1OneTapTests(unittest.TestCase):
             for mode in ("--one-tap-status", "--one-tap-resume"):
                 with self.subTest(mode=mode, extra=extra), mock.patch("sys.stderr"), self.assertRaises(SystemExit):
                     m.main([mode, *extra])
+
+    def test_receipt_time_requires_a_known_well_formed_offset(self):
+        now = datetime(2026, 11, 25, 13, 0, tzinfo=timezone.utc)
+        for raw in ("2026-11-25T13:00:00Z", "2026-11-25T18:30:00+05:30", "2026-11-25T13:00:00+00:00"):
+            with self.subTest(valid=raw):
+                self.assertEqual(self.m._read_utc(raw), now)
+        for raw in ("2026-11-25T13:00:00-00:00", "2026-11-25T18:30:00+04:90",
+                    "2026-11-25 13:00:00Z", "2026-11-25T13:00:00+0000",
+                    "2026-11-25T13:00:00", "2026-11-25T25:00:00Z"):
+            with self.subTest(invalid=raw):
+                self.assertEqual(self.m._sample(raw, now, 90)["state"], "unknown")
+        self.assertEqual(self.m._sample("2026-11-25T13:00:01Z", now, 90)["state"], "unknown")
+
+    def test_global_stop_holds_bridge_and_prep_without_probing_files(self):
+        suite = load_kit_module("stage1_suite.py")
+        runtime = Path.cwd() / "runtime"
+        with (mock.patch.dict(os.environ, {"CONTROL_PLANE_STOP": "true"}),
+              mock.patch.object(Path, "lstat", side_effect=AssertionError("stop before checking paths"))):
+            self.assertTrue(self.m._bridge_halted(runtime))
+            self.assertFalse(suite._content_running(runtime.parent, runtime))
 
     def test_one_tap_does_not_even_probe_a_trading_install_route(self):
         m = self.m

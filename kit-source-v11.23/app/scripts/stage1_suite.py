@@ -327,6 +327,8 @@ def _load_content_builder(scripts_dir: Path, name: str, function: str, pins: dic
 
 
 def _content_running(kit_root: Path, runtime: Path) -> bool:
+    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
+        return False
     for folder in (kit_root, kit_root / "app", runtime):
         for flag in _CONTENT_HALT_FLAGS:
             try:

@@ -137,13 +137,14 @@ APP_FILES = (
 
 
 # Fixed build-time policy, not private device settings or data. The strict
-# builder also requires these five shipped mirrors to match the root blobs.
+# builder also requires these shipped mirrors to match the root blobs.
 _SHIPPED_POLICY_FILES = (
     "app/config/ch1-youtube-launch-schedule.json",
     "app/config/operator-command-contract.json",
     "app/config/laptop-owner-approval-bridge-contract.json",
     "app/config/owner-intervention-budget.json",
     "app/config/owner-operator-charter.json",
+    "app/config/retention-policy.json",
 )
 
 

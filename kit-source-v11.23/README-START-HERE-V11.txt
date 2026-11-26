@@ -1,11 +1,11 @@
 KHATTRI SUPREME V1 — LAPTOP KIT / READ FIRST
 
-Sole V1 rules reference (exact existing FILE-04 Master; S001 only):
-  https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view
-  KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)
-Each new session rechecks the exact ID, parent, revision, bytes and SHA-256
-in app/config/operator-command-contract.json. S002 onward is history only.
-Mismatch: hold the affected work; no title, recency or archive fallback.
+Sole V1 target rules reference (V1 Master):
+  https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit
+Check the exact non-trashed Drive ID, parent and text/plain export size and
+SHA-256 in app/config/operator-command-contract.json. The old FILE-04
+baseline and shorter same-title Doc are history, not fallbacks. Drift only
+defers dependent work; running safety gates and live authorizations remain.
 Historical references, not startup targets:
   FILE 04: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
   Its retired folder (not the current FILE-04): https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
@@ -42,8 +42,10 @@ OWNER OFFLINE: APPROVED PREP AND MONITORING ONLY
   Owner absence, a GO flag, or a green check is not publish authorization.
   Current execution locks keep CH1 public Go-Live manual, CH2/IG/FB prep-only
   and trading/finance locked. The Master pin does not change them.
-  Storage is capacity-report-only. Scheduled storage/thermal work does not
-  compress, dedupe, erase or cold-route old files, and the owner does not start
+  Storage is capacity-report-only. V1 Master Section 17 is mirrored in
+  app/config/retention-policy.json for metadata review only; no move/purge.
+  Scheduled storage/thermal work does not compress, dedupe, erase or
+  cold-route old files, and the owner does not start
   the worker scratch sweeper. Existing logs, releases and backups stay put.
   The pinned CH1 verifier checks signed scope; it does not attest a running
   publisher or grant unattended access. Actual Owner-offline publishing would
@@ -87,8 +89,9 @@ READ-ONLY INSTALLED FILE CHECK (after an approved install)
   CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
   VERSION.json alone cannot pass: this compares the fixed kit-file set with
   the pinned release, including the updater, guards, both worker paths and
-  five shipped policy files (schedule, operator, device bridge, intervention
-  budget, and charter). Missing or changed policy bytes hold the readback.
+  six shipped policy files (schedule, operator, device bridge, intervention
+  budget, charter, and retention/Section 17). Missing or changed policy bytes
+  hold the readback.
   It does not enumerate the install, read keys or other local settings,
   start a process, or upload proof.
   A local timestamped match is not fresh device/Drive proof or Go-Live.

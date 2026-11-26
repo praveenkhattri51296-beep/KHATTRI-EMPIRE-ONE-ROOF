@@ -60,6 +60,7 @@ MIRRORED_POLICY_RELS = (
     "config/laptop-owner-approval-bridge-contract.json",
     "config/owner-intervention-budget.json",
     "config/owner-operator-charter.json",
+    "config/retention-policy.json",
 )
 WORKER_KIT_TARGETS = (
     Path("app/deployment/ch1_ch2_worker/worker.py"),

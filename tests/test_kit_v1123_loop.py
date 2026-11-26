@@ -8,6 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+import errno
 import hashlib
 import importlib.util
 import json
@@ -1118,28 +1119,29 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertIn("reason=candidate_manifest_duplicate_field", notes[0])
 
     def test_matching_release_hash_does_not_hide_a_missing_shipped_policy(self):
-        member = "app/config/operator-command-contract.json"
-        prefix = "KHATTRI-SUPREME-V1/"
-        candidate = self.sync.parent / "missing-shipped-policy"
-        candidate.mkdir()
-        candidate_zip = candidate / self.zip.name
-        lines = self.companion.read_text(encoding="utf-8").splitlines(keepends=True)
-        index = "".join(line for line in lines if not line.rstrip("\n").endswith(f"  {member}")).encode()
-        self.assertEqual(len(index.splitlines()), len(lines) - 1)
-        (candidate / self.companion.name).write_bytes(index)
-        with (zipfile.ZipFile(self.zip) as source,
-              zipfile.ZipFile(candidate_zip, "x", compression=zipfile.ZIP_DEFLATED) as target):
-            for name in source.namelist():
-                if name != prefix + member:
-                    data = index if name == prefix + self.kit_version.SHA_INDEX_NAME else source.read(name)
-                    target.writestr(name, data)
-        rc, notes = self.kit_version.review_update_source(
-            self.installed, candidate, version=self.VERSION,
-            zip_sha256=hashlib.sha256(candidate_zip.read_bytes()).hexdigest(),
-            expected_main_commit=self.COMMIT,
-        )
-        self.assertEqual(rc, 1)
-        self.assertIn("reason=required_policy_member_missing", notes[0])
+        for member in ("app/config/operator-command-contract.json", "app/config/retention-policy.json"):
+            with self.subTest(member=member):
+                prefix = "KHATTRI-SUPREME-V1/"
+                candidate = self.sync.parent / ("missing-shipped-policy-" + Path(member).stem)
+                candidate.mkdir()
+                candidate_zip = candidate / self.zip.name
+                lines = self.companion.read_text(encoding="utf-8").splitlines(keepends=True)
+                index = "".join(line for line in lines if not line.rstrip("\n").endswith(f"  {member}")).encode()
+                self.assertEqual(len(index.splitlines()), len(lines) - 1)
+                (candidate / self.companion.name).write_bytes(index)
+                with (zipfile.ZipFile(self.zip) as source,
+                      zipfile.ZipFile(candidate_zip, "x", compression=zipfile.ZIP_DEFLATED) as target):
+                    for name in source.namelist():
+                        if name != prefix + member:
+                            data = index if name == prefix + self.kit_version.SHA_INDEX_NAME else source.read(name)
+                            target.writestr(name, data)
+                rc, notes = self.kit_version.review_update_source(
+                    self.installed, candidate, version=self.VERSION,
+                    zip_sha256=hashlib.sha256(candidate_zip.read_bytes()).hexdigest(),
+                    expected_main_commit=self.COMMIT,
+                )
+                self.assertEqual(rc, 1)
+                self.assertIn("reason=required_policy_member_missing", notes[0])
 
     def test_duplicate_index_entry_refused(self):
         before = self.companion.read_bytes()
@@ -2279,6 +2281,85 @@ class V1PendingPrepTests(unittest.TestCase):
         self.assertFalse((self.runtime / "igfb-prep-same-name.json").exists())
         self.assertTrue((self.runtime / "igfb-prep-different-item.json").is_file())
         self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_transient_input_sharing_failure_recovers_and_reuses_existing_output(self):
+        self._topics("sample topic")
+        topics = self.runtime / "stage1-topics.json"
+        original_read = self.s._read_stable_file
+        tries = 0
+
+        def read(path, limit):
+            nonlocal tries
+            if path == topics:
+                tries += 1
+                if tries == 1:
+                    raise BlockingIOError(errno.EAGAIN, "fixture sharing failure")
+            return original_read(path, limit)
+
+        with (mock.patch.object(self.s, "_read_stable_file", side_effect=read),
+              mock.patch.object(self.s.time, "sleep") as sleep):
+            state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["state"], state["created"]), ("ok", 1))
+        self.assertEqual(sleep.call_count, 1)
+        output = self.runtime / "igfb-prep-sample-topic.json"
+        original = output.read_bytes()
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["reused"], 1)
+        self.assertEqual(output.read_bytes(), original)
+
+    def test_retry_does_not_resume_on_changed_input_or_halt(self):
+        self._topics("sample topic")
+        topics = self.runtime / "stage1-topics.json"
+        original_read = self.s._read_stable_file
+        for issue in ("input_changed", "paused"):
+            with self.subTest(issue=issue):
+                calls = []
+
+                def read(path, limit):
+                    calls.append(path)
+                    if len(calls) == 1:
+                        raise BlockingIOError(errno.EAGAIN, "fixture sharing failure")
+                    return original_read(path, limit)
+
+                def during_backoff(_):
+                    if issue == "input_changed":
+                        # Replace the fixture generation atomically; do not rely
+                        # on rapid same-size writes getting distinct mtimes.
+                        replacement = self.runtime / "fixture-replacement.json"
+                        replacement.write_text('{"topics":["sample other"]}')
+                        replacement.replace(topics)
+                    else:
+                        (self.runtime / "PAUSE.flag").write_bytes(b"fixture pause")
+
+                with (mock.patch.object(self.s, "_read_stable_file", side_effect=read),
+                      mock.patch.object(self.s.time, "sleep", side_effect=during_backoff)):
+                    state = self.s._run_igfb(SCRIPTS, self.runtime)
+                self.assertEqual(state["created"], 0)
+                self.assertEqual(calls, [topics])
+                self.assertFalse(list(self.runtime.glob("igfb-prep-*.json")))
+        self.assertEqual((self.runtime / "PAUSE.flag").read_bytes(), b"fixture pause")
+
+    def test_busy_budget_only_defers_affected_recipe_then_reenters(self):
+        self._topics("sample topic")
+        (self.runtime / "stage1-ideas.json").write_text('{"ideas":["safe local idea"]}')
+        original_read = self.s._read_stable_file
+        pins = {name: hashlib.sha256((SCRIPTS / f"{name}.py").read_bytes()).hexdigest()
+                for name in ("igfb_prep", "pillar_package")}
+
+        def read(path, limit):
+            if path.name == "stage1-topics.json":
+                raise BlockingIOError(errno.EAGAIN, "fixture sharing failure")
+            return original_read(path, limit)
+
+        with (mock.patch.object(self.s, "_read_stable_file", side_effect=read),
+              mock.patch.object(self.s.time, "sleep") as sleep):
+            report = self.s.resume_pending_content(KIT_SOURCE, self.runtime, guard=lambda: True, pins=pins)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual((report["igfb_prep"]["state"], report["igfb_prep"]["reason"]),
+                         ("pending", "content_input_busy"))
+        self.assertEqual(report["pillar_package"]["created"], 1)
+        report = self.s.resume_pending_content(KIT_SOURCE, self.runtime, guard=lambda: True, pins=pins)
+        self.assertEqual(report["igfb_prep"]["created"], 1)
+        self.assertEqual(report["pillar_package"]["reused"], 1)
 
     def test_reuses_release_era_recipe_output_without_rewriting(self):
         old_topic = '\"a rainy evening\"'

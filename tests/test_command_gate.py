@@ -133,16 +133,27 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertEqual(ROOT / index["parity"]["repo_config"], contract_path)
         self.assertTrue((ROOT / index["parity"]["repo_doc"]).is_file())
         master = index["canonical_source_of_truth"]["owner_rules_document"]
-        self.assertEqual(master["name"], "KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)")
-        self.assertEqual(master["drive_file_id"], "1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr")
-        self.assertEqual(master["drive_folder_id"], "1F00jQpDxFatbN6v_AeOGa20UIQaSjuOy")
-        self.assertEqual(master["state"], "PINNED_REFERENCE_ONLY")
-        self.assertEqual(master["current_section"], "S001")
-        self.assertEqual(master["head_revision_id"], "0Bym4InNHDVQyWkE4R0F5VlBnNTA5dFFlSFYrUkxoYUN3dGZVPQ")
-        self.assertEqual(master["sha256"], "903b1d64ac183d4de0471c6ac50617981fbad969c22b5a6bfe61f58b31167534")
-        self.assertEqual(master["size_bytes"], 268913)
-        self.assertIn("S002 onward is history only", master["lookup"])
-        self.assertNotEqual(master["drive_file_id"], index["owner_rules_references"]["file_04_history"]["drive_file_id"])
+        self.assertEqual(master["name"],
+                         "KHATTRI SUPREME V1 – Consolidated 24/7 Online Offline Auto Live One Tap Double Click Master V1")
+        self.assertEqual(master["drive_file_id"], "1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY")
+        self.assertEqual(master["drive_parent_id"], "1Vh4Yv-C5yf-T55MTUvfV_4hZotwdsXz4")
+        self.assertEqual(master["mime_type"], "application/vnd.google-apps.document")
+        self.assertEqual(master["observed_drive_version"], "18")
+        self.assertEqual(master["state"], "PINNED_TARGET_RULES_ONLY")
+        self.assertEqual(master["export_mime_type"], "text/plain")
+        self.assertEqual(master["export_sha256"], "e8aec743a6970708d85f948a394a3428c83e1e22c70aae03668ca3797a0d7b96")
+        self.assertEqual(master["export_size_bytes"], 19725)
+        self.assertIn("same-title fallback", master["lookup"])
+        history = index["owner_rules_references"]
+        self.assertNotEqual(master["drive_file_id"], history["file_04_history"]["drive_file_id"])
+        previous = history["previous_double_click_master"]
+        self.assertEqual(previous["state"], "HISTORICAL_REFERENCE_ONLY")
+        self.assertIs(previous["authorizes_actions"], False)
+        baseline = history["file_04_consolidated_baseline"]
+        self.assertEqual(baseline["drive_file_id"], "1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr")
+        self.assertEqual(baseline["sha256"], "903b1d64ac183d4de0471c6ac50617981fbad969c22b5a6bfe61f58b31167534")
+        self.assertEqual(baseline["state"], "HISTORICAL_REFERENCE_ONLY")
+        self.assertIs(baseline["authorizes_actions"], False)
         self.assertIs(master["authorizes_actions"], False)
         self.assertNotIn("body", master)
         self.assertEqual(contract_path.read_bytes(),
@@ -158,7 +169,12 @@ class OperatorCommandGateTests(unittest.TestCase):
                 text = (ROOT / name).read_text(encoding="utf-8")
                 self.assertEqual(text.count(file_url), 1)
                 self.assertEqual(text.count(folder_url), 1)
-                self.assertEqual(text.count(f"https://drive.google.com/file/d/{master['drive_file_id']}/view"), 1)
+        for name in ("AGENTS.md", "CLAUDE.md", "README.md", "START-HERE.md", index["parity"]["repo_doc"],
+                     "kit-source-v11.23/README-START-HERE-V11.txt", "kit-source-v11.23/1-TAP-START-HERE.md"):
+            with self.subTest(name=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertEqual(text.count(f"https://docs.google.com/document/d/{master['drive_file_id']}/edit"), 1)
+                self.assertNotIn("S001 only", text)
         self.assertEqual(len({doc["drive_folder_id"], doc["archive_folder_id"],
                               doc["drive_file_id"]}), 3)
         self.assertTrue(index["locks"]["second_file_04_forbidden"])

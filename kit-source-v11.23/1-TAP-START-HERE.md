@@ -10,7 +10,7 @@
 | [Dropbox · V1 home](https://www.dropbox.com/home/OWNER-AUTO-HOME/KHATTRI%20SUPREME%20V1) | Backup/reference. Isko doosra update feed mat samjho. |
 | Installed Windows kit | `0-ONE-TAP-V1.cmd` — approved current kit aur running setup verify ho, tab ek double-click se existing pending local prep. **Is branch ka resume abhi laptop par verified nahi hai.** |
 
-**Rules:** Sirf [FILE-04 · final Master](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view), **S001**. Har nayi session mein `app/config/operator-command-contract.json` ka exact ID, parent, revision aur SHA-256 check karo. S002 onward aur purane copies history hain. Mismatch ho toh affected kaam HOLD; naam ya newest file dekhkar fallback nahi.
+**Rules:** Sirf [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit) target rules ke liye. `app/config/operator-command-contract.json` se exact Drive ID, parent aur `text/plain` export size/SHA-256 verify karo. Purana FILE-04 aur same-title copies fallback nahi hain. Drift par sirf dependent kaam wait kare; live permissions aur safety gates change nahi hote.
 
 ## Verification ke baad: ek tap sirf pending local prep ke liye
 
@@ -20,7 +20,7 @@
 - **Owner offline:** Verified running laptop par already-approved prep, checks aur limited retries; no manual routine work, repeat approval ya popup. Unchanged HOLD internal rakho. Laptop sleep/band ho toh local kaam nahi chalega; net band ho toh upload nahi. Missing cloud receipt means unverified.
 - **Time aur restart:** UTC with explicit offset; display Asia/Kolkata (+05:30) with date. Wrong, stale, future ya ambiguous timing HOLD; clock nahi badalna aur expired slot ko kal shift nahi karna. Same verified runner/kit aur previous result recheck; restart par duplicate kaam/prompt nahi.
 - **Auto-upload target:** Owner ka design GO recorded hai. Reviewed signed account/slot/asset/window scope active aur gates pass hone ke baad per-run approval nahi. Abhi uploader aur cutover HOLD hain; One-Tap publish nahi karta.
-- **Purana/new:** Storage sirf capacity batata hai. Purane logs, kit ZIPs, archives aur unclear duplicates waise hi; koi wipe, cold move ya vault access nahi. Prep sirf apni temporary file clean karta hai.
+- **Purana/new:** Storage sirf capacity batata hai. V1 Master §17 audit policy kit mein mirrored hai; audit pass ka matlab live delete ya move nahi. Purane logs, kit ZIPs, archives aur unclear duplicates waise hi; koi wipe, cold move ya vault access nahi. Prep sirf apni temporary file clean karta hai.
 - **Proof:** Fresh report akeli kaafi nahi. Button Windows par check karta hai ki zaroori runner jobs abhi chal rahe hain; ye check sirf local hai. Button task create, update/install ya publish nahi karta. Manual Start, logon aur KeepAlive ek hi supervisor use karte hain. Pending update, restart ya rollback ho toh sab HOLD; dobara click se markers ya backup nahi hatenge.
 
 **Abhi release HOLD.** Is guide ya passing test ko install ya live deployment ka proof na samjho. Ek hi V1 home use hoga; active release, proof aur history alag rahenge.

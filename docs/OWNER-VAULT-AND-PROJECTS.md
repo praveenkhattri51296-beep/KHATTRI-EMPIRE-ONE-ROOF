@@ -195,7 +195,7 @@ and [sync conflicts](https://github.com/cryptomator/docs/blob/main/docs/desktop/
 Written 2026-11-19. Every `drive_id` below was resolved **live** through the Drive
 API that day; each row carries the name and timestamp actually returned. Rows that
 could not be verified say so instead of guessing. This block is a read-only map:
-**it flips no flag and grants no authority.** Current navigation: [FILE-04 · KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view) in the [existing inner FILE-04 folder](https://drive.google.com/drive/folders/1F00jQpDxFatbN6v_AeOGa20UIQaSjuOy) is the only rules reference. Use **S001** after matching the exact provider object, content revision, byte size and SHA-256 in `config/operator-command-contract.json`. S002 onward, [original FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view) and its [retired folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi) are historical, not an alternate authority or fallback. This newer pin does not rewrite the dated observations below.
+**it flips no flag and grants no authority.** The [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit) is the single target rules reference. Verify its exact non-trashed object, parent and raw text export pin in `config/operator-command-contract.json`. [Former FILE-04 baseline](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view), [original FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view) and its [retired folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi) are historical; no same-title or archive fallback. This pin does not rewrite dated observations or grant access.
 This map, the kit readme and `config/operator-command-contract.json` are
 navigation only. Old copies stay untouched. No move, deletion, share, install,
 vault access or publish grant follows from this map or from a title match.
@@ -258,9 +258,9 @@ Wrong commit, loose release or conflict copy holds review without writes.
 using the same version/hash/commit pins. A version string alone cannot pass:
 this compares `VERSION.json` and a fixed list of kit files to the verified
 release bytes, including the updater, guards, mirror, both shipped worker
-paths, and the notifier if present. The five shipped policy snapshots (schedule,
-operator, device bridge, intervention budget, and charter) are required for
-release review and compared by installed byte readback. Linked/reparse paths
+paths, and the notifier if present. The six shipped policy snapshots (schedule,
+operator, device bridge, intervention budget, charter, and retention/§17) are
+required for release review and compared by installed byte readback. Linked/reparse paths
 and missing, changed or unreadable files hold. The checker does not enumerate
 the install or read keys, other local settings, runtime data or history. A
 match is a local timestamped comparison, not a claim that a process is running,

@@ -1,6 +1,6 @@
 # KHATTRI SUPREME V1 — Repository Guidance
 
-The sole V1 rule reference is [FILE-04 · KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view). At each new session, use the exact object and verified content pin in `config/operator-command-contract.json`; read **S001 only** as current rules. S002 onward, earlier FILE-04 objects, same-title copies and the snapshot below are history, never a fallback. Missing or changed bytes: hold the affected work and record it internally. No new Doc or copied rules. `AGENTS.md` and `CLAUDE.md` describe repo handling, not another rule authority, a command feed, or deployment proof. GitHub `main` is the code source.
+The sole V1 target rule reference is the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit). Before rules-dependent work, match the exact non-trashed Drive object, parent, `text/plain` export size and SHA-256 in `config/operator-command-contract.json`. The prior FILE-04 .docx and shorter same-title Doc are preserved, never fallbacks; if the pin is unavailable or different, defer only dependent work. `AGENTS.md` and `CLAUDE.md` are repo guidance, not a second rulebook. GitHub `main` is the code source. The Master sets the target; a verified signed scope and executable gates govern live actions.
 
 ## Clock and evidence
 Use explicit UTC offsets (`Z` or `+00:00`) for stored instants and convert to

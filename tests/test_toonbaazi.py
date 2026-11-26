@@ -77,6 +77,47 @@ class ToonbaaziCanonTests(unittest.TestCase):
             self.assertEqual(result["matched"], 0)
             self.assertIn("look-ahead", result["rejected"][0]["reason"])
 
+    def test_backtest_defers_bad_rows_and_does_not_double_count_ambiguous_matches(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            state.mkdir()
+            h = {"registered_at": "2026-01-01T00:00:00Z", "prediction": {"ctr": 4}}
+            v = {"published_at": "2026-01-02T00:00:00Z", "ctr": 5}
+            hypotheses = [None, {**h, "slug": "clean"}, {**h, "slug": "duplicate"},
+                          {**h, "slug": "unknown-time", "registered_at": "2026-01-01T00:00:00-00:00"},
+                          {**h, "slug": "invalid-metric", "prediction": {"ctr": True}},
+                          {**h, "slug": "nan-metric", "prediction": {"ctr": float("nan")}}]
+            observations = ["bad", *[{**v, "slug": key} for key in
+                                      ("clean", "duplicate", "duplicate", "unknown-time", "invalid-metric", "nan-metric")]]
+            (state / "creative-hypotheses.json").write_text(json.dumps({"hypotheses": hypotheses}))
+            (state / "analytics.json").write_text(json.dumps({"videos": observations}))
+            result = backtest(root)
+            self.assertEqual(result["matched"], 1)
+            self.assertEqual(result["mean_absolute_error"], 1.0)
+            self.assertEqual(result["status"], "waiting-data")
+            self.assertEqual({row["key"] for row in result["rejected"]}, {"duplicate", "unknown-time"})
+
+    def test_backtest_replays_local_snapshot_after_truncated_input_without_writing_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            state.mkdir()
+            hypotheses = [{"slug": str(i), "registered_at": "2026-01-01T05:30:00+05:30",
+                           "prediction": {"ctr": 4}} for i in range(5)]
+            videos = [{"slug": str(i), "published_at": "2026-01-02T00:00:00Z", "ctr": 5} for i in range(5)]
+            (state / "creative-hypotheses.json").write_text(json.dumps({"hypotheses": hypotheses}))
+            snapshot = state / "analytics.json"
+            snapshot.write_bytes(b"null")  # An invalid snapshot may be present after an outage.
+            self.assertEqual(backtest(root)["matched"], 0)
+            self.assertEqual(snapshot.read_bytes(), b"null")
+            recovered = json.dumps({"videos": videos}).encode()
+            snapshot.write_bytes(recovered)
+            first = backtest(root)
+            self.assertEqual((first["matched"], first["status"]), (5, "calibrated"))
+            self.assertEqual(first, backtest(root))
+            self.assertEqual(snapshot.read_bytes(), recovered)
+
     def test_exact_owner_name_is_locked_without_faking_live_channel_deployment(self):
         brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())
         canon=json.loads((ROOT/"toonbaazi/series-canon.json").read_text())

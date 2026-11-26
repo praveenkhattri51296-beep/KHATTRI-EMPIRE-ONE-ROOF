@@ -811,8 +811,8 @@ class V1123KeepaliveTests(unittest.TestCase):
         reviewed_drift = {
             "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
             "app/scripts/thermal_guard.py": "1338114641b4384127071a2fd068ed554d512141b55e6218a6afa4d76c2f3a7a",
-            "app/scripts/laptop_runtime_mirror.py": "1a2fe723ce7ea5575559ae396d98ce25e6818e38a8b41b183864d2a1bfa2a118",
-            "app/scripts/stage1_suite.py": "4300e41531e9f4de5916d10db3bb118649fd05b9480ef11eded28dfb90856dc1",
+            "app/scripts/laptop_runtime_mirror.py": "4d771d3cdc06e44b935ddeac2e2a9d3aa61347898f69d0c4e7f64c2b98dd160b",
+            "app/scripts/stage1_suite.py": "2d80e6ecc6806862afbb6f0bbd59fead9616c43ce3846a0a7998685754894d02",
             "app/scripts/sovereign_scheduler.py": "0d591ba83564718a9afbbbeb1d3f3a18528debe0249fe0734dc9f5a5024571b6",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "e98327bd44392df6dd5188a03ca013e0f7cc5f3d25ccd1cab1c7b51be5c5663c",

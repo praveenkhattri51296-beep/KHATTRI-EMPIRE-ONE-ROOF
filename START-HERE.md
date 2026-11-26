@@ -1,6 +1,6 @@
 # START HERE — Owner command text
 
-For any new V1 agent session, first resolve the [sole FILE-04 Master](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view) using the exact content pin in `config/operator-command-contract.json`. Read **S001** only; the remaining sections are historical. If the pin cannot be checked, hold rules-dependent work without a title or archive fallback. The commands below are not required Owner work or a Windows activation path.
+For V1 target rules, use only the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit) and match its exact non-trashed Drive object, parent and raw `text/plain` export pin in `config/operator-command-contract.json`. Missing or changed pin defers dependent work only; no title or archive fallback. The commands below are not required Owner work or a Windows activation path.
 
 Local source-navigation prompt (not an action grant):
 

@@ -1586,7 +1586,7 @@ def _one_tap_status(root: Path, *, resume: bool = False) -> dict:
 _ONE_TAP_PREP = ("igfb_prep", "pillar_package")
 _PREP_REASONS = frozenset({
     "topics_missing", "ideas_missing", "halt_or_route_unconfirmed", "halt_or_input_drift",
-    "unsafe_or_unreadable_content_input", "content_list_invalid_or_over_limit",
+    "unsafe_or_unreadable_content_input", "content_list_invalid_or_over_limit", "content_input_busy",
     "content_recipe_unavailable", "some_content_items_unresolved",
 })
 

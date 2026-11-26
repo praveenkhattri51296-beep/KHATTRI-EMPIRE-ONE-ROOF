@@ -25,6 +25,9 @@ reason instead of failing. The suite runs the local sibling recipes only;
 it does not call providers or publish. The topic/idea jobs share a
 pending-only writer with V1 One-Tap, which uses the original input and output
 names, reuses matching outputs and holds conflicts rather than overwriting.
+An initial transient read/sharing error can retry the same file twice, with
+input identity and halt/route rechecks; an exhausted read does not block the
+other recipe. Writes and authorization failures are never retried that way.
 Only this pass's own scratch is removed.
 
 v11.16 staggers the run for low-RAM laptops: modules execute sequentially with
@@ -44,6 +47,7 @@ Usage (Owner laptop):
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -339,6 +343,43 @@ def _content_running(kit_root: Path, runtime: Path) -> bool:
     return True
 
 
+_INPUT_RETRY_DELAYS = (0.05, 0.10)
+
+
+class _ContentInputBusy(OSError):
+    pass
+
+
+class _ContentContextChanged(ValueError):
+    pass
+
+
+def _read_content_input(path: Path, context_current) -> tuple[bytes, tuple]:
+    """Retry only an initial read of the same local input, never a write."""
+    identity = _file_identity(path.lstat())
+    for attempt in range(len(_INPUT_RETRY_DELAYS) + 1):
+        # The caller checked context before the first attempt. Recheck after
+        # every backoff, before reopening the same file.
+        if attempt and (not context_current() or _file_identity(path.lstat()) != identity):
+            raise _ContentContextChanged
+        try:
+            raw, current = _read_stable_file(path, MAX_TOPICS_BYTES)
+        except OSError as exc:
+            win_error = getattr(exc, "winerror", None)
+            busy = (win_error in (32, 33) if win_error is not None else
+                    exc.errno in (errno.EAGAIN, errno.EINTR, errno.EBUSY))
+            if not busy:
+                raise
+            if attempt == len(_INPUT_RETRY_DELAYS):
+                raise _ContentInputBusy from None
+            time.sleep(_INPUT_RETRY_DELAYS[attempt])
+            continue
+        if current != identity:
+            raise _ContentContextChanged
+        return raw, current
+    raise AssertionError("unreachable input retry state")
+
+
 def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pins=None) -> dict:
     filename, key, prefix, function, count = _CONTENT[name]
     verdict = {"module": name, "state": "pending", "created": 0, "reused": 0,
@@ -346,16 +387,24 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
 
     # Dispatch or outputs are never controlled by user-supplied paths. The
     # additional One-Tap guard is rechecked before every output publication.
+    def context_current():
+        return (_dir_identity(runtime) == route and _dir_identity(scripts_dir) == scripts_route
+                and _content_running(kit_root, runtime) and (guard is None or guard()))
+
     try:
         route = _dir_identity(runtime)
         kit_root = scripts_dir.parents[1]
-        _dir_identity(scripts_dir)
-        if not _content_running(kit_root, runtime) or (guard is not None and not guard()):
+        scripts_route = _dir_identity(scripts_dir)
+        if not context_current():
             return {**verdict, "held": 1, "reason": "halt_or_route_unconfirmed"}
-        input_bytes, input_id = _read_stable_file(runtime / filename, MAX_TOPICS_BYTES)
+        input_bytes, input_id = _read_content_input(runtime / filename, context_current)
         doc = _content_document(input_bytes)
     except FileNotFoundError:
         return {**verdict, "reason": f"{key}_missing"}
+    except _ContentInputBusy:
+        return {**verdict, "held": 1, "reason": "content_input_busy"}
+    except _ContentContextChanged:
+        return {**verdict, "held": 1, "reason": "halt_or_input_drift"}
     except (OSError, ValueError, RecursionError):
         return {**verdict, "state": "error", "reason": "unsafe_or_unreadable_content_input"}
     values = doc.get(key)
@@ -366,8 +415,7 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
 
     def allowed():
         try:
-            return (_dir_identity(runtime) == route and _content_running(kit_root, runtime)
-                    and (guard is None or guard())
+            return (context_current()
                     and _read_stable_file(runtime / filename, MAX_TOPICS_BYTES) == (input_bytes, input_id)
                     and _dir_identity(runtime) == route and _content_running(kit_root, runtime))
         except (OSError, ValueError):

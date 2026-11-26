@@ -12,6 +12,7 @@
   "lifetime_guardrails": {
     "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17); publish authority is gate-derived per slot after a green gate pass (Owner order 2026-11-20, RULE 9/33, FILE 04 Section E4)",
     "automated_direct_youtube_push_allowed": false,
+    "public_go_live_manual": true,
     "owner_manual_review_and_green_signal_required": true,
     "delete_existing_videos_allowed": false,
     "unlist_only_policy": true,
@@ -674,9 +675,9 @@
         "publish_authorized": false
       }
     ],
-    "activation_rule": "Only an explicit Owner GO flips publish_authorized and auto_upload_enabled; until then every platform stays pre-staged."
+    "activation_rule": "Only an explicit Owner GO for one named platform at a time is eligible for separately reviewed activation. GO alone does not flip flags or replace verified signed scope, host and account checks."
   },
-  "truth": "Batch-1 all 6 slots (S01-S03 locked originals + S04, S05, and L01 8:06 V4 Dark Voice zero-hiss masters) + 6 clean 1280x720 V3 thumbnails + metadata-scrubbed DP/Banner hashes verified, ongoing 1-Long -> 2-Shorts cadence and publish authority is gate-derived per slot (FILE 04 Section E4): every slot rests at publish_authorized=false with zero uploads executed. No YouTube Studio write, live unlist, branding apply, or upload has been executed from this sandbox.",
+  "truth": "Historical asset and cadence claims are not fresh execution evidence. FILE 04 v19 keeps CH1 public Go-Live manual and CH2, Instagram and Facebook prep-only. Every committed slot has publish_authorized=false. The CH1 verifier pins the reviewed Ed25519 public key in source; a key, GO message, quality pass or Owner absence is not verified signed consent. Agents and system own routine preparation and mismatch rechecks, not the Owner. Real slot consent, device and account binding, publisher deployment and upload history are not verified by this schedule.",
   "seven_day_pre_staged_queue": {
     "schema": "ch1-seven-day-queue-v1",
     "scope": "documentation layer only — adds no slot and claims no hash",

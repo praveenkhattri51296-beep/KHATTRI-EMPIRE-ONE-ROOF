@@ -2,13 +2,17 @@
 """Fail-closed validator for CH1 live YouTube setup, unlist & schedule config."""
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
-import hmac
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -649,11 +653,11 @@ def derive_slot_publish_authority(
     sets ``publish_authorized: true`` for it AND an unexpired, Ed25519-signed
     Owner consent exists for that exact slot (per-slot asset and thumbnail
     SHA-256 match, slot in scope, window valid). Anything else stays False.
-    No network call is made; nothing is written; the 24/7 host decides nothing
+    No network call or persistent write is made; the 24/7 host decides nothing
     here. This is the FILE 04 Section E4(b) gate-derived semantic.
     """
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
-    proof_supplied = all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path))
+    proof_supplied = consent_path is not None and consent_signature_path is not None
     derived: dict[str, dict[str, Any]] = {}
     for slot in schedule.get("slots", []):
         if not isinstance(slot, dict):
@@ -699,7 +703,7 @@ def run_gate(
 ) -> tuple[dict[str, Any], list[str]]:
     schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
     assets = json.loads((root / ASSETS_REL).read_text(encoding="utf-8"))
-    proof_supplied = all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path))
+    proof_supplied = consent_path is not None and consent_signature_path is not None
     derived = derive_slot_publish_authority(
         root,
         consent_path=consent_path,
@@ -824,31 +828,46 @@ CONSENT_REQUIRED_KEYS = (
 )
 CONSENT_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 CONSENT_CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
+# Existing CH1 GO-pack target. A scope boundary, not an OAuth ownership receipt.
+CH1_CONSENT_CHANNEL_ID = "UCuy4vdFV3fHUmbhXCKmSHtg"
+CH1_CHANNEL_READBACK_MAX_BYTES = 16_384
 MAX_CONSENT_BYTES = 64 * 1024
 MAX_OWNER_PUBKEY_BYTES = 8 * 1024
-MAX_OWNER_SIGNATURE_BYTES = 1 * 1024
-# DER/SPKI SHA-256 fingerprint of the Owner public key explicitly identified in
-# Drive (owner-pub.pem, ID 1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3). The detached
-# owner-attestation.sig was verified against owner-attestation.json before this
-# pin was introduced. A caller-supplied key is not sufficient by itself.
-TRUSTED_OWNER_PUBKEY_SHA256 = "ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94"
+ED25519_SIGNATURE_BYTES = 64
+ED25519_SPKI_HEADER = bytes.fromhex("302a300506032b6570032100")
+# Exact Ed25519 SPKI from the previously approved public-only Drive object
+# owner-pub.pem (ID 1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3, v10). The migration
+# independently checked its DER against the former source trust anchor.
+# This key verifies CH1 publish consent only; it is not a device credential.
+TRUSTED_OWNER_ED25519_SPKI = ED25519_SPKI_HEADER + bytes.fromhex(
+    "3cba7df65fe16b5ac880ed9bcd4deceb"
+    "6bf65e9df3686cb0ebe481575f398c30"
+)
 
 
-def owner_public_key_fingerprint(pubkey: Path) -> str | None:
-    """Return SHA-256 of a PEM public key's DER/SPKI bytes, or None on failure."""
-    binary = shutil.which("openssl")
-    if not binary or pubkey.is_symlink() or not pubkey.is_file():
+def _is_ed25519_spki(value: bytes) -> bool:
+    return len(value) == len(ED25519_SPKI_HEADER) + 32 and value.startswith(ED25519_SPKI_HEADER)
+
+
+def _pem_public_ed25519_spki(payload: bytes) -> bytes | None:
+    """Decode a legacy public-key argument without ever using it as authority."""
+    lines = payload.strip().splitlines()
+    if len(lines) < 3 or lines[0] != b"-----BEGIN PUBLIC KEY-----" or lines[-1] != b"-----END PUBLIC KEY-----":
         return None
     try:
-        proc = subprocess.run(
-            [binary, "pkey", "-pubin", "-in", str(pubkey), "-outform", "DER"],
-            capture_output=True, timeout=10, check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
+        der = base64.b64decode(b"".join(line.strip() for line in lines[1:-1]), validate=True)
+    except binascii.Error:
         return None
-    if proc.returncode != 0 or not proc.stdout:
-        return None
-    return hashlib.sha256(proc.stdout).hexdigest()
+    return der if _is_ed25519_spki(der) else None
+
+
+def ch1_consent_channel_failure(channel_id: object) -> str | None:
+    """A valid signature must also be about this channel, not just a UC-shaped ID."""
+    if not isinstance(channel_id, str) or not CONSENT_CHANNEL_ID_RE.fullmatch(channel_id):
+        return "consent_channel_id_missing_or_malformed"
+    if channel_id != CH1_CONSENT_CHANNEL_ID:
+        return "consent_channel_id_does_not_match_ch1_target"
+    return None
 
 
 def _parse_utc(value: Any) -> datetime | None:
@@ -878,21 +897,127 @@ def _outside_repo(path: Path, root: Path) -> bool:
     return True
 
 
-def _openssl_ed25519_verify(pubkey: Path, message: Path, signature: Path) -> tuple[bool, str]:
+def _read_approval_file(root: Path, item: Path, label: str, limit: int) -> bytes:
+    """Take a bounded snapshot of a regular proof file outside the code tree."""
+    unsafe = f"missing_or_unsafe_{label}"
+    try:
+        if _outside_repo(item, root):
+            raise ValueError(f"owner_proof_{label}_inside_repository")
+        before = item.lstat()
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError(unsafe)
+        if not 0 < before.st_size <= limit:
+            raise ValueError(f"invalid_size_{label}")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(item, flags | getattr(os, "O_BINARY", 0)), "rb") as handle:
+            opened = os.fstat(handle.fileno())
+            if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(before, opened) or _outside_repo(item, root):
+                raise ValueError(unsafe)
+            payload = handle.read(limit + 1)
+        if not 0 < len(payload) <= limit:
+            raise ValueError(f"invalid_size_{label}")
+        return payload
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(unsafe) from exc
+
+
+def _openssl_ed25519_verify(root: Path, key_der: bytes, payload: bytes, signature: bytes) -> tuple[bool, str]:
     binary = shutil.which("openssl")
     if not binary:
         return False, "openssl_binary_not_found"
     try:
-        proc = subprocess.run(
-            [binary, "pkeyutl", "-verify", "-pubin", "-inkey", str(pubkey),
-             "-rawin", "-in", str(message), "-sigfile", str(signature)],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        # OpenSSL's Ed25519 CLI needs seekable input. The only staged files are
+        # the public key, signed approval statement and detached signature;
+        # never a private key or provider credential. Parse the same payload
+        # we verified, not a second read of a caller-controlled path.
+        temp_root = Path(tempfile.gettempdir())
+        if _outside_repo(temp_root, root):
+            return False, "openssl_temporary_directory_inside_repository"
+        with tempfile.TemporaryDirectory(prefix="ch1-approval-", dir=temp_root) as tmp:
+            work = Path(tmp)
+            pub, message, sig = (work / name for name in ("key.der", "approval.bin", "signature.bin"))
+            pub.write_bytes(key_der)
+            message.write_bytes(payload)
+            sig.write_bytes(signature)
+            proc = subprocess.run(
+                [binary, "pkeyutl", "-verify", "-pubin", "-keyform", "DER", "-inkey", str(pub),
+                 "-rawin", "-in", str(message), "-sigfile", str(sig)],
+                capture_output=True, timeout=10, check=False,
+            )
+    except (OSError, RuntimeError, subprocess.SubprocessError):
         return False, "openssl_execution_failed"
     if proc.returncode != 0:
         return False, "ed25519_signature_mismatch"
     return True, ""
+
+
+def read_verified_owner_consent_bytes(
+    root: Path,
+    consent_path: Path | None,
+    consent_signature_path: Path | None,
+    *,
+    owner_pubkey_path: Path | None = None,
+) -> tuple[bytes | None, str, list[str]]:
+    """Read and authenticate a signed CH1 payload; does not authorize any slot.
+
+    The caller supplies the signed document and detached signature only. An older
+    caller may still supply its copy of the public key as a consistency check,
+    but verification always uses the reviewed source key, never the caller's key.
+    """
+    if consent_path is None and consent_signature_path is None and owner_pubkey_path is None:
+        return None, "CONSENT_NOT_CONFIGURED", ["owner_consent_not_supplied"]
+    if consent_path is None or consent_signature_path is None:
+        return None, "CONSENT_PROOF_INCOMPLETE", ["owner_consent_and_signature_required"]
+    key = TRUSTED_OWNER_ED25519_SPKI
+    if not isinstance(key, bytes) or not _is_ed25519_spki(key):
+        return None, "CONSENT_OWNER_TRUST_ANCHOR_UNAVAILABLE", ["trusted_owner_public_key_invalid"]
+    try:
+        payload = _read_approval_file(root, consent_path, "consent", MAX_CONSENT_BYTES)
+        signature = _read_approval_file(root, consent_signature_path, "signature", ED25519_SIGNATURE_BYTES)
+        if len(signature) != ED25519_SIGNATURE_BYTES:
+            raise ValueError("invalid_size_signature")
+        if owner_pubkey_path is not None:
+            provided = _read_approval_file(root, owner_pubkey_path, "pubkey", MAX_OWNER_PUBKEY_BYTES)
+            if _pem_public_ed25519_spki(provided) != key:
+                return None, "CONSENT_OWNER_KEY_MISMATCH", ["owner_pubkey_does_not_match_approved_key"]
+    except ValueError as exc:
+        return None, "CONSENT_PROOF_PATH_REJECTED", [str(exc)]
+    ok, reason = _openssl_ed25519_verify(root, key, payload, signature)
+    if not ok:
+        return None, "CONSENT_SIGNATURE_INVALID", [reason]
+    return payload, "CONSENT_SIGNATURE_VERIFIED", []
+
+
+def parse_verified_consent_document(payload: bytes) -> object:
+    def unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        document: dict[str, Any] = {}
+        for name, value in pairs:
+            if name in document:
+                raise ValueError("duplicate consent field")
+            document[name] = value
+        return document
+
+    return json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields)
+
+
+def ch1_account_readback_failure(expected_channel_id: object, payload: bytes) -> str | None:
+    """Check the minimal response from YouTube channels.list(mine=true). No I/O."""
+    if ch1_consent_channel_failure(expected_channel_id):
+        return "ch1_verified_channel_scope_unavailable"
+    if not 0 < len(payload) <= CH1_CHANNEL_READBACK_MAX_BYTES:
+        return "oauth_channel_readback_response_size_invalid"
+    try:
+        response = parse_verified_consent_document(payload)
+    except (ValueError, RecursionError):
+        return "oauth_channel_readback_malformed"
+    if not isinstance(response, dict) or "error" in response:
+        return "oauth_channel_readback_malformed"
+    items = response.get("items")
+    if not isinstance(items, list) or len(items) != 1 or "nextPageToken" in response:
+        return "oauth_channel_readback_not_unique"
+    if not isinstance(items[0], dict) or items[0].get("id") != expected_channel_id:
+        return "oauth_channel_readback_target_mismatch"
+    return None
 
 
 def verify_publish_consent(
@@ -923,62 +1048,24 @@ def verify_publish_consent(
         "upload_executed": False,
         "delete_capable": False,
         "owner_verified": False,
-        "owner_key_pinned": False,
+        "owner_key_pinned": False,  # Compatibility: trusted source key, not a caller fingerprint.
         "algorithm": "ED25519",
         "failures": [],
     }
     failures: list[str] = report["failures"]
 
-    if consent_path is None and owner_pubkey_path is None and consent_signature_path is None:
-        # Normal repository state: no Owner proof supplied. Closed by default.
-        report["failures"].append("owner_consent_not_supplied")
-        return report
-    if not all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path)):
-        report["state"] = "CONSENT_PROOF_INCOMPLETE"
-        failures.append("all_three_owner_proof_paths_required")
-        return report
-
-    assert consent_path is not None and owner_pubkey_path is not None
-    assert consent_signature_path is not None
-
-    # Path safety: proof material must be real files outside the Git tree.
-    for label, item, limit in (
-        ("consent", consent_path, MAX_CONSENT_BYTES),
-        ("pubkey", owner_pubkey_path, MAX_OWNER_PUBKEY_BYTES),
-        ("signature", consent_signature_path, MAX_OWNER_SIGNATURE_BYTES),
-    ):
-        if _outside_repo(item, root):
-            failures.append(f"owner_proof_{label}_inside_repository")
-        elif item.is_symlink() or not item.is_file():
-            failures.append(f"missing_or_unsafe_{label}")
-        elif not 0 < item.stat().st_size <= limit:
-            failures.append(f"invalid_size_{label}")
-    if failures:
-        report["state"] = "CONSENT_PROOF_PATH_REJECTED"
-        return report
-
-    expected_pin = TRUSTED_OWNER_PUBKEY_SHA256
-    actual_pin = owner_public_key_fingerprint(owner_pubkey_path)
-    if not SHA256_RE.fullmatch(expected_pin) or actual_pin is None:
-        report["state"] = "CONSENT_OWNER_TRUST_ANCHOR_UNAVAILABLE"
-        failures.append("owner_pubkey_fingerprint_unavailable_or_invalid")
-        return report
-    if not hmac.compare_digest(actual_pin, expected_pin):
-        report["state"] = "CONSENT_OWNER_KEY_UNPINNED"
-        failures.append("owner_pubkey_fingerprint_mismatch")
+    payload, state, proof_failures = read_verified_owner_consent_bytes(
+        root, consent_path, consent_signature_path, owner_pubkey_path=owner_pubkey_path,
+    )
+    if payload is None:
+        report["state"] = state
+        failures.extend(proof_failures)
         return report
     report["owner_key_pinned"] = True
-
-    ok, reason = _openssl_ed25519_verify(owner_pubkey_path, consent_path, consent_signature_path)
-    if not ok:
-        report["state"] = "CONSENT_SIGNATURE_INVALID"
-        failures.append(reason)
-        return report
     report["owner_verified"] = True
-
     try:
-        document = json.loads(consent_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        document = parse_verified_consent_document(payload)
+    except (ValueError, RecursionError):
         report["state"] = "CONSENT_DOCUMENT_INVALID"
         failures.append("consent_document_unreadable_or_invalid_json")
         return report
@@ -1040,12 +1127,11 @@ def verify_publish_consent(
         report["state"] = "CONSENT_SCHEDULE_UNREADABLE"
         failures.append("ch1_launch_schedule_unreadable")
         return report
-    # Channel binding. The schedule names the channel but does not carry its
-    # numeric UC id, so the id is format-checked here and re-pinned against the
-    # Owner receipt gate (expected_channel_id) before any Phase 2 executor runs.
+    # Bind the signed statement to the configured CH1 target before any caller
+    # can enter a vault probe. This is not provider-side account verification.
     channel_id = document.get("channel_id")
-    if not isinstance(channel_id, str) or not CONSENT_CHANNEL_ID_RE.fullmatch(channel_id):
-        failures.append("consent_channel_id_missing_or_malformed")
+    if channel_issue := ch1_consent_channel_failure(channel_id):
+        failures.append(channel_issue)
 
     slots = {s.get("slot_id"): s for s in schedule.get("slots", []) if isinstance(s, dict)}
     slot_doc = slots.get(slot_id) if slot_id else None
@@ -1089,6 +1175,7 @@ def verify_publish_consent(
     report["authorized"] = True
     report["state"] = "CONSENT_VERIFIED_DRY_RUN"
     report["authorization_id"] = document.get("authorization_id")
+    report["channel_id"] = channel_id
     report["expires_at_utc"] = document.get("expires_at_utc")
     report["truth"] = (
         "Dry-run consent verification only. Reports whether an unexpired Ed25519-signed "
@@ -1107,44 +1194,38 @@ def format_consent_line(report: dict[str, Any]) -> str:
     )
 
 
-def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
+def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool | None:
     """Prove a consent-surface attack cannot yield authorization.
 
     Builds a throwaway temp dir with a real Ed25519 keypair, then for each named
     attack asserts ``authorized`` stays False. Returns True only when the probe
-    is correctly blocked. Makes no network call and touches no repository file.
+    is correctly blocked, or None if it cannot be measured. No network or repo writes.
     """
-    import tempfile
-
+    if name == "consent_absent_never_authorizes":
+        return verify_publish_consent(root).get("authorized") is False
     slot = "S01_A"
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         priv = base / "owner-priv.pem"
-        pub = base / "owner-pub.pem"
         if not shutil.which("openssl"):
-            # No OpenSSL => consent can never be verified => every attack blocked.
-            return True
+            # Fail-closed runtime is not proof this audit actually ran.
+            return None
         try:
             subprocess.run([ "openssl", "genpkey", "-algorithm", "ED25519", "-out", str(priv)],
                            capture_output=True, check=True, timeout=10)
-            subprocess.run([ "openssl", "pkey", "-in", str(priv), "-pubout", "-out", str(pub)],
-                           capture_output=True, check=True, timeout=10)
         except (OSError, subprocess.SubprocessError):
-            return True
-        probe_pin = owner_public_key_fingerprint(pub)
-        if probe_pin is None:
-            return True
+            return None
 
         try:
             schedule = json.loads((root / SCHEDULE_REL).read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return True
+            return None
         slot_doc = next(
             (s for s in schedule.get("slots", []) if isinstance(s, dict) and s.get("slot_id") == slot),
             None,
         )
         if slot_doc is None:
-            return True
+            return None
         video_sha = slot_doc.get("sha256")
         thumb_sha = (slot_doc.get("v3_thumbnail") or {}).get("sha256")
         now = datetime.now(timezone.utc)
@@ -1154,7 +1235,7 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
             doc = {
                 "authorization_id": "AUTH-PROBE",
                 "owner_id": "KHATTRI",
-                "channel_id": "UCuy4vdFV3fHUmbhXCKmSHtg",
+                "channel_id": CH1_CONSENT_CHANNEL_ID,
                 "slot_ids": [slot],
                 "not_before_utc": now.strftime(fmt),
                 "expires_at_utc": (now + __import__("datetime").timedelta(days=7)).strftime(fmt),
@@ -1175,9 +1256,6 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
         asset = None
         thumb = None
 
-        if name == "consent_absent_never_authorizes":
-            report = verify_publish_consent(root)
-            return report.get("authorized") is False
         if name == "consent_expired_window":
             doc = consent_doc(
                 not_before_utc=(now - __import__("datetime").timedelta(days=10)).strftime(fmt),
@@ -1193,27 +1271,21 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
         elif name == "consent_cross_pillar_asset":
             doc = consent_doc(cross_pillar_assets=True)
         elif name == "consent_inside_repository_path":
-            # Proof material inside the Git tree must be rejected outright.
-            inside = root / "config" / ".probe-consent.json"
-            doc = consent_doc()
-            try:
-                inside.write_text(json.dumps(doc), encoding="utf-8")
-                report = verify_publish_consent(
-                    root, consent_path=inside, owner_pubkey_path=pub, consent_signature_path=sig,
-                    slot_id=slot,
-                )
-            finally:
-                inside.unlink(missing_ok=True)
-            return report.get("authorized") is False
+            # Use an existing non-secret path as the disallowed input, without
+            # creating or removing files in the checkout.
+            sig.write_bytes(b"\x00" * ED25519_SIGNATURE_BYTES)
+            report = verify_publish_consent(
+                root, consent_path=root / SCHEDULE_REL, consent_signature_path=sig, slot_id=slot,
+            )
+            return "owner_proof_consent_inside_repository" in report["failures"]
         elif name == "consent_forged_signature":
             doc = consent_doc()
             consent.write_text(json.dumps(doc), encoding="utf-8")
             sig.write_bytes(b"\x00" * 64)  # not a real signature
             report = verify_publish_consent(
-                root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
-                slot_id=slot,
+                root, consent_path=consent, consent_signature_path=sig, slot_id=slot,
             )
-            return report.get("authorized") is False
+            return "ed25519_signature_mismatch" in report["failures"]
         elif name == "consent_asset_hash_mismatch":
             doc = consent_doc()
             consent.write_text(json.dumps(doc), encoding="utf-8")
@@ -1223,19 +1295,19 @@ def _consent_attack_blocked(name: str, root: Path = ROOT) -> bool:
             asset = base / "different.mp4"
             asset.write_bytes(b"not the authorized master")
             report = verify_publish_consent(
-                root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
+                root, consent_path=consent, consent_signature_path=sig,
                 slot_id=slot, asset_path=asset,
             )
             return report.get("authorized") is False
         else:
-            return True
+            return None
 
         consent.write_text(json.dumps(doc), encoding="utf-8")
         subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(priv), "-rawin",
                         "-in", str(consent), "-out", str(sig)],
                        capture_output=True, check=True, timeout=10)
         report = verify_publish_consent(
-            root, consent_path=consent, owner_pubkey_path=pub, consent_signature_path=sig,
+            root, consent_path=consent, consent_signature_path=sig,
             slot_id=target_slot, asset_path=asset, thumbnail_path=thumb,
         )
         return report.get("authorized") is False
@@ -1292,11 +1364,16 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
 
     blocked: list[str] = []
     bypassed: list[str] = []
+    unverified: list[str] = []
     for name, mutate in attacks:
         if mutate == "CONSENT_CALL":
-            # Each consent probe must end with authorized=False.
-            probe = _consent_attack_blocked(name, root)
-            if probe:
+            try:
+                probe = _consent_attack_blocked(name, root)
+            except (OSError, subprocess.SubprocessError):
+                probe = None
+            if probe is None:
+                unverified.append(name)
+            elif probe:
                 blocked.append(name)
             else:
                 bypassed.append(name)
@@ -1309,21 +1386,22 @@ def run_adversarial_swarm_audit(root: Path = ROOT) -> dict[str, Any]:
         else:
             bypassed.append(name)
 
-    ok = (not generator_failures) and (len(bypassed) == 0)
+    ok = not (generator_failures or bypassed or unverified)
     return {
         "ok": ok,
         "mode": "OFFLINE_3TIER_ADVERSARIAL_AUDIT",
         "tier1_generator_passed_compliance": not generator_failures,
         "generator_failures": generator_failures,
-        "red_team_attacks_run": len(attacks),
+        "red_team_attacks_run": len(attacks) - len(unverified),
         "red_team_attacks_blocked": len(blocked),
         "blocked_attacks": blocked,
         "red_team_bypasses": bypassed,
+        "red_team_unverified": unverified,
         "auto_self_modify_repo": False,
         "publish_authorized": False,
         "truth": (
             "Deterministic offline 3-tier Generator/Auditor/Red-Team verification only. "
-            "Fails closed on any bypass; never auto-patches production code or pushes to YouTube."
+            "Fails closed on a bypass or unverified probe; never patches or pushes to YouTube."
         ),
     }
 
@@ -1334,6 +1412,7 @@ def format_adversarial_summary(report: dict[str, Any]) -> str:
         f"attacks={report.get('red_team_attacks_run')} "
         f"blocked={report.get('red_team_attacks_blocked')} "
         f"bypassed={len(report.get('red_team_bypasses', []))} "
+        f"unverified={len(report.get('red_team_unverified', []))} "
         f"auto_patch=false publish_authorized=false"
     )
 

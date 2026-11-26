@@ -11,9 +11,10 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote_plus
-from urllib.request import Request, urlopen
+from urllib.parse import quote_plus, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,78}[a-z0-9])?\Z")
 CHANNEL_ID_PATTERN = re.compile(r"UC[A-Za-z0-9_-]{20,24}\Z")
@@ -179,7 +180,7 @@ def verify_owner_consent_for_slot(
     *,
     slot_id: str,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
 ) -> dict[str, Any]:
     """Delegate to the single CH1 consent authority; never reimplement it."""
@@ -205,7 +206,7 @@ def build_upload_execution_gate(
     asset_path: Path | None = None,
     thumbnail_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Prove every precondition for a real CH1 upload WITHOUT any network call.
+    """Check the offline CH1 preconditions WITHOUT any network call.
 
     Order is deliberate: consent first (cheapest, most authoritative), then the
     vault, then the OAuth scope firewall, then asset hash binding. The report is
@@ -215,7 +216,10 @@ def build_upload_execution_gate(
     report: dict[str, Any] = {
         "schema": "khattri-ch1-upload-execution-gate-v1",
         "slot_id": slot_id,
-        "upload_authorized": False,
+        "upload_authorized": False,  # Offline gate only; never a live publish grant.
+        "provider_account_binding_verified": False,
+        "publish_authorized": False,
+        "owner_offline_publish_authorized": False,
         "network_call_executed": False,
         "upload_executed": False,
         "delete_capable": False,
@@ -243,6 +247,7 @@ def build_upload_execution_gate(
         report["state"] = "BLOCKED_CONSENT"
         return report
 
+    report["signed_channel_id"] = consent["channel_id"]
     try:
         session = load_oauth_session(vault or default_private_vault(), root)
     except ValueError as exc:
@@ -259,7 +264,7 @@ def build_upload_execution_gate(
         root,
         slot_id=slot_id,
         privacy="private",
-        expected_channel_id=None,
+        expected_channel_id=consent["channel_id"],
     )
     report["plan_schema"] = plan.get("schema")
     report["privacy"] = plan["youtube_api_v3_payload"]["status"]["privacyStatus"]
@@ -295,10 +300,9 @@ def build_upload_execution_gate(
     report["upload_authorized"] = True
     report["state"] = "READY_FOR_OWNER_LAPTOP_EXECUTION"
     report["truth"] = (
-        "Every precondition verified offline: unexpired Ed25519 Owner consent bound to this "
-        "exact slot and asset hashes, OAuth session read only from the private vault with a "
-        "least-privilege scope firewall, private privacy only. No network call, no upload, no "
-        "deletion and no wipe was performed by this gate."
+        "Offline preflight passed: CH1 slot consent and declared vault scopes checked; "
+        "local file hashes checked when supplied. Provider account/scopes and host are not "
+        "verified here. No network call, upload, deletion or wipe was performed."
     )
     return report
 
@@ -318,6 +322,10 @@ def build_upload_execution_gate(
 #   * Secrets are never printed, never logged and never echoed back.
 # ---------------------------------------------------------------------------
 YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_CHANNEL_READBACK_URL = (
+    "https://www.googleapis.com/youtube/v3/channels"
+    "?part=id&mine=true&maxResults=2&fields=items%28id%29%2CnextPageToken"
+)
 YOUTUBE_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
     "?uploadType=resumable&part=snippet,status,contentDetails"
@@ -467,6 +475,30 @@ def _engine_guard() -> None:
         raise UploadRefused("engine_requires_explicit_owner_confirmation_env")
 
 
+class _BlockYouTubeRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # Never forward OAuth payloads or Authorization headers.
+
+
+def _youtube_open(request: Request, *, timeout: int):
+    """Fixed HTTPS egress; do not use injected proxies or follow redirects."""
+    _engine_guard()
+    if request.type != "https" or request.host not in {"oauth2.googleapis.com", "www.googleapis.com"}:
+        raise UploadRefused("youtube_request_endpoint_not_allowed")
+    return build_opener(ProxyHandler({}), _BlockYouTubeRedirects()).open(request, timeout=timeout)
+
+
+def _resumable_location_allowed(location: object) -> bool:
+    if not isinstance(location, str) or not location.isascii() or any(c.isspace() for c in location):
+        return False
+    try:
+        url = urlsplit(location)
+    except ValueError:
+        return False
+    return (url.scheme == "https" and url.netloc == "www.googleapis.com"
+            and url.path == "/upload/youtube/v3/videos" and bool(url.query) and not url.fragment)
+
+
 def _formencode(value: str) -> str:
     return quote_plus(value, safe="")
 
@@ -491,7 +523,7 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"oauth_token_exchange_failed_http_{exc.code}") from None
@@ -509,12 +541,36 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
     audit = audit_youtube_oauth_scopes(scopes)
     if not audit["ok"]:
         raise UploadRefused("oauth_granted_scope_firewall_blocked")
+    if set(scopes) != YT_ALLOWED_SCOPES:
+        raise UploadRefused("oauth_granted_upload_and_readonly_scopes_required")
     return {
         "access_token": token,
         "expires_in": document.get("expires_in"),
         "scopes_ok": True,
         "scope_count": len(scopes),
     }
+
+
+def _verify_oauth_channel(access_token: str, expected_channel_id: object) -> None:
+    """Bind the token used for upload to the signed CH1 target before any write."""
+    from scripts import ch1_launch_schedule_gate as verifier
+
+    _engine_guard()
+    if verifier.ch1_consent_channel_failure(expected_channel_id):
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    request = Request(YOUTUBE_CHANNEL_READBACK_URL, method="GET",
+                      headers={"Authorization": "Bearer " + access_token})
+    try:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            if response.status != 200:
+                raise UploadRefused("oauth_channel_readback_status_not_ok")
+            body = response.read(verifier.CH1_CHANNEL_READBACK_MAX_BYTES + 1)
+    except HTTPError as exc:
+        raise UploadRefused(f"oauth_channel_readback_failed_http_{exc.code}") from None
+    except (OSError, HTTPException, ValueError):
+        raise UploadRefused("oauth_channel_readback_unavailable") from None
+    if failure := verifier.ch1_account_readback_failure(expected_channel_id, body):
+        raise UploadRefused(failure)
 
 
 def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count: int) -> str:
@@ -536,19 +592,21 @@ def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             location = response.headers.get("Location")
     except HTTPError as exc:
         raise UploadRefused(f"upload_session_failed_http_{exc.code}") from None
     except (URLError, OSError):
         raise UploadRefused("upload_session_unreachable") from None
-    if not isinstance(location, str) or not location.startswith("https://"):
-        raise UploadRefused("upload_session_missing_secure_location")
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     return location
 
 
 def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[str, Any]:
     _engine_guard()
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     size = asset_path.stat().st_size
     request = Request(
         location,
@@ -565,7 +623,7 @@ def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[st
         # master is hundreds of megabytes and must never be fully resident.
         with asset_path.open("rb") as handle:
             request.data = handle
-            with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
                 body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"video_upload_failed_http_{exc.code}") from None
@@ -590,7 +648,7 @@ def _set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> bo
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             response.read(MAX_RESPONSE_BODY)
     except (HTTPError, URLError, OSError):
         return False
@@ -605,7 +663,7 @@ def execute_ch1_upload(
     thumbnail_path: Path,
     vault: Path | None = None,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
     privacy: str = "private",
 ) -> dict[str, Any]:
@@ -636,7 +694,7 @@ def run_ch1_upload(
     thumbnail_path: Path,
     vault: Path | None = None,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
     privacy: str = "private",
 ) -> dict[str, Any]:
@@ -667,14 +725,21 @@ def run_ch1_upload(
     # Closed-gate dry-run tests still return above without requiring a TTY.
     _engine_guard()
 
-    plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy)
+    expected_channel_id = report.get("signed_channel_id")
+    if not isinstance(expected_channel_id, str):
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy, expected_channel_id=expected_channel_id)
     session = load_oauth_session(vault or default_private_vault(), root)
     byte_count = asset_path.stat().st_size
     if not 0 < byte_count <= MAX_UPLOAD_BYTES:
         raise UploadRefused("asset_size_out_of_bounds")
 
-    token = exchange_refresh_token(session)
+    try:
+        token = exchange_refresh_token(session)
+    finally:
+        del session
     access_token = token["access_token"]
+    _verify_oauth_channel(access_token, expected_channel_id)
     location = _start_resumable_session(access_token, plan, byte_count)
     uploaded = _stream_video(location, asset_path, access_token)
     thumb_ok = _set_thumbnail(uploaded["video_id"], thumbnail_path, access_token)
@@ -682,6 +747,7 @@ def run_ch1_upload(
     return {
         "schema": "khattri-ch1-upload-result-v1",
         "ok": True,
+        "provider_account_binding_verified": True,
         "slot_id": slot_id,
         "video_id": uploaded["video_id"],
         "privacy": plan["youtube_api_v3_payload"]["status"]["privacyStatus"],
@@ -738,7 +804,7 @@ def inspect_stock_readiness(
                 slot_id=slot_id,
                 vault=vault,
                 consent_path=consent_path or Path(os.devnull),
-                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=consent_signature_path or Path(os.devnull),
             )
             row["ready"] = bool(report.get("upload_authorized"))
@@ -798,7 +864,7 @@ def run_stock_daemon(
         try:
             report = build_upload_execution_gate(
                 root, slot_id=slot_id, vault=vault,
-                consent_path=consent, owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                consent_path=consent, owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=signature,
             )
         except (ValueError, OSError, TypeError):
@@ -1456,7 +1522,7 @@ def audit_daemon_run(
                     root,
                     slot_id=slot_id,
                     consent_path=consent_path,
-                    owner_pubkey_path=Path(owner_pubkey_path or os.devnull),
+                    owner_pubkey_path=owner_pubkey_path,
                     consent_signature_path=signature_path,
                 )
             except (OSError, ValueError) as exc:
@@ -1595,7 +1661,7 @@ def run_strict_daemon(
             result = run_ch1_upload(
                 root, slot_id=slot_id, asset_path=video, thumbnail_path=thumb,
                 vault=vault_dir, consent_path=consent,
-                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=signature,
             )
         except UploadRefused as exc:
@@ -1756,7 +1822,7 @@ def build_ch1_go_pack(
     *,
     slots: list[str] | None = None,
     owner_id: str = "KHATTRI",
-    channel_id: str = "UCuy4vdFV3fHUmbhXCKmSHtg",
+    channel_id: str | None = None,
     max_uploads: int = 1,
     validity_hours: int = 72,
     created_at: datetime | None = None,
@@ -1766,8 +1832,13 @@ def build_ch1_go_pack(
     Nothing is signed here. Signing needs the Owner's private key, which by
     RULE 10 stays on the Owner's laptop and never enters this process. The output
     directory must be OUTSIDE the repository so consent material can never be
-    committed.
+    committed. An existing approval document is never replaced.
     """
+    from scripts.ch1_launch_schedule_gate import CH1_CONSENT_CHANNEL_ID, ch1_consent_channel_failure
+
+    channel_id = CH1_CONSENT_CHANNEL_ID if channel_id is None else channel_id
+    if channel_issue := ch1_consent_channel_failure(channel_id):
+        return {"ok": False, "reason": channel_issue}
     try:
         schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -1825,9 +1896,15 @@ def build_ch1_go_pack(
     }
     assert tuple(sorted(consent)) == tuple(sorted(GO_PACK_CONSENT_KEYS))
 
-    target.mkdir(parents=True, exist_ok=True)
     consent_file = target / "ch1-go-consent.json"
-    consent_file.write_text(json.dumps(consent, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        with consent_file.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(consent, indent=2, sort_keys=True) + "\n")
+    except FileExistsError:
+        return {"ok": False, "reason": "existing_consent_document_preserved"}
+    except OSError:
+        return {"ok": False, "reason": "consent_document_write_failed"}
 
     return {
         "version": 1,
@@ -1838,10 +1915,10 @@ def build_ch1_go_pack(
         "slots": preview,
         "owner_steps": [
             "1. Private key laptop pe ho — Drive/Dropbox pe NEVER (RULE 10)",
-            "2. Public key alag file me: OWNER-PUBLIC-KEY.pem",
+            "2. Approved public key verifier mein hai; alag key ya fingerprint supply nahi chahiye.",
             f"3. Sign: openssl pkeyutl -sign -inkey OWNER-PRIVATE-KEY.pem -rawin -in {consent_file} -out {consent_file}.sig",
-            f"4. Verify: openssl pkeyutl -verify -pubin -inkey OWNER-PUBLIC-KEY.pem -rawin -in {consent_file} -sigfile {consent_file}.sig",
-            f"5. Audit first: python main.py ch1-daemon --vault VAULT --consent-dir {target} --owner-pubkey OWNER-PUBLIC-KEY.pem --slot {wanted[0]} --master {wanted[0]}=VIDEO.mp4=THUMB.png --max-attempts 1 --audit-only",
+            f"4. Verify offline: python -B scripts/ch1_launch_schedule_gate.py --consent-check --consent-file {consent_file} --consent-signature {consent_file}.sig --slot {wanted[0]} --summary-only",
+            "5. For a separately approved audit, use the existing <SLOT>.consent.json and <SLOT>.consent.sig names outside the repository. Do not change the signed bytes or run an uploader based on this pack alone.",
         ],
         "upload_executed": False,
         "network_call_executed": False,
@@ -1891,7 +1968,7 @@ def cli(argv: list[str] | None = None) -> int:
     prep.add_argument("--vault", default=None, help="Owner private vault dir (default: %%LOCALAPPDATA%%\\KhattriSovereignCore\\private-vault)")
     prep.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
     prep.add_argument("--consent-signature", required=True, help="Ed25519 detached signature of the consent file")
-    prep.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    prep.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     prep.add_argument("--asset", default=None, help="Optional local video file to hash-bind")
     prep.add_argument("--thumbnail", default=None, help="Optional local thumbnail file to hash-bind")
     execs = sub.add_parser(
@@ -1904,7 +1981,7 @@ def cli(argv: list[str] | None = None) -> int:
     execs.add_argument("--vault", default=None, help="Owner private vault dir")
     execs.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
     execs.add_argument("--consent-signature", required=True, help="Ed25519 detached signature")
-    execs.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    execs.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     awake = sub.add_parser(
         "stay-awake",
         help="keep the Owner laptop awake and online for an upload run (preview unless --apply)",
@@ -1916,7 +1993,7 @@ def cli(argv: list[str] | None = None) -> int:
     )
     stock.add_argument("--vault", default=None, help="Owner private vault dir")
     stock.add_argument("--consent-dir", required=True, help="Folder of <SLOT>.consent.json + .sig files")
-    stock.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    stock.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     stock.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs (repeatable)")
     stock.add_argument("--max-attempts", type=int, default=STOCK_MAX_ATTEMPTS_PER_RUN)
     stock.add_argument("--check", action="store_true", help="Readiness report only; upload nothing")
@@ -1926,7 +2003,7 @@ def cli(argv: list[str] | None = None) -> int:
     )
     strict.add_argument("--vault", default=None, help="Owner private vault dir")
     strict.add_argument("--consent-dir", default=None, help="Folder of <SLOT>.consent.json + .sig")
-    strict.add_argument("--owner-pubkey", default=None, help="Owner Ed25519 public key")
+    strict.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     strict.add_argument("--master", action="append", default=None,
                         metavar="SLOT=VIDEO=THUMB", help="Bind a slot to its master file and thumbnail")
     strict.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs")
@@ -1987,7 +2064,7 @@ def cli(argv: list[str] | None = None) -> int:
                 slot_id=args.slot,
                 vault=Path(args.vault) if args.vault else None,
                 consent_path=Path(args.consent_file),
-                owner_pubkey_path=Path(args.owner_pubkey),
+                owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                 consent_signature_path=Path(args.consent_signature),
                 asset_path=Path(args.asset) if args.asset else None,
                 thumbnail_path=Path(args.thumbnail) if args.thumbnail else None,
@@ -2069,7 +2146,7 @@ def cli(argv: list[str] | None = None) -> int:
                 thumbnail_path=Path(args.thumbnail),
                 vault=Path(args.vault) if args.vault else None,
                 consent_path=Path(args.consent_file),
-                owner_pubkey_path=Path(args.owner_pubkey),
+                owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                 consent_signature_path=Path(args.consent_signature),
             )
         except UploadRefused as exc:
@@ -2096,7 +2173,7 @@ def cli(argv: list[str] | None = None) -> int:
                     ROOT,
                     vault=Path(args.vault) if args.vault else None,
                     consent_path=None,
-                    owner_pubkey_path=Path(args.owner_pubkey),
+                    owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                     slots=args.slot,
                 )
             else:
@@ -2105,7 +2182,7 @@ def cli(argv: list[str] | None = None) -> int:
                     vault=Path(args.vault) if args.vault else None,
                     slots=args.slot,
                     consent_dir=Path(args.consent_dir),
-                    owner_pubkey_path=Path(args.owner_pubkey),
+                    owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                     max_attempts=args.max_attempts,
                 )
         except UploadRefused as exc:

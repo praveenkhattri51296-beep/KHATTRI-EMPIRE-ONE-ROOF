@@ -4,8 +4,24 @@ Owner rules: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/v
 FILE 04 folder and inactive Archive inside V1: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
 These links point to the existing originals. Use FILE 04 for Owner rules;
 its description links the original Unified Guardrails Doc as reference only.
-GitHub main is the code source. Old bundled config snapshots are not current
-navigation or rules; VERSION.json identifies the build, not the live laptop.
+GitHub main is the code source. Bundled config describes this build, not a
+new rules authority; VERSION.json identifies the build, not the live laptop.
+
+OWNER OFFLINE: APPROVED PREP AND MONITORING ONLY
+  Agents and system own checks, mismatch diagnosis, and bounded rechecks of
+  the same approved inputs. Keep an unchanged HOLD in the system status, not
+  another Owner prompt. Unaffected approved prep may continue on a verified
+  running host; never bypass STOP, PAUSE, rollback, or security halt. Only
+  surface a specific reserved decision once its prerequisites are ready.
+  Owner absence, a GO flag, or a green check is not publish authorization.
+  FILE 04 v19 keeps CH1 public Go-Live manual and CH2/IG/FB prep-only.
+  The pinned CH1 verifier checks signed scope; it does not attest a running
+  publisher or grant unattended access. Actual Owner-offline publishing would
+  require a separately approved execution path with verified advance consent,
+  asset, account, host, time-window and limit bindings. Keep RULE 15 isolation.
+  No 24/7 uptime or publish claim until there is fresh device/provider proof.
+  Version-change notes below describe old source and observations, not
+  instructions to reactivate historical updaters, folders, or GO routes.
 
 ONE-TIME UPDATE REVIEW (read-only)
   The archived v11.38 updater looks for the old folder and old ZIP names.
@@ -34,9 +50,11 @@ READ-ONLY INSTALLED FILE CHECK (after an approved install)
   place of --review-v1-home. Set --kit-root to the reviewed absolute physical
   CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
   VERSION.json alone cannot pass: this compares the fixed kit-file set with
-  the pinned release, including the updater, guards and both worker paths.
-  It does not enumerate the install, read keys or local settings, start a
-  process, or upload proof.
+  the pinned release, including the updater, guards, both worker paths and
+  five shipped policy files (schedule, operator, device bridge, intervention
+  budget, and charter). Missing or changed policy bytes hold the readback.
+  It does not enumerate the install, read keys or other local settings,
+  start a process, or upload proof.
   A local timestamped match is not fresh device/Drive proof or Go-Live.
 
 ONE V1 STATUS FILE / AUTOMATIC RECONNECT
@@ -74,9 +92,31 @@ OPTIONAL INSTALLED BYTE READBACK IN THE SAME STATUS FILE
   inside the file. Review from a trusted staged copy of the script:
   python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC>
 
+  Native Windows receipt (read-only): an already-bound, pinned Windows
+  watcher adds a per-process windows_observer_run_id to matching readback.
+  Worker, scheduler and updater must each report publishing OFF. Run from
+  the reviewed physical CORE-LIVE kit without starting/rebinding anything:
+  python -I -B app\scripts\laptop_runtime_mirror.py --capture-windows-receipt --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256>
+  This prints one redacted JSON document, or a hold with a null run ID. It
+  does not write, enroll the device, start tasks or manufacture proof from
+  Linux or stale data. The ID correlates mirror runs, not publisher identity.
+
+  Record the provider object ID, revision and server-modified UTC by
+  independent readback, not from the receipt. For exact native correlation
+  also pass --expect-windows-run-id and --expect-local-receipt-sha256 from
+  the same local capture. For an independently delivered Dropbox copy,
+  replace --receipt-sha256 with --receipt-dropbox-content-hash, using that
+  revision's own content_hash and server_modified. These digests differ.
+  Do not copy between providers on the basis of this result. A later file
+  revision, even with the same run ID, is not the exact captured artifact.
+
   A receipt over 90 seconds old or stale/mismatched runtime signals cannot
-  pass, even if the cloud file was just touched. A pass checks the bytes and
-  claims of one unsigned report, not device identity, 24/7 uptime or approval.
+  pass, even if the cloud file was just touched. UTC and explicit offsets
+  are compared as the same instant; a timestamp without a zone is invalid.
+  Freshness is checked after reading and before handoff. If times are out
+  of order, check the laptop and observer clocks and read back the exact
+  object again; do not edit old timestamps or widen the freshness window.
+  A pass checks one unsigned report, not device identity, uptime or approval.
   The kit needs a real running laptop and Drive Desktop. None of these checks
   changes the updater, grants remote control or authorizes install or publish.
 
@@ -619,8 +659,8 @@ CARRIED FORWARD FROM v11.3 / v11.4 / v11.5 (all still active)
   - Startup preflight for both runtime sinks; kit_version.py prints staleness at boot.
   - v11.5 VERSION.json manifest + stale detection (a kit cannot certify itself).
 
-THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
-  STAGE 1 (prep, 24/7, never stops) — RUNNING.
+HISTORICAL TWO-STAGE SNAPSHOT — REFERENCE ONLY, NOT A LIVE STATUS
+  STAGE 1 — PREP DESIGN AT THE TIME (current uptime not established).
     The worker's queue_advance_plan() evaluates all 6 CH1 slots against 7 clearances
     (asset present, hash matches, English-only, no dubbing, backup title, thumbnail,
     publish date not passed) and reports how many are ready. In v11.5 it was 3 of 6.
@@ -634,9 +674,9 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
     Those are real features, not switches. RULE 16/17/18/19 describe them as intended
     capability; building them is weeks of work, not a config flag.
 
-  STAGE 2 (final GO lock) — BLOCKED BY CODE, NOT BY POLICY.
-    RULE 9 / RULE 33 give CH1 a standing GO. That is policy, and it is settled.
-    The CODE still refuses:
+  STAGE 2 — HISTORICAL E4 PROPOSAL, NOT CURRENT AUTHORITY.
+    The earlier standing-GO reading of RULE 9 / RULE 33 is superseded by
+    the current FILE 04 HOLD. These were the noted code locks at the time:
       - scripts\ch1_launch_schedule_gate.py hard-asserts publish_authorized is False,
       - its 10 red-team attacks include escalate_publish_authorized,
       - config\ch1-youtube-launch-schedule.json pins it false,
@@ -649,19 +689,14 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
     scoped PR. Each attempt from a normal PR fails with
     "changed path outside scoped inputs". A normal PR may not even add kit-build\.
 
-    So: no auto-upload tonight, and the nightly status says BLOCKED rather than
-    implying progress. CH2 / Instagram / Facebook stay PRE_STAGED_NOT_AUTHORIZED;
-    their 1-tap owner_final_go_lock (app\OWNER-FINAL-GO-CH2.flag,
-    app\OWNER-FINAL-GO-INSTAGRAM.flag, app\OWNER-FINAL-GO-FACEBOOK.flag) is detected
-    and reported — this v11.23 kit package does not include the repository-root resumable uploader; do not infer that the separate guarded executor has been run or that publishing is authorized.
+    CH2 / Instagram / Facebook standby GO flags were detected for reports
+    only, not used as authorization. The separate repository-root guarded
+    resumable uploader is not evidence of live consent or unattended operation.
 
-  THE ONE OWNER ACTION THAT UNBLOCKS CH1 (FILE 04, Section E4 b):
-    Authorise ONE reviewed bootstrap-lane PR (the same lane as PR #86/#87) that
-    changes scripts\scoped_pr_validation.py minimal allowance for the gate change
-    plus scripts\ch1_launch_schedule_gate.py + config\ch1-youtube-launch-schedule.json
-    + worker.py + tests\test_ch1_launch_schedule_gate.py together, gate-derived
-    (publish_authorized = green gate pass per slot), never permissive. Until that
-    merges, the gate stays shut. Do not hand-edit the static flag.
+  HISTORICAL BOOTSTRAP PROPOSAL — NO OWNER ACTION REQUESTED:
+    The old proposal referenced PR #86/#87 and a gate change. Do not reuse
+    that authorization or equate green QA with Owner consent. A PR merge alone
+    cannot authorize publishing. Do not hand-edit the static flag.
 
   PAUSE.flag kill-switch: works today. Create a file named PAUSE.flag (or STOP)
   inside app\ and the worker halts on its next check; the mirror and nightly-status
@@ -671,7 +706,7 @@ THE 2-STAGE MODEL — WHAT IS ACTUALLY TRUE TONIGHT
   refuses to restart until a human inspects the ledger and deletes the flag. Normal
   nightly operation never creates this file.
 
-CONTINUOUS LOOP (v11.42+)
+CONTINUOUS LOOP WIRING (v11.42+ SOURCE NOTES; NOT DEVICE PROOF)
   1. 1-START repairs the ONE canonical root as a junction, re-registers the
      logon + 5-minute keep-alive tasks, then starts the worker and sidecars.
   2. KHATTRI-CORE-SUPERVISOR runs every 60s. It respawns the auto-updater in

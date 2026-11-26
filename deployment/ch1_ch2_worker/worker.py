@@ -43,14 +43,20 @@ from pathlib import Path
 from threading import Lock, Thread
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[2]
+_WORKER_SELF_PATH = Path(__file__).resolve()
+# The builder ships the same bytes at both app/deployment/ch1_ch2_worker/worker.py
+# and app/scripts/laptop_24x7_worker.py. The supervisor prefers the latter;
+# both must resolve the same app root for local configs and autopilot imports.
+_PACKAGED_ALIAS = tuple(part.casefold() for part in _WORKER_SELF_PATH.parts[-3:]) == (
+    "app", "scripts", "laptop_24x7_worker.py",
+)
+ROOT = _WORKER_SELF_PATH.parents[1 if _PACKAGED_ALIAS else 2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 # Source checkout: ROOT/app/scripts. Packaged laptop kit: ROOT is already the
 # app directory, so the scripts live at ROOT/scripts. Resolve by the exact
-# dependency file instead of assuming one layout; this keeps `-I` isolated
-# launches working without relying on PYTHONPATH.
+# dependency file; isolated launches must not rely on PYTHONPATH.
 _SCRIPT_DIR_CANDIDATES = (ROOT / "app" / "scripts", ROOT / "scripts")
 _SCRIPT_DIR = next((p for p in _SCRIPT_DIR_CANDIDATES
                    if (p / "alert_hook.py").is_file()), None)
@@ -174,7 +180,6 @@ AUTO_CLEAN_FORBIDDEN_TARGET_NAMES = frozenset({
     "var",
     "home",
 })
-_WORKER_SELF_PATH = Path(__file__).resolve()
 BOOT_WORKER_SHA256 = hashlib.sha256(_WORKER_SELF_PATH.read_bytes()).hexdigest()
 BLIND_FORBIDDEN_ZONES = (
     "trading",
@@ -3590,8 +3595,8 @@ def evaluate_once(
     if analytics_path.is_file() and not analytics_path.is_symlink():
         ctr_plan = _ctr_build_plan(analytics_path)
 
-    # Auto-populate Stage-1 queues (report-only, never uploads).
-    # Runs ch2_prep, igfb_prep, pillar_package once per boot/cycle.
+    # Auto-populate Stage-1 queues only in layouts that ship these report-only
+    # scripts. The narrow monitoring image deliberately does not ship them.
     stage1_feeder_results: dict[str, Any] = {}
     _feeder_scripts = (
         (CH2_PREP_REL, ["--runtime", str(runtime_dir)]),
@@ -3601,6 +3606,16 @@ def evaluate_once(
     for feeder_rel, feeder_args in _feeder_scripts:
         feeder_path = root / feeder_rel
         feeder_name = feeder_rel.stem
+        if feeder_path.is_symlink() or not feeder_path.is_file():
+            stage1_feeder_results[feeder_name] = {
+                "ok": False,
+                "state": "FEEDER_NOT_PACKAGED_OR_UNSAFE",
+                "rc": None,
+                "stdout": "",
+                "stderr": "",
+                "network_calls": 0,
+            }
+            continue
         try:
             result = subprocess.run(
                 [sys.executable, "-I", "-B", str(feeder_path)] + feeder_args,
@@ -4741,6 +4756,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository root path")
     parser.add_argument("--once", action="store_true", help="Run a single cycle and exit")
     parser.add_argument("--summary-only", action="store_true", help="Emit scanner-safe 1-line summary")
+    parser.add_argument("--publisher-readiness", action="store_true",
+                        help="Standalone declared-input check; no monitor, credentials, tasks or network")
     parser.add_argument("--interval", type=int, default=300, help="Seconds between cycles (60-3600)")
     parser.add_argument("--max-cycles", type=int, default=0, help="0 = continuous 24/7 loop")
     parser.add_argument("--health-host", default="127.0.0.1", help="Health bind host (127.0.0.1 or 0.0.0.0)")
@@ -4777,11 +4794,9 @@ def _open_local_dashboard_if_safe(host: str, port: int, open_browser: bool) -> b
 # ===========================================================================
 # CLOUD AUTO-PUBLISHER READINESS MODULE  (isolation: RULE 15 Zero-Mix)
 #
-# WHAT THIS IS: the structure a real publisher would need, built and tested, but
-# held at the gate. Every pillar gets its own credentials, its own allowlist and
-# its own ledger, so no asset, token or decision can cross from one pillar to
-# another. Every path is dry-run: the module computes the exact upload it WOULD
-# perform and refuses to perform it.
+# WHAT THIS IS: dry-run checks of declared credential input names, scope labels
+# and ledger paths. These declarations do not prove isolation of real secrets,
+# media or accounts. The module describes a planned upload but cannot execute it.
 #
 # WHAT THIS IS NOT: a working uploader, and never a claim that one is running.
 # There is no live OAuth client here, no googleapiclient, no network call, and
@@ -4800,17 +4815,25 @@ PUBLISHER_PILLAR_PREFIXES = {
     "INSTAGRAM": "META_",
     "FACEBOOK": "META_FB_",
 }
-# RULE 15: these are separate credential families on purpose. A YouTube token
-# must never satisfy an Instagram requirement, and vice versa.
+# RULE 15: dry-run input names only. CH2 does not inherit CH1's client
+# descriptor or token, and Instagram cannot use Facebook's names.
 PUBLISHER_REQUIRED_CREDENTIALS = {
     "CH1": ("YT_CREDENTIALS", "YT_TOKENS_MAIN", "EXPECTED_CHANNEL_ID"),
-    "CH2": ("YT_CREDENTIALS", "YT_TOKENS_CH2", "EXPECTED_CHANNEL_ID_CH2"),
+    "CH2": ("YT_CREDENTIALS_CH2", "YT_TOKENS_CH2", "EXPECTED_CHANNEL_ID_CH2"),
     "INSTAGRAM": ("META_ACCESS_TOKEN", "META_IG_USER_ID"),
     "FACEBOOK": ("META_FB_ACCESS_TOKEN", "META_FB_PAGE_ID"),
 }
 PUBLISHER_PILLARS = tuple(PUBLISHER_REQUIRED_CREDENTIALS)
-# Scopes are read-only plus upload only. Anything that could delete, edit or
-# manage an account is deliberately absent.
+# Logical names for a separately approved managed store. These are not paths,
+# proof of provisioning, or instructions to put credentials in environment variables.
+PUBLISHER_VAULT_NAMESPACES = {
+    "CH2": "publisher/ch2",
+    "INSTAGRAM": "publisher/instagram",
+    "FACEBOOK": "publisher/facebook",
+}
+# Proposed capability names, not proof of an actual least-privilege grant.
+# Some providers bundle operations in one scope (e.g. pages_manage_posts).
+# This dry-run worker implements no writes, edits or deletions.
 PUBLISHER_SCOPES = {
     "CH1": ("https://www.googleapis.com/auth/youtube.upload",
             "https://www.googleapis.com/auth/youtube.readonly"),
@@ -4832,39 +4855,58 @@ class PublisherRefused(Exception):
     """Raised whenever a publish attempt is not permitted. Always fail closed."""
 
 
-def publisher_isolation_report() -> dict[str, Any]:
-    """Prove the four pillars share no credential, scope or ledger.
+def _required_managed_vault_namespace(pillar: str) -> str | None:
+    if pillar in ("CH2", "INSTAGRAM", "FACEBOOK"):
+        return f"publisher/{pillar.lower()}"
+    # The legacy CH1 private-vault loader is not a managed binding.
+    return None
 
-    This is the RULE 15 Zero-Mix claim expressed as data a test can assert on,
-    rather than as prose a reader has to trust.
-    """
-    overlaps: list[str] = []
+
+def publisher_isolation_report() -> dict[str, Any]:
+    """Check declared names and labels, not real account/credential separation."""
+    credential_overlaps: list[str] = []
+    scope_overlaps: list[str] = []
     names = list(PUBLISHER_PILLARS)
     for i, left in enumerate(names):
         for right in names[i + 1:]:
-            if left == "CH1" and right == "CH2":
-                # Both are YouTube, but they must not share the token or the
-                # expected channel id. Sharing the OAuth *app* is normal.
-                shared = (set(PUBLISHER_REQUIRED_CREDENTIALS[left])
-                          & set(PUBLISHER_REQUIRED_CREDENTIALS[right]))
-                shared -= {"YT_CREDENTIALS"}
-                if shared:
-                    overlaps.append(f"{left}/{right} share {sorted(shared)}")
-                continue
-            shared = (set(PUBLISHER_REQUIRED_CREDENTIALS[left])
-                      & set(PUBLISHER_REQUIRED_CREDENTIALS[right]))
+            shared = ({key.casefold() for key in PUBLISHER_REQUIRED_CREDENTIALS[left]}
+                      & {key.casefold() for key in PUBLISHER_REQUIRED_CREDENTIALS[right]})
             if shared:
-                overlaps.append(f"{left}/{right} share {sorted(shared)}")
-            shared_scopes = (set(PUBLISHER_SCOPES[left])
-                             & set(PUBLISHER_SCOPES[right]))
+                credential_overlaps.append(f"{left}/{right} share input names {sorted(shared)}")
+            if (left, right) == ("CH1", "CH2"):
+                # These two accounts use the same YouTube API capability names.
+                # That does not justify sharing a client binding, token or target.
+                continue
+            shared_scopes = set(PUBLISHER_SCOPES[left]) & set(PUBLISHER_SCOPES[right])
             if shared_scopes:
-                overlaps.append(f"{left}/{right} share scopes {sorted(shared_scopes)}")
+                scope_overlaps.append(f"{left}/{right} share scopes {sorted(shared_scopes)}")
+    # A namespace must be the one for this pillar, not merely well-formed
+    # and different from the other declarations.
+    invalid_vault_namespaces = sorted(
+        pillar for pillar in names
+        if PUBLISHER_VAULT_NAMESPACES.get(pillar) != _required_managed_vault_namespace(pillar)
+    )
+    vaults = {namespace.strip().casefold() for namespace in PUBLISHER_VAULT_NAMESPACES.values()
+              if isinstance(namespace, str)}
+    distinct_vaults = len(vaults) == len(PUBLISHER_VAULT_NAMESPACES)
+    isolated_vaults = not invalid_vault_namespaces and distinct_vaults
+    isolated_ledgers = len({publisher_ledger_path(Path("."), p) for p in names}) == len(names)
+    overlaps = credential_overlaps + scope_overlaps
+    overlaps.extend(f"{pillar} managed vault namespace missing or invalid" for pillar in invalid_vault_namespaces)
+    if not distinct_vaults:
+        overlaps.append("managed vault namespace collision or invalid type")
+    if not isolated_ledgers:
+        overlaps.append("publisher ledger path collision")
     return {
         "ok": not overlaps,
-        "pillars": list(PUBLISHER_PILLARS),
-        "isolated_credentials": True,
-        "isolated_scopes": True,
-        "isolated_ledgers": True,
+        "pillars": names,
+        "isolated_credentials": not credential_overlaps,
+        "isolated_scopes": not scope_overlaps,
+        "isolated_ledgers": isolated_ledgers,
+        "isolated_vault_namespaces": isolated_vaults,
+        "invalid_vault_namespaces": invalid_vault_namespaces,
+        "check_scope": "declared_names_only",
+        "live_bindings_verified": False,
         "overlaps": overlaps,
     }
 
@@ -4884,22 +4926,29 @@ def publisher_scope_audit(pillar: str) -> list[str]:
 
 def publisher_credential_readiness(pillar: str, env: dict[str, str] | None = None,
                                    root: Path | None = None) -> dict[str, Any]:
-    """Report which credentials are present, WITHOUT reading their values.
+    """Check input names only; no vault, secret value or account access.
 
-    Only presence is checked. A token value is never logged, returned, hashed or
-    copied, because a receipt that contains a secret is itself a leak.
+    Iterating keys rather than looking them up avoids accessing env values.
+    Names can be empty, stale or belong to the wrong account. Neither their
+    presence nor a local vault permission probe verifies a publish identity.
     """
-    if pillar not in PUBLISHER_REQUIRED_CREDENTIALS:
+    required = PUBLISHER_REQUIRED_CREDENTIALS.get(pillar)
+    if required is None:
         return {"pillar": pillar, "ready": False, "missing": ["unknown pillar"],
                 "values_read": False}
-    environ = os.environ if env is None else env
-    missing = [name for name in PUBLISHER_REQUIRED_CREDENTIALS[pillar]
-               if not str(environ.get(name, "")).strip()]
+    names = set(os.environ if env is None else env)
+    missing = [name for name in required if name not in names]
+    # Report the expected label, never an unvalidated declaration.
+    vault_namespace = _required_managed_vault_namespace(pillar)
     return {
         "pillar": pillar,
-        "ready": not missing,
+        "ready": False,
         "missing": missing,
-        "required": list(PUBLISHER_REQUIRED_CREDENTIALS[pillar]),
+        "required": list(required),
+        "environment_names_complete": not missing,
+        "required_vault_namespace": vault_namespace,
+        "vault_binding_verified": False,
+        "account_binding_verified": False,
         "values_read": False,
         "secret_printed": False,
     }
@@ -4954,9 +5003,9 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
     if not isinstance(slot, dict):
         raise PublisherRefused("slot must be an object")
 
-    refusals: list[str] = []
-    for scope_problem in publisher_scope_audit(pillar):
-        refusals.append(scope_problem)
+    refusals = publisher_scope_audit(pillar)
+    if not publisher_isolation_report()["ok"]:
+        refusals.append("declared pillar isolation check failed")
 
     title = slot.get("primary_title")
     if not isinstance(title, str) or not title.strip():
@@ -4986,8 +5035,12 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
         refusals.append(f"pillar {pillar} is not in the activation allowlist")
 
     credentials = publisher_credential_readiness(pillar, env=env, root=root)
-    if not credentials["ready"]:
-        refusals.append("credentials not supplied: " + ", ".join(credentials["missing"]))
+    if credentials["missing"]:
+        refusals.append("credential input names not supplied: " + ", ".join(credentials["missing"]))
+    if not credentials["account_binding_verified"]:
+        refusals.append("provider account binding not verified")
+    if credentials["required_vault_namespace"] is not None and not credentials["vault_binding_verified"]:
+        refusals.append("pillar-specific managed vault binding not verified")
 
     # RULE 15: the slot must belong to the pillar being planned. Without this a
     # CH1 master could be handed to the CH2 planner and uploaded under the
@@ -5033,17 +5086,22 @@ def plan_publish(pillar: str, slot: dict[str, Any], *, root: Path = ROOT,
         "computed_sha256": computed_digest,
         "scopes": list(PUBLISHER_SCOPES[pillar]),
         "credentials_ready": credentials["ready"],
+        "environment_names_complete": credentials["environment_names_complete"],
         "missing_credentials": credentials["missing"],
+        "required_vault_namespace": credentials["required_vault_namespace"],
+        "vault_binding_verified": credentials["vault_binding_verified"],
+        "account_binding_verified": credentials["account_binding_verified"],
         "ledger_path": str(publisher_ledger_path(root, pillar)),
         "refusals": refusals,
         "executable": False,
         "performed": False,
         "publish_authorized": False,
+        "owner_offline_publish_authorized": False,
         "network_attempted": False,
         "deletion_performed": False,
-        "truth": ("dry-run plan only; no upload, no network, no credential read. "
-                  "A live publisher needs Owner hosting, real OAuth and a "
-                  "reviewed activation this module cannot perform."),
+        "truth": ("dry-run plan only; no upload, network, credential-value read or vault access. "
+                  "A live publisher needs verified per-pillar account binding, "
+                  "applicable Owner approval and a reviewed activation this module cannot perform."),
     }
     encoded = json.dumps(plan, ensure_ascii=False).encode("utf-8")
     if len(encoded) > PUBLISHER_MAX_PLAN_BYTES:
@@ -5403,10 +5461,18 @@ def publisher_readiness_report(root: Path = ROOT,
         credentials = publisher_credential_readiness(pillar, env=env, root=root)
         pillars[pillar] = {
             "structure_built": True,
-            "credentials_present": credentials["ready"],
-            "missing_credentials": credentials["missing"],
+            "credentials_present": None,  # Values and usability were not observed.
+            "environment_names_complete": credentials["environment_names_complete"],
+            "missing_environment_names": credentials["missing"],
+            "missing_credentials": credentials["missing"],  # Legacy alias: names only.
+            "required_vault_namespace": credentials["required_vault_namespace"],
+            "vault_binding_verified": credentials["vault_binding_verified"],
+            "account_binding_verified": credentials["account_binding_verified"],
             "scopes_clean": not publisher_scope_audit(pillar),
             "publish_authorized": False,
+            "auto_upload_enabled": False,
+            "scheduler_active": False,
+            "owner_offline_publish_authorized": False,
             "live_deployed": False,
         }
     return {
@@ -5414,16 +5480,18 @@ def publisher_readiness_report(root: Path = ROOT,
         "ok": isolation["ok"] and all(
             p["scopes_clean"] for p in pillars.values()),
         "state": "STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED",
+        "ready_to_publish": False,
         "pillars": pillars,
         "isolation": isolation,
         "upload_performed": False,
         "network_used": False,
         "deletion_performed": False,
         "publish_authorized": False,
+        "owner_offline_publish_authorized": False,
         "cloud_deployed": False,
-        "honest_gap": ("structure and dry-run plan are built and tested; going "
-                       "live needs Owner cloud hosting, real OAuth credentials "
-                       "and an explicit reviewed gate flip"),
+        "honest_gap": ("ok covers declared structure and scopes only; live publishing "
+                       "requires verified account-bound credentials and applicable "
+                       "Owner approval through a separately reviewed executor"),
     }
 
 
@@ -5434,7 +5502,17 @@ def main(argv: list[str] | None = None) -> int:
                 stream.reconfigure(encoding="utf-8", errors="replace")
             except (OSError, ValueError):
                 pass
+    argv = sys.argv[1:] if argv is None else argv
     args = parse_args(argv)
+    if args.publisher_readiness:
+        # Never silently accept a runtime/source/credential argument in this
+        # read-only mode. Return before setup, trading status or sidecar code.
+        if argv != ["--publisher-readiness"]:
+            print("PUBLISHER_READINESS_REFUSED reason=standalone_mode_required", file=sys.stderr)
+            return 2
+        report = publisher_readiness_report()
+        print(json.dumps({**report, "runtime_started": False}, sort_keys=True))
+        return 0 if report["ok"] else 1
     if not (MIN_INTERVAL_SECONDS <= args.interval <= MAX_INTERVAL_SECONDS):
         print(f"Interval must be between {MIN_INTERVAL_SECONDS} and {MAX_INTERVAL_SECONDS} seconds.", file=sys.stderr)
         return 1

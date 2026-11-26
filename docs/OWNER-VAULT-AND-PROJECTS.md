@@ -261,11 +261,13 @@ Wrong commit, loose release or conflict copy holds review without writes.
 using the same version/hash/commit pins. A version string alone cannot pass:
 this compares `VERSION.json` and a fixed list of kit files to the verified
 release bytes, including the updater, guards, mirror, both shipped worker
-paths and, if shipped, the status notifier. Linked/reparse paths and changed
-or unreadable files fail closed.
-It does not enumerate local folders or read keys, local config, runtime data
-or history. A match is a local timestamped comparison, not a claim that a
-process is running, a device is authenticated, or a receipt reached Drive.
+paths, and the notifier if present. The five shipped policy snapshots (schedule,
+operator, device bridge, intervention budget, and charter) are required for
+release review and compared by installed byte readback. Linked/reparse paths
+and missing, changed or unreadable files hold. The checker does not enumerate
+the install or read keys, other local settings, runtime data or history. A
+match is a local timestamped comparison, not a claim that a process is running,
+a device is authenticated, or a receipt reached Drive.
 It never applies an update or grants unattended laptop access.
 
 **Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
@@ -278,9 +280,12 @@ that the laptop updater is paused or that its reviewed route is unaffected;
 changing the files visible to a running watcher can change its selection.
 A move needs exact approval, destination collision checks and a readback of
 IDs, hashes and permissions. Keep old tests, data, and logs in their existing
-homes. Do not point an updater at history or create a parallel feed. A live
-apply still needs its own approval, backup and rollback, matching CI, and
-fresh matching device proof. Package review does not connect the bridge.
+homes. Do not point an updater at history or create a parallel feed. Matching
+Drive/Dropbox bytes do not clear the split feed, and moving V1.43 into the child
+folder would not fix its historical dirty build pin. Keep the trios unchanged
+while the system checks for a reviewed, clean exact-main candidate. A live apply
+still needs its own approval, backup and rollback, matching CI, and fresh matching
+device proof. Package review does not connect the bridge.
 
 **Reconciliation (2026-11-25, read-only):** Drive has eight root spec Docs.
 Two have the same display name but different IDs and text; one of those
@@ -334,10 +339,16 @@ and modified time, download that exact file, and recheck unchanged metadata.
 Run `laptop_runtime_mirror.py --review-proof` offline with that downloaded file,
 its separate provider metadata and the three trusted release pins. It checks
 that the receipt bytes match, the installed comparison is at most 90 seconds
-old, and the worker, scheduler and updater timestamps have not expired. A
-passing unsigned report is still not authenticated device identity, process
-or 24/7 uptime proof. Keep the exact target, trusted identity/key enrollment,
-Windows startup checks, backup/rollback and fresh provider receipt separate.
+old, and the worker, scheduler and updater timestamps have not expired.
+Timestamps with an explicit offset are normalized to UTC, never guessed
+from the displayed time zone. Capture the observer clock after reading, and
+recheck before handoff; a slow read or a clock step cannot renew old evidence.
+Future device/provider times and a provider time preceding the comparison
+are different from an expired report. Check the real clocks or the exact
+provider object, not by retimestamping a receipt. A passing unsigned report
+is still not authenticated device identity, process or 24/7 uptime proof.
+Keep the target, trusted identity/key enrollment, Windows startup checks,
+backup/rollback and fresh provider receipt separate.
 
 The watcher never moves kit files, resets a halt, reconfigures the updater,
 opens vaults or approves installs or publishing. No raw logs/tests or FILE 04

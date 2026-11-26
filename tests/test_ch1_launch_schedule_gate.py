@@ -1,6 +1,7 @@
 """Fail-closed regression tests for CH1 live YouTube launch & unlist schedule kit."""
 from __future__ import annotations
 
+import base64
 import contextlib
 import copy
 import io
@@ -18,20 +19,32 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CH1LaunchScheduleGateTests(unittest.TestCase):
-    def test_drive_owner_public_key_matches_hardcoded_spki_pin(self):
-        # Public key only; the private key is never present in tests/repository.
-        pem = (
-            "-----BEGIN PUBLIC KEY-----\n"
-            "MCowBQYDK2VwAyEAPLp99l/ha1rIgO2bzU3s62v2Xp3zaGyw6+SBV185jDA=\n"
-            "-----END PUBLIC KEY-----\n"
+    def test_reviewed_public_key_is_the_same_drive_ed25519_identity(self):
+        # Independent fixture for the public-only object already approved in
+        # the repository. No private material or credential is required.
+        expected = base64.b64decode("MCowBQYDK2VwAyEAPLp99l/ha1rIgO2bzU3s62v2Xp3zaGyw6+SBV185jDA=")
+        self.assertEqual(gate.TRUSTED_OWNER_ED25519_SPKI, expected)
+
+    def test_account_readback_must_identify_one_exact_signed_channel(self):
+        expected = gate.CH1_CONSENT_CHANNEL_ID
+        match = {"id": expected}
+        self.assertIsNone(gate.ch1_account_readback_failure(expected, json.dumps({"items": [match]}).encode()))
+        cases = (
+            ({"items": [{"id": "UC" + "x" * 22}]}, "target_mismatch"),
+            ({"items": [match, match]}, "not_unique"),
+            ({"items": [match], "nextPageToken": "more"}, "not_unique"),
+            ({"items": []}, "not_unique"),
+            ({"items": [match], "error": {}}, "malformed"),
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            public_key = Path(tmp) / "owner-pub.pem"
-            public_key.write_text(pem, encoding="ascii")
-            self.assertEqual(
-                gate.owner_public_key_fingerprint(public_key),
-                gate.TRUSTED_OWNER_PUBKEY_SHA256,
-            )
+        for response, reason in cases:
+            with self.subTest(reason=reason):
+                self.assertEqual(gate.ch1_account_readback_failure(expected, json.dumps(response).encode()),
+                                 "oauth_channel_readback_" + reason)
+        for malformed in (b"\xff", b'{"items": [], "items": []}'):
+            self.assertEqual(gate.ch1_account_readback_failure(expected, malformed),
+                             "oauth_channel_readback_malformed")
+        self.assertEqual(gate.ch1_account_readback_failure(expected, b" " * 16_385),
+                         "oauth_channel_readback_response_size_invalid")
 
     def test_committed_launch_schedule_passes_and_summary_is_scanner_safe(self):
         report, failures = gate.run_gate(ROOT)
@@ -329,7 +342,7 @@ class CH1OwnerPublishConsentPhase1Tests(unittest.TestCase):
             ROOT, consent_path=Path("/tmp/does-not-matter.json"), slot_id="S01_A"
         )
         self.assertIs(report["authorized"], False)
-        self.assertIn("all_three_owner_proof_paths_required", report["failures"])
+        self.assertIn("owner_consent_and_signature_required", report["failures"])
 
     def test_proof_material_inside_repository_is_rejected(self):
         inside = ROOT / "config" / "ch1-youtube-launch-schedule.json"
@@ -349,6 +362,13 @@ class CH1OwnerPublishConsentPhase1Tests(unittest.TestCase):
             with contextlib.redirect_stdout(buffer):
                 self.assertEqual(gate.main(args), 0)
             self.assertIn("false", buffer.getvalue())
+
+    def test_adversarial_audit_does_not_pass_if_signature_probes_cannot_run(self):
+        with mock.patch.object(gate.shutil, "which", return_value=None):
+            adv = gate.run_adversarial_swarm_audit(ROOT)
+        self.assertFalse(adv["ok"])
+        self.assertNotIn("consent_forged_signature", adv["red_team_bypasses"])
+        self.assertIn("consent_forged_signature", adv["red_team_unverified"])
 
     def test_adversarial_swarm_blocks_every_consent_attack(self):
         adv = gate.run_adversarial_swarm_audit(ROOT)
@@ -442,6 +462,10 @@ class _SignedOwner:
                        check=True, capture_output=True)
         self.sign(document or _consent_document())
 
+    def public_der(self) -> bytes:
+        return subprocess.run(["openssl", "pkey", "-pubin", "-in", str(self.public_key),
+                               "-outform", "DER"], check=True, capture_output=True).stdout
+
     def sign(self, document: dict) -> None:
         self.consent.write_text(json.dumps(document, indent=2), encoding="utf-8")
         subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(self.private_key),
@@ -480,8 +504,8 @@ class UploadExecutionGateTests(unittest.TestCase):
             consent_signature_path=self.owner.signature,
         )
         arguments.update(overrides)
-        pinned_test_key = gate.owner_public_key_fingerprint(self.owner.public_key)
-        with mock.patch.object(gate, "TRUSTED_OWNER_PUBKEY_SHA256", pinned_test_key):
+        fixture_key = self.owner.public_der()
+        with mock.patch.object(gate, "TRUSTED_OWNER_ED25519_SPKI", fixture_key):
             return _cli_main.build_upload_execution_gate(ROOT, **arguments)
 
     def test_closed_by_default_when_no_consent_is_supplied(self) -> None:
@@ -492,10 +516,13 @@ class UploadExecutionGateTests(unittest.TestCase):
         self.assertEqual(report["state"], "BLOCKED_CONSENT")
         self.assertIn("owner_consent_not_supplied", report["failures"])
 
-    def test_authorizes_only_when_every_proof_holds(self) -> None:
+    def test_offline_gate_pass_does_not_claim_account_binding_or_unattended_authority(self) -> None:
         report = self._gate()
         self.assertTrue(report["upload_authorized"], report["failures"])
         self.assertEqual(report["state"], "READY_FOR_OWNER_LAPTOP_EXECUTION")
+        self.assertEqual(report["signed_channel_id"], CHANNEL_ID)
+        self.assertFalse(report["provider_account_binding_verified"])
+        self.assertFalse(report["owner_offline_publish_authorized"])
         self.assertFalse(report["network_call_executed"])
         self.assertFalse(report["upload_executed"])
         self.assertFalse(report["delete_capable"])
@@ -503,6 +530,59 @@ class UploadExecutionGateTests(unittest.TestCase):
         self.assertFalse(report["public_publish_possible"])
         self.assertEqual(report["privacy"], "private")
         self.assertFalse(report["oauth_secret_material_exposed"])
+
+    def test_signature_and_consent_are_enough_without_a_caller_key(self) -> None:
+        report = self._gate(owner_pubkey_path=None)
+        self.assertTrue(report["consent"]["owner_verified"], report["failures"])
+        self.assertTrue(report["upload_authorized"], report["failures"])
+        self.assertFalse(report["network_call_executed"])
+
+    def test_signed_off_target_channel_refuses_before_vault_read(self) -> None:
+        self.owner.sign(_consent_document(channel_id="UC" + "x" * 22))
+        with mock.patch.object(_cli_main, "load_oauth_session") as load_vault:
+            report = self._gate(owner_pubkey_path=None)
+        load_vault.assert_not_called()
+        self.assertTrue(report["consent"]["owner_verified"])
+        self.assertIn("consent_channel_id_does_not_match_ch1_target", report["failures"])
+        self.assertFalse(report["upload_authorized"])
+        self.assertFalse(report["network_call_executed"])
+
+    def test_signature_from_another_key_still_fails_with_no_caller_key(self) -> None:
+        attacker = _SignedOwner(self.tmp / "other-signer")
+        report = self._gate(consent_path=attacker.consent, owner_pubkey_path=None,
+                            consent_signature_path=attacker.signature)
+        self.assertFalse(report["consent"]["owner_verified"])
+        self.assertIn("ed25519_signature_mismatch", report["failures"])
+        self.assertFalse(report["upload_authorized"])
+
+    def test_verified_bytes_are_parsed_without_rereading_the_input(self) -> None:
+        doc = _consent_document(authorization_id="ORIGINAL-APPROVAL")
+        self.owner.sign(doc)
+        validate = gate._openssl_ed25519_verify
+
+        def verify_then_replace(*args):
+            verdict = validate(*args)
+            self.assertTrue(verdict[0])
+            self.owner.consent.write_text(json.dumps(dict(doc, authorization_id="REPLACEMENT")))
+            return verdict
+
+        with mock.patch.object(gate, "TRUSTED_OWNER_ED25519_SPKI", self.owner.public_der()), \
+             mock.patch.object(gate, "_openssl_ed25519_verify", side_effect=verify_then_replace):
+            report = gate.verify_publish_consent(ROOT, slot_id=UPLOAD_SLOT, consent_path=self.owner.consent,
+                                                 consent_signature_path=self.owner.signature)
+        self.assertTrue(report["authorized"], report["failures"])
+        self.assertEqual(report["authorization_id"], "ORIGINAL-APPROVAL")
+
+    def test_signed_duplicate_json_is_refused(self) -> None:
+        doc = json.dumps(_consent_document()).replace('"max_uploads": 1', '"max_uploads": 1, "max_uploads": 99')
+        self.owner.consent.write_text(doc, encoding="utf-8")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(self.owner.private_key),
+                        "-rawin", "-in", str(self.owner.consent), "-out", str(self.owner.signature)],
+                       check=True, capture_output=True)
+        report = self._gate(owner_pubkey_path=None)
+        self.assertFalse(report["upload_authorized"])
+        self.assertTrue(report["consent"]["owner_verified"])
+        self.assertIn("consent_document_unreadable_or_invalid_json", report["failures"])
 
     def test_missing_oauth_session_keeps_gate_closed(self) -> None:
         empty = self.tmp / "empty-vault"
@@ -564,7 +644,7 @@ class UploadExecutionGateTests(unittest.TestCase):
             consent_signature_path=attacker.signature,
         )
         self.assertFalse(report["upload_authorized"])
-        self.assertIn("owner_pubkey_fingerprint_mismatch", report["failures"])
+        self.assertIn("owner_pubkey_does_not_match_approved_key", report["failures"])
         self.assertFalse(report["consent"]["owner_verified"])
 
     def test_delete_authorization_can_never_be_granted(self) -> None:
@@ -653,7 +733,7 @@ if __name__ == "__main__":
 # the closed-gate behaviour is testable without a TTY.
 # ---------------------------------------------------------------------------
 class _NetworkTrap:
-    """Patch main.urlopen and record any attempt.
+    """Patch main._youtube_open and record any attempt.
 
     Any call is recorded before it is refused, so a zero count is real proof
     that the engine never tried to reach the network.
@@ -663,17 +743,17 @@ class _NetworkTrap:
         self.calls: list[object] = []
 
     def __enter__(self) -> "_NetworkTrap":
-        self._original = _cli_main.urlopen
+        self._original = _cli_main._youtube_open
 
         def trap(*args, **kwargs):
             self.calls.append(args[0] if args else None)
             raise AssertionError("the engine attempted a network call")
 
-        _cli_main.urlopen = trap
+        _cli_main._youtube_open = trap
         return self
 
     def __exit__(self, *exc_info) -> None:
-        _cli_main.urlopen = self._original
+        _cli_main._youtube_open = self._original
 
 
 class UploadEngineGuardTests(unittest.TestCase):
@@ -818,6 +898,7 @@ class UploadEngineFailClosedTests(unittest.TestCase):
             lambda: _cli_main.exchange_refresh_token({
                 "client_id": "id", "client_secret": "secret", "refresh_token": "refresh"
             }),
+            lambda: _cli_main._verify_oauth_channel("token", CHANNEL_ID),
             lambda: _cli_main._start_resumable_session(
                 "token", {"youtube_api_v3_payload": {"snippet": {}, "status": {}}}, 1
             ),
@@ -832,6 +913,67 @@ class UploadEngineFailClosedTests(unittest.TestCase):
                     self.assertIn("engine_requires_explicit_owner_confirmation_env",
                                   str(caught.exception))
         self.assertEqual(trap.calls, [], "direct helper must refuse before network")
+
+    def test_refreshed_token_is_checked_before_any_ch1_write(self) -> None:
+        preflight = {"upload_authorized": True, "signed_channel_id": CHANNEL_ID}
+        for provider_id, expected_error in (("UC" + "x" * 22, "oauth_channel_readback_target_mismatch"),
+                                            (CHANNEL_ID, "fixture_stops_before_write")):
+            with self.subTest(provider_matches=provider_id == CHANNEL_ID):
+                token_response = mock.MagicMock()
+                token_response.__enter__.return_value.read.return_value = json.dumps({
+                    "access_token": "test-access", "scope": f"{PRIVATE} {READONLY}",
+                }).encode()
+                binding_response = mock.MagicMock()
+                binding_response.__enter__.return_value.status = 200
+                binding_response.__enter__.return_value.read.return_value = json.dumps({
+                    "items": [{"id": provider_id}],
+                }).encode()
+                with mock.patch.object(_cli_main, "build_upload_execution_gate", return_value=preflight), \
+                     mock.patch.object(_cli_main, "_engine_guard"), \
+                     mock.patch.object(_cli_main, "_youtube_open", side_effect=[token_response, binding_response]) as http, \
+                     mock.patch.object(_cli_main, "_start_resumable_session",
+                                       side_effect=_cli_main.UploadRefused("fixture_stops_before_write")) as first_write:
+                    with self.assertRaisesRegex(_cli_main.UploadRefused, expected_error):
+                        self._run()
+                requests = [call.args[0] for call in http.call_args_list]
+                self.assertEqual([(r.method, r.full_url) for r in requests], [
+                    ("POST", _cli_main.YOUTUBE_TOKEN_URL), ("GET", _cli_main.YOUTUBE_CHANNEL_READBACK_URL),
+                ])
+                self.assertEqual(requests[1].get_header("Authorization"), "Bearer test-access")
+                if provider_id == CHANNEL_ID:
+                    first_write.assert_called_once()
+                    self.assertEqual(first_write.call_args.args[0], "test-access")
+                else:
+                    first_write.assert_not_called()
+
+    def test_refreshed_upload_only_scope_is_not_sufficient(self) -> None:
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "access_token": "test-access", "scope": PRIVATE,
+        }).encode()
+        with mock.patch.object(_cli_main, "_engine_guard"), \
+             mock.patch.object(_cli_main, "_youtube_open", return_value=response):
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "oauth_granted_upload_and_readonly_scopes_required"):
+                _cli_main.exchange_refresh_token(_cli_main.load_oauth_session(self.vault))
+
+    def test_provider_transport_refuses_redirect_and_ignores_proxy_settings(self) -> None:
+        request = _cli_main.Request(_cli_main.YOUTUBE_CHANNEL_READBACK_URL,
+                                    headers={"Authorization": "Bearer fixture"})
+        with mock.patch.object(_cli_main, "_engine_guard"), \
+             mock.patch.object(_cli_main, "build_opener") as opener:
+            _cli_main._youtube_open(request, timeout=10)
+            proxy, redirect = opener.call_args.args
+            self.assertEqual(proxy.proxies, {})
+            self.assertIsNone(redirect.redirect_request(request, None, 302, "Redirect", {}, "https://other.invalid"))
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "youtube_request_endpoint_not_allowed"):
+                _cli_main._youtube_open(_cli_main.Request("https://other.invalid"), timeout=10)
+        opener.assert_called_once()
+
+    def test_upload_transport_rejects_unexpected_location_without_using_credentials(self) -> None:
+        with mock.patch.object(_cli_main, "_engine_guard"), _NetworkTrap() as trap:
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "upload_session_location_not_allowed"):
+                _cli_main._stream_video("https://unapproved.invalid/upload/youtube/v3/videos?a=b", self.asset, "test-access")
+        self.assertEqual(trap.calls, [])
 
     def test_missing_vault_session_makes_zero_network_calls(self) -> None:
         empty = self.tmp / "empty-vault"
@@ -1329,6 +1471,22 @@ class Ch1GoPackTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertEqual(report["reason"], "out_dir_inside_repository_forbidden")
 
+    def test_go_pack_refuses_other_channel_before_creating_output(self) -> None:
+        target = self.tmp / "no-output"
+        report = _cli_main.build_ch1_go_pack(target, channel_id="UC" + "x" * 22)
+        self.assertEqual(report["reason"], "consent_channel_id_does_not_match_ch1_target")
+        self.assertFalse(report["ok"])
+        self.assertFalse(target.exists())
+
+    def test_go_pack_keeps_an_existing_consent_document_unchanged(self) -> None:
+        existing = self.tmp / "ch1-go-consent.json"
+        original = b"prior consent record; do not replace\n"
+        existing.write_bytes(original)
+        report = _cli_main.build_ch1_go_pack(self.tmp)
+        self.assertEqual(report["reason"], "existing_consent_document_preserved")
+        self.assertFalse(report["ok"])
+        self.assertEqual(existing.read_bytes(), original)
+
     def test_pack_refuses_an_unknown_slot(self) -> None:
         report = _cli_main.build_ch1_go_pack(self.tmp, slots=["S99_NOPE"])
         self.assertFalse(report["ok"])
@@ -1357,7 +1515,7 @@ class Ch1GoPackTests(unittest.TestCase):
             slot_id="S01_A",
         )
         self.assertFalse(verdict["authorized"])
-        self.assertIn("owner_pubkey_fingerprint_mismatch", verdict["failures"])
+        self.assertIn("owner_pubkey_does_not_match_approved_key", verdict["failures"])
         self.assertFalse(verdict["owner_verified"])
         self.assertIs(verdict["upload_executed"], False)
 
@@ -1450,7 +1608,7 @@ class DaemonAuditSeesRealFilesTests(unittest.TestCase):
         shutil.copy(consent, self.tmp / "S01_A.consent.json")
         refusals = self._audit(consent_dir=self.tmp, owner_pubkey_path=pub)
         self.assertIn("R-CONSENT", [r["rule"] for r in refusals])
-        self.assertIn("owner_pubkey_fingerprint_mismatch",
+        self.assertIn("owner_pubkey_does_not_match_approved_key",
                       " ".join(r["detail"] for r in refusals))
 
     def test_tampered_consent_is_refused(self) -> None:

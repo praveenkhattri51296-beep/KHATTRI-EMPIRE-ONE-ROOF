@@ -123,38 +123,52 @@ class Dashboard:
         }
 
     def pillar_status_snapshot(self, run: dict | None = None) -> dict:
-        """Build a truthful local-only pillar view; never contacts cloud or trading services."""
+        """Report local holds without treating config claims as verified authority."""
         try:
             schedule = json.loads((self.root / "config/ch1-youtube-launch-schedule.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            schedule = None
+        if not isinstance(schedule, dict):
             schedule = {}
-        try:
-            center = json.loads((self.root / "state/security-control-center.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            center = {}
-        staging = schedule.get("cross_platform_staging", {})
-        platforms = staging.get("platforms", {}) if isinstance(staging, dict) else {}
-        slots = schedule.get("slots", [])
-        if not isinstance(slots, list):
-            slots = []
-        authorized_slots = sum(isinstance(slot, dict) and slot.get("publish_authorized") is True for slot in slots)
+        slots = schedule.get("slots")
+        if not isinstance(slots, list) or not slots or any(not isinstance(slot, dict) for slot in slots):
+            ch1_state = "HELD_SCHEDULE_UNAVAILABLE"
+        elif any(slot.get("publish_authorized") is not False for slot in slots):
+            ch1_state = "HELD_UNVERIFIED_PUBLISH_CLAIM"
+        else:
+            ch1_state = "HELD_NO_AUTHORIZED_SLOT"
+
+        staging = schedule.get("cross_platform_staging")
+        platforms = staging.get("platforms") if isinstance(staging, dict) else None
+        safety = staging.get("safety") if isinstance(staging, dict) else None
+        held_flags = ("publish_authorized", "auto_upload_enabled", "scheduler_active")
+
+        def platform_state(name: str) -> str:
+            item = platforms.get(name) if isinstance(platforms, dict) else None
+            if not isinstance(item, dict):
+                return "NOT_REPORTED"
+            slot = item.get("time_slot")
+            if (staging.get("staging_is_documentation_only") is not True
+                    or not isinstance(safety, dict)
+                    or any(safety.get(flag) is not False or item.get(flag) is not False for flag in held_flags)
+                    or not isinstance(slot, dict) or slot.get("publish_authorized") is not False
+                    or item.get("queue_status") != "PRE_STAGED_NOT_AUTHORIZED"):
+                return "HELD_UNVERIFIED_PUBLISH_CLAIM"
+            return "PRE_STAGED_NOT_AUTHORIZED"
+
         security_snapshot = self.security_control_center()
         security_time = security_snapshot.get("verified_at")
         cloud_services = security_snapshot.get("services", {})
         drive = cloud_services.get("google_drive", {}) if isinstance(cloud_services, dict) else {}
         dropbox = cloud_services.get("dropbox", {}) if isinstance(cloud_services, dict) else {}
-
-        def platform_state(name: str) -> str:
-            item = platforms.get(name, {}) if isinstance(platforms, dict) else {}
-            value = item.get("queue_status") if isinstance(item, dict) else None
-            return value if isinstance(value, str) and value else "NOT_REPORTED"
-
         core_state = run.get("status") if isinstance(run, dict) else None
         return {
             "source": "local repository configuration and recorded snapshots only",
             "read_only": True,
             "cloud_connectors_refreshed": False,
             "trading_connected": False,
+            "publish_authority_verified": False,
+            "note": "This view does not verify signed consent or account and host binding. Routine holds are status, not Owner approval requests.",
             "pillars": [
                 {"category": "Core", "name": "Control-plane run", "status": core_state or "NO_RUN_REPORTED",
                  "source_time": run.get("created_at") if isinstance(run, dict) else None,
@@ -163,8 +177,9 @@ class Dashboard:
                  "source_time": security_time, "source": "stored local snapshot; not a live Drive/Dropbox check"},
                 {"category": "Bridges", "name": "Laptop / remote bridge", "status": "UNAVAILABLE_BY_POLICY",
                  "source_time": security_time, "source": "stored local security snapshot"},
-                {"category": "YouTube", "name": "CH1 scheduled slots", "status": "AUTHORIZED_SLOTS_REPORTED" if authorized_slots else "HELD_NO_AUTHORIZED_SLOT",
-                 "authorized_slots": authorized_slots, "source_time": None, "source": "repository schedule configuration"},
+                {"category": "YouTube", "name": "CH1 scheduled slots", "status": ch1_state,
+                 "authorized_slots": 0, "source_time": None,
+                 "source": "repository schedule only; no signed consent checked"},
                 {"category": "YouTube", "name": "CH2 Toonbaazi standby", "status": platform_state("CH2"),
                  "source_time": None, "source": "repository staging configuration"},
                 {"category": "Standby", "name": "Instagram standby", "status": platform_state("Instagram"),

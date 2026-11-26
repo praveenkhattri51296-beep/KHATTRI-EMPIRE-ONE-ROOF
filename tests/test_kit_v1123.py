@@ -15,6 +15,8 @@ import json
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -665,7 +667,130 @@ class V1123KeepaliveTests(unittest.TestCase):
         packaged = KIT_SOURCE / "app/scripts/ch1_launch_schedule_gate.py"
         repository = REPO_ROOT / "scripts/ch1_launch_schedule_gate.py"
         self.assertEqual(packaged.read_bytes(), repository.read_bytes())
-        self.assertIn("TRUSTED_OWNER_PUBKEY_SHA256", packaged.read_text(encoding="utf-8"))
+        self.assertIn("TRUSTED_OWNER_ED25519_SPKI", packaged.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL required for a real Ed25519 check")
+    def test_packaged_hook_checks_signature_without_requiring_a_caller_key(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            tmp = Path(scratch)
+            consent, signature = tmp / "test-consent.json", tmp / "test-consent.sig"
+            key, key_copy = tmp / "test-private.pem", tmp / "test-public.pem"
+            # Disposable test key, never actual account or device material.
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                           check=True, capture_output=True, timeout=10)
+            subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-out", str(key_copy)],
+                           check=True, capture_output=True, timeout=10)
+            consent.write_text("{}", encoding="utf-8")
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                            "-in", str(consent), "-out", str(signature)],
+                           check=True, capture_output=True, timeout=10)
+            command = [sys.executable, "-I", "-B", str(SCRIPTS / "legal_uploader_hook.py"),
+                       "--kit-root", str(KIT_SOURCE), "--slot", "S01_A", "--consent", str(consent),
+                       "--consent-signature", str(signature)]
+            for extra, expected in (
+                ([], "ed25519_signature_mismatch"),
+                (["--owner-pubkey", str(key_copy)], "owner_pubkey_does_not_match_approved_key"),
+            ):
+                with self.subTest(expected=expected):
+                    out = tmp / (expected + ".json")
+                    proc = subprocess.run([*command, *extra, "--out", str(out)],
+                                          capture_output=True, text=True, timeout=15, check=False)
+                    self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+                    report = json.loads(out.read_text(encoding="utf-8"))
+                    self.assertIn(expected, report["consent"]["failures"])
+                    self.assertFalse(report["consent"]["owner_verified"])
+                    self.assertFalse(report["upload_authorized"])
+                    self.assertFalse(report["upload_executed"])
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL required for a real Ed25519 check")
+    def test_packaged_hook_rejects_off_target_signed_scope_before_vault(self):
+        verifier = load_kit_module("ch1_launch_schedule_gate.py")
+        hook = load_kit_module("legal_uploader_hook.py")
+        schedule_path = KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json"
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+        slot = schedule["slots"][0]
+        sid = slot["slot_id"]
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        with tempfile.TemporaryDirectory() as scratch:
+            tmp = Path(scratch)
+            key, sig, consent = (tmp / name for name in ("test-key.pem", "test.sig", "test.json"))
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                           check=True, capture_output=True, timeout=10)
+            fixture_pub = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-outform", "DER"],
+                                         check=True, capture_output=True, timeout=10).stdout
+            doc = {
+                "authorization_id": "QA-SCOPE", "owner_id": "QA-ONLY", "channel_id": "UC" + "x" * 22,
+                "slot_ids": [sid], "max_uploads": 1,
+                "not_before_utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "expires_at_utc": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "per_slot_sha256": {sid: slot["sha256"]},
+                "per_slot_thumbnail_sha256": {sid: slot["v3_thumbnail"]["sha256"]},
+                "trading_finance_access": False, "delete_authorized": False,
+                "wipe_authorized": False, "cross_pillar_assets": False,
+            }
+            consent.write_text(json.dumps(doc), encoding="utf-8")
+            subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin",
+                            "-in", str(consent), "-out", str(sig)], check=True, capture_output=True, timeout=10)
+            with mock.patch.object(verifier, "TRUSTED_OWNER_ED25519_SPKI", fixture_pub), \
+                 mock.patch.object(hook, "_load_signed_consent_gate", return_value=verifier), \
+                 mock.patch.object(hook, "probe_vault") as vault:
+                report = hook.build_hook_report(
+                    KIT_SOURCE, slot_id=sid, consent_path=consent, consent_signature_path=sig,
+                    asset_path=None, thumbnail_path=None, schedule_path=schedule_path, vault_path=tmp / "unused-vault",
+                )
+            vault.assert_not_called()
+            self.assertTrue(report["consent"]["owner_verified"])
+            self.assertIn("consent_channel_id_does_not_match_ch1_target", report["failures"])
+            self.assertFalse(report["upload_authorized"])
+
+    def test_packaged_executor_requires_same_account_before_resumable_session(self):
+        executor = load_kit_module("legal_uploader_executor.py")
+        hook = load_kit_module("legal_uploader_hook.py")
+        verifier = load_kit_module("ch1_launch_schedule_gate.py")
+        target = verifier.CH1_CONSENT_CHANNEL_ID
+        gate = {"upload_authorized": True, "signed_channel_id": target,
+                "authorization_id": "QA-ONLY", "max_uploads": 1}
+        schedule = KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json"
+        sid = json.loads(schedule.read_text())["slots"][0]["slot_id"]
+        with tempfile.TemporaryDirectory() as scratch:
+            tmp = Path(scratch)
+            asset = tmp / "example.mp4"
+            asset.write_bytes(b"synthetic asset")
+            for provider_id, reason in (("UC" + "x" * 22, "oauth_channel_readback_target_mismatch"),
+                                        (target, "fixture_stops_before_write")):
+                with self.subTest(provider_matches=provider_id == target):
+                    token = mock.MagicMock()
+                    token.__enter__.return_value.read.return_value = json.dumps({
+                        "access_token": "fixture-access", "scope": " ".join(hook.YT_ALLOWED_SCOPES),
+                    }).encode()
+                    binding = mock.MagicMock()
+                    binding.__enter__.return_value.status = 200
+                    binding.__enter__.return_value.read.return_value = json.dumps({
+                        "items": [{"id": provider_id}],
+                    }).encode()
+                    with mock.patch.object(executor, "engine_guard"), \
+                         mock.patch.object(executor, "_load_hook", return_value=hook), \
+                         mock.patch.object(hook, "build_hook_report", return_value=gate), \
+                         mock.patch.object(executor, "load_vault_session", return_value={
+                             "client_id": "fixture", "client_secret": "fixture", "refresh_token": "fixture",
+                         }), \
+                         mock.patch.object(executor, "_youtube_open", side_effect=[token, binding]) as http, \
+                         mock.patch.object(executor, "start_resumable_session", side_effect=
+                                           executor.UploadRefused("fixture_stops_before_write")) as first_write:
+                        with self.assertRaisesRegex(executor.UploadRefused, reason):
+                            executor.execute_upload(KIT_SOURCE, tmp, slot_id=sid, consent_path=tmp / "fixture.json",
+                                                    consent_signature_path=tmp / "fixture.sig", asset_path=asset,
+                                                    thumbnail_path=tmp / "thumb.png", schedule_path=schedule,
+                                                    vault_path=tmp / "unused-vault")
+                    self.assertEqual([c.args[0].method for c in http.call_args_list], ["POST", "GET"])
+                    self.assertEqual(http.call_args.args[0].full_url, executor.YOUTUBE_CHANNEL_READBACK_URL)
+                    self.assertEqual(http.call_args.args[0].get_header("Authorization"), "Bearer fixture-access")
+                    if provider_id == target:
+                        first_write.assert_called_once()
+                        self.assertEqual(first_write.call_args.args[0], "fixture-access")
+                    else:
+                        first_write.assert_not_called()
+            self.assertFalse((tmp / executor.UPLOADS_LEDGER_NAME).exists())
 
     def _read_cmd(self, name):
         raw = (KIT_SOURCE / name).read_bytes()
@@ -726,6 +851,8 @@ class V1123KeepaliveTests(unittest.TestCase):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
         # Intentional differences are explicit: later owner commits, E4D import
         # repair, future-dated evidence rejection, and the V1 single-file status link.
+        # Pin the exact mirror source after the Windows observer readback and
+        # provider digest changes. This is not a release or installed-kit hash.
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         available = subprocess.run(["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
@@ -733,7 +860,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
         reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "0cc8293aad766ed3ba9d9ffde247570547cac9163aa155690d7f2bb64daad873",
+            "app/scripts/laptop_runtime_mirror.py": "0cb23baec5de9620f2471648517d373d17ed752f2b8538c51e684ef96b10a970",
             "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
             "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",

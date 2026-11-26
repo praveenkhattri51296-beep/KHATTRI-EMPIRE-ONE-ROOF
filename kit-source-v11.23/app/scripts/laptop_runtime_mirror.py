@@ -10,7 +10,9 @@ for historical compatibility tests; the launcher does not use them.
 --detect-only is a read-only preview. --bind-dest records the reviewed
 local folder, optionally with independently reviewed release pins. --watch
 rechecks only that folder, the local reports, and the fixed installed files
-when pinned. --review-proof checks a downloaded receipt without writing.
+when pinned. On Windows it tags a matching proof with the mirror process's
+run ID. --capture-windows-receipt reads that exact local artifact without
+starting a watcher. --review-proof checks a downloaded receipt without writing.
 Nothing here repairs or activates a release, authorizes remote access, or
 attests device identity. Handoff and provider readback are separate checks.
 """
@@ -547,6 +549,22 @@ BRIDGE_SIGNAL_MAX_AGE = {"worker": 180, "scheduler": 120, "updater": 300}
 BRIDGE_READBACK_MAX_AGE = 90
 BRIDGE_PINNED_STATE = "pinned_local_reports_match"
 BRIDGE_READBACK_SCOPE = "fixed_kit_files"
+WINDOWS_RECEIPT_SCHEMA = "KHATTRI_V1_WINDOWS_OBSERVER_RECEIPT_V1"
+WINDOWS_RUN_FIELD = "windows_observer_run_id"
+
+
+def _native_windows() -> bool:
+    return os.name == "nt" and sys.platform == "win32"
+
+
+def _valid_windows_run_id(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"win-[0-9a-f]{32}", value) is not None
+
+
+@lru_cache(maxsize=1)
+def _windows_observer_run_id() -> str:
+    # Correlates this watcher process's reports, not a device credential.
+    return "win-" + uuid4().hex
 
 
 def _plain_stat(info, kind) -> bool:
@@ -647,6 +665,12 @@ def _read_utc(raw: object) -> datetime | None:
         except (ValueError, OverflowError):
             pass
     return None
+
+
+def _bridge_utc(now: datetime | None) -> datetime:
+    # Explicit instants are for deterministic local checks. The CLI uses UTC
+    # from the actual observer clock, not a state file or build timestamp.
+    return datetime.now(timezone.utc) if now is None else now
 
 
 def _sample(raw: object, now: datetime, max_age_seconds: int) -> dict:
@@ -759,7 +783,7 @@ def _add_pinned_readback(payload: dict, runtime: Path, home: Path, now: datetime
     payload.update(state=BRIDGE_PINNED_STATE, release_bytes_verified=True)
 
 
-def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path, pin: object = None) -> dict:
+def _bridge_snapshot(runtime: Path, now: datetime | None, *, v1_home: Path, pin: object = None) -> dict:
     # Explicit fields only; do not forward notes, logs, paths, PIDs, payloads,
     # or even raw copies of the status files. A fresh write is not live proof.
     manifest = _read_bridge_report(runtime.parent / "VERSION.json")
@@ -782,6 +806,13 @@ def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path, pin: object
         doc = _read_bridge_report(runtime / f"{name}.json")
         reports[name] = doc if doc.get("schema") == schema else {}
     scheduler, updater, checks = reports.values()
+    route = _update_route(updater, v1_home)
+    layout_checked = route == "reported_v1_core_kit"
+    layout_issue = _audit_update_layout(v1_home) if layout_checked else None
+    layout = layout_issue or ("single_core_trio_names_only" if layout_checked else "not_checked")
+    # A writer may legitimately finish a report while this pass reads its
+    # inputs. Sample UTC afterwards, before starting the byte comparison.
+    now = _bridge_utc(now)
     epoch = worker.get("sidecar_epoch")
     worker_version = _version(epoch.get("version")) if isinstance(epoch, dict) else None
     signals = {
@@ -792,10 +823,6 @@ def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path, pin: object
         "updater": {**_sample(updater.get("updated_utc"), now, BRIDGE_SIGNAL_MAX_AGE["updater"]),
                     "version": _version(updater.get("current_version"))},
     }
-    route = _update_route(updater, v1_home)
-    layout_checked = route == "reported_v1_core_kit"
-    layout_issue = _audit_update_layout(v1_home) if layout_checked else None
-    layout = layout_issue or ("single_core_trio_names_only" if layout_checked else "not_checked")
     observed = {signal["version"] for signal in signals.values() if signal["version"]}
     if len(observed | ({installed} if installed else set())) > 1:
         state = "version_mismatch"
@@ -819,25 +846,50 @@ def _bridge_snapshot(runtime: Path, now: datetime, *, v1_home: Path, pin: object
         "remote_device_access": False, "provider_delivery_verified": False,
         "publish_authorized": False, "uploads_performed": 0,
     }
+    if (state == "matching_local_reports" and pin is not None and _native_windows()
+            and any(doc.get("publish_authorized") is not False for doc in (worker, scheduler, updater))):
+        payload["state"] = "publisher_boundary_unconfirmed"
     _add_pinned_readback(payload, runtime, v1_home, now, pin, updater)
     return payload
 
 
-def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str,
-                         provider_modified_utc: str, now: datetime) -> tuple[int, str]:
-    """Readback of exact provider bytes, not device authentication or approval."""
-    received = _read_utc(provider_modified_utc)
-    if path.name != BRIDGE_PROOF_FILE or received is None or received > now:
-        return 1, "receipt_input_invalid"
-    raw = _read_bridge_bytes(path)
-    if not raw:
-        return 1, "receipt_unavailable"
-    if hashlib.sha256(raw).hexdigest() != receipt_sha256:
-        return 1, "receipt_hash_mismatch"
-    doc = _decode_bridge_report(raw)
+def _recheck_handoff_times(payload: dict, now: datetime) -> None:
+    """Only downgrade: slow reads or a wall-clock step cannot renew a sample."""
+    signals = payload["signals"]
+    for name, max_age in BRIDGE_SIGNAL_MAX_AGE.items():
+        signal = signals[name]
+        if signal["state"] == "current":
+            signal.update(_sample(signal["at_utc"], now, max_age))
+    stage1 = payload["local_stage1_summary"]
+    if stage1["state"] == "current":
+        stage1.update(_sample(stage1["at_utc"], now, 7200))
+    state = payload["state"]
+    if state not in ("matching_local_reports", BRIDGE_PINNED_STATE):
+        return
+    pinned = state == BRIDGE_PINNED_STATE
+    if pinned:
+        checked = _read_utc(payload["installed_readback"]["checked_utc"])
+        if checked is None or not 0 <= (now - checked).total_seconds() <= BRIDGE_READBACK_MAX_AGE:
+            state = "installed_readback_time_unconfirmed"
+    if state == payload["state"] and any(s["state"] != "current" for s in signals.values()):
+        state = "waiting_for_matching_reports"
+    if state != payload["state"]:
+        payload["state"] = state
+        if pinned:
+            payload["release_bytes_verified"] = False
+            payload["installed_readback"] = {"state": "unconfirmed", "scope": BRIDGE_READBACK_SCOPE}
+
+
+def _review_pinned_report(doc: dict, pin: dict, received: datetime | None,
+                          now: datetime | None = None, *, expected_windows_run_id: str | None = None) -> tuple[int, str]:
     if (doc.get("schema") != BRIDGE_PROOF_SCHEMA or doc.get("name") != CANONICAL_KIT_SYNC_FOLDER_NAME
             or _writer_id(doc) is None):
         return 1, "receipt_schema_invalid"
+    run_id = doc.get(WINDOWS_RUN_FIELD)
+    if WINDOWS_RUN_FIELD in doc and not _valid_windows_run_id(run_id):
+        return 1, "windows_observer_run_id_invalid"
+    if expected_windows_run_id is not None and run_id != expected_windows_run_id:
+        return 1, "windows_observer_run_id_mismatch" if run_id is not None else "windows_observer_run_id_missing"
     if (doc.get("state") != BRIDGE_PINNED_STATE or doc.get("release_bytes_verified") is not True
             or doc.get("clean_build_reported") is not True
             or doc.get("update_route") != "reported_v1_core_kit"
@@ -853,8 +905,19 @@ def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str,
             or doc.get("kit_version") != pin["version"] or doc.get("build_commit") != pin["main_commit"]
             or readback.get("release_sha256") != pin["release_sha256"]):
         return 1, "release_pin_mismatch"
+    # Use the time after reading and hashing; starting a review before its
+    # expiry is not enough. Do not make a provider timestamp the clock.
+    now = _bridge_utc(now)
+    if received is not None and received > now:
+        return 1, "provider_time_ahead"
     checked = _read_utc(readback.get("checked_utc"))
-    if checked is None or not checked <= received <= now or (now - checked).total_seconds() > BRIDGE_READBACK_MAX_AGE:
+    if checked is None:
+        return 1, "readback_time_invalid"
+    if checked > now:
+        return 1, "readback_time_ahead"
+    if received is not None and received < checked:
+        return 1, "provider_time_precedes_readback"
+    if (now - checked).total_seconds() > BRIDGE_READBACK_MAX_AGE:
         return 1, "receipt_not_fresh"
     signals = doc.get("signals")
     if not isinstance(signals, dict) or signals.keys() != BRIDGE_SIGNAL_MAX_AGE.keys():
@@ -870,6 +933,35 @@ def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str,
                 or (name == "worker" and signal.get("ok") is not True)):
             return 1, "runtime_signals_not_current"
     return 0, "fresh_pinned_report"
+
+
+def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str | None,
+                         provider_modified_utc: str, now: datetime | None = None, *,
+                         receipt_dropbox_content_hash: str | None = None,
+                         expected_windows_run_id: str | None = None,
+                         expected_local_receipt_sha256: str | None = None) -> tuple[int, str]:
+    """Check provider bytes without conflating Drive SHA-256 and Dropbox content_hash."""
+    received = _read_utc(provider_modified_utc)
+    dropbox = receipt_dropbox_content_hash is not None
+    expected = receipt_dropbox_content_hash if dropbox else receipt_sha256
+    if (path.name != BRIDGE_PROOF_FILE or received is None or (dropbox and receipt_sha256 is not None)
+            or not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
+            or (expected_windows_run_id is not None and not _valid_windows_run_id(expected_windows_run_id))
+            or (expected_local_receipt_sha256 is not None
+                and (expected_windows_run_id is None or not re.fullmatch(r"[0-9a-f]{64}", expected_local_receipt_sha256)))):
+        return 1, "receipt_input_invalid"
+    raw = _read_bridge_bytes(path)
+    if not raw:
+        return 1, "receipt_unavailable"
+    digest = hashlib.sha256(raw)
+    # A nonempty proof is bounded to 256 KiB, one Dropbox 4 MiB block.
+    provider_hash = hashlib.sha256(digest.digest()).hexdigest() if dropbox else digest.hexdigest()
+    if provider_hash != expected:
+        return 1, "receipt_hash_mismatch"
+    if expected_local_receipt_sha256 is not None and digest.hexdigest() != expected_local_receipt_sha256:
+        return 1, "local_capture_hash_mismatch"
+    return _review_pinned_report(_decode_bridge_report(raw), pin, received, now,
+                                 expected_windows_run_id=expected_windows_run_id)
 
 
 def _replace_bridge_report(folder: Path, name: str, payload: dict) -> None:
@@ -996,7 +1088,7 @@ def _owned_proof(dest: Path, writer: str) -> tuple[dict | None, str | None]:
     return doc, None
 
 
-def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
+def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime | None) -> tuple[int, str]:
     if _bridge_halted(runtime):
         return 2, "paused"
     binding = _read_bridge_report(runtime / BRIDGE_BINDING)
@@ -1018,6 +1110,7 @@ def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) ->
         payload["writer_id"] = writer
         if _bridge_halted(runtime):
             return 2, "paused"
+        _recheck_handoff_times(payload, _bridge_utc(now))
         if payload != previous:
             # The mount may have changed while the local reports were read.
             current, reason = detect_bridge_dest()
@@ -1032,15 +1125,19 @@ def _handoff_bridge(runtime: Path, explicit_dest: Path | None, now: datetime) ->
                 return 2, "status_changed_during_readback"
             if _bridge_halted(runtime):
                 return 2, "paused"
-            _replace_bridge_report(current, BRIDGE_PROOF_FILE, payload)
+            _recheck_handoff_times(payload, _bridge_utc(now))
+            if payload["state"] == BRIDGE_PINNED_STATE and _native_windows():
+                payload[WINDOWS_RUN_FIELD] = _windows_observer_run_id()
+            if payload != previous:
+                _replace_bridge_report(current, BRIDGE_PROOF_FILE, payload)
         return 0, "local_handoff_" + payload["state"]
     except (OSError, RuntimeError):
         return 2, "handoff_unavailable"
 
 
-def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime) -> tuple[int, str]:
+def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime | None = None) -> tuple[int, str]:
     rc, state = _handoff_bridge(runtime, explicit_dest, now)
-    stamp = now.isoformat()
+    stamp = _bridge_utc(now).isoformat()
     try:
         _replace_bridge_report(runtime, STATUS_NAME, {
             "schema": BRIDGE_WATCH_SCHEMA, "watcher_utc": stamp, "state": state,
@@ -1052,8 +1149,79 @@ def _bridge_pass(runtime: Path, explicit_dest: Path | None, now: datetime) -> tu
     return rc, state
 
 
+def _capture_windows_receipt(source_dir: str, pin: dict) -> tuple[int, dict]:
+    """Read an existing native watcher's proof; never mint a run ID or write a file."""
+    result = {
+        "schema": WINDOWS_RECEIPT_SCHEMA, "state": "native_windows_required",
+        WINDOWS_RUN_FIELD: None, "capture_utc": None, "receipt_sha256": None,
+        "device_identity_verified": False, "process_identity_verified": False,
+        "provider_delivery_verified": False, "live_deployment_verified": False,
+        "remote_device_access": False, "publish_authorized": False, "files_written": False,
+    }
+
+    def hold(state: str) -> tuple[int, dict]:
+        result["state"] = state
+        return 2, result
+
+    if not _native_windows():
+        return hold("native_windows_required")
+    try:
+        runtime = Path(clean_path_arg(source_dir))
+        if not runtime.is_absolute() or ".." in runtime.parts or runtime.name.casefold() != "runtime":
+            return hold("installed_runtime_route_invalid")
+        dest, reason = detect_bridge_dest()
+        if dest is None:
+            return hold(reason)
+        # The installed comparator enforces the physical CORE-LIVE slot and
+        # the pinned feed before the requested runtime is read.
+        if not _readback_matches(runtime, dest.parent, pin):
+            return hold("installed_readback_unconfirmed")
+        if not _plain(runtime, stat.S_ISDIR) or runtime.resolve(strict=True) != runtime:
+            return hold("installed_runtime_route_invalid")
+        if _bridge_halted(runtime):
+            return hold("paused")
+        binding = _read_bridge_report(runtime / BRIDGE_BINDING)
+        writer = _writer_id(binding)
+        if writer is None or binding.get("release_pin") != pin or not _matches_binding(binding, dest):
+            return hold("pinned_destination_not_bound")
+        _, issue = _owned_proof(dest, writer)
+        if issue is not None:
+            return hold(issue)
+        target = dest / BRIDGE_PROOF_FILE
+        raw = _read_bridge_bytes(target)
+        if not raw:
+            return hold("receipt_unavailable")
+        doc = _decode_bridge_report(raw)
+        if _writer_id(doc) != writer:
+            return hold("unknown_status_owner")
+        run_id = doc.get(WINDOWS_RUN_FIELD)
+        if not _valid_windows_run_id(run_id):
+            return hold("windows_observer_run_id_missing_or_invalid")
+        # Do not read a mismatched or re-bound object, or emit an identifier
+        # after a pause or while the watcher replaces the record.
+        if (_read_bridge_report(runtime / BRIDGE_BINDING) != binding or not _matches_binding(binding, dest)
+                or _read_bridge_bytes(target) != raw):
+            return hold("receipt_changed_during_capture")
+        if _bridge_halted(runtime):
+            return hold("paused")
+        captured = _bridge_utc(None)
+        rc, state = _review_pinned_report(doc, pin, None, captured, expected_windows_run_id=run_id)
+        if rc:
+            return hold(state)
+        result.update({
+            "state": "native_observer_readback_only", WINDOWS_RUN_FIELD: run_id,
+            "capture_utc": captured.isoformat(), "release": pin,
+            "receipt_sha256": hashlib.sha256(raw).hexdigest(),
+            "proof_checked_utc": doc["installed_readback"]["checked_utc"],
+            "signal_utc": {name: doc["signals"][name]["at_utc"] for name in BRIDGE_SIGNAL_MAX_AGE},
+        })
+        return 0, result
+    except (OSError, ValueError, RuntimeError):
+        return hold("native_readback_unavailable")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Write the single V1 status summary via Drive Desktop.")
+    parser = argparse.ArgumentParser(description="Write or review the single V1 status summary.")
     parser.add_argument("--source-dir", default=str(Path(__file__).resolve().parents[2] / "runtime"),
                         help="Existing local kit runtime folder")
     parser.add_argument("--dest-dir", help="Optional exact check against the bound V1 proof folder")
@@ -1061,23 +1229,39 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     modes.add_argument("--detect-only", action="store_true", help="Preview the candidate without writing")
     modes.add_argument("--bind-dest", metavar="REVIEWED_FOLDER", help="Save one reviewed V1 path locally before starting")
     modes.add_argument("--review-proof", metavar="DOWNLOADED_SYSTEM_MANIFEST", help="Check a downloaded receipt; read-only")
+    modes.add_argument("--capture-windows-receipt", action="store_true",
+                       help="Print redacted readback of an already-bound Windows watcher's proof; no writes")
     modes.add_argument("--once", action="store_true", help="Run one pass and exit")
     modes.add_argument("--watch", action="store_true", help="Retry until stopped")
     parser.add_argument("--expect-version", help="Independently reviewed release version")
     parser.add_argument("--expect-main-commit", help="Independently reviewed full main commit")
     parser.add_argument("--release-sha256", help="Independently reviewed release ZIP SHA-256")
-    parser.add_argument("--receipt-sha256", help="SHA-256 from the exact provider receipt metadata")
+    digests = parser.add_mutually_exclusive_group()
+    digests.add_argument("--receipt-sha256", help="SHA-256 from exact Drive receipt metadata")
+    digests.add_argument("--receipt-dropbox-content-hash", help="content_hash from exact Dropbox revision metadata")
+    parser.add_argument("--expect-windows-run-id", help="Observer run ID from an independent local capture")
+    parser.add_argument("--expect-local-receipt-sha256", help="Exact proof SHA-256 from that same local capture")
     parser.add_argument("--provider-modified-utc", help="Modified time from the same provider receipt metadata")
     parser.add_argument("--interval", type=int, default=30, help="Retry interval in seconds (10–30)")
     args = parser.parse_args(argv)
     pins = (args.expect_version, args.release_sha256, args.expect_main_commit)
     args.release_pin = _release_pin(*pins)
     if args.review_proof is not None:
-        if (args.release_pin is None or not re.fullmatch(r"[0-9a-f]{64}", args.receipt_sha256 or "")
-                or _read_utc(args.provider_modified_utc) is None or args.dest_dir is not None):
-            parser.error("proof review needs all release pins and exact receipt metadata; no --dest-dir")
-    elif args.receipt_sha256 is not None or args.provider_modified_utc is not None:
+        if (args.release_pin is None
+                or not re.fullmatch(r"[0-9a-f]{64}", args.receipt_sha256 or args.receipt_dropbox_content_hash or "")
+                or _read_utc(args.provider_modified_utc) is None or args.dest_dir is not None
+                or (args.expect_windows_run_id is not None and not _valid_windows_run_id(args.expect_windows_run_id))
+                or (args.expect_local_receipt_sha256 is not None
+                    and (args.expect_windows_run_id is None
+                         or not re.fullmatch(r"[0-9a-f]{64}", args.expect_local_receipt_sha256)))):
+            parser.error("proof review needs release pins, exact digest and provider UTC; local capture SHA needs its run ID")
+    elif any(field is not None for field in (args.receipt_sha256, args.receipt_dropbox_content_hash,
+                                             args.provider_modified_utc, args.expect_windows_run_id,
+                                             args.expect_local_receipt_sha256)):
         parser.error("receipt metadata requires --review-proof")
+    elif args.capture_windows_receipt:
+        if args.release_pin is None or args.dest_dir is not None:
+            parser.error("Windows capture needs all three release pins and uses only the bound destination")
     elif any(pin is not None for pin in pins) and (args.bind_dest is None or args.release_pin is None):
         parser.error("all three release pins are required together with --bind-dest")
     return args
@@ -1098,9 +1282,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.review_proof is not None:
         rc, state = _review_bridge_proof(Path(clean_path_arg(args.review_proof)).expanduser(), args.release_pin,
-                                         args.receipt_sha256, args.provider_modified_utc, datetime.now(timezone.utc))
-        print(f"V1_BRIDGE_PROOF state={state} device_identity_verified=false provider_route_verified=false "
+                                         args.receipt_sha256, args.provider_modified_utc,
+                                         receipt_dropbox_content_hash=args.receipt_dropbox_content_hash,
+                                         expected_windows_run_id=args.expect_windows_run_id,
+                                         expected_local_receipt_sha256=args.expect_local_receipt_sha256)
+        run_match = str(rc == 0 and args.expect_windows_run_id is not None).lower()
+        capture_match = str(rc == 0 and args.expect_local_receipt_sha256 is not None).lower()
+        print(f"V1_BRIDGE_PROOF state={state} windows_run_id_matches={run_match} local_capture_matches={capture_match} "
+              "device_identity_verified=false provider_route_verified=false "
               "live_deployment_verified=false remote_access=false publish_authorized=false")
+        return rc
+    if args.capture_windows_receipt:
+        rc, receipt = _capture_windows_receipt(args.source_dir, args.release_pin)
+        print(json.dumps(receipt, sort_keys=True))
         return rc
     if args.detect_only:
         dest, reason = detect_bridge_dest()
@@ -1117,7 +1311,7 @@ def main(argv: list[str] | None = None) -> int:
                 return rc
             previous = None
             while True:
-                rc, state = _bridge_pass(runtime, explicit, datetime.now(timezone.utc))
+                rc, state = _bridge_pass(runtime, explicit)
                 if state != previous:
                     print(f"V1_BRIDGE_STATUS state={state}", flush=True)
                 previous = state
@@ -1139,7 +1333,7 @@ def _write_crash_log(crash_name, exc, argv=None):
     """Best effort. Never creates a runtime folder or logs the command arguments."""
     try:
         args = parse_args(sys.argv[1:] if argv is None else argv)
-        if not args.detect_only and args.review_proof is None:
+        if not args.detect_only and not args.capture_windows_receipt and args.review_proof is None:
             _replace_bridge_report(_local_runtime(args.source_dir), crash_name, {
                 "schema": CRASH_SCHEMA, "sidecar": crash_name,
                 "utc": datetime.now(timezone.utc).isoformat(), "error_type": type(exc).__name__,

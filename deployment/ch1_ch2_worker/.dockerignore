@@ -1,5 +1,7 @@
 *
 !deployment/ch1_ch2_worker/worker.py
+!app/scripts/alert_hook.py
+!app/scripts/ctr_doctor.py
 !autopilot/__init__.py
 !autopilot/secret_vault.py
 !config/agent-registry.json
@@ -10,6 +12,10 @@
 !config/laptop-wipe-readiness-contract.json
 !config/owner-control-binding.json
 !config/trinetra-sovereign-mesh-contract.json
+!toonbaazi/creative-agents.json
+!toonbaazi/production/team-accountability-system.json
+!toonbaazi/production/reality-check-board.json
+!toonbaazi/production/reference-intake-ledger.json
 !toonbaazi/production/rights-clearance-contract.json
 !toonbaazi/production/receipt-contract.json
 !toonbaazi/production/episodes/tb-s01e01/active-selection.json

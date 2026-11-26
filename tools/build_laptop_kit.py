@@ -16,6 +16,10 @@ timestamps, fixed unix attributes, fixed VERSION ``built_utc``).
 Pipeline (fails closed at every step):
 
   1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker overlay).
+     ``--require-clean-pin`` stages only regular files listed on the exact
+     source commit, checking their raw bytes against the Git blob IDs.
+     Release builds also require the bundled policy mirrors to match
+     the root policy blobs on the same commit.
   2. Rebuild ``VERSION.json`` with the kit's OWN ``kit_version.build_manifest``
      (previous version carried over, ``main_commit`` recorded).
   3. Regenerate ``SHA256-KHATTRI-SUPREME-V1.txt`` over every staged file (sorted).
@@ -23,6 +27,8 @@ Pipeline (fails closed at every step):
   5. Write the deterministic zip (members wrapped in ``KHATTRI-SUPREME-V1/``).
   6. Self-verify with the kit's OWN ``auto_updater.verify_zip_against_index``
      against the companion index (the exact gate the laptop runs).
+  7. Create the verified trio at fresh output paths only, with the ZIP last.
+     Existing same-version artifacts and aliases are never replaced.
 
 Usage:
     python3 tools/build_laptop_kit.py --version 11.14.0
@@ -37,6 +43,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,6 +54,13 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKER_REPO_REL = Path("deployment/ch1_ch2_worker/worker.py")
+MIRRORED_POLICY_RELS = (
+    "config/ch1-youtube-launch-schedule.json",
+    "config/operator-command-contract.json",
+    "config/laptop-owner-approval-bridge-contract.json",
+    "config/owner-intervention-budget.json",
+    "config/owner-operator-charter.json",
+)
 WORKER_KIT_TARGETS = (
     Path("app/deployment/ch1_ch2_worker/worker.py"),
     Path("app/scripts/laptop_24x7_worker.py"),
@@ -90,6 +104,29 @@ def _reject_symlink_path(path: Path) -> None:
             raise RuntimeError(f"output_symlink_refused path={current}")
 
 
+def _reject_existing_release_outputs(out_dir: Path, names: tuple[str, ...]) -> None:
+    _reject_symlink_path(out_dir)
+    blocked = {name.casefold() for name in names}
+    try:
+        # Include case variants and trailing-dot/space aliases that Windows
+        # treats as the same name. Never open an existing destination file.
+        for entry in out_dir.iterdir():
+            if entry.name.rstrip(" .").casefold() in blocked:
+                raise FileExistsError(f"release_output_already_exists name={entry.name!r}")
+    except FileNotFoundError:
+        pass  # The output directory has not been created yet.
+
+
+def _copy_new_artifact(source: Path, destination: Path) -> None:
+    # Exclusive creation is also necessary after the all-member preflight:
+    # a concurrent build or sync may have created this exact path since then.
+    _reject_symlink_path(destination)
+    with source.open("rb") as src, destination.open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+        dst.flush()
+        os.fsync(dst.fileno())
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -103,7 +140,7 @@ def _git_head() -> str:
         out = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
                              text=True, cwd=REPO_ROOT, timeout=30, check=False)
         head = (out.stdout or "").strip()
-        return head if head else "unknown"
+        return head if out.returncode == 0 and head else "unknown"
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
 
@@ -112,9 +149,86 @@ def _git_dirty() -> bool:
     try:
         out = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
                              text=True, cwd=REPO_ROOT, timeout=30, check=False)
-        return bool((out.stdout or "").strip())
+        # A failed status query is not evidence of a clean source tree.
+        return out.returncode != 0 or bool((out.stdout or "").strip())
     except (OSError, subprocess.TimeoutExpired):
         return True
+
+
+def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
+    """Stage only exact current-tree inputs; do not read ignored local files."""
+    source_rel = source_path.relative_to(REPO_ROOT).as_posix()
+    worker_rel = WORKER_REPO_REL.as_posix()
+    try:
+        tree = subprocess.run(
+            ["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", "--full-tree",
+             pin, "--", source_rel, worker_rel, *MIRRORED_POLICY_RELS],
+            cwd=REPO_ROOT, timeout=30, check=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("build_pinned_input_tree_unavailable") from None
+
+    kit_entries: dict[str, bytes] = {}
+    policy_oids: dict[str, bytes] = {}
+    worker_oid = None
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, separator, encoded_name = entry.partition(b"\t")
+        match = re.fullmatch(rb"100(?:644|755) blob ([0-9a-f]{40})", metadata)
+        if not separator or match is None:
+            raise RuntimeError("build_pinned_input_not_regular_blob")
+        name = os.fsdecode(encoded_name)
+        oid = match[1]
+        if name == worker_rel and worker_oid is None:
+            worker_oid = oid
+            continue
+        if name in MIRRORED_POLICY_RELS:
+            if name in policy_oids:
+                raise RuntimeError("build_pinned_input_path_invalid")
+            policy_oids[name] = oid
+            continue
+        if not name.startswith(source_rel + "/"):
+            raise RuntimeError("build_pinned_input_path_invalid")
+        relative = name[len(source_rel) + 1:]
+        if (relative in kit_entries or "\\" in relative or ":" in relative
+                or any(part in ("", ".", "..") or part.casefold() == ".git" for part in relative.split("/"))):
+            raise RuntimeError("build_pinned_input_path_invalid")
+        kit_entries[relative] = oid
+    if worker_oid is None or not kit_entries:
+        raise RuntimeError("build_pinned_inputs_missing")
+
+    # Match fixed policy blob IDs before opening any inputs. The root policies
+    # are references only; do not copy them over the bundle or read extra files.
+    for relative in MIRRORED_POLICY_RELS:
+        expected = policy_oids.get(relative)
+        if expected is None or kit_entries.get(f"app/{relative}") != expected:
+            raise RuntimeError(f"build_pinned_policy_mirror_mismatch path={relative}")
+
+    def exact_bytes(path: Path, expected_oid: bytes) -> bytes:
+        _reject_symlink_path(path)
+        if not path.is_file():
+            raise RuntimeError("build_pinned_input_missing")
+        raw = path.read_bytes()
+        header = f"blob {len(raw)}\0".encode("ascii")
+        h = hashlib.sha1(header, usedforsecurity=False)  # Git SHA-1 object format, not a release digest.
+        h.update(raw)
+        if h.hexdigest().encode("ascii") != expected_oid:
+            raise RuntimeError("build_pinned_input_bytes_mismatch")
+        return raw
+
+    worker = exact_bytes(REPO_ROOT / WORKER_REPO_REL, worker_oid)
+    for relative, oid in kit_entries.items():
+        raw = exact_bytes(source_path / relative, oid)
+        if Path(relative).name == ".gitkeep":
+            continue
+        destination = staging / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("xb") as stream:
+            stream.write(raw)
+    return worker
 
 
 def _kit_files(staging: Path) -> list[Path]:
@@ -135,28 +249,41 @@ def _kit_files(staging: Path) -> list[Path]:
 
 
 def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
-          timestamp: datetime, out_dir: Path) -> dict:
+          timestamp: datetime, out_dir: Path, require_clean_pin: bool = False) -> dict:
     minor = version.strip().lstrip("v").split(".")[1]
     zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
     companion_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
     readme_name = f"README-KHATTRI-SUPREME-V1.{minor}.txt"
+    reserved_names = (zip_name, companion_name, readme_name,
+                      f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip", f"SHA256-KIT-V11.{minor}.txt")
 
-    _reject_symlink_tree(kit_source)
-    _reject_symlink_path(out_dir)
-    worker_src = REPO_ROOT / WORKER_REPO_REL
-    if not worker_src.is_file():
-        raise FileNotFoundError(f"repo worker missing: {worker_src}")
-    worker_bytes = worker_src.read_bytes()
-    worker_sha = hashlib.sha256(worker_bytes).hexdigest()
+    _reject_existing_release_outputs(out_dir, reserved_names)
+    source_head = _git_head()
+    source_path = kit_source.absolute()
+    source_matches_pin = (re.fullmatch(r"[0-9a-f]{40}", source_head) is not None
+                          and main_commit == source_head
+                          and source_path.is_relative_to(REPO_ROOT) and ".." not in source_path.parts)
+    if require_clean_pin and (not source_matches_pin or source_path.parent != REPO_ROOT
+                              or not re.fullmatch(r"kit-source-v11\.[0-9]+", source_path.name)):
+        raise RuntimeError("build_source_commit_or_path_mismatch")
+    source_was_dirty = _git_dirty()
+    if require_clean_pin and source_was_dirty:
+        raise RuntimeError("build_source_tree_not_clean")
 
     tmp = Path(tempfile.mkdtemp(prefix="kitbuild-"))
     try:
         staging = tmp / "kit"
-        # Preserve links during copy and reject them before any kit code is
-        # loaded; never dereference a source-tree link into the release staging area.
-        shutil.copytree(kit_source, staging, symlinks=True,
-                        ignore=shutil.ignore_patterns(".gitkeep"))
-        _reject_symlink_tree(staging)
+        if require_clean_pin:
+            worker_bytes = _stage_pinned_inputs(source_path, staging, source_head)
+        else:
+            _reject_symlink_tree(kit_source)
+            worker_src = REPO_ROOT / WORKER_REPO_REL
+            worker_bytes = worker_src.read_bytes()
+            # Preserve links during copy and reject them before loading kit code.
+            shutil.copytree(kit_source, staging, symlinks=True,
+                            ignore=shutil.ignore_patterns(".gitkeep"))
+            _reject_symlink_tree(staging)
+        worker_sha = hashlib.sha256(worker_bytes).hexdigest()
         for target in WORKER_KIT_TARGETS:
             dest = staging / target
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -177,7 +304,10 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         manifest["built_utc"] = timestamp.replace(microsecond=0).isoformat()
         manifest["builder"] = "tools/build_laptop_kit.py"
         manifest["worker_sha256"] = worker_sha
-        manifest["tree_dirty"] = _git_dirty()
+        manifest["tree_dirty"] = (not source_matches_pin or source_was_dirty
+                                  or _git_dirty() or _git_head() != source_head)
+        if require_clean_pin and manifest["tree_dirty"]:
+            raise RuntimeError("build_source_changed_during_staging")
         kit_version.write_manifest(staging, manifest)
 
         files = _kit_files(staging)
@@ -193,15 +323,12 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         if rc != 0:
             raise RuntimeError(f"staged check_kit failed rc={rc} notes={check_notes[:5]}")
 
-        out_dir.mkdir(parents=True, exist_ok=True)
-        _reject_symlink_path(out_dir)
-        zip_path = out_dir / zip_name
-        companion_path = out_dir / companion_name
-        readme_path = out_dir / readme_name
-        for artifact in (zip_path, companion_path, readme_path):
-            _reject_symlink_path(artifact)
+        artifacts = tmp / "verified-output"
+        artifacts.mkdir()
+        zip_path = artifacts / zip_name
+        companion_path = artifacts / companion_name
         dt = timestamp.astimezone(timezone.utc).timetuple()[:6]
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        with zipfile.ZipFile(zip_path, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             for p in sorted(files + [staging / INDEX_NAME],
                             key=lambda q: q.relative_to(staging).as_posix()):
                 rel = p.relative_to(staging).as_posix()
@@ -211,7 +338,6 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
                 info.compress_type = zipfile.ZIP_DEFLATED
                 zf.writestr(info, p.read_bytes())
 
-        _reject_symlink_path(companion_path)
         companion_path.write_bytes((staging / INDEX_NAME).read_bytes())
 
         auto_updater = _load(staging / "app/scripts/auto_updater.py", "auto_updater")
@@ -239,13 +365,24 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
             f"notes: {notes}\n"
             f"publish_authorized: False | uploads_performed: 0 | network_calls: 0\n"
         )
-        readme_path = out_dir / readme_name
+        readme_path = artifacts / readme_name
         readme_path.write_text(readme_body, encoding="utf-8")
+
+        # Do not expose a candidate that failed self-verification. Copy the ZIP
+        # last so a verifier cannot discover it before its companions exist.
+        # A late failure may leave fresh files; never roll back by deleting an
+        # output in a shared folder. Report failure and use a new scratch path.
+        if require_clean_pin and (_git_head() != source_head or _git_dirty()):
+            raise RuntimeError("build_source_changed_before_output")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _reject_existing_release_outputs(out_dir, reserved_names)
+        for artifact in (companion_path, readme_path, zip_path):
+            _copy_new_artifact(artifact, out_dir / artifact.name)
         return {
             "version": version, "previous": previous,
-            "zip": str(zip_path), "zip_bytes": zip_path.stat().st_size,
-            "zip_sha256": zip_sha, "companion": str(companion_path),
-            "readme": str(readme_path), "files": len(files),
+            "zip": str(out_dir / zip_name), "zip_bytes": zip_path.stat().st_size,
+            "zip_sha256": zip_sha, "companion": str(out_dir / companion_name),
+            "readme": str(out_dir / readme_name), "files": len(files),
             "check_notes": check_notes[:3],
         }
     finally:
@@ -256,7 +393,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministically build a v11 laptop kit.")
     ap.add_argument("--version", required=True, help="Full version, e.g. 11.14.0")
     ap.add_argument("--kit-source", default=None, help="Kit source dir (default kit-source-v11.<minor>/)")
-    ap.add_argument("--main-commit", default=None, help="Repo commit (default: git HEAD)")
+    ap.add_argument("--main-commit", default=None, help="Requested build source commit (default: git HEAD)")
+    ap.add_argument("--require-clean-pin", action="store_true",
+                    help="Refuse before output unless the explicit full commit matches a clean source checkout")
     ap.add_argument("--notes", default="", help="Release notes for VERSION.json")
     ap.add_argument("--timestamp", default=None, help="Build stamp ISO (default: now UTC)")
     ap.add_argument("--out-dir", default="dist", help="Output dir (default dist/)")
@@ -281,11 +420,14 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         print(f"KIT_BUILD_REFUSED reason=timestamp_invalid value={args.timestamp!r}")
         return 1
+    if args.require_clean_pin and not args.main_commit:
+        print("KIT_BUILD_REFUSED reason=explicit_main_commit_required")
+        return 1
     try:
         result = build(kit_source=kit_source, version=version,
                        main_commit=args.main_commit or _git_head(),
                        notes=args.notes, timestamp=timestamp,
-                       out_dir=Path(args.out_dir))
+                       out_dir=Path(args.out_dir), require_clean_pin=args.require_clean_pin)
     except (OSError, RuntimeError) as exc:
         print(f"KIT_BUILD_FAILED err={type(exc).__name__} detail={str(exc)[:300]}")
         return 1

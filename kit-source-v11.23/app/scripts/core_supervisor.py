@@ -105,7 +105,9 @@ def halt_reason(kit: Path, runtime: Path) -> str | None:
     if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
         return "stop_env"
     for name, token in (("STOP", "stop"), ("PAUSE.flag", "pause"),
-                        ("SECURITY-HALT.flag", "security_halt"), ("ROLLBACK-REQUESTED.flag", "rollback_requested")):
+                        ("SECURITY-HALT.flag", "security_halt"), ("ROLLBACK-REQUESTED.flag", "rollback_requested"),
+                        ("UPDATE-HEALTH-REQUIRED.json", "update_health_unreconciled"),
+                        (RESTART_MARKER, "kit_restart_required")):
         for folder in (kit, kit / "app", runtime):
             try:
                 if _present(folder / name):
@@ -294,7 +296,6 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
     progress_at = 0.0
     last = None
     reason = "interrupted"
-    marker = runtime / RESTART_MARKER
     next_receipt = 0.0
     try:
         if not allowed() or boot_integrity() != 0 or not allowed():
@@ -303,21 +304,12 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
         if before != _manifest_id(kit):
             reason = "kit_changed_during_boot"
             return 2
-        # An approved offline apply may leave this one transient signal. Never
-        # consume it before the integrity/owner checks or follow a redirected file.
-        if _present(marker):
-            mark = marker.lstat()
-            if not _plain_file(marker) or mark.st_nlink != 1:
-                reason = "restart_marker_unconfirmed"
-                return 2
-            marker.unlink()
         while True:
             reason = halt_reason(kit, runtime) if route_current() else "install_route_changed"
             if reason:
                 return 2
-            if _present(marker) or before != _manifest_id(kit):
-                # No running old owner may launch the new release. Drain now;
-                # the next existing task enters the new on-disk supervisor.
+            if before != _manifest_id(kit):
+                # No running owner may launch a different on-disk generation.
                 reason = "kit_restart_required"
                 return 2
             now = clock()
@@ -346,14 +338,14 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
                     backoff("worker", now)
                     status(runtime, "holding", jobs, respawns, refusal)
                     next_receipt = now + 30
-                elif allowed() and not _present(marker) and before == _manifest_id(kit):
+                elif allowed() and before == _manifest_id(kit):
                     last = _heartbeat(runtime / "heartbeat.json")
                     jobs["worker"] = boot.OwnedJob("worker", _worker_argv(kit, runtime, worker_rel), kit.parent)
                     progress_at = now
                     due["worker"] = now
             if worker_ready:
                 for role, rel, tail in sidecars:
-                    if not allowed() or _present(marker) or before != _manifest_id(kit):
+                    if not allowed() or before != _manifest_id(kit):
                         break
                     if role in jobs and (jobs[role].poll() is not None or sidecar_stalled(role, now)):
                         _drop(jobs, role)

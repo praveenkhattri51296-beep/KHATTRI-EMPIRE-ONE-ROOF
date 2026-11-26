@@ -6,15 +6,15 @@ The existing CORE-LIVE V1 watcher observes the single local bound
 already installed bytes reports up to date. Missing, split, or changed feeds
 hold without scanning history, falling back to another folder, or installing.
 
-The legacy swap and rollback mechanics below remain for isolated rehearsal.
-Windows apply and rollback entry points stay on HOLD; observing the V1 feed
-is not approval to run an update or to publish.
+The shipped CLI only observes. Legacy swap and rollback helpers below remain
+for isolated tests; they are not a Windows or CORE-LIVE recovery route. A local
+feed match is not approval to run an update or to publish.
 
 Zero remote backdoor: this module makes NO network calls. It reads only files
 Drive Desktop has already synced to disk. It never downloads, never uploads,
 never talks to any API. If the synced folder is absent, it does nothing.
 
-Update gate (all must pass, in order, before anything on disk changes):
+Legacy fixture update checks (not a live apply contract):
 
   1. A candidate zip whose version (parsed from its filename) is STRICTLY newer
      than the running kit's VERSION.json. Equal or older is ignored.
@@ -25,7 +25,7 @@ Update gate (all must pass, in order, before anything on disk changes):
   3. After extraction, the kit's own VERSION.json agrees with the candidate
      version and kit_version.check_kit() reports the staged kit clean.
 
-Swap (atomic per item, fully reversible):
+Legacy fixture swap (individual renames only, not crash-safe):
 
   * The current kit is backed up to ``runtime/backup-<version>-<timestamp>/``.
   * New ``app/``, ``*.cmd``, root ``*.py``, ``VERSION.json``, README and the
@@ -684,9 +684,47 @@ def _check_kit(kit_root: Path) -> tuple[int, list[str]]:
         return 1, [f"KIT_VERSION_CHECK_FAILED err={type(exc).__name__}"]
 
 
+def _legacy_write_hold(kit_root: Path, runtime_dir: Path, *extra: Path,
+                       rollback: bool = False) -> str | None:
+    """Block live-slot and halt-state changes even in imported test helpers."""
+    if os.name != "posix":
+        return "legacy_rehearsal_requires_posix"
+    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
+        return "stop_requested"
+    flags = ("STOP", "PAUSE.flag", "SECURITY-HALT.flag")
+    if not rollback:
+        flags += ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag")
+    try:
+        for value in (kit_root, runtime_dir, *extra):
+            path = value.absolute()
+            resolved = path.resolve(strict=False)
+            if any(_core_live_slot(p) for route in (path, resolved) for p in (route, *route.parents)):
+                return "legacy_write_forbidden_in_core_live"
+            if path != resolved:
+                return "legacy_rehearsal_route_ambiguous"
+        for folder in (kit_root, kit_root / "app", runtime_dir):
+            try:
+                info = folder.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                return "legacy_rehearsal_route_ambiguous"
+            for name in flags:
+                try:
+                    (folder / name).lstat()
+                except FileNotFoundError:
+                    continue
+                return "stop_or_recovery_pending"
+    except (OSError, RuntimeError, ValueError):
+        return "legacy_rehearsal_route_unconfirmed"
+    return None
+
+
 def apply_update(kit_root: Path, runtime_dir: Path, staged_root: Path,
                  new_version: str) -> tuple[bool, str, Path | None]:
-    """Swap the staged kit into place. Returns (ok, reason, backup_dir)."""
+    """Exercise the legacy swap in a disposable fixture, never in CORE-LIVE."""
+    if reason := _legacy_write_hold(kit_root, runtime_dir, staged_root):
+        return False, reason, None
     backup_dir = runtime_dir / f"backup-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
     try:
         backup_dir.mkdir(parents=True, exist_ok=False)
@@ -846,7 +884,7 @@ def _same_owned_boot(live: Path, backup: Path) -> bool:
 
 
 def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool = False) -> tuple[int, list[str]]:
-    """Restore the newest VERIFIED backup. Returns (rc, notes).
+    """Restore the newest verified backup inside a disposable legacy fixture.
 
     The live code is parked in ``runtime/failed-<ver>-<ts>/`` (renamed, never
     deleted); the backup's items are renamed live; live Owner secrets
@@ -856,6 +894,8 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
     Consumes ``ROLLBACK-REQUESTED.flag`` + ``UPDATE-HEALTH-REQUIRED.json``
     on success and signals ``RESTART-FOR-UPDATE.flag``.
     """
+    if reason := _legacy_write_hold(kit_root, runtime_dir, rollback=True):
+        return 2, [f"AUTO_ROLLBACK_REFUSED reason={reason}"]
     notes: list[str] = []
     live_manifest = _read_json(kit_root / "VERSION.json")
     live_ver = str((live_manifest or {}).get("version", "?"))
@@ -994,7 +1034,9 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
 
 def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
                *, dry_run: bool = False) -> tuple[int, list[str]]:
-    """One update pass. Returns (rc, notes)."""
+    """Exercise one legacy pass in a disposable test fixture."""
+    if not dry_run and (reason := _legacy_write_hold(kit_root, runtime_dir)):
+        return 2, [f"AUTO_UPDATE_REFUSED reason={reason}"]
     notes: list[str] = []
     manifest = _read_json(kit_root / "VERSION.json")
     current = _parse_version(manifest.get("version")) if manifest else None
@@ -1108,7 +1150,7 @@ def check_once(kit_root: Path, runtime_dir: Path, sync_dir: Path | None,
         "publish_authorized": False,
         "uploads_performed": 0,
     })
-    # Crash-safe watchdog: the first boot on the new code must prove it.
+    # Legacy fixture boot marker. It does not make the swap crash-safe.
     _write_json_atomic(runtime_dir / "UPDATE-HEALTH-REQUIRED.json", {
         "schema": "KHATTRI_UPDATE_HEALTH_REQUIRED_V1",
         "to_version": new_version,
@@ -1143,15 +1185,6 @@ def _read_status(runtime_dir: Path) -> dict | None:
     return _read_json(runtime_dir / STATUS_NAME)
 
 
-def _write_status(runtime_dir: Path, payload: dict) -> None:
-    """Best-effort per-pass status. Must never break a pass."""
-    try:
-        runtime_dir.mkdir(parents=True, exist_ok=True)
-        _write_json_atomic(runtime_dir / STATUS_NAME, payload)
-    except OSError:
-        pass
-
-
 def _decision_from_notes(rc: int, notes: list[str]) -> str:
     joined = " ".join(notes)
     if "AUTO_UPDATE_APPLIED" in joined:
@@ -1177,16 +1210,9 @@ def _decision_from_notes(rc: int, notes: list[str]) -> str:
 
 def _build_status(*, mode: str, kit_root: Path, runtime_dir: Path,
                   sync_dir: Path | None, detect_reason: str,
-                  rc: int, notes: list[str], scan_candidates: bool = True) -> dict:
+                  rc: int, notes: list[str]) -> dict:
     manifest = _read_json(kit_root / "VERSION.json")
     current = str((manifest or {}).get("version", "?"))
-    seen: list[str] = []
-    if scan_candidates and sync_dir is not None:
-        try:
-            if sync_dir.is_dir():
-                seen = sorted(p.name for _, p, _ in find_candidates(sync_dir))
-        except OSError:
-            seen = []
     prev = _read_status(runtime_dir) or {}
     try:
         prev_failures = int(prev.get("consecutive_failures", 0))
@@ -1205,7 +1231,7 @@ def _build_status(*, mode: str, kit_root: Path, runtime_dir: Path,
         "detect_reason": detect_reason,
         "decision": decision,
         "consecutive_failures": failures,
-        "candidates_seen": seen,
+        "candidates_seen": [],
         "notes_tail": notes[-6:],
         "last_applied": {
             "from_version": applied.get("from_version"),
@@ -1226,14 +1252,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                         help="Runtime folder (backups, markers, staging)")
     parser.add_argument("--sync-dir", default=None,
                         help="Synced Drive kit folder (auto-detected when omitted)")
-    parser.add_argument("--once", action="store_true", help="Run one pass and exit")
+    parser.add_argument("--once", action="store_true", help="Reserved apply flag; cutover is on HOLD")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Verify only; never swap")
+                        help="Reserved legacy flag; use kit_version --review-v1-home for a pinned review")
     parser.add_argument("--watch", action="store_true", help="Loop forever")
     parser.add_argument("--interval", type=int, default=300,
                         help="Seconds between passes in --watch mode")
     parser.add_argument("--rollback", action="store_true",
-                        help="Legacy rehearsal: restore newest verified backup; Windows stays on HOLD")
+                        help="Reserved legacy flag; rollback is on HOLD")
     return parser.parse_args(argv)
 
 
@@ -1289,13 +1315,13 @@ def _load_v1_watch_observer(kit_root: Path):
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if args.rollback:
+        print("AUTO_ROLLBACK_REFUSED reason=crash_safe_stopped_recovery_required", flush=True)
+        return 2
+    if not args.watch or args.once:
+        print("AUTO_UPDATE_REFUSED reason=separately_reviewed_v1_cutover_required", flush=True)
+        return 2
     if os.name == "nt":
-        if args.rollback:
-            print("AUTO_ROLLBACK_REFUSED reason=crash_safe_stopped_recovery_required", flush=True)
-            return 2
-        if not args.watch or args.once:
-            print("AUTO_UPDATE_REFUSED reason=separately_reviewed_v1_cutover_required", flush=True)
-            return 2
         from runpy import run_path
 
         try:
@@ -1315,55 +1341,24 @@ def main(argv: list[str] | None = None) -> int:
 
     kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
     requested_root = kit_root.absolute()
-    # Resolve Windows junctions (notably the canonical D: entry point) before
-    # staging, backup, swap, or rollback so all writes land in one real root.
-    try:
-        kit_root = kit_root.resolve(strict=False)
-    except OSError:
-        pass
+    # Resolve only the existing physical CORE-LIVE route. Watch mode must
+    # not fall back to the legacy scanner or swap on any platform.
     runtime_dir = Path(clean_path_arg(args.runtime)).expanduser()
     explicit = Path(clean_path_arg(args.sync_dir)).expanduser() if args.sync_dir else None
-
-    if args.rollback:
-        rc, notes = rollback_once(kit_root, runtime_dir)
-        for line in notes:
-            print(line, flush=True)
-        _write_status(runtime_dir, _build_status(
-            mode="rollback", kit_root=kit_root, runtime_dir=runtime_dir,
-            sync_dir=None, detect_reason="not_applicable",
-            rc=rc, notes=notes))
-        return rc
-
-    if not args.watch or args.once:
-        sync_dir, reason = detect_sync_dir(explicit)
-        print(f"AUTO_UPDATE_SYNC_DIR path={_diag_path(sync_dir)} reason={reason}", flush=True)
-        rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
-        for line in notes:
-            print(line, flush=True)
-        _write_status(runtime_dir, _build_status(
-            mode="once", kit_root=kit_root, runtime_dir=runtime_dir,
-            sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes))
-        return rc
-
-    observer = None
-    if os.name == "nt" and not (_core_live_slot(requested_root) and _core_live_slot(kit_root)):
+    try:
+        if not _core_live_slot(requested_root):
+            raise ValueError("unreviewed_watch_root")
+        kit_root = requested_root.resolve(strict=True)
+        if not _core_live_slot(kit_root) or kit_root.parent != requested_root.parent:
+            raise ValueError("unreviewed_watch_root")
+        requested_runtime = runtime_dir if runtime_dir.is_absolute() else requested_root / runtime_dir
+        if requested_runtime not in (requested_root / "runtime", kit_root / "runtime"):
+            raise ValueError("unreviewed_watch_runtime")
+        runtime_dir = kit_root / "runtime"
+        observer = _load_v1_watch_observer(kit_root)
+    except (OSError, ValueError, RuntimeError, SyntaxError):
         print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
         return 2
-    if _core_live_slot(requested_root) or _core_live_slot(kit_root):
-        # The existing CORE-LIVE watcher is a bounded observer of the current
-        # release. Never run the legacy recursive scan/apply on this route.
-        try:
-            if (not _core_live_slot(requested_root) or not _core_live_slot(kit_root)
-                    or kit_root.parent != requested_root.parent):
-                raise ValueError("unreviewed_watch_root")
-            requested_runtime = runtime_dir if runtime_dir.is_absolute() else requested_root / runtime_dir
-            if requested_runtime not in (requested_root / "runtime", kit_root / "runtime"):
-                raise ValueError("unreviewed_watch_runtime")
-            runtime_dir = kit_root / "runtime"
-            observer = _load_v1_watch_observer(kit_root)
-        except (OSError, ValueError, RuntimeError, SyntaxError):
-            print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
-            return 2
 
     def v1_route_current() -> bool:
         try:
@@ -1374,21 +1369,16 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"AUTO_UPDATE_WATCH_ACTIVE schema={SCHEMA} interval={args.interval}s", flush=True)
     while True:
-        if observer is not None and not v1_route_current():
+        if not v1_route_current():
             print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
             return 2
-        # v11.12+: re-detect every pass (Drive mounts move) and NEVER exit
-        # on a refused/failed pass — a torn zip mid-sync is retried next
-        # pass instead of killing the watcher. Only Ctrl+C stops the loop.
+        # Retry a refused observation, never an apply. A torn sync or missing
+        # release pin cannot lead to discovery outside the bound route.
         try:
-            if observer is None:
-                sync_dir, reason = detect_sync_dir(explicit)
-                rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
-            else:
-                sync_dir, reason = observer.observe_bound_v1_update_feed(runtime_dir, explicit)
-                rc = 2
-                notes = (["AUTO_UPDATE_UP_TO_DATE pinned_current_release_observed_only"] if sync_dir is not None
-                         else [f"AUTO_UPDATE_REFUSED reason={reason}"])
+            sync_dir, reason = observer.observe_bound_v1_update_feed(runtime_dir, explicit)
+            rc = 2
+            notes = (["AUTO_UPDATE_UP_TO_DATE pinned_current_release_observed_only"] if sync_dir is not None
+                     else [f"AUTO_UPDATE_REFUSED reason={reason}"])
         except Exception as exc:  # noqa: BLE001 - a watch pass must not kill the watcher
             rc, notes = 1, [f"AUTO_UPDATE_WATCH_PASS_CRASHED err={type(exc).__name__}"]
             reason = "pass_crashed"
@@ -1397,11 +1387,8 @@ def main(argv: list[str] | None = None) -> int:
         for line in notes:
             print(line, flush=True)
         status = _build_status(mode="watch", kit_root=kit_root, runtime_dir=runtime_dir,
-                               sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes,
-                               scan_candidates=observer is None)
-        if observer is None:
-            _write_status(runtime_dir, status)
-        elif v1_route_current():
+                               sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes)
+        if v1_route_current():
             try:
                 observer._replace_bridge_report(runtime_dir, STATUS_NAME, status)
             except OSError:

@@ -736,9 +736,9 @@ HISTORICAL TWO-STAGE SNAPSHOT — REFERENCE ONLY, NOT A LIVE STATUS
     cannot authorize publishing. Do not hand-edit the static flag.
 
   STOP / PAUSE.flag holds the whole owned group, including the mirror and
-  scheduler. SECURITY-HALT.flag and ROLLBACK-REQUESTED.flag also hold startup;
-  a re-launch never clears them. Ctrl+C stops the current owner; for a durable
-  stop, use the existing STOP or PAUSE flag, since the existing tasks may retry.
+  scheduler. Security halt, rollback request and pending update/restart
+  markers also hold startup. A re-launch never clears them. Ctrl+C stops the
+  current owner; existing tasks may retry, so use STOP or PAUSE to stay stopped.
 
 CURRENT WINDOWS OWNERSHIP (source behavior; not native or provider proof)
   The existing manual Start and both existing task names enter the same
@@ -772,10 +772,11 @@ CURRENT WINDOWS OWNERSHIP (source behavior; not native or provider proof)
 
   #6 and #8 are status/preview only. #9 is a hold; it neither applies a
   release nor starts a process. The running updater remains an observer of
-  the pinned feed. Keep verified backups and history. Both Windows rollback
-  entry points hold without consuming the recovery marker. The legacy
-  per-file swap is not restart-safe if interrupted. A reviewed, crash-safe
-  stopped recovery and native rollback rehearsal are still required.
+  the pinned feed. The updater's old apply and rollback flags hold on every
+  OS. Startup and One-Tap preserve pending update, restart and rollback
+  markers and leave backups alone. The legacy per-file swap is not restart-safe
+  if interrupted. A reviewed stopped recovery and native rollback rehearsal
+  are still required; don't clear a marker just to make startup pass.
   No clock settings change: receipts use UTC (+00:00/Z); display and schedules
   retain IST (Asia/Kolkata, +05:30) where already configured.
 

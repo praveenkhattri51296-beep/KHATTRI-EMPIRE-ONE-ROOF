@@ -369,6 +369,7 @@ class V1123SignatureArchiveTests(unittest.TestCase):
             self.assertTrue(any("unrestorable" in n for n in notes))
             self.assertNotIn("owner-attestation.sig", post)
 
+    @unittest.skipUnless(os.name == "posix", "legacy swap rehearsal is POSIX-only")
     def test_apply_update_preserves_signature_and_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
@@ -810,11 +811,11 @@ class V1123KeepaliveTests(unittest.TestCase):
         reviewed_drift = {
             "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
             "app/scripts/thermal_guard.py": "1338114641b4384127071a2fd068ed554d512141b55e6218a6afa4d76c2f3a7a",
-            "app/scripts/laptop_runtime_mirror.py": "4aa1d98a3f7d56fbbc26c2b27c267d08452c3d2c8378382b6ec07f0ba73cd33e",
+            "app/scripts/laptop_runtime_mirror.py": "1a2fe723ce7ea5575559ae396d98ce25e6818e38a8b41b183864d2a1bfa2a118",
             "app/scripts/stage1_suite.py": "4300e41531e9f4de5916d10db3bb118649fd05b9480ef11eded28dfb90856dc1",
             "app/scripts/sovereign_scheduler.py": "0d591ba83564718a9afbbbeb1d3f3a18528debe0249fe0734dc9f5a5024571b6",
             "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "a8710e26be2781fb5938aba399f4a3af1d02b2350a4bee6db4a001eab7f03fc8",
+            "app/scripts/auto_updater.py": "e98327bd44392df6dd5188a03ca013e0f7cc5f3d25ccd1cab1c7b51be5c5663c",
             "app/scripts/nightly_status.py": "e518ab1604299672b33624a7a4c2929d87f21c41b61bf409c82713692dcb6d14",
             "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
             "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",

@@ -292,9 +292,12 @@ prep. A successful prep pass is not observed logon or live deployment proof.
 The existing CORE-LIVE updater watch observes only the bound `01-CORE-KIT`
 release against the saved pin and installed bytes. A missing, changed or split
 feed holds; the watch does not apply a newer archive, scan history or choose a
-backup feed. The Windows rollback commands remain on HOLD: an interrupted
-multi-file swap can leave the install incomplete. Retain the stop markers,
-backups and history until a separately reviewed crash-safe recovery is verified.
+backup feed. The shipped updater has no apply or rollback mode on any OS;
+calling an old CLI flag on a mounted copy must not invoke the legacy swap.
+Startup, One-Tap and proof handoff hold on pending update/restart as well as
+rollback markers. A retry does not clear those markers or move any backup.
+An interrupted multi-file swap can still require a separately reviewed stopped
+recovery. Preserve the backups and history until that recovery is verified.
 The shipped One-Tap guide moves with an approved update; the previous guide
 stays in its existing kit backup and unrelated Markdown is not replaced.
 

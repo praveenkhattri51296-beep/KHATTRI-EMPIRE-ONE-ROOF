@@ -1088,7 +1088,8 @@ def _bridge_halted(runtime: Path) -> bool:
     if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
         return True
     for folder in (runtime.parent, runtime.parent / "app", runtime):
-        for flag in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"):
+        for flag in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag",
+                     "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag"):
             try:
                 (folder / flag).lstat()
             except FileNotFoundError:

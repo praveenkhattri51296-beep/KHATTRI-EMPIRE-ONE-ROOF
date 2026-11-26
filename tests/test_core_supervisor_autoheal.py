@@ -243,12 +243,21 @@ class WatchOwnershipTests(unittest.TestCase):
         self.assertEqual(self.model.receipts[-1][2], "kit_restart_required")
         self.assertFalse(self.model.jobs)
 
-    def test_verified_boot_can_consume_only_its_regular_restart_signal(self):
-        marker = self.model.runtime / SUP.RESTART_MARKER
-        marker.write_text("already installed")
-        self.assertEqual(self.model.run(lambda m: m.interrupt()), 0)
-        self.assertFalse(marker.exists())
-        self.assertEqual(self.model.events_for("spawn", "worker"), [0])
+    def test_next_boot_preserves_unreconciled_update_markers_and_rollback_copy(self):
+        backup = self.model.runtime / "backup-fixture" / "VERSION.json"
+        backup.parent.mkdir()
+        backup.write_bytes(b"previous kit, keep intact")
+        for name in (SUP.RESTART_MARKER, "UPDATE-HEALTH-REQUIRED.json", "ROLLBACK-REQUESTED.flag"):
+            with self.subTest(name=name):
+                marker = self.model.runtime / name
+                marker.write_bytes(b"pending recovery; not a boot grant")
+                for _ in range(2):
+                    self.assertEqual(self.model.run(lambda m: self.fail("boot must hold")), 2)
+                self.assertEqual(marker.read_bytes(), b"pending recovery; not a boot grant")
+                self.assertEqual(backup.read_bytes(), b"previous kit, keep intact")
+                self.assertEqual(self.model.events, [])
+                self.assertTrue(MIRROR._bridge_halted(self.model.runtime))
+                marker.unlink()  # Disposable fixture only.
 
     def test_pause_during_preflight_never_starts_worker(self):
         def refusal_then_flag():
@@ -366,12 +375,16 @@ class StartAndTaskTests(unittest.TestCase):
             self.assertEqual(SUP.main(["--watch"]), 2)
         for directory in (self.model.kit, self.model.kit / "app", self.model.runtime):
             directory.mkdir(exist_ok=True)
-            for name in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"):
-                flag = directory / name
-                flag.write_bytes(b"preserve")
-                self.assertEqual(SUP.main(["--watch"]), 2)
-                self.assertEqual(flag.read_bytes(), b"preserve")
-                flag.unlink()
+            for name in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag",
+                         SUP.RESTART_MARKER, "UPDATE-HEALTH-REQUIRED.json"):
+                with self.subTest(directory=directory.name, marker=name):
+                    flag = directory / name
+                    flag.write_bytes(b"preserve")
+                    self.assertEqual(SUP.main(["--watch"]), 2)
+                    self.assertEqual(SUP.main(["--autostart-only"]), 2)
+                    self.assertTrue(MIRROR._bridge_halted(self.model.runtime))
+                    self.assertEqual(flag.read_bytes(), b"preserve")
+                    flag.unlink()
         self.boot.port_available.assert_not_called()
         self.start.assert_not_called()
 
@@ -512,11 +525,64 @@ class ProcessContractTests(unittest.TestCase):
         with (mock.patch.object(UPDATER, "os", SimpleNamespace(name="nt")),
               mock.patch("runpy.run_path", return_value={"in_owned_job": lambda *_: True}) as boot,
               mock.patch.object(UPDATER, "rollback_once") as rollback,
-              mock.patch.object(UPDATER, "_write_status") as write):
+              mock.patch.object(UPDATER, "_write_json_atomic") as write):
             self.assertEqual(UPDATER.main(["--rollback"]), 2)
         boot.assert_not_called()
         rollback.assert_not_called()
         write.assert_not_called()
+
+    def test_updater_cli_cannot_enter_legacy_mutation_from_another_platform(self):
+        with (tempfile.TemporaryDirectory() as td,
+              mock.patch.object(UPDATER, "os", SimpleNamespace(name="posix")),
+              mock.patch.object(UPDATER, "detect_sync_dir", return_value=(None, "unused")) as detect,
+              mock.patch.object(UPDATER, "check_once", return_value=(0, [])) as once,
+              mock.patch.object(UPDATER, "rollback_once", return_value=(0, [])) as rollback,
+              mock.patch.object(UPDATER.time, "sleep", side_effect=KeyboardInterrupt)):
+            root = Path(td).resolve() / "kit"
+            root.mkdir()
+            argv = ["--kit-root", str(root), "--runtime", str(root / "runtime")]
+            # Even a valid update/rollback would be inappropriate here. Don't
+            # scan drives, read backup code or create a runtime directory.
+            for args in ([], ["--once"], ["--once", "--dry-run"], ["--rollback"], ["--watch"]):
+                self.assertEqual(UPDATER.main(argv + args), 2, args)
+            self.assertEqual(list(root.iterdir()), [])
+        for effect in (detect, once, rollback):
+            effect.assert_not_called()
+
+    def test_native_legacy_helpers_hold_even_when_imported(self):
+        with (tempfile.TemporaryDirectory() as td,
+              mock.patch.object(UPDATER, "os", SimpleNamespace(name="nt")),
+              mock.patch.object(UPDATER, "_read_json", side_effect=AssertionError("legacy read"))):
+            kit, runtime, staged = (Path(td) / name for name in ("kit", "runtime", "staged"))
+            self.assertEqual(UPDATER.check_once(kit, runtime, None)[0], 2)
+            self.assertEqual(UPDATER.rollback_once(kit, runtime)[0], 2)
+            self.assertEqual(UPDATER.apply_update(kit, runtime, staged, "11.43.0"),
+                             (False, "legacy_rehearsal_requires_posix", None))
+            self.assertEqual(list(Path(td).iterdir()), [])
+
+    def test_legacy_write_helpers_refuse_live_paths_and_global_stop_before_reads(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            live = base / "Khattri-Supreme-V1" / "CORE-LIVE" / "KHATTRI-SUPREME-V1"
+            scratch = base / "scratch"
+            live.mkdir(parents=True)
+            scratch.mkdir()
+            cases = [(live, live / "runtime", live, {}), (scratch, scratch / "runtime", scratch, {"CONTROL_PLANE_STOP": "1"})]
+            if os.name != "nt":
+                alias = base / "alias"
+                alias.symlink_to(live, target_is_directory=True)
+                cases.extend([(alias, alias / "runtime", scratch, {}), (scratch, live / "runtime", scratch, {})])
+            for root, runtime, staged, env in cases:
+                with (self.subTest(root=root.name, runtime=runtime.parent.name, stop=bool(env)),
+                      mock.patch.dict(UPDATER.os.environ, env, clear=True),
+                      mock.patch.object(UPDATER, "_read_json", side_effect=AssertionError("legacy read")),
+                      mock.patch.object(UPDATER, "_verified_backups_newest_first", side_effect=AssertionError("backup scan"))):
+                    ok, _reason, backup = UPDATER.apply_update(root, runtime, staged, "11.43.0")
+                    self.assertFalse(ok)
+                    self.assertIsNone(backup)
+                    self.assertEqual(UPDATER.check_once(root, runtime, None)[0], 2)
+                    self.assertEqual(UPDATER.rollback_once(root, runtime)[0], 2)
+                self.assertFalse(runtime.exists())
 
     def test_local_legacy_inventory_only_projects_ids_and_controls_a_probe_job(self):
         system = Path("System32")
@@ -538,6 +604,7 @@ class ProcessContractTests(unittest.TestCase):
             job.drain.assert_called_once()
             job.close.assert_called_once()
 
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
     def test_old_backup_cannot_reinstall_legacy_launchers_under_existing_tasks(self):
         with tempfile.TemporaryDirectory() as td:
             live, backup = Path(td) / "live", Path(td) / "backup"

@@ -555,6 +555,7 @@ assert review['auto_upload_enabled'] is False
                 )
                 self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    @unittest.skipUnless(os.name == "posix", "legacy swap rehearsal is POSIX-only")
     def test_updater_applies_1113_to_1114(self):
         result = self._build("update")
         updater = load_kit_module("auto_updater.py")
@@ -856,12 +857,14 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         app = self.runtime.parent / "app"
         app.mkdir()
         for flag in (app / "STOP", app / "PAUSE.flag", self.runtime / "SECURITY-HALT.flag",
-                     self.runtime / "ROLLBACK-REQUESTED.flag"):
+                     self.runtime / "ROLLBACK-REQUESTED.flag", self.runtime / "RESTART-FOR-UPDATE.flag",
+                     self.runtime / "UPDATE-HEALTH-REQUIRED.json"):
             with self.subTest(flag=flag.name):
-                flag.touch()
+                flag.write_bytes(b"unresolved marker")
                 self.assertEqual(self._once(), (2, "paused"))
                 self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
                 self.assertEqual(self.target.read_bytes(), before)
+                self.assertEqual(flag.read_bytes(), b"unresolved marker")
                 flag.unlink()  # Fixture only.
 
     def test_busy_drive_file_remains_intact_and_the_next_pass_retries(self):
@@ -1435,6 +1438,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertFalse(result["live_deployment_verified"])
         self.assertTrue((proof / m.BRIDGE_PROOF_FILE).is_file())
 
+    @unittest.skipUnless(os.name == "posix", "legacy swap rehearsal is POSIX-only")
     def test_reviewed_update_installs_one_tap_guide_and_keeps_previous_copy(self):
         guide = self.installed / "1-TAP-START-HERE.md"
         guide.write_bytes(b"previous guide")
@@ -1707,15 +1711,19 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
         root = runtime.parent
         self.assertEqual(m.main(cli + pins), 0)
-        stop = root / "app" / "STOP"
-        stop.write_bytes(b"hold fixture only")
-        with (mock.patch.object(m, "_native_windows", return_value=True),
-              mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("halt before query")),
-              mock.patch.object(m, "_one_tap_binding", side_effect=AssertionError("halt before binding"))):
-            for resume in (False, True):
-                self.assertEqual(m._one_tap_status(root, resume=resume)["install"], "paused_or_halted")
-        self.assertEqual(stop.read_bytes(), b"hold fixture only")
-        stop.unlink()  # Synthetic fixture only.
+        for flag in (root / "app" / "STOP", runtime / "RESTART-FOR-UPDATE.flag",
+                     runtime / "UPDATE-HEALTH-REQUIRED.json"):
+            with (self.subTest(marker=flag.name),
+                  mock.patch.object(m, "_native_windows", return_value=True),
+                  mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("halt before query")),
+                  mock.patch.object(m, "_one_tap_binding", side_effect=AssertionError("halt before binding")),
+                  mock.patch.object(m, "detect_bridge_dest", side_effect=AssertionError("halt before feed probe"))):
+                flag.write_bytes(b"hold fixture only")
+                for resume in (False, True):
+                    self.assertEqual(m._one_tap_status(root, resume=resume)["install"], "paused_or_halted")
+                self.assertEqual(m.observe_bound_v1_update_feed(runtime, None), (None, "paused_or_halted"))
+                self.assertEqual(flag.read_bytes(), b"hold fixture only")
+                flag.unlink()  # Synthetic fixture only.
         loose = proof.parent / self.zip.name
         loose.write_bytes(b"stray fixture")
         with (mock.patch.object(m, "_native_windows", return_value=True),

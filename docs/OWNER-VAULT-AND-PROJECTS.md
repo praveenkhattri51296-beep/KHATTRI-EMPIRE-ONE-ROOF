@@ -195,13 +195,10 @@ and [sync conflicts](https://github.com/cryptomator/docs/blob/main/docs/desktop/
 Written 2026-11-19. Every `drive_id` below was resolved **live** through the Drive
 API that day; each row carries the name and timestamp actually returned. Rows that
 could not be verified say so instead of guessing. This block is a read-only map:
-**it flips no flag and grants no authority.** [FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view)
-in the [FILE 04 folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi)
-is the single active Owner-rules original. This page, the kit readme and
-`config/operator-command-contract.json` are navigation, not additional rule
-copies. Old Dropbox copies stay untouched. Consolidation rules govern the V1
-automation, not the Owner. They do not allow the system to move, delete, share,
-install, publish or otherwise act beyond the approved scope.
+**it flips no flag and grants no authority.** Current navigation: [FILE-04 · KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view) in the [existing inner FILE-04 folder](https://drive.google.com/drive/folders/1F00jQpDxFatbN6v_AeOGa20UIQaSjuOy) is the only rules reference. Use **S001** after matching the exact provider object, content revision, byte size and SHA-256 in `config/operator-command-contract.json`. S002 onward, [original FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view) and its [retired folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi) are historical, not an alternate authority or fallback. This newer pin does not rewrite the dated observations below.
+This map, the kit readme and `config/operator-command-contract.json` are
+navigation only. Old copies stay untouched. No move, deletion, share, install,
+vault access or publish grant follows from this map or from a title match.
 
 | Row | Vault | Drive ID | Live name | Status |
 | --- | --- | --- | --- | --- |
@@ -219,17 +216,17 @@ install, publish or otherwise act beyond the approved scope.
 2026-11-19 the Owner replaced it, in place, with the canonical ID below.
 
 **Observed 2026-11-25:** The existing FILE 04 folder is directly under A1.
-It contains one active rules file, the original Guardrails reference and
+At that time it contained the then-current FILE 04, the Guardrails reference and
 [one inactive Archive](https://drive.google.com/drive/folders/19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy).
 The readable old file, the nested 11-byte placeholder and the archive ZIP are
 preserved there. They are not candidates for startup, even when a name search
 finds the same title. The unavailable original, its damaged text and unseen
 laptop-only files are not recovered by this listing. Read the live revision
-and hash on the known FILE 04 ID instead of treating an older hash as current.
+and hash on the pinned Master above; never treat an older object or hash as current.
 The retired ID still appears in read-only Brain `BOOT.md`, `CONTEXT.md` and
 `CONTRACT.md`; do not follow it or edit those records as part of this cutover.
 
-**Unified Guardrails intake (2026-11-25):** The active FILE 04 description and
+**Historical Unified Guardrails intake (2026-11-25):** The then-current FILE 04 description and
 `ecosystem_index.owner_rules_references.unified_guardrails` in the existing
 operator contract point to the same original Google Doc. Its text export was
 byte-identical after the approved parent move (Drive metadata v19 → v20).
@@ -270,6 +267,41 @@ match is a local timestamped comparison, not a claim that a process is running,
 a device is authenticated, or a receipt reached Drive.
 It never applies an update or grants unattended laptop access.
 
+**One V1 entry (branch candidate):** [1-Tap Start Here](../kit-source-v11.23/1-TAP-START-HERE.md)
+is navigation, not an updater input. After an independently verified release
+and existing native runtime, `0-ONE-TAP-V1.cmd` runs the same two staged
+content recipes as the existing scheduler (`stage1-topics.json` and
+`stage1-ideas.json`). The fixed Windows slot, saved pin, installed bytes,
+logon definition, one feed and current native observer/updater reports must
+agree first. If the canonical `CORE-LIVE\KHATTRI-SUPREME-V1` route is the
+supervisor's existing junction, only its exact known sibling
+`Khattri-Sovereign-Core-v11` is accepted as the physical install. One-Tap,
+the mirror and subsequent Stage-1 use that one install. Wrong targets,
+ordinary links, and a changed junction during prep hold the affected work;
+nothing creates or repairs the alias. STOP/PAUSE/security/rollback and
+release/route ambiguity still hold writes. Matching derived outputs are reused;
+conflicting files stay in place and do
+not block independent items. Only the current pass's own temp is removed.
+No new task, watcher, guide copy, feed, updater apply, or cross-provider sync
+is required by this path. The user need not click again for later scheduled
+prep. A successful prep pass is not observed logon or live deployment proof.
+The existing CORE-LIVE updater watch observes only the bound `01-CORE-KIT`
+release against the saved pin and installed bytes. A missing, changed or split
+feed holds; the watch does not apply a newer archive, scan history or choose a
+backup feed. Operator apply and rollback remain separate from this watch.
+The shipped One-Tap guide moves with an approved update; the previous guide
+stays in its existing kit backup and unrelated Markdown is not replaced.
+
+One-Tap shows counts in its local window. The next regular Stage-1 run
+reconciles the same outputs and reports redacted counts via the existing
+`SYSTEM-MANIFEST.json`; there is no second proof writer. While pinned evidence
+is current, the existing proof also shows paper trading's source timestamp
+from `nightly-status.json`. A paper sample expires 180 seconds after its own
+`updated_utc`, not 180 seconds after a report sync. This check never forwards
+trade details, credentials, logs, paths or accounts and never dispatches
+trading work. Cloud navigation and historical releases stay unchanged until
+cutover verification; this branch is not a deployed kit.
+
 **Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
 V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
 `app/scripts/core_supervisor.py` required by this checker, V1.42 has an
@@ -304,11 +336,13 @@ the V1.43 ZIP and the matching repo kit source. The standard startup and
 sidecar paths do not call it. It is a separate status notifier, not the updater
 or uploader; device use is unverified. Do not start it or read its trading
 inputs or credentials from this workflow. Do not revive retired bridge/bot
-routes. The existing updater's background watch (including sidecar recovery)
-and `9-APPLY-PENDING-UPDATE.cmd` do not enforce this preflight. A mirror HOLD
-is not an updater stop. Prove the actual route and pause/unaffected status
-before moving release files. No reviewed existing package clears this cutover.
-Local draft builds are rehearsal artifacts only; build a live candidate from
+routes. In the process-ownership candidate, the existing supervisor is the
+only Windows runner owner, the updater observes the pinned feed, and shortcut
+`9-APPLY-PENDING-UPDATE.cmd` holds without applying or starting anything.
+Older installed scripts may behave differently. A mirror HOLD is not proof
+that an older updater stopped. Verify the native processes and reviewed route
+before any cutover; leave unknown jobs (including PM2) and archives untouched.
+Local draft builds are rehearsal artifacts only. Build a live candidate from
 reviewed `main` after the release and device gates are satisfied.
 
 **V1 status link:** After device and Drive-folder review, bind the existing
@@ -361,9 +395,9 @@ copies are written. Keep older receipts as history.
 verified; list the folders before acting on those inner names.
 
 **Current execution boundary:** Historical Rule 9/33 text proposed CH1 automatic
-uploads after checks. The current FILE 04 (rules 24–25) retains that history but
-still requires Owner Go-Live and all applicable gates. The committed runtime
-flags remain `publish_authorized: false`; an uploader in source or a kit upgrade
+uploads after checks. FILE 04 v19 lines 24–25 recorded that history and the
+manual Go-Live boundary. The Master is pinned for reference only; committed
+runtime flags remain `publish_authorized: false`; an uploader in source or a kit upgrade
 is not evidence of a publish. CH2, Instagram and Facebook are prep only;
 zero-mix remains in force, delete/wipe stay off, and trading stays locked.
 
@@ -377,8 +411,11 @@ that is not live slot consent or verified key custody. Older archive copies
 are not evidence of which gate is installed. The current executor requires
 an interactive Owner terminal. Owner-offline publishing would need bounded
 advance authorization and a separately reviewed path enforcing the exact
-channel, assets, window and limits. Strict checks run on the system side;
-a passing check or Owner absence never substitutes for consent. Per **Owner
+channel, account, assets, rights, UTC window, limits and revocation. Reuse one
+valid signed scope with no per-run Owner prompt once that lane is independently
+reviewed and active. Until then, no automatic publish. The design GO has been
+recorded; the Owner does not run routine checks or confirm unchanged HOLDs.
+A passing check or Owner absence never substitutes for consent. Per **Owner
 order 2026-11-19 the laptop is the designated 24/7 host** (live host unverified).
 Current status: **publish locked · no verified live consent or uploads**.
 See `config/operator-command-contract.json` → `ecosystem_index`.

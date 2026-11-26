@@ -88,6 +88,8 @@ def _diag_path(path: object) -> str:
 # Keep this list honest: if main stops shipping one of these, remove it here in
 # the same PR, or stale-detection will fire forever.
 APP_FILES = (
+    "0-ONE-TAP-V1.cmd",
+    "1-TAP-START-HERE.md",
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
     "3-INSTALL-WINDOWS-AUTOSTART.cmd",
@@ -570,7 +572,7 @@ def _install_slot_shape(root: Path, home: Path) -> bool:
     # staging tree, remote share, vault or a directory in the Drive feed.
     parts = tuple(part.casefold() for part in root.parts)
     private = {".secure", "personal_encrypted_vault", "00-token-security-vault", "my drive",
-               "runtime", V1_HISTORY_FOLDER.casefold()}
+               "runtime", "trading", V1_HISTORY_FOLDER.casefold()}
     return (root.is_absolute() and path_problem(root) is None and 4 <= len(parts) <= 24 and ".." not in parts
             and not root.drive.startswith("\\\\")
             and parts[-3:-1] == ("khattri-supreme-v1", "core-live")
@@ -584,9 +586,18 @@ def _install_reparse_point(info: os.stat_result) -> bool:
                 & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
-def _install_file_identity(info: os.stat_result) -> tuple[int, ...]:
-    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size,
-            info.st_mtime_ns, info.st_ctime_ns, int(_install_reparse_point(info)))
+def _install_file_identity(info: os.stat_result, *, cross_view: bool = False) -> tuple[int, ...]:
+    mode, timestamp = info.st_mode, info.st_ctime_ns
+    if cross_view and hasattr(info, "st_file_attributes"):
+        # Windows path stats synthesize execute bits by extension (.cmd and
+        # others); fstat has no filename. In CPython 3.12+, the path view's
+        # ctime is creation time, the handle view's ctime is change time.
+        # Compare common fields across views, retaining the full checks
+        # between samples made with the same API.
+        mode &= ~0o111
+        timestamp = getattr(info, "st_birthtime_ns", timestamp)
+    return (info.st_dev, info.st_ino, mode, info.st_nlink, info.st_size,
+            info.st_mtime_ns, timestamp, int(_install_reparse_point(info)))
 
 
 def _install_dir_identity(path: Path) -> tuple[int, int, int]:
@@ -625,10 +636,11 @@ def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) ->
         with os.fdopen(os.open(path, flags), "rb") as handle:
             # Check the opened object before reading; detect replacements and
             # writes during the comparison rather than reporting a stale match.
-            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+            opened = os.fstat(handle.fileno())
+            if _install_file_identity(opened, cross_view=True) != _install_file_identity(info, cross_view=True):
                 raise ValueError(f"installed_file_changed file={rel}")
             payload = handle.read(size + 1)
-            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+            if _install_file_identity(os.fstat(handle.fileno())) != _install_file_identity(opened):
                 raise ValueError(f"installed_file_changed file={rel}")
         if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
             raise ValueError(f"installed_file_mismatch file={rel}")

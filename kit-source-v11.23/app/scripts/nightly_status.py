@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -333,7 +334,9 @@ def cloud_vs_laptop_24x7(runtime_dir: Path, *, liveness: str,
             "secrets_copied": mirror_doc.get("secrets_copied"),
         },
         "private_cloud_pool": {
-            "report_state": pool_state,
+            "report_state": pool_state,  # receipt readability is not capacity health
+            "mode": pool_doc.get("mode"),
+            "capacity_state": pool_doc.get("state") if pool_doc.get("mode") == "capacity_only" else None,
             "generated_utc": pool_doc.get("generated_utc") if isinstance(pool_doc.get("generated_utc"), str) else None,
             "drives_seen": len(drives) if isinstance(drives, list) else None,
             "freest_pool_drive": pool_doc.get("freest_pool_drive"),
@@ -542,6 +545,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--watch", action="store_true", help="Refresh forever")
     ap.add_argument("--interval", type=int, default=60, help="Seconds between refreshes")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    if os.name == "nt":
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("KHATTRI-NIGHTLY-STATUS")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
 
     for label, raw in (("kit-root", args.kit_root), ("runtime", args.runtime), ("out", args.out)):
         if raw is not None:

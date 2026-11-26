@@ -22,6 +22,10 @@ SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
 ASSETS_REL = Path("config/ch1-selected-assets.json")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 TIME_UTC_RE = re.compile(r"^(14:[0-5][0-9]|15:[0-5][0-9]|16:[0-3][0-9])$")
+CLOCK_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+SLOT_ID_RE = re.compile(r"[A-Z0-9][A-Z0-9_]{0,63}")
+IST_ZONE = "Asia/Kolkata"
+IST_OFFSET_MINUTES = 5 * 60 + 30
 YOU_HOOK_RE = re.compile(r"\byou(?:r|rs|'re|'ve|'ll|'d)?\b", re.IGNORECASE)
 # Owner's own banned-copy class: no diagnostic or fear-based claims in the
 # packaging a viewer reads. Only a NEGATIVE claim is refused; the same words are
@@ -98,6 +102,20 @@ def _deny_all_slot_consent(slot_id: str) -> bool:
     return False
 
 
+def _ist_clock(utc_clock: Any) -> str | None:
+    """Convert the declared UTC minute-of-day, not the host's local clock."""
+    if not isinstance(utc_clock, str) or not CLOCK_RE.fullmatch(utc_clock):
+        return None
+    hour, minute = map(int, utc_clock.split(":"))
+    hours, minutes = divmod((hour * 60 + minute + IST_OFFSET_MINUTES) % (24 * 60), 60)
+    return f"{hours:02d}:{minutes:02d}"
+
+
+def _matching_clocks(utc_clock: Any, ist_clock: Any) -> bool:
+    converted = _ist_clock(utc_clock)
+    return converted is not None and converted == ist_clock
+
+
 def validate_schedule(
     schedule: dict[str, Any],
     selected_assets: dict[str, Any],
@@ -131,10 +149,8 @@ def validate_schedule(
 
     guard = schedule.get("lifetime_guardrails")
     if not isinstance(guard, dict) or not (
-        # RULE 9/33 (FILE 04 Section E4): the static publish_authorized=false lock
-        # is deleted. Config now binds publish authority to this gate, and may never
-        # self-authorize: a truthy publish_authorized here, or a wrong authority
-        # marker, is still a hard failure.
+        # Project-wide declarations cannot authorize a slot. Exact per-slot
+        # consent and the existing execution locks remain separate requirements.
         guard.get("publish_authority") == "gate_derived_per_slot"
         and guard.get("publish_authorized") in (None, False)
         and guard.get("automated_direct_youtube_push_allowed") is False
@@ -203,15 +219,17 @@ def validate_schedule(
         or policy.get("shorts_cadence_hours") != 48
     ):
         failures.append("schedule policy delete/unlist/cadence safety drift")
+    if not isinstance(policy, dict) or policy.get("timezone_display") != IST_ZONE:
+        failures.append("schedule display timezone must be Asia/Kolkata")
 
     assets_by_key = {
         a["key"]: a for a in selected_assets.get("assets", []) if isinstance(a, dict) and "key" in a
     }
     slots = schedule.get("slots")
+    seen_ids: set[str] = set()
     if not isinstance(slots, list) or len(slots) < 5:
         failures.append("expected at least 5 scheduled slots")
     else:
-        seen_ids: set[str] = set()
         seen_titles: set[str] = set()
         seen_thumbnail_sha: dict[str, str] = {}
         prev_day = 0
@@ -219,9 +237,13 @@ def validate_schedule(
             if not isinstance(slot, dict):
                 failures.append("malformed slot entry")
                 continue
-            sid = str(slot.get("slot_id", ""))
-            if not sid or sid in seen_ids:
+            sid = slot.get("slot_id")
+            if not isinstance(sid, str) or not SLOT_ID_RE.fullmatch(sid):
+                failures.append("slot_id must be a canonical nonempty ID")
+                continue
+            if sid in seen_ids:
                 failures.append(f"duplicate or missing slot_id: {sid}")
+                continue
             seen_ids.add(sid)
             slot_flag = slot.get("publish_authorized")
             if type(slot_flag) is not bool:
@@ -232,6 +254,8 @@ def validate_schedule(
                 failures.append(f"slot violates english-only no-dubbing rule: {sid}")
             if not TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
                 failures.append(f"slot outside global prime-time UTC window: {sid}")
+            if not _matching_clocks(slot.get("publish_time_utc"), slot.get("publish_time_ist")):
+                failures.append(f"slot UTC and Asia/Kolkata times disagree: {sid}")
             day = slot.get("day_offset")
             if type(day) is not int or day <= prev_day:
                 failures.append(f"slot day_offset not strictly increasing: {sid}")
@@ -306,7 +330,7 @@ def validate_schedule(
     ):
         failures.append("schedule boundary overclaim detected")
 
-    failures.extend(_staging_failures(schedule.get("cross_platform_staging")))
+    failures.extend(_staging_failures(schedule.get("cross_platform_staging"), seen_ids))
     failures.extend(_queue_failures(schedule))
     return failures
 
@@ -332,11 +356,6 @@ STAGED_SAFETY_FALSE_KEYS = (
     "credential_shared_across_platforms",
 )
 STAGED_SAFETY_TRUE_KEYS = ("manual_review_required",)
-# Scheduled slots for non-CH1 platforms are validated with the general 24h
-# clock, not CH1's Global Crossover window, which is CH1-only.
-STAGED_TIME_UTC_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
-
-
 # ---------------------------------------------------------------------------
 # SEVEN-DAY QUEUE VALIDATION (all four pillars, RULE 15 Zero-Mix)
 #
@@ -450,6 +469,9 @@ def _queue_day_failures(pillar: str, day: Any, index: int,
 
     # A published-time field must match the declared window, never drift outside
     # it. "no master" days still carry a time, because the calendar is the plan.
+    if ("publish_time_utc" in day or "publish_time_ist" in day) and not _matching_clocks(
+            day.get("publish_time_utc"), day.get("publish_time_ist")):
+        failures.append(f"{where} UTC and Asia/Kolkata times disagree")
     if "publish_time_ist" in day and not _in_window(
             day["publish_time_ist"],
             CH1_QUEUE_WINDOW_IST if pillar == "CH1" else CH2_QUEUE_WINDOW_IST):
@@ -484,7 +506,8 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     if isinstance(ch1, dict):
         queues["CH1"] = ch1
 
-    platforms = (schedule.get("cross_platform_staging") or {}).get("platforms") or {}
+    staging = schedule.get("cross_platform_staging")
+    platforms = staging.get("platforms") if isinstance(staging, dict) else {}
     for name in ("CH2", "Instagram", "Facebook"):
         entry = platforms.get(name) if isinstance(platforms, dict) else None
         queue = entry.get("seven_day_queue") if isinstance(entry, dict) else None
@@ -532,27 +555,32 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     # well-formed 64-hex string would pass -- 'f'*64 included -- and the queue
     # would claim a master that the manifest does not.
     slots = schedule.get("slots") if isinstance(schedule.get("slots"), list) else []
-    manifest = {s.get("slot_id"): s.get("sha256") for s in slots if isinstance(s, dict)}
-    for pillar, queue in queues.items():
-        if pillar != "CH1":
+    manifest = {row["slot_id"]: row for row in slots
+                if isinstance(row, dict) and isinstance(row.get("slot_id"), str)}
+    used_slots: set[str] = set()
+    ch1_days = queues.get("CH1", {}).get("days")
+    for day in ch1_days if isinstance(ch1_days, list) else []:
+        if not isinstance(day, dict) or day.get("locked") is not True:
             continue
-        for day in queue.get("days") or []:
-            if not isinstance(day, dict) or day.get("locked") is not True:
-                continue
-            slot_id, digest = day.get("slot_id"), day.get("sha256")
-            if slot_id not in manifest:
-                failures.append(
-                    f"CH1 queue names slot {slot_id!r} that the manifest does not hold")
-            elif manifest[slot_id] != digest:
-                failures.append(
-                    f"CH1 queue digest for {slot_id} disagrees with the slot manifest")
+        slot_id, digest = day.get("slot_id"), day.get("sha256")
+        if not isinstance(slot_id, str) or slot_id not in manifest:
+            failures.append("CH1 queue names a slot that the manifest does not hold")
+            continue
+        if slot_id in used_slots:
+            failures.append(f"CH1 queue repeats slot_id: {slot_id}")
+        used_slots.add(slot_id)
+        if manifest[slot_id].get("sha256") != digest:
+            failures.append(f"CH1 queue digest for {slot_id} disagrees with the slot manifest")
+        if manifest[slot_id].get("publish_time_utc") != day.get("publish_time_utc"):
+            failures.append(f"CH1 queue UTC time for {slot_id} disagrees with the slot manifest")
 
     # Cross-pillar leakage: the same master digest or the same title must never
     # appear in two pillars. This is RULE 15 checked against the data, not the prose.
     seen_digest: dict[str, str] = {}
     seen_title: dict[str, str] = {}
     for pillar, queue in queues.items():
-        for day in queue.get("days") or []:
+        days = queue.get("days")
+        for day in days if isinstance(days, list) else []:
             if not isinstance(day, dict):
                 continue
             digest = day.get("sha256")
@@ -576,7 +604,7 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     return failures
 
 
-def _staging_failures(staging: Any) -> list[str]:
+def _staging_failures(staging: Any, ch1_ids: set[str]) -> list[str]:
     """Validate optional cross-platform staging without granting authority."""
     if staging is None:
         return []
@@ -603,6 +631,7 @@ def _staging_failures(staging: Any) -> list[str]:
         failures.append("cross-platform staging platforms block missing")
         return failures
 
+    slot_clocks: dict[str, str] = {}
     for name, expected in STAGED_PLATFORMS.items():
         entry = platforms.get(name)
         if not isinstance(entry, dict):
@@ -617,22 +646,45 @@ def _staging_failures(staging: Any) -> list[str]:
         slot = entry.get("time_slot")
         if not isinstance(slot, dict):
             failures.append(f"cross-platform staging missing time_slot: {name}")
-        elif slot.get("publish_authorized") is not False:
-            failures.append(f"cross-platform staging must not authorize slot publish: {name}")
+        else:
+            if slot.get("publish_authorized") is not False:
+                failures.append(f"cross-platform staging must not authorize slot publish: {name}")
+            clock = slot.get("publish_time_utc")
+            if slot.get("timezone") != IST_ZONE or _ist_clock(clock) is None:
+                failures.append(f"cross-platform staging has invalid UTC time or display zone: {name}")
+            else:
+                slot_clocks[name] = clock
 
     entry_slots = staging.get("aligned_time_slots")
     if entry_slots is not None:
         if not isinstance(entry_slots, list) or not entry_slots:
             failures.append("cross-platform staging aligned_time_slots invalid")
         else:
+            seen = set(ch1_ids)
+            seen_platforms: set[str] = set()
             for slot in entry_slots:
                 if not isinstance(slot, dict):
                     failures.append("cross-platform staging slot malformed")
                     continue
-                if slot.get("platform") not in platforms:
+                sid = slot.get("slot_id")
+                if not isinstance(sid, str) or not SLOT_ID_RE.fullmatch(sid) or sid in seen:
+                    failures.append("cross-platform staging slot_id is invalid or duplicate")
+                else:
+                    seen.add(sid)
+                platform = slot.get("platform")
+                utc = slot.get("publish_time_utc")
+                if not isinstance(platform, str) or platform not in STAGED_PLATFORMS or platform not in platforms:
                     failures.append("cross-platform staging slot names unknown platform")
-                if not STAGED_TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
+                else:
+                    if platform in seen_platforms:
+                        failures.append(f"cross-platform staging repeats aligned slot for: {platform}")
+                    seen_platforms.add(platform)
+                    if slot_clocks.get(platform) != utc:
+                        failures.append(f"aligned UTC time differs from the platform's slot: {platform}")
+                if _ist_clock(utc) is None:
                     failures.append("cross-platform staging slot has invalid UTC time")
+                elif slot.get("timezone") != IST_ZONE or not _matching_clocks(utc, slot.get("publish_time_ist")):
+                    failures.append("cross-platform staging slot UTC and Asia/Kolkata times disagree")
                 if slot.get("publish_authorized") is not False:
                     failures.append("cross-platform staging slot must not authorize publish")
     return failures

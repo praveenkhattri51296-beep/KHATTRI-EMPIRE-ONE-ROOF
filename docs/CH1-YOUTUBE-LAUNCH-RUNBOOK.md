@@ -1,12 +1,11 @@
 # CH1 (`@unfortunatelyhuman_`) Live YouTube Setup, Unlist, V3 Thumbnails & Lifetime Guardrail Runbook
 
-> **Current authority check (2026-11-25, FILE 04 v19): HOLD.** Lines 24–25
-> make the older RULE 9/33 auto-upload wording historical: CH1 still requires
-> Owner Go-Live and the required checks. Line 32 keeps CH2, Instagram and
-> Facebook prep-only and requires a named GO one platform at a time. The
-> signature is the approval evidence, not a substitute for policy, account or
-> host verification. Do not remove the CH1 manual public gate, flip flags or
-> start an unattended uploader on the basis of historical wording or this audit.
+> **Current execution: HOLD.** The [one V1 rule reference and identity HOLD](../README.md#khattri-supreme-v1--start-here)
+> is separate from runtime authorization. CH1 public Go-Live remains manual;
+> CH2, Instagram and Facebook remain prep-only. These are the unchanged code
+> locks, not an authorization inferred from a Doc. A verified signature is
+> exact-scope evidence, not a substitute for policy, account or host checks.
+> FILE 04 v19's older wording is historical; do not treat it as a fallback rulebook.
 
 > **Historical status snapshot (2026-11-20 / PR #161), not current authorization:**
 > Sections E4(a)-(c) were reported as implemented and committed slots were reported
@@ -107,7 +106,7 @@ The approval inbox is for a specific Owner decision once its prerequisites are
 ready, not for routine tests or repeated status confirmation.
 
 Publish authority is distinct. A named-platform GO only opens a separate review;
-it does not flip flags. CH1 public Go-Live remains manual under FILE 04 v19, and
+it does not flip flags. CH1 public Go-Live remains manual under the existing execution locks, and
 CH2, Instagram and Facebook remain prep-only. For any separately approved future
 unattended publish path, require advance signed scope and independently verified
 asset, account, host, time-window and limit bindings. Neither the signed-input
@@ -169,7 +168,7 @@ Editing one `true` does not make it work. Repository controls, policy precedence
    order is an attributed historical claim, not direct laptop attestation.
 
 Live-auto is **held**, not an approved activation task. Source contains a
-network-capable executor, but FILE 04 v19 and the committed flags still hold
+network-capable executor, but its committed flags still hold
 publishing. Exact live-slot consent, credential and device status are unverified.
 Do not execute or enable publishing. Verify the applicable policy and signed scope,
 then independently review account binding, deployment and CI evidence.

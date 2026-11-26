@@ -30,11 +30,9 @@ does not throttle: the guard requires the previous report (if fresh,
 <15 min) to agree, otherwise it reports ``watching`` and waits for
 confirmation. No flapping, no false alarms.
 
-v11.11 also samples power (AC/battery + charge %) and enforces temp
-hygiene: the kit-owned ``runtime/scratch/`` folder is capped at 128 MB —
-oldest regular files first, symlinks never followed nor deleted, every
-removal counted in the report. Nothing outside ``runtime/scratch/`` is
-ever touched by the hygiene pass.
+Power sampling includes AC/battery and charge. Filesystem-wide disk usage
+is sampled without walking or pruning scratch. Placement inside scratch is
+not evidence that an old file may be removed.
 
 v11.14 names the hunger: the report carries the top-5 RAM consumers by
 process name (``sample.top_processes``) and a safe, self-only memory relief
@@ -553,59 +551,6 @@ def classify(sample: dict) -> tuple[str, list[str]]:
     return level, reasons
 
 
-def enforce_scratch_hygiene(runtime: Path, cap_bytes: int = HYGIENE_CAP_BYTES) -> dict:
-    """Cap kit-owned runtime/scratch/ at 128 MB, oldest files first.
-
-    Only regular files strictly inside the scratch dir are ever removed;
-    symlinks are never followed and never deleted. Returns counts only.
-    Never raises.
-    """
-    result: dict = {"dir": HYGIENE_DIRNAME, "cap_bytes": cap_bytes,
-                    "bytes_before": 0, "bytes_after": 0, "files_seen": 0,
-                    "removed_files": 0, "removed_bytes": 0, "state": "absent"}
-    try:
-        scratch = runtime / HYGIENE_DIRNAME
-        if scratch.is_symlink() or not scratch.is_dir():
-            return result
-        result["state"] = "ok"
-        entries: list[tuple[float, int, Path]] = []
-        for entry in scratch.rglob("*"):
-            try:
-                if entry.is_symlink() or not entry.is_file():
-                    continue
-                # Belt and braces: the file must really live under scratch/.
-                entry.relative_to(scratch)
-                st = entry.stat()
-                entries.append((st.st_mtime, st.st_size, entry))
-            except (OSError, ValueError):
-                continue
-        result["files_seen"] = len(entries)
-        total = sum(size for _, size, _ in entries)
-        result["bytes_before"] = total
-        result["bytes_after"] = total
-        if total <= cap_bytes:
-            return result
-        entries.sort(key=lambda e: (e[0], str(e[2])))
-        for _mtime, size, entry in entries:
-            if total <= cap_bytes:
-                break
-            try:
-                if entry.is_symlink() or not entry.is_file():
-                    continue
-                entry.unlink()
-            except OSError:
-                continue
-            total -= size
-            result["removed_files"] += 1
-            result["removed_bytes"] += size
-        result["bytes_after"] = total
-        result["state"] = "enforced" if total <= cap_bytes else "over_cap_unremovable"
-        return result
-    except OSError:
-        result["state"] = "unreadable"
-        return result
-
-
 def _read_prev(runtime: Path) -> dict | None:
     path = runtime / REPORT_NAME
     try:
@@ -671,7 +616,10 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
     else:
         state = "normal"
 
-    hygiene = enforce_scratch_hygiene(runtime)
+    hygiene = {"dir": HYGIENE_DIRNAME, "cap_bytes": HYGIENE_CAP_BYTES,
+               "state": "not_scanned_no_eviction", "bytes_before": None,
+               "bytes_after": None, "files_seen": None,
+               "removed_files": 0, "removed_bytes": 0}
     pagefile = reading.get("pagefile") if isinstance(reading.get("pagefile"), dict) else {}
     pagefile_note = None
     mem_for_note = reading.get("mem_percent")

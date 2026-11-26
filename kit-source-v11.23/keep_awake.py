@@ -62,6 +62,15 @@ def main(argv: list[str]) -> int:
         print("  SetThreadExecutionState exists only on Windows. Nothing to hold here.")
         return 0
 
+    from runpy import run_path
+
+    try:
+        allowed = run_path(str(Path(__file__).resolve().parent / "app/scripts/boot_preflight.py"))["in_owned_job"]("KHATTRI-KEEP-AWAKE")
+    except (OSError, KeyError, RuntimeError, SyntaxError):
+        allowed = False
+    if not allowed:
+        return 2
+
     try:
         if _set_state(FLAGS) == 0:
             print("KEEP_AWAKE_FAILED reason=SetThreadExecutionState_returned_0")

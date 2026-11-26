@@ -38,6 +38,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -356,6 +357,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--watch", action="store_true", help="Verify periodically")
     ap.add_argument("--interval", type=int, default=900, help="Seconds between --watch passes")
     args = ap.parse_args(argv)
+    if os.name == "nt":
+        if args.watch and not args.once:
+            print("V1_ROLE_HOLD reason=integrity_runs_in_existing_scheduler", flush=True)
+            return 2
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("integrity", "KHATTRI-SCHEDULER")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
 
     kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
     runtime = Path(clean_path_arg(args.runtime)).expanduser()

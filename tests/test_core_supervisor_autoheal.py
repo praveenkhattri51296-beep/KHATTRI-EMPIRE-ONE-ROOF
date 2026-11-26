@@ -1,201 +1,696 @@
-"""Core V1 continuous supervisor: alias repair, auto-start, live watchers."""
+"""Single existing V1 runner: simulated ownership and optional native Job checks."""
 from __future__ import annotations
 
+from contextlib import contextmanager
+from datetime import datetime, timezone
 import importlib.util
 import json
-import tempfile
-import unittest
+import os
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+import zipfile
+from unittest import mock
+from uuid import uuid4
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-SUP_PATH = (ROOT / "kit-source-v11.23" / "app" / "scripts"
-            / "core_supervisor.py")
-_spec = importlib.util.spec_from_file_location("_core_supervisor", SUP_PATH)
-SUP = importlib.util.module_from_spec(_spec)
-assert _spec and _spec.loader
-_spec.loader.exec_module(SUP)
-
-MIRROR_PATH = (ROOT / "kit-source-v11.23" / "app" / "scripts"
-               / "laptop_runtime_mirror.py")
-_mspec = importlib.util.spec_from_file_location("_core_mirror", MIRROR_PATH)
-MIRROR = importlib.util.module_from_spec(_mspec)
-assert _mspec and _mspec.loader
-_mspec.loader.exec_module(MIRROR)
-
-KIT_SOURCE = ROOT / "kit-source-v11.23"
+KIT = ROOT / "kit-source-v11.23"
+SCRIPTS = KIT / "app/scripts"
 
 
-class CoreSupervisorTests(unittest.TestCase):
-    def test_canonical_alias_repairs_empty_placeholder_without_copying(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            legacy = root / "Khattri-Sovereign-Core-v11"
-            canonical = root / "KHATTRI-SUPREME-V1"
-            legacy.mkdir()
-            (legacy / "VERSION.json").write_text('{"version":"11.42.0"}')
-            canonical.mkdir()  # stale empty placeholder from a failed first start
-            calls = []
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / (name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
-            def fake_runner(argv):
-                calls.append(argv)
-                # Simulate mklink /J: the alias now resolves to the real kit.
-                canonical.mkdir()
-                (canonical / "VERSION.json").write_text(
-                    '{"version":"11.42.0"}')
-                return True, "junction created"
 
-            result = SUP.ensure_canonical_alias(canonical, legacy,
-                                                runner=fake_runner,
-                                                os_name="nt")
-            self.assertEqual(result["state"], "junction_created")
-            self.assertTrue(result["changed"])
-            self.assertEqual(calls[0][:4], ["cmd", "/c", "mklink", "/J"])
-            self.assertEqual((canonical / "VERSION.json").read_text(),
-                             (legacy / "VERSION.json").read_text())
-            self.assertTrue(list(legacy.iterdir()))
+SUP = load("core_supervisor")
+BOOT = load("boot_preflight")
+MIRROR = load("laptop_runtime_mirror")
+UPDATER = load("auto_updater")
 
-    def test_canonical_alias_refuses_foreign_nonempty_directory(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            legacy = root / "legacy"
-            canonical = root / "canonical"
-            for folder in (legacy, canonical):
-                folder.mkdir()
-            (legacy / "VERSION.json").write_text("{}")
-            (canonical / "FOREIGN.txt").write_text("human inspection")
-            result = SUP.ensure_canonical_alias(canonical, legacy,
-                                                runner=lambda _: (True, ""),
-                                                os_name="nt")
-            self.assertEqual(result["state"], "refused_canonical_nonempty")
-            self.assertTrue((canonical / "FOREIGN.txt").is_file())
 
-    def test_autostart_tasks_are_self_registered(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            (root / "1-START-LIVE-24X7-CORE-V11.cmd").write_text("x")
-            (root / "10-KEEPALIVE.cmd").write_text("x")
-            original = SUP.CANONICAL_ROOT
-            SUP.CANONICAL_ROOT = root
-            calls = []
+class OwnedModel:
+    """Virtual monotonic time and explicit job handles; no host process API."""
+    def __init__(self, root):
+        self.kit = root / "kit"
+        self.runtime = self.kit / "runtime"
+        self.runtime.mkdir(parents=True)
+        (self.kit / "VERSION.json").write_text('{"version":"11.9999.0"}')
+        self.roles = [(role, rel, []) for role, rel in (
+            ("KHATTRI-KEEP-AWAKE", "keep_awake.py"),
+            ("KHATTRI-DRIVE-MIRROR", "app/scripts/laptop_runtime_mirror.py"),
+            ("KHATTRI-NIGHTLY-STATUS", "app/scripts/nightly_status.py"),
+            ("KHATTRI-SCHEDULER", "app/scripts/sovereign_scheduler.py"),
+            ("KHATTRI-AUTO-UPDATER", "app/scripts/auto_updater.py"),
+        )]
+        for rel in (SUP.WORKER_RELS[0], "app/scripts/integrity_guard.py", *(r[1] for r in self.roles)):
+            path = self.kit / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# isolated fixture\n")
+        self.worker = SimpleNamespace(__file__=self.kit / SUP.WORKER_RELS[0],
+                                      WINDOWS_PROCESS_MODEL=BOOT.PROCESS_MODEL,
+                                      _active_sidecar_table=lambda kit: self.roles,
+                                      _active_supervise_table=lambda kit: [])
+        self.events, self.receipts = [], []
+        self.jobs = {}
+        self.integrity_rc = 0
+        self.now = 0
+        self.heartbeat = self.runtime / "heartbeat.json"
+        self.inventory = None
+        self.fail_spawn = set()
+
+    def write_heartbeat(self, cycle, *, pid=619, utc="2026-11-25T17:08:22Z"):
+        # ok:false is a policy observation and still represents worker progress.
+        self.heartbeat.write_text(json.dumps({"pid": pid, "cycle": cycle, "updated_at_utc": utc, "ok": False}))
+
+    def OwnedJob(self, role, argv, cwd):
+        assert role not in self.jobs, "replacement before drain"
+        assert argv[1:3] == ["-I", "-B"] and Path(argv[3]).is_relative_to(self.kit)
+        assert cwd == self.kit.parent
+        if role in self.fail_spawn:
+            self.events.append(("refused_spawn", role, self.now))
+            raise OSError("atomic_job_assignment_failed")
+        tree = SimpleNamespace(pid=619 if role == "worker" else 200 + len(self.events),
+                               code=self.integrity_rc if role == "integrity" else None,
+                               drained=False, fails_drain=False)
+
+        def drain():
+            self.events.append(("drain", role, self.now))
+            if tree.fails_drain:
+                raise OSError("simulated drain failure")
+            tree.drained = True
+
+        def close():
+            self.events.append(("close", role, self.now))
+            self.jobs.pop(role)
+
+        tree.poll = lambda: tree.code
+        tree.drain, tree.close = drain, close
+        self.jobs[role] = tree
+        self.events.append(("spawn", role, self.now))
+        return tree
+
+    def run(self, step):
+        def sleep(dt):
+            self.now += dt
+            assert self.now < 750, "expected bounded fixture stop did not happen"
+            step(self)
+
+        def save(_runtime, state, jobs, _restarts, reason=None):
+            self.receipts.append((state, tuple(jobs), reason))
+
+        return SUP._watch(self.kit, self.runtime, self.worker, self, lambda: self.inventory,
+                          lambda: True, clock=lambda: self.now, sleep=sleep, status=save)
+
+    def events_for(self, op, role):
+        return [at for event, found, at in self.events if (event, found) == (op, role)]
+
+    def interrupt(self):
+        raise KeyboardInterrupt
+
+
+class WatchOwnershipTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.model = OwnedModel(Path(directory.name).resolve())
+
+    def test_old_or_recycled_pid_receipt_cannot_start_sidecars(self):
+        model = self.model
+        model.write_heartbeat(9)  # same PID as managed worker, from past fixture
+
+        def step(m):
+            if m.now <= 10:
+                self.assertEqual(set(m.jobs), {"worker"})
+            if m.now == 10:
+                m.write_heartbeat(1, utc="2026-11-25T17:08:30+00:00")
+            if m.now == 12:
+                self.assertEqual(len(m.jobs), 6)
+                m.interrupt()
+
+        self.assertEqual(model.run(step), 0)
+        self.assertEqual(model.jobs, {})
+        for role, _rel, _args in model.roles:
+            self.assertEqual(model.events_for("spawn", role), [10])
+            self.assertEqual(model.events_for("drain", role), [12])
+
+    def test_integrity_refusal_starts_no_worker_or_watcher(self):
+        self.model.integrity_rc = 2
+        self.assertEqual(self.model.run(lambda m: self.fail("no sleeper expected")), 2)
+        self.assertEqual([e[1] for e in self.model.events if e[0] == "spawn"], ["integrity"])
+        self.assertEqual(self.model.receipts[-1], ("stopped", (), "integrity_or_halt"))
+
+    def test_worker_exit_drains_all_and_backs_off_before_replacement(self):
+        previous = {}
+
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 4:
+                previous.update(m.jobs)
+                m.jobs["worker"].code = 1
+            if m.now in (6, 8):
+                self.assertEqual(m.jobs, {})
+                self.assertTrue(all(tree.drained for tree in previous.values()))
+            if m.now == 12:
+                self.assertEqual(set(m.jobs), {"worker"})
+                self.assertEqual(m.events_for("spawn", "worker"), [0, 10])
+                m.write_heartbeat(1, utc="2026-11-25T17:12:00+00:00")
+            if m.now == 14:
+                self.assertEqual(len(m.jobs), 6)
+                m.interrupt()
+
+        self.assertEqual(self.model.run(step), 0)
+        self.assertFalse(self.model.jobs)
+
+    def test_hung_known_worker_drained_and_foreign_port_not_taken(self):
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 300:
+                m.inventory = "worker_port_in_use_or_unavailable"
+            if m.now == 640:
+                self.assertFalse(m.jobs)
+                self.assertEqual(m.events_for("spawn", "worker"), [0])
+                self.assertEqual(m.events_for("drain", "worker"), [602])
+                m.interrupt()
+
+        self.assertEqual(self.model.run(step), 0)
+
+    def test_sidecar_exit_and_refused_job_retry_leave_worker_alone(self):
+        role = "KHATTRI-SCHEDULER"
+
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 4:
+                m.jobs[role].code = 1
+                m.fail_spawn.add(role)
+            if m.now == 12:
+                self.assertEqual(m.events_for("drain", role), [4])
+                self.assertEqual(m.events_for("refused_spawn", role), [10])
+                self.assertNotIn(role, m.jobs)
+                m.fail_spawn.clear()
+            if m.now == 22:
+                self.assertEqual(m.events_for("spawn", role), [2, 20])
+                self.assertEqual(m.events_for("spawn", "worker"), [0])
+                m.interrupt()
+
+        self.assertEqual(self.model.run(step), 0)
+
+    def test_stalled_owned_sidecar_restarts_but_offline_mirror_retry_does_not(self):
+        scheduler, mirror = "KHATTRI-SCHEDULER", "KHATTRI-DRIVE-MIRROR"
+        self.model.worker._active_supervise_table = lambda _: [
+            (scheduler, "scheduler-status.json", "tick_utc"), (mirror, ".mirror-status.json", "last_pass_utc")]
+        (self.model.runtime / "scheduler-status.json").write_text('{"tick_utc":"2026-11-25T12:00:00Z"}')
+
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now in (6, 12, 18):
+                (m.runtime / ".mirror-status.json").write_text(json.dumps({
+                    "schema": "KHATTRI_V1_BRIDGE_WATCH_V1", "watcher_utc": f"2026-11-25T18:30:{m.now:02}+00:00",
+                    "state": "v1_home_missing", "local_handoff_utc": None,
+                }))
+            if m.now == 22:
+                self.assertEqual(m.events_for("drain", scheduler), [14])
+                self.assertEqual(m.events_for("spawn", scheduler), [2, 20])
+                self.assertEqual(m.events_for("spawn", mirror), [2])
+                self.assertEqual(m.events_for("spawn", "worker"), [0])
+                m.interrupt()
+
+        with mock.patch.object(SUP, "SIDECAR_PROGRESS_TIMEOUT", 12):
+            self.assertEqual(self.model.run(step), 0)
+
+    def test_new_generation_request_drains_without_consuming_live_marker(self):
+        marker = self.model.runtime / SUP.RESTART_MARKER
+
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 4:
+                marker.write_text("approved offline update signal")
+
+        self.assertEqual(self.model.run(step), 2)
+        self.assertTrue(marker.is_file())
+        self.assertEqual(self.model.receipts[-1][2], "kit_restart_required")
+        self.assertFalse(self.model.jobs)
+
+    def test_verified_boot_can_consume_only_its_regular_restart_signal(self):
+        marker = self.model.runtime / SUP.RESTART_MARKER
+        marker.write_text("already installed")
+        self.assertEqual(self.model.run(lambda m: m.interrupt()), 0)
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.model.events_for("spawn", "worker"), [0])
+
+    def test_pause_during_preflight_never_starts_worker(self):
+        def refusal_then_flag():
+            (self.model.kit / "PAUSE.flag").touch()
+            return None
+
+        # Guard passes at boot, flag lands immediately after the port check.
+        self.assertEqual(SUP._watch(self.model.kit, self.model.runtime, self.model.worker, self.model,
+                                    refusal_then_flag, lambda: True, clock=lambda: 0, sleep=lambda _: None), 2)
+        self.assertFalse(self.model.events_for("spawn", "worker"))
+
+    def test_halt_marker_preserved_with_all_roles_drained(self):
+        marker = self.model.runtime / "SECURITY-HALT.flag"
+        history = self.model.runtime / "archive" / "history.bin"
+        history.parent.mkdir()
+        history.write_bytes(b"existing history")
+
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 6:
+                self.assertEqual(len(m.jobs), 6)
+                marker.write_bytes(b"ledger_integrity_tamper_detected")
+
+        self.assertEqual(self.model.run(step), 2)
+        self.assertFalse(self.model.jobs)
+        self.assertEqual(marker.read_bytes(), b"ledger_integrity_tamper_detected")
+        self.assertEqual(history.read_bytes(), b"existing history")
+        self.assertEqual(self.model.receipts[-1][2], "security_halt")
+
+    def test_cleanup_failure_closes_remaining_jobs_and_stops(self):
+        def step(m):
+            if m.now == 2:
+                m.write_heartbeat(1)
+            if m.now == 4:
+                m.jobs["KHATTRI-SCHEDULER"].fails_drain = True
+                (m.kit / "app" / "STOP").touch()
+
+        with self.assertRaisesRegex(OSError, "owned_tree_cleanup_unconfirmed"):
+            self.model.run(step)
+        self.assertFalse(self.model.jobs)
+        self.assertEqual(self.model.receipts[-1][0], "hold_cleanup_unconfirmed")
+        self.assertEqual(self.model.events_for("spawn", "worker"), [0])
+
+
+class StartAndTaskTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.model = OwnedModel(Path(temp.name).resolve())
+        self.model.runtime.rmdir()
+        here = self.model.kit / "app/scripts/core_supervisor.py"
+        here.touch()
+        self.busy = False
+
+        @contextmanager
+        def lease():
+            if self.busy:
+                yield False
+                return
+            self.busy = True
             try:
-                out = SUP.ensure_autostart(
-                    runner=lambda argv: (calls.append(argv) or True, ""),
-                    os_name="nt")
+                yield True
             finally:
-                SUP.CANONICAL_ROOT = original
-            self.assertEqual(out["state"], "checked")
-            self.assertEqual(set(out["tasks"].values()), {"registered"})
-            names = [argv[argv.index("/TN") + 1] for argv in calls]
-            self.assertEqual(names, [SUP.LOGON_TASK, SUP.KEEPALIVE_TASK])
-            self.assertIn("/SC", calls[0])
-            self.assertIn("ONLOGON", calls[0])
-            self.assertIn("5", calls[1])
+                self.busy = False
 
-    def test_run_once_writes_truthful_receipt_and_refreshes_manifest(self):
+        self.boot = SimpleNamespace(owner_lease=lease, prior_job_exists=mock.Mock(return_value=False),
+                                    PROCESS_MODEL=BOOT.PROCESS_MODEL, port_available=mock.Mock(return_value=True),
+                                    legacy_python_conflict=mock.Mock(return_value=None))
+        self.route = SimpleNamespace(_physical_kit_root=lambda root: root)
+        self.loader = mock.Mock(side_effect=lambda p, n: self.boot if n == "_v1_boot" else self.route)
+        self.start = mock.Mock(return_value=0)
+        patches = [mock.patch.object(SUP, "os", SimpleNamespace(name="nt", environ={})),
+                   mock.patch.object(SUP, "__file__", str(here)), mock.patch.object(SUP, "CANONICAL_ROOT", self.model.kit),
+                   mock.patch.object(SUP, "_load", self.loader), mock.patch.object(SUP, "_watch", self.start),
+                   mock.patch.object(SUP, "_load_worker", return_value=self.model.worker)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_second_trigger_is_rejected_before_even_resolving_alias(self):
+        before = self.loader.call_count
+        self.busy = True
+        for mode, rc in (("--watch", 0), ("--autostart-only", 2), ("--rollback", 2), ("--once", 2)):
+            self.assertEqual(SUP.main([mode]), rc)
+        # Only the local module needed to acquire the lease was loaded.
+        self.assertEqual(self.loader.call_count - before, 4)
+        self.assertTrue(all(c.args[1] == "_v1_boot" for c in self.loader.call_args_list))
+        self.start.assert_not_called()
+        self.assertFalse(self.model.runtime.exists())
+
+    def test_mutex_spans_actual_watch_lifetime(self):
+        def owning_watch(*_):
+            self.assertTrue(self.busy)
+            self.assertEqual(SUP.main(["--watch"]), 0)
+            self.assertEqual(SUP.main(["--rollback"]), 2)
+            return 0
+
+        self.start.side_effect = owning_watch
+        self.assertEqual(SUP.main(["--watch"]), 0)
+        self.start.assert_called_once()
+        self.assertFalse(self.busy)
+
+    def test_unknown_job_or_legacy_or_port_refuse_before_any_runtime_files(self):
+        for field, value in (("prior_job_exists", True), ("port_available", False),
+                             ("legacy_python_conflict", "legacy_v1_python_present"),
+                             ("legacy_python_conflict", "process_inventory_unavailable")):
+            with self.subTest(field=field, value=value), mock.patch.object(self.boot, field, return_value=value):
+                self.assertEqual(SUP.main(["--watch"]), 2)
+                self.assertFalse(self.model.runtime.exists())
+        self.start.assert_not_called()
+
+    def test_exact_route_and_flags_refuse_before_inventory(self):
+        with mock.patch.object(self.route, "_physical_kit_root", return_value=None):
+            self.assertEqual(SUP.main(["--watch"]), 2)
+        for directory in (self.model.kit, self.model.kit / "app", self.model.runtime):
+            directory.mkdir(exist_ok=True)
+            for name in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"):
+                flag = directory / name
+                flag.write_bytes(b"preserve")
+                self.assertEqual(SUP.main(["--watch"]), 2)
+                self.assertEqual(flag.read_bytes(), b"preserve")
+                flag.unlink()
+        self.boot.port_available.assert_not_called()
+        self.start.assert_not_called()
+
+    def test_rollback_is_explicit_with_a_marker_and_never_enters_watch(self):
+        self.model.runtime.mkdir()
+        marker = self.model.runtime / "ROLLBACK-REQUESTED.flag"
+        with mock.patch.object(self.boot, "OwnedJob", create=True), \
+             mock.patch.object(SUP, "_run_checked_job", return_value=0) as recover:
+            self.assertEqual(SUP.main(["--rollback"]), 2)
+            recover.assert_not_called()
+            marker.write_text("boot probe failed")
+            self.assertEqual(SUP.main(["--watch"]), 2)
+            recover.assert_not_called()
+            self.assertEqual(SUP.main(["--rollback"]), 0)
+            self.assertEqual(recover.call_args.args[1], "rollback")
+            self.assertIn("--rollback", recover.call_args.args[2])
+            self.assertFalse(self.busy)
+        self.start.assert_not_called()
+
+    def test_unconfirmed_packaged_worker_blocks_watch_task_install_and_rollback(self):
+        with mock.patch.object(SUP, "_load_worker", return_value=None), \
+             mock.patch.object(SUP, "ensure_autostart") as register:
+            for mode in ("--watch", "--autostart-only", "--rollback"):
+                with self.subTest(mode=mode):
+                    self.assertEqual(SUP.main([mode]), 2)
+            register.assert_not_called()
+        self.boot.port_available.assert_not_called()
+        self.start.assert_not_called()
+        self.assertFalse(self.model.runtime.exists())
+
+    def test_status_does_not_start_or_create_runtime(self):
+        for args in ([], ["--once"], ["--alias-only"]):
+            self.assertEqual(SUP.main(args), 0)
+        self.assertFalse(self.model.runtime.exists())
+        self.boot.port_available.assert_not_called()
+        self.start.assert_not_called()
+
+
+class PackagedWorkerTests(unittest.TestCase):
+    def test_raw_kit_source_does_not_import_a_worker(self):
+        with mock.patch.object(SUP, "_load") as load_module:
+            self.assertIsNone(SUP._load_worker(KIT))
+        load_module.assert_not_called()
+
+    def test_built_worker_selection_and_mixed_release_hold(self):
+        from tools import build_laptop_kit as builder
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            build = builder.build(kit_source=KIT, version="11.9999.0", main_commit="fixture",
+                                  notes="synthetic", timestamp=datetime(2026, 11, 25, tzinfo=timezone.utc),
+                                  out_dir=root / "out")
+            with zipfile.ZipFile(build["zip"]) as archive:
+                self.assertIsNone(archive.testzip())
+                archive.extractall(root)
+            kit = root / builder.ZIP_WRAPPER
+            worker = SUP._load_worker(kit)
+            self.assertIsNotNone(worker)
+            primary, twin = (kit / rel for rel in SUP.WORKER_RELS)
+            self.assertEqual(Path(worker.__file__), primary)
+            self.assertEqual(worker.WINDOWS_PROCESS_MODEL, BOOT.PROCESS_MODEL)
+            secondary = SUP._load(twin, "_verified_packaged_worker_twin")
+            self.assertEqual(secondary.WINDOWS_PROCESS_MODEL, BOOT.PROCESS_MODEL)
+            roles = worker._active_sidecar_table(kit)
+            self.assertEqual(roles, secondary._active_sidecar_table(kit))
+            self.assertEqual(len({role for role, _path, _args in roles}), 5)
+            self.assertTrue(all((kit / path).is_file() for _role, path, _args in roles))
+            health = worker._active_supervise_table(kit)
+            self.assertEqual(health, secondary._active_supervise_table(kit))
+            self.assertEqual({row[0] for row in health},
+                             {role for role, _path, _args in roles} - {"KHATTRI-KEEP-AWAKE"})
+            self.assertNotIn("--clean-dir", SUP._worker_argv(kit, kit / "runtime", SUP.WORKER_RELS[0]))
+
+            # An intact primary used to mask stale fallback bytes. Reject such
+            # a mixed install and an absent primary before any worker import.
+            with mock.patch.object(SUP, "_load") as load_module:
+                original = twin.read_bytes()
+                twin.write_bytes(original + b"\n# stale generation\n")
+                self.assertIsNone(SUP._load_worker(kit))
+                twin.write_bytes(original)
+                primary.rename(primary.with_suffix(".held"))
+                self.assertIsNone(SUP._load_worker(kit))
+                load_module.assert_not_called()
+
+
+class ProcessContractTests(unittest.TestCase):
+    def test_task_xml_keeps_same_limited_logon_and_keepalive_with_ignore_new(self):
+        for keepalive, launcher in ((False, SUP.START_SCRIPT), (True, SUP.KEEPALIVE_SCRIPT)):
+            target = SUP.CANONICAL_ROOT / launcher
+            data = SUP._task_xml(target, "S-1-5-21-1000", keepalive=keepalive,
+                                 start=datetime(2026, 11, 25, tzinfo=timezone.utc))
+            task = ET.fromstring(data)
+            ns = {"t": SUP.TASK_NS}
+            self.assertEqual(task.findtext("t:Settings/t:MultipleInstancesPolicy", namespaces=ns), "IgnoreNew")
+            self.assertEqual(task.findtext("t:Settings/t:ExecutionTimeLimit", namespaces=ns), "PT0S")
+            self.assertEqual(task.findtext("t:Principals/t:Principal/t:RunLevel", namespaces=ns), "LeastPrivilege")
+            self.assertEqual(task.findtext("t:Actions/t:Exec/t:Command", namespaces=ns), str(target))
+            if keepalive:
+                trigger = task.find("t:Triggers/t:TimeTrigger", ns)
+                self.assertEqual([row.tag.rsplit("}", 1)[-1] for row in trigger], ["StartBoundary", "Repetition"])
+                self.assertEqual(trigger.findtext("t:Repetition/t:Interval", namespaces=ns), "PT5M")
+            else:
+                self.assertEqual(MIRROR._logon_task_config(data, SUP.CANONICAL_ROOT), MIRROR._LOGON_CONFIG_MATCH)
+
+    def test_optional_install_only_overwrites_same_two_names_and_never_runs(self):
+        seen = []
+
+        def run(args, **_kwargs):
+            seen.append(args)
+            if Path(args[0]).name == "whoami.exe":
+                return SimpleNamespace(stdout='"fixture","S-1-5-21-1000"\n')
+            self.assertEqual(args[1], "/Create")
+            self.assertTrue(Path(args[5]).is_file())
+            return SimpleNamespace(returncode=0)
+
+        with mock.patch.object(SUP.subprocess, "run", side_effect=run):
+            self.assertTrue(SUP.ensure_autostart(Path("system")))
+        self.assertEqual([argv[3] for argv in seen[1:]], [SUP.LOGON_TASK, SUP.KEEPALIVE_TASK])
+
+    def test_native_role_entrypoints_refuse_before_side_effects_without_membership(self):
+        cases = [
+            (load("sovereign_scheduler"), ["--watch"], "_detect_sync_dir"),
+            (load("nightly_status"), ["--watch"], "_write_once"),
+            (MIRROR, ["--watch"], "_local_runtime"),
+            (UPDATER, ["--watch"], "detect_sync_dir"),
+            (UPDATER, ["--once"], "detect_sync_dir"),
+            (UPDATER, ["--rollback"], "rollback_once"),
+            (load("integrity_guard"), ["--once"], "run_once"),
+            (SUP._load(KIT / "keep_awake.py", "awake"), ["--interval", "60"], "_set_state"),
+        ]
+        for mod, args, entry in cases:
+            with self.subTest(name=mod.__name__, args=args), \
+                 mock.patch.object(mod, "os", SimpleNamespace(name="nt")), \
+                 mock.patch("runpy.run_path", return_value={"in_owned_job": lambda *_: False}), \
+                 mock.patch.object(mod, entry) as effect:
+                self.assertEqual(mod.main(args), 2)
+                effect.assert_not_called()
+
+    def test_local_legacy_inventory_only_projects_ids_and_controls_a_probe_job(self):
+        system = Path("System32")
+        target = r"D:\\Khattri-Supreme-V1\\CORE-LIVE\\KHATTRI-SUPREME-V1\\app\\scripts\\auto_updater.py"
+        for rc, state in ((0, None), (11, "legacy_v1_python_present"),
+                          (12, "process_inventory_unavailable"), (1, "process_inventory_unavailable")):
+            job = mock.Mock()
+            job.poll.return_value = rc
+            with mock.patch.object(BOOT, "system_directory", return_value=system), \
+                 mock.patch.object(BOOT, "OwnedJob", return_value=job) as spawn:
+                self.assertEqual(BOOT.legacy_python_conflict((Path(target),)), state)
+            role, argv, cwd = spawn.call_args.args
+            self.assertEqual((role, cwd), ("inventory", system))
+            self.assertEqual(Path(argv[0]).name, "powershell.exe")
+            self.assertIn("auto[_]updater.py", argv[-1])
+            self.assertIn("-Property ProcessId -OperationTimeoutSec 8", argv[-1])
+            self.assertNotIn("-ComputerName", argv[-1])
+            self.assertNotIn("Stop-Process", argv[-1])
+            job.drain.assert_called_once()
+            job.close.assert_called_once()
+
+    def test_old_backup_cannot_reinstall_legacy_launchers_under_existing_tasks(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            legacy = root / "legacy"
-            kit = root / "KHATTRI-SUPREME-V1"
-            runtime = kit / "runtime"
-            (kit / "app" / "scripts").mkdir(parents=True)
-            runtime.mkdir(parents=True)
-            (legacy).mkdir()
-            (legacy / "VERSION.json").write_text('{"version":"11.42.0"}')
-            (kit / "VERSION.json").write_text('{"version":"11.42.0"}')
-            for name in ("1-START-LIVE-24X7-CORE-V11.cmd", "10-KEEPALIVE.cmd"):
-                (kit / name).write_text("x")
-            worker_body = '''from pathlib import Path
-CALLS = []
-def supervise_sidecars(ledger, *, _runner=None, _platform=None, _now=None):
-    CALLS.append(("supervise", str(ledger), _platform))
-    return {"schema":"KHATTRI_SIDECAR_SUPERVISOR_V1","state":"degraded",
-            "sidecars":{"KHATTRI-AUTO-UPDATER":{"proof":"stale","action":"respawned"}},
-            "respawns_total":1}
-def _default_sidecar_runner(op, payload):
-    return True, "fake"
-def _write_system_manifest(root, runtime):
-    CALLS.append(("manifest", str(root), str(runtime)))
-    (Path(runtime) / "SYSTEM-MANIFEST.json").write_text("{}\\n")
-    return True
-'''
-            (kit / "app" / "scripts" / "laptop_24x7_worker.py").write_text(
-                worker_body)
+            live, backup = Path(td) / "live", Path(td) / "backup"
+            for directory in (live, backup):
+                for rel in UPDATER._OWNERSHIP_FILES:
+                    path = directory / rel
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("guarded")
+            self.assertTrue(UPDATER._same_owned_boot(live, backup))
+            (backup / SUP.KEEPALIVE_SCRIPT).write_text("old")
+            with mock.patch.object(UPDATER, "_verified_backups_newest_first", return_value=[(backup, "old")]):
+                rc, notes = UPDATER.rollback_once(live, live / "runtime", require_owned_boot=True)
+            self.assertEqual(rc, 2)
+            self.assertIn("backup_ownership_contract_changed", notes[0])
+            self.assertFalse((live / "runtime").exists())
+            self.assertEqual((backup / SUP.KEEPALIVE_SCRIPT).read_text(), "old")
 
-            original_canonical, original_legacy = SUP.CANONICAL_ROOT, SUP.LEGACY_ROOT
-            SUP.CANONICAL_ROOT, SUP.LEGACY_ROOT = kit, legacy
-            seen = []
+    def test_win32_mutex_wait_does_not_release_another_owner(self):
+        fake = mock.Mock()
+        fake.CreateMutexW.return_value = 12
+        for code, acquired in ((BOOT.WAIT_TIMEOUT, False), (BOOT.WAIT_OBJECT_0, True), (BOOT.WAIT_ABANDONED, True)):
+            fake.reset_mock()
+            fake.WaitForSingleObject.return_value = code
+            with BOOT.owner_lease(kernel=fake) as lease:
+                self.assertEqual(lease, acquired)
+                fake.ReleaseMutex.assert_not_called()
+            self.assertEqual(fake.ReleaseMutex.call_count, int(acquired))
+            fake.CloseHandle.assert_called_once_with(12)
 
-            def command_runner(argv):
-                seen.append(argv)
-                return True, "ok"
+    def test_role_job_created_with_atomic_membership_or_not_at_all(self):
+        fake = mock.Mock()
+        fake.CreateJobObjectW.return_value = 12
+        created = []
 
-            def sidecar_runner(op, payload):
-                seen.append((op, payload))
-                return True, "ok"
+        def initialize(ptr, _count, _flags, size):
+            size._obj.value = 120
+            return ptr is not None
 
+        def create(exe, command, proc_attr, thread_attr, inherit, flags, env, cwd, startup, info):
+            created.append((exe, command.value, inherit, flags, startup._obj.lpAttributeList))
+            info._obj.hProcess, info._obj.hThread, info._obj.dwProcessId = 9, 10, 987
+            return True
+
+        fake.InitializeProcThreadAttributeList.side_effect = initialize
+        fake.CreateProcessW.side_effect = create
+        with mock.patch.object(BOOT.C, "set_last_error", create=True), \
+             mock.patch.object(BOOT.C, "get_last_error", side_effect=[0, BOOT.ERROR_INSUFFICIENT_BUFFER], create=True):
+            tree = BOOT.OwnedJob("worker", ["C:\\Test Python\\python.exe", "-I", "-B", "C:\\path with spaces\\p.py"],
+                                 "C:\\V1", kernel=fake)
+        tree.close()
+        self.assertEqual(tree.pid, 987)
+        fake.SetInformationJobObject.assert_called_once()
+        self.assertEqual(fake.UpdateProcThreadAttribute.call_args.args[2], BOOT.PROC_THREAD_ATTRIBUTE_JOB_LIST)
+        self.assertEqual(fake.UpdateProcThreadAttribute.call_args.args[3][0], 12)
+        self.assertEqual(created[0][2:4], (False, BOOT.CREATE_NO_WINDOW | BOOT.EXTENDED_STARTUPINFO_PRESENT))
+        self.assertIn('"C:\\path with spaces\\p.py"', created[0][1])
+        self.assertEqual([c.args[0] for c in fake.CloseHandle.call_args_list], [10, 12, 9])
+
+        fake.reset_mock()
+        with mock.patch.object(BOOT.C, "set_last_error", create=True), \
+             mock.patch.object(BOOT.C, "get_last_error", return_value=BOOT.ERROR_ALREADY_EXISTS, create=True):
+            with self.assertRaisesRegex(OSError, "prior_job_still_open"):
+                BOOT.OwnedJob("worker", ["D:\\python.exe", "-c", "pass"], "D:\\", kernel=fake)
+        fake.SetInformationJobObject.assert_not_called()
+        fake.CreateProcessW.assert_not_called()
+
+    def test_mirror_still_recognizes_existing_local_receipt(self):
+        self.assertIn(SUP.STATUS_NAME, MIRROR.MIRRORABLE)
+        self.assertNotIn(SUP.STATUS_NAME, MIRROR.FORBIDDEN_NAMES)
+
+    def test_machine_contract_and_package_inventory(self):
+        master = json.loads((ROOT / "config/supreme-v1-naming.json").read_text())
+        self.assertEqual(master["windows_runtime"]["mutex"], BOOT.OWNER_MUTEX)
+        self.assertEqual(master["windows_runtime"]["existing_tasks"], [SUP.LOGON_TASK, SUP.KEEPALIVE_TASK])
+        self.assertEqual(master["windows_runtime"]["utc_offsets"], ["+00:00", "Z"])
+        self.assertEqual(master["windows_runtime"]["ist_offset"], "+05:30")
+        self.assertEqual(master["windows_runtime"]["ist_timezone"], "Asia/Kolkata")
+        self.assertIs(master["boundaries"]["trading_finance_access"], False)
+        files = load("kit_version").APP_FILES
+        for rel in ("app/scripts/core_supervisor.py", "app/scripts/boot_preflight.py", "0-ONE-TAP-V1.cmd", "1-TAP-START-HERE.md"):
+            self.assertIn(rel, files)
+        self.assertEqual(len(files), 45)
+
+
+@unittest.skipUnless(sys.platform == "win32", "requires native Windows Job Objects")
+class NativeWindowsOwnershipTests(unittest.TestCase):
+    """Synthetic processes only: no production mutex, tasks, port, or install."""
+    def test_owner_death_drains_child_and_grandchild_not_an_unrelated_python(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            namespace = "Local\\KhattriV1-Test-" + uuid4().hex
+            child = root / "child process.py"
+            child.write_text("import os, subprocess, sys, time\nfrom pathlib import Path\n"
+                             "proc=subprocess.Popen([sys.executable, '-I', '-B', '-c', 'import time; time.sleep(45)'])\n"
+                             "Path('test-pids').write_text(f'{os.getpid()} {proc.pid}')\n"
+                             "time.sleep(45)\n")
+            script = (
+                "from runpy import run_path\nimport sys,time\nfrom pathlib import Path\n"
+                "b=run_path(sys.argv[1]); root=Path(sys.argv[2]); space=sys.argv[3]\n"
+                "with b['owner_lease'](name=space+'.Runner') as acquired:\n"
+                "    assert acquired\n"
+                "    job=b['OwnedJob']('worker',[sys.executable,'-I','-B',str(root/'child process.py')],root,namespace=space)\n"
+                "    try:\n"
+                "        deadline=time.monotonic()+10\n"
+                "        while job.active_count()!=2 or not (root/'test-pids').is_file():\n"
+                "            assert time.monotonic()<deadline\n"
+                "            time.sleep(.05)\n"
+                "        (root/'running').touch()\n"
+                "        time.sleep(45)\n"
+                "    finally:\n"
+                "        job.close()\n"
+            )
+            exe = getattr(sys, "_base_executable", None) or sys.executable
+            outside = subprocess.Popen([exe, "-I", "-B", "-c", "import time; time.sleep(40)"])
             try:
-                receipt = SUP.run_once(kit, runtime, runner=command_runner,
-                                       sidecar_runner=sidecar_runner,
-                                       platform="nt")
+                owner = subprocess.Popen([exe, "-I", "-B", "-c", script, str(SCRIPTS / "boot_preflight.py"),
+                                          str(root), namespace], cwd=root)
+                try:
+                    deadline = time.monotonic() + 12
+                    while not (root / "running").is_file():
+                        self.assertIsNone(owner.poll())
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.05)
+                    with BOOT.owner_lease(name=namespace + ".Runner") as acquired:
+                        self.assertFalse(acquired)
+                    self.assertTrue(BOOT.prior_job_exists(namespace=namespace))
+                    # Observe the original fixture handles, not a later PID lookup.
+                    k = BOOT._kernel()
+                    k.OpenProcess.argtypes = (BOOT.W.DWORD, BOOT.W.BOOL, BOOT.W.DWORD)
+                    k.OpenProcess.restype = BOOT.W.HANDLE
+                    receipts = (root / "test-pids").read_text().split()
+                    self.assertEqual(len(receipts), 2)
+                    handles = []
+                    try:
+                        for pid in receipts:
+                            handle = k.OpenProcess(0x00100000, False, int(pid))  # SYNCHRONIZE only
+                            self.assertTrue(handle)
+                            handles.append(handle)
+                            self.assertEqual(k.WaitForSingleObject(handle, 0), BOOT.WAIT_TIMEOUT)
+                        owner.kill()  # Exact synthetic process handle; bypass Python finally.
+                        owner.wait(5)
+                        for handle in handles:
+                            self.assertEqual(k.WaitForSingleObject(handle, 5000), BOOT.WAIT_OBJECT_0)
+                    finally:
+                        for handle in handles:
+                            k.CloseHandle(handle)
+                    deadline = time.monotonic() + 5
+                    while BOOT.prior_job_exists(namespace=namespace):
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.05)
+                    with BOOT.owner_lease(name=namespace + ".Runner") as acquired:
+                        self.assertTrue(acquired)
+                    self.assertIsNone(outside.poll())
+                finally:
+                    if owner.poll() is None:
+                        owner.kill()
+                    owner.wait(5)
             finally:
-                SUP.CANONICAL_ROOT, SUP.LEGACY_ROOT = original_canonical, original_legacy
-
-            self.assertEqual(receipt["supervisor_state"], "degraded")
-            self.assertEqual(receipt["respawns_total"], 1)
-            self.assertEqual(receipt["loop"], "watch")
-            self.assertIs(receipt["publish_authorized"], False)
-            self.assertIs(receipt["real_money_access"], False)
-            self.assertIs(receipt["ch2_unlock"], False)
-            self.assertEqual(receipt["network_calls"], 0)
-            self.assertTrue(receipt["manifest_written"])
-            saved = json.loads((runtime / SUP.STATUS_NAME).read_text())
-            self.assertEqual(saved["alias"]["state"], "canonical_present")
-            self.assertTrue((runtime / "SYSTEM-MANIFEST.json").is_file())
-
-    def test_halt_flags_are_observed_never_overridden(self):
-        with tempfile.TemporaryDirectory() as td:
-            kit = Path(td)
-            runtime = kit / "runtime"
-            (kit / "app").mkdir(parents=True)
-            runtime.mkdir()
-            self.assertIsNone(SUP.halt_reason(kit, runtime))
-            (kit / "app" / "PAUSE.flag").write_text("")
-            self.assertEqual(SUP.halt_reason(kit, runtime), "pause")
-            (kit / "app" / "PAUSE.flag").unlink()
-            (runtime / "SECURITY-HALT.flag").write_text("ledger_integrity_tamper_detected")
-            self.assertEqual(SUP.halt_reason(kit, runtime), "security_halt")
-
-
-class ContinuousLoopWiringTests(unittest.TestCase):
-    def test_shipped_cmd_files_launch_watchers_not_manual_reruns(self):
-        start = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
-        keepalive = (KIT_SOURCE / "10-KEEPALIVE.cmd").read_bytes()
-        apply_once = (KIT_SOURCE / "9-APPLY-PENDING-UPDATE.cmd").read_bytes()
-        self.assertIn(b"auto_updater.py\" --watch --interval 10", start)
-        self.assertIn(b"KHATTRI-CORE-SUPERVISOR", start)
-        self.assertIn(b"core_supervisor.py\" --alias-only", start)
-        self.assertIn(b"core_supervisor.py\" --autostart-only", start)
-        self.assertIn(b"core_supervisor.py\" --once", keepalive)
-        self.assertIn(b"core_supervisor.py\" --watch", apply_once)
-        self.assertNotIn(b"double-click", apply_once)
-        for raw in (start, keepalive, apply_once):
-            self.assertFalse([line for line in raw.splitlines(keepends=True)
-                              if line.endswith(b"\n") and not line.endswith(b"\r\n")])
-
-    def test_mirror_carries_supervisor_receipt_but_no_secrets(self):
-        self.assertIn("core-supervisor-status.json", MIRROR.MIRRORABLE)
-        self.assertIn("core-supervisor-crash.log", MIRROR.MIRRORABLE_OPTIONAL)
-        self.assertNotIn("core-supervisor-status.json", MIRROR.FORBIDDEN_NAMES)
-
-    def test_new_supervisor_is_version_pinned_in_kit_manifest(self):
-        spec = importlib.util.spec_from_file_location(
-            "_kit_version_for_supervisor",
-            KIT_SOURCE / "app" / "scripts" / "kit_version.py")
-        kv = importlib.util.module_from_spec(spec)
-        assert spec and spec.loader
-        spec.loader.exec_module(kv)
-        self.assertIn("app/scripts/core_supervisor.py", kv.APP_FILES)
-        self.assertEqual(len(kv.APP_FILES), 43)
+                if outside.poll() is None:
+                    outside.kill()
+                outside.wait(5)
 
 
 if __name__ == "__main__":

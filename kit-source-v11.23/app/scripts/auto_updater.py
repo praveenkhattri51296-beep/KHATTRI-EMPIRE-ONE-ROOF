@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Bridge auto-updater for the KHATTRI SUPREME V1 laptop kit.
 
-Watches the LOCAL Google Drive Desktop synced folder
-``KHATTRI SUPREME V1`` (legacy alias ``00-KHATTRI-LAPTOP-24X7-CORE-V11``)
-for a newer
-``KHATTRI-SUPREME-V1.X-Laptop-Kit.zip`` + ``SHA256-KHATTRI-SUPREME-V1.X.txt`` and,
-only when every check passes, swaps the running kit for the newer one.
+The existing CORE-LIVE V1 watcher observes the single local bound
+``KHATTRI SUPREME V1/01-CORE-KIT`` release. Only a pinned match with the
+already installed bytes reports up to date. Missing, split, or changed feeds
+hold without scanning history, falling back to another folder, or installing.
+
+The separate operator apply path and legacy watches outside that slot use the
+local Drive Desktop ZIP/index checks below. Watching the V1 feed is not
+approval to run an update or to publish.
 
 Zero remote backdoor: this module makes NO network calls. It reads only files
 Drive Desktop has already synced to disk. It never downloads, never uploads,
@@ -71,11 +74,13 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
+from types import ModuleType
 
 SCHEMA = "KHATTRI_AUTO_UPDATER_V1"
 
@@ -127,6 +132,7 @@ ARCHIVE_RECEIPT_SCHEMA = "KHATTRI_ARCHIVE_OLD_VERSIONS_V1"
 REPLACE_ROOT_FILES = (
     "VERSION.json", "README-START-HERE-V11.txt", "SHA256-KIT-V11.txt",
     "README-KHATTRI-SUPREME-V1.txt", "SHA256-KHATTRI-SUPREME-V1.txt",
+    "1-TAP-START-HERE.md",
 )
 REPLACE_ROOT_SUFFIXES = (".cmd", ".py")
 
@@ -819,7 +825,30 @@ def _verified_backups_newest_first(runtime_dir: Path) -> list[tuple[Path, str]]:
     return out
 
 
-def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
+_OWNERSHIP_FILES = (
+    "1-START-LIVE-24X7-CORE-V11.cmd", "10-KEEPALIVE.cmd", "3-INSTALL-WINDOWS-AUTOSTART.cmd",
+    "6-START-KEEP-AWAKE.cmd", "8-MIRROR-RUNTIME-TO-DRIVE.cmd", "9-APPLY-PENDING-UPDATE.cmd",
+    "app/scripts/core_supervisor.py", "app/scripts/boot_preflight.py",
+)
+
+
+def _same_owned_boot(live: Path, backup: Path) -> bool:
+    try:
+        for rel in _OWNERSHIP_FILES:
+            a, b = live / rel, backup / rel
+            for path in (a, b):
+                info = path.lstat()
+                if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400
+                        or not 0 < info.st_size <= 128 * 1024):
+                    return False
+            if _sha256_file(a) != _sha256_file(b):
+                return False
+        return True
+    except OSError:
+        return False
+
+
+def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool = False) -> tuple[int, list[str]]:
     """Restore the newest VERIFIED backup. Returns (rc, notes).
 
     The live code is parked in ``runtime/failed-<ver>-<ts>/`` (renamed, never
@@ -837,6 +866,10 @@ def rollback_once(kit_root: Path, runtime_dir: Path) -> tuple[int, list[str]]:
     if not candidates:
         return 1, ["AUTO_ROLLBACK_REFUSED reason=no_verified_backup"]
     backup_dir, backup_ver = candidates[0]
+    if require_owned_boot and not _same_owned_boot(kit_root, backup_dir):
+        # The existing tasks still point to these launchers after a swap.
+        # Never put legacy detached-process startup back under a live task.
+        return 2, ["AUTO_ROLLBACK_REFUSED reason=backup_ownership_contract_changed"]
     notes.append(f"AUTO_ROLLBACK_SOURCE backup={backup_dir.name} version={backup_ver}")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -1147,11 +1180,11 @@ def _decision_from_notes(rc: int, notes: list[str]) -> str:
 
 def _build_status(*, mode: str, kit_root: Path, runtime_dir: Path,
                   sync_dir: Path | None, detect_reason: str,
-                  rc: int, notes: list[str]) -> dict:
+                  rc: int, notes: list[str], scan_candidates: bool = True) -> dict:
     manifest = _read_json(kit_root / "VERSION.json")
     current = str((manifest or {}).get("version", "?"))
     seen: list[str] = []
-    if sync_dir is not None:
+    if scan_candidates and sync_dir is not None:
         try:
             if sync_dir.is_dir():
                 seen = sorted(p.name for _, p, _ in find_candidates(sync_dir))
@@ -1207,8 +1240,74 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _core_live_slot(root: Path) -> bool:
+    parts = tuple(p.casefold() for p in root.parts)
+    return (root.is_absolute() and not root.drive.startswith("\\\\") and ".." not in parts
+            and parts[-3:-1] == ("khattri-supreme-v1", "core-live")
+            and parts[-1] in {name.casefold() for name in WRAPPER_NAMES})
+
+
+def _load_v1_watch_observer(kit_root: Path):
+    # A source directory, ZIP or saved status can't select Python to execute.
+    # Only the already-running installed updater's own plain local sibling.
+    script = kit_root / "app" / "scripts" / "auto_updater.py"
+    if Path(__file__).resolve(strict=True) != script:
+        raise ValueError("watch_observer_source_mismatch")
+
+    def plain(info, kind):
+        return kind(info.st_mode) and not getattr(info, "st_file_attributes", 0) & 0x400
+
+    def identity(info, *, cross_view=False):
+        if not plain(info, stat.S_ISREG) or info.st_nlink != 1:
+            raise ValueError("watch_observer_file_invalid")
+        stamp = info.st_ctime_ns
+        if cross_view and hasattr(info, "st_file_attributes"):
+            stamp = getattr(info, "st_birthtime_ns", stamp)
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, stamp
+
+    if not all(plain(p.lstat(), stat.S_ISDIR) for p in reversed(script.parents)):
+        raise ValueError("watch_observer_route_invalid")
+    path = script.with_name("laptop_runtime_mirror.py")
+    info = path.lstat()
+    before = identity(info)
+    limit = 256 * 1024
+    if not 0 < info.st_size <= limit:
+        raise ValueError("watch_observer_file_invalid")
+    flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+             | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if identity(opened, cross_view=True) != identity(info, cross_view=True):
+            raise ValueError("watch_observer_file_changed")
+        raw = stream.read(limit + 1)
+        if identity(os.fstat(stream.fileno())) != identity(opened):
+            raise ValueError("watch_observer_file_changed")
+    if len(raw) != info.st_size or before != identity(path.lstat()):
+        raise ValueError("watch_observer_file_changed")
+    module = ModuleType("_installed_v1_watch_observer")
+    module.__file__ = str(path)
+    exec(compile(raw, str(path), "exec"), module.__dict__)
+    return module
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if os.name == "nt":
+        if args.rollback:
+            role = "rollback"
+        elif args.watch and not args.once:
+            role = "KHATTRI-AUTO-UPDATER"
+        else:
+            print("AUTO_UPDATE_REFUSED reason=separately_reviewed_v1_cutover_required", flush=True)
+            return 2
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"](role)
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
 
     for label, raw in (("kit-root", args.kit_root), ("runtime", args.runtime),
                        ("sync-dir", args.sync_dir)):
@@ -1219,6 +1318,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 2
 
     kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
+    requested_root = kit_root.absolute()
     # Resolve Windows junctions (notably the canonical D: entry point) before
     # staging, backup, swap, or rollback so all writes land in one real root.
     try:
@@ -1229,7 +1329,7 @@ def main(argv: list[str] | None = None) -> int:
     explicit = Path(clean_path_arg(args.sync_dir)).expanduser() if args.sync_dir else None
 
     if args.rollback:
-        rc, notes = rollback_once(kit_root, runtime_dir)
+        rc, notes = rollback_once(kit_root, runtime_dir, require_owned_boot=os.name == "nt")
         for line in notes:
             print(line, flush=True)
         _write_status(runtime_dir, _build_status(
@@ -1249,14 +1349,50 @@ def main(argv: list[str] | None = None) -> int:
             sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes))
         return rc
 
+    observer = None
+    if os.name == "nt" and not (_core_live_slot(requested_root) and _core_live_slot(kit_root)):
+        print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
+        return 2
+    if _core_live_slot(requested_root) or _core_live_slot(kit_root):
+        # The existing CORE-LIVE watcher is a bounded observer of the current
+        # release. Never run the legacy recursive scan/apply on this route.
+        try:
+            if (not _core_live_slot(requested_root) or not _core_live_slot(kit_root)
+                    or kit_root.parent != requested_root.parent):
+                raise ValueError("unreviewed_watch_root")
+            requested_runtime = runtime_dir if runtime_dir.is_absolute() else requested_root / runtime_dir
+            if requested_runtime not in (requested_root / "runtime", kit_root / "runtime"):
+                raise ValueError("unreviewed_watch_runtime")
+            runtime_dir = kit_root / "runtime"
+            observer = _load_v1_watch_observer(kit_root)
+        except (OSError, ValueError, RuntimeError, SyntaxError):
+            print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
+            return 2
+
+    def v1_route_current() -> bool:
+        try:
+            return (observer._physical_kit_root(requested_root) == kit_root
+                    and observer._plain_local_info(runtime_dir.lstat(), stat.S_ISDIR))
+        except OSError:
+            return False
+
     print(f"AUTO_UPDATE_WATCH_ACTIVE schema={SCHEMA} interval={args.interval}s", flush=True)
     while True:
+        if observer is not None and not v1_route_current():
+            print("AUTO_UPDATE_REFUSED reason=v1_watch_route_unconfirmed", flush=True)
+            return 2
         # v11.12+: re-detect every pass (Drive mounts move) and NEVER exit
         # on a refused/failed pass — a torn zip mid-sync is retried next
         # pass instead of killing the watcher. Only Ctrl+C stops the loop.
         try:
-            sync_dir, reason = detect_sync_dir(explicit)
-            rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
+            if observer is None:
+                sync_dir, reason = detect_sync_dir(explicit)
+                rc, notes = check_once(kit_root, runtime_dir, sync_dir, dry_run=args.dry_run)
+            else:
+                sync_dir, reason = observer.observe_bound_v1_update_feed(runtime_dir, explicit)
+                rc = 2
+                notes = (["AUTO_UPDATE_UP_TO_DATE pinned_current_release_observed_only"] if sync_dir is not None
+                         else [f"AUTO_UPDATE_REFUSED reason={reason}"])
         except Exception as exc:  # noqa: BLE001 - a watch pass must not kill the watcher
             rc, notes = 1, [f"AUTO_UPDATE_WATCH_PASS_CRASHED err={type(exc).__name__}"]
             reason = "pass_crashed"
@@ -1264,9 +1400,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AUTO_UPDATE_SYNC_DIR path={_diag_path(sync_dir)} reason={reason}", flush=True)
         for line in notes:
             print(line, flush=True)
-        _write_status(runtime_dir, _build_status(
-            mode="watch", kit_root=kit_root, runtime_dir=runtime_dir,
-            sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes))
+        status = _build_status(mode="watch", kit_root=kit_root, runtime_dir=runtime_dir,
+                               sync_dir=sync_dir, detect_reason=reason, rc=rc, notes=notes,
+                               scan_candidates=observer is None)
+        if observer is None:
+            _write_status(runtime_dir, status)
+        elif v1_route_current():
+            try:
+                observer._replace_bridge_report(runtime_dir, STATUS_NAME, status)
+            except OSError:
+                pass  # The existing watch loop retries sharing/IO failures.
         try:
             time.sleep(max(30, args.interval))
         except KeyboardInterrupt:

@@ -2213,6 +2213,20 @@ class PublisherPillarBindingTests(unittest.TestCase):
         self.assertIsNotNone(resolved)
         self.assertEqual(resolved.hour, 15)
 
+    def test_slot_time_requires_an_offset_and_any_representations_agree(self):
+        for value in ("2099-01-01", "2099-01-01T15:00", "2099-01-01T15:00-00:00",
+                      "2099-01-01T15:00+05:60"):
+            with self.subTest(value=value):
+                self.assertIsNone(worker._parse_slot_datetime({"publish_at": value}))
+                plan = worker.plan_publish("CH1", dict(self.slot, publish_at=value), env=self.env)
+                self.assertTrue(any("missing or unparseable" in r for r in plan["refusals"]))
+                self.assertIs(plan["publish_authorized"], False)
+        slot = {"publish_at": "2099-01-01T20:30+05:30", "publish_time_iso": "2099-01-01T15:00Z",
+                "publish_date": "2099-01-01", "publish_time_utc": "15:00"}
+        self.assertEqual(worker._parse_slot_datetime(slot), datetime(2099, 1, 1, 15, tzinfo=timezone.utc))
+        self.assertIsNone(worker._parse_slot_datetime(dict(slot, publish_time_utc="15:01")))
+        self.assertIsNone(worker._parse_slot_datetime(dict(slot, publish_time_iso="2099-01-01T15:01Z")))
+
     def test_hardening_changed_no_safety_flag_in_the_plan(self):
         plan = worker.plan_publish(
             "CH1", dict(self.slot, pillar="CH1"), env=self.env)
@@ -2237,12 +2251,19 @@ class KitDeploymentWorkerRegressionTests(unittest.TestCase):
         spec.loader.exec_module(cls.kit_worker)
 
     def test_kit_launcher_preserves_explicit_phone_lan_bind_request(self):
-        # PR #182 merged this bind for same-Wi-Fi phone access. This checks only
-        # requested source configuration, not firewall isolation or safe exposure.
-        launcher = (ROOT / "kit-source-v11.23/1-START-LIVE-24X7-CORE-V11.cmd").read_text(
-            encoding="utf-8",
-        )
-        self.assertIn("--health-host 0.0.0.0", launcher)
+        # PR #182 merged this bind for same-Wi-Fi phone access. The foreground
+        # supervisor now builds the real argv. This isn't firewall exposure proof.
+        import importlib.util
+
+        kit = KIT_APP_SOURCE.parent
+        launcher = (kit / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
+        self.assertIn('core_supervisor.py" --watch', launcher)
+        spec = importlib.util.spec_from_file_location("_kit_start_argv", KIT_APP_SOURCE / "scripts/core_supervisor.py")
+        supervisor = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(supervisor)
+        argv = supervisor._worker_argv(kit, kit / "runtime", supervisor.WORKER_RELS[0])
+        self.assertEqual(argv[argv.index("--health-host") + 1], "0.0.0.0")
+        self.assertEqual(argv[argv.index("--health-port") + 1], "8090")
 
     def test_kit_queue_failure_is_degraded_not_raised(self):
         with tempfile.TemporaryDirectory() as tmp:

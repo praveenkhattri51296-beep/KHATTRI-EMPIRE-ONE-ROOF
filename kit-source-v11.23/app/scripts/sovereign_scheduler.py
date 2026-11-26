@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -204,6 +205,15 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if os.name == "nt":
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("KHATTRI-SCHEDULER")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
     kit_root = Path(clean_path_arg(args.kit_root)).expanduser()
     runtime_dir = Path(clean_path_arg(args.runtime)).expanduser()
     if not runtime_dir.is_absolute():

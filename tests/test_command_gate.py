@@ -59,6 +59,28 @@ class OperatorCommandGateTests(unittest.TestCase):
             with self.subTest(action=invalid), self.assertRaises(CommandRejected):
                 self.gate.claim(self.command(action=invalid), now=self.now)
 
+    def test_rejects_naive_unknown_and_normalized_invalid_offsets(self):
+        for timestamp in (
+            "2026-11-12T20:00:00",
+            "2026-11-12T20:00:00-00:00",
+            "2026-11-13T01:30:00+04:90",
+            "2026-11-12T20:00:00+00:00:30",
+        ):
+            for field in ("issued_at", "expires_at"):
+                with self.subTest(timestamp=timestamp, field=field):
+                    with self.assertRaisesRegex(CommandRejected, "known timezone offset"):
+                        self.gate.claim(self.command(**{field: timestamp}), now=self.now)
+        with self.assertRaisesRegex(CommandRejected, "trusted clock"):
+            self.gate.claim(self.command(), now=self.now.replace(tzinfo=None))
+
+    def test_ist_midnight_uses_the_same_utc_day_for_freshness(self):
+        claimed = self.gate.claim(self.command(
+            issued_at="2026-11-13T01:29:55+05:30",
+            expires_at="2026-11-13T01:35:00+05:30",
+        ), now=self.now)
+        self.assertEqual(claimed["issued_at"], "2026-11-12T19:59:55+00:00")
+        self.assertEqual(claimed["expires_at"], "2026-11-12T20:05:00+00:00")
+
     def test_live_claims_are_not_evicted_at_capacity(self):
         original = self.command(id="cmd-original-replay-0001")
         self.gate.claim(original, now=self.now)
@@ -105,12 +127,29 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertNotEqual(rows["B1"]["drive_id"], rows["B2"]["drive_id"])
         self.assertEqual(rows["B2"]["retired_ids"][0]["id"], rows["B1"]["drive_id"])
 
-    def test_repo_and_kit_use_same_file04_home_without_copying_rules(self):
+    def test_repo_and_kit_pin_only_the_verified_master_and_keep_old_file04_historical(self):
         contract_path = ROOT / "config/operator-command-contract.json"
         index = json.loads(contract_path.read_text(encoding="utf-8"))["ecosystem_index"]
         self.assertEqual(ROOT / index["parity"]["repo_config"], contract_path)
         self.assertTrue((ROOT / index["parity"]["repo_doc"]).is_file())
-        doc = index["canonical_source_of_truth"]["owner_rules_document"]
+        master = index["canonical_source_of_truth"]["owner_rules_document"]
+        self.assertEqual(master["name"], "KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)")
+        self.assertEqual(master["drive_file_id"], "1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr")
+        self.assertEqual(master["drive_folder_id"], "1F00jQpDxFatbN6v_AeOGa20UIQaSjuOy")
+        self.assertEqual(master["state"], "PINNED_REFERENCE_ONLY")
+        self.assertEqual(master["current_section"], "S001")
+        self.assertEqual(master["head_revision_id"], "0Bym4InNHDVQyWkE4R0F5VlBnNTA5dFFlSFYrUkxoYUN3dGZVPQ")
+        self.assertEqual(master["sha256"], "903b1d64ac183d4de0471c6ac50617981fbad969c22b5a6bfe61f58b31167534")
+        self.assertEqual(master["size_bytes"], 268913)
+        self.assertIn("S002 onward is history only", master["lookup"])
+        self.assertNotEqual(master["drive_file_id"], index["owner_rules_references"]["file_04_history"]["drive_file_id"])
+        self.assertIs(master["authorizes_actions"], False)
+        self.assertNotIn("body", master)
+        self.assertEqual(contract_path.read_bytes(),
+                         (ROOT / "kit-source-v11.23/app/config/operator-command-contract.json").read_bytes())
+        doc = index["owner_rules_references"]["file_04_history"]
+        self.assertEqual(doc["state"], "HISTORICAL_REFERENCE_ONLY")
+        self.assertIs(doc["authorizes_actions"], False)
         file_url = f"https://drive.google.com/file/d/{doc['drive_file_id']}/view"
         folder_url = f"https://drive.google.com/drive/folders/{doc['drive_folder_id']}"
         for name in ("README.md", index["parity"]["repo_doc"],
@@ -119,6 +158,7 @@ class OperatorCommandGateTests(unittest.TestCase):
                 text = (ROOT / name).read_text(encoding="utf-8")
                 self.assertEqual(text.count(file_url), 1)
                 self.assertEqual(text.count(folder_url), 1)
+                self.assertEqual(text.count(f"https://drive.google.com/file/d/{master['drive_file_id']}/view"), 1)
         self.assertEqual(len({doc["drive_folder_id"], doc["archive_folder_id"],
                               doc["drive_file_id"]}), 3)
         self.assertTrue(index["locks"]["second_file_04_forbidden"])
@@ -128,11 +168,11 @@ class OperatorCommandGateTests(unittest.TestCase):
     def test_single_v1_home_keeps_historical_kit_receipts_out_of_active_navigation(self):
         contract = json.loads((ROOT / "config/operator-command-contract.json").read_text(encoding="utf-8"))
         index = contract["ecosystem_index"]
-        rules = index["canonical_source_of_truth"]["owner_rules_document"]
+        history = index["owner_rules_references"]["file_04_history"]
         homes = [row for row in index["vaults"] if row["drive_id"] == "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0"]
         self.assertEqual(len(homes), 1)
         home, = homes
-        self.assertEqual(home["row"], rules["home_vault_row"])
+        self.assertEqual(home["row"], history["home_vault_row"])
         self.assertEqual(home["status"], "CANONICAL_V1_HOME_UPDATE_HOLD")
         self.assertTrue(home["fail_closed"])
         self.assertNotIn("holds", home)
@@ -171,7 +211,16 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertFalse(contract["ecosystem_index"]["boundaries"]["authorizes_publish"])
         self.assertFalse(contract["ecosystem_index"]["platform_authority"]["CH1"]["publish_authorized"])
 
-    def test_file04_hold_does_not_change_any_platform_authority(self):
+    def test_unattended_target_does_not_change_existing_hold_or_require_repeat_prompts(self):
+        contract = json.loads((ROOT / "config/operator-command-contract.json").read_bytes())
+        policy = contract["ecosystem_index"]["owner_offline_publish_policy"]
+        self.assertEqual(policy["state"], "TARGET_ONLY_ACTIVATION_HOLD")
+        self.assertIs(policy["authorizes_actions"], False)
+        self.assertIn("specific approved slot IDs and asset SHA-256, rights and QC evidence", policy["signed_scope_required"])
+        self.assertIn("reconcile", policy["clock_and_sessions"].lower())
+        self.assertIn("no per-run approval or popup", policy["no_nag"])
+
+    def test_file04_binding_does_not_change_any_platform_authority(self):
         config = ROOT / "config"
         index = json.loads((config / "operator-command-contract.json").read_bytes())["ecosystem_index"]
         self.assertIn("FILE 04 v19 lines 24/25", index["ch1_live_auto_reality"]["what_remains_manual"])

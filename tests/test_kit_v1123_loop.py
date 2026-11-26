@@ -13,13 +13,16 @@ import importlib.util
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 import zipfile
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
@@ -33,6 +36,83 @@ def load_kit_module(name):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _one_tap_task_xml(root, mirror):
+    from xml.sax.saxutils import escape
+
+    target = escape(str(root / mirror._START_LAUNCHER))
+    return ('<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+            '<Settings><Enabled>true</Enabled></Settings>'
+            '<Triggers><LogonTrigger/></Triggers>'
+            f'<Actions><Exec><Command>"{target}"</Command></Exec></Actions></Task>')
+
+
+@contextmanager
+def _windows_stat_views(*, legacy=False, change_on_second_handle_read=False):
+    """Model CPython's Windows stat views, not a native filesystem run.
+
+    Path stats add execute bits for executable extensions. From 3.12, path
+    stats retain creation time in st_ctime, while descriptors expose change
+    time; both return st_birthtime_ns. File identity is still the real inode.
+    """
+    lstat = Path.lstat
+    fstat = os.fstat
+    def describe(info, *, suffix="", descriptor=False, changed=False):
+        if not stat.S_ISREG(info.st_mode):
+            return info
+        fields = ("st_dev", "st_ino", "st_size", "st_nlink", "st_mtime_ns", "st_atime_ns")
+        doc = {k: getattr(info, k) for k in fields}
+        doc.update(st_mode=info.st_mode & ~0o111, st_ctime_ns=info.st_ctime_ns,
+                   st_file_attributes=getattr(info, "st_file_attributes", 0),
+                   st_reparse_tag=getattr(info, "st_reparse_tag", 0))
+        if suffix.lower() in (".cmd", ".bat", ".com", ".exe"):
+            doc["st_mode"] |= 0o111
+        if not legacy:
+            doc["st_birthtime_ns"] = getattr(info, "st_birthtime_ns", info.st_ctime_ns)
+            doc["st_ctime_ns"] = doc["st_birthtime_ns"] + (100 if descriptor else 0) + (200 if changed else 0)
+        return SimpleNamespace(**doc)
+
+    def by_path(path, **kwargs):
+        return describe(lstat(path, **kwargs), suffix=path.suffix)
+
+    count = 0
+    def by_handle(fd):
+        nonlocal count
+        count += 1
+        return describe(fstat(fd), descriptor=True, changed=change_on_second_handle_read and count == 2)
+
+    with mock.patch.object(Path, "lstat", by_path), mock.patch.object(os, "fstat", by_handle):
+        yield
+
+
+@contextmanager
+def _windows_junction(alias, physical):
+    """Model lstat/readlink without traversing an alias or creating a real junction."""
+    alias.mkdir()
+    before = alias.lstat()
+    info = SimpleNamespace(
+        st_mode=before.st_mode, st_dev=before.st_dev, st_ino=before.st_ino,
+        st_mtime_ns=before.st_mtime_ns, st_ctime_ns=before.st_ctime_ns,
+        st_file_attributes=0x400, st_reparse_tag=0xA0000003,
+    )
+    lstat = Path.lstat
+
+    def junction_lstat(path, **kwargs):
+        if path == alias:
+            return info
+        if path.is_relative_to(alias):
+            raise AssertionError("must use the reviewed physical kit for child paths")
+        return lstat(path, **kwargs)
+
+    def readlink(path):
+        if path != alias:
+            raise AssertionError("must not inspect any other link")
+        return "\\\\?\\" + str(physical)
+
+    with (mock.patch.object(Path, "lstat", junction_lstat),
+          mock.patch.object(os, "readlink", side_effect=readlink) as target):
+        yield info, target
 
 
 def load_builder():
@@ -135,6 +215,13 @@ class V1123LoopLoopTests(unittest.TestCase):
         for name, state in jobs.items():
             self.assertEqual(state["last_rc"], 0, f"job {name} failed: {state}")
 
+    def test_scheduled_storage_writes_capacity_only_receipt(self):
+        receipt = json.loads((self.runtime / "storage-pool.json").read_text())
+        self.assertEqual(receipt["mode"], "capacity_only")
+        self.assertEqual(receipt["state"], "ok")
+        self.assertIsNone(receipt["cold_target"])
+        self.assertEqual(receipt["routing"]["moved"], 0)
+
     def test_stage1_partial_ch2_ok(self):
         doc = json.loads((self.runtime / "stage1-suite.json").read_text())
         self.assertEqual(doc["state"], "partial")
@@ -181,6 +268,12 @@ class V1123LoopMirrorTests(unittest.TestCase):
         assert rc == 0
         (cls.kit / "runtime" / "heartbeat.json").write_text('{"cycle":1,"ok":true}\n')
         (cls.kit / "runtime" / "khattri_v11_ledger.jsonl").write_text('{"test":1}\n')
+        for name in ("stage1-suite.json", "legal-uploader-hook.json", "e4d-probe.json", "storage-pool.json"):
+            path = cls.kit / "runtime" / name
+            doc = path.read_text(encoding="utf-8")
+            for tmp_path in (str(cls.kit), json.dumps(str(cls.kit))[1:-1]):
+                doc = doc.replace(tmp_path, "fixture/kit")
+            path.write_text(doc, encoding="utf-8")
         cls.dest = Path(cls.tmp.name) / "mdest"
         cls.dest.mkdir()
         rc, cls.notes = cls.mirror.mirror_once(
@@ -390,12 +483,14 @@ class V1123LoopBuilderTests(unittest.TestCase):
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 99)  # Includes the v11.43 notifier source.
+        self.assertEqual(result["files"], 101)  # Prior 99 files and both 1-Tap entries.
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
             self.assertEqual(zf.read("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt"),
                              Path(result["companion"]).read_bytes())
-        self.assertEqual(len(names), 100)  # 99 files + SHA256-KHATTRI-SUPREME-V1.txt
+            for rel in ("0-ONE-TAP-V1.cmd", "1-TAP-START-HERE.md"):
+                self.assertEqual(zf.read(f"KHATTRI-SUPREME-V1/{rel}"), (KIT_SOURCE / rel).read_bytes())
+        self.assertEqual(len(names), 102)  # 101 files + SHA256-KHATTRI-SUPREME-V1.txt
         self.assertEqual(len({n.casefold() for n in names}), len(names))
         self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
         self.assertIn("KHATTRI-SUPREME-V1/app/scripts/telegram_status_notifier.py", names)
@@ -1171,6 +1266,390 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 "--release-sha256", self.release["zip_sha256"]]
         return mirror, runtime, proof, now, cli, pins
 
+    def test_one_tap_compares_bound_kit_but_not_a_live_claim_or_history_reader(self):
+        m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
+        root, home = runtime.parent, proof.parent
+        guide = home / "1-TAP-START-HERE.md"
+        guide.write_bytes((KIT_SOURCE / guide.name).read_bytes())  # Inert V1-home pointer.
+        historic = home / "09-VERSION-HISTORY" / self.zip.name
+        historic.write_bytes(b"historic kit preserved")
+        self.assertEqual(m.main(cli + pins), 0)
+        binding = runtime / m.BRIDGE_BINDING
+        fixed = (binding, historic, guide, root / "0-ONE-TAP-V1.cmd")
+        before = {path: path.read_bytes() for path in fixed}
+        real_open = Path.open
+
+        def allow_only_reads(path, mode="r", *args, **kwargs):
+            self.assertNotIn(mode, ("w", "wb", "x", "xb", "a", "ab"))
+            self.assertFalse(path.is_relative_to(historic.parent))
+            return real_open(path, mode, *args, **kwargs)
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "detect_bridge_dest", side_effect=AssertionError("no new route discovery")),
+              mock.patch.object(m, "_bridge_writer", side_effect=AssertionError("no lock or writes")),
+              mock.patch.object(Path, "open", allow_only_reads)):
+            result = m._one_tap_status(root)
+            self.assertEqual(result["install"], "installed_files_match_saved_pin_only")
+            self.assertEqual(result["windows_logon_task"], "logon_target_matches_configuration_only")
+            self.assertEqual(result, m._one_tap_status(root))
+            self.assertEqual(result["execution_state"], "hold")
+            self.assertEqual(result["review_scope"], "local_only")
+            self.assertEqual(result["pending_actions_started"], 0)
+            self.assertEqual(result["trading"], "protected_out_of_scope")
+            for key in ("autostart_verified", "provider_delivery_verified", "live_deployment_verified",
+                        "publish_authorized", "files_changed", "trading_accessed"):
+                self.assertIs(result[key], False)
+            with (mock.patch.object(m, "__file__", str(root / "app/scripts/laptop_runtime_mirror.py")),
+                  mock.patch("builtins.print") as output):
+                self.assertEqual(m.main(["--one-tap-status"]), 2)  # Never turn local matches into a GO.
+            lines = [call.args[0] for call in output.call_args_list]
+            self.assertIn("Install ki files: installed_files_match_saved_pin_only", lines)
+            self.assertTrue(any(line.startswith("Trading: PROTECTED / UNTOUCHED.") for line in lines))
+            self.assertTrue(any(line.startswith("Execution: HOLD.") for line in lines))
+        self.assertEqual({path: path.read_bytes() for path in fixed}, before)
+        self.assertEqual(list(proof.iterdir()), [])
+        launcher = root / "0-ONE-TAP-V1.cmd"
+        changed = before[launcher].replace(b"@echo off", b"@echo xyz", 1)
+        self.assertEqual(len(changed), len(before[launcher]))
+        launcher.write_bytes(changed)
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=b"")):
+            self.assertEqual(m._one_tap_status(root)["install"], "installed_bytes_unconfirmed")
+        self.assertEqual(launcher.read_bytes(), changed)
+
+    def test_one_tap_runs_existing_content_recipes_once_on_a_pinned_running_fixture(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self.assertEqual(m.main(cli + pins), 0)
+        topics = runtime / "stage1-topics.json"
+        topics.write_text(json.dumps({"topics": ["rainy evening mystery", "rainy evening mystery"]}))
+        (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["forest cabin mystery"]}))
+        protected = runtime / ".stage1-older-unknown.tmp"
+        protected.write_bytes(b"unknown older item; not owned by this pass")
+        archive = proof.parent / "09-VERSION-HISTORY" / self.zip.name
+        archive.write_bytes(b"archive is not a feed")
+        (runtime / "stage1-tax.json").write_bytes(b"not part of this work")
+        (runtime / "nightly-status.json").write_text(json.dumps({
+            "schema": "KHATTRI_NIGHTLY_STATUS_V1", "generated_utc": now.isoformat(),
+            "trading_paper_status": {"schema": "KHATTRI_TRADING_PAPER_STATUS_V1", "state": "reported",
+                                     "mode": "paper", "paper_only": True, "reported": True,
+                                     "fields": {"updated_utc": now.isoformat(), "positions": "DO NOT EXPORT"}},
+        }))
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        current_proof = proof / m.BRIDGE_PROOF_FILE
+        self.assertEqual(json.loads(current_proof.read_bytes())["trading_observation"]["state"],
+                         "fresh_paper_report_only")
+        state_before = {p: p.read_bytes() for p in (*runtime.iterdir(), current_proof, archive)}
+        before = set(runtime.iterdir())
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "__file__", str(root / "app/scripts/laptop_runtime_mirror.py")),
+              mock.patch("subprocess.Popen", side_effect=AssertionError("do not start startup/updater/jobs")),
+              mock.patch("socket.socket.connect", side_effect=AssertionError("offline prep only")),
+              mock.patch("builtins.print") as output):
+            self.assertEqual(m.main(["--one-tap-resume"]), 0)
+            self.assertIn("Pending prep: 2 completed", str(output.call_args_list))
+            self.assertNotIn("DO NOT EXPORT", str(output.call_args_list))
+            again = m._one_tap_status(root, resume=True)
+        self.assertEqual(again["execution_state"], "no_new_prep")
+        self.assertEqual(again["pending_actions_started"], 0)
+        self.assertEqual([row["reused"] for row in again["prep"].values()], [1, 1])
+        self.assertFalse(again["live_deployment_verified"])
+        self.assertFalse(again["autostart_verified"])
+        self.assertFalse(again["trading_observation"]["live_trading_verified"])
+        self.assertNotIn("DO NOT EXPORT", current_proof.read_text())
+        outputs = set(runtime.iterdir()) - before
+        self.assertEqual({p.name for p in outputs}, {"igfb-prep-rainy-evening-mystery.json",
+                                                      "pillar-package-forest-cabin-mystery.json"})
+        for path in outputs:
+            doc = json.loads(path.read_text())
+            self.assertIs(doc["publish_authorized"], False)
+            self.assertEqual(doc["uploads_performed"], 0)
+            self.assertEqual(doc["network_calls"], 0)
+        self.assertEqual({p: p.read_bytes() for p in state_before}, state_before)
+        # A later tick of the existing scheduler consumes those same names,
+        # and exports its counts through the original single summary route.
+        scheduler = load_kit_module("sovereign_scheduler.py")
+        scripts = root / "app" / "scripts"
+        suite = scheduler._load_job_module(scripts, "stage1_suite.py")
+        jobs = {"stage1": {"file": "stage1_suite.py", "every": 3600, "module": suite}}
+        state = {"stage1": {"next_due": 0, "runs": 0}}
+        pending = {"state": "pending"}
+        original_outputs = {p: p.read_bytes() for p in outputs}
+        with (mock.patch.object(suite, "_mem_percent", return_value=25),
+              mock.patch.object(suite, "_run_tax", return_value=pending),
+              mock.patch.object(suite, "_run_ch2", return_value=pending),
+              mock.patch.object(suite.time, "sleep", return_value=None), mock.patch("builtins.print")):
+            notes = scheduler._tick(jobs, state, kit_root=root, runtime_dir=runtime,
+                                    scripts_dir=scripts, sync_dir=str(proof.parent / m.BRIDGE_UPDATE_DIR))
+        self.assertEqual(notes, ["SCHEDULER_JOB_OK name=stage1 rc=0"])
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None)[0], 0)
+        manifest = json.loads(current_proof.read_bytes())
+        prep = manifest["local_stage1_summary"]["content_prep"]
+        self.assertEqual([prep[name]["reused"] for name in m._ONE_TAP_PREP], [1, 1])
+        self.assertNotIn("rainy evening mystery", current_proof.read_text())
+        self.assertNotIn("forest cabin mystery", current_proof.read_text())
+        self.assertEqual({p: p.read_bytes() for p in outputs}, original_outputs)
+        # Compare content files only; the regular summary is not another queue.
+        self.assertEqual(set(runtime.glob("igfb-prep-*.json")) | set(runtime.glob("pillar-package-*.json")), outputs)
+
+    def test_resume_accepts_windows_creation_time_and_open_file_change_time(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["evening rain mystery"]}))
+        (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["forest cabin mystery"]}))
+        with (_windows_stat_views(),
+              mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode())):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            result = m._one_tap_status(root, resume=True)
+        self.assertEqual(result["pending_actions_started"], 2, result)
+        self.assertEqual(result["execution_state"], "prep_completed")
+        self.assertFalse(result["live_deployment_verified"])
+        self.assertTrue((proof / m.BRIDGE_PROOF_FILE).is_file())
+
+    def test_reviewed_update_installs_one_tap_guide_and_keeps_previous_copy(self):
+        guide = self.installed / "1-TAP-START-HERE.md"
+        guide.write_bytes(b"previous guide")
+        custom = self.installed / "personal-notes.md"
+        custom.write_bytes(b"unrelated fixture")
+        updater = load_kit_module("auto_updater.py")
+        runtime = self.installed / "runtime"
+        runtime.mkdir()
+        rc, notes = updater.check_once(self.installed, runtime, self.sync)
+        self.assertEqual(rc, 0, notes)
+        self.assertEqual(guide.read_bytes(), (KIT_SOURCE / guide.name).read_bytes())
+        backups = list(runtime.glob("backup-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / guide.name).read_bytes(), b"previous guide")
+        self.assertEqual(custom.read_bytes(), b"unrelated fixture")
+
+    def test_default_v1_watch_checks_bound_core_without_using_legacy_scanner_or_apply(self):
+        m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self.assertEqual(m.main(cli + pins), 0)
+        updater = load_kit_module("auto_updater.py")
+        argv = ["--watch", "--kit-root", str(root), "--runtime", str(runtime)]
+        status = runtime / updater.STATUS_NAME
+        before = (root / "VERSION.json").read_bytes()
+        history = proof.parent / "09-VERSION-HISTORY"
+        archived = history / self.zip.name
+        archived.write_bytes(b"archive must stay untouched")
+        load_observer = updater._load_v1_watch_observer
+
+        def load_local_observer(path):
+            observer = load_observer(path)
+            observer.detect_bridge_dest = lambda: m.detect_bridge_dest()
+            return observer
+
+        with (_windows_stat_views(),
+              mock.patch.object(updater, "__file__", str(root / "app/scripts/auto_updater.py")),
+              mock.patch.object(updater, "_load_v1_watch_observer", side_effect=load_local_observer),
+              mock.patch.object(updater, "find_candidates", side_effect=AssertionError("no broad scan")),
+              mock.patch.object(updater, "detect_sync_dir", side_effect=AssertionError("no legacy fallback")),
+              mock.patch.object(updater, "check_once", side_effect=AssertionError("watch must not apply")),
+              mock.patch.object(updater.time, "sleep", side_effect=KeyboardInterrupt), mock.patch("builtins.print")):
+            self.assertEqual(updater.main(argv), 0)
+            report = json.loads(status.read_bytes())
+            self.assertEqual(report["decision"], "up_to_date", report)
+            self.assertEqual(report["sync_dir"], str(proof.parent / m.BRIDGE_UPDATE_DIR))
+            self.assertIs(report["publish_authorized"], False)
+            self.assertEqual(report["mode"], "watch")
+            with mock.patch.object(m, "detect_bridge_dest", return_value=(None, "multiple_v1_homes")):
+                self.assertEqual(updater.main(argv), 0)
+            report = json.loads(status.read_bytes())
+            self.assertEqual((report["decision"], report["detect_reason"]), ("refused", "multiple_v1_homes"))
+            self.assertIsNone(report["sync_dir"])
+            new_copy = proof.parent / self.zip.name
+            new_copy.write_bytes(b"loose fixture collision")
+            self.assertEqual(updater.main(argv), 0)
+            report = json.loads(status.read_bytes())
+            self.assertEqual(report["decision"], "refused", report)
+        self.assertEqual((root / "VERSION.json").read_bytes(), before)
+        self.assertEqual(archived.read_bytes(), b"archive must stay untouched")
+        self.assertEqual(list(proof.iterdir()), [])
+        self.assertEqual(list(runtime.glob("backup-*")), [])
+
+    def _legacy_slot_fixture(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        alias = runtime.parent
+        physical = alias.with_name("Khattri-Sovereign-Core-v11")
+        alias.rename(physical)
+        return m, alias, physical, proof, now, cli, pins
+
+    def test_existing_windows_junction_runs_one_tap_and_continues_in_same_scheduler(self):
+        m, alias, physical, proof, now, cli, pins = self._legacy_slot_fixture()
+        runtime = physical / "runtime"
+        topics = runtime / "stage1-topics.json"
+        topics.write_text(json.dumps({"topics": ["rainy evening mystery"]}))
+        (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["forest cabin mystery"]}))
+        scripts = alias / "app" / "scripts"
+        task = _one_tap_task_xml(alias, m).encode()
+        with (_windows_junction(alias, physical),
+              mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_CORE_LIVE_SLOT", str(alias.parent), create=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=task),
+              mock.patch.object(m, "__file__", str(scripts / "laptop_runtime_mirror.py")),
+              mock.patch("builtins.print")):
+            self.assertEqual(m.main(cli + pins), 0)  # --source-dir uses the existing alias.
+            self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_" + m.BRIDGE_PINNED_STATE))
+            pin = m.parse_args(cli + pins).release_pin
+            rc, receipt = m._capture_windows_receipt(str(alias / "runtime"), pin)
+            self.assertEqual((rc, receipt["state"]), (0, "native_observer_readback_only"))
+            self.assertFalse(receipt["files_written"])
+            self.assertEqual(m.main(["--one-tap-resume"]), 0)
+            result = m._one_tap_status(physical, resume=True)
+            self.assertEqual(result["execution_state"], "no_new_prep", result)
+            self.assertFalse(result["live_deployment_verified"])
+
+            scheduler = load_kit_module("sovereign_scheduler.py")
+            suite = scheduler._load_job_module(physical / "app/scripts", "stage1_suite.py")
+            jobs = {"stage1": {"file": "stage1_suite.py", "every": 3600, "module": suite}}
+            state = {"stage1": {"next_due": 0, "runs": 0}}
+            kept = {p: p.read_bytes() for p in (*runtime.glob("igfb-prep-*.json"),
+                                                *runtime.glob("pillar-package-*.json"))}
+            self.assertEqual(len(kept), 2)
+            topics.write_text(json.dumps({"topics": ["rainy evening mystery", "quiet mountain mystery"]}))
+            pending = {"state": "pending"}
+            with (mock.patch.object(suite, "_native_windows", return_value=True, create=True),
+                  mock.patch.object(suite, "_CORE_LIVE_SLOT", str(alias.parent), create=True),
+                  mock.patch.object(suite, "_mem_percent", return_value=25),
+                  mock.patch.object(suite, "_run_tax", return_value=pending),
+                  mock.patch.object(suite, "_run_ch2", return_value=pending),
+                  mock.patch.object(suite.time, "sleep", return_value=None)):
+                notes = scheduler._tick(jobs, state, kit_root=alias, runtime_dir=alias / "runtime",
+                                        scripts_dir=scripts, sync_dir=None)
+            self.assertEqual(notes, ["SCHEDULER_JOB_OK name=stage1 rc=0"])
+            self.assertEqual(m._bridge_pass(runtime, None), (0, "local_handoff_" + m.BRIDGE_PINNED_STATE))
+        self.assertEqual({p: p.read_bytes() for p in kept}, kept)
+        self.assertTrue((runtime / "igfb-prep-quiet-mountain-mystery.json").is_file())
+        report = json.loads((proof / m.BRIDGE_PROOF_FILE).read_text())
+        prep = report["local_stage1_summary"]["content_prep"]
+        self.assertEqual([prep[name]["reused"] for name in m._ONE_TAP_PREP], [1, 1])
+        self.assertEqual(prep["igfb_prep"]["created"], 1)
+        self.assertEqual(list(alias.iterdir()), [])  # No second install or runtime.
+
+    def test_windows_junction_to_another_slot_is_not_followed(self):
+        m, alias, physical, proof, _now, cli, pins = self._legacy_slot_fixture()
+        suite = load_kit_module("stage1_suite.py")
+        with (_windows_junction(alias, physical) as (info, target),
+              mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_CORE_LIVE_SLOT", str(alias.parent), create=True),
+              mock.patch.object(suite, "_native_windows", return_value=True, create=True),
+              mock.patch.object(suite, "_CORE_LIVE_SLOT", str(alias.parent), create=True),
+              mock.patch.object(suite, "build_summary", side_effect=AssertionError("must hold before any job")),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("must hold before task query")),
+              mock.patch("builtins.print")):
+            target.side_effect = None
+            for tag, link in ((0xA0000003, str(alias.parent / "Trading")),
+                              (0xA000000C, str(physical))):  # A symlink is not the registered junction.
+                with self.subTest(tag=tag, link=link):
+                    info.st_reparse_tag = tag
+                    target.return_value = "\\\\?\\" + link
+                    self.assertEqual(m._one_tap_status(alias, resume=True)["install"],
+                                     "reviewed_physical_install_required")
+                    self.assertEqual(m.main(cli + pins), 2)
+                    self.assertEqual(suite.main(["--kit-root", str(alias), "--runtime", "runtime"]), 2)
+        self.assertEqual(list(alias.iterdir()), [])
+        self.assertEqual(list(proof.iterdir()), [])
+        self.assertFalse((physical / "runtime" / m.BRIDGE_BINDING).exists())
+
+    def test_resume_rechecks_junction_after_loading_the_pinned_recipe(self):
+        m, alias, physical, _proof, now, cli, pins = self._legacy_slot_fixture()
+        runtime = physical / "runtime"
+        (runtime / "stage1-topics.json").write_text(json.dumps({"topics": ["keep this original"]}))
+        load = m._load_pinned_stage1
+        with (_windows_junction(alias, physical) as (_info, target),
+              mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_CORE_LIVE_SLOT", str(alias.parent), create=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(alias, m).encode())):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+
+            def load_then_drift(*args):
+                loaded = load(*args)
+                target.side_effect = None
+                target.return_value = "\\\\?\\" + str(alias.parent / "unknown")
+                return loaded
+
+            with mock.patch.object(m, "_load_pinned_stage1", side_effect=load_then_drift) as loader:
+                result = m._one_tap_status(alias, resume=True)
+            loader.assert_called_once()
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertIs(result["files_changed"], False)
+        self.assertEqual(list(runtime.glob("igfb-prep-*.json")), [])
+        self.assertEqual(list(runtime.glob(".stage1-*")), [])
+
+    def test_resume_needs_fresh_exact_route_report_and_never_changes_binding(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self.assertEqual(m.main(cli + pins), 0)
+        binding = runtime / m.BRIDGE_BINDING
+        before = binding.read_bytes()
+        updater = runtime / "auto-updater-status.json"
+        before_updater = updater.read_bytes()
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "_load_pinned_stage1", side_effect=AssertionError("must not start prep"))):
+            self.assertEqual(m._one_tap_status(root, resume=True)["resume_reason"],
+                             "fresh_native_observer_report_required")
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            state = json.loads(before_updater)
+            state["sync_dir"] = str(proof.parent)  # Synthetic current route drift after capture.
+            updater.write_text(json.dumps(state))
+            self.assertEqual(m._one_tap_status(root, resume=True)["resume_reason"],
+                             "existing_update_route_not_current")
+            updater.write_bytes(before_updater)
+            with mock.patch.object(m, "detect_bridge_dest", return_value=(None, "multiple_v1_homes")):
+                self.assertEqual(m._one_tap_status(root, resume=True)["resume_reason"],
+                                 "existing_v1_route_ambiguous_or_unavailable")
+            with mock.patch.object(m, "_bridge_utc", return_value=now + timedelta(seconds=91)):
+                self.assertEqual(m._one_tap_status(root, resume=True)["resume_reason"], "receipt_not_fresh")
+        self.assertEqual(binding.read_bytes(), before)
+        self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
+
+    def test_one_tap_leaves_existing_holds_and_split_feed_unchanged(self):
+        m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self.assertEqual(m.main(cli + pins), 0)
+        stop = root / "app" / "STOP"
+        stop.write_bytes(b"hold fixture only")
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("halt before query")),
+              mock.patch.object(m, "_one_tap_binding", side_effect=AssertionError("halt before binding"))):
+            for resume in (False, True):
+                self.assertEqual(m._one_tap_status(root, resume=resume)["install"], "paused_or_halted")
+        self.assertEqual(stop.read_bytes(), b"hold fixture only")
+        stop.unlink()  # Synthetic fixture only.
+        loose = proof.parent / self.zip.name
+        loose.write_bytes(b"stray fixture")
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=b""),
+              mock.patch.object(m, "_readback_matches", side_effect=AssertionError("split feed holds before bytes"))):
+            for resume in (False, True):
+                self.assertEqual(m._one_tap_status(root, resume=resume)["install"], "release_outside_core_feed")
+        self.assertEqual(loose.read_bytes(), b"stray fixture")
+        self.assertEqual(list(proof.iterdir()), [])
+
+    def test_one_tap_rejects_a_linked_local_binding(self):
+        m, runtime, proof, _now, _cli, _pins = self._bridge_readback_fixture()
+        unrelated = runtime.parent / "not-a-binding.json"
+        unrelated.write_bytes(b"synthetic private fixture")
+        try:
+            os.link(unrelated, runtime / m.BRIDGE_BINDING)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=b""),
+              mock.patch.object(Path, "open", side_effect=AssertionError("no linked binding read"))):
+            self.assertEqual(m._one_tap_status(runtime.parent)["install"], "existing_pinned_binding_required")
+        self.assertEqual(unrelated.read_bytes(), b"synthetic private fixture")
+        self.assertEqual(list(proof.iterdir()), [])
+
     def test_windows_receipt_refuses_other_os_before_reading_any_route(self):
         m = load_kit_module("laptop_runtime_mirror.py")
         with (mock.patch.object(m, "_native_windows", return_value=False),
@@ -1498,6 +1977,20 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
             installed, home, version=self.VERSION, zip_sha256=self.release["zip_sha256"],
             expected_main_commit=self.COMMIT)[1][0])
 
+    def test_same_installed_bytes_match_in_both_windows_stat_views(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        for legacy in (True, False):
+            with self.subTest(legacy=legacy), _windows_stat_views(legacy=legacy):
+                rc, notes = self._verify_installation(installed, home)
+                self.assertEqual(rc, 0, notes)
+
+    def test_windows_cross_view_does_not_ignore_change_during_open_read(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        with _windows_stat_views(change_on_second_handle_read=True):
+            rc, notes = self._verify_installation(installed, home)
+            self.assertEqual(rc, 1)
+            self.assertIn("reason=installed_file_changed file=VERSION.json", notes[0])
+
     def test_installed_v1_refuses_drift_even_if_manifest_and_version_match(self):
         home, _core, installed, _files = self._installed_v1_layout()
         policies = tuple(f"app/{rel}" for rel in self.builder.MIRRORED_POLICY_RELS)
@@ -1667,21 +2160,259 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 folder.mkdir()
 
 
+class V1PendingPrepTests(unittest.TestCase):
+    def setUp(self):
+        self.s = load_kit_module("stage1_suite.py")
+        tmp = tempfile.TemporaryDirectory(prefix="v1-pending-prep-")
+        self.addCleanup(tmp.cleanup)
+        self.runtime = Path(tmp.name).resolve()
+
+    def _topics(self, *topics):
+        (self.runtime / "stage1-topics.json").write_text(json.dumps({"topics": topics}))
+
+    def test_distinct_slug_conflict_preserves_original_and_preps_independent_item(self):
+        self._topics("Same Name", "same name", "different item", "older output")
+        occupied = self.runtime / "igfb-prep-older-output.json"
+        occupied.write_bytes(b"original not ours")
+        state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["state"], state["created"], state["conflict"]), ("partial", 1, 2))
+        self.assertEqual(occupied.read_bytes(), b"original not ours")
+        self.assertFalse((self.runtime / "igfb-prep-same-name.json").exists())
+        self.assertTrue((self.runtime / "igfb-prep-different-item.json").is_file())
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_reuses_release_era_recipe_output_without_rewriting(self):
+        old_topic = '\"a rainy evening\"'
+        legacy = self.runtime / "igfb-prep-a-rainy-evening.json"
+        recipe = load_kit_module("igfb_prep.py")
+        with mock.patch("builtins.print"):
+            self.assertEqual(recipe.main(["--topic", old_topic, "--runtime", str(self.runtime),
+                                          "--out", str(legacy)]), 0)
+        before = legacy.read_bytes()
+        self._topics(old_topic, old_topic)
+        state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["state"], state["created"], state["reused"]), ("ok", 0, 1))
+        self.assertEqual(legacy.read_bytes(), before)
+
+    def test_malformed_idea_does_not_block_an_eligible_idea_with_same_slug(self):
+        ideas = self.runtime / "stage1-ideas.json"
+        ideas.write_text(json.dumps({"ideas": ["one-two three", "one two three", "one  two three"]}))
+        before = ideas.read_bytes()
+        state = self.s._run_pillar(SCRIPTS, self.runtime)
+        self.assertEqual((state["created"], state["invalid"], state["conflict"]), (1, 1, 0))
+        self.assertEqual(ideas.read_bytes(), before)
+        self.assertEqual(len(list(self.runtime.glob("pillar-package-*.json"))), 1)
+
+    def test_input_bytes_change_during_staging_holds_without_replacing_or_claiming_match(self):
+        self._topics("sample topic")
+        topics = self.runtime / "stage1-topics.json"
+        stage = self.s.tempfile.mkstemp
+
+        def change_input(**kwargs):
+            staged = stage(**kwargs)
+            self._topics("sample other")  # Same length and file identity; new bytes.
+            return staged
+
+        with mock.patch.object(self.s.tempfile, "mkstemp", side_effect=change_input):
+            state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["created"], state["held"]), (0, 1))
+        self.assertEqual(list(self.runtime.iterdir()), [topics])
+        self.assertEqual(json.loads(topics.read_bytes())["topics"], ["sample other"])
+
+    def test_new_pause_after_scratch_creation_blocks_publication_and_cleans_only_owned_temp(self):
+        self._topics("sample topic")
+        flag = self.runtime / "PAUSE.flag"
+        prior = self.runtime / ".stage1-old.tmp"
+        prior.write_bytes(b"preserve")
+        stage = self.s.tempfile.mkstemp
+
+        def pause(**kwargs):
+            staged = stage(**kwargs)
+            flag.write_bytes(b"fixture pause")
+            return staged
+
+        with mock.patch.object(self.s.tempfile, "mkstemp", side_effect=pause):
+            state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["created"], state["held"]), (0, 1))
+        self.assertEqual(list(self.runtime.glob(".stage1-*.tmp")), [prior])
+        self.assertEqual(prior.read_bytes(), b"preserve")
+        self.assertEqual(flag.read_bytes(), b"fixture pause")
+        self.assertFalse((self.runtime / "igfb-prep-sample-topic.json").exists())
+
+    def test_racing_existing_output_is_never_replaced(self):
+        self._topics("sample topic")
+        target = self.runtime / "igfb-prep-sample-topic.json"
+        real_link = os.link if os.name != "nt" else os.rename
+        promote_name = "link" if os.name != "nt" else "rename"
+
+        def race(src, dst, **kwargs):
+            target.write_bytes(b"independent writer")
+            return real_link(src, dst, **kwargs)
+
+        with mock.patch.object(self.s.os, promote_name, side_effect=race):
+            state = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((state["created"], state["conflict"]), (0, 1))
+        self.assertEqual(target.read_bytes(), b"independent writer")
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_does_not_read_hardlinked_input_or_run_changed_pinned_recipe(self):
+        original = self.runtime / "original.json"
+        original.write_text('{"topics": ["protected content"]}')
+        topics = self.runtime / "stage1-topics.json"
+        try:
+            os.link(original, topics)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        with mock.patch.object(self.s.os, "open", side_effect=AssertionError("linked input not readable")):
+            self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["state"], "error")
+        topics.unlink()  # Fixture only.
+        self._topics("safe topic")
+        result = self.s._run_content(SCRIPTS, self.runtime, "igfb_prep", pins={"igfb_prep": "0" * 64})
+        self.assertEqual(result["reason"], "content_recipe_unavailable")
+        self.assertFalse(list(self.runtime.glob("igfb-prep-*.json")))
+        self.assertEqual(original.read_text(), '{"topics": ["protected content"]}')
+
+
+class V1OneTapTests(unittest.TestCase):
+    def setUp(self):
+        self.m = load_kit_module("laptop_runtime_mirror.py")
+
+    def test_launcher_only_invokes_the_bounded_resume_and_is_crlf(self):
+        raw = (KIT_SOURCE / "0-ONE-TAP-V1.cmd").read_bytes()
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""))
+        actions = [line for line in raw.decode("ascii").splitlines() if not line.startswith("rem ")]
+        self.assertEqual(actions, [
+            "@echo off",
+            "setlocal EnableExtensions DisableDelayedExpansion",
+            'set "NoDefaultCurrentDirectoryInExePath=1"',
+            r'python -I -B "%~dp0app\scripts\laptop_runtime_mirror.py" --one-tap-resume',
+            'set "V1_RC=%ERRORLEVEL%"',
+            'if "%V1_RC%"=="9009" echo HOLD: Trusted Python not available. Nothing was started.',
+            r'"%SystemRoot%\System32\timeout.exe" /T 15 /NOBREAK >nul 2>&1',
+            "exit /b %V1_RC%",
+        ])
+
+    def test_no_device_no_read_or_write_and_no_pin_override(self):
+        m = self.m
+        with (mock.patch.object(m, "_native_windows", return_value=False),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("no native query")),
+              mock.patch.object(m, "_one_tap_binding", side_effect=AssertionError("no binding read")),
+              mock.patch.object(m, "_bridge_writer", side_effect=AssertionError("no writer")),
+              mock.patch("builtins.print") as output):
+            self.assertEqual(m.main(["--one-tap-status"]), 2)
+            self.assertEqual(m.main(["--one-tap-resume"]), 2)
+        self.assertIn("Install ki files: native_windows_required", [call.args[0] for call in output.call_args_list])
+        for extra in (["--watch"], ["--source-dir", "unused"], ["--dest-dir", "unused"],
+                      ["--release-sha256", "1" * 64], ["--receipt-sha256", "2" * 64]):
+            for mode in ("--one-tap-status", "--one-tap-resume"):
+                with self.subTest(mode=mode, extra=extra), mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                    m.main([mode, *extra])
+
+    def test_one_tap_does_not_even_probe_a_trading_install_route(self):
+        m = self.m
+        root = Path.cwd() / "Trading" / "Khattri-Supreme-V1" / "CORE-LIVE" / "KHATTRI-SUPREME-V1"
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(Path, "lstat", side_effect=AssertionError("protected path must not be probed")),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=AssertionError("must hold before native query"))):
+            result = m._one_tap_status(root)
+        self.assertEqual(result["install"], "reviewed_physical_install_required")
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertIs(result["trading_accessed"], False)
+
+    def test_one_tap_modes_do_not_write_a_sidecar_crash_receipt(self):
+        m = self.m
+        with (mock.patch.object(m, "_replace_bridge_report") as writer, mock.patch("builtins.print"),
+              mock.patch.object(m, "_one_tap_status", side_effect=RuntimeError("fixture"))):
+            for mode in ("--one-tap-status", "--one-tap-resume"):
+                self.assertEqual(m._guarded_main([mode]), 1)
+        writer.assert_not_called()
+
+    def test_quotes_only_current_paper_report_time_not_refresh_or_trade_details(self):
+        m = self.m
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp).resolve()
+            report = runtime / "nightly-status.json"
+            now = datetime.now(timezone.utc)
+            self.assertEqual(m._trading_observation(runtime, now)["state"], "paper_report_unavailable")
+            doc = {"schema": "KHATTRI_NIGHTLY_STATUS_V1", "generated_utc": now.isoformat(),
+                   "trading_paper_status": {"schema": "KHATTRI_TRADING_PAPER_STATUS_V1", "reported": True,
+                                            "state": "reported", "mode": "paper", "paper_only": True,
+                                            "fields": {"updated_utc": (now - timedelta(seconds=181)).isoformat(),
+                                                       "note": "not status metadata"}}}
+            report.write_text(json.dumps(doc))
+            hit = m._trading_observation(runtime, now)
+            self.assertEqual(hit["state"], "paper_report_not_current")
+            self.assertNotIn("not status metadata", json.dumps(hit))
+            doc["trading_paper_status"]["fields"]["updated_utc"] = (now + timedelta(seconds=1)).isoformat()
+            report.write_text(json.dumps(doc))
+            self.assertEqual(m._trading_observation(runtime, now)["state"], "paper_report_time_unconfirmed")
+            doc["trading_paper_status"]["mode"] = "live"
+            report.write_text(json.dumps(doc))
+            self.assertEqual(m._trading_observation(runtime, now)["state"], "paper_report_unconfirmed")
+            doc["trading_paper_status"]["state"] = "not_reported"
+            report.write_text(json.dumps(doc))
+            self.assertEqual(m._trading_observation(runtime, now)["state"], "paper_report_not_seen")
+
+    def test_local_query_uses_system_executable_and_exact_existing_task_only(self):
+        import ctypes
+
+        with tempfile.TemporaryDirectory() as tmp:
+            m = self.m
+            system = Path(tmp).resolve() / "System32"
+
+            def get_system_directory(buf, _size):
+                buf.value = str(system)
+                return len(buf.value)
+
+            with (mock.patch.object(m, "_native_windows", return_value=True),
+                  mock.patch.object(ctypes, "windll", create=True) as native,
+                  mock.patch("subprocess.run") as run):
+                native.kernel32.GetSystemDirectoryW.side_effect = get_system_directory
+                run.return_value = subprocess.CompletedProcess([], 0, stdout=b"xml")
+                self.assertEqual(m._local_logon_task_xml(), b"xml")
+                argv = run.call_args.args[0]
+                self.assertEqual(argv, [str(system / "schtasks.exe"), "/Query", "/TN", m._LOGON_TASK, "/XML"])
+                self.assertEqual(run.call_args.kwargs["cwd"], system)
+                self.assertEqual(run.call_args.kwargs["timeout"], 5)
+                self.assertFalse(run.call_args.kwargs.get("shell", False))
+                run.side_effect = subprocess.TimeoutExpired(argv, 5)
+                self.assertEqual(m._local_logon_task_xml(), b"")
+
+    def test_matching_xml_is_config_only_other_tasks_hold(self):
+        m = self.m
+        root = Path("D:/Khattri-Supreme-V1/CORE-LIVE/KHATTRI-SUPREME-V1")
+        xml = _one_tap_task_xml(root, m)
+        expected = "logon_target_matches_configuration_only"
+        for raw in (xml.encode(), xml.encode("utf-16"), xml.encode("utf-16-le")):
+            self.assertEqual(m._logon_task_config(raw, root), expected)
+        for changed in (
+            xml.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>"),
+            xml.replace("LogonTrigger", "BootTrigger"),
+            xml.replace(m._START_LAUNCHER, "other.cmd"),
+            xml.replace("</Command>", "</Command><Arguments>/run</Arguments>"),
+            xml.replace("</Command>", "</Command><WorkingDirectory>C:/other</WorkingDirectory>"),
+            xml.replace("</Actions>", "<Exec><Command>extra</Command></Exec></Actions>"),
+            "<!DOCTYPE Task SYSTEM 'file:///example'>" + xml,
+            "x" * (m._TASK_XML_LIMIT + 1),
+        ):
+            with self.subTest(changed=changed[:80]):
+                self.assertNotEqual(m._logon_task_config(changed.encode(), root), expected)
+
+
 class V1123LoopManifestTests(unittest.TestCase):
-    def test_app_files_has_probe(self):
+    def test_app_files_has_probe_and_one_tap(self):
         kit_version = load_kit_module("kit_version.py")
         self.assertIn("app/scripts/e4d_probe.py", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
-        self.assertEqual(len(kit_version.APP_FILES), 43)
+        self.assertIn("0-ONE-TAP-V1.cmd", kit_version.APP_FILES)
+        self.assertIn("1-TAP-START-HERE.md", kit_version.APP_FILES)
+        self.assertEqual(len(kit_version.APP_FILES), 45)
 
-    def test_start_guard_present_and_crlf(self):
+    def test_start_routes_to_single_owner_and_is_crlf(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
-        text = raw.decode("utf-8")
-        self.assertIn("smart preflight", text)
-        self.assertIn("boot_preflight.py", text)
-        self.assertIn('--port 8090', text)
-        self.assertIn("v11.", text)
-        self.assertGreater(raw.count(b"\r\n"), 100)
+        self.assertIn(b'core_supervisor.py" --watch', raw)
+        self.assertNotIn(b'boot_preflight.py', raw)  # No out-of-lease standalone preflight.
+        self.assertEqual(raw.count(b"\r\n"), raw.count(b"\n"))
 
     def test_readme_documents_v1114(self):
         text = (KIT_SOURCE / "README-START-HERE-V11.txt").read_text(encoding="utf-8")

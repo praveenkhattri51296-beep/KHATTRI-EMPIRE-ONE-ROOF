@@ -9,6 +9,7 @@ asserted as failures.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -21,6 +22,14 @@ KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
 sys.path.insert(0, str(REPO_ROOT / "app" / "scripts"))
 
 import alert_hook  # noqa: E402
+
+
+def _load_current_supervisor():
+    path = KIT_SOURCE / "app/scripts/core_supervisor.py"
+    spec = importlib.util.spec_from_file_location("_t1125_current_supervisor", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _write_tmp(content: str, suffix: str = ".json") -> Path:
@@ -188,23 +197,38 @@ class TestWorkerIntegration:
                     assert package.read(f"KHATTRI-SUPREME-V1/{relative}") == repo
 
 
-class TestStartCmdSignatureCarryOver:
-    """1-START cmd carries over owner signature bundle from prior kit folders."""
+class TestStartCmdSignatureBinding:
+    """The single runtime owner reuses only its own install's public bundle."""
 
-    def test_start_cmd_mentions_carry_over(self):
+    def test_start_delegates_and_does_not_copy_state_or_signature(self):
         cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
-        assert "SIG_CARRIED" in cmd
-        assert "owner-pub.pem" in cmd
-        assert "carried over" in cmd.lower() or "carry over" in cmd.lower()
-        assert "STATE_CARRIED" in cmd
-        assert "heartbeat.json" in cmd
-        assert "v11.27" in cmd
+        assert 'core_supervisor.py" --watch' in cmd
+        assert not any(token in cmd for token in ("SIG_CARRIED", "STATE_CARRIED", "heartbeat.json"))
 
-    def test_start_cmd_never_resets_signature_bound_false(self):
-        cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
-        # owner_signature_bound should never be reset to false in carry-over logic
-        assert "owner_signature_bound=false" not in cmd.lower().replace(" ", "")
-        assert "SIG_CARRIED=1" in cmd or "SIG_CARRIED=0" in cmd
+    def test_signature_arguments_require_the_complete_same_install_bundle(self):
+        sup = _load_current_supervisor()
+        with tempfile.TemporaryDirectory() as tmp:
+            kit = Path(tmp).resolve() / "kit"
+            rel = sup.WORKER_RELS[0]
+            worker = kit / rel
+            worker.parent.mkdir(parents=True)
+            worker.touch()
+            runtime = kit / "runtime"
+            public = kit / "KHATTRI-BLIND-OUTPUT" / "SAFE-UPLOAD-TO-DRIVE"
+            public.mkdir(parents=True)
+            pairs = {"--owner-pubkey": "owner-pub.pem", "--owner-attestation": "owner-attestation.json",
+                     "--owner-signature": "owner-attestation.sig", "--blind-manifest-path": "blind-manifest.json"}
+            for name in pairs.values():
+                (public / name).write_bytes(b"synthetic argv fixture")
+            argv = sup._worker_argv(kit, runtime, rel)
+            assert "--require-owner-signature" in argv
+            for flag, name in pairs.items():
+                assert argv[argv.index(flag) + 1] == str(public / name)
+            assert not runtime.exists()
+            (public / "owner-attestation.sig").unlink()
+            incomplete = sup._worker_argv(kit, runtime, rel)
+            assert "--require-owner-signature" not in incomplete
+            assert not any(flag in incomplete for flag in pairs)
 
 
 class TestMultiDrivePool:
@@ -359,11 +383,12 @@ class TestV1127PWA:
         assert "live-status.html" in mod.MIRRORABLE
         assert "live-readiness.json" in mod.MIRRORABLE
 
-    def test_start_cmd_binds_local_network(self):
-        """Worker binds to 0.0.0.0 so phone on same Wi-Fi can reach it."""
-        cmd = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
-        assert "--health-host 0.0.0.0" in cmd
-        assert "--health-host 127.0.0.1" not in cmd
+    def test_supervisor_preserves_explicit_local_network_bind(self):
+        """Check argv without starting a worker or listening socket."""
+        sup = _load_current_supervisor()
+        argv = sup._worker_argv(KIT_SOURCE, KIT_SOURCE / "runtime", sup.WORKER_RELS[0])
+        assert argv[argv.index("--health-host") + 1] == "0.0.0.0"
+        assert argv[argv.index("--health-port") + 1] == "8090"
 
     def test_pwa_meta_tags_present(self):
         html = (REPO_ROOT / "live-status.html").read_text(encoding="utf-8")

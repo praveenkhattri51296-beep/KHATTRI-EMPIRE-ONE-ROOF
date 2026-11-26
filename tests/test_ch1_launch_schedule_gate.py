@@ -305,16 +305,36 @@ class CH1LaunchScheduleGateTests(unittest.TestCase):
         def slot_bad_time(data):
             data["cross_platform_staging"]["aligned_time_slots"][0]["publish_time_utc"] = "25:99"
 
-        def slot_ch1_window_only(data):
-            data["cross_platform_staging"]["aligned_time_slots"][0]["publish_time_utc"] = "13:00"
-
         for fn in (flip_language, drop_manual_review, claim_doc_only_false,
                    slot_authorizes, slot_unknown_platform, slot_bad_time):
             self.assertTrue(mutated(fn), f"{fn.__name__} must fail closed")
 
         # A CH2 slot at 13:00 UTC is outside CH1's Crossover window but valid for
         # the non-CH1 platform, so staging must not borrow CH1's window rule.
-        self.assertEqual(mutated(slot_ch1_window_only), [])
+        self.assertEqual(staging["aligned_time_slots"][0]["publish_time_utc"], "13:00")
+
+    def test_schedule_rejects_duplicate_ids_and_disagreeing_time_views(self):
+        schedule = json.loads((ROOT / gate.SCHEDULE_REL).read_text())
+        assets = json.loads((ROOT / gate.ASSETS_REL).read_text())
+        for target, field, value, failure in (
+            ("ch1", "publish_time_ist", "20:35", "slot UTC and Asia/Kolkata times disagree"),
+            ("ch2", "publish_time_ist", "17:30", "staging slot UTC and Asia/Kolkata times disagree"),
+            ("ch2", "publish_time_utc", "12:00", "aligned UTC time differs"),
+            ("ch2", "timezone", "UTC", "staging slot UTC and Asia/Kolkata times disagree"),
+            ("ch2", "slot_id", schedule["slots"][0]["slot_id"], "invalid or duplicate"),
+            ("ch2", "slot_id", "IG_STANDBY_1", "invalid or duplicate"),
+            ("ch2", "slot_id", [], "invalid or duplicate"),
+        ):
+            with self.subTest(target=target, field=field, value=value):
+                changed = copy.deepcopy(schedule)
+                slot = (changed["slots"][0] if target == "ch1"
+                        else changed["cross_platform_staging"]["aligned_time_slots"][0])
+                self.assertNotEqual(slot.get(field), value)
+                slot[field] = value
+                errors = gate.validate_schedule(changed, assets)
+                self.assertTrue(any(failure in err for err in errors), errors)
+        self.assertEqual(gate._ist_clock("20:30"), "02:00")  # wrap midnight
+        self.assertEqual(gate.validate_schedule(schedule, assets), [])  # CH1 queue references are not new slots
 
         # Older configs without the section stay valid: the block is additive.
         legacy = copy.deepcopy(schedule)

@@ -39,8 +39,11 @@ class SystemManifestTests(unittest.TestCase):
         source = MODULE_PATH.parents[2]
         start = (source / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
         updater = (source / "9-APPLY-PENDING-UPDATE.cmd").read_text(encoding="utf-8")
-        self.assertIn(r"D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1", start)
-        self.assertIn(r"D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1", updater)
+        supervisor = (source / "app/scripts/core_supervisor.py").read_text(encoding="utf-8")
+        self.assertIn(r"D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1", supervisor)
+        self.assertIn('core_supervisor.py" --watch', start)
+        self.assertIn("exit /b 2", updater)
+        self.assertNotIn("auto_updater.py", updater)
         self.assertNotIn(r"G:\My Drive\00-KHATTRI-LAPTOP-24X7-CORE-V11", updater)
 
     def test_missing_reports_remain_unknown_not_healthy(self):

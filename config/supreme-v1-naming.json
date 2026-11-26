@@ -5,6 +5,16 @@
   "canonical_slug": "KHATTRI-SUPREME-V1",
   "canonical_windows_root": "D:\\Khattri-Supreme-V1\\CORE-LIVE\\KHATTRI-SUPREME-V1",
   "legacy_windows_root": "D:\\Khattri-Supreme-V1\\CORE-LIVE\\Khattri-Sovereign-Core-v11",
+  "windows_runtime": {
+    "owner": "app/scripts/core_supervisor.py",
+    "mutex": "Global\\KhattriSupremeV1.Runner",
+    "existing_tasks": ["KhattriSovereignCoreV11", "KhattriSovereignCoreV11-KeepAlive"],
+    "cleanup": "terminate and drain only the Windows Job created for that role",
+    "unverified_orphans": "hold; no PID, port, image-name, window-title or PM2 takeover",
+    "utc_offsets": ["+00:00", "Z"],
+    "ist_timezone": "Asia/Kolkata",
+    "ist_offset": "+05:30"
+  },
   "drive": {
     "canonical_folder_name": "KHATTRI SUPREME V1",
     "canonical_folder_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
@@ -92,6 +102,7 @@
   "boundaries": {
     "network_calls": false,
     "real_money_access": false,
+    "trading_finance_access": false,
     "ch2_unlock": false,
     "permanent_deletion": false,
     "external_publish": false

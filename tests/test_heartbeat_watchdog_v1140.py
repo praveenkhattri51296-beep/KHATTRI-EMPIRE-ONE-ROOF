@@ -1,4 +1,4 @@
-"""v11.40: bounded heartbeat-age check that makes KeepAlive resurrect a stale worker."""
+"""Legacy read-only heartbeat probe remains available; it cannot launch V1."""
 import json
 import tempfile
 import unittest
@@ -41,7 +41,7 @@ class HeartbeatWatchdogTests(unittest.TestCase):
             symlink.symlink_to(self._write(root, 15))
             self.assertFalse(check(root / "link.json", 120)[0])
 
-    def test_cli_exit_codes_and_keepalive_wiring(self):
+    def test_cli_exit_codes_and_no_keepalive_takeover(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._write(Path(tmp), 10)
             self.assertEqual(main(["--path", str(path), "--max-age", "120"]), 0)
@@ -56,11 +56,10 @@ class HeartbeatWatchdogTests(unittest.TestCase):
         self.assertEqual((kit_source / "heartbeat_watchdog.py").read_bytes(),
                          (ROOT / "scripts" / "heartbeat_watchdog.py").read_bytes())
         keepalive = (kit_source / "10-KEEPALIVE.cmd").read_text(encoding="utf-8")
-        self.assertIn("heartbeat_watchdog.py", keepalive)
-        self.assertIn("--max-age 300", keepalive)
-        self.assertIn("STALE_HB", keepalive)
-        self.assertIn("1-START-LIVE-24X7-CORE-V11.cmd", keepalive)
-        self.assertIn("replace(b'\\r\\n',b'\\n').replace(b'\\n',b'\\r\\n')", keepalive)
+        self.assertIn('core_supervisor.py" --watch', keepalive)
+        self.assertNotIn("heartbeat_watchdog.py", keepalive)
+        self.assertNotIn("STALE_HB", keepalive)
+        self.assertNotIn("netstat", keepalive)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""V1 status-only link to the existing Drive Desktop sync folder.
+"""V1 status link and bounded local prep entry for the existing kit.
 
 The CLI writes one derived SYSTEM-MANIFEST.json in KHATTRI SUPREME V1's
 03-RUNTIME-PROOF folder. It never falls back to an old kit or copies local
@@ -13,6 +13,11 @@ rechecks only that folder, the local reports, and the fixed installed files
 when pinned. On Windows it tags a matching proof with the mirror process's
 run ID. --capture-windows-receipt reads that exact local artifact without
 starting a watcher. --review-proof checks a downloaded receipt without writing.
+--one-tap-status checks the binding and task without writes. --one-tap-resume
+uses the same reviewed native route and fresh matching runtime evidence to
+run only the existing staged topic and idea prep; it cannot start the legacy
+updater, install/start tasks or publish. The trading row quotes freshness of
+the existing redacted paper-status export, never a broker or trading path.
 Nothing here repairs or activates a release, authorizes remote access, or
 attests device identity. Handoff and provider readback are separate checks.
 """
@@ -20,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -34,6 +38,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
+from types import ModuleType
 from uuid import uuid4
 
 SCHEMA = "KHATTRI_RUNTIME_MIRROR_V2"
@@ -591,7 +596,7 @@ def detect_bridge_dest() -> tuple[Path | None, str]:
     """Select one existing canonical home, without traversing other folders."""
     homes: set[Path] = set()
     for root in candidate_roots():
-        if root.name.casefold() != "my drive" or not root.is_absolute():
+        if root.name.casefold() != "my drive" or not root.is_absolute() or _one_tap_protected_route(root):
             continue
         home = root / CANONICAL_KIT_SYNC_FOLDER_NAME
         try:
@@ -714,15 +719,21 @@ def _update_route(updater: dict, v1_home: Path) -> str:
 @lru_cache(maxsize=1)
 def _load_kit_checker():
     # The launcher uses python -I. Load only the exact local sibling, never
-    # code from the sync folder or from the updater's reported path.
-    path = Path(__file__).resolve(strict=True).with_name("kit_version.py")
-    if not _plain(path, stat.S_ISREG):
-        raise ImportError("invalid kit checker")
-    spec = importlib.util.spec_from_file_location("_v1_kit_checker", path)
-    if spec is None or spec.loader is None:
+    # code from the sync folder or from the updater's reported path. The
+    # existing supervisor can start us by the canonical Windows junction.
+    script = Path(__file__).absolute()
+    root = _physical_kit_root(script.parents[2])
+    if root is None:
+        raise ImportError("invalid kit checker root")
+    path = root / "app" / "scripts" / "kit_version.py"
+    if not all(_plain_local_info(p.lstat(), stat.S_ISDIR) for p in reversed(path.parents)):
+        raise ImportError("invalid kit checker route")
+    raw = _read_plain_local_bytes(path)
+    if not raw:
         raise ImportError("kit checker unavailable")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = ModuleType("_v1_kit_checker")
+    module.__file__ = str(path)
+    exec(compile(raw, str(path), "exec"), module.__dict__)
     return module
 
 
@@ -812,6 +823,8 @@ def _bridge_snapshot(runtime: Path, now: datetime | None, *, v1_home: Path, pin:
     layout = layout_issue or ("single_core_trio_names_only" if layout_checked else "not_checked")
     # A writer may legitimately finish a report while this pass reads its
     # inputs. Sample UTC afterwards, before starting the byte comparison.
+    # Keep an explicit fixture clock, if supplied, for the later paper quote.
+    quote_clock = now
     now = _bridge_utc(now)
     epoch = worker.get("sidecar_epoch")
     worker_version = _version(epoch.get("version")) if isinstance(epoch, dict) else None
@@ -850,6 +863,11 @@ def _bridge_snapshot(runtime: Path, now: datetime | None, *, v1_home: Path, pin:
             and any(doc.get("publish_authorized") is not False for doc in (worker, scheduler, updater))):
         payload["state"] = "publisher_boundary_unconfirmed"
     _add_pinned_readback(payload, runtime, v1_home, now, pin, updater)
+    if _native_windows() and payload["state"] == BRIDGE_PINNED_STATE:
+        payload["trading_observation"] = _trading_observation(runtime, quote_clock)
+        prep = _prep_counts(checks.get("modules")) if test_sample["state"] == "current" else {}
+        if prep:
+            test_sample["content_prep"] = prep
     return payload
 
 
@@ -863,6 +881,13 @@ def _recheck_handoff_times(payload: dict, now: datetime) -> None:
     stage1 = payload["local_stage1_summary"]
     if stage1["state"] == "current":
         stage1.update(_sample(stage1["at_utc"], now, 7200))
+    if stage1["state"] != "current":
+        stage1.pop("content_prep", None)
+    trade = payload.get("trading_observation", {})
+    if trade.get("state") == "fresh_paper_report_only":
+        expiry, source = (_read_utc(trade.get(key)) for key in ("fresh_through_utc", "reported_utc"))
+        if expiry is None or source is None or not source <= now <= expiry:
+            trade["state"] = "paper_report_not_current"
     state = payload["state"]
     if state not in ("matching_local_reports", BRIDGE_PINNED_STATE):
         return
@@ -1069,7 +1094,7 @@ def _bridge_halted(runtime: Path) -> bool:
     return False
 
 
-def _owned_proof(dest: Path, writer: str) -> tuple[dict | None, str | None]:
+def _owned_proof(dest: Path, writer: str, *, read_report=None) -> tuple[dict | None, str | None]:
     # Detect conflicts without inspecting other files or destinations.
     for count, path in enumerate(dest.iterdir(), 1):
         if count > 1024:
@@ -1082,7 +1107,7 @@ def _owned_proof(dest: Path, writer: str) -> tuple[dict | None, str | None]:
         target.lstat()
     except FileNotFoundError:
         return None, None
-    doc = _read_bridge_report(target)
+    doc = (_read_bridge_report if read_report is None else read_report)(target)
     if doc.get("schema") != BRIDGE_PROOF_SCHEMA or doc.get("writer_id") != writer:
         return None, "unknown_status_owner"
     return doc, None
@@ -1166,7 +1191,7 @@ def _capture_windows_receipt(source_dir: str, pin: dict) -> tuple[int, dict]:
     if not _native_windows():
         return hold("native_windows_required")
     try:
-        runtime = Path(clean_path_arg(source_dir))
+        runtime = _physical_runtime_path(Path(clean_path_arg(source_dir)))
         if not runtime.is_absolute() or ".." in runtime.parts or runtime.name.casefold() != "runtime":
             return hold("installed_runtime_route_invalid")
         dest, reason = detect_bridge_dest()
@@ -1220,10 +1245,474 @@ def _capture_windows_receipt(source_dir: str, pin: dict) -> tuple[int, dict]:
         return hold("native_readback_unavailable")
 
 
+_LOGON_TASK = r"\KhattriSovereignCoreV11"
+_START_LAUNCHER = "1-START-LIVE-24X7-CORE-V11.cmd"
+_LOGON_CONFIG_MATCH = "logon_target_matches_configuration_only"
+_CORE_LIVE_SLOT = r"D:\Khattri-Supreme-V1\CORE-LIVE"
+_LEGACY_CORE_NAME = "Khattri-Sovereign-Core-v11"
+_TASK_XML_LIMIT = 64 * 1024
+_TASK_NS = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+
+
+def _local_logon_task_xml() -> bytes:
+    """Read one existing local task, never using a PATH lookup or a shell."""
+    if not _native_windows():
+        return b""
+    import ctypes
+    import subprocess
+
+    directory = ctypes.create_unicode_buffer(32768)
+    length = ctypes.windll.kernel32.GetSystemDirectoryW(directory, len(directory))
+    if not 0 < length < len(directory):
+        return b""
+    system = Path(directory.value)
+    if not system.is_absolute() or system.drive.startswith("\\\\"):
+        return b""
+    try:
+        result = subprocess.run(
+            [str(system / "schtasks.exe"), "/Query", "/TN", _LOGON_TASK, "/XML"],
+            cwd=system, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, timeout=5, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return b""
+    return result.stdout if result.returncode == 0 and len(result.stdout) <= _TASK_XML_LIMIT else b""
+
+
+def _logon_task_config(raw: bytes, root: Path) -> str:
+    """Recognize one enabled logon target. Configuration is not a run receipt."""
+    from xml.etree import ElementTree
+
+    if not raw or len(raw) > _TASK_XML_LIMIT:
+        return "existing_logon_task_unavailable"
+    try:
+        if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = raw.decode("utf-16")
+        elif raw.startswith(b"<\x00"):
+            text = raw.decode("utf-16-le")
+        else:
+            text = raw.decode("utf-8-sig")
+        if "<!" in text:  # No DTD, entities or other markup declarations.
+            return "task_definition_unreviewable"
+        task = ElementTree.fromstring(text.strip())
+    except (UnicodeError, ElementTree.ParseError, ValueError):
+        return "task_definition_unreviewable"
+    ns = _TASK_NS
+    if task.tag != ns + "Task" or any(len(task.findall(ns + name)) != 1
+                                     for name in ("Settings", "Triggers", "Actions")):
+        return "task_definition_unreviewable"
+    settings, triggers, actions = (task.find(ns + name) for name in ("Settings", "Triggers", "Actions"))
+    enabled = ns + "Enabled"
+    if len(settings.findall(enabled)) > 1 or settings.findtext(enabled, "true").strip().lower() not in {"true", "1"}:
+        return "logon_task_disabled_or_ambiguous"
+    if (len(triggers) != 1 or triggers[0].tag != ns + "LogonTrigger"
+            or len(triggers[0].findall(enabled)) > 1
+            or triggers[0].findtext(enabled, "true").strip().lower() not in {"true", "1"}):
+        return "enabled_logon_trigger_unconfirmed"
+    if len(actions) != 1 or actions[0].tag != ns + "Exec":
+        return "logon_target_unconfirmed"
+    action = actions[0]
+    command, arguments, working_dir = (ns + name for name in ("Command", "Arguments", "WorkingDirectory"))
+    commands = action.findall(command)
+    if (len(commands) != 1 or any(len(node) or node.tag not in {command, arguments, working_dir} for node in action)
+            or len(action.findall(arguments)) > 1 or action.findtext(arguments, "").strip()
+            or len(action.findall(working_dir)) > 1
+            or action.findtext(working_dir, "").strip().casefold() not in {"", str(root).casefold()}):
+        return "logon_target_unconfirmed"
+    target = (commands[0].text or "").strip()
+    if target.startswith('"') and target.endswith('"'):
+        target = target[1:-1]
+    if target.casefold() != str(root / _START_LAUNCHER).casefold():
+        return "logon_target_unconfirmed"
+    return _LOGON_CONFIG_MATCH
+
+
+def _plain_local_info(info, kind) -> bool:
+    return (_plain_stat(info, kind) and not getattr(info, "st_file_attributes", 0)
+            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _canonical_core_root() -> Path:
+    return Path(_CORE_LIVE_SLOT) / "KHATTRI-SUPREME-V1"
+
+
+def _physical_kit_root(root: Path) -> Path | None:
+    """Check the supervisor's exact, already-existing alias; never follow a link."""
+    if not root.is_absolute() or root.drive.startswith("\\\\") or ".." in root.parts:
+        return None
+
+    def junction_id(info):
+        if (stat.S_ISDIR(info.st_mode) and getattr(info, "st_file_attributes", 0)
+                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+                and getattr(info, "st_reparse_tag", None) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+                and info.st_ino > 0):
+            return info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns
+        return None
+
+    try:
+        if not all(_plain_local_info(p.lstat(), stat.S_ISDIR) for p in reversed(root.parents)):
+            return None
+        entry = root.lstat()
+        if _plain_local_info(entry, stat.S_ISDIR):
+            return root
+        if not _native_windows() or root != _canonical_core_root():
+            return None
+        legacy = root.with_name(_LEGACY_CORE_NAME)
+        before = junction_id(entry)
+        if (before is not None and os.readlink(root).removeprefix("\\\\?\\").casefold() == str(legacy).casefold()
+                and _plain_local_info(legacy.lstat(), stat.S_ISDIR) and before == junction_id(root.lstat())):
+            return legacy
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _physical_runtime_path(path: Path) -> Path:
+    if _native_windows() and path == _canonical_core_root() / "runtime":
+        root = _physical_kit_root(path.parent)
+        if root is None:
+            raise OSError("canonical install route unavailable")
+        return root / "runtime"
+    return path
+
+
+def _plain_local_identity(info, *, cross_view: bool = False) -> tuple | None:
+    if not _plain_local_info(info, stat.S_ISREG) or info.st_nlink != 1:
+        return None
+    # Match path to descriptor by the shared Windows birth time, without
+    # masking descriptor change time on the later fstat-to-fstat check.
+    timestamp = info.st_ctime_ns
+    if cross_view and hasattr(info, "st_file_attributes"):
+        timestamp = getattr(info, "st_birthtime_ns", timestamp)
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, timestamp
+
+
+def _read_plain_local_bytes(path: Path, limit: int = BRIDGE_REPORT_LIMIT) -> bytes:
+    """Read only an expected local file. Refuse hard links and reparse points."""
+    try:
+        info = path.lstat()
+        before = _plain_local_identity(info)
+        if before is None or not 0 < before[2] <= limit:
+            return b""
+        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if _plain_local_identity(opened, cross_view=True) != _plain_local_identity(info, cross_view=True):
+                return b""
+            raw = stream.read(limit + 1)
+            if (_plain_local_identity(opened) != _plain_local_identity(os.fstat(stream.fileno()))
+                    or before != _plain_local_identity(path.lstat()) or len(raw) != before[2]):
+                return b""
+        return raw
+    except (OSError, ValueError):
+        return b""
+
+
+def _one_tap_binding(path: Path) -> dict:
+    # Binding is a folder/release pin. It is not a device credential.
+    return _decode_bridge_report(_read_plain_local_bytes(path))
+
+
+def observe_bound_v1_update_feed(runtime: Path, explicit: Path | None) -> tuple[Path | None, str]:
+    """Read the already bound current release for the existing updater watch.
+
+    No bind, swap, history scan, receipt write or update authorization here.
+    The mirror still checks its own fresh signals and readback separately.
+    """
+    if _bridge_halted(runtime):
+        return None, "paused_or_halted"
+    dest, reason = detect_bridge_dest()
+    if dest is None:
+        return None, reason
+    core = dest.parent / BRIDGE_UPDATE_DIR
+    if explicit is not None and explicit != core:
+        return None, "explicit_feed_not_bound_core"
+    binding_path = runtime / BRIDGE_BINDING
+    binding = _one_tap_binding(binding_path)
+    pin = binding.get("release_pin")
+    if (not isinstance(pin, dict) or not _writer_id(binding)
+            or pin != _release_pin(pin.get("version"), pin.get("release_sha256"), pin.get("main_commit"))
+            or not _matches_binding(binding, dest)):
+        return None, "existing_pinned_binding_required"
+    issue = _audit_update_layout(dest.parent, version=pin["version"])
+    if issue:
+        return None, issue
+    if not _readback_matches(runtime, dest.parent, pin):
+        return None, "installed_readback_unconfirmed"
+    if (detect_bridge_dest()[0] != dest or _one_tap_binding(binding_path) != binding
+            or not _matches_binding(binding, dest) or _bridge_halted(runtime)):
+        return None, "bound_route_changed_during_watch"
+    issue = _audit_update_layout(dest.parent, version=pin["version"])
+    return (None, issue) if issue else (core, "pinned_v1_core_match")
+
+
+_TRADING_REPORT_AGE_SECONDS = 180
+
+
+def _trading_observation(runtime: Path, now: datetime | None = None) -> dict:
+    """No direct access to Trading: consume just the existing kit's quote."""
+    result = {"state": "paper_report_unavailable", "reported_utc": None, "fresh_through_utc": None,
+              "live_trading_verified": False, "trading_accessed": False}
+    try:
+        if not all(_plain_local_info(p.lstat(), stat.S_ISDIR) for p in (*reversed(runtime.parents), runtime)):
+            return result
+    except OSError:
+        return result
+    nightly = _decode_bridge_report(_read_plain_local_bytes(runtime / "nightly-status.json"))
+    quote = nightly.get("trading_paper_status")
+    if nightly.get("schema") != "KHATTRI_NIGHTLY_STATUS_V1" or not isinstance(quote, dict):
+        return result
+    if quote.get("schema") != "KHATTRI_TRADING_PAPER_STATUS_V1":
+        return {**result, "state": "paper_report_unconfirmed"}
+    if quote.get("state") == "not_reported":
+        return {**result, "state": "paper_report_not_seen"}
+    if (quote.get("state") != "reported" or quote.get("mode") != "paper" or quote.get("paper_only") is not True
+            or quote.get("reported") is not True):
+        return {**result, "state": "paper_report_unconfirmed"}
+    fields = quote.get("fields")
+    # The writer of the paper report supplies its own time. A fresh nightly
+    # poll (or provider mtime) cannot make stale trading evidence current.
+    observed = _read_utc(nightly.get("generated_utc"))
+    source = _read_utc(fields.get("updated_utc")) if isinstance(fields, dict) else None
+    instant = _bridge_utc(now)
+    if observed is None or source is None or not source <= observed <= instant:
+        return {**result, "state": "paper_report_time_unconfirmed"}
+    sample = _sample(source.isoformat(), instant, _TRADING_REPORT_AGE_SECONDS)
+    return {**result, "reported_utc": sample["at_utc"], "fresh_through_utc": sample["fresh_through_utc"],
+            "state": "fresh_paper_report_only" if sample["state"] == "current" else "paper_report_not_current"}
+
+
+_ONE_TAP_PROTECTED_PARTS = frozenset({
+    ".secure", "personal_encrypted_vault", "00-token-security-vault",
+    "09-version-history", "trading", "runtime",
+})
+
+
+def _one_tap_protected_route(path: Path) -> bool:
+    # Inspect names only; do not look up any file or other repo there.
+    return any(p in _ONE_TAP_PROTECTED_PARTS or "do not touch" in p
+               for p in (piece.casefold() for piece in path.parts))
+
+
+def _one_tap_status(root: Path, *, resume: bool = False) -> dict:
+    """Read one physical kit and, if requested and eligible, run its prep."""
+    result = {
+        "install": "not_checked", "windows_logon_task": "not_checked",
+        "review_scope": "local_only", "execution_state": "hold",
+        "autostart_verified": False, "provider_delivery_verified": False,
+        "live_deployment_verified": False, "pending_actions_started": 0,
+        "publish_authorized": False, "files_changed": False,
+        "trading": "protected_out_of_scope", "trading_accessed": False,
+    }
+
+    def held(reason):
+        return {**result, "install": reason, "windows_logon_task": reason}
+
+    if not _native_windows():
+        return held("native_windows_required")
+    try:
+        parts = tuple(piece.casefold() for piece in root.parts)
+        if (not root.is_absolute() or root.drive.startswith("\\\\") or ".." in parts
+                or parts[-3:-1] != ("khattri-supreme-v1", "core-live")
+                or parts[-1] not in {"khattri-supreme-v1", "khattri-sovereign-core-v11"}
+                or "my drive" in parts or _one_tap_protected_route(root)):
+            return held("reviewed_physical_install_required")
+        physical = _physical_kit_root(root)
+        if (physical is None or physical.resolve(strict=True) != physical
+                or not all(_plain_local_info(p.lstat(), stat.S_ISDIR)
+                           for p in (physical / "app", physical / "runtime"))):
+            return held("reviewed_physical_install_required")
+        checked_alias = root if root != physical else None
+        root = physical
+        runtime = root / "runtime"
+        if _bridge_halted(runtime):
+            return held("paused_or_halted")
+        raw_task = _local_logon_task_xml()
+        task = _logon_task_config(raw_task, root)
+        canonical = _canonical_core_root()
+        if (task == "logon_target_unconfirmed" and root == canonical.with_name(_LEGACY_CORE_NAME)
+                and _logon_task_config(raw_task, canonical) == _LOGON_CONFIG_MATCH
+                and _physical_kit_root(canonical) == root):
+            checked_alias = canonical
+            task = _LOGON_CONFIG_MATCH
+        result["windows_logon_task"] = task
+        # Make sure the manifest used to select approved recipe bytes is the
+        # one actually compared in readback, not a later replacement.
+        manifest_path = root / "VERSION.json"
+        manifest = _read_plain_local_bytes(manifest_path) if resume else b""
+        manifest_identity = _plain_local_identity(manifest_path.lstat()) if manifest else None
+        binding_path = runtime / BRIDGE_BINDING
+        binding = _one_tap_binding(binding_path)
+        pin = binding.get("release_pin")
+        if (not isinstance(pin, dict) or not _writer_id(binding)
+                or pin != _release_pin(pin.get("version"), pin.get("release_sha256"), pin.get("main_commit"))):
+            result["install"] = "existing_pinned_binding_required"
+        else:
+            raw = binding.get("proof_dir")
+            dest = Path(raw) if isinstance(raw, str) and 0 < len(raw) <= 1024 else None
+            if (dest is None or not dest.is_absolute() or dest.drive.startswith("\\\\") or ".." in dest.parts
+                    or _one_tap_protected_route(dest)
+                    or tuple(p.casefold() for p in dest.parts[-3:]) != (
+                        "my drive", CANONICAL_KIT_SYNC_FOLDER_NAME.casefold(), BRIDGE_PROOF_DIR.casefold())
+                    or dest.resolve(strict=True) != dest or not _matches_binding(binding, dest)):
+                result["install"] = "bound_proof_route_unconfirmed"
+            else:
+                issue = _audit_update_layout(dest.parent, version=pin["version"])
+                if issue:
+                    result["install"] = issue
+                elif not _readback_matches(runtime, dest.parent, pin):
+                    result["install"] = "installed_bytes_unconfirmed"
+                elif _one_tap_binding(binding_path) != binding or not _matches_binding(binding, dest):
+                    result["install"] = "binding_changed_during_readback"
+                else:
+                    result["install"] = (_audit_update_layout(dest.parent, version=pin["version"])
+                                         or "installed_files_match_saved_pin_only")
+                    if resume and result["install"] == "installed_files_match_saved_pin_only" and not _bridge_halted(runtime):
+                        return _resume_pending_content(
+                            root, runtime, dest, binding, manifest, manifest_identity, result,
+                            checked_alias=checked_alias)
+        return held("paused_or_halted") if _bridge_halted(runtime) else result
+    except (OSError, ValueError, RuntimeError):
+        return held("local_readback_unavailable")
+
+
+_ONE_TAP_PREP = ("igfb_prep", "pillar_package")
+_PREP_REASONS = frozenset({
+    "topics_missing", "ideas_missing", "halt_or_route_unconfirmed", "halt_or_input_drift",
+    "unsafe_or_unreadable_content_input", "content_list_invalid_or_over_limit",
+    "content_recipe_unavailable", "some_content_items_unresolved",
+})
+
+
+def _prep_counts(modules: object) -> dict:
+    if not isinstance(modules, dict):
+        return {}
+    counts = ("created", "reused", "conflict", "invalid", "held")
+    result = {}
+    for name in _ONE_TAP_PREP:
+        row = modules.get(name)
+        if (isinstance(row, dict) and row.get("state") in ("ok", "partial", "error", "pending")
+                and all(type(row.get(k)) is int and 0 <= row[k] <= 20 for k in counts)):
+            result[name] = {"state": row["state"], **{k: row[k] for k in counts}}
+            reason = row.get("reason")
+            if isinstance(reason, str) and reason in _PREP_REASONS:
+                result[name]["reason"] = reason
+    return result
+
+
+def _load_pinned_stage1(root: Path, manifest: bytes):
+    entries = _decode_bridge_report(manifest).get("files")
+    if not isinstance(entries, dict):
+        raise ValueError("recipe_index_unavailable")
+    pins = {}
+    scripts = root / "app" / "scripts"
+    if not _plain_local_info(scripts.lstat(), stat.S_ISDIR):
+        raise ValueError("recipe_route_unavailable")
+    for name in ("stage1_suite", *_ONE_TAP_PREP):
+        entry = entries.get(f"app/scripts/{name}.py")
+        sha = entry.get("sha256") if isinstance(entry, dict) else None
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise ValueError("recipe_pin_unavailable")
+        pins[name] = sha
+    path = scripts / "stage1_suite.py"
+    raw = _read_plain_local_bytes(path)
+    if not raw or hashlib.sha256(raw).hexdigest() != pins["stage1_suite"]:
+        raise ValueError("recipe_pin_mismatch")
+    module = ModuleType("_v1_stage1_prep")
+    module.__file__ = str(path)
+    exec(compile(raw, str(path), "exec"), module.__dict__)
+    return module.resume_pending_content, pins
+
+
+def _resume_pending_content(root: Path, runtime: Path, dest: Path, binding: dict,
+                            manifest: bytes, manifest_identity: tuple | None, result: dict, *,
+                            checked_alias: Path | None = None) -> dict:
+    # This is local execution of a fixed prep list, not a release approval,
+    # authenticated device session, or a claim of observed ONLOGON execution.
+    result["trading_observation"] = _trading_observation(runtime)
+    result["resume_reason"] = "existing_logon_target_required"
+    if result["windows_logon_task"] != _LOGON_CONFIG_MATCH:
+        return result
+    if detect_bridge_dest()[0] != dest:
+        result["resume_reason"] = "existing_v1_route_ambiguous_or_unavailable"
+        return result
+    def read_proof():
+        return _owned_proof(dest, binding["writer_id"], read_report=_one_tap_binding)
+
+    payload, issue = read_proof()
+    if issue or not payload or not _valid_windows_run_id(payload.get(WINDOWS_RUN_FIELD)):
+        result["resume_reason"] = issue or "fresh_native_observer_report_required"
+        return result
+    pin = binding["release_pin"]
+    rc, reason = _review_pinned_report(payload, pin, None)
+    if rc:
+        result["resume_reason"] = reason
+        return result
+
+    def updater_current() -> bool:
+        updater = _decode_bridge_report(_read_plain_local_bytes(runtime / "auto-updater-status.json"))
+        return (updater.get("schema") == "KHATTRI_AUTO_UPDATER_STATUS_V1"
+                and updater.get("current_version") == pin["version"]
+                and updater.get("publish_authorized") is False and updater.get("decision") == "up_to_date"
+                and _update_route(updater, dest.parent) == "reported_v1_core_kit"
+                and _sample(updater.get("updated_utc"), _bridge_utc(None), BRIDGE_SIGNAL_MAX_AGE["updater"])["state"]
+                == "current")
+
+    if not updater_current():
+        result["resume_reason"] = "existing_update_route_not_current"
+        return result
+
+    runtime_id = _folder_identity(runtime)
+
+    def proof_current() -> bool:
+        current, issue = read_proof()
+        return (not issue and current is not None and current.get(WINDOWS_RUN_FIELD) == payload[WINDOWS_RUN_FIELD]
+                and _review_pinned_report(current, pin, None)[0] == 0)
+
+    def allowed() -> bool:
+        try:
+            return (manifest_identity is not None and runtime_id is not None
+                    and _folder_identity(runtime) == runtime_id
+                    and all(_plain_local_info(p.lstat(), stat.S_ISDIR)
+                            for p in (*reversed(root.parents), root, root / "app", runtime))
+                    and not _bridge_halted(runtime)
+                    and _plain_local_identity((root / "VERSION.json").lstat()) == manifest_identity
+                    and _read_plain_local_bytes(root / "VERSION.json") == manifest
+                    and _one_tap_binding(runtime / BRIDGE_BINDING) == binding
+                    and _matches_binding(binding, dest)
+                    and _audit_update_layout(dest.parent, version=pin["version"]) is None
+                    and updater_current() and proof_current()
+                    and (checked_alias is None or _physical_kit_root(checked_alias) == root)
+                    and not _bridge_halted(runtime))
+        except (OSError, RuntimeError, ValueError):
+            return False
+
+    result["resume_reason"] = "paused_or_evidence_changed"
+    if not allowed():
+        return result
+    try:
+        run, pins = _load_pinned_stage1(root, manifest)
+    except (OSError, ValueError, ImportError, AttributeError, SyntaxError):
+        result["resume_reason"] = "pinned_prep_recipe_unavailable"
+        return result
+    jobs = run(root, runtime, guard=allowed, pins=pins)
+    # Never pass topic text, paths or full file contents to the console.
+    summary = _prep_counts(jobs)
+    created = sum(row["created"] for row in summary.values())
+    blocked = (set(summary) != set(_ONE_TAP_PREP)
+               or any(row["state"] in {"error", "partial"} or row["held"] for row in summary.values()))
+    result.update(prep=summary, pending_actions_started=created, files_changed=created > 0,
+                  execution_state="prep_completed_with_holds" if created and blocked else
+                                  "prep_completed" if created else "hold" if blocked else "no_new_prep",
+                  resume_reason="independent_items_preserved" if blocked else
+                                "existing_pending_prep_completed" if created else "no_new_eligible_prep")
+    return result
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Write or review the single V1 status summary.")
-    parser.add_argument("--source-dir", default=str(Path(__file__).resolve().parents[2] / "runtime"),
-                        help="Existing local kit runtime folder")
+    parser.add_argument("--source-dir", help="Existing local kit runtime folder")
     parser.add_argument("--dest-dir", help="Optional exact check against the bound V1 proof folder")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--detect-only", action="store_true", help="Preview the candidate without writing")
@@ -1231,6 +1720,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     modes.add_argument("--review-proof", metavar="DOWNLOADED_SYSTEM_MANIFEST", help="Check a downloaded receipt; read-only")
     modes.add_argument("--capture-windows-receipt", action="store_true",
                        help="Print redacted readback of an already-bound Windows watcher's proof; no writes")
+    modes.add_argument("--one-tap-status", action="store_true",
+                       help="Read this installed kit's saved binding and existing local logon task; no writes")
+    modes.add_argument("--one-tap-resume", action="store_true",
+                       help="Resume only existing topic/idea prep on a pinned, running native installation")
     modes.add_argument("--once", action="store_true", help="Run one pass and exit")
     modes.add_argument("--watch", action="store_true", help="Retry until stopped")
     parser.add_argument("--expect-version", help="Independently reviewed release version")
@@ -1262,13 +1755,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     elif args.capture_windows_receipt:
         if args.release_pin is None or args.dest_dir is not None:
             parser.error("Windows capture needs all three release pins and uses only the bound destination")
+    elif args.one_tap_status or args.one_tap_resume:
+        if argv != (["--one-tap-resume"] if args.one_tap_resume else ["--one-tap-status"]):
+            parser.error("1-Tap uses this installed kit and its existing local binding only")
+        return args
     elif any(pin is not None for pin in pins) and (args.bind_dest is None or args.release_pin is None):
         parser.error("all three release pins are required together with --bind-dest")
+    if args.source_dir is None:
+        args.source_dir = str(Path(__file__).absolute().parents[2] / "runtime")
     return args
 
 
 def _local_runtime(path_arg: str) -> Path:
-    path = Path(clean_path_arg(path_arg)).expanduser()
+    path = _physical_runtime_path(Path(clean_path_arg(path_arg)).expanduser())
     if not _plain(path, stat.S_ISDIR):
         raise OSError("not a plain runtime")
     path = path.resolve(strict=True)
@@ -1280,6 +1779,45 @@ def _local_runtime(path_arg: str) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    if os.name == "nt" and args.watch and not args.once:
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("KHATTRI-DRIVE-MIRROR")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
+    if args.one_tap_resume:
+        result = _one_tap_status(Path(__file__).absolute().parents[2], resume=True)
+        print("KHATTRI V1 - 1-Tap Pending Prep")
+        print(f"Install ki files: {result['install']}")
+        print(f"Windows sign-in task: {result['windows_logon_task']}")
+        trade = result.get("trading_observation", {})
+        print(f"Trading (read-only): {trade.get('state', 'paper_report_unavailable')}")
+        if trade.get("reported_utc"):
+            print(f"Trading report time: {trade['reported_utc']}")
+        print(f"Pending prep: {result['pending_actions_started']} completed; "
+              f"{result['execution_state']} ({result.get('resume_reason', result['install'])})")
+        for name, row in result.get("prep", {}).items():
+            label = "IG/FB topics" if name == "igfb_prep" else "Pillar ideas"
+            print(f"  {label}: {row['created']} new, {row['reused']} existing, "
+                  f"{row['conflict'] + row['invalid'] + row['held']} held "
+                  f"({row.get('reason', row['state'])})")
+        return 0 if result["execution_state"] in {"prep_completed", "no_new_prep"} else 2
+    if args.one_tap_status:
+        result = _one_tap_status(Path(__file__).absolute().parents[2])
+        install = result["install"]
+        task = result["windows_logon_task"]
+        print("KHATTRI V1 - 1-Tap Check (read-only)")
+        print(f"Install ki files: {install}")
+        print(f"Windows sign-in task: {task}")
+        print("Offline: local check only. Online: actual auto-start, deploy aur provider proof alag hain.")
+        print("Publish: CH1 public manual; CH2 / Instagram / Facebook prep-only.")
+        print("Trading: PROTECTED / UNTOUCHED. Is check ne trading ka data, repo ya lock nahi khola.")
+        print("Execution: HOLD. 1-Tap ne koi install, pending job, publish ya file change nahi kiya.")
+        # Even both local matches must not become a GO in an &&/errorlevel chain.
+        return 2
     if args.review_proof is not None:
         rc, state = _review_bridge_proof(Path(clean_path_arg(args.review_proof)).expanduser(), args.release_pin,
                                          args.receipt_sha256, args.provider_modified_utc,
@@ -1333,7 +1871,8 @@ def _write_crash_log(crash_name, exc, argv=None):
     """Best effort. Never creates a runtime folder or logs the command arguments."""
     try:
         args = parse_args(sys.argv[1:] if argv is None else argv)
-        if not args.detect_only and not args.capture_windows_receipt and args.review_proof is None:
+        if not (args.detect_only or args.capture_windows_receipt or args.one_tap_status or args.one_tap_resume
+                or args.review_proof is not None):
             _replace_bridge_report(_local_runtime(args.source_dir), crash_name, {
                 "schema": CRASH_SCHEMA, "sidecar": crash_name,
                 "utc": datetime.now(timezone.utc).isoformat(), "error_type": type(exc).__name__,

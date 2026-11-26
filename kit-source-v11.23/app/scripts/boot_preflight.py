@@ -1,419 +1,318 @@
-"""Kit v11.21+ boot preflight: smart :8090 ownership check for 1-START.
+"""Local V1 startup checks and Windows process ownership primitives.
 
-Replaces the old batch double-launch guard (which just exited with
-"Already LIVE" whenever :8090 was held, forcing manual Task Manager kills
-whenever an older-version or stale worker owned the port).
-
-Decision table (this kit's own runtime/heartbeat.json + live VERSION.json
-vs the :8090 listener PID):
-
-* port free ........................................... PROCEED (exit 0)
-* holder PID == heartbeat pid, heartbeat fresh (<=15 min),
-  epoch version == live version ........................ ALREADY_LIVE (exit 2,
-  1-START refuses exactly like the old guard)
-* holder PID == heartbeat pid AND (stale heartbeat OR
-  readable version mismatch) .......................... REPLACE (exit 0 after
-  the old worker + its 5 sidecar consoles are terminated and :8090 is free)
-* holder PID unknown / multi-PID / heartbeat missing /
-  non-python image / version unverifiable-but-fresh /
-  owner halt flags present ............................ REFUSE (exit 3,
-  fail-closed: nothing is ever killed)
-
-Kill protocol (same-kit only, PID + python-image proven): graceful
-``taskkill /PID`` first, forced ``taskkill /F /PID`` if the port is still
-held, then the 5 sidecar consoles by window title (worker first: a live
-v11.19+ supervisor would otherwise respawn sidecars mid-kill), then a final
-port-free postcondition check. Ground truth is always the port state, never
-a kill return code. A last-second owner change (netstat PID moved) aborts
-the kill. Only STOP-free, halt-free loops are ever touched.
-
-Exit codes: 0 proceed (fresh launch or successful replace), 1 internal
-failure (loud, 1-START refuses), 2 already-live same version (1-START
-refuses like the old guard), 3 refused fail-closed (1-START refuses).
-
-Offline only: netstat/taskkill/tasklist are local process calls. No
-network, no registry, no Drive, no trading surface of any kind.
+A port or heartbeat is not a process identity. The owner holds a machine-wide
+mutex, and creates each Python role directly inside a non-inheritable Windows
+Job with KILL_ON_JOB_CLOSE. No PID, name, window title or saved JSON can select
+anything to terminate. Requires Windows 10+; never fall back to detached spawn.
 """
 from __future__ import annotations
 
-import argparse
-import json
+import ctypes as C
+from contextlib import contextmanager
+from ctypes import wintypes as W
 import os
-import subprocess
-import sys
-import time
-from datetime import datetime, timezone
 from pathlib import Path
+import socket
+import subprocess
+import time
 
-SCHEMA = "KHATTRI_BOOT_PREFLIGHT_V1"
-HEARTBEAT_NAME = "heartbeat.json"
-VERSION_NAME = "VERSION.json"
-STALE_AFTER_SECONDS = 900
-REPLACE_TIMEOUT_SECONDS = 60
-WORKER_GRACE_SECONDS = 15
-MAX_JSON_BYTES = 65536
-# Exact SIDECAR_TABLE window titles, worker-first kill order inherited from
-# the epoch table (pinned order-sensitive by tests: zero drift).
-SIDECAR_TITLES = (
-    "KHATTRI-KEEP-AWAKE",
-    "KHATTRI-DRIVE-MIRROR",
-    "KHATTRI-NIGHTLY-STATUS",
-    "KHATTRI-SCHEDULER",
-    "KHATTRI-AUTO-UPDATER",
+PROCESS_MODEL = "khattri-windows-owned-job-v1"
+NAMESPACE = r"Global\KhattriSupremeV1"
+OWNER_MUTEX = NAMESPACE + ".Runner"
+ROLE_NAMES = (
+    "worker", "integrity", "rollback", "inventory", "KHATTRI-KEEP-AWAKE", "KHATTRI-DRIVE-MIRROR",
+    "KHATTRI-NIGHTLY-STATUS", "KHATTRI-SCHEDULER", "KHATTRI-AUTO-UPDATER",
 )
-_PYTHON_IMAGES = ("python.exe", "pythonw.exe")
+WAIT_OBJECT_0 = 0
+WAIT_ABANDONED = 0x80
+WAIT_TIMEOUT = 0x102
+ERROR_ALREADY_EXISTS = 183
+ERROR_INSUFFICIENT_BUFFER = 122
+ERROR_FILE_NOT_FOUND = 2
+JOB_OBJECT_QUERY = 0x4
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+JOB_OBJECT_BASIC_ACCOUNTING = 1
+JOB_OBJECT_EXTENDED_LIMIT = 9
+PROC_THREAD_ATTRIBUTE_JOB_LIST = 0x0002000D
+EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+CREATE_NO_WINDOW = 0x08000000
 
-EXIT_PROCEED = 0
-EXIT_FAILED = 1
-EXIT_ALREADY_LIVE = 2
-EXIT_REFUSED = 3
+
+class _BasicLimits(C.Structure):
+    _fields_ = [("PerProcessUserTimeLimit", C.c_int64), ("PerJobUserTimeLimit", C.c_int64),
+                ("LimitFlags", W.DWORD), ("MinimumWorkingSetSize", C.c_size_t),
+                ("MaximumWorkingSetSize", C.c_size_t), ("ActiveProcessLimit", W.DWORD),
+                ("Affinity", C.c_size_t), ("PriorityClass", W.DWORD), ("SchedulingClass", W.DWORD)]
 
 
-def parse_listening_pids(netstat_text: str, port: int) -> list[int]:
-    """Parse ``netstat -ano`` output: sorted unique PIDs LISTENING on port."""
-    pids: set[int] = set()
+class _ExtendedLimits(C.Structure):
+    _fields_ = [("BasicLimitInformation", _BasicLimits), ("IoInfo", C.c_uint64 * 6),
+                ("ProcessMemoryLimit", C.c_size_t), ("JobMemoryLimit", C.c_size_t),
+                ("PeakProcessMemoryUsed", C.c_size_t), ("PeakJobMemoryUsed", C.c_size_t)]
+
+
+class _Accounting(C.Structure):
+    _fields_ = [("Times", C.c_int64 * 4), ("TotalPageFaultCount", W.DWORD),
+                ("TotalProcesses", W.DWORD), ("ActiveProcesses", W.DWORD),
+                ("TotalTerminatedProcesses", W.DWORD)]
+
+
+class _StartupInfo(C.Structure):
+    _fields_ = [("cb", W.DWORD), ("lpReserved", W.LPWSTR), ("lpDesktop", W.LPWSTR),
+                ("lpTitle", W.LPWSTR), ("dwX", W.DWORD), ("dwY", W.DWORD),
+                ("dwXSize", W.DWORD), ("dwYSize", W.DWORD), ("dwXCountChars", W.DWORD),
+                ("dwYCountChars", W.DWORD), ("dwFillAttribute", W.DWORD), ("dwFlags", W.DWORD),
+                ("wShowWindow", W.WORD), ("cbReserved2", W.WORD), ("lpReserved2", C.c_void_p),
+                ("hStdInput", W.HANDLE), ("hStdOutput", W.HANDLE), ("hStdError", W.HANDLE)]
+
+
+class _StartupInfoEx(C.Structure):
+    _fields_ = [("StartupInfo", _StartupInfo), ("lpAttributeList", C.c_void_p)]
+
+
+class _ProcessInfo(C.Structure):
+    _fields_ = [("hProcess", W.HANDLE), ("hThread", W.HANDLE),
+                ("dwProcessId", W.DWORD), ("dwThreadId", W.DWORD)]
+
+
+def _kernel():
+    # Explicit HANDLE/SIZE_T signatures matter on both 32-bit and 64-bit Python.
+    k = C.WinDLL("kernel32", use_last_error=True)
+    h, d, p, b, sz = W.HANDLE, W.DWORD, C.c_void_p, W.BOOL, C.c_size_t
+    specs = {
+        "CreateMutexW": (h, p, b, W.LPCWSTR), "ReleaseMutex": (b, h),
+        "CreateJobObjectW": (h, p, W.LPCWSTR), "OpenJobObjectW": (h, d, b, W.LPCWSTR),
+        "SetInformationJobObject": (b, h, C.c_int, p, d),
+        "QueryInformationJobObject": (b, h, C.c_int, p, d, p),
+        "TerminateJobObject": (b, h, W.UINT), "IsProcessInJob": (b, h, h, C.POINTER(b)),
+        "GetCurrentProcess": (h,), "CloseHandle": (b, h),
+        "WaitForSingleObject": (d, h, d), "GetExitCodeProcess": (b, h, C.POINTER(d)),
+        "InitializeProcThreadAttributeList": (b, p, d, d, C.POINTER(sz)),
+        "UpdateProcThreadAttribute": (b, p, d, sz, p, sz, p, p),
+        "DeleteProcThreadAttributeList": (None, p),
+        "CreateProcessW": (b, W.LPCWSTR, W.LPWSTR, p, p, b, d, p, W.LPCWSTR,
+                           C.POINTER(_StartupInfoEx), C.POINTER(_ProcessInfo)),
+        "GetSystemDirectoryW": (W.UINT, W.LPWSTR, W.UINT),
+    }
+    for name, (restype, *argtypes) in specs.items():
+        func = getattr(k, name)
+        func.restype, func.argtypes = restype, argtypes
+    return k
+
+
+def _checked(value):
+    if not value:
+        raise C.WinError(C.get_last_error())
+    return value
+
+
+@contextmanager
+def owner_lease(*, kernel=None, name=OWNER_MUTEX):
+    """Hold the mutex across boot, children, backoff, and drained shutdown."""
+    k = kernel if kernel is not None else _kernel()
+    handle = _checked(k.CreateMutexW(None, False, name))
+    acquired = False
     try:
-        lines = (netstat_text or "").splitlines()
-    except (AttributeError, TypeError):
-        return []
-    for line in lines:
+        state = k.WaitForSingleObject(handle, 0)
+        acquired = state in (WAIT_OBJECT_0, WAIT_ABANDONED)
+        if not acquired and state != WAIT_TIMEOUT:
+            _checked(False)
+        yield acquired
+    finally:
         try:
-            tokens = line.split()
-        except (AttributeError, TypeError):
-            continue
-        if len(tokens) < 5 or tokens[0].upper() != "TCP":
-            continue
-        local = tokens[1]
-        try:
-            local_port = local.rsplit(":", 1)[-1]
-        except (AttributeError, TypeError):
-            continue
-        if local_port != str(port):
-            continue
-        if "LISTENING" not in (t.upper() for t in tokens):
-            continue
-        if tokens[-1].isdigit():
-            pids.add(int(tokens[-1]))
-    return sorted(pids)
+            if acquired:
+                _checked(k.ReleaseMutex(handle))
+        finally:
+            k.CloseHandle(handle)
 
 
-def parse_tasklist_image(tasklist_text: str, pid: int) -> str | None:
-    """Parse ``tasklist /FI \"PID eq N\"`` output: image name or None."""
-    try:
-        lines = (tasklist_text or "").splitlines()
-    except (AttributeError, TypeError):
-        return None
-    for line in lines:
-        try:
-            tokens = line.split()
-        except (AttributeError, TypeError):
-            continue
-        if len(tokens) >= 2 and tokens[1] == str(pid) and tokens[0]:
-            return tokens[0].lower()
-    return None
+def _job_name(role, namespace):
+    return namespace + ".Job." + role
 
 
-def _default_runner(op: str, payload: object) -> tuple[bool, str]:
-    """Run one local netstat/taskkill/tasklist op. Never raises."""
-    try:
-        if op == "netstat":
-            proc = subprocess.run(
-                ["netstat", "-ano"], capture_output=True, text=True,
-                timeout=30, check=False)
-            if proc.returncode != 0:
-                return False, f"netstat_rc={proc.returncode}"
-            return True, proc.stdout or ""
-        if op == "tasklist":
-            proc = subprocess.run(
-                ["tasklist", "/FI", f"PID eq {int(payload)}"],  # type: ignore[arg-type]
-                capture_output=True, text=True, timeout=30, check=False)
-            if proc.returncode != 0:
-                return False, f"tasklist_rc={proc.returncode}"
-            return True, proc.stdout or ""
-        if op == "taskkill":
-            proc = subprocess.run(
-                ["taskkill", "/PID", str(int(payload))],  # type: ignore[arg-type]
-                capture_output=True, text=True, timeout=60, check=False)
-            return True, f"taskkill_rc={proc.returncode}"
-        if op == "taskkill_force":
-            proc = subprocess.run(
-                ["taskkill", "/F", "/PID", str(int(payload))],  # type: ignore[arg-type]
-                capture_output=True, text=True, timeout=60, check=False)
-            return True, f"taskkill_force_rc={proc.returncode}"
-        if op == "kill_title":
-            proc = subprocess.run(
-                ["taskkill", "/F", "/FI", f"WINDOWTITLE eq {payload}"],
-                capture_output=True, text=True, timeout=60, check=False)
-            return True, f"kill_title_rc={proc.returncode}"
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        return False, f"{op}_failed:{type(exc).__name__}"
-    return False, f"unknown_op:{op}"
-
-
-def _read_bounded_json(path: Path | None, limit: int = MAX_JSON_BYTES) -> dict | None:
-    try:
-        if path is None or path.is_symlink() or not path.is_file():
-            return None
-        if path.stat().st_size > limit:
-            return None
-        doc = json.loads(path.read_bytes()[:limit + 1].decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return None
-    return doc if isinstance(doc, dict) else None
-
-
-def _heartbeat_age_seconds(doc: dict | None, now: datetime) -> float | None:
-    try:
-        if not isinstance(doc, dict):
-            return None
-        raw = doc.get("updated_at_utc")
-        if not isinstance(raw, str) or not raw.strip():
-            return None
-        stamp = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
-        if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=timezone.utc)
-        age = (now - stamp).total_seconds()
-        # Preserve negative age so preflight can refuse future-dated evidence.
-        return age
-    except (ValueError, TypeError, OverflowError):
-        return None
-
-
-def _owner_halted(app_dir: Path, runtime_dir: Path) -> bool:
-    try:
-        if os.path.lexists(app_dir / "STOP"):
+def prior_job_exists(*, kernel=None, namespace=NAMESPACE) -> bool:
+    """Do not adopt or terminate a pre-existing named job we didn't create."""
+    k = kernel if kernel is not None else _kernel()
+    for role in ROLE_NAMES:
+        handle = k.OpenJobObjectW(JOB_OBJECT_QUERY, False, _job_name(role, namespace))
+        if handle:
+            k.CloseHandle(handle)
             return True
-        if os.path.lexists(app_dir / "PAUSE.flag"):
-            return True
-        if os.path.lexists(runtime_dir / "SECURITY-HALT.flag"):
-            return True
-    except (OSError, ValueError):
-        return True
+        if C.get_last_error() != ERROR_FILE_NOT_FOUND:
+            _checked(False)  # denied/unknown is not proof of absence
     return False
 
 
-def _port_pids(runner: object, port: int) -> tuple[str, list[int]]:
+def in_owned_job(*roles: str) -> bool:
+    """Entry gate for packaged Windows scripts, not an env var or PID test."""
     try:
-        ok, text = runner("netstat", None)  # type: ignore[operator]
-    except Exception as exc:  # noqa: BLE001 - runner faults fail closed
-        return "error", []
-    if not ok:
-        return "error", []
-    pids = parse_listening_pids(text, port)
-    return ("held" if pids else "free"), pids
-
-
-def preflight(kit_root: Path, runtime_dir: Path, port: int, *,
-              stale_after: float = STALE_AFTER_SECONDS,
-              timeout: float = REPLACE_TIMEOUT_SECONDS,
-              grace: float = WORKER_GRACE_SECONDS,
-              _runner: object = None,
-              _platform: str | None = None,
-              _now: datetime | None = None,
-              _monotonic: object = None,
-              _sleep: object = None) -> dict:
-    """Decide + act on :port ownership. Returns a receipt. Never raises."""
-    runner = _runner or _default_runner
-    platform = _platform if _platform is not None else os.name
-    now = _now if _now is not None else datetime.now(timezone.utc)
-    mono = _monotonic or time.monotonic
-    sleep = _sleep or time.sleep
-    receipt: dict = {"schema": SCHEMA, "port": port, "pid": None,
-                     "heartbeat_age_seconds": None, "live_version": None,
-                     "running_version": None, "killed": {}, "halted": False,
-                     "decision": "failed", "reason": "preflight_error",
-                     "exit_code": EXIT_FAILED}
-    try:
-        if platform != "nt":
-            receipt.update(decision="proceed", reason="non_windows_no_port_check",
-                           exit_code=EXIT_PROCEED)
-            return receipt
-        app_dir = Path(kit_root) / "app"
-        runtime = Path(runtime_dir)
-        halted = _owner_halted(app_dir, runtime)
-        receipt["halted"] = halted
-        state, pids = _port_pids(runner, port)
-        if state == "error":
-            receipt.update(decision="failed", reason="netstat_unavailable")
-            return receipt
-        if state == "free":
-            receipt.update(decision="proceed", reason="port_free",
-                           exit_code=EXIT_PROCEED)
-            return receipt
-        if len(pids) != 1:
-            receipt.update(decision="refused", reason="ambiguous_pids",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        holder = pids[0]
-        receipt["pid"] = holder
-        if halted:
-            receipt.update(decision="refused", reason="owner_halted_no_touch",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        heartbeat = _read_bounded_json(runtime / HEARTBEAT_NAME)
-        if heartbeat is None:
-            receipt.update(decision="refused",
-                           reason="heartbeat_missing_port_held",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        try:
-            hb_pid = int(heartbeat.get("pid"))
-        except (TypeError, ValueError):
-            hb_pid = None
-        if hb_pid != holder:
-            receipt.update(decision="refused", reason="other_kit_owns_port",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        try:
-            img_ok, img_text = runner("tasklist", holder)  # type: ignore[operator]
-        except Exception:  # noqa: BLE001 - runner faults fail closed
-            img_ok, img_text = False, "tasklist_crashed"
-        image = parse_tasklist_image(img_text, holder) if img_ok else None
-        if image not in _PYTHON_IMAGES:
-            receipt.update(decision="refused", reason="squatter_not_python",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        age = _heartbeat_age_seconds(heartbeat, now)
-        receipt["heartbeat_age_seconds"] = age
-        if age is not None and age < 0:
-            receipt.update(decision="refused",
-                           reason="heartbeat_timestamp_in_future",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        stale = age is None or age > stale_after
-        manifest = _read_bounded_json(Path(kit_root) / VERSION_NAME)
-        live = (manifest or {}).get("version")
-        live = live if isinstance(live, str) and live.strip() else None
-        epoch = heartbeat.get("sidecar_epoch")
-        running = (epoch or {}).get("version") if isinstance(epoch, dict) else None
-        running = running if isinstance(running, str) and running.strip() else None
-        receipt["live_version"] = live
-        receipt["running_version"] = running
-        if not stale:
-            if live is not None and running is not None and live == running:
-                receipt.update(decision="already_live",
-                               reason="same_version_healthy",
-                               exit_code=EXIT_ALREADY_LIVE)
-                return receipt
-            if live is not None and running is not None:
-                pass  # readable mismatch: replace below
-            else:
-                receipt.update(decision="refused",
-                               reason="version_unverifiable_worker_alive",
-                               exit_code=EXIT_REFUSED)
-                return receipt
-        # REPLACE: last-second owner-change race guard, then worker first
-        # (a live supervisor would respawn sidecars killed before it).
-        state2, pids2 = _port_pids(runner, port)
-        if state2 != "held" or pids2 != [holder]:
-            receipt.update(decision="refused", reason="port_owner_changed",
-                           exit_code=EXIT_REFUSED)
-            return receipt
-        killed: dict = {}
-        try:
-            runner("taskkill", holder)  # type: ignore[operator]
-        except Exception:  # noqa: BLE001 - kill faults do not decide
-            pass
-        killed["worker_graceful"] = holder
-        deadline = mono() + max(0.0, float(grace))  # type: ignore[operator]
-        while True:
-            state3, _p = _port_pids(runner, port)
-            if state3 == "free":
-                break
-            if mono() >= deadline:  # type: ignore[operator]
-                break
-            try:
-                sleep(1)  # type: ignore[operator]
-            except Exception:  # noqa: BLE001 - sleep faults end the wait
-                break
-        state4, _p = _port_pids(runner, port)
-        forced = False
-        if state4 != "free":
-            try:
-                runner("taskkill_force", holder)  # type: ignore[operator]
-            except Exception:  # noqa: BLE001 - kill faults do not decide
-                pass
-            killed["worker_forced"] = holder
-            forced = True
-            deadline = mono() + max(0.0, float(timeout))  # type: ignore[operator]
-            while True:
-                state5, _p = _port_pids(runner, port)
-                if state5 == "free":
-                    break
-                if mono() >= deadline:  # type: ignore[operator]
-                    break
+        k = _kernel()
+        for role in roles:
+            if role not in ROLE_NAMES:
+                continue
+            handle = k.OpenJobObjectW(JOB_OBJECT_QUERY, False, _job_name(role, NAMESPACE))
+            if handle:
                 try:
-                    sleep(1)  # type: ignore[operator]
-                except Exception:  # noqa: BLE001 - sleep faults end the wait
-                    break
-            state4, _p = _port_pids(runner, port)
-        if state4 != "free":
-            receipt["killed"] = killed
-            receipt.update(decision="failed", reason="port_never_freed")
-            return receipt
-        titles: dict = {}
-        for title in SIDECAR_TITLES:
+                    member = W.BOOL()
+                    if k.IsProcessInJob(k.GetCurrentProcess(), handle, C.byref(member)) and member.value:
+                        return True
+                finally:
+                    k.CloseHandle(handle)
+    except (AttributeError, OSError):
+        pass
+    print("V1_ROLE_HOLD reason=not_in_supervisor_job", flush=True)
+    return False
+
+
+class OwnedJob:
+    """Create one role; hold the exact job and process handles until drained."""
+
+    def __init__(self, role, argv, cwd, *, kernel=None, namespace=NAMESPACE):
+        if role not in ROLE_NAMES:
+            raise ValueError("unknown_v1_role")
+        self.k = k = kernel if kernel is not None else _kernel()
+        C.set_last_error(0)
+        self.job = _checked(k.CreateJobObjectW(None, _job_name(role, namespace)))
+        self.process = None
+        try:
+            if C.get_last_error() == ERROR_ALREADY_EXISTS:
+                raise OSError("prior_job_still_open")
+            limits = _ExtendedLimits()
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            _checked(k.SetInformationJobObject(self.job, JOB_OBJECT_EXTENDED_LIMIT,
+                                               C.byref(limits), C.sizeof(limits)))
+            self._launch(argv, cwd)
+        except BaseException:
+            self.close()
+            raise
+
+    def _launch(self, argv, cwd):
+        k = self.k
+        size = C.c_size_t()
+        if (k.InitializeProcThreadAttributeList(None, 1, 0, C.byref(size))
+                or C.get_last_error() != ERROR_INSUFFICIENT_BUFFER or not size.value):
+            raise OSError("startup_attributes_unavailable")
+        storage = C.create_string_buffer(size.value)
+        _checked(k.InitializeProcThreadAttributeList(storage, 1, 0, C.byref(size)))
+        try:
+            jobs = (W.HANDLE * 1)(self.job)
+            _checked(k.UpdateProcThreadAttribute(storage, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST,
+                                                jobs, C.sizeof(jobs), None, None))
+            startup = _StartupInfoEx()
+            startup.StartupInfo.cb = C.sizeof(startup)
+            startup.lpAttributeList = C.cast(storage, C.c_void_p).value
+            info = _ProcessInfo()
+            command = C.create_unicode_buffer(subprocess.list2cmdline(argv))
+            # The kernel assigns the job BEFORE any code runs. Creating then
+            # attaching (even suspended) can leave a child if the owner dies.
+            _checked(k.CreateProcessW(argv[0], command, None, None, False,
+                                     EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW, None,
+                                     str(cwd), C.byref(startup), C.byref(info)))
+            self.process, self.pid = info.hProcess, int(info.dwProcessId)
+            k.CloseHandle(info.hThread)
+        finally:
+            k.DeleteProcThreadAttributeList(storage)
+
+    def poll(self):
+        state = self.k.WaitForSingleObject(self.process, 0)
+        if state == WAIT_TIMEOUT:
+            return None
+        if state != WAIT_OBJECT_0:
+            _checked(False)
+        code = W.DWORD()
+        _checked(self.k.GetExitCodeProcess(self.process, C.byref(code)))
+        return code.value
+
+    def active_count(self) -> int:
+        data = _Accounting()
+        _checked(self.k.QueryInformationJobObject(self.job, JOB_OBJECT_BASIC_ACCOUNTING,
+                                                  C.byref(data), C.sizeof(data), None))
+        return data.ActiveProcesses
+
+    def drain(self, *, timeout=15):
+        """Terminate only this Job; do not replace until its entire tree exits."""
+        if self.active_count():
+            _checked(self.k.TerminateJobObject(self.job, 2))
+            deadline = time.monotonic() + timeout
+            while self.active_count():
+                if time.monotonic() >= deadline:
+                    raise OSError("owned_job_not_drained")
+                time.sleep(0.05)
+
+    def close(self):
+        # Only the owner retains an enduring job handle. Last handle close
+        # is also the backstop if Python dies without running any finally.
+        if self.job:
+            self.k.CloseHandle(self.job)
+            self.job = None
+        if self.process:
+            self.k.CloseHandle(self.process)
+            self.process = None
+
+
+def system_directory() -> Path:
+    buf = C.create_unicode_buffer(32768)
+    length = _kernel().GetSystemDirectoryW(buf, len(buf))
+    path = Path(buf.value)
+    if not 0 < length < len(buf) or not path.is_absolute() or path.drive.startswith("\\\\"):
+        raise OSError("system_directory_unavailable")
+    return path
+
+
+def port_available(port: int) -> bool:
+    """An exclusive bind probe. No connect, traffic, or process action."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            probe.bind(("0.0.0.0", port))
+        return True
+    except (OSError, AttributeError):
+        return False
+
+
+def _inventory_filter(paths, owner_pid):
+    names = "Name='python.exe' OR Name='pythonw.exe' OR Name='py.exe'"
+    escape = {"\\": "\\\\", "'": "\\'", "%": "[%]", "_": "[_]", "[": "[[]", "]": "[]]"}
+    clauses = ["CommandLine LIKE '%" + "".join(escape.get(c, c) for c in str(path)) + "%'" for path in paths]
+    return f"({names}) AND ProcessId!={owner_pid} AND (" + " OR ".join(clauses) + ")"
+
+
+def legacy_python_conflict(paths: tuple[Path, ...]) -> str | None:
+    """Conservative, read-only startup guard for known V1 script paths.
+
+    A local WQL predicate checks for those literal paths. Only ProcessId is
+    projected by CIM, and the caller gets a fixed code, never raw command lines
+    or identities. A match is grounds to HOLD, never to terminate. An empty
+    result is not an inventory of other paths, sessions, launchers or PM2.
+    """
+    try:
+        system = system_directory()
+        # Paths are fixed by the owner, not read from a provider or a PID file.
+        predicate = _inventory_filter(paths, os.getpid()).replace("'", "''")
+        command = (
+            "$ErrorActionPreference='Stop'; try { "
+            "$rows=Get-CimInstance -ClassName Win32_Process "
+            f"-Filter '{predicate}' -Property ProcessId -OperationTimeoutSec 8; "
+            "if($rows) {exit 11}; exit 0 } catch { exit 12 }"
+        )
+        job = OwnedJob("inventory", [str(system / "WindowsPowerShell" / "v1.0" / "powershell.exe"),
+                                     "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], system)
+        try:
+            deadline = time.monotonic() + 12
+            while (code := job.poll()) is None:
+                if time.monotonic() >= deadline:
+                    return "process_inventory_unavailable"
+                time.sleep(0.1)
+            return {0: None, 11: "legacy_v1_python_present"}.get(code, "process_inventory_unavailable")
+        finally:
             try:
-                ok, detail = runner("kill_title", title)  # type: ignore[operator]
-            except Exception as exc:  # noqa: BLE001 - one title never blocks
-                ok, detail = False, f"kill_crashed:{type(exc).__name__}"
-            titles[title] = {"ok": bool(ok), "detail": str(detail)[:64]}
-        killed["sidecars"] = titles
-        receipt["killed"] = killed
-        state6, _p = _port_pids(runner, port)
-        if state6 != "free":
-            receipt.update(decision="failed",
-                           reason="port_reheld_after_replace")
-            return receipt
-        receipt.update(decision="proceed",
-                       reason="replaced_forced" if forced else "replaced_graceful",
-                       exit_code=EXIT_PROCEED)
-        return receipt
-    except Exception as exc:  # noqa: BLE001 - preflight never raises
-        receipt.update(decision="failed",
-                       reason=f"preflight_error:{type(exc).__name__}")
-        return receipt
-
-
-def main(argv: list[str] | None = None, *, _runner: object = None,
-         _platform: str | None = None, _now: datetime | None = None,
-         _monotonic: object = None, _sleep: object = None) -> int:
-    """CLI: --kit-root --runtime --port. Returns the process exit code."""
-    try:
-        ap = argparse.ArgumentParser(description="KHATTRI boot preflight (v11.21+)")
-        ap.add_argument("--kit-root", required=True)
-        ap.add_argument("--runtime", required=True)
-        ap.add_argument("--port", type=int, required=True)
-        ap.add_argument("--stale-after", type=float, default=STALE_AFTER_SECONDS)
-        ap.add_argument("--timeout", type=float, default=REPLACE_TIMEOUT_SECONDS)
-        ap.add_argument("--grace", type=float, default=WORKER_GRACE_SECONDS)
-        args = ap.parse_args(argv)
-        receipt = preflight(Path(args.kit_root), Path(args.runtime), args.port,
-                            stale_after=args.stale_after, timeout=args.timeout,
-                            grace=args.grace, _runner=_runner,
-                            _platform=_platform, _now=_now,
-                            _monotonic=_monotonic, _sleep=_sleep)
-    except SystemExit as exc:
-        code = exc.code if isinstance(exc.code, int) else 1
-        print(f"BOOT_PREFLIGHT decision=failed reason=bad_arguments rc={code}",
-              flush=True)
-        return EXIT_FAILED
-    except Exception as exc:  # noqa: BLE001 - CLI never raises
-        print(f"BOOT_PREFLIGHT decision=failed reason=cli_error:{type(exc).__name__}",
-              flush=True)
-        return EXIT_FAILED
-    print(f"BOOT_PREFLIGHT decision={receipt['decision']} "
-          f"reason={receipt['reason']} port={receipt['port']} "
-          f"pid={receipt['pid']} age_seconds={receipt['heartbeat_age_seconds']} "
-          f"live={receipt['live_version']} running={receipt['running_version']}",
-          flush=True)
-    try:
-        code = int(receipt.get("exit_code", EXIT_FAILED))
-    except (TypeError, ValueError):
-        code = EXIT_FAILED
-    return code if code in (EXIT_PROCEED, EXIT_FAILED, EXIT_ALREADY_LIVE,
-                            EXIT_REFUSED) else EXIT_FAILED
+                job.drain()
+            finally:
+                job.close()
+    except OSError:
+        return "process_inventory_unavailable"
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    print("V1_BOOT_PREFLIGHT_HOLD reason=run_inside_existing_supervisor", flush=True)
+    raise SystemExit(2)

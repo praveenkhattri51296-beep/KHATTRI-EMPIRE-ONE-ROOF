@@ -55,30 +55,49 @@
     "name": "MASTER ECOSYSTEM INDEX & CANONICAL VAULT",
     "owner": "KHATTRI",
     "authority": "Owner KHATTRI Supreme V1",
-    "index_revision": 1,
+    "index_revision": 2,
     "written_utc": "2026-11-19T11:30:22Z",
     "drive_verified_utc": "2026-11-19T11:30:22Z",
     "canonical_source_of_truth": {
       "owner_rules_document": {
-        "drive_file_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-        "name": "FILE 04 \u2014 OWNER RULES (KHATTRI SUPREME V1)",
-        "role": "THE single authoritative owner-rules original; read and rewritten IN PLACE only"
+        "drive_file_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
+        "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
+        "drive_folder_id": "1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi",
+        "archive_folder_id": "19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy",
+        "home_vault_row": "A1",
+        "role": "The single active Owner-rules original. Its existing FILE 04 folder is inside A1. Edit in place only. The Archive preserves inactive historical sources, not another rules authority."
       },
       "repository": "praveenkhattri51296-beep/youtube-uploader",
       "branch": "main",
-      "note": "Only Drive FILE 04 and GitHub main are authoritative for owner rules. Old Dropbox copies are superseded and must never be written to."
+      "note": "Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Old Dropbox copies are superseded and must never be written to."
+    },
+    "owner_rules_references": {
+      "unified_guardrails": {
+        "name": "KHATTRI SUPREME V1 — Unified Rules & Auto-Safety Guardrails",
+        "drive_file_id": "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE",
+        "lookup": "Use the original in the same FILE 04 folder by the exact ID in the active FILE 04 description. No title-based fallback or copied body.",
+        "state": "REFERENCE_ONLY_REVIEW_HOLD",
+        "observed_utc_date": "2026-11-25",
+        "observed_drive_version": "20",
+        "observed_text_export_sha256": "ca5f9994e57d713e6e63074600b7241df1363eda32cb87d8ac7ca1c5b27c3440",
+        "review_blockers": [
+          "The visible text ends at an empty Rule 7; do not infer missing rules.",
+          "The one-time auth/auto-publish wording does not supersede FILE 04 or the runtime Owner Go-Live gate."
+        ],
+        "authorizes_actions": false
+      }
     },
     "parity": {
-      "drive_file_04": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-      "repo_config": "config/ecosystem-index.json",
+      "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
+      "repo_config": "config/operator-command-contract.json",
       "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
-      "precedence": "If this repo mirror ever disagrees with Drive FILE 04, FILE 04 wins and this mirror is corrected.",
+      "precedence": "FILE 04 is authoritative for Owner rules; GitHub main is authoritative for code. Repo and kit entrypoints link to FILE 04 instead of copying the rules. A link is not sync or live proof.",
       "verification": "Drive IDs resolved live through the Drive API on 2026-11-19 before this record was written; each verified entry carries the returned name and timestamp."
     },
     "hard_rules": [
       "I1. This index is a READ-ONLY map. A row existing here grants NO publishing, trading, deletion or wipe authority (CANON-DRIVE, CANON-ACTIONS).",
       "I2. Never create a second FILE 04 and never create a second index. Update in place only; a duplicate is exactly the drift this record prevents.",
-      "I3. Only Google Drive FILE 04 and GitHub main are authoritative for owner rules. Any old Dropbox copy is superseded and must not be written to.",
+      "I3. Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Any old Dropbox copy is superseded and must not be written to.",
       "I4. Trading/finance access is LOCKED for every agent on every row below, including the Trading Bot Vault row itself (RULE 15, CANON-FINANCE)."
     ],
     "vaults": [
@@ -88,13 +107,13 @@
         "drive_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
         "name": "KHATTRI SUPREME V1",
         "type": "folder",
-        "status": "ACTIVE_SINGLE_ACTIVE_KIT",
+        "status": "CANONICAL_V1_HOME_UPDATE_HOLD",
         "in_use": true,
-        "use": "The only laptop kit to use.",
+        "use": "The one V1 home for FILE 04, one reviewed kit feed, tests, proof and inactive history. This row approves no kit or device.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_modified_utc": "2026-11-17T16:02:33Z",
-        "holds": [
+        "historical_root_inventory": [
           "KHATTRI-SUPREME-V1-Laptop-Kit.zip",
           "KHATTRI-SUPREME-V1/",
           "README-START-HERE-V11.txt",
@@ -108,9 +127,9 @@
           "runtime/",
           "KHATTRI-BLIND-OUTPUT/"
         ],
-        "note": "Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes). GitHub main has since moved ahead; GitHub main wins on any disagreement. Never upload this older inner config back over main.",
-        "fail_closed": false,
-        "current_kit_v11_1": {
+        "note": "The inventory and v11.1/v11.2 receipts below are historical, never active feed pointers. Its inner config/ was seeded 2026-11-17 (ch1-youtube-launch-schedule.json, 13721 bytes); never upload that snapshot back over GitHub main. Preflight the existing 01-CORE-KIT against the independently reviewed release hash and full GitHub main commit. No reviewed package or device route is cleared here.",
+        "fail_closed": true,
+        "historical_kit_v11_1": {
           "zip_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF",
           "zip_name": "KHATTRI-SUPREME-V1.1-Laptop-Kit.zip",
           "zip_size_bytes": 155750,
@@ -124,6 +143,24 @@
           "truth_fix": "superseded kit reported ch1_ready=6 ch1_pending=0; this one reports 3 and 3",
           "bridge_device_agent": "included, outbound-only, read-only metadata, no internet",
           "supersedes_drive_id": "1MpheBtF3xHSUd73TTkf7ygyNZYuq9_nz"
+        },
+        "historical_kit_v11_2": {
+          "zip_drive_id": "1qROxFQsjojV4gtyWI-WGWGWWWazX0n8C",
+          "zip_name": "KHATTRI-SUPREME-V1.2-Laptop-Kit.zip",
+          "zip_size_bytes": 162950,
+          "zip_md5": "51b1ce2403f80a4979289c6f7f3c0dda",
+          "zip_sha256": "53b94d3f2fe03411dadb402596f682a14085cd54c68456a9ddcdbe1e38ad9e11",
+          "sha256_file_drive_id": "1HAHieS9bnhM8AminLOwhrbDQmZ16q_kP",
+          "readme_drive_id": "1ZsCmmwjT57DYc5kjBn87dElBszQiGM8T",
+          "worker_py_sha256": "e6b2b2716e032236870ab601e797da42cf39ab63055729feb5e2bc103d9b76ed",
+          "built_from_commit": "d8ab6b2",
+          "verified": "md5 re-read from Drive after upload: 3/3 files match local bytes",
+          "adds": [
+            "keep_awake.py — SetThreadExecutionState ES_CONTINUOUS|ES_SYSTEM_REQUIRED, prevents sleep, cannot wake",
+            "safe_cleanup.py — dry-run default, archive + SHA-256 manifest, rollback, refuses secrets by name and content"
+          ],
+          "still_no_uploader": "This v11.2 laptop-kit package has no videos.insert executor; separate repository-root main.py contains a guarded resumable upload path. Kit publish_authorized=false; no package execution or live upload is established. token.local.json is not a repo concept and token.json is on FORBIDDEN_PLAINTEXT_SECRET_GLOBS",
+          "supersedes_drive_id": "1hIbbskJCg8wS9UZQkZIXtxNoWE1UPcvF"
         }
       },
       {
@@ -167,7 +204,7 @@
         "row": "A4",
         "key": "master_continuity_vault",
         "drive_id": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
-        "name": "\ud83d\udeab DO NOT TOUCH \u2014 KHATTRI HERE \ud83e\uddff",
+        "name": "🚫 DO NOT TOUCH — KHATTRI HERE 🧿",
         "type": "folder",
         "status": "OWNER_PROTECTED_DO_NOT_TOUCH",
         "in_use": true,
@@ -190,7 +227,7 @@
         "type": "folder",
         "status": "ACTIVE_RESEARCH_ONLY",
         "in_use": true,
-        "use": "Active research reference. Backend research only \u2014 no live action.",
+        "use": "Active research reference. Backend research only — no live action.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "1FWDJ9aoi-eHlvy8UyWd0CzxTU6vJToUl",
@@ -206,11 +243,11 @@
         "row": "A6",
         "key": "trading_bot_vault",
         "drive_id": "1enPc3ZXT7JbZJLsTWqmGu2CLW_XBb7uH",
-        "name": "\ud83d\udeab DO NOT TOUCH \u2014 MONEY TRADING BOT",
+        "name": "🚫 DO NOT TOUCH — MONEY TRADING BOT",
         "type": "folder",
         "status": "LOCKED",
         "in_use": false,
-        "use": "LOCKED \u2014 trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
+        "use": "LOCKED — trading_finance_access: false for every agent, permanently. No agent reads, writes, copies, syncs or executes anything here. No trading code, strategy or credential enters this repository or any PR.",
         "verified": true,
         "verified_utc": "2026-11-19T11:30:22Z",
         "observed_parent": "14hKKGyvGOrlhAM8dD9Jd7csC0IKe8Cxy",
@@ -241,22 +278,36 @@
         "resolves": false,
         "observed": "Drive API returns 404",
         "appears_in": [
-          "FILE 04 historical text only (no longer the header or RULE 26)"
+          "Inactive FILE 04 history",
+          "Stale read-only Brain BOOT.md, CONTEXT.md and CONTRACT.md (not active pointers)"
         ],
-        "status": "RETIRED_SUPERSEDED_BY_CANONICAL_ID",
-        "canonical_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
-        "action": "History only. The Owner replaced this ID in place with 1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ (header, B1/B2, RULE 26). Never restore it and never create a replacement file to 'fix' it."
+        "status": "RETIRED_NEVER_RESOLVED",
+        "canonical_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
+        "action": "History only. This id never resolved (404). Do not use it, and never create a replacement file to 'fix' it. The canonical id is 153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ."
       },
       {
         "row": "B2",
-        "drive_id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+        "resolved_utc": "2026-11-25",
+        "drive_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "resolves": true,
-        "observed": "text/plain, 33143 bytes, modified 2026-11-19T16:53:13Z",
-        "observed_sha256": "88e791cb5c4f17bda6101c3e00e89fb3663e8452a34e70ee146e33c2e862d946",
+        "observed": "One active text file directly under the FILE 04 folder; old same-named objects are preserved below its inactive Archive.",
         "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
-        "action": "A Drive search for 'FILE 04' returns exactly one file. This is it. Never create a second FILE 04.",
-        "superseded_id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
-        "supersession_note": "The previous FILE 04 id 1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn was trashed on 2026-11-19 by Owner instruction after a content-damaging write was caught by byte-for-byte verification. The intact content (original 414 lines preserved byte-for-byte + new Point 15 RULE 39/40) was re-uploaded as this id and verified by re-download (sha256 match). The new id is FINAL; the old id stays in Trash and must not be restored or reused."
+        "action": "Read the exact active ID within its known parent; a name search includes archives. Edit in place only; never create a second active FILE 04.",
+        "no_hash_pinned_here": "FILE 04 is rewritten in place, so no sha256 is pinned in this repo mirror. Read the live value from Drive instead of trusting a stored hash.",
+        "retired_ids": [
+          {
+            "id": "1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8",
+            "reason": "Never resolved (Drive API 404). Stale from the original header and RULE 26."
+          },
+          {
+            "id": "1UHE3UtRKHTIfesycqMPGQUpBDbHwJGJn",
+            "reason": "Previously retired after a corrupted revision. Only the 11-byte placeholder is now readable, in the subfolder Archive — Placeholder (not active); it is not a recovered original."
+          },
+          {
+            "id": "1OJh4XnjUmAtHvoVqmPab7vzIhZkWkhGJ",
+            "reason": "Retired interim ID from 2026-11-19. Its readable 33,143-byte head is preserved in Archive — Old rules (not active); do not promote it."
+          }
+        ]
       },
       {
         "row": "B3",
@@ -306,7 +357,7 @@
         "trading_finance_access": false,
         "status": "LOCKED"
       },
-      "activation_rule": "Only an explicit Owner GO flips one named platform at a time."
+      "activation_rule": "Only an explicit Owner GO for one named platform at a time is eligible for separately reviewed activation. GO alone does not flip flags or replace verified signed scope, host and account checks."
     },
     "locks": {
       "air_gapped_zero_mix": true,
@@ -320,21 +371,31 @@
     },
     "ch1_live_auto_reality": {
       "flag_is_not_the_publisher": true,
-      "repository_contains_publish_call": false,
-      "main_py_mode": "DRY_RUN_UPLOAD_PLAN_ONLY",
+      "repository_contains_publish_call": true,
+      "main_py_mode": "DRY_RUN_PLAN_PLUS_GUARDED_NETWORK_UPLOAD_EXECUTOR_PRESENT",
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
-      "true_flag_treated_as": "FAILURE by ch1_launch_schedule_gate.py, the 12-attack red-team swarm (attack #1 is escalate_publish_authorized), deployment/ch1_ch2_worker/worker.py, and the hygiene gate",
-      "what_automated_continuously": "every quality, rights, policy, retention, zero-mix, English-only and zero-delete check, plus the deletion/wipe locks",
-      "what_remains_manual": "the final human upload \u2014 by design, and that is the legal posture",
+      "what_automated_continuously": "On a verified running host, agents and system own approved preparation, monitoring, quality, rights, policy and isolation checks while the Owner is offline. Source and 24/7 scheduling intent are not proof of current device uptime.",
+      "owner_interruption_policy": "Keep routine mismatches and unavailable evidence in internal HOLD status with bounded rechecks of the same approved inputs; continue unaffected safe work. The Owner is not asked to run checks or repeatedly confirm a HOLD. Surface only an actionable reserved decision once, such as exact consent, rights, or approved device access; never bypass a halt, choose a different account or feed, or treat Owner absence as consent.",
+      "owner_key_gate": "SOURCE_TRUSTED_PUBLIC_KEY_PRESENT_NO_LIVE_CONSENT",
+      "what_remains_manual": "External publishing remains DISABLED. Reviewed FILE 04 v19 lines 24/25 select the current HOLD: historical RULE 9/33 green-gate or unapproved-item wording is not a GO. CH1 requires Owner Go-Live and the required checks; line 32 keeps CH2, Instagram and Facebook in prep-only until named GO one platform at a time. The config, schedule and worker/direct-push locks remain false. Repository and packaged CH1 gates verify the detached signature with the same previously approved Ed25519 public key. Neither fingerprint input nor a caller-selected key is used. The embedded public key is not signed consent for a live slot, a device trust anchor, or an approved unattended publisher.",
       "owner_go_requires_all_of": [
-        "flag flip in config/ch1-youtube-launch-schedule.json",
-        "gate rewrite in scripts/ch1_launch_schedule_gate.py (CONTROL change; needs a reviewed bootstrap, not a scoped PR)",
-        "matching worker + test expectations",
-        "the Owner laptop as the always-on 24/7 host (decided by Owner order 2026-11-19) plus a vault-held OAuth refresh token"
+        "apply FILE 04 v19 current HOLD; for a different unattended policy, require a separately reviewed change and a valid bounded signed grant before the Owner goes offline, not self-approval by agents",
+        "exact Owner authorization for the selected model and named platform/channel, with independently verified per-slot consent, asset hashes, time window and limits",
+        "a reviewed implementation plan and matching independent tests before any runtime-control change",
+        "if a future approved publisher needs a host/credential, separately verify host, credential custody, recovery and threat model on the Owner device"
       ],
-      "honest_status_until_then": "CH1 = FULLY PRE-STAGED AND VERIFIED \u00b7 HOST = OWNER LAPTOP 24/7 (Owner order 2026-11-19) \u00b7 CREDENTIAL = ABSENT",
-      "never_report": "CH1 as 'auto-uploading' or 'live-auto' before the OAuth refresh token and the reviewed gate bootstrap exist"
+      "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive Owner-terminal guard; source presence is not execution evidence. The current executor does not meet the Owner-offline requirement. Live channel, laptop host/runtime, credential custody, valid slot consent and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. Do not run or schedule publishing during this hold.",
+      "never_report": "Do not describe CH1 as auto-uploading. Current FILE 04 v19 precedence is HOLD, not approval to change it. Do not report unattended readiness until applicable signed scope, reviewed implementation, provider binding and the live host are verified.",
+      "owner_order_2026_11_20": "HISTORICAL ATTRIBUTED CLAIM ONLY: prior record says RULE 9/33 made green-pass gate the authorization. This conflicts with current platform_authority false, boundaries.authorizes_publish false, strict progression boundaries.publish=false, and worker/gate rejection of true flags. FILE 04 v19 line 24 records this as history, not executable authority.",
+      "owner_order_claim_effective_for_runtime": false,
+      "build_blockers_remaining": [
+        "FILE 04 v19 lines 24/25 retain Owner Go-Live and reviewed activation; a historical green-pass claim cannot replace the signed scope or remove the current manual gate",
+        "no schedule flag, gate, worker, token, uploader or host change for live activation until the Owner has explicitly selected the policy model and an independent review approves a concrete plan",
+        "any future approved publisher requires separate device-side verification of host, credential storage, recovery and threat model"
+      ],
+      "true_flag_treated_as_legacy": "FAILURE by current ch1_launch_schedule_gate.py, red-team attack #1, deployment/ch1_ch2_worker/worker.py, and hygiene gate",
+      "true_flag_current_result": "A true slot flag without a cryptographically valid, slot-specific proof from the approved key is rejected. Gate-level eligibility and synthetic tests are not live authorization; committed slots remain false, worker direct-push remains false, and no external publish is authorized. See owner_order_claim_effective_for_runtime=false."
     },
     "boundaries": {
       "mutates_laptop": false,

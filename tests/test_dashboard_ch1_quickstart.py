@@ -1,4 +1,7 @@
 """Source-only checks: historical packages are not read or opened."""
+import copy
+import json
+import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -93,6 +96,62 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         self.assertEqual(rows["Trading status"]["status"], "NOT_CONNECTED_BY_POLICY")
         self.assertIn("stored local snapshot", rows["Security & storage snapshot"]["source"])
         self.assertIn("not a live connector refresh", snapshot["stored_cloud_snapshot"]["note"])
+
+
+    def test_static_claims_and_mismatches_stay_held_not_owner_requests(self):
+        from autopilot.server import Dashboard
+
+        baseline = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            app = object.__new__(Dashboard)
+            app.root = Path(tmp)
+            config = app.root / "config"
+            config.mkdir()
+            (config / "owner-operator-charter.json").write_text(json.dumps({
+                "version": 1,
+                "boundaries": {"operator_can_publish_externally": False},
+                "approval_inbox_policy": {
+                    "show_only_decisions_requiring_owner_authority": True,
+                    "do_not_interrupt_owner_for_delegated_work": True,
+                    "blocked_items_are_not_actionable": True,
+                },
+            }), encoding="utf-8")
+            schedule = config / "ch1-youtube-launch-schedule.json"
+            for case in ("raw_flags", "staging_safety", "invalid_schedule"):
+                with self.subTest(case=case):
+                    fixture = copy.deepcopy(baseline)
+                    expected = {
+                        "CH1 scheduled slots": "HELD_NO_AUTHORIZED_SLOT",
+                        "CH2 Toonbaazi standby": "PRE_STAGED_NOT_AUTHORIZED",
+                        "Instagram standby": "PRE_STAGED_NOT_AUTHORIZED",
+                        "Facebook standby": "PRE_STAGED_NOT_AUTHORIZED",
+                    }
+                    if case == "raw_flags":
+                        fixture["slots"][0]["publish_authorized"] = True
+                        platform = fixture["cross_platform_staging"]["platforms"]
+                        platform["CH2"]["queue_status"] = "OWNER_OFFLINE_PUBLISH_AUTHORIZED"
+                        platform["Instagram"]["auto_upload_enabled"] = True
+                        platform["Facebook"]["time_slot"]["publish_authorized"] = True
+                        expected = dict.fromkeys(expected, "HELD_UNVERIFIED_PUBLISH_CLAIM")
+                    elif case == "staging_safety":
+                        fixture["cross_platform_staging"]["safety"]["scheduler_active"] = True
+                        expected.update({key: "HELD_UNVERIFIED_PUBLISH_CLAIM" for key in expected
+                                         if key != "CH1 scheduled slots"})
+                    else:
+                        fixture = []
+                        expected = dict.fromkeys(expected, "NOT_REPORTED")
+                        expected["CH1 scheduled slots"] = "HELD_SCHEDULE_UNAVAILABLE"
+                    schedule.write_text(json.dumps(fixture), encoding="utf-8")
+                    snapshot = app.pillar_status_snapshot()
+                    rows = {row["name"]: row for row in snapshot["pillars"]}
+                    for name, state in expected.items():
+                        self.assertEqual(rows[name]["status"], state)
+                    self.assertEqual(rows["CH1 scheduled slots"]["authorized_slots"], 0)
+                    self.assertFalse(snapshot["publish_authority_verified"])
+                    inbox = app.owner_approval_inbox()
+                    self.assertTrue(inbox["contract_valid"])
+                    self.assertEqual(inbox["action_now"], [])
+                    self.assertFalse(inbox["external_publish_authorized"])
 
 
 if __name__ == "__main__":

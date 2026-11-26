@@ -17,14 +17,14 @@ guard below must pass, in order, before a single byte leaves the laptop.
        RULE 11 English-only, slot en-US + dubbing false, thumbnail 1280x720 +
        metadata scrubbed, privacy FORCED private (no privacy flag exists).
     5. Token exchange over HTTPS; granted scopes re-audited (upload+readonly).
-    6. Resumable session; the session URL must be https. Single attempt only:
+       Read back the exact signed CH1 target with that same token before writes.
+    6. Resumable session; the session URL must be on the upload endpoint. Single attempt only:
        an ambiguous failure NEVER retries (a retry could double-publish).
     7. Streamed video PUT (file handle, never fully in memory) + thumbnail set.
 
-NETWORK USE IS DECLARED: oauth2.googleapis.com (token) and
-googleapis.com/upload/youtube/v3 (video + thumbnail) ONLY. No other host is
-reachable from this module — the URLs are constants, there is no endpoint
-override flag, and no proxy env is honored.
+NETWORK USE IS DECLARED: oauth2.googleapis.com (token) and www.googleapis.com
+(YouTube channel readback, video upload and thumbnail) ONLY. Redirects and
+environment proxies are not used, and no endpoint override is exposed.
 
 What this module can NEVER do (no such code path exists): delete, update,
 re-upload, wipe, publish public/unlisted (private is forced), run on a timer,
@@ -44,7 +44,7 @@ Usage (Owner laptop, real terminal ONLY, proof OUTSIDE this kit):
     set KHATTRI_ENGINE_ALLOW=YES_I_AM_THE_OWNER
     python -I -B app/scripts/legal_uploader_executor.py --slot S01_A ^
         --vault <vault-dir> --consent <consent.json> ^
-        --owner-pubkey <owner-ed25519.pem> --consent-signature <consent.sig> ^
+        --consent-signature <consent.sig> ^
         --asset <video.mp4> --thumbnail <thumb.jpg>
 """
 from __future__ import annotations
@@ -55,9 +55,10 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote_plus
-from urllib.request import Request, urlopen
+from urllib.parse import quote_plus, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 SCHEMA = "KHATTRI_LEGAL_UPLOADER_RESULT_V1"
 RESULT_NAME = "legal-uploader-result.json"
@@ -65,6 +66,10 @@ UPLOADS_LEDGER_NAME = "legal-uploads-ledger.jsonl"
 
 # Declared network surface. Constants only — no override exists by design.
 YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_CHANNEL_READBACK_URL = (
+    "https://www.googleapis.com/youtube/v3/channels"
+    "?part=id&mine=true&maxResults=2&fields=items%28id%29%2CnextPageToken"
+)
 YOUTUBE_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
     "?uploadType=resumable&part=snippet,status,contentDetails"
@@ -94,6 +99,30 @@ def _diag_path(path: object) -> str:
         return json.dumps(str(path), ensure_ascii=True)
     except (TypeError, ValueError):
         return "\"<unprintable-path>\""
+
+
+class _BlockYouTubeRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # Never forward OAuth payloads or Authorization headers.
+
+
+def _youtube_open(request: Request, *, timeout: int):
+    """Fixed HTTPS egress; do not use injected proxies or follow redirects."""
+    engine_guard()
+    if request.type != "https" or request.host not in {"oauth2.googleapis.com", "www.googleapis.com"}:
+        raise UploadRefused("youtube_request_endpoint_not_allowed")
+    return build_opener(ProxyHandler({}), _BlockYouTubeRedirects()).open(request, timeout=timeout)
+
+
+def _resumable_location_allowed(location: object) -> bool:
+    if not isinstance(location, str) or not location.isascii() or any(c.isspace() for c in location):
+        return False
+    try:
+        url = urlsplit(location)
+    except ValueError:
+        return False
+    return (url.scheme == "https" and url.netloc == "www.googleapis.com"
+            and url.path == "/upload/youtube/v3/videos" and bool(url.query) and not url.fragment)
 
 
 def _formencode(value: str) -> str:
@@ -246,7 +275,7 @@ def exchange_refresh_token(session: dict, hook) -> str:  # noqa: ANN001
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"oauth_token_exchange_failed_http_{exc.code}") from None
@@ -265,7 +294,29 @@ def exchange_refresh_token(session: dict, hook) -> str:  # noqa: ANN001
     del document
     if not scopes_ok:
         raise UploadRefused("oauth_granted_scope_firewall_blocked")
+    if set(scopes) != hook.YT_ALLOWED_SCOPES:
+        raise UploadRefused("oauth_granted_upload_and_readonly_scopes_required")
     return token
+
+
+def _verify_oauth_channel(access_token: str, expected_channel_id: object, verifier) -> None:
+    """Bind the token used for upload to the signed CH1 target before any write."""
+    engine_guard()
+    if verifier.ch1_consent_channel_failure(expected_channel_id):
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    request = Request(YOUTUBE_CHANNEL_READBACK_URL, method="GET",
+                      headers={"Authorization": "Bearer " + access_token})
+    try:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            if response.status != 200:
+                raise UploadRefused("oauth_channel_readback_status_not_ok")
+            body = response.read(verifier.CH1_CHANNEL_READBACK_MAX_BYTES + 1)
+    except HTTPError as exc:
+        raise UploadRefused(f"oauth_channel_readback_failed_http_{exc.code}") from None
+    except (OSError, HTTPException, ValueError):
+        raise UploadRefused("oauth_channel_readback_unavailable") from None
+    if failure := verifier.ch1_account_readback_failure(expected_channel_id, body):
+        raise UploadRefused(failure)
 
 
 def start_resumable_session(access_token: str, plan: dict) -> str:
@@ -285,18 +336,20 @@ def start_resumable_session(access_token: str, plan: dict) -> str:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             location = response.headers.get("Location")
     except HTTPError as exc:
         raise UploadRefused(f"upload_session_failed_http_{exc.code}") from None
     except (URLError, OSError):
         raise UploadRefused("upload_session_unreachable") from None
-    if not isinstance(location, str) or not location.startswith("https://"):
-        raise UploadRefused("upload_session_missing_secure_location")
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     return location
 
 
 def stream_video(location: str, asset_path: Path, access_token: str) -> dict:
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     size = asset_path.stat().st_size
     request = Request(
         location,
@@ -313,7 +366,7 @@ def stream_video(location: str, asset_path: Path, access_token: str) -> dict:
         # of megabytes and must never be fully resident in memory.
         with asset_path.open("rb") as handle:
             request.data = handle
-            with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
                 body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"video_upload_failed_http_{exc.code}") from None
@@ -341,7 +394,7 @@ def set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> boo
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             response.read(MAX_RESPONSE_BODY)
     except (HTTPError, URLError, OSError):
         return False
@@ -354,7 +407,7 @@ def execute_upload(
     *,
     slot_id: str,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
     asset_path: Path,
     thumbnail_path: Path,
@@ -380,16 +433,20 @@ def execute_upload(
     if not gate.get("upload_authorized"):
         raise UploadRefused("offline_gate_closed:" + ",".join(gate.get("failures") or []))
 
-    try:
-        consent_doc = json.loads(consent_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise UploadRefused("consent_unreadable_after_gate") from None
-    authorization_id = consent_doc.get("authorization_id")
-    max_uploads = consent_doc.get("max_uploads")
-    prior = count_prior_uploads(runtime / UPLOADS_LEDGER_NAME, str(authorization_id))
-    if prior >= int(max_uploads):
+    # Quota and expiry must be taken from the verified snapshot, not mutable
+    # caller files reread after the gate has accepted the signed bytes.
+    authorization_id = gate.get("authorization_id")
+    max_uploads = gate.get("max_uploads")
+    consent_expires_at = gate.get("expires_at_utc")
+    expected_channel_id = gate.get("signed_channel_id")
+    if not isinstance(expected_channel_id, str):
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    verifier = hook._load_signed_consent_gate()
+    if not isinstance(authorization_id, str) or not authorization_id or type(max_uploads) is not int or not 1 <= max_uploads <= 100:
+        raise UploadRefused("verified_consent_scope_unavailable")
+    prior = count_prior_uploads(runtime / UPLOADS_LEDGER_NAME, authorization_id)
+    if prior >= max_uploads:
         raise UploadRefused(f"consent_quota_exhausted:{prior}_of_{max_uploads}")
-    consent_expires_at = consent_doc.get("expires_at_utc")
 
     try:
         schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
@@ -408,6 +465,7 @@ def execute_upload(
     finally:
         del session
     try:
+        _verify_oauth_channel(access_token, expected_channel_id, verifier)
         location = start_resumable_session(access_token, plan)
         uploaded = stream_video(location, asset_path, access_token)
         thumb_ok = set_thumbnail(uploaded["video_id"], thumbnail_path, access_token)
@@ -423,6 +481,7 @@ def execute_upload(
     result = {
         "schema": SCHEMA,
         "ok": True,
+        "provider_account_binding_verified": True,
         "slot_id": slot_id,
         "authorization_id": authorization_id,
         "consent_expires_at_utc": consent_expires_at,
@@ -464,7 +523,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runtime", default="runtime", help="Runtime folder")
     ap.add_argument("--slot", required=True, help="CH1 slot id (e.g. S01_A)")
     ap.add_argument("--consent", required=True, help="Owner consent JSON (outside the kit)")
-    ap.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key PEM (outside the kit)")
+    ap.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy; cannot select the trusted key")
     ap.add_argument("--consent-signature", required=True, help="Detached signature over the consent bytes")
     ap.add_argument("--asset", required=True, help="Video file to upload (hash-bound)")
     ap.add_argument("--thumbnail", required=True, help="Thumbnail file (hash-bound)")
@@ -491,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
             kit_root, runtime,
             slot_id=str(args.slot),
             consent_path=_req(args.consent),
-            owner_pubkey_path=_req(args.owner_pubkey),
+            owner_pubkey_path=_req(args.owner_pubkey) if args.owner_pubkey is not None else None,
             consent_signature_path=_req(args.consent_signature),
             asset_path=_req(args.asset),
             thumbnail_path=_req(args.thumbnail),

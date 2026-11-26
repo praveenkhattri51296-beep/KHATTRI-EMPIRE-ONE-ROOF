@@ -165,11 +165,32 @@ class OperatorCommandGateTests(unittest.TestCase):
         self.assertIn("def execute_ch1_upload(", source)
         self.assertIn("def _start_resumable_session(", source)
         self.assertIn("not execution evidence", reality["honest_status_until_then"])
-        self.assertEqual(reality["owner_key_gate"], "SOURCE_FINGERPRINT_PIN_PRESENT_NO_LIVE_CONSENT")
+        self.assertEqual(reality["owner_key_gate"], "SOURCE_TRUSTED_PUBLIC_KEY_PRESENT_NO_LIVE_CONSENT")
         self.assertIn("interactive", reality["honest_status_until_then"])
         self.assertFalse(reality["owner_order_claim_effective_for_runtime"])
         self.assertFalse(contract["ecosystem_index"]["boundaries"]["authorizes_publish"])
         self.assertFalse(contract["ecosystem_index"]["platform_authority"]["CH1"]["publish_authorized"])
+
+    def test_file04_hold_does_not_change_any_platform_authority(self):
+        config = ROOT / "config"
+        index = json.loads((config / "operator-command-contract.json").read_bytes())["ecosystem_index"]
+        self.assertIn("FILE 04 v19 lines 24/25", index["ch1_live_auto_reality"]["what_remains_manual"])
+        self.assertIn("line 32", index["ch1_live_auto_reality"]["what_remains_manual"])
+        for pillar in ("CH1", "CH2", "Instagram", "Facebook"):
+            with self.subTest(pillar=pillar):
+                flags = index["platform_authority"][pillar]
+                for flag in ("publish_authorized", "auto_upload_enabled", "scheduler_active"):
+                    self.assertIs(flags[flag], False)
+        for filename in ("unattended-safety-contract.json", "strict-line-progression.json"):
+            self.assertIs(json.loads((config / filename).read_bytes())["boundaries"]["publish"], False)
+        schedule = json.loads((config / "ch1-youtube-launch-schedule.json").read_bytes())
+        self.assertIs(schedule["lifetime_guardrails"]["public_go_live_manual"], True)
+        self.assertIs(next(slot["publish_authorized"] for slot in schedule["slots"]
+                           if slot["slot_id"] == "S04_NEW"), False)
+        activation_rule = index["platform_authority"]["activation_rule"]
+        self.assertIn("GO alone does not flip flags", activation_rule)
+        self.assertEqual(schedule["cross_platform_staging"]["activation_rule"], activation_rule)
+        self.assertIn("not verified signed consent", schedule["truth"])
 
 
 if __name__ == "__main__":

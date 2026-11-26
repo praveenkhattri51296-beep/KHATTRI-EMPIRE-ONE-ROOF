@@ -84,6 +84,19 @@ class CH1CH2WorkerTests(unittest.TestCase):
         self.assertEqual(report["ch2"]["rights_categories"], 6)
         self.assertIs(report["ch2"]["publish_authorized"], False)
 
+    def test_monitor_without_optional_feeders_does_not_try_to_launch_them(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(worker.subprocess, "run") as run:
+            report = worker.evaluate_once(Path(tmp), cycle=1, runtime_dir=Path(tmp) / "runtime")
+        for name in ("ch2_prep", "igfb_prep", "pillar_package"):
+            feeder = report["stage1_feeders"][name]
+            self.assertIs(feeder["ok"], False)
+            self.assertEqual(feeder["state"], "FEEDER_NOT_PACKAGED_OR_UNSAFE")
+            self.assertIsNone(feeder["rc"])
+        run.assert_not_called()
+        self.assertIs(report["publish_authorized"], False)
+
     def test_summary_only_cli_output_is_scanner_safe_without_long_hex(self):
         proc = subprocess.run(
             [sys.executable, "-B", str(WORKER_SCRIPT), "--root", str(ROOT), "--once", "--summary-only"],
@@ -140,6 +153,26 @@ class CH1CH2WorkerTests(unittest.TestCase):
         self.assertIn("worker.py", docker)
         self.assertNotIn("personal-vault", docker)
         self.assertNotIn("owner-safe-archive", docker)
+
+        # Preserve the worker's root-relative startup imports and the full
+        # governance suite: a partial registry correctly blocks readiness.
+        copy_instructions = [line.split() for line in docker.splitlines()
+                             if line.startswith("COPY ")]
+        startup_files = (
+            Path("app/scripts/alert_hook.py"),
+            Path("app/scripts/ctr_doctor.py"),
+            worker.AGENT_REGISTRY_REL,
+            worker.CH2_CREATIVE_AGENTS_REL,
+            worker.CH2_TEAM_ACCOUNTABILITY_REL,
+            worker.CH2_REALITY_BOARD_REL,
+            worker.CH2_REF_LEDGER_REL,
+        )
+        for source in startup_files:
+            destination = f"/app/{source.parent.as_posix()}/"
+            self.assertTrue(any(source.as_posix() in instruction[1:-1]
+                                and instruction[-1] == destination
+                                for instruction in copy_instructions),
+                            f"worker image is missing {source}")
 
         ignore = DOCKERIGNORE.read_text(encoding="utf-8")
         self.assertTrue(ignore.startswith("*\n"))
@@ -1711,11 +1744,6 @@ class CH1PublishConsentScopePhase1Tests(unittest.TestCase):
             self.assertIs(report["may_publish"], False, key)
 
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CloudPublisherReadinessTests(unittest.TestCase):
     """The publisher structure must exist, stay isolated, and never upload.
 
@@ -1764,27 +1792,158 @@ class CloudPublisherReadinessTests(unittest.TestCase):
             for scope in scopes:
                 self.assertNotIn("delete", scope.lower(), pillar)
 
-    def test_credential_presence_is_reported_without_reading_values(self):
+    def test_credential_names_are_reported_without_reading_values(self):
+        class NamesOnly(dict):
+            def _refuse_read(self, *args, **kwargs):
+                raise AssertionError("credential value was accessed")
+
+            __getitem__ = get = values = items = _refuse_read
+
         report = worker.publisher_credential_readiness("CH1", env={})
         self.assertFalse(report["ready"])
         self.assertEqual(sorted(report["missing"]),
                          sorted(worker.PUBLISHER_REQUIRED_CREDENTIALS["CH1"]))
-        self.assertIs(report["values_read"], False)
-        ready = worker.publisher_credential_readiness("CH1", env=self.ch1_env)
-        self.assertTrue(ready["ready"])
-        # A token value must never appear in the report.
-        self.assertNotIn("t", [ready.get("token")])
+        names = worker.publisher_credential_readiness("CH1", env=NamesOnly(self.ch1_env))
+        self.assertIs(names["environment_names_complete"], True)
+        self.assertIs(names["values_read"], False)
+        self.assertIs(names["account_binding_verified"], False)
+        self.assertIs(names["ready"], False)
 
-    def test_a_complete_plan_is_still_not_executable(self):
-        """The whole point: credentials present, digest matching, still no upload."""
-        plan = worker.plan_publish("CH1", self.slot, env=self.ch1_env)
-        self.assertEqual(plan["refusals"], [])
-        self.assertIs(plan["executable"], False)
-        self.assertIs(plan["performed"], False)
-        self.assertIs(plan["publish_authorized"], False)
-        self.assertIs(plan["network_attempted"], False)
-        self.assertIs(plan["deletion_performed"], False)
-        self.assertEqual(plan["computed_sha256"], self.digest)
+    def test_ch2_cannot_reuse_ch1_client_and_instagram_cannot_use_facebook_auth(self):
+        youtube = worker.publisher_credential_readiness("CH2", env={
+            **self.ch1_env, "YT_TOKENS_CH2": "fixture", "EXPECTED_CHANNEL_ID_CH2": "fixture",
+        })
+        self.assertIn("YT_CREDENTIALS_CH2", youtube["missing"])
+        self.assertIs(youtube["environment_names_complete"], False)
+        instagram = worker.publisher_credential_readiness("INSTAGRAM", env={
+            key: "fixture" for key in worker.PUBLISHER_REQUIRED_CREDENTIALS["FACEBOOK"]
+        })
+        self.assertIs(instagram["environment_names_complete"], False)
+        self.assertIs(instagram["ready"], False)
+
+    def test_managed_vault_targets_stay_unverified_even_with_all_input_names(self):
+        env = {name: "fixture" for pillar in ("CH2", "INSTAGRAM", "FACEBOOK")
+               for name in worker.PUBLISHER_REQUIRED_CREDENTIALS[pillar]}
+        readiness = worker.publisher_readiness_report(env=env)
+        for pillar, scope in (("CH2", "publisher/ch2"), ("INSTAGRAM", "publisher/instagram"),
+                              ("FACEBOOK", "publisher/facebook")):
+            with self.subTest(pillar=pillar):
+                entry = readiness["pillars"][pillar]
+                self.assertIs(entry["environment_names_complete"], True)
+                self.assertEqual(entry["required_vault_namespace"], scope)
+                self.assertIs(entry["vault_binding_verified"], False)
+                self.assertIs(entry["account_binding_verified"], False)
+                self.assertIsNone(entry["credentials_present"])
+                claimed = dict(self.slot, pillar=pillar, publish_authorized=True,
+                               vault_binding_verified=True, owner_offline_publish_authorized=True)
+                plan = worker.plan_publish(pillar, claimed, env=env)
+                self.assertIn("pillar-specific managed vault binding not verified", plan["refusals"])
+                self.assertIs(plan["credentials_ready"], False)
+                self.assertIs(plan["owner_offline_publish_authorized"], False)
+                self.assertIs(plan["publish_authorized"], False)
+                self.assertIs(plan["network_attempted"], False)
+        self.assertIs(readiness["ready_to_publish"], False)
+        self.assertIs(readiness["owner_offline_publish_authorized"], False)
+
+    def test_declared_credential_name_collision_is_not_reported_as_isolated(self):
+        from unittest import mock
+
+        with mock.patch.dict(worker.PUBLISHER_REQUIRED_CREDENTIALS,
+                             CH2=tuple(key.lower() for key in worker.PUBLISHER_REQUIRED_CREDENTIALS["CH1"])):
+            report = worker.publisher_isolation_report()
+            self.assertIn("declared pillar isolation check failed",
+                          worker.plan_publish("CH1", self.slot, env=self.ch1_env)["refusals"])
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["isolated_credentials"])
+        self.assertTrue(report["overlaps"])
+
+    def test_managed_vault_namespaces_cannot_be_shared(self):
+        from unittest import mock
+
+        for pillar, colliding in (("INSTAGRAM", "PUBLISHER/CH2"), ("FACEBOOK", "PUBLISHER/INSTAGRAM")):
+            with self.subTest(pillar=pillar), mock.patch.dict(worker.PUBLISHER_VAULT_NAMESPACES, {pillar: colliding}):
+                report = worker.publisher_readiness_report(env={})
+                self.assertIs(report["ok"], False)
+                self.assertIs(report["isolation"]["isolated_vault_namespaces"], False)
+                self.assertIs(report["isolation"]["live_bindings_verified"], False)
+
+    def test_missing_or_invalid_required_vault_namespace_is_not_green(self):
+        from unittest import mock
+
+        for pillar in ("CH2", "INSTAGRAM", "FACEBOOK"):
+            with self.subTest(pillar=pillar), mock.patch.dict(worker.PUBLISHER_VAULT_NAMESPACES):
+                del worker.PUBLISHER_VAULT_NAMESPACES[pillar]
+                invalid = worker.publisher_readiness_report(env={})
+                self.assertIs(invalid["ok"], False)
+                self.assertEqual(invalid["isolation"]["invalid_vault_namespaces"], [pillar])
+                worker.PUBLISHER_VAULT_NAMESPACES[pillar] = ""
+                invalid = worker.publisher_readiness_report(env={})
+                self.assertIs(invalid["ok"], False)
+                self.assertIn(pillar, invalid["isolation"]["invalid_vault_namespaces"])
+                self.assertIs(invalid["publish_authorized"], False)
+
+    def test_standalone_publisher_readiness_cli_never_enters_runtime(self):
+        from unittest import mock
+
+        denied = AssertionError("readiness must not enter monitor/trading")
+        with (mock.patch.object(worker, "should_honor_halt_at_boot", side_effect=denied),
+              mock.patch.object(worker, "read_trading_paper_status", side_effect=denied),
+              mock.patch.object(worker, "_start_health_server", side_effect=denied),
+              mock.patch.object(worker, "supervise_sidecars", side_effect=denied),
+              mock.patch("builtins.print") as output):
+            self.assertEqual(worker.main(["--publisher-readiness"]), 0)
+            report = json.loads(output.call_args.args[0])
+            self.assertIs(report["runtime_started"], False)
+            self.assertIs(report["network_used"], False)
+            self.assertIs(report["ready_to_publish"], False)
+            self.assertEqual(worker.main(["--publisher-readiness", "--once"]), 2)
+            self.assertIn("standalone_mode_required", output.call_args.args[0])
+
+    def test_no_platform_flags_are_claimed_on_when_input_names_are_present(self):
+        flags = ("publish_authorized", "auto_upload_enabled", "scheduler_active",
+                 "owner_offline_publish_authorized")
+        names = dict.fromkeys(key for keys in worker.PUBLISHER_REQUIRED_CREDENTIALS.values() for key in keys)
+        ready = worker.publisher_readiness_report(env=names)
+        absent = worker.publisher_readiness_report(env={})
+        for pillar in worker.PUBLISHER_PILLARS:
+            with self.subTest(pillar=pillar):
+                present = ready["pillars"][pillar]
+                self.assertIs(present["environment_names_complete"], True)
+                self.assertIsNone(present["credentials_present"])
+                self.assertEqual(present["missing_environment_names"], [])
+                self.assertTrue(all(present[flag] is False for flag in flags))
+                empty = absent["pillars"][pillar]
+                self.assertEqual(empty["missing_environment_names"], list(worker.PUBLISHER_REQUIRED_CREDENTIALS[pillar]))
+                self.assertIsNone(empty["credentials_present"])
+                self.assertTrue(all(empty[flag] is False for flag in flags))
+
+    def test_plausible_but_wrong_namespace_is_refused_and_not_echoed(self):
+        from unittest import mock
+
+        misplaced = "publisher/unrelated-qa-label"
+        for pillar in ("CH2", "INSTAGRAM", "FACEBOOK"):
+            with self.subTest(pillar=pillar), mock.patch.dict(worker.PUBLISHER_VAULT_NAMESPACES, {pillar: misplaced}):
+                report = worker.publisher_readiness_report(env={})
+                self.assertIs(report["ok"], False)
+                self.assertEqual(report["isolation"]["invalid_vault_namespaces"], [pillar])
+                self.assertEqual(report["pillars"][pillar]["required_vault_namespace"],
+                                 f"publisher/{pillar.lower()}")
+                self.assertNotIn(misplaced, json.dumps(report))
+                self.assertIs(report["publish_authorized"], False)
+
+    def test_matching_digest_and_complete_input_names_never_authorize_upload(self):
+        for pillar in worker.PUBLISHER_PILLARS:
+            with self.subTest(pillar=pillar):
+                # Empty values still count as names, never as working credentials.
+                env = dict.fromkeys(worker.PUBLISHER_REQUIRED_CREDENTIALS[pillar], "")
+                slot = dict(self.slot, pillar=pillar, publish_authorized=True)
+                plan = worker.plan_publish(pillar, slot, env=env)
+                self.assertIs(plan["environment_names_complete"], True)
+                self.assertIn("provider account binding not verified", plan["refusals"])
+                for field in ("credentials_ready", "executable", "performed", "publish_authorized",
+                              "owner_offline_publish_authorized", "network_attempted", "deletion_performed"):
+                    self.assertIs(plan[field], False, field)
+                self.assertEqual(plan["computed_sha256"], self.digest)
 
     def test_a_missing_backup_title_is_refused(self):
         slot = {k: v for k, v in self.slot.items() if k != "backup_title"}
@@ -1843,7 +2002,10 @@ class CloudPublisherReadinessTests(unittest.TestCase):
             self.assertIn(pillar.lower(), path.name)
 
     def test_the_readiness_report_never_claims_a_deployment(self):
-        report = worker.publisher_readiness_report(env={})
+        env = {name: "fixture" for keys in worker.PUBLISHER_REQUIRED_CREDENTIALS.values() for name in keys}
+        report = worker.publisher_readiness_report(env=env)
+        self.assertIs(report["ok"], True)  # Declared structure, not live readiness.
+        self.assertIs(report["ready_to_publish"], False)
         self.assertIs(report["cloud_deployed"], False)
         self.assertIs(report["publish_authorized"], False)
         self.assertIs(report["network_used"], False)
@@ -1853,6 +2015,9 @@ class CloudPublisherReadinessTests(unittest.TestCase):
             self.assertIs(entry["live_deployed"], False, pillar)
             self.assertIs(entry["publish_authorized"], False, pillar)
             self.assertIs(entry["structure_built"], True, pillar)
+            self.assertIs(entry["environment_names_complete"], True, pillar)
+            self.assertIs(entry["account_binding_verified"], False, pillar)
+            self.assertIsNone(entry["credentials_present"], pillar)
 
     def test_the_module_contains_no_upload_call(self):
         """A structure-only module must not import a client that could upload.
@@ -2996,3 +3161,7 @@ class BootProbeLegacyTests(unittest.TestCase):
                 json.dumps({"to_version": "11.11.0"}), encoding="utf-8")
             decision, _ = worker.evaluate_boot_probe(ledger)
             self.assertEqual(decision, "not_applicable")
+
+
+if __name__ == "__main__":
+    unittest.main()

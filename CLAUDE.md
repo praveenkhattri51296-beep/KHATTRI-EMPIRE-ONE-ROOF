@@ -9,6 +9,8 @@ The sandbox clock is frozen at 2026-11-21. Never reject or label a later GitHub 
 ## CURRENT SAFETY OVERRIDE — applies before all legacy/autopilot text below
 The aspirational or historical upload, schedule, agent-roster, bridge, and 24/7 statements below do not themselves grant runtime permission or prove capability. The current strict progression contract has `boundaries.publish=false`; the CH1/CH2 worker also defaults external publishing off. Do not change a publish flag, run an uploader, schedule, or deploy based on a legacy rule or green-quality result alone. If an owner-authored policy appears to request automatic publishing but current runtime gates remain false, fail closed and request explicit policy reconciliation; never silently override the runtime gate. A quality pass is not an execution receipt or authorization.
 
+**Owner-offline operation:** Agents and the system own routine checks, safe retries and drift reconciliation. Record an unchanged HOLD internally; do not repeatedly ask the Owner to clear it or run tests. Surface a specific Owner-reserved decision only when actionable (see `config/owner-intervention-budget.json`). Continue unaffected approved prep on a verified running host. Absence, a green check or a GO message alone grants no new publish scope. Respect the current FILE 04 hold and never skip halt or account-isolation checks.
+
 ## Point 1: Owner Sovereignty & Zero-Effort Autopilot
 
 RULE 1: Owner KHATTRI is the sole Supreme Creator/Owner; system runs on 100% Zero-Owner-Effort Autopilot ("Owner Ko Kuch Na Karna Pade").

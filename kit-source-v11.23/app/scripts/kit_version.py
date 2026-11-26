@@ -134,6 +134,17 @@ APP_FILES = (
 )
 
 
+# Fixed build-time policy, not private device settings or data. The strict
+# builder also requires these five shipped mirrors to match the root blobs.
+_SHIPPED_POLICY_FILES = (
+    "app/config/ch1-youtube-launch-schedule.json",
+    "app/config/operator-command-contract.json",
+    "app/config/laptop-owner-approval-bridge-contract.json",
+    "app/config/owner-intervention-budget.json",
+    "app/config/owner-operator-charter.json",
+)
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
@@ -333,6 +344,16 @@ def _release_pin_error(version: str, zip_sha256: str, expected_main_commit: str 
     return None
 
 
+def _review_manifest_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """A matching hash does not disambiguate a manifest with repeated fields."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("candidate_manifest_duplicate_field")
+        result[key] = value
+    return result
+
+
 def _review_release_members(
     sync_dir: Path, *, version: str, zip_sha256: str,
     verify_readme: bool, expected_main_commit: str | None,
@@ -376,7 +397,9 @@ def _review_release_members(
             verified[name] = digest, len(data)
         if not {MANIFEST_NAME, *APP_FILES} <= index.keys():
             raise ValueError("required_member_missing")
-        manifest = json.loads(archive.read(prefix + MANIFEST_NAME))
+        if not set(_SHIPPED_POLICY_FILES) <= index.keys():
+            raise ValueError("required_policy_member_missing")
+        manifest = json.loads(archive.read(prefix + MANIFEST_NAME), object_pairs_hook=_review_manifest_fields)
     if (not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA
             or manifest.get("version") != version or manifest.get("tree_dirty") is not False
             or manifest.get("publish_authorized") is not False
@@ -537,7 +560,8 @@ def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
 # The supervisor loads the packaged worker alias before the deployment path.
 # Comparing only the manifest-listed worker would miss drift in that alias.
 _INSTALLED_REVIEW_FILES = (MANIFEST_NAME, "app/scripts/kit_version.py",
-                           "app/scripts/laptop_24x7_worker.py", *APP_FILES)
+                           "app/scripts/laptop_24x7_worker.py", *APP_FILES,
+                           *_SHIPPED_POLICY_FILES)
 _INSTALLED_REVIEW_OPTIONAL = ("app/scripts/telegram_status_notifier.py",)
 
 
@@ -576,7 +600,8 @@ def _install_dir_identity(path: Path) -> tuple[int, int, int]:
 
 def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) -> int:
     # Never convert ZIP or installed manifest paths into disk lookups. Only
-    # this fixed code list is read, so sibling configs, vaults and data stay out.
+    # fixed kit code and shipped policies are read; other configs, vaults and
+    # runtime data stay out.
     if not set(_INSTALLED_REVIEW_FILES) <= members.keys():
         raise ValueError("required_installed_review_member_missing")
     scope = (*_INSTALLED_REVIEW_FILES, *(rel for rel in _INSTALLED_REVIEW_OPTIONAL if rel in members))

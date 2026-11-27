@@ -49,18 +49,51 @@ class V1DeleteAuditTests(unittest.TestCase):
         from tools.build_laptop_kit import MIRRORED_POLICY_RELS
         self.assertIn(audit.RETENTION, MIRRORED_POLICY_RELS)
 
+    @staticmethod
+    def _config_fixture(root, overrides=None):
+        overrides = overrides or {}
+        for name in (audit.CONTRACT, audit.RETENTION):
+            raw = overrides[name] if name in overrides else (audit.ROOT / name).read_bytes()
+            for prefix in ("", "kit-source-v11.23/app"):
+                path = root / prefix / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(raw)
+
     def test_mirror_drift_has_no_green_result(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()
-            for prefix in ("", "kit-source-v11.23/app"):
-                for name in (audit.CONTRACT, audit.RETENTION):
-                    path = root / prefix / name
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes((audit.ROOT / name).read_bytes())
+            self._config_fixture(root)
             copy = root / "kit-source-v11.23/app" / audit.RETENTION
             copy.write_bytes(copy.read_bytes() + b" ")
             with self.assertRaisesRegex(ValueError, "mirror_drift"):
                 audit.check_config(root)
+
+    def test_identical_mirrors_refuse_duplicate_json_fields(self):
+        for config, pinned, conflicting in (
+            (audit.CONTRACT, b'"delete_off": true', b'"delete_\\u006fff": false'),
+            (audit.RETENTION, b'"authorizes_move_or_delete": false', b'"authorizes_move_or_delete": true'),
+        ):
+            with self.subTest(config=config), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                raw = (audit.ROOT / config).read_bytes()
+                self.assertEqual(raw.count(pinned), 1)
+                ambiguous = raw.replace(pinned, conflicting + b", " + pinned, 1)
+                # Last-wins decoding hides this conflict, even with exact mirror parity.
+                self.assertEqual(json.loads(ambiguous), json.loads(raw))
+                self._config_fixture(root, {config: ambiguous})
+                with self.assertRaisesRegex(ValueError, "duplicate_config_field"):
+                    audit.check_config(root)
+
+    def test_identical_mirrors_refuse_non_json_constants(self):
+        raw = (audit.ROOT / audit.RETENTION).read_bytes().lstrip()
+        self.assertTrue(raw.startswith(b"{"))
+        for literal in (b"NaN", b"Infinity", b"-Infinity"):
+            with self.subTest(literal=literal), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp).resolve()
+                invalid = b'{"fixture_extra": ' + literal + b", " + raw[1:]
+                self._config_fixture(root, {audit.RETENTION: invalid})
+                with self.assertRaisesRegex(ValueError, "non_json_config_constant"):
+                    audit.check_config(root)
 
     def test_canonical_active_and_protected_lookalikes_never_pass(self):
         keep = [self.candidate(self.master["id"], "renamed.tmp"),
@@ -131,7 +164,84 @@ class V1DeleteAuditTests(unittest.TestCase):
         self.assertEqual(self.run_audit([row])["counts"], {"AUDIT_READY": 1})
         self.assertEqual(self.run_audit([row, row])["counts"], {"SCOPED_WAIT": 2})
         keeper = self.candidate("fixture_keeper")
-        self.assertEqual(self.run_audit([row, keeper])["counts"], {"AUDIT_READY": 1, "SCOPED_WAIT": 1})
+        self.inventory["disposable_versions"].pop(keeper["id"])
+        self.assertEqual(self.run_audit([row, keeper])["items"], [
+            {"state": "SCOPED_WAIT", "reason": "retained_exact_copy_unverified"},
+            {"state": "SCOPED_WAIT", "reason": "exact_disposable_proof_missing"},
+        ])
+
+    def test_retained_copy_cannot_also_be_disposable_in_another_batch(self):
+        duplicate = self.candidate("fixture_duplicate")
+        keeper = self.candidate("fixture_retained_copy")
+        independent = self.candidate("fixture_independent")
+        records = self.inventory["disposable_versions"]
+        records[duplicate["id"]].update(kind="exact_duplicate", retained_copy={
+            "id": keeper["id"], "version": keeper["version"], "sha256": keeper["sha256"],
+            "retained_outside_delete_and_trash": True,
+        })
+        batch = [duplicate, independent]  # Keeper is in the same inventory, not this batch.
+        self.assertEqual(self.run_audit(batch)["items"], [
+            {"state": "SCOPED_WAIT", "reason": "retained_exact_copy_unverified"},
+            {"state": "AUDIT_READY", "reason": "review_only_no_mutation"},
+        ])
+        # Reviewing the keeper in a separate batch cannot ignore the other
+        # side of the same inventory contradiction.
+        self.assertEqual(self.run_audit([keeper, independent])["items"], [
+            {"state": "SCOPED_WAIT", "reason": "retained_exact_copy_unverified"},
+            {"state": "AUDIT_READY", "reason": "review_only_no_mutation"},
+        ])
+        refreshed = self.now + timedelta(seconds=1)
+        fresh_inventory = {**self.inventory, "observed_at_utc": refreshed.isoformat(),
+                           "disposable_versions": {key: proof for key, proof in records.items() if key != keeper["id"]}}
+        self.assertEqual(self.run_audit(batch, inventory=fresh_inventory, now_utc=refreshed)["counts"],
+                         {"AUDIT_READY": 2})
+        fresh_inventory["disposable_versions"] = {
+            key: proof for key, proof in records.items() if key != duplicate["id"]
+        }
+        self.assertEqual(self.run_audit([keeper, independent], inventory=fresh_inventory, now_utc=refreshed)["counts"],
+                         {"AUDIT_READY": 2})
+
+    def test_inconsistent_versions_or_hashes_for_one_keeper_hold_only_its_dependents(self):
+        first = self.candidate("fixture_duplicate_one")
+        second = self.candidate("fixture_duplicate_two")
+        independent = self.candidate("fixture_independent")
+        records = self.inventory["disposable_versions"]
+        retained = {"id": "fixture_shared_keeper", "version": "2", "sha256": first["sha256"],
+                    "retained_outside_delete_and_trash": True}
+        records[first["id"]].update(kind="exact_duplicate", retained_copy=retained)
+        for version, digest in (("3", first["sha256"]), ("2", "b" * 64)):
+            with self.subTest(version=version, differing_digest=digest != first["sha256"]):
+                second["sha256"] = digest
+                records[second["id"]].update(kind="exact_duplicate", sha256=digest,
+                                              retained_copy={**retained, "version": version, "sha256": digest})
+                # Both batches must agree that the shared retained-copy proof
+                # is unresolved, without blocking unrelated proven scratch.
+                for duplicate in (first, second):
+                    self.assertEqual(self.run_audit([duplicate, independent])["items"], [
+                        {"state": "SCOPED_WAIT", "reason": "retained_exact_copy_unverified"},
+                        {"state": "AUDIT_READY", "reason": "review_only_no_mutation"},
+                    ])
+
+        # Consistent sharing of one proven keeper is fine on a fresh pass.
+        second["sha256"] = first["sha256"]
+        records[second["id"]].update(sha256=first["sha256"], retained_copy=dict(retained))
+        refreshed = self.now + timedelta(seconds=1)
+        fresh_inventory = {**self.inventory, "observed_at_utc": refreshed.isoformat()}
+        self.assertEqual(self.run_audit([first, second, independent], inventory=fresh_inventory,
+                                        now_utc=refreshed)["counts"], {"AUDIT_READY": 3})
+
+    def test_malformed_copy_claim_cannot_create_a_conflict_for_another_item(self):
+        duplicate = self.candidate("fixture_malformed_claim")
+        other = self.candidate("fixture_other_item")
+        record = self.inventory["disposable_versions"][duplicate["id"]]
+        record.update(kind="exact_duplicate", retained_copy={
+            "id": other["id"], "version": other["version"], "sha256": "b" * 64,
+            "retained_outside_delete_and_trash": True,
+        })
+        self.assertEqual(self.run_audit([duplicate, other])["items"], [
+            {"state": "SCOPED_WAIT", "reason": "retained_exact_copy_unverified"},
+            {"state": "AUDIT_READY", "reason": "review_only_no_mutation"},
+        ])
 
     def test_trash_age_uses_explicit_real_trash_time_strictly_over_90_days(self):
         row = self.candidate(trashed=True, created_at_utc="2000-01-01T00:00:00Z")

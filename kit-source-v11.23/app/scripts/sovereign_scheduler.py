@@ -19,7 +19,9 @@ Truth rules this module will not break:
   the scheduler keeps reporting; it never clears a halt and never stops
   the other jobs over it.
 * No network, no Drive API, no upload. It writes local report files only
-  (each job writes its own) plus ``runtime/scheduler-status.json``.
+  (each job writes its own) plus ``runtime/scheduler-status.json``. It doesn't
+  auto-discover a sync path for jobs; backup and health use the existing bound
+  V1 feed check when they run.
 * It never dies silently: a failed tick is retried next tick, and any
   escaping death leaves ``runtime/scheduler-crash.log`` (one line, no
   traceback, no secrets).
@@ -73,18 +75,6 @@ def _load_job_module(scripts_dir: Path, filename: str):
     return mod
 
 
-def _detect_sync_dir(scripts_dir: Path) -> str | None:
-    """Best-effort kit sync dir for suite/backup drive checks (None = honest unknown)."""
-    try:
-        mod = _load_job_module(scripts_dir, "auto_updater.py")
-        sync_dir, _reason = mod.detect_sync_dir(None)
-        if sync_dir is not None:
-            return str(sync_dir)
-    except Exception:
-        pass
-    return None
-
-
 def _run_job(mod, argv: list[str]) -> tuple[int, str | None]:
     """Run one job main in-process. Returns (rc, error_type_or_None)."""
     try:
@@ -110,17 +100,18 @@ def _write_json_atomic(path: Path, payload: dict) -> None:
     tmp.replace(path)
 
 
-def _tick(jobs: dict, state: dict, *, kit_root: Path, runtime_dir: Path,
-          scripts_dir: Path, sync_dir: str | None) -> list[str]:
+def _tick(jobs: dict, state: dict, *, kit_root: Path, runtime_dir: Path, scripts_dir: Path) -> list[str]:
     """Run every due job. Returns note lines. Never raises on job failure."""
     notes: list[str] = []
-    now = time.time()
+    # Schedule by elapsed time, not UTC wall time: clock steps must not freeze
+    # prep or make the scheduler backfill. Receipts still use explicit UTC.
+    now = time.monotonic()
     base = ["--kit-root", str(kit_root), "--runtime", str(runtime_dir)]
     argv_for = {
         "integrity": ["--once", *base],
         "thermal": [*base],
-        "suite": [*base, *([ "--sync-dir", sync_dir] if sync_dir else [])],
-        "backup": [*base, *([ "--sync-dir", sync_dir] if sync_dir else [])],
+        "suite": [*base],
+        "backup": [*base],
         "stage1": [*base],
         "e4d": [*base],
         "storage": [*base],
@@ -194,7 +185,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("--every-integrity", type=int, default=900, help="Seconds between integrity passes")
     ap.add_argument("--every-thermal", type=int, default=300, help="Seconds between thermal samples")
     ap.add_argument("--every-suite", type=int, default=3600, help="Seconds between suite runs")
-    ap.add_argument("--every-backup", type=int, default=21600, help="Seconds between backup rehearsals")
+    ap.add_argument("--every-backup", type=int, default=21600, help="Seconds between backup checks")
     ap.add_argument("--every-stage1", type=int, default=3600, help="Seconds between Stage-1 suite runs")
     ap.add_argument("--every-e4d", type=int, default=3600, help="Seconds between E4(d) hook probes")
     ap.add_argument("--every-storage", type=int, default=86400, help="Seconds between storage pool passes")
@@ -235,13 +226,10 @@ def main(argv: list[str] | None = None) -> int:
     state = {name: {"runs": 0, "last_run_utc": None, "last_rc": None,
                     "last_error": None, "halted": False, "next_due": 0.0}
              for name in jobs}
-    sync_dir = _detect_sync_dir(scripts_dir)
-    print(f"SCHEDULER_SYNC_DIR path={json.dumps(sync_dir)}", flush=True)
 
     def one_tick(tick_count: int) -> None:
         try:
-            notes = _tick(jobs, state, kit_root=kit_root, runtime_dir=runtime_dir,
-                          scripts_dir=scripts_dir, sync_dir=sync_dir)
+            notes = _tick(jobs, state, kit_root=kit_root, runtime_dir=runtime_dir, scripts_dir=scripts_dir)
         except KeyboardInterrupt:
             raise
         except BaseException as exc:  # noqa: BLE001 - a tick must not kill the scheduler

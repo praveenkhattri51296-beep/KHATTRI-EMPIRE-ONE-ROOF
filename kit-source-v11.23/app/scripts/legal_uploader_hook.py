@@ -286,6 +286,7 @@ def verify_consent(
     report["authorized"] = True
     report["state"] = "CONSENT_VERIFIED_DRY_RUN"
     report["authorization_id"] = document.get("authorization_id")
+    report["not_before_utc"] = document.get("not_before_utc")
     report["expires_at_utc"] = document.get("expires_at_utc")
     report["channel_id"] = document.get("channel_id")
     report["max_uploads"] = max_uploads
@@ -378,6 +379,20 @@ def probe_vault(vault_path: Path | None, kit_root: Path) -> dict:
     return probe
 
 
+def _read_launch_schedule(path: Path, verifier) -> tuple[dict, str]:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("unsafe launch schedule")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_SCHEDULE_BYTES + 1)
+    if not 0 < len(raw) <= MAX_SCHEDULE_BYTES:
+        raise ValueError("invalid launch schedule length")
+    schedule = verifier.parse_verified_consent_document(raw)
+    if not isinstance(schedule, dict) or not isinstance(schedule.get("slots"), list):
+        raise ValueError("invalid launch schedule")
+    json.dumps(schedule, allow_nan=False)  # also reject NaN/Infinity and overflowed numbers
+    return schedule, hashlib.sha256(raw).hexdigest()
+
+
 def build_hook_report(
     kit_root: Path,
     *,
@@ -409,19 +424,14 @@ def build_hook_report(
     }
     failures: list[str] = report["failures"]
 
-    # Locked schedule first (consent binds against it).
+    # Bind both the gate and the later execution plan to these exact bytes.
     try:
-        if schedule_path.is_symlink() or not schedule_path.is_file():
-            raise OSError("missing")
-        if schedule_path.stat().st_size > MAX_SCHEDULE_BYTES:
-            raise ValueError("oversized")
-        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
-        if not isinstance(schedule, dict):
-            raise ValueError("not_object")
-    except (OSError, ValueError):
+        schedule, schedule_sha256 = _read_launch_schedule(schedule_path, _load_signed_consent_gate())
+    except (ImportError, AttributeError, OSError, SyntaxError, ValueError, RuntimeError):
         report["state"] = "BLOCKED_SCHEDULE"
         failures.append("ch1_launch_schedule_unreadable")
         return report
+    report["schedule_sha256"] = schedule_sha256
 
     consent = verify_consent(
         kit_root, slot_id=slot_id, consent_path=consent_path,
@@ -440,6 +450,7 @@ def build_hook_report(
         return report
     report["signed_channel_id"] = consent.get("channel_id")
     report["authorization_id"] = consent.get("authorization_id")
+    report["not_before_utc"] = consent.get("not_before_utc")
     report["expires_at_utc"] = consent.get("expires_at_utc")
     report["max_uploads"] = consent.get("max_uploads")
 
@@ -492,10 +503,12 @@ def build_hook_report(
                 expected = (slot_doc or {}).get(key)
                 if key == "v3_thumbnail":
                     expected = (expected or {}).get("sha256")
-                if _sha256_file(item) != expected:
+                actual = _sha256_file(item)
+                if actual != expected:
                     failures.append(f"{label}_hash_mismatch")
                 else:
                     report[f"{label}_hash_verified"] = True
+                    report[f"{label}_sha256"] = actual
 
     if failures:
         report["state"] = "BLOCKED_ASSETS"

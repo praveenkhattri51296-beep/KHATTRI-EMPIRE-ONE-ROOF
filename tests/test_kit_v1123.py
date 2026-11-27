@@ -8,6 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True
 
+from contextlib import ExitStack, contextmanager
 import hashlib
 import importlib.util
 import json
@@ -27,6 +28,7 @@ sys.path.insert(0, str(REPO_ROOT))
 KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 
+from test_ch1_launch_schedule_gate import bind_dispatch_fixture  # noqa: E402
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
@@ -624,6 +626,740 @@ class V1123FutureTimestampTests(unittest.TestCase):
             self.assertEqual(first["severity"], "critical")
 
 
+class V1123DispatchTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory(prefix="kit-dispatch-fixture-")
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name).resolve()
+        self.kit = self.root / "kit"
+        self.runtime = self.kit / "runtime"
+        self.runtime.mkdir(parents=True)
+        self.vault = self.root / "synthetic-private-vault"
+        self.vault.mkdir()
+        self.dispatch_pin = None
+        self.executor = load_kit_module("legal_uploader_executor.py")
+        self.hook = load_kit_module("legal_uploader_hook.py")
+        self.verifier = load_kit_module("ch1_launch_schedule_gate.py")
+        self.schedule = self.kit / "app/config/ch1-youtube-launch-schedule.json"
+        self.schedule.parent.mkdir(parents=True, exist_ok=True)
+        plan = json.loads((KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json").read_bytes())
+        self.slots = [row["slot_id"] for row in plan["slots"][:2]]
+        self.scope = "OFFLINE-ONLY"
+        now = datetime.now(timezone.utc)
+        self.effective = (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.expiry = (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.maximum = 2
+        self.assets = {}
+        for row in plan["slots"][:2]:
+            slot = row["slot_id"]
+            video, thumb = self.root / f"{slot}.mp4", self.root / f"{slot}.png"
+            video.write_text(f"synthetic video {slot}", encoding="ascii")
+            thumb.write_text(f"synthetic thumbnail {slot}", encoding="ascii")
+            row["sha256"] = hashlib.sha256(video.read_bytes()).hexdigest()
+            row["v3_thumbnail"]["sha256"] = hashlib.sha256(thumb.read_bytes()).hexdigest()
+            self.assets[slot] = video, thumb, row
+        self.schedule.write_text(json.dumps(plan), encoding="utf-8")
+        self.schedule_sha = hashlib.sha256(self.schedule.read_bytes()).hexdigest()
+        self.legacy = self.runtime / self.executor.UPLOADS_LEDGER_NAME
+
+    def execute(self, slot=None, runtime=None):
+        slot = slot or self.slots[0]
+        video, thumb, _ = self.assets[slot]
+        return self.executor.execute_upload(
+            self.kit, runtime or self.runtime, slot_id=slot, consent_path=self.root / "fixture.json",
+            consent_signature_path=self.root / "fixture.sig", asset_path=video, thumbnail_path=thumb,
+            schedule_path=self.schedule, vault_path=self.vault,
+        )
+
+    @contextmanager
+    def fake_provider(self, *, stream=None, on_binding=None, real_gate=False):
+        if self.dispatch_pin is None:
+            self.dispatch_pin = bind_dispatch_fixture(self.vault, self.runtime)
+
+        def gate(*_args, slot_id, **_kwargs):
+            _, _, row = self.assets[slot_id]
+            return {"upload_authorized": True, "slot_id": slot_id, "schedule_sha256": self.schedule_sha,
+                    "signed_channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID,
+                    "authorization_id": self.scope, "max_uploads": self.maximum,
+                    "not_before_utc": self.effective, "expires_at_utc": self.expiry,
+                    "asset_sha256": row["sha256"], "thumbnail_sha256": row["v3_thumbnail"]["sha256"]}
+        executor = self.executor
+        with (mock.patch.object(executor, "engine_guard"),
+              mock.patch.object(executor, "_load_hook", return_value=self.hook),
+              mock.patch.object(self.hook, "_load_signed_consent_gate", return_value=self.verifier),
+              mock.patch.object(self.hook, "build_hook_report", side_effect=self.hook.build_hook_report if real_gate else gate),
+              mock.patch.object(executor, "load_vault_session", return_value={}) as vault,
+              mock.patch.object(executor, "exchange_refresh_token", return_value="synthetic-token"),
+              mock.patch.object(executor, "_verify_oauth_channel", side_effect=on_binding) as binding,
+              mock.patch.object(executor, "_youtube_open", side_effect=AssertionError("unexpected transport")) as transport,
+              mock.patch.object(executor, "start_resumable_session", return_value="fake-location") as start,
+              mock.patch.object(executor, "stream_video", side_effect=stream,
+                                return_value={"video_id": "fixtureID01", "status": {"privacyStatus": "private"}}),
+              mock.patch.object(executor, "set_thumbnail", return_value=True)):
+            yield vault, binding, start
+        transport.assert_not_called()
+
+    @contextmanager
+    def cross_routes(self, *, lose=False, on_binding=None, separate_slots=False):
+        import main as repository
+
+        instant = datetime(2026, 11, 27, 15, 1, tzinfo=timezone.utc)
+        self.effective, self.expiry = "2026-11-27T14:30:00Z", "2026-11-27T16:30:00Z"
+        slot = "S04_NEW"
+        schedule = json.loads(self.schedule.read_bytes())
+        row = next(item for item in schedule["slots"] if item["slot_id"] == slot)
+        asset, thumb, source = self.assets[self.slots[0]]
+        row["sha256"], row["v3_thumbnail"]["sha256"] = source["sha256"], source["v3_thumbnail"]["sha256"]
+        self.assets[slot] = (asset, thumb, row)
+        raw = json.dumps(schedule).encode("utf-8")
+        self.schedule.write_bytes(raw)
+        self.schedule_sha = hashlib.sha256(raw).hexdigest()
+        checkout = self.root / "root-worktree"
+        root_schedule = checkout / repository.CH1_LAUNCH_SCHEDULE_REL
+        root_schedule.parent.mkdir(parents=True)
+        root_schedule.write_bytes(raw)
+        preflight = {"upload_authorized": True, "slot_id": slot, "authorization_id": self.scope,
+                     "max_uploads": self.maximum, "signed_channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID,
+                     "asset_sha256": row["sha256"], "thumbnail_sha256": row["v3_thumbnail"]["sha256"],
+                     "consent_not_before_utc": self.effective, "consent_expires_at_utc": self.expiry}
+
+        def lost(*_args):
+            raise OSError("synthetic response disappeared after handoff")
+
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch.dict(os.environ, {"KHATTRI_ENGINE_ALLOW": "YES_I_AM_THE_OWNER", "GITHUB_ACTIONS": "false"}))
+            stack.enter_context(mock.patch.object(repository.sys, "stdin", mock.Mock(isatty=lambda: True)))
+            stack.enter_context(mock.patch.object(repository, "_dispatch_now", return_value=instant))
+            stack.enter_context(mock.patch.object(repository, "build_upload_execution_gate", return_value=preflight))
+            root_vault = stack.enter_context(mock.patch.object(repository, "load_oauth_session", return_value={}))
+            stack.enter_context(mock.patch.object(repository, "exchange_refresh_token", return_value={"access_token": "synthetic"}))
+            stack.enter_context(mock.patch.object(repository, "_verify_oauth_channel", side_effect=on_binding))
+            transport = stack.enter_context(mock.patch.object(repository, "_youtube_open", side_effect=AssertionError("unexpected transport")))
+            root_start = stack.enter_context(mock.patch.object(repository, "_start_resumable_session", return_value="fake-location"))
+            stack.enter_context(mock.patch.object(repository, "_stream_video", side_effect=lost if lose else None,
+                                                  return_value={"video_id": "fixtureRT01", "status": {"privacyStatus": "private"}}))
+            stack.enter_context(mock.patch.object(repository, "_set_thumbnail", return_value=True))
+            stack.enter_context(mock.patch.object(self.executor, "_now", return_value=instant))
+            kit_vault, _, kit_start = stack.enter_context(self.fake_provider(stream=lost if lose else None, on_binding=on_binding))
+
+            def root_run(**options):
+                params = dict(vault=self.vault, slot_id=slot, asset_path=asset, thumbnail_path=thumb,
+                              consent_path=self.root / "fixture.json", consent_signature_path=self.root / "fixture.sig")
+                return repository.execute_ch1_upload(checkout, **(params | options))
+
+            kit_slot = self.slots[1] if separate_slots else slot
+            yield slot, {
+                "root": (root_run, root_vault, root_start, repository.UploadRefused, self.vault, "ch1-dispatch-"),
+                "kit": (lambda: self.execute(kit_slot), kit_vault, kit_start, self.executor.UploadRefused, self.runtime, "legal-upload-"),
+            }
+            transport.assert_not_called()
+
+    def assert_cross_route_handoff(self, first, *, lost):
+        with self.cross_routes(lose=lost) as (slot, routes):
+            run, vault, start, refuse, folder, prefix = routes[first]
+            if lost:
+                with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                    run()
+            else:
+                self.assertTrue(run()["ok"])
+            intent = folder / f"{prefix}{slot}.intent.json"
+            result = folder / f"{prefix}{slot}.result.json"
+            saved = intent.read_bytes()
+            receipt = None if lost else result.read_bytes()
+            peer_run, peer_vault, peer_start, peer_refuse, peer_folder, peer_prefix = routes["root" if first == "kit" else "kit"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertFalse((peer_folder / f"{peer_prefix}{slot}.intent.json").exists())
+            self.assertEqual(intent.read_bytes(), saved)
+            if lost:
+                self.assertFalse(result.exists())
+            else:
+                self.assertEqual(result.read_bytes(), receipt)
+            vault.assert_called_once()
+            start.assert_called_once()
+
+    def test_root_then_kit_holds_completed_slot(self):
+        self.assert_cross_route_handoff("root", lost=False)
+
+    def test_kit_then_root_holds_completed_slot(self):
+        self.assert_cross_route_handoff("kit", lost=False)
+
+    def test_root_then_kit_preserves_pending_slot(self):
+        self.assert_cross_route_handoff("root", lost=True)
+
+    def test_kit_then_root_preserves_pending_slot(self):
+        self.assert_cross_route_handoff("kit", lost=True)
+
+    def assert_missing_cross_route_claim_holds(self, first):
+        with self.cross_routes(lose=True) as (slot, routes):
+            run, _, start, refuse, folder, prefix = routes[first]
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            claim = folder / f"{prefix}{slot}.intent.json"
+            raw = claim.read_bytes()
+            parked = self.root / "synthetic-recovered-intent.json"
+            claim.rename(parked)  # Simulate a missing file; leave the shared lock in place.
+            other = "kit" if first == "root" else "root"
+            peer_run, peer_vault, peer_start, peer_refuse, _, _ = routes[other]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertFalse(claim.exists())
+            self.assertEqual(parked.read_bytes(), raw)
+            parked.rename(claim)
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            start.assert_called_once()
+            peer_start.assert_not_called()
+
+    def test_kit_cannot_replay_after_a_root_intent_goes_missing(self):
+        self.assert_missing_cross_route_claim_holds("root")
+
+    def test_root_cannot_replay_after_a_kit_intent_goes_missing(self):
+        self.assert_missing_cross_route_claim_holds("kit")
+
+    def test_cross_route_concurrency_uses_one_reservation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        rendezvous = Barrier(2, timeout=8)
+        with (self.cross_routes(on_binding=lambda *_: rendezvous.wait()) as (_, routes), ThreadPoolExecutor(2) as pool):
+            def attempt(route):
+                run, _, _, refuse, _, _ = route
+                try:
+                    return run()["ok"]
+                except refuse as exc:
+                    self.assertIn(str(exc), {"cross_route_reservation_unverified_or_busy",
+                                              "cross_route_slot_requires_reconciliation", "cross_route_binding_changed"})
+                    return False
+            jobs = [pool.submit(attempt, route) for route in routes.values()]
+            self.assertEqual(sum(job.result(timeout=12) for job in jobs), 1)
+            self.assertEqual(sum(route[2].call_count for route in routes.values()), 1)
+            self.assertEqual(sum(route[1].call_count for route in routes.values()), 2)
+
+    def test_two_distinct_slots_share_the_last_upload_under_contention(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.maximum = 1
+        rendezvous = Barrier(2, timeout=8)
+        with (self.cross_routes(separate_slots=True, on_binding=lambda *_: rendezvous.wait()) as (slot, routes),
+              ThreadPoolExecutor(2) as pool):
+            self.assertNotEqual(slot, self.slots[1])
+
+            def attempt(lane):
+                run, _, _, refuse, _, _ = routes[lane]
+                try:
+                    return run()["ok"] is True
+                except refuse as exc:
+                    self.assertIn(str(exc), {"cross_route_reservation_unverified_or_busy",
+                                              "cross_route_quota_unavailable", "cross_route_binding_changed"})
+                    return False
+
+            jobs = {lane: pool.submit(attempt, lane) for lane in routes}
+            outcomes = {lane: job.result(timeout=12) for lane, job in jobs.items()}
+            self.assertEqual(sum(outcomes.values()), 1)
+            loser = next(lane for lane, ok in outcomes.items() if not ok)
+            run, vault, start, refuse, folder, prefix = routes[loser]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            self.assertEqual(sum(route[2].call_count for route in routes.values()), 1)
+            self.assertEqual(sum(route[1].call_count for route in routes.values()), 2)
+            self.assertFalse(list(folder.glob(f"{prefix}*.intent.json")))
+            vault.assert_called_once()
+            start.assert_not_called()
+
+    def test_edited_kit_grant_cannot_refund_a_witnessed_claim(self):
+        self.maximum = 1
+        with self.cross_routes(lose=True, separate_slots=True) as (_, routes):
+            run, _, start, refuse, folder, prefix = routes["kit"]
+            with self.assertRaisesRegex(refuse, "dispatch_provider_reconciliation_required"):
+                run()
+            intent = folder / f"{prefix}{self.slots[1]}.intent.json"
+            saved = intent.read_bytes()
+            rewritten = saved.replace(hashlib.sha256(self.scope.encode()).hexdigest().encode(), b"f" * 64)
+            self.assertNotEqual(rewritten, saved)
+            intent.write_bytes(rewritten)
+            peer_run, vault, peer_start, peer_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            self.assertEqual(intent.read_bytes(), rewritten)
+            vault.assert_not_called()
+            start.assert_called_once()
+            peer_start.assert_not_called()
+
+    def test_torn_witness_blocks_dispatch_without_rewriting_either_record(self):
+        with self.cross_routes(separate_slots=True) as (_, routes):
+            run, _, start, refuse, folder, prefix = routes["kit"]
+            lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+            seal = lock.read_bytes()
+            write = os.write
+
+            def short_witness(fd, data):
+                return write(fd, data[:-1] if data.startswith(b"kit ") else data)
+
+            with (mock.patch.object(os, "write", side_effect=short_witness),
+                  self.assertRaisesRegex(refuse, "cross_route_witness_not_verified")):
+                run()
+            intent = folder / f"{prefix}{self.slots[1]}.intent.json"
+            saved, torn = intent.read_bytes(), lock.read_bytes()
+            self.assertEqual(torn, seal + f"kit {self.slots[1]} {hashlib.sha256(saved).hexdigest()}".encode())
+            peer_run, vault, peer_start, peer_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            self.assertEqual((intent.read_bytes(), lock.read_bytes()), (saved, torn))
+            vault.assert_not_called()
+            start.assert_not_called()
+            peer_start.assert_not_called()
+
+    def test_cross_route_missing_binding_or_copied_vault_holds_before_token_exchange(self):
+        with self.cross_routes() as (_, routes):
+            copied = self.root / "copied-vault"
+            copied.mkdir()
+            copied_pin = copied.with_name("copied-vault.ch1-dispatch-binding.json")
+            shutil.copy2(self.dispatch_pin, copied_pin)
+            root_run, _, _, root_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(root_refuse, "cross_route_binding_unverified"):
+                root_run(vault=copied)
+            # Even a different descriptor with the right inode cannot claim an
+            # already-bound runtime simply by referencing its existing lock.
+            doc = json.loads(copied_pin.read_bytes())
+            info = copied.lstat()
+            doc["vault_id"] = [info.st_dev, info.st_ino]
+            copied_pin.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaisesRegex(root_refuse, "cross_route_binding_unverified"):
+                root_run(vault=copied)
+            self.dispatch_pin.rename(self.dispatch_pin.with_suffix(".parked"))
+            for run, vault, start, refuse, _, _ in routes.values():
+                with self.assertRaisesRegex(refuse, "cross_route_binding_unverified"):
+                    run()
+                vault.assert_not_called()
+                start.assert_not_called()
+            self.assertFalse(list(copied.iterdir()))
+
+    def test_legacy_kit_quota_is_not_fresh_on_root(self):
+        self.maximum = 1
+        raw = json.dumps({"slot_id": self.slots[1], "authorization_id": self.scope, "video_id": "legacyVID01",
+                          "privacy": "private", "uploaded_utc": "2020-01-02T15:00:00+00:00"}).encode() + b"\r\n"
+        self.legacy.write_bytes(raw)
+        with self.cross_routes() as (_, routes):
+            run, vault, start, refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            parked = self.legacy.rename(self.root / "staged-kit-ledger")
+            with self.assertRaisesRegex(refuse, "cross_route_history_unverified"):
+                run()
+            parked.rename(self.legacy)
+            vault.assert_not_called()
+            start.assert_not_called()
+        self.assertEqual(self.legacy.read_bytes(), raw)
+
+    def test_legacy_root_quota_is_not_fresh_on_kit(self):
+        self.maximum = 1
+        from main import STOCK_LEDGER_FILENAME
+        ledger = self.vault / STOCK_LEDGER_FILENAME
+        raw = json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": {self.slots[1]: {
+            "video_id": "legacyVID01", "recorded_at_utc": "2020-01-02T15:00:00Z"}}}).encode()
+        ledger.write_bytes(raw)
+        with self.cross_routes() as (_, routes):
+            run, vault, start, refuse, _, _ = routes["kit"]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            parked = ledger.rename(self.root / "staged-root-ledger")
+            with self.assertRaisesRegex(refuse, "cross_route_history_unverified"):
+                run()
+            parked.rename(ledger)
+            vault.assert_not_called()
+            start.assert_not_called()
+        self.assertEqual(ledger.read_bytes(), raw)
+
+    def test_cross_route_halts_cover_the_other_surface(self):
+        with self.cross_routes() as (_, routes):
+            original_lock = (self.runtime / self.verifier.CROSS_DISPATCH_LOCK).read_bytes()
+            for lane, folder in (("root", self.runtime), ("kit", self.vault)):
+                run, vault, start, refuse, _, _ = routes[lane]
+                for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                             "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                             "RESTART-FOR-UPDATE.flag"):
+                    with self.subTest(lane=lane, marker=name):
+                        marker = folder / name
+                        marker.mkdir()  # Existence, not file type or contents, is the stop.
+                        try:
+                            with self.assertRaisesRegex(refuse, "cross_route_halt_active"):
+                                run()
+                            vault.assert_not_called()
+                            start.assert_not_called()
+                            self.assertTrue(marker.is_dir())
+                        finally:
+                            marker.rmdir()  # Synthetic fixture only.
+            self.assertEqual((self.runtime / self.verifier.CROSS_DISPATCH_LOCK).read_bytes(), original_lock)
+
+    def test_kit_stop_markers_hold_before_loading_the_hook(self):
+        with mock.patch.object(self.executor, "_load_hook", side_effect=AssertionError("stop before hook")):
+            for folder in (self.kit, self.kit / "app", self.runtime):
+                for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                             "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                             "RESTART-FOR-UPDATE.flag"):
+                    with self.subTest(folder=folder.name, marker=name):
+                        marker = folder / name
+                        marker.write_bytes(b"hard stop")
+                        try:
+                            with self.assertRaisesRegex(self.executor.UploadRefused, "owner_(pause|security_halt)_active"):
+                                self.execute()
+                            self.assertEqual(marker.read_bytes(), b"hard stop")
+                        finally:
+                            marker.unlink()  # Synthetic fixture only.
+
+    def assert_stop_at_lock_exit_prevents_first_write(self, lane):
+        from scripts import ch1_launch_schedule_gate as root_verifier
+
+        verifier = root_verifier if lane == "root" else self.verifier
+        real_lock = verifier.CrossDispatchBinding.lock
+        marker = (self.runtime if lane == "root" else self.vault) / "STOP"
+
+        @contextmanager
+        def lock_then_stop(binding):
+            with real_lock(binding) as reservation:
+                yield reservation
+            marker.write_bytes(b"stop crossed lock release")
+
+        with (self.cross_routes() as (slot, routes),
+              mock.patch.object(verifier.CrossDispatchBinding, "lock", lock_then_stop)):
+            run, _, start, refuse, folder, prefix = routes[lane]
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            start.assert_not_called()
+            self.assertEqual(marker.read_bytes(), b"stop crossed lock release")
+            intent = folder / f"{prefix}{slot}.intent.json"
+            lock = self.runtime / verifier.CROSS_DISPATCH_LOCK
+            saved, sealed = intent.read_bytes(), lock.read_bytes()
+            self.assertIn(f"{lane} {slot} {hashlib.sha256(saved).hexdigest()}\n".encode(), sealed)
+            self.assertFalse((folder / f"{prefix}{slot}.result.json").exists())
+            marker.unlink()  # Fixture only. Removing a stop does not refund the claim.
+            peer_run, peer_vault, peer_start, peer_refuse, _, _ = routes["root" if lane == "kit" else "kit"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertEqual((intent.read_bytes(), lock.read_bytes()), (saved, sealed))
+
+    def test_root_stop_at_lock_exit_prevents_first_write(self):
+        self.assert_stop_at_lock_exit_prevents_first_write("root")
+
+    def test_kit_stop_at_lock_exit_prevents_first_write(self):
+        self.assert_stop_at_lock_exit_prevents_first_write("kit")
+
+    def assert_peer_stop_after_session_prevents_stream(self, lane):
+        import main as repository
+
+        with self.cross_routes() as (slot, routes):
+            run, _, start, refuse, folder, prefix = routes[lane]
+            marker = (self.runtime if lane == "root" else self.vault) / "STOP"
+
+            def halt(*_args):
+                marker.touch()
+                return "fake-location"
+
+            start.side_effect = halt
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            stream = repository._stream_video if lane == "root" else self.executor.stream_video
+            stream.assert_not_called()
+            start.assert_called_once()
+            self.assertTrue(marker.is_file())
+            intent = folder / f"{prefix}{slot}.intent.json"
+            lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+            self.assertIn(f"{lane} {slot} {hashlib.sha256(intent.read_bytes()).hexdigest()}\n".encode(), lock.read_bytes())
+            self.assertFalse((folder / f"{prefix}{slot}.result.json").exists())
+
+    def test_root_rechecks_peer_stop_before_stream(self):
+        self.assert_peer_stop_after_session_prevents_stream("root")
+
+    def test_kit_rechecks_peer_stop_before_stream(self):
+        self.assert_peer_stop_after_session_prevents_stream("kit")
+
+    def test_lost_response_leaves_a_claim_and_never_sends_again_on_restart(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        handoff_records = []
+
+        def lose(*_args):
+            handoff_records.append(intent.read_bytes() if intent.exists() else b"")
+            raise self.executor.UploadRefused("fixture_lost_provider_response")
+
+        with self.fake_provider(stream=lose) as (vault, binding, start):
+            for _ in range(2):
+                with self.assertRaises(self.executor.UploadRefused):
+                    self.execute()
+            start.assert_called_once()
+            binding.assert_called_once()
+            vault.assert_called_once()
+        raw = intent.read_bytes()
+        self.assertEqual(handoff_records, [raw])
+        signed = json.loads(raw)
+        self.assertEqual(signed["slot_id"], self.slots[0])
+        self.assertEqual(signed["channel_id"], self.verifier.CH1_CONSENT_CHANNEL_ID)
+        self.assertEqual(signed["asset_sha256"], self.assets[self.slots[0]][2]["sha256"])
+        self.assertNotIn(b"synthetic-token", raw)
+        self.assertFalse(self.legacy.exists())
+
+    def test_torn_or_ambiguous_legacy_history_holds_before_provider(self):
+        for raw in (b"", b'{"slot_id":"S01_A"', b'{"slot_id":"S02_B","slot\\u005fid":"S01_A"}\n'):
+            with self.subTest(raw=raw), self.fake_provider() as (vault, binding, start):
+                self.legacy.write_bytes(raw)
+                with self.assertRaisesRegex(self.executor.UploadRefused, "uploads_ledger_unverified"):
+                    self.execute()
+                vault.assert_not_called()
+                binding.assert_not_called()
+                start.assert_not_called()
+                self.assertEqual(self.legacy.read_bytes(), raw)
+
+    def test_a_new_scope_does_not_make_the_same_completed_slot_available(self):
+        prior = json.dumps({"authorization_id": "OLDER-SCOPE", "slot_id": self.slots[1],
+                            "video_id": "legacyVID01", "privacy": "private", "uploaded_utc": "2020-01-02T15:00:00+00:00"}).encode() + b"\r\n"
+        self.legacy.write_bytes(prior)
+        path = self.runtime / f"legal-upload-{self.slots[0]}.result.json"
+        with self.fake_provider() as (vault, _, start):
+            self.assertTrue(self.execute()["ok"])
+            self.scope = "NEW-VALID-SCOPE"
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_slot_already_uploaded"):
+                self.execute()
+            start.assert_called_once()
+            vault.assert_called_once()
+        self.assertEqual(self.legacy.read_bytes(), prior)
+        self.assertEqual(json.loads(path.read_bytes())["video_id"], "fixtureID01")
+
+    def test_override_runtime_does_not_get_a_fresh_upload_history(self):
+        alternate = self.root / "unbound-runtime"
+        alternate.mkdir()
+        with self.fake_provider() as (vault, _, start):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_runtime_unverified"):
+                self.execute(runtime=alternate)
+        self.assertEqual(list(alternate.iterdir()), [])
+        vault.assert_not_called()
+        start.assert_not_called()
+
+    def test_torn_intent_or_orphan_result_is_not_absent_history(self):
+        raw = b'{"partial":'
+        with self.fake_provider() as (vault, _, start):
+            for suffix in ("intent", "result"):
+                path = self.runtime / f"legal-upload-{self.slots[0]}.{suffix}.json"
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_history_requires_reconciliation"):
+                    self.execute()
+                self.assertEqual(path.read_bytes(), raw)
+                path.unlink()  # Only the disposable test fixture.
+        start.assert_not_called()
+        vault.assert_not_called()
+
+    def test_expiry_during_account_readback_cannot_create_a_claim(self):
+        deadline = self.hook._parse_utc(self.expiry)
+        with mock.patch.object(self.executor, "_now", return_value=deadline - timedelta(seconds=1)) as clock:
+            def expire(*_args):
+                clock.return_value = deadline
+
+            with self.fake_provider(on_binding=expire) as (_, binding, start):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_consent_expired_or_unverified"):
+                    self.execute()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+        binding.assert_called_once()
+        start.assert_not_called()
+
+    def test_clock_before_signed_effective_time_after_readback_cannot_claim(self):
+        effective = self.hook._parse_utc(self.effective)
+        with mock.patch.object(self.executor, "_now", return_value=effective) as clock:
+            def rewind(*_args):
+                clock.return_value = effective - timedelta(seconds=1)
+
+            with self.fake_provider(on_binding=rewind) as (_, binding, start):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_consent_not_yet_effective"):
+                    self.execute()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+        binding.assert_called_once()
+        start.assert_not_called()
+
+    def test_schedule_or_asset_change_during_readback_holds_before_claim(self):
+        asset = self.assets[self.slots[0]][0]
+        for path, reason in ((self.schedule, "dispatch_schedule_changed"), (asset, "dispatch_assets_changed")):
+            with self.subTest(path=path.name):
+                raw = path.read_bytes()
+                with self.fake_provider(on_binding=lambda *_: path.write_bytes(raw + b"\n")) as (_, binding, start):
+                    with self.assertRaisesRegex(self.executor.UploadRefused, reason):
+                        self.execute()
+                path.write_bytes(raw)
+                binding.assert_called_once()
+                start.assert_not_called()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+
+    def test_partial_flush_blocks_provider_and_replay_preserves_intent(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        with self.fake_provider() as (vault, _, start):
+            with mock.patch.object(self.executor.os, "fsync", side_effect=OSError("fixture sync failure")):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_reservation_unverified_or_busy"):
+                    self.execute()
+            raw = intent.read_bytes()
+            with self.assertRaises(self.executor.DispatchUnverified):
+                self.execute()
+        start.assert_not_called()
+        vault.assert_called_once()
+        self.assertEqual(intent.read_bytes(), raw)
+
+    def test_lock_readback_cannot_accept_a_different_file_after_reservation(self):
+        lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+        other = self.root / "unexpected-lock"
+        other.touch()
+        real_lstat = Path.lstat
+        writer = self.executor._write_record
+        moved = False
+
+        def write(*args):
+            nonlocal moved
+            result = writer(*args)
+            moved = True
+            return result
+
+        def fake_lstat(path):
+            return real_lstat(other if moved and path == lock else path)
+
+        with (self.fake_provider() as (_, _, start),
+              mock.patch.object(self.executor, "_write_record", side_effect=write),
+              mock.patch.object(Path, "lstat", fake_lstat)):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "cross_route_binding_changed"):
+                self.execute()
+        self.assertTrue((self.runtime / f"legal-upload-{self.slots[0]}.intent.json").is_file())
+        start.assert_not_called()
+
+    def test_halt_after_claim_flush_stops_provider_without_cleaning_claim(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        writer = self.executor._write_record
+
+        def request_stop(*args):
+            result = writer(*args)
+            (self.runtime / "ROLLBACK-REQUESTED.flag").mkdir()
+            return result
+
+        with (self.fake_provider() as (_, _, start),
+              mock.patch.object(self.executor, "_write_record", side_effect=request_stop)):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "owner_security_halt_active"):
+                self.execute()
+        start.assert_not_called()
+        self.assertTrue(intent.is_file())
+        self.assertTrue((self.runtime / "ROLLBACK-REQUESTED.flag").is_dir())
+
+    def test_known_video_without_persisted_completion_does_not_allow_retry(self):
+        writer = self.executor._write_record
+
+        def bad_result(path, record):
+            if path.name.endswith(".result.json"):
+                raise OSError("fixture result failure")
+            return writer(path, record)
+
+        with self.fake_provider() as (vault, _, start):
+            with mock.patch.object(self.executor, "_write_record", side_effect=bad_result):
+                with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_result_unverified"):
+                    self.execute()
+            self.executor.set_thumbnail.assert_not_called()
+            with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_history_requires_reconciliation"):
+                self.execute()
+        vault.assert_called_once()
+        start.assert_called_once()
+
+    def test_thumbnail_failure_cannot_restart_a_completed_upload(self):
+        path = self.runtime / f"legal-upload-{self.slots[0]}.result.json"
+        with self.fake_provider() as (_, __, start):
+            def fail_thumbnail(*_args):
+                self.assertEqual(json.loads(path.read_bytes())["video_id"], "fixtureID01")
+                raise self.executor.UploadRefused("fixture_thumbnail_failure")
+
+            self.executor.set_thumbnail.side_effect = fail_thumbnail
+            report = self.execute()
+            self.assertTrue(report["ok"])
+            self.assertFalse(report["thumbnail_set"])
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_slot_already_uploaded"):
+                self.execute()
+        start.assert_called_once()
+
+    def test_ambiguous_slot_does_not_hold_a_different_slot_with_available_quota(self):
+        def lost(*_args):
+            raise self.executor.UploadRefused("fixture_missing_response")
+
+        with self.fake_provider(stream=lost) as (_, __, first):
+            with self.assertRaises(self.executor.DispatchUnverified):
+                self.execute()
+        first.assert_called_once()
+        with self.fake_provider() as (_, __, second):
+            self.assertTrue(self.execute(self.slots[1])["ok"])
+        second.assert_called_once()
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL required for synthetic Ed25519 binding")
+    def test_dispatch_binds_to_the_real_hook_and_synthetic_signed_bytes(self):
+        slot = self.slots[0]
+        _, _, row = self.assets[slot]
+        key, proof, sig = (self.root / name for name in ("fixture.pem", "fixture.json", "fixture.sig"))
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True, timeout=10)
+        trusted_fixture = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-outform", "DER"],
+                                         check=True, capture_output=True, timeout=10).stdout
+        proof.write_text(json.dumps({
+            "authorization_id": self.scope, "owner_id": "FIXTURE-ONLY",
+            "channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID, "slot_ids": [slot], "max_uploads": self.maximum,
+            "not_before_utc": (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "expires_at_utc": self.expiry, "per_slot_sha256": {slot: row["sha256"]},
+            "per_slot_thumbnail_sha256": {slot: row["v3_thumbnail"]["sha256"]},
+            "trading_finance_access": False, "delete_authorized": False,
+            "wipe_authorized": False, "cross_pillar_assets": False,
+        }), encoding="utf-8")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin", "-in", str(proof), "-out", str(sig)],
+                       check=True, capture_output=True, timeout=10)
+        vault = self.vault
+        (vault / self.hook.OAUTH_TOKEN_FILENAME).write_text(json.dumps({
+            "client_id": "fixture", "client_secret": "fixture", "refresh_token": "fixture",
+            "scope": sorted(self.hook.YT_ALLOWED_SCOPES),
+        }), encoding="utf-8")
+        with (self.fake_provider(real_gate=True) as (_, __, start),
+              mock.patch.object(self.verifier, "TRUSTED_OWNER_ED25519_SPKI", trusted_fixture)):
+            self.assertTrue(self.execute()["ok"])
+        start.assert_called_once()
+        attempt = json.loads((self.runtime / f"legal-upload-{slot}.intent.json").read_bytes())
+        self.assertEqual(attempt["asset_sha256"], row["sha256"])
+        self.assertEqual(attempt["thumbnail_sha256"], row["v3_thumbnail"]["sha256"])
+
+    def test_cli_never_uses_a_receipt_file_as_the_latest_status_output(self):
+        slot = self.slots[0]
+        path = self.runtime / f"legal-upload-{slot}.intent.json"
+        raw = b"preserve original intent"
+        path.write_bytes(raw)
+        args = ["--kit-root", str(self.kit), "--slot", slot, "--vault", str(self.root / "unused-vault"),
+                "--consent", str(self.root / "unused.json"), "--consent-signature", str(self.root / "unused.sig"),
+                "--asset", str(self.assets[slot][0]), "--thumbnail", str(self.assets[slot][1]), "--out", str(path)]
+        with mock.patch.object(self.executor, "execute_upload") as execute:
+            self.assertEqual(self.executor.main(args), 3)
+        execute.assert_not_called()
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_overlapping_different_slots_cannot_spend_the_same_quota(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.maximum = 1
+        same_preflight = Barrier(2, timeout=8)
+
+        def run(slot):
+            try:
+                return self.execute(slot)["ok"]
+            except self.executor.UploadRefused:
+                return False
+
+        with (self.fake_provider(on_binding=lambda *_: same_preflight.wait()) as (_, binding, start),
+              ThreadPoolExecutor(2) as pool):
+            work = [pool.submit(run, slot) for slot in self.slots]
+            self.assertEqual(sum(task.result(timeout=10) for task in work), 1)
+        self.assertEqual(binding.call_count, 2)
+        start.assert_called_once()
+
+
 class V1123KeepaliveTests(unittest.TestCase):
     def test_packaged_ch1_consent_gate_matches_pinned_repository_gate(self):
         packaged = KIT_SOURCE / "app/scripts/ch1_launch_schedule_gate.py"
@@ -710,16 +1446,26 @@ class V1123KeepaliveTests(unittest.TestCase):
         hook = load_kit_module("legal_uploader_hook.py")
         verifier = load_kit_module("ch1_launch_schedule_gate.py")
         target = verifier.CH1_CONSENT_CHANNEL_ID
-        gate = {"upload_authorized": True, "signed_channel_id": target,
-                "authorization_id": "QA-ONLY", "max_uploads": 1}
         schedule = KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json"
-        sid = json.loads(schedule.read_text())["slots"][0]["slot_id"]
+        raw = schedule.read_bytes()
+        row = json.loads(raw)["slots"][0]
+        sid = row["slot_id"]
+        gate = {"upload_authorized": True, "slot_id": sid, "signed_channel_id": target,
+                "authorization_id": "QA-ONLY", "max_uploads": 1,
+                "not_before_utc": (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "expires_at_utc": (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "schedule_sha256": hashlib.sha256(raw).hexdigest(), "asset_sha256": row["sha256"],
+                "thumbnail_sha256": row["v3_thumbnail"]["sha256"]}
         with tempfile.TemporaryDirectory() as scratch:
-            tmp = Path(scratch)
-            asset = tmp / "example.mp4"
+            tmp = Path(scratch).resolve()
+            kit, runtime = tmp / "kit", tmp / "kit/runtime"
+            vault = tmp / "unused-vault"
+            bind_dispatch_fixture(vault, runtime)
+            asset, thumbnail = tmp / "example.mp4", tmp / "thumb.png"
             asset.write_bytes(b"synthetic asset")
+            thumbnail.write_bytes(b"synthetic thumbnail")
             for provider_id, reason in (("UC" + "x" * 22, "oauth_channel_readback_target_mismatch"),
-                                        (target, "fixture_stops_before_write")):
+                                        (target, "dispatch_provider_reconciliation_required")):
                 with self.subTest(provider_matches=provider_id == target):
                     token = mock.MagicMock()
                     token.__enter__.return_value.read.return_value = json.dumps({
@@ -740,19 +1486,22 @@ class V1123KeepaliveTests(unittest.TestCase):
                          mock.patch.object(executor, "start_resumable_session", side_effect=
                                            executor.UploadRefused("fixture_stops_before_write")) as first_write:
                         with self.assertRaisesRegex(executor.UploadRefused, reason):
-                            executor.execute_upload(KIT_SOURCE, tmp, slot_id=sid, consent_path=tmp / "fixture.json",
+                            executor.execute_upload(kit, runtime, slot_id=sid, consent_path=tmp / "fixture.json",
                                                     consent_signature_path=tmp / "fixture.sig", asset_path=asset,
-                                                    thumbnail_path=tmp / "thumb.png", schedule_path=schedule,
-                                                    vault_path=tmp / "unused-vault")
+                                                    thumbnail_path=thumbnail, schedule_path=schedule,
+                                                    vault_path=vault)
                     self.assertEqual([c.args[0].method for c in http.call_args_list], ["POST", "GET"])
                     self.assertEqual(http.call_args.args[0].full_url, executor.YOUTUBE_CHANNEL_READBACK_URL)
                     self.assertEqual(http.call_args.args[0].get_header("Authorization"), "Bearer fixture-access")
+                    intent = runtime / f"legal-upload-{sid}.intent.json"
                     if provider_id == target:
                         first_write.assert_called_once()
                         self.assertEqual(first_write.call_args.args[0], "fixture-access")
+                        self.assertTrue(intent.is_file())
                     else:
                         first_write.assert_not_called()
-            self.assertFalse((tmp / executor.UPLOADS_LEDGER_NAME).exists())
+                        self.assertFalse(intent.exists())
+            self.assertFalse((runtime / executor.UPLOADS_LEDGER_NAME).exists())
 
     def _read_cmd(self, name):
         raw = (KIT_SOURCE / name).read_bytes()
@@ -792,35 +1541,50 @@ class V1123KeepaliveTests(unittest.TestCase):
 
     def test_app_files_include_keepalive_and_pinned_consent_gate(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 45)
+        self.assertEqual(len(kit_version.APP_FILES), 47)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
+
+    # Pin reviewed kit observers, local checks, prep and process ownership changes.
+    # Exact source regression pins only: not release or approval hashes.
+    _REVIEWED_DRIFT = {
+        "app/scripts/ch1_launch_schedule_gate.py": "259a52cb843fe08bf37ff450aa6bf73eae1391df7d2c50fed27c79e667b61a92",
+        "app/scripts/legal_uploader_executor.py": "4f1fb1394657c6bb1f61b7face0c129cba024847e0ca58e4d2c1b56b54f706d4",
+        "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
+        "app/scripts/thermal_guard.py": "1338114641b4384127071a2fd068ed554d512141b55e6218a6afa4d76c2f3a7a",
+        "app/scripts/laptop_runtime_mirror.py": "7848442f39286e22bc525d7d118264d8ea3ac59a1167d5721fd4aad101b251aa",
+        "app/scripts/stage1_suite.py": "87bc51420508cc7729ce3c88afbcc372438298fce1f19b54b9a4c1df3ced6c6b",
+        "app/scripts/sovereign_scheduler.py": "3ae067d731e0e691b9559f296cc8b2f0572d17998170f216b1c5c11ae21cabbf",
+        "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
+        "app/scripts/auto_updater.py": "61b985cd4d6e5c2a6c6679fbef84bcfd787ce16028d032fbb57629bc9c29099b",
+        "app/scripts/nightly_status.py": "e518ab1604299672b33624a7a4c2929d87f21c41b61bf409c82713692dcb6d14",
+        "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
+        "app/scripts/core_supervisor.py": "f997cdae1b6ce23b1ff9488f2436e4ef83d531cefb800d884324ba5e3bae16e0",
+        "app/scripts/health_doctor.py": "6b1b37b926e571a1f066dd30a69149deffbaa3fc00970f35a108ece0412ebde0",
+        "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
+        "app/scripts/backup_verify.py": "3728ddb76164694e9befa71e28e4682cef0d02cba4808da610788b2c0a4548a5",
+        "app/scripts/kit_version.py": "7722e9c01bbe57d071bc51f6a9ebd231bb9327421d0c2d2893a96762f245effa",
+        "app/scripts/system_suite.py": "5ee44035a0cf1bb3e32e9817919dc957fb753b725a95029ff1ba75aa5d643980",
+        "app/scripts/integrity_guard.py": "b0125b3fdb157a448b61e29796ef529c8b0c44d5f602be7517dd5c5cb5e74607",
+    }
+
+    def test_current_kit_scripts_match_reviewed_pins(self):
+        # Current bytes can be verified offline even when history is absent.
+        for rel, digest in self._REVIEWED_DRIFT.items():
+            with self.subTest(path=rel):
+                self.assertEqual(hashlib.sha256((KIT_SOURCE / rel).read_bytes()).hexdigest(), digest)
 
     def test_scripts_match_v1121_baseline_or_explicitly_pinned_drift(self):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
         # Intentional differences are explicit: later owner commits, E4D import
         # repair, future-dated evidence rejection, and the V1 single-file status link.
-        # Pin reviewed observer/pending-prep and process ownership changes.
-        # Exact source regression pins only: not release or approval hashes.
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         available = subprocess.run(["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
                                    capture_output=True, cwd=REPO_ROOT, timeout=30)
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
-        reviewed_drift = {
-            "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
-            "app/scripts/thermal_guard.py": "1338114641b4384127071a2fd068ed554d512141b55e6218a6afa4d76c2f3a7a",
-            "app/scripts/laptop_runtime_mirror.py": "4d771d3cdc06e44b935ddeac2e2a9d3aa61347898f69d0c4e7f64c2b98dd160b",
-            "app/scripts/stage1_suite.py": "2d80e6ecc6806862afbb6f0bbd59fead9616c43ce3846a0a7998685754894d02",
-            "app/scripts/sovereign_scheduler.py": "0d591ba83564718a9afbbbeb1d3f3a18528debe0249fe0734dc9f5a5024571b6",
-            "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "e98327bd44392df6dd5188a03ca013e0f7cc5f3d25ccd1cab1c7b51be5c5663c",
-            "app/scripts/nightly_status.py": "e518ab1604299672b33624a7a4c2929d87f21c41b61bf409c82713692dcb6d14",
-            "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
-            "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",
-            "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
-        }
+        reviewed_drift = self._REVIEWED_DRIFT
         for rel in ("app/scripts/sovereign_scheduler.py",
                     "app/scripts/laptop_runtime_mirror.py",
                     "app/scripts/storage_pool.py",

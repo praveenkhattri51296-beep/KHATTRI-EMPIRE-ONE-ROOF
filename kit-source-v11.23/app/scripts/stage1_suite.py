@@ -24,10 +24,14 @@ Every module is optional: a missing input records ``pending`` with a named
 reason instead of failing. The suite runs the local sibling recipes only;
 it does not call providers or publish. The topic/idea jobs share a
 pending-only writer with V1 One-Tap, which uses the original input and output
-names, reuses matching outputs and holds conflicts rather than overwriting.
+names and holds conflicts rather than overwriting. Matching outputs count as
+reused only if the same file, input, route and halt checks still pass after
+readback. Only an unchanged staged payload is eligible for promotion.
 An initial transient read/sharing error can retry the same file twice, with
 input identity and halt/route rechecks; an exhausted read does not block the
-other recipe. Writes and authorization failures are never retried that way.
+other recipe. A local render error defers that output slug, not the other
+prep. The next pass revalidates the same route before trying it again.
+Writes and authorization failures are never retried that way.
 Only this pass's own scratch is removed.
 
 v11.16 staggers the run for low-RAM laptops: modules execute sequentially with
@@ -157,7 +161,8 @@ _CONTENT = {
     "pillar_package": ("stage1-ideas.json", "ideas", "pillar-package", "build_package", "ideas_packaged"),
 }
 _CONTENT_HALT_FLAGS = (
-    "STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag",
+    "STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+    "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag",
     "RESTART-FOR-UPDATE.flag", "UPDATE-HEALTH-REQUIRED.json", "THROTTLE.flag",
 )
 
@@ -210,9 +215,9 @@ def _scheduled_kit_root(root: Path) -> Path:
     return physical
 
 
-def _file_identity(info, *, cross_view: bool = False) -> tuple:
-    if info.st_nlink != 1:
-        raise ValueError("linked_stage1_file")
+def _file_identity(info, *, cross_view: bool = False, links: int = 1) -> tuple:
+    if info.st_nlink != links or info.st_ino <= 0:
+        raise ValueError("unconfirmed_stage1_file")
     timestamp = info.st_ctime_ns
     if cross_view and hasattr(info, "st_file_attributes"):
         # CPython's Windows path and descriptor ctime differ from 3.12 on.
@@ -252,55 +257,88 @@ def _content_document(raw: bytes) -> dict:
     return doc
 
 
-def _existing_content(path: Path, expected: dict) -> str:
+def _existing_content(path: Path, expected: dict) -> tuple[str, tuple | None]:
     try:
-        raw, _ = _read_stable_file(path, MAX_TOPICS_BYTES)
+        raw, identity = _read_stable_file(path, MAX_TOPICS_BYTES)
         doc = _content_document(raw)
         stamp = doc.pop("generated_utc", None)
         if not isinstance(stamp, str) or len(stamp) > 48 or datetime.fromisoformat(stamp).tzinfo is None:
-            return "conflict"
+            return "conflict", None
         # Compare typed JSON (Python dict equality equates false and 0).
         left = json.dumps(doc, sort_keys=True)
         right = json.dumps({k: v for k, v in expected.items() if k != "generated_utc"}, sort_keys=True)
-        return "reused" if left == right else "conflict"
+        return ("reused", identity) if left == right else ("conflict", None)
     except FileNotFoundError:
         # A missing destination is safe to try only with create-if-absent.
-        return "missing"
+        return "missing", None
     except (OSError, ValueError, RecursionError):
-        return "conflict"
+        return "conflict", None
 
 
 def _write_pending_content(path: Path, doc: dict, allowed, route) -> str:
-    if not allowed():
-        return "held"
-    if (state := _existing_content(path, doc)) != "missing":
+    def readback() -> str:
+        if not allowed():
+            return "held"
+        state, seen = _existing_content(path, doc)
+        # Count reuse only for the same output generation, with current input
+        # and route after the readback, not for a replacement at the same name.
+        if state == "reused" and (not allowed() or _file_identity(path.lstat()) != seen):
+            return "held"
         return state
+
+    if (state := readback()) != "missing":
+        return state
+    raw = (json.dumps(doc, sort_keys=True, indent=2) + "\n").encode("utf-8")
+    if len(raw) > MAX_TOPICS_BYTES or _dir_identity(path.parent) != route:
+        return "held"
     # Stage and close the complete, isolated payload before publication. A
     # name race with another Stage-1 pass never replaces the winner's file.
     fd, scratch = tempfile.mkstemp(prefix=".stage1-", suffix=".tmp", dir=path.parent)
     temporary = Path(scratch)
-    identity = None
+    staged = None
+    linked = False
+
+    def stage_current() -> bool:
+        if staged is None or _dir_identity(path.parent) != route:
+            return False
+        entry = temporary.lstat()
+        if not linked:
+            return _file_identity(entry) == staged
+        # POSIX publication adds exactly one link and changes ctime. Clean up
+        # only if those two names are still the expected pair for our bytes.
+        after_link = _file_identity(entry, links=2)
+        return after_link[:-1] == staged[:-1] and _file_identity(path.lstat(), links=2) == after_link
+
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            identity = _plain_identity(os.fstat(stream.fileno()), stat.S_ISREG)
-            json.dump(doc, stream, sort_keys=True, indent=2)
-            stream.write("\n")
-        if not allowed() or _plain_identity(temporary.lstat(), stat.S_ISREG) != identity:
+        with os.fdopen(fd, "wb") as stream:
+            opened = os.fstat(stream.fileno())
+            created = _file_identity(opened, cross_view=True)
+            if (opened.st_size != 0 or _dir_identity(path.parent) != route
+                    or _file_identity(temporary.lstat(), cross_view=True) != created):
+                return "held"
+            stream.write(raw)
+        if _dir_identity(path.parent) != route or _file_identity(temporary.lstat())[:3] != created[:3]:
+            return "held"
+        observed, identity = _read_stable_file(temporary, MAX_TOPICS_BYTES)
+        if observed != raw or identity[:3] != created[:3]:
+            return "held"
+        staged = identity
+        if not allowed() or not stage_current():
             return "held"
         try:
             if os.name == "nt":
                 os.rename(temporary, path)  # Windows rename refuses an existing target.
             else:
                 os.link(temporary, path, follow_symlinks=False)  # Atomic no-clobber publication.
+                linked = True
         except FileExistsError:
-            return _existing_content(path, doc)
+            return readback()
         return "created"
     finally:
-        # Actual trash only: this call's own disposable file. Never infer
-        # ownership of an old file from its suffix, age, or duplicate name.
+        # Leave changed/linked scratch or a replaced directory alone. Never
+        # infer ownership of an old file from its suffix, age or duplicate name.
         try:
-            if (_dir_identity(path.parent) == route and identity is not None
-                    and _plain_identity(temporary.lstat(), stat.S_ISREG) == identity):
+            if stage_current():
                 temporary.unlink()
         except (OSError, ValueError):
             pass
@@ -385,11 +423,15 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
     verdict = {"module": name, "state": "pending", "created": 0, "reused": 0,
                "conflict": 0, "invalid": 0, "held": 0, count: 0}
 
-    # Dispatch or outputs are never controlled by user-supplied paths. The
-    # additional One-Tap guard is rechecked before every output publication.
+    # Dispatch or outputs are never controlled by user-supplied paths.
+    input_path = runtime / filename
+
+    def local_route_current():
+        return _dir_identity(runtime) == route and _dir_identity(scripts_dir) == scripts_route
+
     def context_current():
-        return (_dir_identity(runtime) == route and _dir_identity(scripts_dir) == scripts_route
-                and _content_running(kit_root, runtime) and (guard is None or guard()))
+        return (local_route_current() and _content_running(kit_root, runtime)
+                and (guard is None or guard()))
 
     try:
         route = _dir_identity(runtime)
@@ -397,7 +439,7 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
         scripts_route = _dir_identity(scripts_dir)
         if not context_current():
             return {**verdict, "held": 1, "reason": "halt_or_route_unconfirmed"}
-        input_bytes, input_id = _read_content_input(runtime / filename, context_current)
+        input_bytes, input_id = _read_content_input(input_path, context_current)
         doc = _content_document(input_bytes)
     except FileNotFoundError:
         return {**verdict, "reason": f"{key}_missing"}
@@ -415,9 +457,13 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
 
     def allowed():
         try:
-            return (context_current()
-                    and _read_stable_file(runtime / filename, MAX_TOPICS_BYTES) == (input_bytes, input_id)
-                    and _dir_identity(runtime) == route and _content_running(kit_root, runtime))
+            # Check the canonical alias or One-Tap evidence after the bounded
+            # input read. A slow guard must not mask newer local drift either.
+            return (local_route_current() and _content_running(kit_root, runtime)
+                    and _read_stable_file(input_path, MAX_TOPICS_BYTES) == (input_bytes, input_id)
+                    and (guard is None or guard())
+                    and local_route_current() and _file_identity(input_path.lstat()) == input_id
+                    and _content_running(kit_root, runtime))
         except (OSError, ValueError):
             return False
 
@@ -433,25 +479,36 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
     # (pillar ideas have always collapsed whitespace in the output).
     groups: dict[str, dict[str, dict]] = {}
     seen: set[str] = set()
+    deferred_slugs: set[str] = set()
     for value in values:
         if not isinstance(value, str) or not (text := value.strip()) or len(text) > 200:
             verdict["invalid"] += 1
             continue
         identity = " ".join(text.split()) if name == "pillar_package" else text
-        if text in seen:
+        slug = _slug(text)
+        if text in seen or slug in deferred_slugs:
             continue
         seen.add(text)
-        result = build(text)
+        try:
+            result = build(text)
+        except (ArithmeticError, RuntimeError, TypeError, ValueError):
+            # This recipe call only renders local data. Do not leak exception
+            # text, retry writes or let a competing input claim this slug.
+            deferred_slugs.add(slug)
+            continue
         if (not isinstance(result, dict) or result.get("publish_authorized") is not False
                 or result.get("zero_mix") is not True
                 or any(type(result.get(k)) is not int or result[k] != 0
                        for k in ("network_calls", "uploads_performed"))):
             verdict["invalid"] += 1
             continue
-        groups.setdefault(_slug(text), {})[identity] = result
+        groups.setdefault(slug, {})[identity] = result
 
+    verdict["held"] += len(deferred_slugs)
     shortfalls = set()
     for slug, items in groups.items():
+        if slug in deferred_slugs:
+            continue
         if len(items) != 1:
             verdict["conflict"] += 1
             continue
@@ -677,6 +734,23 @@ def build_summary(kit_root: Path, runtime: Path, *, content_guard=None) -> dict:
     }
 
 
+def _summary_build_observation(kit_root: Path, runtime: Path) -> tuple[str, tuple, tuple] | None:
+    # Identify only the build that produced these observations. This is not
+    # signature, installation or execution authority, and it cannot gate prep.
+    if runtime != kit_root / "runtime":
+        return None
+    try:
+        route = _dir_identity(runtime)
+        if not _content_running(kit_root, runtime):
+            return None
+        raw, identity = _read_stable_file(kit_root / "VERSION.json", 256 * 1024)
+        if route == _dir_identity(runtime):
+            return hashlib.sha256(raw).hexdigest(), identity, route
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -707,7 +781,14 @@ def main(argv: list[str] | None = None) -> int:
     def alias_unchanged() -> bool:
         return _scheduled_kit_root(requested_root) == kit_root
 
+    build_before = _summary_build_observation(kit_root, runtime)
     summary = build_summary(kit_root, runtime, content_guard=alias_unchanged if kit_root != requested_root else None)
+    if build_before is not None:
+        try:
+            if alias_unchanged() and build_before == _summary_build_observation(kit_root, runtime):
+                summary["kit_manifest_sha256"] = build_before[0]
+        except (OSError, ValueError):
+            pass  # Report without a build match. Do not suppress unrelated prep.
     try:
         runtime.mkdir(parents=True, exist_ok=True)
         tmp = out.with_name(f".{out.name}.tmp")

@@ -13,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -1228,13 +1229,420 @@ def verify_publish_consent(
     report["state"] = "CONSENT_VERIFIED_DRY_RUN"
     report["authorization_id"] = document.get("authorization_id")
     report["channel_id"] = channel_id
+    report["not_before_utc"] = document.get("not_before_utc")
     report["expires_at_utc"] = document.get("expires_at_utc")
+    report["max_uploads"] = max_uploads
+    report["signed_slot_asset_sha256"] = per_slot.get(slot_id)
+    report["signed_slot_thumbnail_sha256"] = per_thumb.get(slot_id)
     report["truth"] = (
         "Dry-run consent verification only. Reports whether an unexpired Ed25519-signed "
         "Owner authorization covers this slot and its exact asset hashes. Performs no "
         "upload, no deletion, no wipe and no network call. Phase 2+ executor not included."
     )
     return report
+
+
+# Both executable routes use the same sealed local lock and append a durable
+# witness before transport. It is not an approval or an alternate uploader.
+# Neither route creates bindings, rebases history or elects a different host.
+CROSS_DISPATCH_SCHEMA = "khattri-ch1-local-dispatch-binding-v2"
+CROSS_DISPATCH_LOCK = "legal-upload-reservation.lock"
+CH1_DISPATCH_HALT_MARKERS = (
+    "STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+    "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag",
+)
+_CROSS_EXCLUDED = ("google drive", "googledrive", "my drive", "dropbox", "onedrive", "icloud", "box sync",
+                   "do not touch", "trading", "09-version-history", ".secure")
+
+
+class CrossDispatchHold(ValueError):
+    """Redacted fail-closed reason; never a new route or retry approval."""
+
+
+def _cross_plain(info: os.stat_result, kind) -> bool:
+    return (kind(info.st_mode) and info.st_ino > 0
+            and not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _cross_local_id(path: Path) -> list[int]:
+    if (not path.is_absolute() or path.drive.startswith("\\\\") or ".." in path.parts
+            or any(part in str(path).casefold() for part in _CROSS_EXCLUDED)):
+        raise ValueError("unsafe route")
+    uid = getattr(os, "geteuid", lambda: None)()
+    for directory in (*reversed(path.parents), path):
+        info = directory.lstat()
+        if not _cross_plain(info, stat.S_ISDIR):
+            raise ValueError("linked route")
+        if uid is not None and info.st_mode & 0o022 and not (directory != path and info.st_mode & stat.S_ISVTX):
+            raise ValueError("writable route")
+    if uid is not None and info.st_uid != uid:
+        raise ValueError("route is not owned")
+    return [info.st_dev, info.st_ino]
+
+
+def _cross_stamp(info: os.stat_result, *, private: bool = False) -> tuple:
+    if (not _cross_plain(info, stat.S_ISREG) or info.st_nlink != 1 or
+            (hasattr(os, "geteuid") and (info.st_uid != os.geteuid() or info.st_mode & (0o077 if private else 0o022)))):
+        raise ValueError("unsafe state entry")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _cross_read(path: Path, limit: int, *, private: bool = False, offset: int = 0) -> bytes:
+    before = _cross_stamp(path.lstat(), private=private)
+    if not offset < before[2] <= limit:
+        raise ValueError("invalid state length")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    # Unbuffered so the lock seal read never touches the Windows byte-range lock at byte zero.
+    with os.fdopen(os.open(path, flags), "rb", buffering=0) as stream:
+        if _cross_stamp(os.fstat(stream.fileno()), private=private) != before:
+            raise ValueError("state open changed")
+        stream.seek(offset)
+        raw = stream.read(limit - offset + 1)
+        if (len(raw) != before[2] - offset or _cross_stamp(os.fstat(stream.fileno()), private=private) != before
+                or _cross_stamp(path.lstat(), private=private) != before):
+            raise ValueError("state read changed")
+    return raw
+
+
+_CROSS_STATE_BYTES = 256 * 1024
+_CROSS_RECORD_LIMIT = 256
+_CROSS_PIN_BYTES = 96 * 1024
+_CROSS_LOCK_BYTES = 40 * 1024
+_CROSS_HISTORY_BYTES = 4 * 1024 * 1024
+_CROSS_JOURNALS = {"root": ("ch1-dispatch-", "ch1-stock-ledger.json"),
+                   "kit": ("legal-upload-", "legal-uploads-ledger.jsonl")}
+_CROSS_WITNESS_ROW = re.compile(rb"(root|kit) ([A-Z0-9][A-Z0-9_]{0,63}) ([a-f0-9]{64})\n")
+
+
+def _cross_witnesses(tail: bytes) -> dict[str, tuple[str, str]]:
+    out: dict[str, tuple[str, str]] = {}
+    for line in tail.splitlines(keepends=True):
+        row = _CROSS_WITNESS_ROW.fullmatch(line)
+        if row is None or len(out) >= _CROSS_RECORD_LIMIT:
+            raise ValueError("unverified witness history")
+        lane, slot, digest = (value.decode("ascii") for value in row.groups())
+        if slot in out:
+            raise ValueError("ambiguous witness history")
+        out[slot] = (lane, digest)
+    return out
+
+
+def _cross_legacy(raw: bytes | None, lane: str, now: datetime) -> dict[str, str | None]:
+    if raw is None:
+        return {}
+    if lane == "root":
+        doc = parse_verified_consent_document(raw)
+        if (type(doc) is not dict or set(doc) != {"schema", "uploads"} or doc["schema"] != "khattri-ch1-stock-ledger-v1"
+                or type(doc["uploads"]) is not dict):
+            raise ValueError("invalid legacy history")
+        rows = ((slot, row, "recorded_at_utc") for slot, row in doc["uploads"].items())
+    else:
+        if not raw.endswith(b"\n"):
+            raise ValueError("incomplete legacy history")
+
+        def kit_rows():
+            for line in raw.splitlines():
+                row = parse_verified_consent_document(line)
+                if (type(row) is not dict or set(row) != {"slot_id", "video_id", "authorization_id", "privacy", "uploaded_utc"}
+                        or row["privacy"] != "private" or not isinstance(row["authorization_id"], str)
+                        or not row["authorization_id"].strip()):
+                    raise ValueError("invalid legacy history")
+                yield row["slot_id"], row, "uploaded_utc"
+        rows = kit_rows()
+    slots: dict[str, str | None] = {}
+    videos = set()
+    for slot, row, field in rows:
+        if (not isinstance(slot, str) or not SLOT_ID_RE.fullmatch(slot) or slot in slots
+                or type(row) is not dict or (lane == "root" and set(row) != {"video_id", field})
+                or not isinstance(row.get("video_id"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", row["video_id"])
+                or row["video_id"] in videos):
+            raise ValueError("invalid legacy history")
+        utc = row[field]
+        if lane == "kit" and isinstance(utc, str) and utc.endswith("+00:00"):
+            utc = utc[:-6] + "Z"
+        at = _parse_utc(utc)
+        if at is None or at > now or len(slots) >= _CROSS_RECORD_LIMIT:
+            raise ValueError("invalid legacy history time or size")
+        slots[slot] = row.get("authorization_id")
+        videos.add(row["video_id"])
+    return slots
+
+
+def _cross_journal(directory: Path, prefix: str) -> tuple[dict[str, Path], set[str]]:
+    claims: dict[str, Path] = {}
+    results: set[str] = set()
+    with os.scandir(directory) as entries:
+        for count, entry in enumerate(entries):
+            if count >= 4096:
+                raise ValueError("history directory too large")
+            name = entry.name
+            if not name.casefold().startswith(prefix):
+                continue
+            if name.casefold().endswith(".intent.json"):
+                slot = name[len(prefix):-len(".intent.json")]
+                if name != f"{prefix}{slot}.intent.json" or not SLOT_ID_RE.fullmatch(slot):
+                    raise ValueError("ambiguous claim")
+                claims[slot] = directory / name
+            elif name.casefold().endswith(".result.json"):
+                slot = name[len(prefix):-len(".result.json")]
+                if name != f"{prefix}{slot}.result.json" or not SLOT_ID_RE.fullmatch(slot):
+                    raise ValueError("ambiguous result")
+                results.add(slot)
+            if len(claims) + len(results) > _CROSS_RECORD_LIMIT:
+                raise ValueError("history too large")
+    return claims, results
+
+
+def _cross_kit_uses(claims: dict[str, Path], results: set[str], grant: str, now: datetime,
+                    pinned: dict[str, bytes]) -> int:
+    if results - claims.keys():
+        raise ValueError("orphan kit result")
+    uses = 0
+    fields = {"schema", "platform", "action", "channel_id", "slot_id", "grant_sha256", "asset_sha256",
+              "thumbnail_sha256", "claimed_at_utc"}
+    for slot, path in claims.items():
+        raw = pinned.get(path.name)
+        row = parse_verified_consent_document(raw if raw is not None else _cross_read(path, _CROSS_STATE_BYTES))
+        if (type(row) is not dict or set(row) != fields or row["schema"] != "khattri-kit-ch1-intent-v1"
+                or row["slot_id"] != slot or row["platform"] != "youtube" or row["action"] != "private_upload"
+                or row["channel_id"] != CH1_CONSENT_CHANNEL_ID
+                or any(not isinstance(row[key], str) or not SHA256_RE.fullmatch(row[key])
+                       for key in ("grant_sha256", "asset_sha256", "thumbnail_sha256"))):
+            raise ValueError("unbound kit claim")
+        at = _parse_utc(row["claimed_at_utc"])
+        if at is None or at > now:
+            raise ValueError("unknown kit claim time")
+        # An old or interrupted claim without a pinned digest is not proof
+        # of a different grant. Charge it conservatively rather than refund it.
+        uses += raw is None or row["grant_sha256"] == grant
+    return uses
+
+
+def _cross_baseline(value: Any) -> dict[str, dict[str, str]]:
+    if type(value) is not dict or value.keys() != _CROSS_JOURNALS.keys():
+        raise ValueError("history baseline required")
+    for lane, (prefix, ledger) in _CROSS_JOURNALS.items():
+        rows = value[lane]
+        record = re.compile(rf"{re.escape(prefix)}[A-Z0-9][A-Z0-9_]{{0,63}}\.(?:intent|result)\.json")
+        if (type(rows) is not dict or len(rows) > _CROSS_RECORD_LIMIT + 1
+                or any((name != ledger and record.fullmatch(name) is None)
+                       or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)
+                       for name, digest in rows.items())):
+            raise ValueError("invalid history baseline")
+    return value
+
+
+class CrossDispatchBinding:
+    """One reviewed owner-local context; witness writes are only under its lock."""
+
+    def __init__(self, vault: Path, runtime: Path | None = None):
+        try:
+            self.vault = vault.expanduser().absolute()
+            self.vault_id = _cross_local_id(self.vault)
+            folder = self.vault.parent
+            # The descriptor is not a vault write and has no credentials.
+            _cross_local_id(folder)
+            self.pin = folder / (self.vault.name + ".ch1-dispatch-binding.json")
+            self.raw = _cross_read(self.pin, _CROSS_PIN_BYTES, private=True)
+            doc = parse_verified_consent_document(self.raw)
+            if (type(doc) is not dict or set(doc) != {"schema", "vault_id", "kit_runtime", "kit_runtime_id", "lock_id", "history"}
+                    or doc["schema"] != CROSS_DISPATCH_SCHEMA
+                    or not isinstance(doc["kit_runtime"], str) or not 0 < len(doc["kit_runtime"]) <= 1024
+                    or any(type(doc[key]) is not list or len(doc[key]) != 2 or any(type(n) is not int for n in doc[key])
+                           for key in ("vault_id", "kit_runtime_id", "lock_id"))):
+                raise ValueError("invalid binding")
+            self.runtime = Path(doc["kit_runtime"])
+            if (self.runtime.name.casefold() != "runtime" or self.runtime.parent == self.vault
+                    or self.runtime.is_relative_to(self.vault) or self.vault.is_relative_to(self.runtime.parent)
+                    or (runtime is not None and runtime.expanduser().absolute() != self.runtime)):
+                raise ValueError("mismatched runtime")
+            self.runtime_id = doc["kit_runtime_id"]
+            self.lock_id = tuple(doc["lock_id"])
+            self.lock_seal = hashlib.sha256(self.raw).hexdigest().encode("ascii") + b"\n"
+            self.history = _cross_baseline(doc["history"])
+            if doc["vault_id"] != self.vault_id:
+                raise ValueError("mismatched vault")
+            self.require_current()
+        except (OSError, ValueError, RuntimeError, RecursionError):
+            raise CrossDispatchHold("cross_route_binding_unverified") from None
+
+    def require_current(self) -> bytes:
+        try:
+            lock = self.runtime / CROSS_DISPATCH_LOCK
+            if (_cross_local_id(self.vault) != self.vault_id or _cross_local_id(self.runtime) != self.runtime_id
+                    or _cross_stamp(lock.lstat(), private=True)[:2] != self.lock_id
+                    or _cross_read(self.pin, _CROSS_PIN_BYTES, private=True) != self.raw):
+                raise ValueError("binding changed")
+            raw = _cross_read(lock, _CROSS_LOCK_BYTES, private=True, offset=1)
+            if not raw.startswith(self.lock_seal) or _cross_stamp(lock.lstat(), private=True)[:2] != self.lock_id:
+                raise ValueError("lock seal changed")
+            return raw[len(self.lock_seal):]
+        except (OSError, ValueError, RuntimeError):
+            raise CrossDispatchHold("cross_route_binding_changed") from None
+
+    def _journal_dir(self, lane: str) -> Path:
+        return self.vault if lane == "root" else self.runtime
+
+    def _claim_path(self, lane: str, slot: str) -> Path:
+        return self._journal_dir(lane) / f"{_CROSS_JOURNALS[lane][0]}{slot}.intent.json"
+
+    def _verified_history(self, witnesses: dict[str, tuple[str, str]]) -> dict[str, dict[str, bytes]]:
+        # Read only fixed dispatch files. Reuse these exact bytes for quota;
+        # a second independent ledger read could turn a vanished file into zero.
+        expected = {lane: files.copy() for lane, files in self.history.items()}
+        for slot, (lane, digest) in witnesses.items():
+            name = self._claim_path(lane, slot).name
+            if name in expected[lane]:
+                raise ValueError("intent present in both baseline and witness")
+            expected[lane][name] = digest
+        checked: dict[str, dict[str, bytes]] = {lane: {} for lane in expected}
+        budget = _CROSS_HISTORY_BYTES
+        for lane, files in expected.items():
+            folder = self._journal_dir(lane)
+            ledger = _CROSS_JOURNALS[lane][1]
+            if ledger not in files:
+                try:
+                    (folder / ledger).lstat()
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise ValueError("unexpected legacy ledger after binding")
+            for name, digest in files.items():
+                raw = _cross_read(folder / name, min(_CROSS_STATE_BYTES, budget))
+                budget -= len(raw)
+                if hashlib.sha256(raw).hexdigest() != digest:
+                    raise ValueError("bound history changed")
+                checked[lane][name] = raw
+        return checked
+
+    def require_witness(self, lane: str, slot: str, digest: str) -> None:
+        try:
+            if (_cross_witnesses(self.require_current()).get(slot) != (lane, digest)
+                    or hashlib.sha256(_cross_read(self._claim_path(lane, slot), _CROSS_STATE_BYTES)).hexdigest() != digest):
+                raise ValueError("reservation witness is missing or changed")
+        except (OSError, ValueError):
+            raise CrossDispatchHold("cross_route_history_unverified") from None
+
+    def require_unpaused(self) -> None:
+        self.require_current()
+        if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
+            raise CrossDispatchHold("cross_route_halt_active")
+        try:
+            kit_app = self.runtime.parent / "app"
+            _cross_local_id(kit_app)
+            for folder in (self.vault, self.runtime.parent, kit_app, self.runtime):
+                for name in CH1_DISPATCH_HALT_MARKERS:
+                    try:
+                        (folder / name).lstat()
+                    except FileNotFoundError:
+                        continue
+                    raise CrossDispatchHold("cross_route_halt_active")
+        except CrossDispatchHold:
+            raise
+        except (OSError, ValueError):
+            raise CrossDispatchHold("cross_route_halt_unverified") from None
+
+    def require_available(self, lane: str, slot: str, now: datetime, authorization_id: str, maximum: int) -> None:
+        # Callers repeat this under the reservation lock immediately before
+        # their own durable claim. Merely reading both histories is not arbitration.
+        if (lane not in _CROSS_JOURNALS or not isinstance(slot, str) or not SLOT_ID_RE.fullmatch(slot)
+                or not isinstance(now, datetime) or now.utcoffset() is None
+                or not isinstance(authorization_id, str) or not authorization_id.strip()
+                or type(maximum) is not int or not 1 <= maximum <= 100):
+            raise CrossDispatchHold("cross_route_scope_unverified")
+        self.require_unpaused()
+        tail = self.require_current()
+        try:
+            pinned = self._verified_history(_cross_witnesses(tail))
+            root_prefix, root_ledger = _CROSS_JOURNALS["root"]
+            kit_prefix, kit_ledger = _CROSS_JOURNALS["kit"]
+            root_old = _cross_legacy(pinned["root"].get(root_ledger), "root", now)
+            kit_old = _cross_legacy(pinned["kit"].get(kit_ledger), "kit", now)
+            root_claims, root_results = _cross_journal(self.vault, root_prefix)
+            kit_claims, kit_results = _cross_journal(self.runtime, kit_prefix)
+            for side, prefix, ledger, claims, results in (
+                ("root", root_prefix, root_ledger, root_claims, root_results),
+                ("kit", kit_prefix, kit_ledger, kit_claims, kit_results),
+            ):
+                seen = {path.name for path in claims.values()} | {f"{prefix}{sid}.result.json" for sid in results}
+                if pinned[side].keys() - {ledger} - seen:
+                    raise ValueError("bound history disappeared from inventory")
+            root_used = root_claims.keys() | root_old.keys() | root_results
+            kit_used = kit_claims.keys() | kit_old.keys() | kit_results
+            if slot in (kit_used if lane == "root" else root_used):
+                raise CrossDispatchHold("cross_route_slot_requires_reconciliation")
+            grant = hashlib.sha256(authorization_id.encode("utf-8")).hexdigest()
+            # Root's old ledgers and V1 intents have no grant ID. They cannot
+            # be assumed free quota; charge a conservative floor until reviewed.
+            used = len(root_used) + sum(value == authorization_id for value in kit_old.values())
+            used += _cross_kit_uses(kit_claims, kit_results, grant, now, pinned["kit"])
+        except CrossDispatchHold:
+            raise
+        except (OSError, ValueError, RecursionError):
+            raise CrossDispatchHold("cross_route_history_unverified") from None
+        if used >= maximum:
+            raise CrossDispatchHold("cross_route_quota_unavailable")
+        if self.require_current() != tail:
+            raise CrossDispatchHold("cross_route_history_unverified")
+
+    @contextmanager
+    def lock(self):
+        """Hold the OS lock for the check, durable intent and durable witness."""
+        self.require_current()
+        path = self.runtime / CROSS_DISPATCH_LOCK
+        fd = None
+        try:
+            flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+            fd = os.open(path, flags)  # Missing/replaced authority never bootstraps an empty one.
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+            def require_lock():
+                try:
+                    self.require_current()
+                    if _cross_stamp(os.fstat(fd), private=True)[:2] != self.lock_id:
+                        raise ValueError("opened lock differs")
+                except (OSError, ValueError):
+                    raise CrossDispatchHold("cross_route_reservation_unverified_or_busy") from None
+
+            require_lock()
+        except (OSError, ValueError, ImportError):
+            if fd is not None:
+                os.close(fd)
+            raise CrossDispatchHold("cross_route_reservation_unverified_or_busy") from None
+
+        def append_witness(lane: str, slot: str, digest: str) -> None:
+            # Only after the lane's immutable intent is flushed. Never repair,
+            # remove or truncate the witness or its sibling intent on failure.
+            require_lock()
+            try:
+                line = f"{lane} {slot} {digest}\n".encode("ascii")
+                if _CROSS_WITNESS_ROW.fullmatch(line) is None:
+                    raise ValueError("invalid witness")
+                tail = self.require_current()
+                witnesses = _cross_witnesses(tail)
+                if (slot in witnesses or len(witnesses) >= _CROSS_RECORD_LIMIT
+                        or 1 + len(self.lock_seal) + len(tail) + len(line) > _CROSS_LOCK_BYTES):
+                    raise ValueError("witness already present or full")
+                self._verified_history(witnesses | {slot: (lane, digest)})
+                if (self.require_current() != tail
+                        or os.lseek(fd, 0, os.SEEK_END) != 1 + len(self.lock_seal) + len(tail)
+                        or os.write(fd, line) != len(line)):
+                    raise OSError("witness append not verified")
+                os.fsync(fd)
+                if self.require_current() != tail + line:
+                    raise OSError("witness readback not verified")
+            except (OSError, ValueError):
+                raise CrossDispatchHold("cross_route_witness_not_verified") from None
+
+        try:
+            yield require_lock, append_witness
+        finally:
+            os.close(fd)
 
 
 def format_consent_line(report: dict[str, Any]) -> str:

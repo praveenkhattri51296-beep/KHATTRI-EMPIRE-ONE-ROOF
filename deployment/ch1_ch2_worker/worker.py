@@ -34,6 +34,7 @@ import re
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -50,6 +51,9 @@ _WORKER_SELF_PATH = Path(__file__).resolve()
 # both must resolve the same app root for local configs and autopilot imports.
 _PACKAGED_ALIAS = tuple(part.casefold() for part in _WORKER_SELF_PATH.parts[-3:]) == (
     "app", "scripts", "laptop_24x7_worker.py",
+)
+_PACKAGED_WORKER = _PACKAGED_ALIAS or tuple(part.casefold() for part in _WORKER_SELF_PATH.parts[-4:]) == (
+    "app", "deployment", "ch1_ch2_worker", "worker.py",
 )
 ROOT = _WORKER_SELF_PATH.parents[1 if _PACKAGED_ALIAS else 2]
 if str(ROOT) not in sys.path:
@@ -111,7 +115,11 @@ MAX_HTTP_PATH_LEN = 128
 # Tailscale/Wi-Fi client never depends on a second static server or a copied
 # file on the phone. Assets stay small, local and secret-free.
 PWA_SUBDIR = "pwa"
+PWA_ASSET_NAMES = ("live-status.html", "manifest.json")
 PWA_ASSET_LIMIT_BYTES = 262_144
+# Match the shipped phone page's maximum snapshot age. This is not uptime.
+PWA_REPORT_MAX_AGE_SECONDS = 15 * 60
+_PWA_REPORT_UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)")
 PWA_ROUTES = frozenset({
     "/phone", "/live", "/live-status.html", "/manifest.json",
     "/live-readiness.json", "/apple-touch-icon.png", "/favicon.ico",
@@ -3487,12 +3495,13 @@ def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
         return False
 
 
-def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dict[str, Any]:
+def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
+                          kit_version: object = None) -> dict[str, Any]:
     """Build live-readiness.json from the current cycle report — honest only.
 
-    Every value is read straight from the report; nothing is invented, no
-    green is faked. Mirrors exactly what the iPhone PWA (live-status.html)
-    displays.
+    Use the local cycle's measurements without inferring device or phone
+    reachability. The optional version is the observed boot epoch, not an
+    independently authenticated installed version.
     """
     alert_hook = report.get("alert_hook") or {}
     ctr = report.get("ctr_rescue") or {}
@@ -3584,7 +3593,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "generated_utc": report.get("checked_at_utc") or "",
         "cycle_ok": bool(report.get("ok", False)),
         "bridge_contract_verified": bool(report.get("bridge_contract_verified", False)),
-        "kit_version": "11.27",
+        "kit_version": (kit_version if isinstance(kit_version, str)
+                        and re.fullmatch(r"11\.[0-9]{1,4}\.[0-9]{1,4}", kit_version) else None),
         "cycle": cycle,
         "publish_authorized": bool(report.get("publish_authorized", False)),
         "auto_upload_enabled": bool(report.get("auto_upload_enabled", False)),
@@ -3595,8 +3605,10 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "pem_in_kit": 0,
         "zero_mix": True,
         "ch1_english_only": True,
-        "laptop_live": bool(report.get("ok", False)),
-        "phone_bridge_ok": bool(report.get("bridge_contract_verified", False)),
+        # The local worker cycle and bridge contract are separate from an
+        # independently observed device, phone connection or Drive delivery.
+        "laptop_live": None,
+        "phone_bridge_ok": None,
         "alert_count": int(alert_hook.get("alert_count", 0)),
         "alerts": alert_flags,
         "last_alert": last_alert,
@@ -4024,8 +4036,8 @@ PWA_FALLBACK_HTML = """<!doctype html>
 <div style="max-width:520px;margin:auto;border:1px solid #ffb74d;border-radius:14px;padding:18px">
 <div style="color:#f4c453;font-weight:700">KHATTRI SOVEREIGN CORE</div>
 <p style="color:#ffb74d">PWA assets missing — health UNKNOWN.</p>
-<p>The worker is reachable, but the phone status files are not installed yet.
-No status is claimed. Retry after the next self-heal pass.</p>
+<p>The worker is reachable, but the phone status files are missing or unconfirmed.
+No status is claimed. Retry when the verified files are available.</p>
 <p style="color:#98a4bc">Endpoint /inspector stays read-only. publish_authorized=false.</p>
 </div></body></html>
 """
@@ -4034,79 +4046,128 @@ PWA_ICON_PNG = base64.b64decode(
 )
 
 
-def _pwa_candidates(root: Path | None, name: str) -> tuple[Path, ...]:
-    if root is None:
-        return ()
-    return (root / PWA_SUBDIR / name, root / name)
+def _read_pwa_file(path: Path, limit: int) -> bytes:
+    """Read only a small plain file on the selected local route, without repair."""
+    def route() -> tuple:
+        stamps = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_ino <= 0
+                    or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise ValueError("pwa_route_not_plain")
+            stamps.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(stamps)
+
+    def identity(info: os.stat_result) -> tuple:
+        if (not stat.S_ISREG(info.st_mode) or info.st_ino <= 0 or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or not 0 < info.st_size <= limit):
+            raise ValueError("pwa_file_not_plain_or_bounded")
+        # Path and descriptor ctime can differ on Windows. Compare their
+        # shared fields, and check ctime separately within each view below.
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+    parents = route()
+    before = path.lstat()
+    stamp = identity(before)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as handle:
+        opened = os.fstat(handle.fileno())
+        if identity(opened) != stamp or route() != parents:
+            raise ValueError("pwa_file_changed")
+        data = handle.read(opened.st_size + 1)
+        after = os.fstat(handle.fileno())
+        if identity(after) != stamp or after.st_ctime_ns != opened.st_ctime_ns:
+            raise ValueError("pwa_file_changed")
+    path_now = path.lstat()
+    if (len(data) != before.st_size or identity(path_now) != stamp
+            or path_now.st_ctime_ns != before.st_ctime_ns or route() != parents):
+        raise ValueError("pwa_file_changed")
+    return data
 
 
-def _valid_pwa_file(path: Path) -> bool:
+def _pwa_manifest_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("pwa_manifest_duplicate_field")
+    return result
+
+
+def _read_pwa_assets(root: Path | None) -> dict[str, bytes] | None:
+    # Mode is tied to the running code, not to the presence of a loose file.
+    # A packaged worker never borrows from repo, kit root, runtime or a peer.
+    if root is None or root != ROOT:
+        return None
+    folder = root / PWA_SUBDIR if _PACKAGED_WORKER else root
     try:
-        return (not path.is_symlink() and path.is_file()
-                and 0 < path.stat().st_size <= PWA_ASSET_LIMIT_BYTES)
-    except OSError:
-        return False
+        if _PACKAGED_WORKER:
+            manifest_path = root.parent / "VERSION.json"
+            raw = _read_pwa_file(manifest_path, 65_536)
+            doc = json.loads(raw, object_pairs_hook=_pwa_manifest_object)
+            if (not isinstance(doc, dict) or doc.get("schema") != "KHATTRI_KIT_VERSION_MANIFEST_V1"
+                    or doc.get("publish_authorized") is not False or not isinstance(doc.get("files"), dict)
+                    or not isinstance(doc.get("expected_files"), list)):
+                return None
+        assets = {}
+        for name in PWA_ASSET_NAMES:
+            if _PACKAGED_WORKER:
+                rel = f"app/{PWA_SUBDIR}/{name}"
+                row = doc["files"].get(rel)
+                if rel not in doc["expected_files"] or not isinstance(row, dict) or row.get("present") is not True:
+                    return None
+            data = _read_pwa_file(folder / name, PWA_ASSET_LIMIT_BYTES)
+            if _PACKAGED_WORKER and (type(row.get("bytes")) is not int or row["bytes"] != len(data)
+                                     or row.get("sha256") != hashlib.sha256(data).hexdigest()):
+                return None
+            assets[name] = data
+        if _PACKAGED_WORKER and _read_pwa_file(manifest_path, 65_536) != raw:
+            return None
+        return assets
+    except (OSError, ValueError, RecursionError):
+        return None
 
 
 def _read_pwa_asset(root: Path | None, name: str) -> bytes | None:
-    for candidate in _pwa_candidates(root, name):
-        if _valid_pwa_file(candidate):
-            try:
-                return candidate.read_bytes()
-            except OSError:
-                return None
-    return None
+    if name not in PWA_ASSET_NAMES:
+        return None
+    return (_read_pwa_assets(root) or {}).get(name)
 
 
-def _ensure_pwa_assets(root: Path) -> str:
-    """Local-only self-heal: restore the two phone assets from the kit root.
-
-    Never reads outside the kit, never touches keys, never makes a network
-    call. A refusal leaves the visible fallback screen instead of a black one.
-    """
-    # Source checkout already keeps both assets at the root. Never create a
-    # duplicate folder there — the HTTP reader accepts either layout.
-    if all(_valid_pwa_file(root / name)
-           for name in ("live-status.html", "manifest.json")):
-        return "PWA_READY"
-
-    restored: list[str] = []
-    for name in ("live-status.html", "manifest.json"):
-        dest = root / PWA_SUBDIR / name
-        if _valid_pwa_file(dest):
-            continue
-        for source in (root.parent / name, root / name):
-            if source == dest or not _valid_pwa_file(source):
-                continue
-            try:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dest.with_name(dest.name + ".tmp")
-                tmp.write_bytes(source.read_bytes())
-                tmp.replace(dest)
-                restored.append(name)
-                break
-            except OSError:
-                continue
-    for name in restored:
-        print(f"KHATTRI_PWA_SELF_HEAL_RESTORED asset={name}", flush=True)
-    missing = [n for n in ("live-status.html", "manifest.json")
-               if not _valid_pwa_file(root / PWA_SUBDIR / n)]
-    return "PWA_READY" if not missing else "PWA_ASSET_MISSING_FALLBACK_VISIBLE"
+def _phone_asset_state(root: Path | None) -> str:
+    if _read_pwa_assets(root) is None:
+        return "PWA_ASSET_MISSING_FALLBACK_VISIBLE"
+    return "PWA_READY" if _PACKAGED_WORKER else "PWA_SOURCE_AVAILABLE"
 
 
-def _pwa_payload(root: Path | None, state_ref: dict[str, Any]) -> tuple[bytes, str]:
-    """Return the live-readiness bytes for the phone plus their source label."""
+def _current_pwa_report(state_ref: dict[str, Any]) -> dict[str, Any] | None:
+    """Use only the current worker cycle's fresh in-memory report."""
     live = state_ref.get("live_readiness")
-    if isinstance(live, dict):
-        return (json.dumps(live, sort_keys=True).encode("utf-8"), "worker_cycle")
-    raw = _read_pwa_asset(root, "live-readiness.json")
-    if raw is not None:
-        return (raw, "runtime_file")
+    cycle = state_ref.get("cycle")
+    if (not isinstance(live, dict) or live.get("schema") != "KHATTRI_LIVE_READINESS_V1"
+            or type(cycle) is not int or cycle < 1
+            or type(live.get("cycle")) is not int or live["cycle"] != cycle):
+        return None
+    stamp = live.get("generated_utc")
+    if not isinstance(stamp, str) or not _PWA_REPORT_UTC.fullmatch(stamp):
+        return None
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    age = (datetime.now(timezone.utc) - at).total_seconds()
+    return live if 0 <= age <= PWA_REPORT_MAX_AGE_SECONDS else None
+
+
+def _pwa_payload(state_ref: dict[str, Any]) -> bytes:
+    live = _current_pwa_report(state_ref)
+    if live is not None:
+        return json.dumps(live, sort_keys=True).encode("utf-8")
     unknown = {
         "schema": "KHATTRI_LIVE_READINESS_V1",
         "generated_utc": None,
         "health": "UNKNOWN",
-        "laptop_live": False,
+        "laptop_live": None,
+        "phone_bridge_ok": None,
         "cycle_ok": False,
         "publish_authorized": False,
         "auto_upload_enabled": False,
@@ -4115,24 +4176,7 @@ def _pwa_payload(root: Path | None, state_ref: dict[str, Any]) -> tuple[bytes, s
         "network_calls": 0,
         "uploads_performed": 0,
     }
-    return (json.dumps(unknown, sort_keys=True).encode("utf-8"), "fail_closed_unknown")
-
-
-def _pwa_manifest(root: Path | None) -> bytes:
-    raw = _read_pwa_asset(root, "manifest.json")
-    if raw is not None:
-        return raw
-    return json.dumps({
-        "name": "KHATTRI SOVEREIGN CORE v11.39",
-        "short_name": "Khatri Core",
-        "start_url": "/phone",
-        "scope": "/",
-        "display": "standalone",
-        "background_color": "#050609",
-        "theme_color": "#0a0b12",
-        "icons": [{"src": "/apple-touch-icon.png", "sizes": "180x180",
-                   "type": "image/png", "purpose": "any maskable"}],
-    }, sort_keys=True).encode("utf-8")
+    return json.dumps(unknown, sort_keys=True).encode("utf-8")
 
 
 def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock,
@@ -4187,7 +4231,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
                 self._send_hardened(404, "application/json", b"")
                 return
-            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
+            if self.path == "/manifest.json":
+                if _read_pwa_asset(pwa_dir, "manifest.json") is None:
+                    self._send_hardened(503, "application/json", b"")
+                else:
+                    self._send_hardened(200, "application/manifest+json", b"")
+            elif self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
                 self._send_hardened(200, "application/json", b"")
             else:
                 self._send_hardened(404, "application/json", b"")
@@ -4207,13 +4256,14 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 ctype = "text/html; charset=utf-8"
                 code = 200
             elif self.path == "/manifest.json":
-                body = _pwa_manifest(pwa_dir)
-                ctype = "application/manifest+json"
-                code = 200
+                raw = _read_pwa_asset(pwa_dir, "manifest.json")
+                if raw is not None:
+                    body, ctype, code = raw, "application/manifest+json", 200
+                else:
+                    body, code = b'{"error":"pwa_assets_unavailable"}\n', 503
             elif self.path == "/live-readiness.json":
-                body, source = _pwa_payload(pwa_dir, state_ref)
                 with lock:
-                    state_ref["phone_readiness_source"] = source
+                    body = _pwa_payload(state_ref)
                 ctype = "application/json"
                 code = 200
             elif self.path == "/apple-touch-icon.png":
@@ -4266,6 +4316,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 body = (json.dumps(def_snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if def_snap["ok"] else 503
             elif self.path == "/inspector":
+                phone_asset_state = _phone_asset_state(pwa_dir)
                 with lock:
                     snap = {
                         "schema_version": 11,
@@ -4315,12 +4366,11 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                             state_ref.get("bridge_contract_verified", False)),
                         "trinetra_vajra_verified": bool(
                             state_ref.get("trinetra_vajra_verified", False)),
-                        # Kit v11.39: phone bridge proof, never a fake green.
-                        "phone_pwa_state": str(
-                            state_ref.get("phone_pwa_state", "not_reported")),
+                        # Local asset consistency only, not live bridge proof.
+                        "phone_pwa_state": phone_asset_state,
                         "phone_pwa_url": "/phone",
-                        "phone_readiness_source": str(
-                            state_ref.get("phone_readiness_source", "not_requested")),
+                        "phone_readiness_source": ("worker_cycle" if _current_pwa_report(state_ref) is not None
+                                                   else "fail_closed_unknown"),
                         "blind_zero_content_read": bool(
                             state_ref.get("blind_zero_content_read", True)),
                         "blind_mode_enforced": bool(
@@ -5277,6 +5327,8 @@ def main(argv: list[str] | None = None) -> int:
     except Exception:  # noqa: BLE001 - epoch must never break boot
         sidecar_epoch = {"schema": SIDECAR_EPOCH_SCHEMA, "state": "epoch_error",
                          "version": None, "written": False}
+    phone_kit_version = (sidecar_epoch.get("version") if _PACKAGED_WORKER and root == ROOT
+                         and _resolve_kit_root_from_ledger(ledger_path) == root.parent else None)
     print(f"CH1_CH2_WORKER_SIDECAR_EPOCH state={sidecar_epoch.get('state')} "
           f"version={sidecar_epoch.get('version')}", flush=True)
 
@@ -5303,9 +5355,6 @@ def main(argv: list[str] | None = None) -> int:
         "http_restarts": 0,
     }
     lock = Lock()
-    # Kit v11.39: bounded local self-heal of the phone assets before binding.
-    # A failure never blocks the read-only worker; it renders a visible fallback.
-    state_ref["phone_pwa_state"] = _ensure_pwa_assets(root)
     server: HTTPServer | None = None
     if args.health_port > 0:
         server = _start_health_server(args.health_host, args.health_port, state_ref, lock,
@@ -5397,6 +5446,8 @@ def main(argv: list[str] | None = None) -> int:
                 print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                 return 2
             except (OSError, RuntimeError, ValueError) as exc:
+                with lock:
+                    state_ref.pop("live_readiness", None)
                 if args.once:
                     print(f"CH1_CH2_WORKER_ERROR reason={type(exc).__name__}", file=sys.stderr)
                     return 1
@@ -5613,7 +5664,7 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     live_dir = _ensure_outside_repo(args.live_dir, root)
                     live_dir.mkdir(parents=True, exist_ok=True)
-                    readiness = _build_live_readiness(report, cycle, root)
+                    readiness = _build_live_readiness(report, cycle, root, kit_version=phone_kit_version)
                     tmp = live_dir / ".live-readiness.json.tmp"
                     tmp.write_text(json.dumps(readiness, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                     tmp.replace(live_dir / "live-readiness.json")
@@ -5621,8 +5672,8 @@ def main(argv: list[str] | None = None) -> int:
                         state_ref["live_readiness"] = readiness
                     if not managed_windows:  # The owned scheduler writes this file.
                         _write_system_manifest(root, live_dir)
-                    # Kit v11.39: keep the phone HTML beside readiness so the
-                    # Drive mirror can carry a visible, provable PWA artifact.
+                    # The existing local runtime preview may copy the reviewed
+                    # HTML only. Neither this copy nor /phone proves delivery.
                     pwa_html = _read_pwa_asset(root, "live-status.html")
                     if pwa_html is not None:
                         html_tmp = live_dir / ".live-status.html.tmp"

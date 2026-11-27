@@ -1,60 +1,38 @@
 """3-2-1-1-0 backup verification — local checks only, zero remote calls.
 
-TRINETRA foundations (contract: ``backup_standard`` + ``audit``): proves the
-copies the Owner can actually reach, and says plainly which leg it cannot see:
+The 3-2-1-1-0 standard is a goal, not verified by the local report.
+* local_backups: list bounded, local ``runtime/backup-*`` manifests.
+* restore_rehearsal: compare the newest recognized backup's fixed kit files
+  with its recorded hashes, in place. Never execute backup code, copy the
+  whole tree, or fall back to an older backup. Local consistency is not
+  archive authenticity, full restore, or recovery authorization.
+* drive_sync: compare only the existing bound, independently pinned V1 core
+  feed with the local install, using the updater's read-only bridge check.
+  An explicit path is a match check, not a selector. A local match does not
+  verify offsite delivery or any alternate store.
+* mirror_freshness: local heartbeat and ledger report ages only.
+* offline_copy: a local Owner receipt is an attestation, not a media check.
 
-    3 copies     — live kit + local backup dirs + synced Drive folder
-    2 media      — local disk + Drive cloud (via the synced folder on disk)
-    1 offsite    — the synced folder copy (counts only when fresh + verified)
-    1 offline    — NOT verifiable by software -> always ``owner_attested`` /
-                   ``unknown`` unless the Owner keeps a receipt file
-    0 errors     — newest local backup must pass ``kit_version.check_kit``
-                   (a real restore rehearsal, in a temp dir, kit untouched)
-
-Checks performed (all reads, no writes except the report):
-* local_backups: ``runtime/backup-*/VERSION.json`` readable, versions listed,
-  newest selected for rehearsal.
-* restore_rehearsal: the newest backup is COPIED into a temp sandbox dir, and
-  the COPY is check_kit-verified by the backup's own ``kit_version`` — a
-  real restore rehearsal proving the bytes actually restore, without
-  touching live state. The sandbox is removed afterwards; if the copy
-  fails (disk full), the module falls back to a read-only in-place check
-  and says so honestly.
-* drive_sync: ``--sync-dir`` holds ``Khattri-Sovereign-Core-v11.*-Laptop-Kit.zip``
-  + matching ``SHA256-KHATTRI-SUPREME-V1.*.txt``; the NEWEST pair is fully SHA-256
-  verified (streamed, like the updater). Without ``--sync-dir`` this leg
-  reports ``sync_dir_not_configured`` — never guessed, never scanned blindly.
-* mirror_freshness: ``heartbeat.json`` + ``khattri_v11_ledger.jsonl`` present
-  in runtime and recently written (<24h fresh / older stale / missing).
-* offline_copy: ``runtime/offline-backup-receipt.json`` (Owner-written:
-  ``{"media": ..., "stored_utc": ...}``) present -> ``owner_attested``,
-  else ``unknown_requires_owner``. Software cannot see a shelf.
-
-No Drive API, no passwords, no passphrases, no private keys. The synced
-folder is read as local files — exactly what the auto-updater already does.
-
-Exit code is always 0 when the report is written (truth lives in ``state``:
-``verified`` / ``degraded`` / ``unverified``); 1 only on write failure.
+No Drive API, network, passwords, passphrases or private keys. Exit code 0
+means the report was written, not that the backup standard has been met.
 
 Usage:
-    python -I -B app/scripts/backup_verify.py  (Drive Desktop source auto-detected)
+    python -I -B app/scripts/backup_verify.py  (bound local V1 feed, if available)
 """
 from __future__ import annotations
-import sys
 
-import hashlib
-import importlib.util
 import json
 import re
-import zipfile
+import stat
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from runpy import run_path
 
 SCHEMA = "KHATTRI_BACKUP_VERIFY_V1"
 REPORT_NAME = "backup-verify.json"
-ZIP_RE = re.compile(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)\.(\d+)\.(\d+)-Laptop-Kit\.zip$"
-                    r"|^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)-Laptop-Kit\.zip$")
 FRESH_SECONDS = 24 * 3600
+_BACKUP_NAME = re.compile(r"backup-[0-9]{8}T[0-9]{6}Z\Z")
 
 
 def clean_path_arg(raw: object) -> str:
@@ -87,161 +65,100 @@ def _read_json(path: Path) -> tuple[dict | None, str]:
     return (doc if isinstance(doc, dict) else None), ("ok" if isinstance(doc, dict) else "not_object")
 
 
-def _zip_version(name: str) -> tuple | None:
-    m = re.match(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)-Laptop-Kit\.zip$", name)
-    if m:
-        return (11, int(m.group(1)), 0)
-    m = re.match(r"^(?:KHATTRI-SUPREME-V1|Khattri-Sovereign-Core-v11)\.(\d+)\.(\d+)-Laptop-Kit\.zip$", name)
-    if m:
-        return (11, int(m.group(1)), int(m.group(2)))
-    return None
-
-
-def _check_local_backups(runtime: Path) -> dict:
-    found: list[dict] = []
+def _check_local_backups(runtime: Path, checker) -> dict:
+    found = []
+    paths = []
     try:
-        dirs = sorted(p for p in runtime.iterdir()
-                      if p.is_dir() and not p.is_symlink() and p.name.startswith("backup-"))
+        for count, path in enumerate(runtime.iterdir(), 1):
+            if count > 4096:
+                return {"state": "unverified", "detail": "backup_inventory_limit", "newest": None}
+            if _BACKUP_NAME.fullmatch(path.name):
+                paths.append(path)
+                if len(paths) > 32:
+                    return {"state": "unverified", "detail": "backup_inventory_limit", "newest": None}
     except OSError:
-        dirs = []
-    for d in dirs:
-        ver, state = _read_json(d / "VERSION.json")
-        found.append({"name": d.name, "manifest": state,
-                      "version": (ver or {}).get("version") if state == "ok" else None})
-    readable = [f for f in found if f["manifest"] == "ok"]
-    return {"state": "ok" if readable else ("empty" if not found else "unreadable"),
-            "count": len(found), "readable": len(readable),
-            "newest": readable[-1] if readable else None,
-            "backups": found}
-
-
-def _check_kit_with_own_checker(target: Path) -> tuple[int, list[str], str]:
-    """Run target's OWN kit_version.check_kit. Returns (rc, notes, mode)."""
-    kv_py = target / "app" / "scripts" / "kit_version.py"
-    if kv_py.is_symlink() or not kv_py.is_file():
-        return 2, ["backup_predates_kit_version_checker"], "unavailable"
-    try:
-        spec = importlib.util.spec_from_file_location("_kit_version_probe", kv_py)
-        if spec is None or spec.loader is None:
-            return 2, ["kit_version_unloadable"], "unavailable"
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        code, notes = mod.check_kit(target)
-        return code, [str(n)[:120] for n in notes[:3]], "ok"
-    except Exception as exc:  # noqa: BLE001 - rehearsal must report, not crash
-        return 2, [f"rehearsal_failed:{type(exc).__name__}"], "unavailable"
-
-
-def _check_restore_rehearsal(kit_root: Path, newest: dict | None, runtime: Path) -> dict:
-    if not newest:
-        return {"state": "skipped", "reason": "no_readable_backup"}
-    target = runtime / newest["name"]
-    # The rehearsal restores the backup into a TEMP sandbox and verifies the
-    # COPY with the backup's own checker — proving the bytes actually
-    # restore, without touching live state. The sandbox is always removed.
-    import shutil
-    import tempfile
-
-    sandbox = None
-    try:
+        return {"state": "unverified", "detail": "backup_inventory_unreadable", "newest": None}
+    for target in sorted(paths):
         try:
-            sandbox = Path(tempfile.mkdtemp(prefix="khattri-rehearsal-"))
-            shutil.copytree(target, sandbox / "restored", symlinks=False)
-            code, notes, mode = _check_kit_with_own_checker(sandbox / "restored")
-            method = "temp_sandbox_copy"
-        except OSError as exc:
-            # Disk full / copy fault: fall back to a read-only in-place
-            # check of the backup dir and SAY SO — never silently weaker.
-            code, notes, mode = _check_kit_with_own_checker(target)
-            method = f"in_place_fallback:{type(exc).__name__}"
-    finally:
-        if sandbox is not None:
-            shutil.rmtree(sandbox, ignore_errors=True)
-    if mode == "unavailable":
-        if notes and notes[0] == "backup_predates_kit_version_checker":
-            return {"state": "skipped", "backup": newest["name"],
-                    "reason": "backup_predates_kit_version_checker", "method": method}
-        return {"state": "error", "backup": newest["name"],
-                "reason": notes[0] if notes else "checker_unavailable",
-                "method": method}
-    return {"state": "passed" if code == 0 else "failed",
-            "backup": newest["name"],
-            "backup_version": newest.get("version"),
-            "checked_by": "backup_own_kit_version",
-            "method": method,
-            "sandbox_removed": True,
-            "notes": notes[:3]}
+            _, manifest = checker._read_local_backup_manifest(target)
+            version = manifest["version"]
+        except (OSError, ValueError, RecursionError):
+            version = None
+        found.append({"name": target.name, "manifest": "ok" if version else "unreadable", "version": version})
+    readable = sum(row["manifest"] == "ok" for row in found)
+    return {"state": "ok" if readable else ("unreadable" if found else "empty"),
+            "count": len(found), "readable": readable, "newest": found[-1] if found else None, "backups": found}
 
 
-def _parse_index(text: str) -> dict:
-    entries: dict = {}
-    for line in text.splitlines():
-        parts = line.strip().split()
-        if len(parts) >= 2 and re.fullmatch(r"[a-f0-9]{64}", parts[0]):
-            entries[" ".join(parts[1:]).lstrip("*")] = parts[0]
-    return entries
-
-
-def _check_drive_sync(sync_dir: Path | None) -> dict:
-    if sync_dir is None:
-        return {"state": "not_configured",
-                "detail": "pass --sync-dir to verify the Drive leg"}
-    if not sync_dir.is_dir():
-        return {"state": "error", "detail": "sync_dir_not_a_directory"}
+def _check_restore_rehearsal(runtime: Path, newest: dict | None, checker) -> dict:
+    # This scheduled read never stages, swaps or launches code from a backup.
+    scope = {"method": "bounded_in_place", "scope": "local_manifest_consistency_only",
+             "full_restore_verified": False}
+    if not newest:
+        return {**scope, "state": "skipped", "reason": "no_recognized_backup"}
+    selected = {**scope, "backup": newest["name"], "backup_version": newest["version"]}
+    if not newest["version"]:
+        return {**selected, "state": "unverified", "reason": "backup_manifest_unconfirmed"}
     try:
-        names = [p.name for p in sync_dir.iterdir() if p.is_file() and not p.is_symlink()]
-    except OSError:
-        return {"state": "error", "detail": "sync_dir_unreadable"}
-    zips = sorted([(v, n) for n in names if (v := _zip_version(n))], reverse=True)
-    if not zips:
-        return {"state": "empty", "detail": "no_kit_zip_in_sync_dir"}
-    _ver, name = zips[0]
-    # Index name carries the minor version; canonical and legacy pairs both work.
-    minor = name.split("-Laptop-Kit.zip")[0].rsplit(".", 1)[-1]
-    index_prefix = ("SHA256-KHATTRI-SUPREME-V1" if name.startswith("KHATTRI-SUPREME-V1.")
-                    else "SHA256-KIT-V11")
-    index_name = f"{index_prefix}.{minor}.txt"
-    index_path = sync_dir / index_name
-    if index_path.is_symlink() or not index_path.is_file():
-        return {"state": "unverified", "zip": name,
-                "detail": f"index_missing:{index_name}"}
+        count, complete = checker.compare_local_backup(runtime / newest["name"], observed_version=newest["version"])
+    except (OSError, RecursionError):
+        return {**selected, "state": "unverified", "reason": "backup_input_unavailable"}
+    except ValueError as exc:
+        reason = str(exc)
+        if reason.startswith("installed_file_mismatch "):
+            return {**selected, "state": "failed", "reason": "backup_file_mismatch"}
+        return {**selected, "state": "unverified",
+                "reason": (reason if reason in {"backup_manifest_changed", "backup_inventory_outside_reviewed_scope",
+                                               "backup_member_unconfirmed", "backup_read_limit"}
+                           else "backup_input_unconfirmed")}
+    return {**selected, "state": "passed" if complete else "partial", "files_checked": count}
+
+
+def _local_context(kit_root: Path, runtime: Path) -> tuple[dict, Path, Path]:
+    # Only this installed kit supplies the checker, never an argv override,
+    # backup, downloaded package, or another provider.
+    local = Path(__file__).resolve(strict=True).parents[2]
+    requested = kit_root.absolute()
+    runtime = runtime.absolute()
+    physical = local / "runtime"
+    if runtime not in (physical, requested / "runtime"):
+        raise ValueError("unreviewed_runtime")
+    sibling = local / "app/scripts/laptop_runtime_mirror.py"
+    info = sibling.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & 0x400):
+        raise ValueError("unavailable_observer")
+    observer = run_path(str(sibling))
+    if (requested not in (local, observer["_canonical_core_root"]())
+            or observer["_physical_kit_root"](requested) != local
+            or observer["_local_runtime"](str(runtime)) != physical):
+        raise ValueError("unreviewed_runtime")
+    return observer, physical, requested
+
+
+def _drive_result(feed: Path | None, detail: str) -> dict:
+    return {"state": "verified" if feed is not None else "unverified", "detail": detail,
+            "scope": "bound_local_release_only", "provider_delivery_verified": False}
+
+
+def _observe_drive_sync(context: tuple[dict, Path, Path], explicit: Path | None) -> dict:
+    observer, physical, requested = context
+    folder = observer["_folder_identity"](physical)
+    feed, detail = observer["observe_bound_v1_update_feed"](physical, explicit)
+    if feed is not None and (folder is None or observer["_folder_identity"](physical) != folder
+                             or observer["_physical_kit_root"](requested) != physical.parent):
+        feed, detail = None, "bound_route_changed_during_watch"
+    return _drive_result(feed, detail)
+
+
+_OBSERVATION_ERRORS = (OSError, ValueError, RuntimeError, TypeError, KeyError, ImportError, SyntaxError)
+
+
+def _check_drive_sync(kit_root: Path, runtime: Path, explicit: Path | None) -> dict:
     try:
-        expected = _parse_index(index_path.read_text(encoding="utf-8"))
-    except OSError:
-        return {"state": "error", "zip": name, "detail": "index_unreadable"}
-    zip_path = sync_dir / name
-    try:
-        with zipfile.ZipFile(zip_path) as zf:
-            members = [i for i in zf.infolist() if not i.is_dir()]
-            seen: set[str] = set()
-            for info in members:
-                rel = info.filename
-                # Zip wraps the kit in one top folder; the index is kit-relative.
-                rel = rel.split("/", 1)[1] if "/" in rel else rel
-                want = expected.get(rel)
-                if want is None:
-                    # The index itself ships inside the zip but is not indexed.
-                    if rel in ("SHA256-KHATTRI-SUPREME-V1.txt", "SHA256-KIT-V11.txt"):
-                        continue
-                    return {"state": "failed", "zip": name,
-                            "detail": f"member_not_indexed:{rel[:80]}"}
-                digest = hashlib.sha256()
-                with zf.open(info) as fh:
-                    for chunk in iter(lambda: fh.read(65536), b""):
-                        digest.update(chunk)
-                if digest.hexdigest() != want:
-                    return {"state": "failed", "zip": name,
-                            "detail": f"hash_mismatch:{rel[:80]}"}
-                seen.add(rel)
-            missing = sorted(set(expected) - seen)
-            if missing:
-                return {"state": "failed", "zip": name,
-                        "detail": f"indexed_member_missing:{missing[0][:80]}"}
-    except (OSError, zipfile.BadZipFile) as exc:
-        return {"state": "error", "zip": name,
-                "detail": f"zip_unreadable:{type(exc).__name__}"}
-    return {"state": "verified", "zip": name, "index": index_name,
-            "members_verified": len(seen)}
+        return _observe_drive_sync(_local_context(kit_root, runtime), explicit)
+    except _OBSERVATION_ERRORS:
+        return _drive_result(None, "bound_v1_observation_unavailable")
 
 
 def _check_mirror_freshness(runtime: Path) -> dict:
@@ -270,26 +187,40 @@ def _check_offline(runtime: Path) -> dict:
 
 
 def build_report(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
-    local = _check_local_backups(runtime)
-    rehearsal = _check_restore_rehearsal(kit_root, local.get("newest"), runtime)
-    drive = _check_drive_sync(sync_dir)
-    mirror = _check_mirror_freshness(runtime)
-    offline = _check_offline(runtime)
+    local = {"state": "unverified", "detail": "local_backup_observation_unavailable", "newest": None}
+    rehearsal = {"state": "unverified", "full_restore_verified": False}
+    drive = _drive_result(None, "bound_v1_observation_unavailable")
+    mirror = {"state": "missing"}
+    offline = {"state": "unknown_requires_owner"}
+    try:
+        context = _local_context(kit_root, runtime)
+    except _OBSERVATION_ERRORS:
+        context = None
+    if context is not None:
+        observer, physical, _ = context
+        try:
+            checker = observer["_load_kit_checker"]()
+            local = _check_local_backups(physical, checker)
+            rehearsal = _check_restore_rehearsal(physical, local["newest"], checker)
+        except _OBSERVATION_ERRORS + (AttributeError,):
+            pass  # An unavailable local checker does not infer drive or offline status.
+        try:
+            drive = _observe_drive_sync(context, sync_dir)
+        except _OBSERVATION_ERRORS:
+            pass
+        mirror = _check_mirror_freshness(physical)
+        offline = _check_offline(physical)
 
-    legs_ok = (local["state"] == "ok"
-               and rehearsal["state"] == "passed"
-               and drive["state"] == "verified"
-               and mirror["state"] == "ok")
-    legs_present = (local["state"] in ("ok",) or drive["state"] in ("verified",)
+    legs_ok = (rehearsal["state"] == "passed" and drive["state"] == "verified" and mirror["state"] == "ok")
+    legs_present = (local["state"] == "ok" or drive["state"] == "verified"
                     or mirror["state"] in ("ok", "degraded"))
-    state = ("verified" if legs_ok and offline["state"] == "owner_attested"
-             else "verified_no_offline_attestation" if legs_ok
-             else "degraded" if legs_present else "unverified")
+    state = "local_checks_passed" if legs_ok else "degraded" if legs_present else "unverified"
     return {
         "schema": SCHEMA,
         "checked_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "state": state,
         "formula": "3-2-1-1-0",
+        "backup_standard_verified": False,
         "local_backups": local,
         "restore_rehearsal": rehearsal,
         "drive_sync": drive,
@@ -310,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="3-2-1-1-0 backup verification (local only).")
     ap.add_argument("--kit-root", default=str(default_kit), help="Kit root folder")
     ap.add_argument("--runtime", default="runtime", help="Runtime folder")
-    ap.add_argument("--sync-dir", default=None, help="Synced Drive folder to verify")
+    ap.add_argument("--sync-dir", default=None, help="Optional exact match against the already-bound V1 core feed")
     ap.add_argument("--out", default=None, help="Output path (default <runtime>/backup-verify.json)")
     args = ap.parse_args(argv)
 

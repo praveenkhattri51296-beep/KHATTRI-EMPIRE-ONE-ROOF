@@ -141,6 +141,29 @@ class WatchOwnershipTests(unittest.TestCase):
             self.assertEqual(model.events_for("spawn", role), [10])
             self.assertEqual(model.events_for("drain", role), [12])
 
+    def test_transient_inventory_wait_clears_on_owned_progress_without_removing_old_records(self):
+        model = self.model
+        model.inventory = "process_inventory_unavailable"
+        model.write_heartbeat(12, pid=619)  # Could have been a recycled PID.
+        previous_hb = model.heartbeat.read_bytes()
+
+        def step(m):
+            if m.now == 4:
+                self.assertEqual(m.receipts[-1], ("holding", (), "process_inventory_unavailable"))
+                self.assertEqual(m.jobs, {})
+                m.inventory = None
+            if m.now == 8:
+                self.assertEqual(m.events_for("spawn", "worker"), [6])
+                self.assertEqual(m.receipts[-1], ("worker_starting", ("worker",), None))
+                self.assertEqual(m.heartbeat.read_bytes(), previous_hb)
+                m.write_heartbeat(1, utc="2026-11-25T17:09:00Z")
+            if m.now == 10:
+                self.assertEqual(m.receipts[-1], ("running", tuple(m.jobs), None))
+                self.assertEqual(len(m.jobs), 6)
+                m.interrupt()
+
+        self.assertEqual(model.run(step), 0)
+
     def test_integrity_refusal_starts_no_worker_or_watcher(self):
         self.model.integrity_rc = 2
         self.assertEqual(self.model.run(lambda m: self.fail("no sleeper expected")), 2)
@@ -375,8 +398,9 @@ class StartAndTaskTests(unittest.TestCase):
             self.assertEqual(SUP.main(["--watch"]), 2)
         for directory in (self.model.kit, self.model.kit / "app", self.model.runtime):
             directory.mkdir(exist_ok=True)
-            for name in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag",
-                         SUP.RESTART_MARKER, "UPDATE-HEALTH-REQUIRED.json"):
+            for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                         "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", SUP.RESTART_MARKER,
+                         "UPDATE-HEALTH-REQUIRED.json"):
                 with self.subTest(directory=directory.name, marker=name):
                     flag = directory / name
                     flag.write_bytes(b"preserve")
@@ -504,7 +528,7 @@ class ProcessContractTests(unittest.TestCase):
 
     def test_native_role_entrypoints_refuse_before_side_effects_without_membership(self):
         cases = [
-            (load("sovereign_scheduler"), ["--watch"], "_detect_sync_dir"),
+            (load("sovereign_scheduler"), ["--watch"], "_tick"),
             (load("nightly_status"), ["--watch"], "_write_once"),
             (MIRROR, ["--watch"], "_local_runtime"),
             (UPDATER, ["--watch"], "detect_sync_dir"),
@@ -584,6 +608,61 @@ class ProcessContractTests(unittest.TestCase):
                     self.assertEqual(UPDATER.rollback_once(root, runtime)[0], 2)
                 self.assertFalse(runtime.exists())
 
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_stop_aliases_hold_legacy_writes_before_reads(self):
+        names = ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                 "ROLLBACK-REQUESTED", "RESTART-FOR-UPDATE.flag")
+        for index in range(3):
+            for name in names:
+                with self.subTest(location=index, marker=name), tempfile.TemporaryDirectory() as td:
+                    kit = Path(td).resolve() / "kit"
+                    runtime, staged = kit / "runtime", kit.parent / "staged"
+                    marker = (kit, kit / "app", runtime)[index] / name
+                    marker.parent.mkdir(parents=True)
+                    marker.write_bytes(b"fixture stop")
+                    before = set(kit.rglob("*"))
+                    with (mock.patch.object(UPDATER, "_read_json", side_effect=AssertionError("read after stop")),
+                          mock.patch.object(UPDATER, "_snapshot_signature_bundle", side_effect=AssertionError("snapshot after stop")),
+                          mock.patch.object(UPDATER, "_verified_backups_newest_first", side_effect=AssertionError("scan after stop"))):
+                        self.assertEqual(UPDATER.apply_update(kit, runtime, staged, "11.43.0"),
+                                         (False, "stop_or_recovery_pending", None))
+                        rc, notes = UPDATER.check_once(kit, runtime, None)
+                        self.assertEqual(rc, 2)
+                        self.assertIn("stop_or_recovery_pending", notes[0])
+                        rc, notes = UPDATER.rollback_once(kit, runtime)
+                        self.assertEqual(rc, 2)
+                        self.assertIn("stop_or_recovery_pending", notes[0])
+                    self.assertEqual(set(kit.rglob("*")), before)
+                    self.assertEqual(marker.read_bytes(), b"fixture stop")
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_rollback_inputs_are_only_plain_single_link_runtime_markers(self):
+        for name in ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json"):
+            for kind in ("root", "app", "directory", "symlink", "hardlink"):
+                with self.subTest(marker=name, kind=kind), tempfile.TemporaryDirectory() as td:
+                    base = Path(td).resolve()
+                    live, runtime, target = base / "kit", base / "kit/runtime", base / "synthetic-target"
+                    runtime.mkdir(parents=True)
+                    target.write_bytes(b"do not read or change")
+                    folder = {"root": live, "app": live / "app"}.get(kind, runtime)
+                    folder.mkdir(exist_ok=True)
+                    marker = folder / name
+                    if kind == "directory":
+                        marker.mkdir()
+                    elif kind == "symlink":
+                        marker.symlink_to(target)
+                    elif kind == "hardlink":
+                        os.link(target, marker)
+                    else:
+                        marker.write_bytes(b"misplaced recovery marker")
+                    before = marker.lstat()
+                    with mock.patch.object(UPDATER, "_read_json", side_effect=AssertionError("recovery marker must hold before reads")):
+                        rc, _ = UPDATER.rollback_once(live, runtime)
+                    self.assertEqual(rc, 2)
+                    self.assertTrue(os.path.samestat(marker.lstat(), before))
+                    self.assertEqual(target.read_bytes(), b"do not read or change")
+                    self.assertFalse(list(runtime.glob("failed-*")))
+
     def test_local_legacy_inventory_only_projects_ids_and_controls_a_probe_job(self):
         system = Path("System32")
         target = r"D:\\Khattri-Supreme-V1\\CORE-LIVE\\KHATTRI-SUPREME-V1\\app\\scripts\\auto_updater.py"
@@ -621,6 +700,217 @@ class ProcessContractTests(unittest.TestCase):
             self.assertIn("backup_ownership_contract_changed", notes[0])
             self.assertFalse((live / "runtime").exists())
             self.assertEqual((backup / SUP.KEEPALIVE_SCRIPT).read_text(), "old")
+
+    @contextmanager
+    def stopped_rollback_fixture(self, *, applied=False, restart_bytes=None):
+        with tempfile.TemporaryDirectory(prefix="rollback-fixture-") as td:
+            live = Path(td).resolve() / "kit"
+            runtime = live / "runtime"
+            backup = runtime / "backup-fixture"
+            for root, version in ((live, "11.52.0"), (backup, "11.51.0")):
+                for rel, raw in {"VERSION.json": json.dumps({"version": version}).encode(),
+                                 "app/version.txt": version.encode(),
+                                 "app/config/tokens.json": f"opaque synthetic bytes {version}".encode()}.items():
+                    target = root / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(raw)
+            preserved = {name: f"preserve {name}".encode() for name in (
+                "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                "legal-upload-S04_NEW.intent.json", "legal-uploads-ledger.jsonl")}
+            preserved["legal-upload-reservation.lock"] = b"\0" + b"a" * 64 + b"\nkit S04_NEW " + b"b" * 64 + b"\n"
+            for name, raw in preserved.items():
+                (runtime / name).write_bytes(raw)
+            lock = runtime / "legal-upload-reservation.lock"
+            runtime_before, lock_before = runtime.stat(), lock.stat()
+            select_items = UPDATER._replaceable_root_items
+            # Use the real preservation filter. Sort only to make the
+            # injected failure occur after app was moved on every filesystem.
+            with (mock.patch.object(UPDATER, "_verified_backups_newest_first", return_value=[(backup, "11.51.0")]),
+                  mock.patch.object(UPDATER, "_replaceable_root_items",
+                                    side_effect=lambda path: sorted(select_items(path), key=str.casefold))):
+                yield live, runtime, backup
+            self.assertTrue(os.path.samestat(runtime_before, runtime.stat()))
+            self.assertTrue(os.path.samestat(lock_before, lock.stat()))
+            for name, raw in preserved.items():
+                if applied and name in {"ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json"}:
+                    self.assertFalse((runtime / name).exists())
+                else:
+                    self.assertEqual((runtime / name).read_bytes(), raw)
+            restart = runtime / "RESTART-FOR-UPDATE.flag"
+            if restart_bytes is None:
+                self.assertFalse(restart.exists())
+            else:
+                self.assertEqual(restart.read_bytes(), restart_bytes)
+            self.assertEqual((runtime / "ROLLBACK-APPLIED.json").exists(), applied)
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_successful_rollback_rehearsal_only_consumes_original_fixture_inputs(self):
+        with self.stopped_rollback_fixture(applied=True, restart_bytes=b"rollback 11.52.0 -> 11.51.0\n") as (live, runtime, _):
+            with mock.patch.object(UPDATER, "_check_kit", return_value=(0, [])):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 0, notes)
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.51.0")
+            parked, = runtime.glob("failed-*")
+            self.assertEqual((parked / "app/version.txt").read_bytes(), b"11.52.0")
+            report = json.loads((runtime / "ROLLBACK-APPLIED.json").read_bytes())
+            self.assertEqual((report["from_version"], report["to_version"]), ("11.52.0", "11.51.0"))
+            self.assertEqual((report["network_calls"], report["uploads_performed"]), (0, 0))
+            self.assertIs(report["publish_authorized"], False)
+            self.assertEqual(UPDATER.rollback_once(live, runtime)[0], 2)  # The new marker is a stop.
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_restart_signal_at_commit_is_not_overwritten_or_treated_as_success(self):
+        contender = b"unexpected restart control; leave it alone"
+        with self.stopped_rollback_fixture(restart_bytes=contender) as (live, runtime, _):
+            restart = runtime / "RESTART-FOR-UPDATE.flag"
+            open_path = Path.open
+
+            def exclusive_race(path, *args, **kwargs):
+                if path == restart:
+                    with open_path(path, "xb") as stream:
+                        stream.write(contender)
+                return open_path(path, *args, **kwargs)
+
+            with (mock.patch.object(Path, "open", exclusive_race),
+                  mock.patch.object(UPDATER, "_check_kit", return_value=(0, []))):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 2, notes)
+            self.assertIn("restart_signal_unverified_keep_stopped", notes[-1])
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_replaced_recovery_marker_holds_before_parking_even_if_bytes_match(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            marker = runtime / "ROLLBACK-REQUESTED.flag"
+            original = runtime / "fixture-original-request"
+            raw = marker.read_bytes()
+
+            def replace_during_review(_runtime):
+                marker.rename(original)
+                marker.write_bytes(raw)
+                return [(backup, "11.51.0")]
+
+            with (mock.patch.object(UPDATER, "_verified_backups_newest_first", side_effect=replace_during_review),
+                  mock.patch.object(UPDATER, "_check_kit", side_effect=AssertionError("unexpected swap"))):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 2, notes)
+            self.assertIn("rollback_inputs_changed", notes[-1])
+            self.assertEqual(original.read_bytes(), raw)
+            self.assertEqual(marker.read_bytes(), raw)
+            self.assertFalse(list(runtime.glob("failed-*")))
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.52.0")
+            self.assertEqual((backup / "app/version.txt").read_bytes(), b"11.51.0")
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_stop_during_rollback_self_check_restores_both_fixture_copies(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            marker = runtime / "SECURITY-HALT"
+            before = {p: p.read_bytes() for root in (live, backup) for p in (
+                root / "VERSION.json", root / "app/version.txt", root / "app/config/tokens.json")}
+
+            def valid_but_stopped(path):
+                self.assertEqual(path, live)
+                self.assertEqual((live / "app/version.txt").read_bytes(), b"11.51.0")
+                marker.write_bytes(b"stop during fixture self-check")
+                return 0, []
+
+            with mock.patch.object(UPDATER, "_check_kit", side_effect=valid_but_stopped) as check:
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 2, notes)
+            self.assertIn("fixture_state_restored", notes[-1])
+            check.assert_called_once_with(live)
+            self.assertEqual(marker.read_bytes(), b"stop during fixture self-check")
+            self.assertEqual({p: p.read_bytes() for p in before}, before)
+            self.assertFalse((runtime / UPDATER.SIGNATURE_RECEIPT_NAME).exists())
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_rollback_does_not_move_copies_through_an_unconfirmed_park_route(self):
+        with self.stopped_rollback_fixture() as (live, runtime, _):
+            moved = runtime / "fixture-park-moved"
+
+            def change_route(_path):
+                park, = runtime.glob("failed-*")
+                park.rename(moved)
+                park.symlink_to(moved, target_is_directory=True)
+                return 0, []
+
+            with mock.patch.object(UPDATER, "_check_kit", side_effect=change_route):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 2, notes)
+            self.assertIn("compensation_unverified_keep_stopped", notes[-1])
+            self.assertEqual((moved / "app/version.txt").read_bytes(), b"11.52.0")
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.51.0")
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_stop_that_moves_with_parked_app_holds_before_installing_backup(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            marker = live / "app/PAUSE"
+            rename = os.rename
+
+            def inject(source, target):
+                if source == live / "app":
+                    marker.mkdir()  # Existence also holds for a non-file entry.
+                return rename(source, target)
+
+            with (mock.patch.object(UPDATER.os, "rename", side_effect=inject),
+                  mock.patch.object(UPDATER, "_check_kit", side_effect=AssertionError("stop before self-check"))):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 2, notes)
+            self.assertIn("fixture_state_restored", notes[-1])
+            self.assertTrue(marker.is_dir())
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.52.0")
+            self.assertEqual((backup / "app/version.txt").read_bytes(), b"11.51.0")
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_failed_fixture_swap_does_not_retire_the_verified_backup(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            rename = os.rename
+
+            def inject(source, target):
+                if source == backup / "VERSION.json" and target == live / "VERSION.json":
+                    raise OSError("synthetic rename failure")
+                return rename(source, target)
+
+            with mock.patch.object(UPDATER.os, "rename", side_effect=inject):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 1, notes)
+            self.assertEqual((backup / "app/version.txt").read_bytes(), b"11.51.0")
+            self.assertEqual((backup / "VERSION.json").read_bytes(), b'{"version": "11.51.0"}')
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.52.0")
+            self.assertEqual((live / "VERSION.json").read_bytes(), b'{"version": "11.52.0"}')
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_failed_fixture_self_check_preserves_both_sets_of_bytes(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            backup_before = {p.relative_to(backup): p.read_bytes() for p in backup.rglob("*") if p.is_file()}
+            with mock.patch.object(UPDATER, "_check_kit", return_value=(1, ["synthetic rejected rollback"])):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 1, notes)
+            self.assertIn("self_check_failed", notes[-1])
+            self.assertEqual({p.relative_to(backup): p.read_bytes() for p in backup.rglob("*") if p.is_file()}, backup_before)
+            self.assertEqual((live / "app/config/tokens.json").read_bytes(), b"opaque synthetic bytes 11.52.0")
+
+    @unittest.skipUnless(os.name == "posix", "legacy rollback rehearsal is POSIX-only")
+    def test_failed_fixture_compensation_never_clobbers_an_unexpected_entry(self):
+        with self.stopped_rollback_fixture() as (live, runtime, backup):
+            rename = os.rename
+
+            def inject(source, target):
+                if source == backup / "VERSION.json" and target == live / "VERSION.json":
+                    occupied = backup / "app"
+                    occupied.mkdir()
+                    (occupied / "new.txt").write_bytes(b"unexpected bytes, keep them too")
+                    raise OSError("synthetic failure with unexpected target")
+                return rename(source, target)
+
+            with mock.patch.object(UPDATER.os, "rename", side_effect=inject):
+                rc, notes = UPDATER.rollback_once(live, runtime)
+            self.assertEqual(rc, 1, notes)
+            self.assertIn("compensation_incomplete_keep_stopped", notes[-1])
+            self.assertEqual((backup / "app/new.txt").read_bytes(), b"unexpected bytes, keep them too")
+            self.assertEqual((live / "app/version.txt").read_bytes(), b"11.51.0")
+            parked, = list(runtime.glob("failed-*"))
+            self.assertEqual((parked / "app/version.txt").read_bytes(), b"11.52.0")
+            self.assertEqual((live / "VERSION.json").read_bytes(), b'{"version": "11.52.0"}')
 
     def test_win32_mutex_wait_does_not_release_another_owner(self):
         fake = mock.Mock()
@@ -717,7 +1007,7 @@ class ProcessContractTests(unittest.TestCase):
         files = load("kit_version").APP_FILES
         for rel in ("app/scripts/core_supervisor.py", "app/scripts/boot_preflight.py", "0-ONE-TAP-V1.cmd", "1-TAP-START-HERE.md"):
             self.assertIn(rel, files)
-        self.assertEqual(len(files), 45)
+        self.assertEqual(len(files), 47)
 
 
 @unittest.skipUnless(sys.platform == "win32", "requires native Windows Job Objects")

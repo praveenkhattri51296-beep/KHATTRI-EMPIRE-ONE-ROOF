@@ -8,6 +8,8 @@ Builds ``KHATTRI-SUPREME-V1.<minor>-Laptop-Kit.zip`` +
   * worker bytes      = ``deployment/ch1_ch2_worker/worker.py`` in this repo
     (laid down at BOTH ``app/deployment/ch1_ch2_worker/worker.py`` and
     ``app/scripts/laptop_24x7_worker.py``, exactly like v11.13 shipped)
+  * phone status      = root ``live-status.html`` and ``manifest.json``,
+    staged once under ``app/pwa/`` so they move with the app on update
 
 Zero manual Drive-zip downloads, zero hand edits. Same inputs + same
 ``--timestamp`` = byte-identical zip (sorted members, fixed ZipInfo
@@ -15,7 +17,7 @@ timestamps, fixed unix attributes, fixed VERSION ``built_utc``).
 
 Pipeline (fails closed at every step):
 
-  1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker overlay).
+  1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker and phone overlays).
      ``--require-clean-pin`` stages only regular files listed on the exact
      source commit, checking their raw bytes against the Git blob IDs.
      Release builds also require the bundled policy mirrors to match
@@ -45,6 +47,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -66,6 +69,8 @@ WORKER_KIT_TARGETS = (
     Path("app/deployment/ch1_ch2_worker/worker.py"),
     Path("app/scripts/laptop_24x7_worker.py"),
 )
+PHONE_ASSET_NAMES = ("live-status.html", "manifest.json")
+PHONE_ASSET_LIMIT_BYTES = 262_144
 ZIP_WRAPPER = "KHATTRI-SUPREME-V1"
 INDEX_NAME = "SHA256-KHATTRI-SUPREME-V1.txt"
 MANIFEST_NAME = "VERSION.json"
@@ -82,7 +87,17 @@ def _load(path: Path, tag: str):
     return mod
 
 
-def _reject_symlink_tree(root: Path) -> None:
+def _reject_phone_override(relative: str) -> None:
+    # The staging overlay owns app/pwa. Also refuse older paths for the pair,
+    # including case/trailing-dot-or-space aliases on Windows.
+    parts = tuple(part.rstrip(" .").casefold() for part in relative.split("/"))
+    if parts[0] in PHONE_ASSET_NAMES or (
+        len(parts) > 1 and parts[0] == "app" and parts[1] in (*PHONE_ASSET_NAMES, "pwa")
+    ):
+        raise RuntimeError("build_phone_asset_collision")
+
+
+def _reject_symlink_tree(root: Path, *, kit_input: bool = False) -> None:
     """Refuse symlinked kit inputs; never let staging dereference them."""
     # The root itself may be plain while an ancestor redirects the whole tree.
     _reject_symlink_path(root)
@@ -91,6 +106,8 @@ def _reject_symlink_tree(root: Path) -> None:
     for directory, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
         for name in (*dirnames, *filenames):
             candidate = Path(directory) / name
+            if kit_input:
+                _reject_phone_override(candidate.relative_to(root).as_posix())
             if candidate.is_symlink():
                 raise RuntimeError(f"kit_source_symlink_refused path={candidate}")
 
@@ -103,6 +120,31 @@ def _reject_symlink_path(path: Path) -> None:
         current = current / part
         if current.is_symlink():
             raise RuntimeError(f"output_symlink_refused path={current}")
+
+
+def _read_phone_input(path: Path) -> bytes:
+    _reject_symlink_path(path)
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or not 0 < info.st_size <= PHONE_ASSET_LIMIT_BYTES):
+        raise RuntimeError("build_phone_asset_not_plain_or_outside_size_limit")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        if not os.path.samestat(info, os.fstat(stream.fileno())):
+            raise RuntimeError("build_phone_asset_changed")
+        raw = stream.read(PHONE_ASSET_LIMIT_BYTES + 1)
+    if len(raw) != info.st_size:
+        raise RuntimeError("build_phone_asset_changed")
+    return raw
+
+
+def _stage_phone_assets(staging: Path, assets: dict[str, bytes]) -> None:
+    destination = staging / "app/pwa"
+    destination.mkdir(parents=True)  # The overlay is the only owner of this path.
+    for name in PHONE_ASSET_NAMES:
+        with (destination / name).open("xb") as stream:
+            stream.write(assets[name])
 
 
 def _reject_existing_release_outputs(out_dir: Path, names: tuple[str, ...]) -> None:
@@ -163,7 +205,7 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
     try:
         tree = subprocess.run(
             ["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", "--full-tree",
-             pin, "--", source_rel, worker_rel, *MIRRORED_POLICY_RELS],
+             pin, "--", source_rel, worker_rel, *MIRRORED_POLICY_RELS, *PHONE_ASSET_NAMES],
             cwd=REPO_ROOT, timeout=30, check=True,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
@@ -173,6 +215,7 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
 
     kit_entries: dict[str, bytes] = {}
     policy_oids: dict[str, bytes] = {}
+    phone_oids: dict[str, bytes] = {}
     worker_oid = None
     for entry in tree.split(b"\0"):
         if not entry:
@@ -191,13 +234,21 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
                 raise RuntimeError("build_pinned_input_path_invalid")
             policy_oids[name] = oid
             continue
+        if name in PHONE_ASSET_NAMES:
+            if name in phone_oids:
+                raise RuntimeError("build_pinned_input_path_invalid")
+            phone_oids[name] = oid
+            continue
         if not name.startswith(source_rel + "/"):
             raise RuntimeError("build_pinned_input_path_invalid")
         relative = name[len(source_rel) + 1:]
         if (relative in kit_entries or "\\" in relative or ":" in relative
                 or any(part in ("", ".", "..") or part.casefold() == ".git" for part in relative.split("/"))):
             raise RuntimeError("build_pinned_input_path_invalid")
+        _reject_phone_override(relative)
         kit_entries[relative] = oid
+    if set(phone_oids) != set(PHONE_ASSET_NAMES):
+        raise RuntimeError("build_pinned_phone_assets_missing")
     if worker_oid is None or not kit_entries:
         raise RuntimeError("build_pinned_inputs_missing")
 
@@ -208,11 +259,14 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
         if expected is None or kit_entries.get(f"app/{relative}") != expected:
             raise RuntimeError(f"build_pinned_policy_mirror_mismatch path={relative}")
 
-    def exact_bytes(path: Path, expected_oid: bytes) -> bytes:
-        _reject_symlink_path(path)
-        if not path.is_file():
-            raise RuntimeError("build_pinned_input_missing")
-        raw = path.read_bytes()
+    def exact_bytes(path: Path, expected_oid: bytes, *, phone: bool = False) -> bytes:
+        if phone:
+            raw = _read_phone_input(path)
+        else:
+            _reject_symlink_path(path)
+            if not path.is_file():
+                raise RuntimeError("build_pinned_input_missing")
+            raw = path.read_bytes()
         header = f"blob {len(raw)}\0".encode("ascii")
         h = hashlib.sha1(header, usedforsecurity=False)  # Git SHA-1 object format, not a release digest.
         h.update(raw)
@@ -220,6 +274,7 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
             raise RuntimeError("build_pinned_input_bytes_mismatch")
         return raw
 
+    assets = {name: exact_bytes(REPO_ROOT / name, phone_oids[name], phone=True) for name in PHONE_ASSET_NAMES}
     worker = exact_bytes(REPO_ROOT / WORKER_REPO_REL, worker_oid)
     for relative, oid in kit_entries.items():
         raw = exact_bytes(source_path / relative, oid)
@@ -229,6 +284,7 @@ def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
         destination.parent.mkdir(parents=True, exist_ok=True)
         with destination.open("xb") as stream:
             stream.write(raw)
+    _stage_phone_assets(staging, assets)
     return worker
 
 
@@ -277,13 +333,15 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         if require_clean_pin:
             worker_bytes = _stage_pinned_inputs(source_path, staging, source_head)
         else:
-            _reject_symlink_tree(kit_source)
+            _reject_symlink_tree(kit_source, kit_input=True)
+            assets = {name: _read_phone_input(REPO_ROOT / name) for name in PHONE_ASSET_NAMES}
             worker_src = REPO_ROOT / WORKER_REPO_REL
             worker_bytes = worker_src.read_bytes()
             # Preserve links during copy and reject them before loading kit code.
             shutil.copytree(kit_source, staging, symlinks=True,
                             ignore=shutil.ignore_patterns(".gitkeep"))
-            _reject_symlink_tree(staging)
+            _reject_symlink_tree(staging, kit_input=True)
+            _stage_phone_assets(staging, assets)
         worker_sha = hashlib.sha256(worker_bytes).hexdigest()
         for target in WORKER_KIT_TARGETS:
             dest = staging / target
@@ -301,6 +359,12 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         manifest = kit_version.build_manifest(
             staging, version=version, main_commit=main_commit,
             previous=previous, notes=notes)
+        # An older kit inventory which does not bind the packaged assets
+        # cannot pass merely because its own legacy check did not expect them.
+        for name in PHONE_ASSET_NAMES:
+            rel = f"app/pwa/{name}"
+            if rel not in manifest["expected_files"] or manifest["files"].get(rel, {}).get("present") is not True:
+                raise RuntimeError("build_phone_asset_not_in_kit_inventory")
         # Deterministic build stamp (same timestamp => same bytes).
         manifest["built_utc"] = timestamp.replace(microsecond=0).isoformat()
         manifest["builder"] = "tools/build_laptop_kit.py"

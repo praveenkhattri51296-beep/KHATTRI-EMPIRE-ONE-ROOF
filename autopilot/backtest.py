@@ -6,6 +6,7 @@ import math
 import os
 import re
 import stat
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import mean
@@ -28,9 +29,16 @@ def _identity(info: os.stat_result) -> tuple:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_nlink
 
 
+def _unique_snapshot_fields(pairs: list[tuple[str, object]]) -> dict:
+    doc = dict(pairs)
+    if len(doc) != len(pairs):
+        raise ValueError("duplicate snapshot field")
+    return doc
+
+
 def _rows(path: Path, field: str) -> list:
     # Only the two fixed local snapshot paths are read. A missing, replaced,
-    # linked or malformed snapshot is not evidence and is never repaired in place.
+    # linked or ambiguous snapshot is not evidence and is never repaired in place.
     try:
         if not _plain(path.parent.lstat(), stat.S_ISDIR):
             return []
@@ -48,7 +56,7 @@ def _rows(path: Path, field: str) -> list:
             if (len(raw) != before.st_size or _identity(os.fstat(stream.fileno())) != _identity(opened)
                     or _identity(path.lstat()) != _identity(before)):
                 return []
-        doc = json.loads(raw)
+        doc = json.loads(raw, object_pairs_hook=_unique_snapshot_fields)
     except (OSError, ValueError, RecursionError):
         return []
     rows = doc.get(field) if isinstance(doc, dict) else None
@@ -63,18 +71,30 @@ def _time(value: object) -> datetime:
     )
 
 
+def _video_id(row: dict) -> str | None:
+    value = row.get("video_id")
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def _index(rows: list) -> tuple[dict[str, dict], set[str]]:
     index: dict[str, dict] = {}
     repeated: set[str] = set()
+    video_counts: Counter[str] = Counter()
     for row in rows:
         if not isinstance(row, dict):
             continue
-        key = row.get("slug") or row.get("video_id")
+        video_id = _video_id(row)
+        if video_id is not None:
+            video_counts[video_id] += 1
+        key = row.get("slug") or video_id
         if isinstance(key, str) and key.strip():
             if key in index:
                 repeated.add(key)
             else:
                 index[key] = row
+    # Different slugs are not independent evidence for one exact video ID.
+    repeated.update(key for key, row in index.items()
+                    if (video_id := _video_id(row)) is not None and video_counts[video_id] > 1)
     return index, repeated
 
 
@@ -102,6 +122,10 @@ def backtest(root: Path) -> dict[str, Any]:
             continue
         if key in ambiguous:
             rejected.append({"key": key, "reason": "duplicate hypothesis or observation identity"})
+            continue
+        registered_id, observed_id = _video_id(item), _video_id(actual)
+        if registered_id is not None and observed_id is not None and registered_id != observed_id:
+            rejected.append({"key": key, "reason": "matched key refers to different video IDs"})
             continue
         try:
             if _time(item.get("registered_at")) >= _time(actual.get("published_at")):

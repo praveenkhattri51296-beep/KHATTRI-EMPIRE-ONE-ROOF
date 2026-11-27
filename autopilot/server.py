@@ -9,6 +9,7 @@ from .command_gate import CommandRejected, OperatorCommandGate
 from .controller import Controller
 from .safety import CycleBlocked, CycleStopped
 from .toonbaazi import audit as toonbaazi_audit
+from scripts import v1_release_evidence
 
 class Dashboard:
     def __init__(self, root: Path):
@@ -317,6 +318,7 @@ class Dashboard:
                     data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     data["pillar_snapshot"] = app.pillar_status_snapshot(data.get("run"))
+                    data["v1_release_evidence"] = v1_release_evidence.review(app.root)
                     try:
                         data["owner_operating_memory"] = json.loads((app.root / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
                         data["locked_work_ledger"] = json.loads((app.root / "config/locked-work-ledger.json").read_text(encoding="utf-8"))

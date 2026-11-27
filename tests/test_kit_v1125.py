@@ -320,7 +320,7 @@ class TestV1127PWA:
         }
         readiness = W._build_live_readiness(report, 37, REPO_ROOT)
         assert readiness["schema"] == "KHATTRI_LIVE_READINESS_V1"
-        assert readiness["kit_version"] == "11.27"
+        assert readiness["kit_version"] is None
         assert readiness["publish_authorized"] is False
         assert readiness["owner_signature_bound"] is False
         assert readiness["pem_in_kit"] == 0
@@ -328,7 +328,7 @@ class TestV1127PWA:
         assert readiness["ch1_english_only"] is True
         assert readiness["network_calls"] == 0
         assert readiness["uploads_performed"] == 0
-        assert readiness["laptop_live"] is True
+        assert readiness["laptop_live"] is None
         assert readiness["pool_drive_count"] == 0
         assert readiness["per_pillar_percent"]["ch1"] == 0.0
         assert readiness["alerts"]["laptop_stale_offline"] is False

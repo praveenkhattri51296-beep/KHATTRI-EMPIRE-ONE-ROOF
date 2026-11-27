@@ -22,13 +22,15 @@ from unittest import mock
 import zipfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 FIXED_TS = datetime(2026, 11, 21, 12, 0, 0, tzinfo=timezone.utc)
+PHONE_ASSETS = ("live-status.html", "manifest.json")
+PHONE_FILES = tuple("app/pwa/" + name for name in PHONE_ASSETS)
 
 
 def load_kit_module(name):
@@ -44,7 +46,7 @@ def _one_tap_task_xml(root, mirror):
 
     target = escape(str(root / mirror._START_LAUNCHER))
     return ('<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
-            '<Settings><Enabled>true</Enabled></Settings>'
+            '<Settings><Enabled>true</Enabled><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>'
             '<Triggers><LogonTrigger/></Triggers>'
             f'<Actions><Exec><Command>"{target}"</Command></Exec></Actions></Task>')
 
@@ -216,6 +218,37 @@ class V1123LoopLoopTests(unittest.TestCase):
         for name, state in jobs.items():
             self.assertEqual(state["last_rc"], 0, f"job {name} failed: {state}")
 
+    def test_job_cadence_uses_elapsed_time_and_does_not_backfill_after_clock_steps(self):
+        module = mock.Mock()
+        module.main.return_value = 0
+        jobs = {"stage1": {"file": "stage1_suite.py", "every": 60, "module": module}}
+        state = {"stage1": {"runs": 0, "next_due": 0}}
+        calls = []
+        for elapsed, wall in ((100, 1_000), (120, 90_000), (160, 10), (550, 20), (550, 90_000)):
+            with (mock.patch.object(self.sched.time, "monotonic", return_value=elapsed),
+                  mock.patch.object(self.sched.time, "time", return_value=wall)):
+                calls.append(len(self.sched._tick(jobs, state, kit_root=self.kit, runtime_dir=self.runtime,
+                                                  scripts_dir=SCRIPTS)))
+        self.assertEqual(calls, [1, 0, 1, 1, 0])
+        self.assertEqual(module.main.call_count, 3)
+
+    def test_scheduler_does_not_discover_a_legacy_sync_source_before_running_jobs(self):
+        sched = load_kit_module("sovereign_scheduler.py")
+        with tempfile.TemporaryDirectory(prefix="v1-scheduler-audit-") as tmp:
+            root = Path(tmp).resolve()
+            runtime = root / "runtime"
+            old_discover = mock.Mock(return_value=(root / "old kit", "detected"))
+            modules = {"auto_updater.py": mock.Mock(detect_sync_dir=old_discover), "system_manifest.py": mock.Mock()}
+            with (mock.patch.object(sched, "os", SimpleNamespace(name="posix")),
+                  mock.patch.object(sched, "_load_job_module", side_effect=lambda _dir, name: modules[name]) as load,
+                  mock.patch.object(sched, "_tick", return_value=[]) as tick,
+                  mock.patch("builtins.print")):
+                self.assertEqual(sched.main(["--once", "--kit-root", str(root),
+                                             "--runtime", str(runtime)]), 0)
+            old_discover.assert_not_called()
+            self.assertEqual([c.args[1] for c in load.call_args_list], ["system_manifest.py"])
+            self.assertNotIn("sync_dir", tick.call_args.kwargs)
+
     def test_scheduled_storage_writes_capacity_only_receipt(self):
         receipt = json.loads((self.runtime / "storage-pool.json").read_text())
         self.assertEqual(receipt["mode"], "capacity_only")
@@ -226,6 +259,7 @@ class V1123LoopLoopTests(unittest.TestCase):
     def test_stage1_partial_ch2_ok(self):
         doc = json.loads((self.runtime / "stage1-suite.json").read_text())
         self.assertEqual(doc["state"], "partial")
+        self.assertEqual(doc["kit_manifest_sha256"], hashlib.sha256((self.kit / "VERSION.json").read_bytes()).hexdigest())
         modules = {k: v["state"] for k, v in doc["modules"].items()}
         self.assertEqual(len(modules), 6)
         self.assertEqual(modules["ch2_prep"], "ok")
@@ -389,6 +423,10 @@ class V1123LoopBuilderTests(unittest.TestCase):
 
         def fixture_stage(source, staged, _pin):
             shutil.copytree(source, staged, ignore=shutil.ignore_patterns(".gitkeep"))
+            for name, rel in zip(PHONE_ASSETS, PHONE_FILES):
+                dest = staged / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes((REPO_ROOT / name).read_bytes())
             return (REPO_ROOT / self.builder.WORKER_REPO_REL).read_bytes()
 
         with (mock.patch.object(self.builder, "_git_head", return_value="a" * 40),
@@ -404,6 +442,7 @@ class V1123LoopBuilderTests(unittest.TestCase):
         regular = {
             source / "README.txt": b"tracked kit fixture\n",
             root / self.builder.WORKER_REPO_REL: b"tracked worker fixture\n",
+            **{root / name: (REPO_ROOT / name).read_bytes() for name in PHONE_ASSETS},
         }
         for rel in self.builder.MIRRORED_POLICY_RELS:
             regular[root / rel] = b"{}\n"
@@ -438,15 +477,17 @@ class V1123LoopBuilderTests(unittest.TestCase):
                 worker = self.builder._stage_pinned_inputs(source, stage, "a" * 40)
             self.assertEqual(worker, b"tracked worker fixture\n")
             self.assertEqual({f.relative_to(stage).as_posix() for f in stage.rglob("*") if f.is_file()},
-                             {"README.txt", *(f"app/{rel}" for rel in self.builder.MIRRORED_POLICY_RELS)})
+                             {"README.txt", *PHONE_FILES, *(f"app/{rel}" for rel in self.builder.MIRRORED_POLICY_RELS)})
             self.assertEqual((stage / "README.txt").read_bytes(), b"tracked kit fixture\n")
+            for name, rel in zip(PHONE_ASSETS, PHONE_FILES):
+                self.assertEqual((stage / rel).read_bytes(), (root / name).read_bytes())
             self.assertEqual(ignored.read_bytes(), b"synthetic local-only file")
 
     def test_pinned_stage_rejects_bytes_hidden_from_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source, tree = self._pinned_input_fixture(root)
-            for rel in (source / "README.txt", root / self.builder.WORKER_REPO_REL):
+            for rel in (source / "README.txt", root / self.builder.WORKER_REPO_REL, root / PHONE_ASSETS[0]):
                 with self.subTest(path=rel.name):
                     original = rel.read_bytes()
                     rel.write_bytes(b"changed despite clean status")
@@ -481,17 +522,68 @@ class V1123LoopBuilderTests(unittest.TestCase):
                                            require_clean_pin=True)
                 self.assertFalse(out.exists())
 
+    def test_pinned_build_refuses_loose_phone_input_and_a_second_asset_route(self):
+        for issue, reason in (("missing_pin", "build_pinned_phone_assets_missing"),
+                              ("shadow_route", "build_phone_asset_collision")):
+            with self.subTest(issue=issue), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source, tree = self._pinned_input_fixture(root)
+                if issue == "missing_pin":
+                    tree = b"\0".join(entry for entry in tree.split(b"\0")
+                                      if entry.partition(b"\t")[2] != b"manifest.json")
+                    self.assertTrue((root / "manifest.json").is_file())
+                else:
+                    entry = f"100644 blob {'1' * 40}\t{source.name}/APP/pwa/LIVE-STATUS.HTML\0"
+                    tree += entry.encode()
+                with (mock.patch.object(self.builder, "REPO_ROOT", root),
+                      mock.patch.object(self.builder.subprocess, "run", return_value=mock.Mock(stdout=tree)),
+                      mock.patch.object(Path, "read_bytes", side_effect=AssertionError("must reject before opening bytes"))):
+                    with self.assertRaisesRegex(RuntimeError, reason):
+                        self.builder._stage_pinned_inputs(source, root / "stage", "a" * 40)
+                self.assertFalse((root / "stage").exists())
+
+    def test_scratch_build_does_not_fill_missing_phone_source_from_the_kit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, _ = self._pinned_input_fixture(root)
+            (root / "manifest.json").unlink()
+            substitute = source / "app/MANIFEST.JSON."
+            substitute.write_bytes(b"loose lookalike")
+            out = root / "out"
+            args = dict(kit_source=source, version="11.23.0", main_commit="test-build",
+                        notes="test", timestamp=FIXED_TS, out_dir=out)
+            with (mock.patch.object(self.builder, "REPO_ROOT", root),
+                  mock.patch.object(self.builder, "_git_head", return_value="a" * 40),
+                  mock.patch.object(self.builder, "_git_dirty", return_value=True)):
+                with self.assertRaisesRegex(RuntimeError, "build_phone_asset_collision"):
+                    self.builder.build(**args)
+                self.assertEqual(substitute.read_bytes(), b"loose lookalike")
+                substitute.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    self.builder.build(**args)
+            self.assertFalse(out.exists())
+
     def test_trio_layout_and_counts(self):
         result = self._build("trio")
         self.assertTrue(Path(result["zip"]).name.endswith("-Laptop-Kit.zip"))
-        self.assertEqual(result["files"], 101)  # Prior 99 files and both 1-Tap entries.
+        self.assertEqual(result["files"], 103)  # Prior 101 files and the static phone pair.
         with zipfile.ZipFile(result["zip"]) as zf:
             names = zf.namelist()
             self.assertEqual(zf.read("KHATTRI-SUPREME-V1/SHA256-KHATTRI-SUPREME-V1.txt"),
                              Path(result["companion"]).read_bytes())
             for rel in ("0-ONE-TAP-V1.cmd", "1-TAP-START-HERE.md"):
                 self.assertEqual(zf.read(f"KHATTRI-SUPREME-V1/{rel}"), (KIT_SOURCE / rel).read_bytes())
-        self.assertEqual(len(names), 102)  # 101 files + SHA256-KHATTRI-SUPREME-V1.txt
+            manifest = json.loads(zf.read("KHATTRI-SUPREME-V1/VERSION.json"))
+            phone = manifest["files"]
+            self.assertLessEqual(set(PHONE_FILES), set(manifest["expected_files"]))
+            for source, rel in zip(PHONE_ASSETS, PHONE_FILES):
+                data = zf.read(f"KHATTRI-SUPREME-V1/{rel}")
+                self.assertEqual(data, (REPO_ROOT / source).read_bytes())
+                self.assertEqual(phone[rel], {"sha256": hashlib.sha256(data).hexdigest(),
+                                              "bytes": len(data), "present": True})
+                self.assertNotIn(f"KHATTRI-SUPREME-V1/{source}", names)
+                self.assertNotIn(f"KHATTRI-SUPREME-V1/app/{source}", names)
+        self.assertEqual(len(names), 104)  # 103 files + SHA256-KHATTRI-SUPREME-V1.txt
         self.assertEqual(len({n.casefold() for n in names}), len(names))
         self.assertTrue(all(n.startswith("KHATTRI-SUPREME-V1/") for n in names))
         self.assertIn("KHATTRI-SUPREME-V1/app/scripts/telegram_status_notifier.py", names)
@@ -530,6 +622,11 @@ class V1123LoopBuilderTests(unittest.TestCase):
         probe = """
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from datetime import datetime, timezone
+import json
+import socket
 import sys
 kit = Path(sys.argv[1]).resolve()
 spec = spec_from_file_location('built_supervisor', kit / 'app/scripts/core_supervisor.py')
@@ -546,6 +643,74 @@ review = worker.probe_ch1(app)
 assert review['ok'], review['failures']
 assert review['publish_authorized'] is False
 assert review['auto_upload_enabled'] is False
+def fetch(path, method='GET'):
+    try:
+        response = urlopen(Request(f'http://127.0.0.1:{port}{path}', method=method), timeout=5)
+    except HTTPError as exc:
+        response = exc
+    with response:
+        assert response.headers.get('Cache-Control') == 'no-store'
+        return response.status, response.read()
+
+old = b'legacy fixture which must never serve or be replaced'
+# Shadows are outside the packaged route. Missing kit files must not read or
+# repair them, nor turn the presence of newer runtime JSON into status proof.
+shadows = [root / name for root in (app, kit) for name in worker.PWA_ASSET_NAMES]
+for shadow in shadows:
+    shadow.write_bytes(old)
+(app / 'live-readiness.json').write_bytes(b'{"generated_utc":"9999-01-01T00:00:00Z","health":"FAKE"}')
+with socket.socket() as probe_socket:
+    probe_socket.bind(('127.0.0.1', 0))
+    port = probe_socket.getsockname()[1]
+state, lock = {}, worker.Lock()
+server = worker._start_health_server('127.0.0.1', port, state, lock, pwa_dir=app)
+try:
+    assert worker._phone_asset_state(app) == 'PWA_READY'
+    html = (app / 'pwa/live-status.html').read_bytes()
+    manifest = (app / 'pwa/manifest.json').read_bytes()
+    assert fetch('/phone') == fetch('/live') == fetch('/live-status.html') == (200, html)
+    assert fetch('/manifest.json') == (200, manifest)
+    assert fetch('/manifest.json', 'HEAD') == (200, b'')
+    assert json.loads(fetch('/inspector')[1])['phone_pwa_state'] == 'PWA_READY'
+    readiness = json.loads(fetch('/live-readiness.json')[1])
+    assert readiness['generated_utc'] is None and readiness['health'] == 'UNKNOWN'
+    assert readiness['publish_authorized'] is False
+    with lock:
+        state['cycle'] = 1
+        state['live_readiness'] = worker._build_live_readiness(
+            {'checked_at_utc': datetime.now(timezone.utc).isoformat(), 'ok': True,
+             'bridge_contract_verified': True}, 1, app,
+            kit_version=worker.ensure_sidecar_epoch(kit / 'runtime' / 'fixture.jsonl')['version'])
+    readiness = json.loads(fetch('/live-readiness.json')[1])
+    assert readiness['kit_version'] == '11.23.0' and readiness['cycle'] == 1
+    assert readiness['laptop_live'] is None and readiness['phone_bridge_ok'] is None
+    with lock:
+        state['cycle'] = 2  # The next report has not committed yet.
+    assert json.loads(fetch('/inspector')[1])['phone_readiness_source'] == 'fail_closed_unknown'
+    assert json.loads(fetch('/live-readiness.json')[1])['generated_utc'] is None
+
+    for name in worker.PWA_ASSET_NAMES:
+        path = app / 'pwa' / name
+        original = path.read_bytes()
+        changed = bytes([original[0] ^ 1]) + original[1:]
+        path.write_bytes(changed)
+        assert worker._read_pwa_asset(app, 'live-status.html') is None
+        assert worker._read_pwa_asset(app, 'manifest.json') is None
+        assert b'health UNKNOWN' in fetch('/phone')[1]
+        assert fetch('/manifest.json')[0] == fetch('/manifest.json', 'HEAD')[0] == 503
+        assert json.loads(fetch('/inspector')[1])['phone_pwa_state'] == 'PWA_ASSET_MISSING_FALLBACK_VISIBLE'
+        assert path.read_bytes() == changed
+        path.unlink()  # Disposable test member only.
+        assert b'health UNKNOWN' in fetch('/phone')[1]
+        assert not path.exists()
+        path.write_bytes(original)
+        assert fetch('/phone') == (200, html)
+        assert fetch('/manifest.json') == (200, manifest)
+        assert json.loads(fetch('/inspector')[1])['phone_pwa_state'] == 'PWA_READY'
+    assert all(shadow.read_bytes() == old for shadow in shadows)
+finally:
+    server.shutdown()
+    server.server_close()
 """
         for rel in ("app/scripts/laptop_24x7_worker.py",
                     "app/deployment/ch1_ch2_worker/worker.py"):
@@ -585,6 +750,8 @@ assert review['auto_upload_enabled'] is False
         live_manifest = json.loads((old_kit / "VERSION.json").read_text())
         self.assertEqual(live_manifest["version"], "11.23.0")
         self.assertTrue((runtime / "RESTART-FOR-UPDATE.flag").is_file())
+        for name, rel in zip(PHONE_ASSETS, PHONE_FILES):
+            self.assertEqual((old_kit / rel).read_bytes(), (REPO_ROOT / name).read_bytes())
 
 
 class V1CanonicalBridgeTests(unittest.TestCase):
@@ -697,8 +864,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
             self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 0)
         doc = self._doc()
         self.assertEqual(doc["state"], "matching_local_reports")
-        self.assertEqual(doc["signals"]["scheduler"]["at_utc"], observed.isoformat())
-        self.assertEqual(self._doc(self.receipt)["watcher_utc"], observed.isoformat())
+        self.assertEqual(doc["signals"]["scheduler"]["at_utc"], observed.isoformat().replace("+00:00", "Z"))
+        self.assertEqual(self._doc(self.receipt)["watcher_utc"], doc["signals"]["scheduler"]["at_utc"])
 
     def test_mismatched_and_future_dated_versions_are_never_current(self):
         self._write("scheduler-status.json", {
@@ -857,7 +1024,8 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         before = self.target.read_bytes()
         app = self.runtime.parent / "app"
         app.mkdir()
-        for flag in (app / "STOP", app / "PAUSE.flag", self.runtime / "SECURITY-HALT.flag",
+        for flag in (app / "STOP", app / "PAUSE", app / "PAUSE.flag", self.runtime / "SECURITY-HALT",
+                     self.runtime / "SECURITY-HALT.flag", self.runtime / "ROLLBACK-REQUESTED",
                      self.runtime / "ROLLBACK-REQUESTED.flag", self.runtime / "RESTART-FOR-UPDATE.flag",
                      self.runtime / "UPDATE-HEALTH-REQUIRED.json"):
             with self.subTest(flag=flag.name):
@@ -867,6 +1035,63 @@ class V1CanonicalBridgeTests(unittest.TestCase):
                 self.assertEqual(self.target.read_bytes(), before)
                 self.assertEqual(flag.read_bytes(), b"unresolved marker")
                 flag.unlink()  # Fixture only.
+
+    def test_handoff_rechecks_stop_conflict_and_original_bytes_after_staging(self):
+        self.assertEqual(self._once()[0], 0)
+        before = self.target.read_bytes()
+        worker = self._doc(self.runtime / "heartbeat.json")
+        self._write("heartbeat.json", {**worker, "ok": False})  # Force a different report.
+        make_temp = self.mirror.tempfile.mkstemp
+        cases = (
+            (self.runtime / "STOP", b"stop during staging", (2, "paused")),
+            (self.proof / "SYSTEM-MANIFEST (1).json", b"keep the sync conflict", (1, "status_name_conflict")),
+            (self.target, before + b"\n", (2, "status_changed_during_readback")),
+        )
+        for path, raw, expected in cases:
+            with self.subTest(path=path.name):
+                def make_then_change(*args, **kwargs):
+                    entry = make_temp(*args, **kwargs)
+                    if kwargs.get("dir") == self.proof:
+                        path.write_bytes(raw)
+                    return entry
+
+                with mock.patch.object(self.mirror.tempfile, "mkstemp", side_effect=make_then_change):
+                    self.assertEqual(self._once(), expected)
+                self.assertEqual(path.read_bytes(), raw)
+                self.assertEqual(self.target.read_bytes(), raw if path == self.target else before)
+                self.assertFalse(list(self.proof.glob(".v1-bridge-*.tmp")))
+                self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
+                if path != self.target:
+                    path.unlink()  # Fixture only; the watcher must never clear it.
+        self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
+        self.assertEqual(list(self.proof.iterdir()), [self.target])
+
+    def test_staging_does_not_consume_a_scratch_name_in_a_replaced_proof_folder(self):
+        self.assertEqual(self._once()[0], 0)
+        old = self.target.read_bytes()
+        worker = self._doc(self.runtime / "heartbeat.json")
+        self._write("heartbeat.json", {**worker, "ok": False})
+        parked = self.proof.with_name("fixture-parked-proof")
+        make_temp = self.mirror.tempfile.mkstemp
+        foreign = []
+
+        def replace_folder(*args, **kwargs):
+            fd, name = make_temp(*args, **kwargs)
+            if kwargs.get("dir") == self.proof:
+                self.proof.rename(parked)
+                self.proof.mkdir()
+                entry = self.proof / Path(name).name
+                entry.write_bytes(b"unowned file, do not move or delete")
+                foreign.append(entry)
+            return fd, name
+
+        with mock.patch.object(self.mirror.tempfile, "mkstemp", side_effect=replace_folder):
+            self.assertEqual(self._once(), (2, "bound_destination_changed"))
+        self.assertEqual(len(foreign), 1)
+        self.assertEqual(foreign[0].read_bytes(), b"unowned file, do not move or delete")
+        self.assertEqual((parked / self.target.name).read_bytes(), old)
+        self.assertEqual(list(self.proof.iterdir()), foreign)
+        self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
 
     def test_busy_drive_file_remains_intact_and_the_next_pass_retries(self):
         self.assertEqual(self._once()[0], 0)
@@ -888,6 +1113,33 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(list(self.proof.iterdir()), [self.target])
         self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
         self.assertEqual(list(self.proof.iterdir()), [self.target])
+
+    def test_bound_proof_with_an_extra_link_is_not_read_or_replaced(self):
+        self.assertEqual(self._once()[0], 0)
+        original = self.target.read_bytes()
+        alias = self.folder / "fixture-extra-proof-link"
+        try:
+            os.link(self.target, alias)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        path_open = Path.open
+        open_fd = os.open
+
+        def no_proof_open(open_file):
+            def guarded(path, *args, **kwargs):
+                self.assertNotIn(path, (self.target, alias))
+                return open_file(path, *args, **kwargs)
+            return guarded
+
+        with (mock.patch.object(Path, "open", no_proof_open(path_open)),
+              mock.patch.object(os, "open", no_proof_open(open_fd))):
+            self.assertEqual(self._once(), (1, "unknown_status_owner"))
+        self.assertTrue(os.path.samefile(self.target, alias))
+        self.assertEqual(alias.read_bytes(), original)
+        self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
+        alias.unlink()  # Fixture only.
+        self.assertEqual(self._once()[0], 0)
+        self.assertEqual(self.target.read_bytes(), original)
 
     def test_detector_does_not_create_watcher_artifacts(self):
         self.assertEqual(self.mirror.main(["--detect-only"]), 0)
@@ -977,11 +1229,30 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual((self.history / loose.name).read_bytes(), b"old loose companion")
         self.assertEqual(list(self.proof.iterdir()), [self.target])
 
-    def test_second_local_watcher_refuses_concurrent_write(self):
+    def test_busy_writer_is_refused_then_same_lock_is_reused_without_cleanup(self):
+        lock = self.runtime / self.mirror.BRIDGE_LOCK
+        lock.write_bytes(b"old diagnostics; not a PID lease")
+        identity = lock.stat()
+        cli = ["--source-dir", str(self.runtime), "--once"]
         with self.mirror._bridge_writer(self.runtime):
-            self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 2)
+            self.assertEqual(self.mirror.main(cli), 2)
         self.assertFalse(self.target.exists())
-        self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 0)
+        self.assertEqual(self.mirror.main(cli), 0)
+        self.assertTrue(os.path.samestat(identity, lock.stat()))
+        self.assertEqual(lock.read_bytes(), b"old diagnostics; not a PID lease")
+
+    def test_linked_lock_cannot_be_claimed_or_cleared(self):
+        existing = self.runtime / "old-unique.log"
+        lock = self.runtime / self.mirror.BRIDGE_LOCK
+        try:
+            os.link(existing, lock)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        snapshot = existing.read_bytes()
+        self.assertEqual(self.mirror.main(["--source-dir", str(self.runtime), "--once"]), 2)
+        self.assertFalse(self.target.exists())
+        self.assertTrue(os.path.samefile(lock, existing))
+        self.assertEqual(existing.read_bytes(), snapshot)
 
     def test_different_local_kit_cannot_take_over_status_file(self):
         self.assertEqual(self._once()[0], 0)
@@ -1118,11 +1389,12 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("reason=candidate_manifest_duplicate_field", notes[0])
 
-    def test_matching_release_hash_does_not_hide_a_missing_shipped_policy(self):
-        for member in ("app/config/operator-command-contract.json", "app/config/retention-policy.json"):
+    def test_matching_release_hash_does_not_hide_missing_required_members(self):
+        policies = ("app/config/operator-command-contract.json", "app/config/retention-policy.json")
+        for member in (*policies, *PHONE_FILES):
             with self.subTest(member=member):
                 prefix = "KHATTRI-SUPREME-V1/"
-                candidate = self.sync.parent / ("missing-shipped-policy-" + Path(member).stem)
+                candidate = self.sync.parent / ("missing-member-" + Path(member).stem)
                 candidate.mkdir()
                 candidate_zip = candidate / self.zip.name
                 lines = self.companion.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -1141,7 +1413,32 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                     expected_main_commit=self.COMMIT,
                 )
                 self.assertEqual(rc, 1)
-                self.assertIn("reason=required_policy_member_missing", notes[0])
+                reason = "required_policy_member_missing" if member in policies else "required_member_missing"
+                self.assertIn("reason=" + reason, notes[0])
+
+    def test_matching_zip_and_member_hashes_do_not_override_the_phone_manifest(self):
+        candidate = self.sync.parent / "inconsistent-phone-hash"
+        candidate.mkdir()
+        prefix = "KHATTRI-SUPREME-V1/"
+        rel = PHONE_FILES[0]
+        candidate_zip = candidate / self.zip.name
+        with zipfile.ZipFile(self.zip) as source:
+            raw = source.read(prefix + rel)
+            changed = bytes([raw[0] ^ 1]) + raw[1:]
+            index = b"".join(
+                f"{hashlib.sha256(changed).hexdigest()}  {rel}\n".encode() if line.endswith(f"  {rel}\n".encode())
+                else line for line in self.companion.read_bytes().splitlines(keepends=True))
+            replacements = {prefix + rel: changed, prefix + self.kit_version.SHA_INDEX_NAME: index}
+            with zipfile.ZipFile(candidate_zip, "x", compression=zipfile.ZIP_DEFLATED) as target:
+                for name in source.namelist():
+                    target.writestr(name, replacements[name] if name in replacements else source.read(name))
+        (candidate / self.companion.name).write_bytes(index)
+        rc, notes = self.kit_version.review_update_source(
+            self.installed, candidate, version=self.VERSION,
+            zip_sha256=hashlib.sha256(candidate_zip.read_bytes()).hexdigest(), expected_main_commit=self.COMMIT,
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=phone_asset_manifest_mismatch", notes[0])
 
     def test_duplicate_index_entry_refused(self):
         before = self.companion.read_bytes()
@@ -1196,6 +1493,65 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(self._review_home(home)[0], 0)
         self.assertEqual({path: path.read_bytes() for path in core.iterdir()}, before)
         self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
+
+    def test_v1_home_holds_when_a_trio_member_is_replaced_with_the_same_bytes_during_review(self):
+        home, core = self._v1_layout()
+        member = core / Path(self.release["readme"]).name
+        raw = member.read_bytes()
+        generation = member.stat().st_ino
+        contender = self.sync.parent / "fixture-next-revision"
+        contender.write_bytes(raw)
+        review_readme = self.kit_version._review_release_readme
+
+        def replace_after_read(path, expected):
+            review_readme(path, expected)
+            contender.replace(member)
+
+        with mock.patch.object(self.kit_version, "_review_release_readme", side_effect=replace_after_read):
+            rc, notes = self._review_home(home)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=release_view_changed", notes[0])
+        self.assertNotEqual(member.stat().st_ino, generation)
+        self.assertEqual(member.read_bytes(), raw)
+        self.assertEqual(self._review_home(home)[0], 0)
+
+    def test_v1_home_never_probes_protected_or_nonlocal_sync_paths(self):
+        leaves = ("My Drive", "KHATTRI SUPREME V1")
+        for parent in (PureWindowsPath("D:/"), PureWindowsPath("//server/share"), self.sync.parent / "Trading"):
+            with self.subTest(parent=parent), mock.patch.object(self.kit_version, "_v1_directory_identity") as probe:
+                self.assertEqual(self.kit_version.audit_v1_home_layout(parent.joinpath(*leaves)), "not_canonical_home")
+                probe.assert_not_called()
+
+    def test_v1_home_rejects_a_linked_ancestor_before_probing_its_children(self):
+        home, _core = self._v1_layout()
+        alias = home.parents[1] / "fixture-linked-mount"
+        try:
+            alias.symlink_to(home.parents[1], target_is_directory=True)
+        except OSError:
+            self.skipTest("directory symlinks unavailable")
+        lstat = Path.lstat
+
+        def no_link_traversal(path, *args, **kwargs):
+            self.assertNotIn(alias, path.parents)
+            return lstat(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "lstat", no_link_traversal):
+            self.assertEqual(self.kit_version.audit_v1_home_layout(alias / home.parent.name / home.name),
+                             "linked_or_invalid_route")
+
+    def test_v1_home_rejects_a_hardlinked_release_without_opening_it(self):
+        home, core = self._v1_layout()
+        member = core / self.zip.name
+        alias = self.sync.parent / "fixture-release-link"
+        try:
+            os.link(member, alias)
+        except OSError:
+            self.skipTest("hard links unavailable")
+        with mock.patch.object(os, "open", side_effect=AssertionError("linked feed held before any read")):
+            rc, notes = self._review_home(home)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=linked_or_invalid_release_entry", notes[0])
+        self.assertTrue(os.path.samefile(member, alias))
 
     def test_v1_home_cli_checks_exact_trio_and_never_enumerates_history(self):
         home, core = self._v1_layout()
@@ -1291,6 +1647,186 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         return probe
+
+    def test_existing_backup_and_health_use_only_the_bound_release_and_recover_after_split(self):
+        m, runtime, proof, _, bind, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        home = proof.parent
+        core = home / m.BRIDGE_UPDATE_DIR
+        legacy = home.parent / "00-KHATTRI-LAPTOP-24X7-CORE-V11"
+        legacy.mkdir()
+        copies = {}
+        for entry in core.iterdir():
+            copy = legacy / entry.name
+            copies[copy] = entry.read_bytes()
+            copy.write_bytes(copies[copy])
+        self.assertEqual(m.main(bind + pins), 0)
+        scheduler = load_kit_module("sovereign_scheduler.py")
+        scripts = root / "app/scripts"
+        backup = scheduler._load_job_module(scripts, "backup_verify.py")
+        health = scheduler._load_job_module(scripts, "health_doctor.py")
+        binding = runtime / m.BRIDGE_BINDING
+        saved = binding.read_bytes()
+        loose = home / self.zip.name
+        iterdir = Path.iterdir
+
+        def no_legacy_inventory(path):
+            self.assertNotIn(path, (legacy, home / "09-VERSION-HISTORY"))
+            return iterdir(path)
+
+        def reports(explicit):
+            return (backup.build_report(root, runtime, explicit)["drive_sync"],
+                    health._check_update_pending(root, runtime, explicit))
+
+        with (mock.patch.dict(os.environ, {"USERPROFILE": str(home.parent.parent)}),
+              mock.patch.object(Path, "iterdir", no_legacy_inventory),
+              mock.patch.object(health, "_run_module", side_effect=AssertionError("not the retired updater dry run"))):
+            current, health_current = reports(None)
+            self.assertEqual((current["state"], health_current["state"]), ("verified", "healthy"))
+            self.assertEqual(current["detail"], "pinned_v1_core_match")
+            self.assertIs(current["provider_delivery_verified"], False)
+            for path in (legacy, home):
+                backup_hold, health_hold = reports(path)
+                self.assertEqual((backup_hold["state"], health_hold["state"]), ("unverified", "unknown"))
+                self.assertEqual(backup_hold["detail"], "explicit_feed_not_bound_core")
+            loose.write_bytes(b"fixture legacy release at the wrong level")
+            backup_hold, health_hold = reports(core)
+            self.assertEqual((backup_hold["state"], health_hold["state"]), ("unverified", "unknown"))
+            self.assertEqual(backup_hold["detail"], "release_outside_core_feed")
+            self.assertEqual(loose.read_bytes(), b"fixture legacy release at the wrong level")
+            loose.rename(home / "09-VERSION-HISTORY" / loose.name)  # Fixture re-entry only.
+            stop = runtime / "STOP"
+            stop.write_bytes(b"fixture stop")
+            backup_hold, health_hold = reports(None)
+            self.assertEqual((backup_hold["state"], health_hold["state"]), ("unverified", "unknown"))
+            self.assertEqual(backup_hold["detail"], "paused_or_halted")
+            self.assertEqual(stop.read_bytes(), b"fixture stop")
+            stop.unlink()  # Fixture only.
+            self.assertEqual(reports(None), (current, health_current))
+        self.assertEqual(binding.read_bytes(), saved)
+        self.assertEqual(list(proof.iterdir()), [])
+        self.assertEqual({p: p.read_bytes() for p in legacy.iterdir()}, copies)
+
+    def test_existing_backup_rehearsal_checks_fixed_data_without_loading_backup_code_or_copying_private_files(self):
+        _home, _core, root, files = self._installed_v1_layout()
+        runtime = root / "runtime"
+        target = runtime / "backup-20261124T031000Z"
+        target.mkdir(parents=True)
+        for rel in files:
+            selected = target / rel
+            selected.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / rel, selected)
+        # Inert fixture files, not a real backup or executable payload.
+        checker = target / "app/scripts/kit_version.py"
+        checker.write_bytes(b"# old backup code is not a verifier\n")
+        private = target / "app/config/fixture-private.json"
+        private.write_bytes(b"fixture bytes outside the reviewed inventory")
+        backup = load_kit_module("sovereign_scheduler.py")._load_job_module(root / "app/scripts", "backup_verify.py")
+        open_fd = os.open
+
+        def fixed_only(path, flags, *args, **kwargs):
+            self.assertNotIn(path, (private, checker))
+            return open_fd(path, flags, *args, **kwargs)
+
+        with (mock.patch.object(shutil, "copytree", side_effect=AssertionError("no general backup copy")),
+              mock.patch.object(importlib.util, "spec_from_file_location", side_effect=AssertionError("no backup code")),
+              mock.patch.object(os, "open", side_effect=fixed_only)):
+            saved = backup.build_report(root, runtime, None)
+            checked = saved["restore_rehearsal"]
+            self.assertEqual((checked["state"], checked["method"]), ("passed", "bounded_in_place"))
+            self.assertIs(checked["full_restore_verified"], False)
+            self.assertEqual(saved["drive_sync"]["state"], "unverified")
+            self.assertEqual(saved["state"], "degraded")
+            (target / "README-START-HERE-V11.txt").write_bytes(b"drifted fixture")
+            self.assertEqual(backup.build_report(root, runtime, None)["restore_rehearsal"]["state"], "failed")
+            newest = runtime / "backup-20261125T031000Z"
+            newest.mkdir()
+            newest_manifest = newest / "VERSION.json"
+            newer = json.loads((root / "VERSION.json").read_bytes())
+            newer["expected_files"].append("app/config/fixture-private.json")
+            newer["files"]["app/config/fixture-private.json"] = newer["files"]["README-START-HERE-V11.txt"]
+            newest_manifest.write_text(json.dumps(newer), encoding="utf-8")
+            nonstandard = backup.build_report(root, runtime, None)["restore_rehearsal"]
+            self.assertEqual((nonstandard["state"], nonstandard["backup"], nonstandard["reason"]),
+                             ("unverified", newest.name, "backup_inventory_outside_reviewed_scope"))
+        self.assertEqual(checker.read_bytes(), b"# old backup code is not a verifier\n")
+        self.assertEqual(private.read_bytes(), b"fixture bytes outside the reviewed inventory")
+
+    def test_legacy_1131_backup_stays_partial_and_cannot_stand_in_for_a_current_kit(self):
+        _home, _core, root, _files = self._installed_v1_layout()
+        runtime = root / "runtime"
+        target = runtime / "backup-20261124T031000Z"
+        target.mkdir(parents=True)
+        # Model the older archived package inventory with inert local bytes.
+        # The build and installed verification must retain the current scope.
+        missing = {"0-ONE-TAP-V1.cmd", "1-TAP-START-HERE.md", "heartbeat_watchdog.py",
+                   "app/scripts/core_supervisor.py", "app/scripts/ch1_launch_schedule_gate.py", *PHONE_FILES}
+        manifest = json.loads((root / "VERSION.json").read_bytes())
+        manifest.update(version="11.31.0", expected_files=[rel for rel in manifest["expected_files"] if rel not in missing])
+        manifest["files"] = {rel: manifest["files"][rel] for rel in manifest["expected_files"]}
+        for rel in manifest["expected_files"]:
+            path = target / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((root / rel).read_bytes())
+        raw = (json.dumps(manifest) + "\n").encode()
+        (target / "VERSION.json").write_bytes(raw)
+        backup = load_kit_module("sovereign_scheduler.py")._load_job_module(root / "app/scripts", "backup_verify.py")
+        partial = backup._check_restore_rehearsal(runtime, {"name": target.name, "version": "11.31.0"}, self.kit_version)
+        self.assertEqual((partial["state"], partial["files_checked"]), ("partial", 40))
+        self.assertIs(partial["full_restore_verified"], False)
+        rc, notes = self.kit_version.check_kit(target, expected_version="11.31.0")
+        self.assertEqual(rc, 1)
+        self.assertIn("KIT_PHONE_ASSETS_INVALID reason=phone_asset_manifest_invalid", notes)
+        self.assertEqual((target / "VERSION.json").read_bytes(), raw)
+
+    def test_integrity_drift_holds_without_selecting_or_executing_backup_code(self):
+        with zipfile.ZipFile(self.zip) as archive:  # Self-produced test fixture only.
+            archive.extractall(self.sync.parent)
+        root = self.sync.parent / "KHATTRI-SUPREME-V1"
+        runtime = root / "runtime"
+        old = runtime / "backup-20261124T031000Z" / "app/scripts/kit_version.py"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_bytes(b"# inert archived fixture; no part of live verification\n")
+        guard = load_kit_module("integrity_guard.py")
+        iterdir = Path.iterdir
+
+        def live_tree_only(path):
+            self.assertNotIn(runtime, (path, *path.parents))
+            return iterdir(path)
+
+        with mock.patch.object(Path, "iterdir", live_tree_only):
+            self.assertEqual(guard.run_once(root, runtime)["state"], "verified")
+            path = root / PHONE_FILES[0]
+            broken = b"fixture drift"
+            path.write_bytes(broken)
+            halted = guard.run_once(root, runtime)
+            self.assertEqual(halted["state"], "halted")
+            self.assertIn(PHONE_FILES[0], halted["drifted_files"])
+            self.assertEqual(halted["recovery"], {"attempted": False, "reason": "pinned_stopped_recovery_required"})
+            self.assertTrue(halted["halt_written"])
+            self.assertIs(halted["publish_authorized"], False)
+            marker = runtime / guard.HALT_NAME
+            self.assertEqual(json.loads(marker.read_bytes())["reason"], guard.HALT_REASON)
+            prior = b"existing halt from a separate guard\n"
+            marker.write_bytes(prior)
+            self.assertFalse(guard.run_once(root, runtime)["halt_written"])
+            self.assertEqual(marker.read_bytes(), prior)
+            self.assertEqual(path.read_bytes(), broken)
+            self.assertEqual(old.read_bytes(), b"# inert archived fixture; no part of live verification\n")
+
+    def test_health_does_not_turn_an_unknown_feed_into_a_green_verdict(self):
+        health = load_kit_module("health_doctor.py")
+        states = {"return_value": {"state": "healthy"}}
+        with (mock.patch.object(health, "_check_liveness", **states),
+              mock.patch.object(health, "_check_ledger", **states),
+              mock.patch.object(health, "_check_disk", **states),
+              mock.patch.object(health, "_quote_report", **states),
+              mock.patch.object(health, "_check_firewall", **states),
+              mock.patch.object(health, "_check_audit", **states),
+              mock.patch.object(health, "_check_update_pending", return_value={"state": "unknown"})):
+            report = health.build_report(self.installed, self.installed / "runtime", None)
+        self.assertEqual(report["state"], "attention")
+        self.assertEqual(report["checks"]["update_pending"]["state"], "unknown")
 
     def test_one_tap_compares_bound_kit_but_not_a_live_claim_or_history_reader(self):
         m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
@@ -1410,12 +1946,16 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
               mock.patch.object(suite, "_run_ch2", return_value=pending),
               mock.patch.object(suite.time, "sleep", return_value=None), mock.patch("builtins.print")):
             notes = scheduler._tick(jobs, state, kit_root=root, runtime_dir=runtime,
-                                    scripts_dir=scripts, sync_dir=str(proof.parent / m.BRIDGE_UPDATE_DIR))
+                                    scripts_dir=scripts)
         self.assertEqual(notes, ["SCHEDULER_JOB_OK name=stage1 rc=0"])
+        scheduler._write_json_atomic(runtime / "scheduler-status.json", scheduler._build_status(1, jobs, state, root))
         with mock.patch.object(m, "_native_windows", return_value=True):
             self.assertEqual(m._bridge_pass(runtime, None)[0], 0)
         manifest = json.loads(current_proof.read_bytes())
-        prep = manifest["local_stage1_summary"]["content_prep"]
+        summary = manifest["local_stage1_summary"]
+        self.assertEqual(summary["progress"]["percent"], 100.0)
+        self.assertEqual(summary["progress"]["checked"], 2)
+        prep = summary["content_prep"]
         self.assertEqual([prep[name]["reused"] for name in m._ONE_TAP_PREP], [1, 1])
         self.assertNotIn("rainy evening mystery", current_proof.read_text())
         self.assertNotIn("forest cabin mystery", current_proof.read_text())
@@ -1456,6 +1996,12 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(len(backups), 1)
         self.assertEqual((backups[0] / guide.name).read_bytes(), b"previous guide")
         self.assertEqual(custom.read_bytes(), b"unrelated fixture")
+
+    def test_unbound_update_observation_does_not_discover_a_feed(self):
+        m, runtime, _proof, _, _cli, _pins = self._bridge_readback_fixture()
+        with mock.patch.object(m, "detect_bridge_dest", side_effect=AssertionError("requires existing pin first")):
+            self.assertEqual(m.observe_bound_v1_update_feed(runtime, None),
+                             (None, "existing_pinned_binding_required"))
 
     def test_default_v1_watch_checks_bound_core_without_using_legacy_scanner_or_apply(self):
         m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
@@ -1552,8 +2098,10 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                   mock.patch.object(suite, "_run_ch2", return_value=pending),
                   mock.patch.object(suite.time, "sleep", return_value=None)):
                 notes = scheduler._tick(jobs, state, kit_root=alias, runtime_dir=alias / "runtime",
-                                        scripts_dir=scripts, sync_dir=None)
+                                        scripts_dir=scripts)
             self.assertEqual(notes, ["SCHEDULER_JOB_OK name=stage1 rc=0"])
+            # The junction fixture emulates lstat/readlink, not Windows file opens through the alias.
+            scheduler._write_json_atomic(runtime / "scheduler-status.json", scheduler._build_status(1, jobs, state, physical))
             self.assertEqual(m._bridge_pass(runtime, None), (0, "local_handoff_" + m.BRIDGE_PINNED_STATE))
         self.assertEqual({p: p.read_bytes() for p in kept}, kept)
         self.assertTrue((runtime / "igfb-prep-quiet-mountain-mystery.json").is_file())
@@ -1645,6 +2193,60 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 probe.assert_not_called()  # The drifted receipt is not a process selector.
         self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
 
+    def test_read_only_one_tap_does_not_report_a_task_that_changed_during_readback(self):
+        m, runtime, proof, _now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        task = _one_tap_task_xml(root, m).encode()
+        observed = task
+        readback = m._readback_matches
+        self.assertEqual(m.main(cli + pins), 0)
+        binding = runtime / m.BRIDGE_BINDING
+        before = binding.read_bytes()
+
+        def read_then_disable(*args):
+            nonlocal observed
+            matched = readback(*args)
+            observed = task.replace(b"<Enabled>true", b"<Enabled>false")
+            return matched
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=lambda: observed) as query,
+              mock.patch.object(m, "_readback_matches", side_effect=read_then_disable)):
+            result = m._one_tap_status(root)
+        self.assertEqual(query.call_count, 2)
+        self.assertEqual(result["install"], "installed_files_match_saved_pin_only")
+        self.assertEqual(result["windows_logon_task"], "logon_task_changed_during_readback")
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertIs(result["autostart_verified"], False)
+        self.assertEqual(binding.read_bytes(), before)
+        self.assertFalse(list(proof.iterdir()))
+
+    def test_one_tap_rechecks_original_proof_bytes_before_prep(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self._simulate_live_jobs(m, runtime, now)
+        root = runtime.parent
+        (runtime / "stage1-topics.json").write_text('{"topics":["fixture topic"]}')
+        target = proof / m.BRIDGE_PROOF_FILE
+        probe = m._load_pinned_stage1
+
+        def change_receipt(*args):
+            recipe = probe(*args)
+            target.write_bytes(target.read_bytes() + b"\n")  # Same JSON, different receipt bytes.
+            return recipe
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=_one_tap_task_xml(root, m).encode()),
+              mock.patch.object(m, "_bridge_utc", return_value=now),
+              mock.patch.object(m, "_load_pinned_stage1", side_effect=change_receipt)):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            original = target.read_bytes()
+            result = m._one_tap_status(root, resume=True)
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertEqual(result["pending_actions_started"], 0)
+        self.assertEqual(target.read_bytes(), original + b"\n")
+        self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
+
     def test_one_tap_job_probe_loads_only_the_pinned_app_script(self):
         m, runtime, _proof, _now, _cli, _pins = self._bridge_readback_fixture()
         root = runtime.parent
@@ -1680,6 +2282,82 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertFalse(result["files_changed"])
         self.assertFalse(list(runtime.glob("igfb-prep-*.json")))
         self.assertFalse(list(runtime.glob(".stage1-*")))
+
+    def test_one_tap_rechecks_exact_task_after_loading_recipe_and_recovers_on_next_pass(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self._simulate_live_jobs(m, runtime, now)
+        (runtime / "stage1-topics.json").write_text('{"topics":["synthetic staged topic"]}')
+        task = _one_tap_task_xml(root, m).encode()
+        observed = task
+        run = mock.Mock(side_effect=AssertionError("prep must not start after task drift"))
+        target = proof / m.BRIDGE_PROOF_FILE
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_bridge_utc", return_value=now),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=lambda: observed) as query):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            before = {p: p.read_bytes() for p in (*runtime.iterdir(), target)}
+            for latest, reason in ((task.replace(b"IgnoreNew", b"Parallel"), "logon_task_changed_during_readback"),
+                                   (b"", "logon_task_recheck_unavailable")):
+                with self.subTest(reason=reason):
+                    observed = task
+                    query.reset_mock()
+
+                    def load_then_change(*_args):
+                        nonlocal observed
+                        observed = latest
+                        return run, {}
+
+                    with mock.patch.object(m, "_load_pinned_stage1", side_effect=load_then_change):
+                        result = m._one_tap_status(root, resume=True)
+                    run.assert_not_called()
+                    self.assertEqual(query.call_count, 2)
+                    self.assertEqual(result["windows_logon_task"], reason)
+                    self.assertEqual(result["resume_reason"], reason)
+                    self.assertEqual(result["execution_state"], "hold")
+                    self.assertEqual(result["pending_actions_started"], 0)
+                    self.assertIs(result["files_changed"], False)
+                    self.assertEqual({p: p.read_bytes() for p in (*runtime.iterdir(), target)}, before)
+            observed = task  # A later normal pass of the same fixture is eligible.
+            query.reset_mock()
+            result = m._one_tap_status(root, resume=True)
+            self.assertEqual(result["execution_state"], "prep_completed")
+            self.assertEqual(query.call_count, 2)  # Don't query Task Scheduler for each output.
+        self.assertEqual(target.read_bytes(), before[target])
+        self.assertIs(result["publish_authorized"], False)
+        self.assertFalse(list(runtime.glob(".stage1-*")))
+
+    def test_one_tap_rechecks_runtime_after_a_slow_final_task_query(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        root = runtime.parent
+        self._simulate_live_jobs(m, runtime, now)
+        task = _one_tap_task_xml(root, m).encode()
+        observed, queries = now, 0
+        run = mock.Mock(side_effect=AssertionError("expired proof must not start prep"))
+
+        def query():
+            nonlocal observed, queries
+            queries += 1
+            if queries == 2:
+                observed = now + timedelta(seconds=m.BRIDGE_READBACK_MAX_AGE + 1)
+            return task
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_bridge_utc", side_effect=lambda at: observed if at is None else at),
+              mock.patch.object(m, "_local_logon_task_xml", side_effect=query),
+              mock.patch.object(m, "_load_pinned_stage1", return_value=(run, {}))):
+            self.assertEqual(m.main(cli + pins), 0)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            target = proof / m.BRIDGE_PROOF_FILE
+            original = target.read_bytes()
+            result = m._one_tap_status(root, resume=True)
+        run.assert_not_called()
+        self.assertEqual(queries, 2)
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertEqual(result["pending_actions_started"], 0)
+        self.assertIs(result["files_changed"], False)
+        self.assertEqual(target.read_bytes(), original)
 
     def test_resume_needs_fresh_exact_route_report_and_never_changes_binding(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
@@ -1786,10 +2464,16 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(captured["receipt_sha256"], digest.hexdigest())
         self.assertEqual(captured[m.WINDOWS_RUN_FIELD], run_id)
         self.assertEqual(captured["state"], "native_observer_readback_only")
+        canon_utc = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$"
+        for stamp in (captured["capture_utc"], captured["proof_checked_utc"], *captured["signal_utc"].values(),
+                      *(signal["fresh_through_utc"] for signal in report["signals"].values())):
+            self.assertRegex(stamp, canon_utc)
         for flag in ("files_written", "device_identity_verified", "process_identity_verified",
                      "provider_delivery_verified", "live_deployment_verified", "publish_authorized"):
             self.assertFalse(captured[flag])
-        common = ["--review-proof", str(target), *pins, "--provider-modified-utc", now.isoformat(),
+        downloaded = proof.parent.parent / m.BRIDGE_PROOF_FILE
+        downloaded.write_bytes(raw)  # Synthetic provider download, not the watched local object.
+        common = ["--review-proof", str(downloaded), *pins, "--provider-modified-utc", now.isoformat(),
                   "--expect-windows-run-id", run_id, "--expect-local-receipt-sha256", digest.hexdigest()]
         for option, metadata in (("--receipt-sha256", digest.hexdigest()),
                                  ("--receipt-dropbox-content-hash", hashlib.sha256(digest.digest()).hexdigest())):
@@ -1798,10 +2482,13 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 self.assertIn("windows_run_id_matches=true local_capture_matches=true", output.call_args.args[0])
         expected = captured["release"]
         block = hashlib.sha256(digest.digest()).hexdigest()
-        self.assertEqual(m._review_bridge_proof(target, expected, block, now.isoformat(), now),
+        self.assertEqual(m._review_bridge_proof(target, expected, block, now.isoformat(), now,
+                                                expected_windows_run_id=run_id,
+                                                expected_local_receipt_sha256=digest.hexdigest()),
                          (1, "receipt_hash_mismatch"))
         self.assertEqual(m._review_bridge_proof(target, expected, digest.hexdigest(), now.isoformat(), now,
-                                                expected_windows_run_id="win-" + "0" * 32),
+                                                expected_windows_run_id="win-" + "0" * 32,
+                                                expected_local_receipt_sha256=digest.hexdigest()),
                          (1, "windows_observer_run_id_mismatch"))
         self.assertEqual(m._review_bridge_proof(target, expected, None, now.isoformat(), now,
                                                 receipt_dropbox_content_hash=block,
@@ -1809,6 +2496,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                                                 expected_local_receipt_sha256="0" * 64),
                          (1, "local_capture_hash_mismatch"))
         self.assertEqual(target.read_bytes(), raw)
+        self.assertEqual(downloaded.read_bytes(), raw)
 
     def test_native_capture_does_not_mint_missing_id_or_bypass_stop(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
@@ -1826,6 +2514,331 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
             rc, doc = m._capture_windows_receipt(str(runtime), pin)
             self.assertEqual((rc, doc["state"]), (2, "paused"))
         self.assertEqual(target.read_bytes(), raw)
+
+    def test_native_capture_refuses_a_conflict_that_arrives_during_readback(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        target = proof / m.BRIDGE_PROOF_FILE
+        pin = m.parse_args(cli + pins).release_pin
+        self.assertEqual(m.main(cli + pins), 0)
+        real_read = m._owned_proof
+        conflict = proof / "SYSTEM-MANIFEST (1).json"
+
+        def conflicting(*args):
+            original = real_read(*args)
+            if not conflict.exists():
+                conflict.write_bytes(b"unreconciled sync copy; keep it")
+            return original
+
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            raw = target.read_bytes()
+            with mock.patch.object(m, "_owned_proof", side_effect=conflicting):
+                rc, receipt = m._capture_windows_receipt(str(runtime), pin)
+        self.assertEqual((rc, receipt["state"]), (2, "status_name_conflict"))
+        self.assertIsNone(receipt[m.WINDOWS_RUN_FIELD])
+        self.assertIsNone(receipt["receipt_sha256"])
+        self.assertEqual(target.read_bytes(), raw)
+        self.assertEqual(conflict.read_bytes(), b"unreconciled sync copy; keep it")
+
+    def test_native_capture_refuses_a_split_release_that_arrives_at_final_readback(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        pin = m.parse_args(cli + pins).release_pin
+        target = proof / m.BRIDGE_PROOF_FILE
+        loose = proof.parent / self.companion.name
+        self.assertEqual(m.main(cli + pins), 0)
+        read_proof = m._owned_proof
+        reads = 0
+
+        def late_split(*args, **kwargs):
+            nonlocal reads
+            reads += 1
+            result = read_proof(*args, **kwargs)
+            if reads == 2:
+                loose.write_bytes(b"fixture loose release appeared during capture")
+            return result
+
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            original = target.read_bytes()
+            with (mock.patch.object(m, "_owned_proof", side_effect=late_split),
+                  mock.patch.object(m, "_replace_bridge_report", side_effect=AssertionError("capture is read-only"))):
+                rc, receipt = m._capture_windows_receipt(str(runtime), pin)
+        self.assertEqual((rc, receipt["state"]), (2, "release_outside_core_feed"))
+        self.assertEqual(reads, 2)
+        self.assertIsNone(receipt[m.WINDOWS_RUN_FIELD])
+        self.assertIsNone(receipt["receipt_sha256"])
+        self.assertFalse(receipt["files_written"])
+        self.assertEqual(target.read_bytes(), original)
+        self.assertEqual(loose.read_bytes(), b"fixture loose release appeared during capture")
+
+    def _write_stage1_fixture(self, m, runtime, now):
+        scheduler = runtime / "scheduler-status.json"
+        stage1 = runtime / "stage1-suite.json"
+        job = {"runs": 1, "every_s": 3600, "last_run_utc": (now - timedelta(seconds=55)).isoformat(),
+               "last_rc": 0, "last_error": None, "halted": False}
+        schedule = {**json.loads(scheduler.read_bytes()), "jobs": {"stage1": job}}
+        stamp = (now - timedelta(seconds=4)).isoformat()
+        report = {
+            "schema": "KHATTRI_STAGE1_SUITE_V1", "generated_utc": stamp, "state": "partial",
+            "kit_manifest_sha256": hashlib.sha256((runtime.parent / "VERSION.json").read_bytes()).hexdigest(),
+            "publish_authorized": False, "network_calls": 0, "uploads_performed": 0,
+            "modules": {
+                "igfb_prep": {"state": "partial", "created": 1, "reused": 1, "conflict": 1,
+                              "invalid": 1, "held": 0, "reason": "some_content_items_unresolved",
+                              "private": "DO NOT EXPORT /private/provider-token"},
+                "pillar_package": {"state": "ok", "created": 1, "reused": 0, "conflict": 0,
+                                   "invalid": 0, "held": 0},
+            },
+        }
+        scheduler.write_text(json.dumps(schedule))
+        stage1.write_text(json.dumps(report))
+        return scheduler, stage1, schedule, report
+
+    def test_prep_meter_is_redacted_current_report_only_and_hold_is_unchanged(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        _scheduler, stage1, _, _ = self._write_stage1_fixture(m, runtime, now)
+        target = proof / m.BRIDGE_PROOF_FILE
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_local_logon_task_xml", return_value=b""),
+              mock.patch("subprocess.Popen", side_effect=AssertionError("no jobs")),
+              mock.patch("socket.socket.connect", side_effect=AssertionError("no network"))):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            source_before = {p: p.read_bytes() for p in (*runtime.iterdir(), target)}
+            result = m._one_tap_status(runtime.parent)
+        local = result["local_runtime"]
+        prep = local["local_stage1_summary"]
+        self.assertEqual(local["signals"]["scheduler"]["state"], "current")
+        self.assertEqual(local["handoff"]["state"], "local_handoff_reported")
+        self.assertEqual(prep["progress"]["scope"], "last_stage1_prep_check")
+        self.assertEqual(prep["progress"]["percent"], 60.0)
+        self.assertEqual((prep["progress"]["prepared"], prep["progress"]["checked"]), (3, 5))
+        self.assertEqual(prep["progress"]["blockers"], {"igfb_prep": "some_content_items_unresolved"})
+        self.assertEqual(prep["at_utc"], json.loads(stage1.read_bytes())["generated_utc"].replace("+00:00", "Z"))
+        self.assertEqual(json.loads(target.read_bytes())["local_stage1_summary"], prep)
+        self.assertEqual(result["execution_state"], "hold")
+        self.assertFalse(result["publish_authorized"])
+        self.assertFalse(result["live_deployment_verified"])
+        self.assertEqual({p: p.read_bytes() for p in source_before}, source_before)
+        self.assertNotIn("DO NOT EXPORT", repr(result) + target.read_text())
+        self.assertNotIn("kit_manifest_sha256", repr(result) + target.read_text())
+
+    def test_prep_meter_rechecks_bad_evidence_and_recovers_without_reset(self):
+        m, runtime, _, now, _, _ = self._bridge_readback_fixture()
+        scheduler, stage1, schedule, report = self._write_stage1_fixture(m, runtime, now)
+        canonical_stage1 = stage1.read_bytes()
+        canonical_scheduler = scheduler.read_bytes()
+        cases = (
+            (stage1, None, "stage1_report_unavailable"),
+            (stage1, {**report, "generated_utc": (now + timedelta(seconds=10)).isoformat()}, "stage1_time_unconfirmed"),
+            (stage1, {**report, "generated_utc": (now - timedelta(hours=3)).isoformat()}, "stage1_report_stale"),
+            (stage1, {**report, "kit_manifest_sha256": "1" * 64}, "stage1_build_unconfirmed"),
+            (stage1, {**report, "publish_authorized": True}, "stage1_boundary_unconfirmed"),
+            (scheduler, {**schedule, "jobs": {}}, "stage1_job_unconfirmed"),
+            (scheduler, {**schedule, "tick_utc": (now - timedelta(seconds=121)).isoformat()}, "scheduler_report_unconfirmed"),
+        )
+        for path, payload, state in cases:
+            with self.subTest(state=state):
+                if payload is None:
+                    path.unlink()
+                else:
+                    path.write_text(json.dumps(payload))
+                progress = m._local_runtime_status(runtime, now)["local_stage1_summary"]["progress"]
+                self.assertEqual(progress["state"], state)
+                self.assertIsNone(progress["percent"])
+                self.assertEqual(m._local_runtime_status(runtime, now)["local_stage1_summary"].get("content_prep"), None)
+                stage1.write_bytes(canonical_stage1)
+                scheduler.write_bytes(canonical_scheduler)
+                self.assertEqual(m._local_runtime_status(runtime, now)["local_stage1_summary"]["progress"]["percent"], 60.0)
+
+        def job(**changes):
+            return {**schedule, "jobs": {"stage1": {**schedule["jobs"]["stage1"], **changes}}}
+
+        for status, state in (
+            (job(last_rc=1, last_error="not for export"), "stage1_job_failed"),
+            (job(last_run_utc=now.isoformat()), "stage1_not_latest_run"),
+            (job(last_run_utc=(now - timedelta(seconds=3721)).isoformat()), "stage1_job_overdue"),
+        ):
+            with self.subTest(state=state):
+                scheduler.write_text(json.dumps(status))
+                local = m._local_runtime_status(runtime, now)["local_stage1_summary"]
+                self.assertEqual(local["progress"]["state"], state)
+                self.assertIsNone(local["progress"]["percent"])
+                self.assertNotIn("not for export", repr(local))
+
+    def test_unconfirmed_batch_has_no_percentage_but_preserves_other_lane_evidence(self):
+        m, runtime, _, now, _, _ = self._bridge_readback_fixture()
+        _, stage1, _, report = self._write_stage1_fixture(m, runtime, now)
+        base = report["modules"]["igfb_prep"]
+        for row, blocker in (
+            ({"state": "pending", "reason": "ram_deferred"}, "ram_deferred"),
+            ({**base, "state": "pending", "created": 0, "reused": 0, "conflict": 0, "invalid": 0,
+              "held": 1, "reason": "content_input_busy"}, "content_input_busy"),
+            ({**base, "created": True}, "content_counts_unconfirmed"),
+            ({**base, "created": 20}, "content_counts_unconfirmed"),
+            ({**base, "reason": "do not expose"}, "content_counts_unconfirmed"),
+        ):
+            with self.subTest(blocker=blocker):
+                report["modules"]["igfb_prep"] = row
+                stage1.write_text(json.dumps(report))
+                summary = m._local_runtime_status(runtime, now)["local_stage1_summary"]
+                self.assertEqual(summary["progress"]["state"], "prep_population_unconfirmed")
+                self.assertIsNone(summary["progress"]["percent"])
+                self.assertEqual(summary["progress"]["blockers"], {"igfb_prep": blocker})
+                self.assertEqual(summary["content_prep"]["pillar_package"]["created"], 1)
+                self.assertNotIn("do not expose", repr(summary))
+
+    def test_native_watcher_keeps_local_prep_separate_when_the_bound_mount_is_missing(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        self._write_stage1_fixture(m, runtime, now)
+        target = proof / m.BRIDGE_PROOF_FILE
+        old_binding = (runtime / m.BRIDGE_BINDING).read_bytes()
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            before = target.read_bytes()
+            with mock.patch.object(m, "candidate_roots", return_value=[]):
+                self.assertEqual(m._bridge_pass(runtime, None, now), (2, "v1_home_missing"))
+                receipt = json.loads((runtime / m.STATUS_NAME).read_bytes())
+                self.assertIsNone(receipt["local_handoff_utc"])
+                self.assertFalse(receipt["provider_delivery_verified"])
+                self.assertEqual(receipt["local_runtime"]["local_stage1_summary"]["progress"]["percent"], 60.0)
+                self.assertEqual(target.read_bytes(), before)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        self.assertEqual(list(proof.iterdir()), [target])
+        self.assertEqual((runtime / m.BRIDGE_BINDING).read_bytes(), old_binding)
+
+    def test_scheduler_recovers_only_missing_safe_prep_offline_and_reuses_on_restart(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        root = runtime.parent
+        scheduler = load_kit_module("sovereign_scheduler.py")
+        scripts = root / "app/scripts"
+        suite = scheduler._load_job_module(scripts, "stage1_suite.py")
+        jobs = {"stage1": {"file": "stage1_suite.py", "every": 3600, "module": suite}}
+        state = {"stage1": {"next_due": 0, "runs": 0}}
+        topics = runtime / "stage1-topics.json"
+        topics.write_text(json.dumps({"topics": ["evening mystery", "evening mystery"]}))
+        (runtime / "stage1-ideas.json").write_text(json.dumps({"ideas": ["quiet forest mystery"]}))
+        igfb = runtime / "igfb-prep-evening-mystery.json"
+        pillar = runtime / "pillar-package-quiet-forest-mystery.json"
+
+        def run_due(at, elapsed):
+            for name, field in (("heartbeat.json", "updated_at_utc"), ("auto-updater-status.json", "updated_utc")):
+                path = runtime / name
+                path.write_text(json.dumps({**json.loads(path.read_bytes()), field: at.isoformat()}))
+            clock = mock.Mock(wraps=datetime)
+            clock.now.side_effect = lambda tz: at.astimezone(tz)
+            pending = {"state": "pending"}
+            with (mock.patch.object(scheduler.time, "monotonic", return_value=elapsed),
+                  mock.patch.object(scheduler, "_utcnow", return_value=at.isoformat()),
+                  mock.patch.object(suite, "datetime", clock),
+                  mock.patch.object(suite, "_mem_percent", return_value=25),
+                  mock.patch.object(suite, "_run_tax", return_value=pending),
+                  mock.patch.object(suite, "_run_ch2", return_value=pending),
+                  mock.patch.object(suite.time, "sleep", return_value=None), mock.patch("builtins.print")):
+                self.assertEqual(scheduler._tick(jobs, state, kit_root=root, runtime_dir=runtime,
+                                                 scripts_dir=scripts),
+                                 ["SCHEDULER_JOB_OK name=stage1 rc=0"])
+                scheduler._write_json_atomic(runtime / "scheduler-status.json", scheduler._build_status(1, jobs, state, root))
+
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch("socket.socket.connect", side_effect=AssertionError("no network"))):
+            run_due(now, 60)
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+            target = proof / m.BRIDGE_PROOF_FILE
+            initial = target.read_bytes()
+            self.assertEqual(json.loads(initial)["local_stage1_summary"]["progress"]["checked"], 2)
+            old_igfb = igfb.read_bytes()
+            pillar.unlink()  # Simulate a missing disposable fixture output.
+            topics.write_text(json.dumps({"topics": ["evening:mystery"]}))  # Existing filename; different content.
+            offline_at = now + timedelta(hours=1)
+            with mock.patch.object(m, "candidate_roots", return_value=[]):
+                run_due(offline_at, 3660)
+                self.assertEqual(m._bridge_pass(runtime, None, offline_at), (2, "v1_home_missing"))
+                saved = json.loads((runtime / m.STATUS_NAME).read_bytes())["local_runtime"]["local_stage1_summary"]
+                self.assertEqual(saved["progress"]["percent"], 50.0)
+                self.assertEqual(saved["content_prep"]["igfb_prep"]["conflict"], 1)
+                self.assertEqual(saved["content_prep"]["pillar_package"]["created"], 1)
+                self.assertEqual(igfb.read_bytes(), old_igfb)
+                self.assertEqual(target.read_bytes(), initial)
+            restored = pillar.read_bytes()
+            state["stage1"] = {"next_due": 0, "runs": 0}  # Existing scheduler process starts, not the Owner.
+            recovered_at = offline_at + timedelta(seconds=30)
+            run_due(recovered_at, 3690)
+            self.assertEqual(m._bridge_pass(runtime, None, recovered_at)[0], 0)
+        final = json.loads(target.read_bytes())["local_stage1_summary"]
+        self.assertEqual(final["progress"]["percent"], 50.0)
+        self.assertEqual(final["content_prep"]["pillar_package"]["reused"], 1)
+        self.assertEqual(igfb.read_bytes(), old_igfb)
+        self.assertEqual(pillar.read_bytes(), restored)
+        self.assertEqual(list(proof.iterdir()), [target])
+
+    def test_native_watch_rechecks_expired_evidence_and_logs_only_changes(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        scheduler, _stage1, schedule, _report = self._write_stage1_fixture(m, runtime, now)
+        instant = now
+        observations = []
+
+        def wait(seconds):
+            nonlocal instant
+            self.assertEqual(seconds, 30)
+            local = json.loads((runtime / m.STATUS_NAME).read_bytes())["local_runtime"]["local_stage1_summary"]
+            observations.append(local["progress"]["percent"])
+            if len(observations) == 1:
+                instant += timedelta(seconds=30)  # Heartbeat and stage1 still fresh; no extra status line.
+            elif len(observations) == 2:
+                instant = now + timedelta(seconds=121)
+            elif len(observations) == 3:
+                # Same build, next scheduler tick. No new prep writes, no restart or new manual click.
+                scheduler.write_text(json.dumps({**schedule, "tick_utc": instant.isoformat()}))
+            else:
+                raise KeyboardInterrupt
+
+        clock = mock.Mock(wraps=datetime)
+        clock.now.side_effect = lambda tz: instant.astimezone(tz)
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "datetime", clock), mock.patch.object(m.time, "sleep", side_effect=wait),
+              mock.patch("builtins.print") as console):
+            self.assertEqual(m.main(["--source-dir", str(runtime), "--watch"]), 0)
+        self.assertEqual(observations, [60.0, 60.0, None, 60.0])
+        lines = [call.args[0] for call in console.call_args_list if call.args[0].startswith("Local prep (")]
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0], lines[2])
+        self.assertIn("not measured (scheduler_report_unconfirmed)", lines[1])
+        self.assertEqual(list(proof.iterdir()), [proof / m.BRIDGE_PROOF_FILE])
+
+    def test_local_meter_refuses_linked_report_and_same_version_manifest_drift(self):
+        m, runtime, _, now, _, _ = self._bridge_readback_fixture()
+        _, stage1, _, report = self._write_stage1_fixture(m, runtime, now)
+        saved = stage1.read_bytes()
+        linked = stage1.with_name("old-stage1-untouched.json")
+        stage1.rename(linked)
+        os.link(linked, stage1)
+        local = m._local_runtime_status(runtime, now)["local_stage1_summary"]
+        self.assertEqual(local["progress"]["state"], "stage1_report_unavailable")
+        self.assertIsNone(local["progress"]["percent"])
+        self.assertEqual(linked.read_bytes(), saved)
+        stage1.unlink()
+        stage1.write_bytes(saved)
+        manifest = runtime.parent / "VERSION.json"
+        original_manifest = manifest.read_bytes()
+        manifest.write_bytes(original_manifest + b"\n")  # Same declared version and commit; different bytes.
+        local = m._local_runtime_status(runtime, now)["local_stage1_summary"]
+        self.assertEqual(local["progress"]["state"], "stage1_build_unconfirmed")
+        self.assertIsNone(local["progress"]["percent"])
+        self.assertEqual(json.loads(stage1.read_bytes()), report)
+
+    def test_no_local_signal_or_counts_during_global_stop(self):
+        m, runtime, _, now, _, _ = self._bridge_readback_fixture()
+        self._write_stage1_fixture(m, runtime, now)
+        with (mock.patch.dict(os.environ, {"CONTROL_PLANE_STOP": "true"}),
+              mock.patch.object(m, "_read_plain_local_bytes", side_effect=AssertionError("halt before reports"))):
+            local = m._local_runtime_status(runtime, now)
+        self.assertEqual(local["signals"], {})
+        self.assertEqual(local["local_stage1_summary"]["progress"]["state"], "paused_or_halted")
+        self.assertIsNone(local["local_stage1_summary"]["progress"]["percent"])
 
     def test_native_watcher_withholds_run_id_when_publisher_boundary_unconfirmed(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
@@ -1882,14 +2895,55 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertEqual(list(proof.iterdir()), [target])
         self.assertEqual(binding.read_bytes(), pinned)
 
+    def test_provider_bytes_alone_cannot_verify_a_native_receipt(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        target = proof / m.BRIDGE_PROOF_FILE
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        raw = target.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        run_id = json.loads(raw)[m.WINDOWS_RUN_FIELD]
+        pair_options = ({}, {"expected_windows_run_id": run_id}, {"expected_local_receipt_sha256": digest})
+        for options in pair_options:
+            with (self.subTest(options=options),
+                  mock.patch.object(m, "_read_plain_local_bytes", side_effect=AssertionError("unpaired proof must not be read"))):
+                self.assertEqual(m._review_bridge_proof(target, m.parse_args(cli + pins).release_pin, digest,
+                                                        now.isoformat(), now, **options),
+                                 (1, "native_receipt_correlation_required"))
+        self.assertEqual(target.read_bytes(), raw)
+
+    def test_handoff_does_not_replace_reencoded_manifest_that_changed_during_review(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        target = proof / m.BRIDGE_PROOF_FILE
+        self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        current = target.read_bytes()
+        changed = current + b"\n"
+        readback = m._readback_matches
+
+        def reencoded(*args):
+            self.assertTrue(readback(*args))
+            target.write_bytes(changed)
+            return True
+
+        with mock.patch.object(m, "_readback_matches", side_effect=reencoded):
+            self.assertEqual(m._bridge_pass(runtime, None, now + timedelta(seconds=1)),
+                             (2, "status_changed_during_readback"))
+        self.assertEqual(target.read_bytes(), changed)
+
     def test_bridge_proof_review_binds_provider_bytes_and_never_refreshes_a_stale_signal(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
         target = proof / m.BRIDGE_PROOF_FILE
         self.assertEqual(m.main(cli + pins), 0)
-        self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
         payload = target.read_bytes()
         digest = hashlib.sha256(payload).hexdigest()
-        metadata = ["--provider-modified-utc", now.isoformat(), "--receipt-sha256", digest]
+        report = json.loads(payload)
+        run_id = report[m.WINDOWS_RUN_FIELD]
+        metadata = ["--provider-modified-utc", now.isoformat(), "--expect-windows-run-id", run_id,
+                    "--expect-local-receipt-sha256", digest, "--receipt-sha256", digest]
         review = ["--review-proof", str(target), *pins, *metadata]
         with (mock.patch.object(m, "_local_runtime", side_effect=AssertionError("proof review is offline")),
               mock.patch.object(m, "_replace_bridge_report", side_effect=AssertionError("no writes")),
@@ -1904,14 +2958,66 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         pin = {"version": self.VERSION, "main_commit": self.COMMIT,
                "release_sha256": self.release["zip_sha256"]}
         later = now + timedelta(minutes=5)
-        self.assertEqual(m._review_bridge_proof(target, pin, digest, later.isoformat(), later),
+        capture = {"expected_windows_run_id": run_id, "expected_local_receipt_sha256": digest}
+        self.assertEqual(m._review_bridge_proof(target, pin, digest, later.isoformat(), later, **capture),
                          (1, "receipt_not_fresh"))
-        report = json.loads(payload)
-        report["installed_readback"]["checked_utc"] = later.isoformat()
-        target.write_text(json.dumps(report), encoding="utf-8")
-        self.assertEqual(m._review_bridge_proof(target, pin, hashlib.sha256(target.read_bytes()).hexdigest(),
-                                                later.isoformat(), later),
+        # A re-encoded/re-timestamped provider object is not the original.
+        report["installed_readback"]["checked_utc"] = later.isoformat().replace("+00:00", "Z")
+        changed = json.dumps(report).encode("utf-8")
+        target.write_bytes(changed)
+        new_digest = hashlib.sha256(changed).hexdigest()
+        self.assertEqual(m._review_bridge_proof(target, pin, new_digest, later.isoformat(), later, **capture),
+                         (1, "local_capture_hash_mismatch"))
+        # Even if both sides independently had these bytes, the old signals
+        # would still fail; provider mtime cannot make an old tick fresh.
+        self.assertEqual(m._review_bridge_proof(target, pin, new_digest, later.isoformat(), later,
+                                                expected_windows_run_id=run_id, expected_local_receipt_sha256=new_digest),
                          (1, "runtime_signals_not_current"))
+
+    def test_native_signal_cutoffs_include_the_boundary_but_not_one_microsecond_more(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        target = proof / m.BRIDGE_PROOF_FILE
+        pin = m.parse_args(cli + pins).release_pin
+        for filename, field, age in (("heartbeat.json", "updated_at_utc", 180),
+                                     ("scheduler-status.json", "tick_utc", 120),
+                                     ("auto-updater-status.json", "updated_utc", 300)):
+            with self.subTest(signal=filename), mock.patch.object(m, "_native_windows", return_value=True):
+                path = runtime / filename
+                original = path.read_bytes()
+                source = now - timedelta(seconds=age)
+                path.write_text(json.dumps({**json.loads(original), field: source.isoformat()}), encoding="utf-8")
+                self.assertEqual(m._bridge_pass(runtime, None, now), (0, "local_handoff_pinned_local_reports_match"))
+                raw = target.read_bytes()
+                digest = hashlib.sha256(raw).hexdigest()
+                capture = {"expected_windows_run_id": json.loads(raw)[m.WINDOWS_RUN_FIELD],
+                           "expected_local_receipt_sha256": digest}
+                for lapse, expected in ((0, (0, "fresh_pinned_report")), (1, (1, "runtime_signals_not_current"))):
+                    instant = now + timedelta(microseconds=lapse)
+                    self.assertEqual(m._review_bridge_proof(target, pin, digest, now.isoformat(), instant, **capture),
+                                     expected)
+                self.assertEqual(target.read_bytes(), raw)
+                path.write_bytes(original)  # Restore the fixture for the next signal.
+
+    def test_native_review_rejects_non_z_readback_and_publish_claims(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        self.assertEqual(m.main(cli + pins), 0)
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        target = proof / m.BRIDGE_PROOF_FILE
+        report = json.loads(target.read_bytes())
+        pin = m.parse_args(cli + pins).release_pin
+        for change, reason in (({"installed_readback": {**report["installed_readback"], "checked_utc": now.isoformat()}},
+                                "readback_time_invalid"),
+                               ({"publish_authorized": True}, "receipt_boundary_mismatch")):
+            with self.subTest(reason=reason):
+                raw = json.dumps({**report, **change}).encode("utf-8")
+                target.write_bytes(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                self.assertEqual(m._review_bridge_proof(target, pin, digest, now.isoformat(), now,
+                                                        expected_windows_run_id=report[m.WINDOWS_RUN_FIELD],
+                                                        expected_local_receipt_sha256=digest), (1, reason))
+                self.assertEqual(target.read_bytes(), raw)
 
     def test_pinned_readback_refuses_a_late_conflict_or_stop(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
@@ -1950,14 +3056,57 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertFalse(report["release_bytes_verified"])
         self.assertEqual(loose.read_bytes(), b"fixture conflict landed during comparison")
 
+    def test_pinned_handoff_holds_if_the_feed_splits_or_time_expires_after_staging(self):
+        m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
+        target = proof / m.BRIDGE_PROOF_FILE
+        loose = proof.parent / self.companion.name
+        make_temp = m.tempfile.mkstemp
+        self.assertEqual(m.main(cli + pins), 0)
+        observed = now
+        with (mock.patch.object(m, "_native_windows", return_value=True),
+              mock.patch.object(m, "_bridge_utc", side_effect=lambda at: observed if at is None else at)):
+            self.assertEqual(m._bridge_pass(runtime, None)[0], 0)
+            original = target.read_bytes()
+            for split, reason in ((True, "release_outside_core_feed"), (False, "snapshot_not_current_before_replace")):
+                with self.subTest(reason=reason):
+                    observed = now + timedelta(seconds=1)
+
+                    def prepare_then_change(*args, **kwargs):
+                        nonlocal observed
+                        result = make_temp(*args, **kwargs)
+                        if kwargs.get("dir") == proof:
+                            if split:
+                                loose.write_bytes(b"late fixture release conflict")
+                            else:
+                                observed = now + timedelta(seconds=m.BRIDGE_SIGNAL_MAX_AGE["scheduler"] + 1)
+                        return result
+
+                    with mock.patch.object(m.tempfile, "mkstemp", side_effect=prepare_then_change):
+                        self.assertEqual(m._bridge_pass(runtime, None), (2, reason))
+                    self.assertEqual(target.read_bytes(), original)
+                    self.assertFalse(list(proof.glob(".v1-bridge-*.tmp")))
+                    if split:
+                        self.assertEqual(loose.read_bytes(), b"late fixture release conflict")
+                        loose.unlink()  # Fixture only; not a watcher response.
+            scheduler = runtime / "scheduler-status.json"
+            fresh = {**json.loads(scheduler.read_bytes()), "tick_utc": observed.isoformat()}
+            scheduler.write_text(json.dumps(fresh), encoding="utf-8")
+            self.assertEqual(m._bridge_pass(runtime, None), (0, "local_handoff_pinned_local_reports_match"))
+        self.assertNotEqual(target.read_bytes(), original)
+        self.assertEqual(list(proof.iterdir()), [target])
+
     def test_watcher_does_not_publish_a_match_if_clock_changes_or_reports_expire_mid_pass(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
         self.assertEqual(m.main(cli + pins), 0)
         readback = m._readback_matches
-        scheduler = runtime / "scheduler-status.json"
-        report = json.loads(scheduler.read_bytes())
-        report["tick_utc"] = (now - timedelta(seconds=119)).isoformat()
+        tick = now - timedelta(seconds=119)
+        scheduler, _, report, _stage1 = self._write_stage1_fixture(m, runtime, tick)
+        report["tick_utc"] = tick.isoformat()
         scheduler.write_text(json.dumps(report), encoding="utf-8")
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        self.assertEqual(json.loads((proof / m.BRIDGE_PROOF_FILE).read_bytes())["local_stage1_summary"]
+                         ["progress"]["percent"], 60.0)
         for elapsed, state in ((2, "waiting_for_matching_reports"), (-2, "installed_readback_time_unconfirmed")):
             with self.subTest(elapsed=elapsed):
                 observed = now
@@ -1971,47 +3120,55 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 clock = mock.Mock(wraps=datetime)
                 clock.now.side_effect = lambda tz: observed.astimezone(tz)
                 with (mock.patch.object(m, "datetime", clock),
+                      mock.patch.object(m, "_native_windows", return_value=True),
                       mock.patch.object(m, "_readback_matches", side_effect=slow_readback)):
                     self.assertEqual(m.main(["--source-dir", str(runtime), "--once"]), 0)
                 summary = json.loads((proof / m.BRIDGE_PROOF_FILE).read_bytes())
                 self.assertEqual(summary["state"], state)
                 self.assertFalse(summary["release_bytes_verified"])
                 self.assertNotIn("checked_utc", summary["installed_readback"])
+                stage1 = summary["local_stage1_summary"]
+                self.assertIsNone(stage1["progress"]["percent"])
+                self.assertNotIn("content_prep", stage1)
 
     def test_review_uses_time_after_reading_and_reports_clock_order_failures_separately(self):
         m, runtime, proof, now, cli, pins = self._bridge_readback_fixture()
         self.assertEqual(m.main(cli + pins), 0)
-        self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
+        with mock.patch.object(m, "_native_windows", return_value=True):
+            self.assertEqual(m._bridge_pass(runtime, None, now)[0], 0)
         target = proof / m.BRIDGE_PROOF_FILE
-        digest = hashlib.sha256(target.read_bytes()).hexdigest()
-        expected_pin = {"version": self.VERSION, "main_commit": self.COMMIT,
-                        "release_sha256": self.release["zip_sha256"]}
+        raw = target.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        run_id = json.loads(raw)[m.WINDOWS_RUN_FIELD]
+        expected_pin = m.parse_args(cli + pins).release_pin
+        capture = {"expected_windows_run_id": run_id, "expected_local_receipt_sha256": digest}
         ist = timezone(timedelta(hours=5, minutes=30))
         self.assertEqual(m._review_bridge_proof(target, expected_pin, digest, now.astimezone(ist).isoformat(),
-                                                now + timedelta(seconds=90)), (0, "fresh_pinned_report"))
+                                                now + timedelta(seconds=90), **capture), (0, "fresh_pinned_report"))
         self.assertEqual(m._review_bridge_proof(target, expected_pin, digest, now.replace(tzinfo=None).isoformat(),
-                                                now), (1, "receipt_input_invalid"))
+                                                now, **capture), (1, "receipt_input_invalid"))
         self.assertEqual(m._review_bridge_proof(target, expected_pin, digest,
-                                                (now + timedelta(seconds=1)).isoformat(), now),
+                                                (now + timedelta(seconds=1)).isoformat(), now, **capture),
                          (1, "provider_time_ahead"))
         self.assertEqual(m._review_bridge_proof(target, expected_pin, digest,
-                                                (now - timedelta(seconds=1)).isoformat(), now),
+                                                (now - timedelta(seconds=1)).isoformat(), now, **capture),
                          (1, "provider_time_precedes_readback"))
         observed = now + timedelta(seconds=89)
-        read_bytes = m._read_bridge_bytes
+        read_bytes = m._read_plain_local_bytes
 
         def slow_receipt(path):
             nonlocal observed
-            observed = now + timedelta(seconds=91)
+            observed = now + timedelta(seconds=90, microseconds=1)
             return read_bytes(path)
 
         clock = mock.Mock(wraps=datetime)
         clock.now.side_effect = lambda tz: observed.astimezone(tz)
         with (mock.patch.object(m, "datetime", clock),
-              mock.patch.object(m, "_read_bridge_bytes", side_effect=slow_receipt),
+              mock.patch.object(m, "_read_plain_local_bytes", side_effect=slow_receipt),
               mock.patch("builtins.print") as output):
-            self.assertEqual(m.main(["--review-proof", str(target), *pins,
-                                     "--receipt-sha256", digest, "--provider-modified-utc", now.isoformat()]), 1)
+            self.assertEqual(m.main(["--review-proof", str(target), *pins, "--receipt-sha256", digest,
+                                     "--provider-modified-utc", now.isoformat(), "--expect-windows-run-id", run_id,
+                                     "--expect-local-receipt-sha256", digest]), 1)
             self.assertIn("state=receipt_not_fresh", output.call_args.args[0])
 
     def test_bridge_proof_does_not_treat_updater_refusal_as_pinned_match(self):
@@ -2037,7 +3194,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         originals = {installed / name: (installed / name).read_bytes() for name in files}
         originals.update({path: path.read_bytes() for path in core.iterdir()})
         open_file, iterdir, open_fd = Path.open, Path.iterdir, os.open
-        opened_install_files = []
+        opened_files = []
 
         def bounded_open(path, *args, **kwargs):
             self.assertIn(path, originals)
@@ -2045,9 +3202,8 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
         def bounded_descriptor(path, flags):
             self.assertIn(path, originals)
-            self.assertIn(installed, path.parents)
             self.assertEqual(flags & (os.O_WRONLY | os.O_RDWR), os.O_RDONLY)
-            opened_install_files.append(path)
+            opened_files.append(path)
             return open_fd(path, flags)
 
         def bounded_listing(path):
@@ -2064,7 +3220,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 "--release-sha256", self.release["zip_sha256"],
             ]), 0)
         self.assertIn("V1_INSTALLED_FILES_MATCH", output.call_args_list[0].args[0])
-        self.assertCountEqual(opened_install_files, [installed / name for name in files])
+        self.assertCountEqual(opened_files, list(originals))  # Exactly the trio and the fixed local files.
         boundary = output.call_args_list[-1].args[0]
         for flag in ("scope=fixed_kit_files", "updater_changed=false", "live_runtime_verified=false",
                      "device_identity_verified=false", "provider_delivery_verified=false",
@@ -2087,16 +3243,26 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
     def test_windows_cross_view_does_not_ignore_change_during_open_read(self):
         home, _core, installed, _files = self._installed_v1_layout()
+        compare = self.kit_version._compare_installed_files
+
+        def change_during_installed_read(root, members):
+            with _windows_stat_views(change_on_second_handle_read=True):
+                return compare(root, members)
+
         with _windows_stat_views(change_on_second_handle_read=True):
             rc, notes = self._verify_installation(installed, home)
-            self.assertEqual(rc, 1)
-            self.assertIn("reason=installed_file_changed file=VERSION.json", notes[0])
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=release_view_changed", notes[0])
+        with mock.patch.object(self.kit_version, "_compare_installed_files", side_effect=change_during_installed_read):
+            rc, notes = self._verify_installation(installed, home)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=installed_file_changed file=VERSION.json", notes[0])
 
     def test_installed_v1_refuses_drift_even_if_manifest_and_version_match(self):
         home, _core, installed, _files = self._installed_v1_layout()
         policies = tuple(f"app/{rel}" for rel in self.builder.MIRRORED_POLICY_RELS)
         for rel in ("app/scripts/auto_updater.py", "app/scripts/laptop_24x7_worker.py",
-                    "app/scripts/telegram_status_notifier.py", "VERSION.json", *policies):
+                    "app/scripts/telegram_status_notifier.py", "VERSION.json", *policies, *PHONE_FILES):
             with self.subTest(path=rel):
                 path = installed / rel
                 original = path.read_bytes()
@@ -2107,6 +3273,23 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), changed)
                 path.write_bytes(original)
 
+    def test_installed_checks_do_not_use_a_loose_phone_copy_for_a_missing_file(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        for name, rel in zip(PHONE_ASSETS, PHONE_FILES):
+            with self.subTest(path=rel):
+                path, loose = installed / rel, installed / "app" / name
+                payload = path.read_bytes()
+                path.rename(loose)
+                self.assertIn("reason=installed_input_unavailable", self._verify_installation(installed, home)[1][0])
+                rc, notes = self.kit_version.check_kit(installed)
+                self.assertEqual(rc, 1, notes)
+                self.assertIn("KIT_PHONE_ASSETS_INVALID reason=phone_asset_unavailable", notes)
+                self.assertFalse(path.exists())
+                self.assertEqual(loose.read_bytes(), payload)
+                loose.rename(path)
+        self.assertEqual(self._verify_installation(installed, home)[0], 0)
+        self.assertEqual(self.kit_version.check_kit(installed)[0], 0)
+
     def test_installed_v1_refuses_file_changed_after_it_was_hashed(self):
         home, _core, installed, _files = self._installed_v1_layout()
         manifest = installed / "VERSION.json"
@@ -2115,7 +3298,7 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
 
         def mutate_on_next_open(path, flags):
             nonlocal changed
-            if path != manifest and not changed:
+            if installed in path.parents and path != manifest and not changed:
                 os.utime(manifest, ns=(before.st_atime_ns, before.st_mtime_ns + 10_000_000_000))
                 changed = True  # Fixture only; simulate a concurrent replacement/write.
             return open_fd(path, flags)
@@ -2138,6 +3321,23 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         with mock.patch.object(os, "open", background_on_next_open):
             self.assertEqual(self._verify_installation(installed, home)[0], 0)
         self.assertEqual(extra.read_bytes(), b"unrelated data")
+
+    def test_installed_v1_withholds_match_if_the_release_splits_during_comparison(self):
+        home, _core, installed, _files = self._installed_v1_layout()
+        loose = home / self.zip.name
+        compare = self.kit_version._compare_installed_files
+
+        def split_after_comparison(root, members):
+            count = compare(root, members)
+            loose.write_bytes(b"fixture conflicting release")
+            return count
+
+        with mock.patch.object(self.kit_version, "_compare_installed_files", side_effect=split_after_comparison):
+            rc, notes = self._verify_installation(installed, home)
+        self.assertEqual(rc, 1)
+        self.assertIn("reason=release_outside_core_feed", notes[0])
+        self.assertEqual(loose.read_bytes(), b"fixture conflicting release")
+        self.assertEqual(list((home / "03-RUNTIME-PROOF").iterdir()), [])
 
     def test_installed_v1_requires_the_full_release_before_reading_local_files(self):
         home, _core, installed, _files = self._installed_v1_layout(populate=False)
@@ -2178,14 +3378,20 @@ class CanonicalUpdateReviewTests(unittest.TestCase):
         self.assertTrue(scripts.is_symlink())
 
     def test_installed_v1_refuses_hardlinked_file_even_when_bytes_match(self):
-        home, _core, installed, _files = self._installed_v1_layout()
+        home, core, installed, _files = self._installed_v1_layout()
         path = installed / "VERSION.json"
         alias = installed.parent / "fixture-other-manifest.json"
         try:
             os.link(path, alias)
         except OSError:
             self.skipTest("hard links unavailable")
-        with mock.patch.object(os, "open", side_effect=AssertionError("must not open a hard link")):
+        open_fd = os.open
+
+        def only_trio(selected, flags):
+            self.assertEqual(selected.parent, core, "must not open a hard link or continue the install read")
+            return open_fd(selected, flags)
+
+        with mock.patch.object(os, "open", side_effect=only_trio):
             self.assertIn("reason=installed_file_unsafe file=VERSION.json",
                           self._verify_installation(installed, home)[1][0])
         self.assertTrue(os.path.samefile(path, alias))
@@ -2338,6 +3544,20 @@ class V1PendingPrepTests(unittest.TestCase):
                 self.assertFalse(list(self.runtime.glob("igfb-prep-*.json")))
         self.assertEqual((self.runtime / "PAUSE.flag").read_bytes(), b"fixture pause")
 
+    def test_stage1_keeps_all_critical_stop_markers(self):
+        self._topics("sample topic")
+        for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                     "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag"):
+            with self.subTest(marker=name):
+                flag = self.runtime / name
+                flag.write_bytes(b"not an old false HOLD")
+                result = self.s._run_igfb(SCRIPTS, self.runtime)
+                self.assertEqual(result["created"], 0)
+                self.assertFalse(list(self.runtime.glob("igfb-prep-*.json")))
+                self.assertEqual(flag.read_bytes(), b"not an old false HOLD")
+                flag.unlink()  # Fixture only.
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["created"], 1)
+
     def test_busy_budget_only_defers_affected_recipe_then_reenters(self):
         self._topics("sample topic")
         (self.runtime / "stage1-ideas.json").write_text('{"ideas":["safe local idea"]}')
@@ -2360,6 +3580,76 @@ class V1PendingPrepTests(unittest.TestCase):
         report = self.s.resume_pending_content(KIT_SOURCE, self.runtime, guard=lambda: True, pins=pins)
         self.assertEqual(report["igfb_prep"]["created"], 1)
         self.assertEqual(report["pillar_package"]["reused"], 1)
+
+    def _topic_render_fault(self, topic, error, *, on_error=None):
+        original_load = self.s._load_content_builder
+
+        def load(scripts_dir, name, function, pins):
+            prepare = original_load(scripts_dir, name, function, pins)
+            if name != "igfb_prep":
+                return prepare
+
+            def render(text):
+                if text == topic:
+                    if on_error is not None:
+                        on_error()
+                    raise error
+                return prepare(text)
+
+            return render
+
+        return mock.patch.object(self.s, "_load_content_builder", side_effect=load)
+
+    def test_recipe_error_only_defers_affected_prep_and_reenters_same_route(self):
+        self._topics("recipe failure", "unaffected topic")
+        topics = self.runtime / "stage1-topics.json"
+        before = topics.read_bytes()
+        (self.runtime / "stage1-ideas.json").write_text('{"ideas":["safe local idea"]}')
+        pins = {name: hashlib.sha256((SCRIPTS / f"{name}.py").read_bytes()).hexdigest()
+                for name in ("igfb_prep", "pillar_package")}
+
+        with self._topic_render_fault("recipe failure", ValueError("fixture private recipe detail")):
+            report = self.s.resume_pending_content(KIT_SOURCE, self.runtime, guard=lambda: True, pins=pins)
+        row = report["igfb_prep"]
+        self.assertEqual((row["state"], row["reason"], row["created"], row["held"]),
+                         ("partial", "some_content_items_unresolved", 1, 1))
+        self.assertEqual(report["pillar_package"]["created"], 1)
+        self.assertNotIn("fixture private recipe detail", json.dumps(report))
+        self.assertFalse((self.runtime / "igfb-prep-recipe-failure.json").exists())
+        unaffected = self.runtime / "igfb-prep-unaffected-topic.json"
+        saved = unaffected.read_bytes()
+
+        report = self.s.resume_pending_content(KIT_SOURCE, self.runtime, guard=lambda: True, pins=pins)
+        row = report["igfb_prep"]
+        self.assertEqual((row["state"], row["created"], row["reused"], row["held"]), ("ok", 1, 1, 0))
+        self.assertEqual(report["pillar_package"]["reused"], 1)
+        self.assertEqual(unaffected.read_bytes(), saved)
+        self.assertEqual(topics.read_bytes(), before)
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_recipe_error_does_not_assign_its_slug_to_a_competing_topic(self):
+        self._topics("Same Name", "same name", "unaffected topic")
+        with self._topic_render_fault("same name", RuntimeError("fixture render failure")):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["state"], row["created"], row["held"]), ("partial", 1, 1))
+        target = self.runtime / "igfb-prep-same-name.json"
+        self.assertFalse(target.exists())
+        row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["created"], row["reused"], row["conflict"]), (0, 1, 1))
+        self.assertFalse(target.exists())
+
+    def test_recipe_error_does_not_bypass_a_new_pause(self):
+        self._topics("recipe failure", "unaffected topic")
+        (self.runtime / "stage1-ideas.json").write_text('{"ideas":["safe local idea"]}')
+        flag = self.runtime / "PAUSE.flag"
+        with self._topic_render_fault("recipe failure", ValueError("fixture failure"),
+                                      on_error=lambda: flag.write_bytes(b"fixture pause")):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["state"], row["created"], row["held"]), ("pending", 0, 2))
+        self.assertEqual(self.s._run_pillar(SCRIPTS, self.runtime)["created"], 0)
+        self.assertEqual(flag.read_bytes(), b"fixture pause")
+        self.assertFalse(list(self.runtime.glob("igfb-prep-*.json")))
+        self.assertFalse(list(self.runtime.glob("pillar-package-*.json")))
 
     def test_reuses_release_era_recipe_output_without_rewriting(self):
         old_topic = '\"a rainy evening\"'
@@ -2419,6 +3709,146 @@ class V1PendingPrepTests(unittest.TestCase):
         self.assertEqual(flag.read_bytes(), b"fixture pause")
         self.assertFalse((self.runtime / "igfb-prep-sample-topic.json").exists())
 
+    def test_pending_output_holds_if_route_changes_during_the_last_input_read(self):
+        self._topics("sample topic")
+        topics = self.runtime / "stage1-topics.json"
+        target = self.runtime / "igfb-prep-sample-topic.json"
+        read = self.s._read_stable_file
+        route_current = True
+
+        def change_route(path, limit):
+            nonlocal route_current
+            observed = read(path, limit)
+            if path == topics and any(self.runtime.glob(".stage1-*.tmp")):
+                # Model the canonical alias changing, while the physical
+                # runtime and input bytes remain identical.
+                route_current = False
+            return observed
+
+        with mock.patch.object(self.s, "_read_stable_file", side_effect=change_route):
+            row = self.s._run_igfb(SCRIPTS, self.runtime, guard=lambda: route_current)
+        self.assertFalse(route_current)
+        self.assertEqual((row["created"], row["held"]), (0, 1))
+        self.assertFalse(target.exists())
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime, guard=lambda: True)["created"], 1)
+
+    def test_linked_scratch_is_not_written_promoted_or_removed(self):
+        self._topics("sample topic", "independent topic")
+        stage = self.s.tempfile.mkstemp
+        peer = self.runtime / "fixture-peer.txt"
+        saved = b"fixture file shared with the scratch name"
+        names = []
+
+        def share_first_scratch(**kwargs):
+            fd, name = stage(**kwargs)
+            names.append(Path(name))
+            if len(names) == 1:
+                try:
+                    os.link(name, peer)
+                except OSError:
+                    os.close(fd)
+                    self.skipTest("hard links unavailable")
+                peer.write_bytes(saved)
+            return fd, name
+
+        with mock.patch.object(self.s.tempfile, "mkstemp", side_effect=share_first_scratch):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["state"], row["created"], row["held"]), ("partial", 1, 1))
+        self.assertEqual(peer.read_bytes(), saved)
+        self.assertFalse((self.runtime / "igfb-prep-sample-topic.json").exists())
+        self.assertTrue((self.runtime / "igfb-prep-independent-topic.json").is_file())
+        self.assertEqual(list(self.runtime.glob(".stage1-*.tmp")), names[:1])
+        self.assertTrue(os.path.samefile(peer, names[0]))
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["created"], 1)
+        self.assertEqual(peer.read_bytes(), saved)
+        self.assertEqual(list(self.runtime.glob(".stage1-*.tmp")), names[:1])
+
+    def test_replaced_runtime_during_staging_keeps_both_directories_untouched(self):
+        self._topics("sample topic")
+        with tempfile.TemporaryDirectory(prefix="v1-runtime-route-") as home:
+            park = Path(home).resolve() / "old-runtime"
+            stage = self.s.tempfile.mkstemp
+            replacement = b"fixture file in the replacement runtime"
+            captured = []
+
+            def replace_runtime(**kwargs):
+                fd, name = stage(**kwargs)
+                scratch = Path(name)
+                if os.name == "nt":
+                    os.close(fd)  # Model the stale descriptor without requiring an open-directory move.
+                self.runtime.rename(park)
+                if os.name == "nt":
+                    fd = os.open(park / scratch.name, os.O_WRONLY | os.O_BINARY)
+                self.runtime.mkdir()
+                scratch.write_bytes(replacement)
+                captured.append(scratch)
+                return fd, name
+
+            with mock.patch.object(self.s.tempfile, "mkstemp", side_effect=replace_runtime):
+                row = self.s._run_igfb(SCRIPTS, self.runtime)
+            self.assertEqual((row["created"], row["held"]), (0, 1))
+            self.assertEqual(len(captured), 1)
+            self.assertEqual(list(self.runtime.iterdir()), captured)
+            self.assertEqual(captured[0].read_bytes(), replacement)
+            self.assertEqual((park / captured[0].name).read_bytes(), b"")
+            self.assertEqual(json.loads((park / "stage1-topics.json").read_bytes()), {"topics": ["sample topic"]})
+            self.assertFalse(list(park.glob("igfb-prep-*.json")))
+
+    def test_normal_staging_and_reuse_accept_both_windows_stat_views(self):
+        for legacy, topic in ((True, "legacy stat"), (False, "current stat")):
+            with self.subTest(legacy=legacy), _windows_stat_views(legacy=legacy):
+                self._topics(topic)
+                target = self.runtime / f"igfb-prep-{topic.replace(' ', '-')}.json"
+                self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["created"], 1)
+                before = target.read_bytes()
+                self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["reused"], 1)
+                self.assertEqual(target.read_bytes(), before)
+                self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_in_place_scratch_change_is_not_promoted_or_removed(self):
+        self._topics("sample topic")
+        saved = b"fixture changed staged payload"
+        changed = []
+
+        def guard():
+            for path in self.runtime.glob(".stage1-*.tmp"):
+                if not changed and path.stat().st_size:
+                    path.write_bytes(saved)
+                    changed.append(path)
+            return True
+
+        row = self.s._run_igfb(SCRIPTS, self.runtime, guard=guard)
+        self.assertEqual(len(changed), 1)
+        self.assertEqual((row["created"], row["held"]), (0, 1))
+        self.assertFalse((self.runtime / "igfb-prep-sample-topic.json").exists())
+        self.assertEqual(changed[0].read_bytes(), saved)
+
+    def test_reuse_does_not_count_a_replaced_output_after_readback(self):
+        self._topics("sample topic")
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["created"], 1)
+        target = self.runtime / "igfb-prep-sample-topic.json"
+        read = self.s._read_stable_file
+        touched = False
+        replacement = b"fixture contender"
+
+        def read_then_replace(path, limit):
+            nonlocal touched
+            result = read(path, limit)
+            if path == target and not touched:
+                other = path.with_suffix(".new")
+                other.write_bytes(replacement)
+                other.replace(path)
+                touched = True
+            return result
+
+        with mock.patch.object(self.s, "_read_stable_file", side_effect=read_then_replace):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertTrue(touched)
+        self.assertEqual((row["created"], row["reused"], row["held"]), (0, 0, 1))
+        self.assertEqual(target.read_bytes(), replacement)
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
     def test_racing_existing_output_is_never_replaced(self):
         self._topics("sample topic")
         target = self.runtime / "igfb-prep-sample-topic.json"
@@ -2433,6 +3863,60 @@ class V1PendingPrepTests(unittest.TestCase):
             state = self.s._run_igfb(SCRIPTS, self.runtime)
         self.assertEqual((state["created"], state["conflict"]), (0, 1))
         self.assertEqual(target.read_bytes(), b"independent writer")
+        self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
+
+    def test_reuse_requires_current_input_after_matching_output_readback(self):
+        self._topics("sample topic")
+        self.assertEqual(self.s._run_igfb(SCRIPTS, self.runtime)["created"], 1)
+        target = self.runtime / "igfb-prep-sample-topic.json"
+        saved = target.read_bytes()
+        read = self.s._read_stable_file
+
+        def replace_input_on_readback(path, limit):
+            result = read(path, limit)
+            if path == target:
+                replacement = self.runtime / "fixture-new-topics.json"
+                replacement.write_text('{"topics":["sample topic","next topic"]}')
+                replacement.replace(self.runtime / "stage1-topics.json")
+            return result
+
+        with mock.patch.object(self.s, "_read_stable_file", side_effect=replace_input_on_readback):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["state"], row["created"], row["reused"], row["held"]), ("pending", 0, 0, 1))
+        self.assertEqual(target.read_bytes(), saved)
+        self.assertFalse((self.runtime / "igfb-prep-next-topic.json").exists())
+
+        row = self.s._run_igfb(SCRIPTS, self.runtime)
+        self.assertEqual((row["state"], row["created"], row["reused"], row["held"]), ("ok", 1, 1, 0))
+        self.assertEqual(target.read_bytes(), saved)
+
+    def test_racing_match_is_not_reused_after_pause_during_readback(self):
+        self._topics("sample topic")
+        target = self.runtime / "igfb-prep-sample-topic.json"
+        flag = self.runtime / "PAUSE.flag"
+        promote_name = "rename" if os.name == "nt" else "link"
+        promote = getattr(os, promote_name)
+        read = self.s._read_stable_file
+        winner_bytes = []
+
+        def race(src, dst, **kwargs):
+            winner_bytes.append(Path(src).read_bytes())
+            target.write_bytes(winner_bytes[-1])
+            return promote(src, dst, **kwargs)
+
+        def pause_on_readback(path, limit):
+            result = read(path, limit)
+            if path == target:
+                flag.write_bytes(b"fixture pause")
+            return result
+
+        with (mock.patch.object(self.s.os, promote_name, side_effect=race) as attempt,
+              mock.patch.object(self.s, "_read_stable_file", side_effect=pause_on_readback)):
+            row = self.s._run_igfb(SCRIPTS, self.runtime)
+        attempt.assert_called_once()
+        self.assertEqual((row["state"], row["created"], row["reused"], row["held"]), ("pending", 0, 0, 1))
+        self.assertEqual(target.read_bytes(), winner_bytes[0])
+        self.assertEqual(flag.read_bytes(), b"fixture pause")
         self.assertFalse(list(self.runtime.glob(".stage1-*.tmp")))
 
     def test_does_not_read_hardlinked_input_or_run_changed_pinned_recipe(self):
@@ -2471,6 +3955,62 @@ class V1OneTapTests(unittest.TestCase):
             r'"%SystemRoot%\System32\timeout.exe" /T 15 /NOBREAK >nul 2>&1',
             "exit /b %V1_RC%",
         ])
+
+    def test_protected_sync_routes_are_filtered_before_any_probe(self):
+        m = self.m
+        blocked = [PureWindowsPath(r"D:\My Drive"), PureWindowsPath(r"\\server\share\My Drive"),
+                   PureWindowsPath(r"G:\PERSONAL_ENCRYPTED_VAULT\My Drive"),
+                   PureWindowsPath(r"G:\DO NOT TOUCH - KHATTRI HERE\My Drive"),
+                   PureWindowsPath(r"G:\DO NOT TOUCH - MONEY TRADING BOT\My Drive")]
+        with (mock.patch.object(m, "_registry_candidates", return_value=blocked),
+              mock.patch.object(m, "_profile_candidates", return_value=[]),
+              mock.patch.object(m, "_drive_letter_candidates", return_value=[])):
+            # Pure paths have no filesystem probing methods.
+            self.assertEqual(m.candidate_roots(), [])
+        with mock.patch.object(m, "candidate_roots", return_value=blocked):
+            self.assertEqual(m.detect_bridge_dest(), (None, "v1_home_missing"))
+        with (mock.patch.object(m, "os", SimpleNamespace(name="nt")),
+              mock.patch.object(m, "Path", return_value=mock.Mock(exists=lambda: False)) as parsed):
+            self.assertEqual(m._drive_letter_candidates(), [])
+        self.assertNotIn(mock.call("D:\\"), parsed.call_args_list)
+
+    def test_bridge_detection_does_not_probe_below_a_linked_mount_ancestor(self):
+        with tempfile.TemporaryDirectory(prefix="v1-detect-audit-") as tmp:
+            root = Path(tmp).resolve() / "target"
+            proof = root / "My Drive" / self.m.CANONICAL_KIT_SYNC_FOLDER_NAME / self.m.BRIDGE_PROOF_DIR
+            proof.mkdir(parents=True)
+            alias = root.with_name("linked-root")
+            try:
+                alias.symlink_to(root, target_is_directory=True)
+            except OSError:
+                self.skipTest("directory symlinks unavailable")
+            lstat, stat_path = Path.lstat, Path.stat
+
+            def no_link_traversal(probe):
+                def checked(path, *args, **kwargs):
+                    self.assertNotIn(alias, path.parents)
+                    return probe(path, *args, **kwargs)
+                return checked
+
+            with (mock.patch.object(self.m, "_registry_candidates", return_value=[alias / "My Drive"]),
+                  mock.patch.object(self.m, "_profile_candidates", return_value=[]),
+                  mock.patch.object(self.m, "_drive_letter_candidates", return_value=[]),
+                  mock.patch.object(Path, "lstat", no_link_traversal(lstat)),
+                  mock.patch.object(Path, "stat", no_link_traversal(stat_path))):
+                self.assertEqual(self.m.detect_bridge_dest(), (None, "linked_or_invalid_v1_home"))
+            self.assertFalse(list(proof.iterdir()))
+
+    def test_native_proof_writer_requires_the_existing_supervisor_job_in_every_write_mode(self):
+        m = self.m
+        owner = mock.Mock(return_value=False)
+        with (mock.patch.object(m, "os", SimpleNamespace(name="nt")),
+              mock.patch("runpy.run_path", return_value={"in_owned_job": owner}),
+              mock.patch.object(m, "_local_runtime", side_effect=AssertionError("unowned write must not read a route")),
+              mock.patch.object(m, "_bridge_writer", side_effect=AssertionError("unowned write must not lock")),
+              mock.patch.object(m, "_windows_observer_run_id", side_effect=AssertionError("unowned write cannot mint ID"))):
+            for mode in ([], ["--once"], ["--watch"]):
+                self.assertEqual(m.main(["--source-dir", "fixture", *mode]), 2)
+        self.assertEqual(owner.call_args_list, [mock.call("KHATTRI-DRIVE-MIRROR")] * 3)
 
     def test_no_device_no_read_or_write_and_no_pin_override(self):
         m = self.m
@@ -2587,6 +4127,9 @@ class V1OneTapTests(unittest.TestCase):
             self.assertEqual(m._logon_task_config(raw, root), expected)
         for changed in (
             xml.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>"),
+            xml.replace("IgnoreNew", "Parallel"),
+            xml.replace("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>", ""),
+            xml.replace("</Settings>", "<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>"),
             xml.replace("LogonTrigger", "BootTrigger"),
             xml.replace(m._START_LAUNCHER, "other.cmd"),
             xml.replace("</Command>", "</Command><Arguments>/run</Arguments>"),
@@ -2606,7 +4149,8 @@ class V1123LoopManifestTests(unittest.TestCase):
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
         self.assertIn("0-ONE-TAP-V1.cmd", kit_version.APP_FILES)
         self.assertIn("1-TAP-START-HERE.md", kit_version.APP_FILES)
-        self.assertEqual(len(kit_version.APP_FILES), 45)
+        self.assertLessEqual(set(PHONE_FILES), set(kit_version.APP_FILES))
+        self.assertEqual(len(kit_version.APP_FILES), 47)
 
     def test_start_routes_to_single_owner_and_is_crlf(self):
         raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()

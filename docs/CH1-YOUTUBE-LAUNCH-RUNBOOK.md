@@ -158,10 +158,49 @@ Editing one `true` does not make it work. Repository controls, policy precedence
    `youtube.upload` and `youtube.readonly`, then reads `channels.list(mine=true)`
    with that same access token. A wrong, missing, ambiguous, or unreadable account
    blocks the first write. Both executors reject redirects, environment proxies
-   and off-endpoint resumable URLs. Local regression tests simulate provider
-   responses; they do not prove working credentials. The GO-pack generator never
-   overwrites an existing approval document. Device attestations and worker
-   monitoring signatures are not publish approval.
+   and off-endpoint resumable URLs. The root `ch1-upload` and `ch1-daemon` routes
+   share the same private-only slot window and exclusive journal in one verified
+   local vault. A claim without a matching result holds for reconciliation, **not
+   retry**; keep any journal records and the read-only legacy ledger intact. The
+   direct CLI reports an unverified handoff separately from a pre-write refusal.
+   The shared uploader records the confirmed upload before optional thumbnail work.
+   Before the local binding guard, a fixture could start two uploads for the
+   same slot from independent journals, even with the same OAuth vault. The
+   current source requires a pre-existing v2 binding of both reviewed local
+   histories to one sealed kit reservation lock. An absent, obsolete, copied or
+   changed binding holds before token exchange. Under that lock, a peer claim,
+   result or legacy row holds the slot; switching paths cannot replenish a
+   grant's quota. Root history without grant IDs is charged conservatively.
+   Both routes save the intent and append and read back its digest witness
+   under the lock. They recheck the claim, stop markers and current consent
+   after releasing the lock and before opening a provider session, then again
+   before streaming. A halt at lock release keeps the claim and witness; it
+   does not permit a retry from the other route. STOP, PAUSE, security halt,
+   rollback and update-recovery markers in the checked local paths are holds,
+   not files to clean up. A missing or changed witnessed intent, changed
+   baseline ledger or torn witness also holds. Offline tests cover both
+   same-slot orderings, a same-slot race, the final quota unit across two slots,
+   and a stop at lock release with no provider session. This interlock cannot detect a
+   coordinated rollback of both history copies. Separate devices, older executors,
+   and actual vault/provider outcomes still require reviewed continuity and
+   cutover. Do not provision or switch a live route based on these tests. The
+   GO-pack generator never overwrites an existing approval document. Device
+   attestations and worker monitoring signatures are not publish approval.
+
+   For stopped cutover/rollback review only, `scripts/ch1_dispatch_continuity_gate.py
+   --staging <offline-copy>` compares `before/{root,kit}` and `candidate/{root,kit}`.
+   Use independent copies of the exact `ch1-dispatch-*.{intent,result}.json` and
+   `ch1-stock-ledger.json` (root), and `legal-upload-*.{intent,result}.json` and
+   `legal-uploads-ledger.jsonl` (kit). Never pass a live vault/runtime or copy
+   credentials, the binding descriptor, the lock, or the mutable summary. A
+   stopped recovery review must separately account for the original sealed
+   lock/witness and its identity; journal byte parity alone omits them. The audit
+   only reads: it notices
+   lost/changed records and overlapping slots, keeps even torn intent bytes as
+   evidence, and emits no paths, video IDs or grant names. Exit 2 is review/HOLD
+   even if the copies match or are empty; exit 1 means the evidence could not be
+   verified. Matching copies do not prove a stopped writer, full live history,
+   successful upload or one shared writer. No retry, migration or rollback runs.
 3. **No directly attested always-on host is available in this audit.** GitHub cron at
    `cron "17 */6 * * *"` is a read-only audit, is best-effort, can be delayed or dropped,
    and must never hold a long-lived publishing credential. The 2026-11-19 laptop-host
@@ -581,13 +620,16 @@ pin and rejects a dirty or duplicate-field manifest even if the bytes match the
 provided SHA. V1.43 remains byte-for-byte unchanged. Build a new version with
 `tools/build_laptop_kit.py --require-clean-pin --main-commit <approved full main SHA>`
 from that exact clean checkout. Strict staging takes only regular tracked
-kit files and the tracked worker, rejecting bytes that differ from the pinned
-Git blobs (including line-ending conversion). It also refuses a missing or
-mismatched mirror of the launch schedule, operator, device-bridge, or Owner
-intervention policies on the same commit. It never repairs a mirror or reads
-ignored kit files. Non-strict builds are rehearsals; never re-pin a lab
-manifest like 11.9002.0 as main. Independently review the new trio and its native device
-readback; never repair V1.43 in place or bypass review with a direct updater call.
+kit files, the tracked worker and the two tracked root phone assets, rejecting
+bytes that differ from the pinned Git blobs (including line-ending conversion).
+`live-status.html` and `manifest.json` are staged only in `app/pwa` and required
+by the release and installed-file checks. The worker does not repair them from
+loose copies. Strict staging also refuses missing or mismatched policy mirrors
+on the same commit; it never repairs a mirror or reads ignored kit files.
+Non-strict builds are rehearsals; never re-pin a lab manifest as main. A matching
+`/phone` response in a fixture is not native readback or live proof. Independently
+review the new trio and its native device readback; never repair V1.43 in place
+or bypass review with a direct updater call.
 
 **Native readback:** the mirror tags an already-bound, pinned Windows observer's
 matching `SYSTEM-MANIFEST.json` with a run ID. `--capture-windows-receipt` prints

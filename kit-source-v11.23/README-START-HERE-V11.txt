@@ -77,8 +77,15 @@ ONE-TIME UPDATE REVIEW (read-only)
   status, install the kit or prove a live bridge. Never point an updater at
   history or Dropbox copies. On this candidate's existing CORE-LIVE install,
   the updater watch checks only the saved pinned 01-CORE-KIT feed against
-  installed bytes and reports status. It never installs, scans history or falls
-  back to a legacy feed. Manual apply is a separate, reviewed action; this
+  installed bytes and reports status. The scheduler, backup and health reuse
+  that bound comparison instead of discovering a legacy ZIP folder or running
+  an updater dry-run. A split feed, linked or replaced input, or missing pin
+  leaves the feed unverified. A local match is not offsite delivery.
+  Scheduled backup checks compare fixed files with the newest recognized
+  backup's manifest, without copying the whole backup or executing its code.
+  This does not verify a full restore or the 3-2-1-1-0 standard.
+  Watch mode never installs, scans history or falls back to a legacy feed.
+  Manual apply is a separate, reviewed action; this
   status is not approval for it. Before an approved cutover, verify the real
   route, exact release, backup and rollback; require fresh device and Drive
   evidence before reporting deployment. No archive or test authorizes publish.
@@ -125,33 +132,31 @@ OPTIONAL INSTALLED BYTE READBACK IN THE SAME STATUS FILE
   never applies a repair or copies another kit. Restored matching inputs are
   rechecked on the next pass. No vault, settings, keys or raw reports sync.
 
-  For provider readback, list the reviewed Drive proof folder. Download its
-  one exact SYSTEM-MANIFEST.json only if there is no conflict copy. Use the
-  SHA-256 and modified time from that same live provider object, not values
-  inside the file. Review from a trusted staged copy of the script:
-  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC>
-
-  Native Windows receipt (read-only): an already-bound, pinned Windows
+  Native Windows receipt (read-only): the already-bound, pinned Windows
   watcher adds a per-process windows_observer_run_id to matching readback.
-  Worker, scheduler and updater must each report publishing OFF. Run from
-  the reviewed physical CORE-LIVE kit without starting/rebinding anything:
+  Native proof writes require the existing supervisor Job. Worker, scheduler
+  and updater must each report publishing OFF. From the approved install:
   python -I -B app\scripts\laptop_runtime_mirror.py --capture-windows-receipt --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256>
   This prints one redacted JSON document, or a hold with a null run ID. It
   does not write, enroll the device, start tasks or manufacture proof from
   Linux or stale data. The ID correlates mirror runs, not publisher identity.
 
-  Record the provider object ID, revision and server-modified UTC by
-  independent readback, not from the receipt. For exact native correlation
-  also pass --expect-windows-run-id and --expect-local-receipt-sha256 from
-  the same local capture. For an independently delivered Dropbox copy,
-  replace --receipt-sha256 with --receipt-dropbox-content-hash, using that
-  revision's own content_hash and server_modified. These digests differ.
-  Do not copy between providers on the basis of this result. A later file
-  revision, even with the same run ID, is not the exact captured artifact.
+  For provider readback, download the one exact SYSTEM-MANIFEST.json from
+  the reviewed proof folder only if there is no conflict. Keep the original
+  bytes. Read the object's ID, revision, SHA-256 and modified time from the
+  provider and recheck the same metadata after download. From a trusted
+  staged script, verify with the run ID and SHA-256 from the same independent
+  native capture. Neither the provider digest nor the run ID alone can pass.
+  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC> --expect-windows-run-id <native run ID> --expect-local-receipt-sha256 <native receipt SHA-256>
+  For an independently delivered Dropbox copy, replace --receipt-sha256
+  with --receipt-dropbox-content-hash and use that revision's content_hash
+  and server_modified. Do not copy between providers or reformat a receipt.
+  A later file revision, even with the same run ID, is not the captured one.
 
-  A receipt over 90 seconds old or stale/mismatched runtime signals cannot
-  pass, even if the cloud file was just touched. UTC and explicit offsets
-  are compared as the same instant; a timestamp without a zone is invalid.
+  Inclusive max ages: readback 90s, worker 180s, scheduler 120s, updater 300s.
+  The native receipt stores UTC Z. Valid offsets in source reports and
+  provider metadata are compared as instants, not substituted into the receipt.
+  A recent sync timestamp cannot renew any old signal or readback.
   Freshness is checked after reading and before handoff. If times are out
   of order, check the laptop and observer clocks and read back the exact
   object again; do not edit old timestamps or widen the freshness window.
@@ -778,7 +783,9 @@ CURRENT WINDOWS OWNERSHIP (source behavior; not native or provider proof)
   the pinned feed. The updater's old apply and rollback flags hold on every
   OS. Startup and One-Tap preserve pending update, restart and rollback
   markers and leave backups alone. The legacy per-file swap is not restart-safe
-  if interrupted. A reviewed stopped recovery and native rollback rehearsal
+  if interrupted. If the kit integrity check finds drift, the current guard
+  holds and preserves existing halt markers. It does not run or copy files
+  from backups. A reviewed stopped recovery and native rollback rehearsal
   are still required; don't clear a marker just to make startup pass.
   No clock settings change: receipts use UTC (+00:00/Z); display and schedules
   retain IST (Asia/Kolkata, +05:30) where already configured.

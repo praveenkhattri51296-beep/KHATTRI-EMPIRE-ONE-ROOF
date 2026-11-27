@@ -273,19 +273,24 @@ and existing native runtime, `0-ONE-TAP-V1.cmd` runs the same two staged
 content recipes as the existing scheduler (`stage1-topics.json` and
 `stage1-ideas.json`). The fixed Windows slot, saved pin, installed bytes,
 logon definition, one feed and current native observer/updater reports must
-agree first. A recent report can outlive a stopped runner. Before prep and
-before each output, One-Tap also queries whether the reported worker, mirror,
-scheduler and updater are still live in their expected Windows Jobs. This is
-read-only local evidence, not provider or 24/7 proof. If the canonical
-`CORE-LIVE\KHATTRI-SUPREME-V1` route is the
-supervisor's existing junction, only its exact known sibling
+agree first. One-Tap re-reads the same logon definition after install readback
+for status, or after loading the pinned recipe and before starting prep. A
+changed or unreadable definition holds; the query does not edit or start the
+task. A recent report can outlive a stopped runner. After the final task query
+and before each output, One-Tap still checks current evidence and whether the
+reported worker, mirror, scheduler and updater are live in their expected
+Windows Jobs. These checks are read-only, not provider or 24/7 proof. If the
+canonical `CORE-LIVE\KHATTRI-SUPREME-V1` route is the supervisor's existing
+junction, only its exact known sibling
 `Khattri-Sovereign-Core-v11` is accepted as the physical install. One-Tap,
 the mirror and subsequent Stage-1 use that one install. Wrong targets,
 ordinary links, and a changed junction during prep hold the affected work;
 nothing creates or repairs the alias. STOP (including `CONTROL_PLANE_STOP`),
 PAUSE, security halt, rollback markers and release/route ambiguity still hold
-writes. Matching derived outputs are reused; conflicting files stay in place
-and do not block independent items. Only the current pass's own temp is removed.
+prep. Both topic and idea recipes recheck the route after rereading the input.
+They promote only their unchanged staged bytes, and count a reused output only
+while the same file still matches. Linked or changed scratch and competing
+outputs are left in place; an affected item does not block independent items.
 No new task, watcher, guide copy, feed, updater apply, or cross-provider sync
 is required by this path. The user need not click again for later scheduled
 prep. A successful prep pass is not observed logon or live deployment proof.
@@ -296,8 +301,17 @@ backup feed. The shipped updater has no apply or rollback mode on any OS;
 calling an old CLI flag on a mounted copy must not invoke the legacy swap.
 Startup, One-Tap and proof handoff hold on pending update/restart as well as
 rollback markers. A retry does not clear those markers or move any backup.
-An interrupted multi-file swap can still require a separately reviewed stopped
-recovery. Preserve the backups and history until that recovery is verified.
+An interrupted multi-file swap still requires separately reviewed stopped
+recovery. In disposable POSIX fixtures a handled move or self-check failure now
+returns the staged items to the backup without deleting them. If a destination
+is occupied, the fixture leaves all conflicting copies in place and reports
+incomplete recovery. This does not prove power-loss recovery or Windows behavior.
+A native receipt must identify the exact reviewed commit and kit hash, show the
+old writer stopped before any changes, and show preserved dispatch claims, quota,
+halt flags, the binding and original reservation lock/witness, and both versions.
+The Linux fixture checks the lock's bytes and file identity, not the Windows
+filesystem or Job Objects. Verify recovered bytes and owned jobs on Windows
+before crediting cutover. Do not run the legacy swap to obtain that evidence.
 The shipped One-Tap guide moves with an approved update; the previous guide
 stays in its existing kit backup and unrelated Markdown is not replaced.
 
@@ -310,6 +324,14 @@ from `nightly-status.json`. A paper sample expires 180 seconds after its own
 trade details, credentials, logs, paths or accounts and never dispatches
 trading work. Cloud navigation and historical releases stay unchanged until
 cutover verification; this branch is not a deployed kit.
+
+**Navigation readback (held, no cloud write):** The existing Drive root
+`1-TAP-START-HERE.md` (revision 7) and Dropbox V1-home guide (rev
+`0166128c7cf9f85000000033cc3ff71`) still point to older FILE-04 records. Neither
+is current authority. The branch guide points to the exact pinned V1 Master;
+the freshly verified revision 20 export matched the existing size and hash.
+Do not publish a second guide, overwrite a changed provider revision, repoint
+an updater, or treat documentation alignment as rollout.
 
 **Observed 2026-11-25:** Drive had the V1.40 trio in `01-CORE-KIT` and
 V1.42/V1.43 at the root. Their ZIP members match their indexes, but V1.40 lacks
@@ -337,8 +359,13 @@ nine observed kit files also match Dropbox copy sizes and content hashes.
 Dropbox has V1.42/V1.43 in its `01-CORE-KIT` and V1.40 in its history. Keep
 those as records, not a second feed. Both reviewed proof folders are empty.
 The historical Drive runtime's last observed updater receipt reported
-`11.38.0`, `once` at `2026-11-24T20:28:11Z`; it does not identify what
-is installed now or prove a paused updater.
+`11.38.0`, `once` at `2026-11-24T20:28:11Z`. A read-only recheck on 2026-11-27
+verified the bytes of that receipt and of the old mirror's last reported pass
+at `2026-11-24T20:33:29Z` (three files reported copied). The old heartbeat also
+has a November 24 provider timestamp. No current V1 proof was listed in the
+separate Drive or Dropbox proof folder. These old records show past activity;
+they do not identify the current install, prove a paused updater, or show that
+today's laptop or phone is offline.
 
 **Old bot / apply paths:** `app/scripts/telegram_status_notifier.py` exists in
 the V1.43 ZIP and the matching repo kit source. The standard startup and
@@ -348,8 +375,21 @@ inputs or credentials from this workflow. Do not revive retired bridge/bot
 routes. In the process-ownership candidate, the existing supervisor is the
 only Windows runner owner, the updater observes the pinned feed, and shortcut
 `9-APPLY-PENDING-UPDATE.cmd` holds without applying or starting anything.
-Older installed scripts may behave differently. A mirror HOLD is not proof
-that an older updater stopped. Verify the native processes and reviewed route
+The scheduler no longer discovers a legacy sync folder for backup or health.
+They use the same bound, pinned local release comparison; an explicit path
+can only match the existing feed. A split, replaced, linked or unavailable
+release holds that check without selecting history or starting an updater.
+The comparison does not prove provider delivery or permission to update.
+The scheduled backup check reads only fixed kit files against the newest
+recognized backup manifest. It does not execute that backup's checker, copy
+private files, or prove a restore or 3-2-1-1-0 coverage. A read-only comparison
+of the archived v11.31 ZIP verified 40 manifest-scoped files as a partial
+backup check. It lacks the current phone assets and is not an install target.
+The candidate integrity guard preserves existing halt markers and does not
+load or restore from a backup when kit bytes drift. Recovery requires a
+separately reviewed stopped installation. Older installed scripts may behave
+differently. A mirror HOLD is not proof that an older updater stopped.
+Verify the native processes and reviewed route
 before any cutover; leave unknown jobs (including PM2) and archives untouched.
 Local draft builds are rehearsal artifacts only. Build a live candidate from
 reviewed `main` after the release and device gates are satisfied.
@@ -373,20 +413,26 @@ pins. The watcher then compares the fixed installed bytes when the updater
 reports `up_to_date` on the exact feed and the live-status inputs are current.
 It does not take pins or commands from Drive. The same `SYSTEM-MANIFEST.json`
 reports a match or hold; no new sender, input mailbox, or second updater feed.
-A restore, conflict or STOP during comparison must not be reported as fresh
-solely because the old file still exists.
+After staging a report, the watcher rechecks the bound folder, prior receipt
+bytes, stop markers, active release layout and freshness before replacing it.
+If those checks find a change, it keeps the prior record and does not claim a new
+handoff. A later normal pass rechecks the same folder. Only the scratch entry
+this pass can still identify as its own can be removed. These are local checks,
+not an atomic transaction with the sync provider.
 
 **Proof check from the operator side:** List the exact reviewed Drive proof
 folder for one non-conflicted report. Read that object's ID, revision, SHA-256
 and modified time, download that exact file, and recheck unchanged metadata.
-Run `laptop_runtime_mirror.py --review-proof` offline with that downloaded file,
-its separate provider metadata and the three trusted release pins. It checks
-that the receipt bytes match, the installed comparison is at most 90 seconds
-old, and the worker, scheduler and updater timestamps have not expired.
-Timestamps with a valid, known offset are normalized to UTC. Unknown and
-malformed offsets are rejected, never guessed from the displayed time zone.
-Capture the observer clock after reading, and
-recheck before handoff; a slow read or a clock step cannot renew old evidence.
+Use the existing kit README's read-only `--capture-windows-receipt` and
+`--review-proof` commands. Review requires the original downloaded bytes,
+their independent provider metadata, the trusted release pins, and both the
+run ID and SHA-256 from the same native capture. If the active release layout
+splits during native capture, it returns HOLD without a run ID or digest.
+A matching provider hash alone does not verify the native receipt. Native
+evidence uses UTC `Z`; provider offsets are compared as instants only. The
+inclusive maximum ages are 90s for the installed comparison, 180s for the
+worker, 120s for the scheduler and 300s for the updater. A slow read or a
+clock step cannot renew old evidence.
 Future device/provider times and a provider time preceding the comparison
 are different from an expired report. Check the real clocks or the exact
 provider object, not by retimestamping a receipt. A passing unsigned report

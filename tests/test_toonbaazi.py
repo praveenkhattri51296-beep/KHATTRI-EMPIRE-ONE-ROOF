@@ -113,10 +113,116 @@ class ToonbaaziCanonTests(unittest.TestCase):
             self.assertEqual(snapshot.read_bytes(), b"null")
             recovered = json.dumps({"videos": videos}).encode()
             snapshot.write_bytes(recovered)
+            # Approved replay of cached inputs is not part of the live release.
+            receipt = root / "reports" / "v1-release-evidence.json"
+            receipt.parent.mkdir()
+            blocked = b'{"one_tap":"HOLD","exact_head_hosted_ci":false,"native_readback_verified":false}'
+            receipt.write_bytes(blocked)
             first = backtest(root)
             self.assertEqual((first["matched"], first["status"]), (5, "calibrated"))
-            self.assertEqual(first, backtest(root))
+            with patch("socket.create_connection", side_effect=AssertionError("cached replay must stay offline")):
+                self.assertEqual(first, backtest(root))
+            self.assertEqual(receipt.read_bytes(), blocked)
             self.assertEqual(snapshot.read_bytes(), recovered)
+
+    def test_backtest_does_not_count_one_imported_video_under_multiple_slugs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            state.mkdir()
+            aliases = [f"alias-{i}" for i in range(5)]
+            keys = aliases + ["independent"]
+            hypotheses = state / "creative-hypotheses.json"
+            snapshot = state / "analytics.json"
+            hypotheses.write_text(json.dumps({"hypotheses": [
+                {"slug": key, "registered_at": "2026-01-01T00:00:00Z", "prediction": {"ctr": 4}}
+                for key in keys
+            ]}))
+            original_hypotheses = hypotheses.read_bytes()
+
+            def imported_video_rows(ids):
+                return json.dumps({"source": "fixture.csv", "videos": [
+                    {"video_id": video_id, "slug": key, "published_at": "2026-01-02T00:00:00Z",
+                     "ctr": 5 if key == "independent" else 9}
+                    for video_id, key in zip(ids, keys, strict=True)
+                ]}).encode()
+
+            ambiguous = imported_video_rows(["fixture_shared"] * len(aliases) + ["fixture_other"])
+            snapshot.write_bytes(ambiguous)
+            blocked = backtest(root)
+            self.assertEqual((blocked["status"], blocked["matched"], blocked["mean_absolute_error"]),
+                             ("waiting-data", 1, 1.0))
+            self.assertEqual({row["key"] for row in blocked["rejected"]}, set(aliases))
+            self.assertEqual(snapshot.read_bytes(), ambiguous)
+
+            corrected = imported_video_rows([f"fixture_distinct_{i}" for i in range(len(keys))])
+            snapshot.write_bytes(corrected)
+            fresh = backtest(root)
+            self.assertEqual((fresh["status"], fresh["matched"], fresh["rejected"]), ("calibrated", len(keys), []))
+            self.assertEqual(fresh, backtest(root))
+            self.assertEqual(snapshot.read_bytes(), corrected)
+            self.assertEqual(hypotheses.read_bytes(), original_hypotheses)
+
+    def test_backtest_same_slug_cannot_match_different_explicit_video_ids(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            state.mkdir()
+            registered = {"registered_at": "2026-01-01T00:00:00Z", "prediction": {"ctr": 4}}
+            published = {"published_at": "2026-01-02T00:00:00Z", "ctr": 5}
+            (state / "creative-hypotheses.json").write_text(json.dumps({"hypotheses": [
+                {**registered, "slug": "reused-slug", "video_id": "fixture_original"},
+                {**registered, "slug": "same-video", "video_id": "fixture_exact"},
+                {**registered, "slug": "slug-only"},
+            ]}))
+            (state / "analytics.json").write_text(json.dumps({"videos": [
+                {**published, "slug": "reused-slug", "video_id": "fixture_different"},
+                {**published, "slug": "same-video", "video_id": "fixture_exact"},
+                {**published, "slug": "slug-only", "video_id": "fixture_slug_only"},
+            ]}))
+            report = backtest(root)
+            self.assertEqual((report["matched"], report["mean_absolute_error"]), (2, 1.0))
+            self.assertEqual(report["rejected"], [
+                {"key": "reused-slug", "reason": "matched key refers to different video IDs"},
+            ])
+
+    def test_backtest_defers_ambiguous_json_snapshot_and_replays_clean_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = root / "state"
+            state.mkdir()
+            hypotheses = state / "creative-hypotheses.json"
+            analytics = state / "analytics.json"
+            h = {"registered_at": "2026-01-01T00:00:00Z", "prediction": {"ctr": 4}}
+            v = {"published_at": "2026-01-02T00:00:00Z", "ctr": 5}
+            h_bytes = json.dumps({"hypotheses": [{**h, "slug": str(i)} for i in range(5)]}).encode()
+            v_bytes = json.dumps({"videos": [{**v, "slug": str(i)} for i in range(5)]}).encode()
+            hypotheses.write_bytes(h_bytes)
+            analytics.write_bytes(v_bytes)
+            valid = backtest(root)
+            self.assertEqual((valid["status"], valid["matched"]), ("calibrated", 5))
+
+            published = b'"published_at": "2026-01-02T00:00:00Z"'
+            for path, clean, ambiguous in (
+                (hypotheses, h_bytes, b'{"hypotheses": [], ' + h_bytes[1:]),
+                (analytics, v_bytes, v_bytes.replace(
+                    published, b'"published_at": "2025-12-31T00:00:00Z", ' + published, 1)),
+            ):
+                with self.subTest(snapshot=path.name):
+                    self.assertNotEqual(ambiguous, clean)
+                    # The earlier value is lost unless decoding checks for duplicates.
+                    self.assertEqual(json.loads(ambiguous), json.loads(clean))
+                    path.write_bytes(ambiguous)
+                    try:
+                        held = backtest(root)
+                        self.assertEqual((held["status"], held["matched"], held["mean_absolute_error"]),
+                                         ("waiting-data", 0, None))
+                        self.assertEqual(path.read_bytes(), ambiguous)
+                    finally:
+                        path.write_bytes(clean)
+                    self.assertEqual(backtest(root), valid)
+            self.assertEqual(hypotheses.read_bytes(), h_bytes)
+            self.assertEqual(analytics.read_bytes(), v_bytes)
 
     def test_exact_owner_name_is_locked_without_faking_live_channel_deployment(self):
         brand=json.loads((ROOT/"toonbaazi/brand.json").read_text())

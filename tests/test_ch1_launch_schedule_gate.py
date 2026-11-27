@@ -435,6 +435,40 @@ PRIVATE = "https://www.googleapis.com/auth/youtube.upload"
 READONLY = "https://www.googleapis.com/auth/youtube.readonly"
 
 
+def bind_dispatch_fixture(vault: Path, runtime: Path) -> Path:
+    """Build the paired lock and descriptor in a disposable test directory."""
+    vault.mkdir(exist_ok=True)
+    runtime.mkdir(parents=True, exist_ok=True)
+    (runtime.parent / "app").mkdir(exist_ok=True)
+    lock = runtime / gate.CROSS_DISPATCH_LOCK
+    lock.touch(mode=0o600, exist_ok=False)
+
+    def identity(path: Path) -> list[int]:
+        info = path.lstat()
+        return [info.st_dev, info.st_ino]
+
+    pin = vault.with_name(vault.name + ".ch1-dispatch-binding.json")
+    # Only staged fixture dispatch files are eligible for the reviewed baseline.
+    history = {}
+    for lane, folder, prefix, ledger in (
+        ("root", vault, "ch1-dispatch-", "ch1-stock-ledger.json"),
+        ("kit", runtime, "legal-upload-", "legal-uploads-ledger.jsonl"),
+    ):
+        entries = [*folder.glob(f"{prefix}*.intent.json"), *folder.glob(f"{prefix}*.result.json")]
+        if (folder / ledger).is_file():
+            entries.append(folder / ledger)
+        history[lane] = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                         for path in entries if path.is_file() and not path.is_symlink()}
+    doc = {"schema": gate.CROSS_DISPATCH_SCHEMA, "vault_id": identity(vault),
+           "kit_runtime": str(runtime), "kit_runtime_id": identity(runtime), "lock_id": identity(lock),
+           "history": history}
+    raw = json.dumps(doc).encode("utf-8")
+    with os.fdopen(os.open(pin, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600), "wb") as out:
+        out.write(raw)
+    lock.write_bytes(b"\0" + hashlib.sha256(raw).hexdigest().encode("ascii") + b"\n")
+    return pin
+
+
 def _openssl() -> str | None:
     return shutil.which("openssl")
 
@@ -464,6 +498,14 @@ def _consent_document(*, now: datetime | None = None, **overrides) -> dict:
     }
     document.update(overrides)
     return document
+
+
+def _authorized_dispatch_fixture(*, expires_at_utc="2026-11-27T16:30:00Z", not_before_utc="2026-11-27T14:00:00Z"):
+    planned = _slot()
+    return {"upload_authorized": True, "signed_channel_id": CHANNEL_ID, "slot_id": UPLOAD_SLOT,
+            "asset_sha256": planned["sha256"], "thumbnail_sha256": planned["v3_thumbnail"]["sha256"],
+            "consent_expires_at_utc": expires_at_utc, "consent_not_before_utc": not_before_utc,
+            "authorization_id": "OFFLINE-ROOT-FIXTURE", "max_uploads": 2}
 
 
 class _SignedOwner:
@@ -541,6 +583,9 @@ class UploadExecutionGateTests(unittest.TestCase):
         self.assertTrue(report["upload_authorized"], report["failures"])
         self.assertEqual(report["state"], "READY_FOR_OWNER_LAPTOP_EXECUTION")
         self.assertEqual(report["signed_channel_id"], CHANNEL_ID)
+        signed = json.loads(self.owner.consent.read_bytes())
+        self.assertEqual(report["consent_not_before_utc"], signed["not_before_utc"])
+        self.assertEqual(report["consent_expires_at_utc"], signed["expires_at_utc"])
         self.assertFalse(report["provider_account_binding_verified"])
         self.assertFalse(report["owner_offline_publish_authorized"])
         self.assertFalse(report["network_call_executed"])
@@ -749,8 +794,8 @@ if __name__ == "__main__":
 # These tests never contact YouTube. They prove the process guards fail closed
 # (CI, non-TTY, missing owner acknowledgement), that the engine refuses public,
 # and that when the offline gate is closed the engine performs ZERO network
-# calls. The upload work itself is driven directly through run_ch1_upload so
-# the closed-gate behaviour is testable without a TTY.
+# calls. The closed-offline-gate tests use a fake Owner terminal so they
+# exercise consent and hash verification, not an earlier process refusal.
 # ---------------------------------------------------------------------------
 class _NetworkTrap:
     """Patch main._youtube_open and record any attempt.
@@ -850,7 +895,7 @@ class UploadEngineGuardTests(unittest.TestCase):
 
 
 class UploadEngineFailClosedTests(unittest.TestCase):
-    """The upload work itself: closed gate means zero network calls."""
+    """Closed offline or terminal gates mean zero network calls."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
@@ -862,23 +907,30 @@ class UploadEngineFailClosedTests(unittest.TestCase):
         self.owner = _SignedOwner(self.tmp / "owner")
         self.vault = self.tmp / "private-vault"
         _write_session(self.vault)
+        bind_dispatch_fixture(self.vault, self.tmp.resolve() / "kit/runtime")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def _run(self, **overrides):
+    def _run(self, *, owner_terminal=True, **overrides):
         arguments = dict(slot_id=UPLOAD_SLOT, asset_path=self.asset,
                          thumbnail_path=self.thumbnail, vault=self.vault,
                          consent_path=self.owner.consent,
                          owner_pubkey_path=self.owner.public_key,
                          consent_signature_path=self.owner.signature)
         arguments.update(overrides)
-        return _cli_main.run_ch1_upload(**arguments)
+        if not owner_terminal:
+            return _cli_main.run_ch1_upload(**arguments)
+        with (mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "KHATTRI_ENGINE_ALLOW": "YES_I_AM_THE_OWNER"}),
+              mock.patch.object(_cli_main.sys, "stdin", mock.Mock(isatty=lambda: True)),
+              mock.patch.object(_cli_main, "_dispatch_now", return_value=_dt(2026, 11, 27, 15, tzinfo=_tz.utc))):
+            return _cli_main.run_ch1_upload(**arguments)
 
     def test_engine_refuses_public_privacy(self) -> None:
-        with self.assertRaises(_cli_main.UploadRefused) as caught:
+        with self.assertRaisesRegex(_cli_main.UploadRefused, "direct_public_publish_blocked"):
             self._run(privacy="public")
-        self.assertIn("direct_public_publish_blocked", str(caught.exception))
+        with self.assertRaisesRegex(_cli_main.UploadRefused, "ch1_execution_requires_private"):
+            self._run(privacy="unlisted")
 
     def test_asset_hash_mismatch_makes_zero_network_calls(self) -> None:
         with _NetworkTrap() as trap:
@@ -895,15 +947,14 @@ class UploadEngineFailClosedTests(unittest.TestCase):
                           consent_signature_path=attacker.signature)
         self.assertEqual(trap.calls, [])
 
-    def test_authorized_low_level_call_still_requires_owner_process_guard(self) -> None:
-        os.environ.pop("GITHUB_ACTIONS", None)
-        os.environ.pop("KHATTRI_ENGINE_ALLOW", None)
-        authorized = {"upload_authorized": True, "failures": []}
-        with mock.patch.object(_cli_main, "build_upload_execution_gate", return_value=authorized):
-            with _NetworkTrap() as trap:
-                with self.assertRaises(_cli_main.UploadRefused) as caught:
-                    self._run()
-        self.assertIn("engine_requires_an_interactive_owner_terminal", str(caught.exception))
+    def test_low_level_call_requires_owner_process_guard_before_offline_or_network_work(self) -> None:
+        with (mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "KHATTRI_ENGINE_ALLOW": "YES_I_AM_THE_OWNER"}),
+              mock.patch.object(_cli_main.sys, "stdin", mock.Mock(isatty=lambda: False)),
+              mock.patch.object(_cli_main, "build_upload_execution_gate") as offline,
+              _NetworkTrap() as trap):
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "engine_requires_an_interactive_owner_terminal"):
+                self._run(owner_terminal=False)
+        offline.assert_not_called()
         self.assertEqual(trap.calls, [], "unguarded low-level call must stop before network")
 
     def test_direct_network_helpers_require_owner_confirmation(self) -> None:
@@ -935,9 +986,9 @@ class UploadEngineFailClosedTests(unittest.TestCase):
         self.assertEqual(trap.calls, [], "direct helper must refuse before network")
 
     def test_refreshed_token_is_checked_before_any_ch1_write(self) -> None:
-        preflight = {"upload_authorized": True, "signed_channel_id": CHANNEL_ID}
+        preflight = _authorized_dispatch_fixture()
         for provider_id, expected_error in (("UC" + "x" * 22, "oauth_channel_readback_target_mismatch"),
-                                            (CHANNEL_ID, "fixture_stops_before_write")):
+                                            (CHANNEL_ID, "AWAITING_PROVIDER_RECONCILIATION")):
             with self.subTest(provider_matches=provider_id == CHANNEL_ID):
                 token_response = mock.MagicMock()
                 token_response.__enter__.return_value.read.return_value = json.dumps({
@@ -960,11 +1011,14 @@ class UploadEngineFailClosedTests(unittest.TestCase):
                     ("POST", _cli_main.YOUTUBE_TOKEN_URL), ("GET", _cli_main.YOUTUBE_CHANNEL_READBACK_URL),
                 ])
                 self.assertEqual(requests[1].get_header("Authorization"), "Bearer test-access")
+                intent = self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.intent.json"
                 if provider_id == CHANNEL_ID:
                     first_write.assert_called_once()
                     self.assertEqual(first_write.call_args.args[0], "test-access")
+                    self.assertTrue(intent.is_file())
                 else:
                     first_write.assert_not_called()
+                    self.assertFalse(intent.exists())
 
     def test_refreshed_upload_only_scope_is_not_sufficient(self) -> None:
         response = mock.MagicMock()
@@ -1248,6 +1302,24 @@ class StrictDaemonRuleTests(unittest.TestCase):
         (self.vault / _cli_main.PAUSE_FLAG_FILENAME).write_text("stop", encoding="utf-8")
         self.assertEqual([r["rule"] for r in self._audit()], ["R-PAUSE"])
 
+    def test_ch1_stop_markers_at_checkout_or_vault_hold_before_schedule(self) -> None:
+        checkout = self.tmp / "checkout"
+        checkout.mkdir()
+        markers = ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                   "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                   "RESTART-FOR-UPDATE.flag")
+        with mock.patch.object(_cli_main, "_read_daemon_schedule", side_effect=AssertionError("stop before schedule")):
+            for folder in (checkout, self.vault):
+                for name in markers:
+                    with self.subTest(folder=folder.name, marker=name):
+                        marker = folder / name
+                        marker.write_bytes(b"synthetic hard stop; do not age out")
+                        try:
+                            self.assertEqual([row["rule"] for row in self._audit(root=checkout)], ["R-PAUSE"])
+                            self.assertEqual(marker.read_bytes(), b"synthetic hard stop; do not age out")
+                        finally:
+                            marker.unlink()  # Fixture only.
+
     def test_r_budget_is_hard_capped(self) -> None:
         self.assertIn("R-BUDGET",
                       [r["rule"] for r in self._audit(max_attempts=99)])
@@ -1267,15 +1339,93 @@ class StrictDaemonRuleTests(unittest.TestCase):
         finally:
             shutil.rmtree(inside, ignore_errors=True)
 
-    def test_r_time_blocks_a_slot_before_its_own_moment(self) -> None:
-        past = _dt(2026, 11, 1, tzinfo=_tz.utc)
-        rules = [r["rule"] for r in self._audit(now=past)]
-        self.assertIn("R-TIME", rules)
+    def test_r_time_is_bound_to_the_pinned_slot_and_same_day_cutoff(self) -> None:
+        zone_ist = _tz(_td(hours=5, minutes=30))
+        opens = "slot_window_not_open:2026-11-27T15:00:00Z"
+        closed = "slot_window_closed:2026-11-27T16:30:00Z"
+        cases = (
+            (_dt(2026, 11, 27, 14, 59, 59, tzinfo=_tz.utc), opens),
+            (_dt(2026, 11, 27, 15, tzinfo=_tz.utc), None),
+            (_dt(2026, 11, 27, 20, 30, tzinfo=zone_ist), None),
+            (_dt(2026, 11, 27, 16, 29, 59, 999999, tzinfo=_tz.utc), None),
+            (_dt(2026, 11, 27, 16, 30, tzinfo=_tz.utc), closed),
+            (_dt(2026, 11, 28, 20, 30, tzinfo=zone_ist), closed),
+            (_dt(2027, 1, 1, tzinfo=_tz.utc), closed),
+            (_dt(2026, 11, 27, 15), "slot_clock_requires_explicit_offset"),
+        )
+        for current, reason in cases:
+            with self.subTest(current=current), _NetworkTrap() as trap:
+                time_failures = [r["detail"] for r in self._audit(now=current) if r["rule"] == "R-TIME"]
+                self.assertEqual(time_failures, [reason] if reason else [])
+                self.assertEqual(trap.calls, [])
 
-    def test_r_time_allows_a_slot_after_its_moment(self) -> None:
-        future = _dt(2027, 1, 1, tzinfo=_tz.utc)
-        rules = [r["rule"] for r in self._audit(now=future)]
-        self.assertNotIn("R-TIME", rules)
+    def test_r_time_refuses_missing_or_conflicting_calendar_evidence(self) -> None:
+        root = self.tmp / "repo"
+        schedule_path = root / _cli_main.CH1_LAUNCH_SCHEDULE_REL
+        schedule_path.parent.mkdir(parents=True)
+        fixed = json.loads((ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_bytes())
+        cases = (
+            ("slots", "publish_date_utc", None),
+            ("slots", "publish_date_utc", "2026-02-30"),
+            ("slots", "publish_date_utc", "20261127"),
+            ("slots", "publish_date_utc", "2026-11-28"),
+            ("slots", "day_offset", True),
+            ("slots", "publish_time_utc", "24:00"),
+            ("slots", "publish_time_ist", "20:31"),
+            ("slots", "publish_time_utc", "23:30"),  # would roll over in IST
+            ("schedule_anchor", "anchor_utc_date", None),
+            ("schedule_anchor", "anchor_utc_date", "2026-11-20"),
+            ("schedule_policy", "prime_time_utc", "00:00-23:59"),
+            ("schedule_policy", "prime_time_ist", "00:00-23:59"),
+            ("schedule_policy", "timezone_display", "UTC"),
+        )
+        for section, key, value in cases:
+            with self.subTest(section=section, key=key, value=value):
+                doc = copy.deepcopy(fixed)
+                row = (next(s for s in doc[section] if s["slot_id"] == "S04_NEW")
+                       if section == "slots" else doc[section])
+                if value is None:
+                    row.pop(key)
+                else:
+                    row[key] = value
+                if value == "23:30":
+                    row["publish_time_ist"] = "05:00"
+                raw = json.dumps(doc).encode("utf-8")
+                schedule_path.write_bytes(raw)
+                with _NetworkTrap() as trap:
+                    failures = self._audit(root=root, now=_dt(2026, 11, 27, 15, tzinfo=_tz.utc))
+                self.assertEqual([r["rule"] for r in failures], ["R-TIME"])
+                self.assertEqual(failures[0]["detail"], "slot_publish_moment_unresolvable")
+                self.assertEqual(trap.calls, [])
+                self.assertEqual(schedule_path.read_bytes(), raw)
+
+    def test_duplicate_slot_rows_never_select_the_first_date(self) -> None:
+        root = self.tmp / "repo"
+        schedule_path = root / _cli_main.CH1_LAUNCH_SCHEDULE_REL
+        schedule_path.parent.mkdir(parents=True)
+        doc = json.loads((ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_bytes())
+        slot = next(s for s in doc["slots"] if s["slot_id"] == "S04_NEW")
+        doc["slots"].append({**slot, "publish_date_utc": "2026-11-28"})
+        schedule_path.write_text(json.dumps(doc), encoding="utf-8")
+        rows = self._audit(root=root, now=_dt(2026, 11, 27, 15, tzinfo=_tz.utc))
+        self.assertEqual([(r["rule"], r["detail"]) for r in rows], [("R-TIME", "slot_schedule_ambiguous")])
+
+    def test_ambiguous_schedule_bytes_are_not_last_value_wins(self) -> None:
+        root = self.tmp / "repo"
+        schedule_path = root / _cli_main.CH1_LAUNCH_SCHEDULE_REL
+        schedule_path.parent.mkdir(parents=True)
+        pinned = (ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_bytes()
+        field = b'"publish_date_utc": "2026-11-27"'
+        self.assertEqual(pinned.count(field), 1)
+        for replacement in (br'"publish_date_utc": "2026-11-28", "publish\u005fdate_utc": "2026-11-27"',
+                            b'"publish_date_utc": NaN'):
+            with self.subTest(replacement=replacement):
+                raw = pinned.replace(field, replacement)
+                schedule_path.write_bytes(raw)
+                rows = self._audit(root=root, now=_dt(2026, 11, 27, 15, tzinfo=_tz.utc))
+                self.assertEqual([(r["rule"], r["detail"]) for r in rows],
+                                 [("R-CONSENT", "launch_schedule_unreadable")])
+                self.assertEqual(schedule_path.read_bytes(), raw)
 
     def test_english_and_privacy_rules_read_the_real_schedule(self) -> None:
         schedule = json.loads((_cli_main.ROOT / _cli_main.CH1_LAUNCH_SCHEDULE_REL).read_text())
@@ -1298,6 +1448,7 @@ class StrictDaemonRunTests(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.vault = self.tmp / "vault"
         self.vault.mkdir()
+        self.dispatch_pin = None
         self.consents = self.tmp / "consents"
         self.consents.mkdir()
         self.owner = _SignedOwner(self.tmp / "owner")
@@ -1325,9 +1476,73 @@ class StrictDaemonRunTests(unittest.TestCase):
         arguments = dict(vault=self.vault, consent_dir=self.consents,
                          owner_pubkey_path=self.owner.public_key,
                          slots=["S04_NEW"], max_attempts=1,
-                         clock=lambda: _dt(2027, 1, 1, tzinfo=_tz.utc))
+                         clock=lambda: _dt(2026, 11, 27, 15, tzinfo=_tz.utc))
         arguments.update(overrides)
         return _cli_main.run_strict_daemon(**arguments)
+
+    def test_expired_slot_does_not_hold_the_next_pinned_date(self) -> None:
+        with mock.patch.object(_cli_main, "run_ch1_upload") as upload, _NetworkTrap() as trap:
+            report = self._run(slots=["S04_NEW", "S05_NEW"],
+                               clock=lambda: _dt(2026, 11, 29, 15, tzinfo=_tz.utc))
+        self.assertEqual([(r["slot_id"], r["state"]) for r in report["receipts"]],
+                         [("S04_NEW", "REFUSED"), ("S05_NEW", "AWAITING_MASTER_FILE")])
+        self.assertEqual([(r["rule"], r["detail"]) for r in report["receipts"][0]["refusals"]],
+                         [("R-TIME", "slot_window_closed:2026-11-27T16:30:00Z")])
+        self.assertEqual(report["attempts"], 0)
+        self.assertEqual(report["uploaded"], 0)
+        upload.assert_not_called()
+        self.assertEqual(trap.calls, [])
+
+    def test_expiring_during_preflight_cannot_dispatch_from_a_stale_clock(self) -> None:
+        for suffix in ("json", "sig"):
+            (self.consents / f"S04_NEW.consent.{suffix}").write_bytes(b"test fixture, never used as proof")
+        clock = mock.Mock(side_effect=[
+            _dt(2026, 11, 27, 16, 29, 59, tzinfo=_tz.utc),
+            _dt(2026, 11, 27, 16, 30, tzinfo=_tz.utc),
+        ])
+        with (mock.patch.object(_cli_main, "_audit_asset_hashes", return_value=[]) as hashes,
+              mock.patch.object(_cli_main, "run_ch1_upload") as upload, _NetworkTrap() as trap):
+            report = self._run(masters={"S04_NEW": (self.tmp / "v.mp4", self.tmp / "t.png")}, clock=clock)
+        hashes.assert_called_once()
+        upload.assert_not_called()
+        self.assertEqual(report["attempts"], 0)
+        self.assertEqual([(r["rule"], r["detail"]) for r in report["receipts"][0]["refusals"]],
+                         [("R-TIME", "slot_window_closed:2026-11-27T16:30:00Z")])
+        self.assertEqual(trap.calls, [])
+
+    def test_cutoff_after_token_readback_holds_before_first_provider_write(self) -> None:
+        masters = self._dispatch_fixture()
+        clock = mock.Mock(return_value=_dt(2026, 11, 27, 16, 29, 59, tzinfo=_tz.utc))
+
+        def cross_cutoff(*_args):
+            clock.return_value = _dt(2026, 11, 27, 16, 30, tzinfo=_tz.utc)
+
+        with self._stub_dispatch(mock.Mock()) as (readback, first_write):
+            readback.side_effect = cross_cutoff
+            report = self._run(masters=masters, clock=clock)
+        readback.assert_called_once_with("fixture", CHANNEL_ID)
+        first_write.assert_not_called()
+        self.assertEqual(report["uploaded"], 0)
+        row = report["receipts"][0]
+        self.assertEqual(row["state"], "UPLOAD_REFUSED")
+        self.assertEqual(row["reason"], "pre_write_refused:R-TIME:slot_window_closed:2026-11-27T16:30:00Z")
+        self.assertFalse(list(self.vault.iterdir()))
+
+    def test_pause_during_preflight_prevents_handoff_even_in_the_window(self) -> None:
+        for suffix in ("json", "sig"):
+            (self.consents / f"S04_NEW.consent.{suffix}").write_bytes(b"test fixture, never used as proof")
+
+        def pause_during_hash(*_args):
+            (self.vault / _cli_main.PAUSE_FLAG_FILENAME).write_text("stop", encoding="utf-8")
+            return []
+
+        with (mock.patch.object(_cli_main, "_audit_asset_hashes", side_effect=pause_during_hash),
+              mock.patch.object(_cli_main, "run_ch1_upload") as upload, _NetworkTrap() as trap):
+            report = self._run(masters={"S04_NEW": (self.tmp / "v.mp4", self.tmp / "t.png")})
+        self.assertEqual(report["attempts"], 0)
+        self.assertEqual([r["rule"] for r in report["receipts"][0]["refusals"]], ["R-PAUSE"])
+        upload.assert_not_called()
+        self.assertEqual(trap.calls, [])
 
     def test_slot_without_a_master_file_is_never_uploaded(self) -> None:
         report = self._run()
@@ -1352,10 +1567,16 @@ class StrictDaemonRunTests(unittest.TestCase):
         self.assertEqual(report["receipts"][0]["refusals"][0]["rule"], "R-PAUSE")
 
     def test_already_uploaded_slot_is_never_repeated(self) -> None:
-        (_cli_main._record_upload(self.vault, "S04_NEW", "VID_EXISTING"))
-        report = self._run()
+        ledger = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        ledger.write_text(json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": {
+            "S04_NEW": {"video_id": "legacyVID01", "recorded_at_utc": "2026-11-27T15:00:00Z"},
+        }}), encoding="utf-8")
+        with _NetworkTrap() as trap:
+            report = self._run()
         self.assertEqual(report["receipts"][0]["state"], "ALREADY_UPLOADED")
+        self.assertEqual(report["receipts"][0]["video_id"], "legacyVID01")
         self.assertEqual(report["uploaded"], 0)
+        self.assertEqual(trap.calls, [])
 
     def test_ledger_survives_a_corrupt_file_without_crashing(self) -> None:
         (self.vault / _cli_main.STOCK_LEDGER_FILENAME).write_text("{not json", encoding="utf-8")
@@ -1363,11 +1584,527 @@ class StrictDaemonRunTests(unittest.TestCase):
         self.assertEqual(ledger["uploads"], {})
         self.assertTrue(ledger.get("unreadable"))
 
-    def test_ledger_records_the_video_id_and_timestamp(self) -> None:
-        self.assertTrue(_cli_main._record_upload(self.vault, "S04_NEW", "VID_REC"))
-        ledger = _cli_main.read_daemon_ledger(self.vault)
-        self.assertEqual(ledger["uploads"]["S04_NEW"]["video_id"], "VID_REC")
-        self.assertIn("recorded_at_utc", ledger["uploads"]["S04_NEW"])
+    def _dispatch_fixture(self):
+        for suffix in ("json", "sig"):
+            (self.consents / f"S04_NEW.consent.{suffix}").write_bytes(b"test fixture, never used as proof")
+        asset, thumbnail = self.tmp / "video.mp4", self.tmp / "thumbnail.png"
+        asset.write_bytes(b"fixture video")
+        thumbnail.write_bytes(b"fixture thumbnail")
+        return {"S04_NEW": (asset, thumbnail)}
+
+    def _bind_fixture(self):
+        if self.dispatch_pin is None:
+            self.dispatch_pin = bind_dispatch_fixture(self.vault, self.tmp.resolve() / "kit/runtime")
+
+    @contextlib.contextmanager
+    def _stub_dispatch(self, stream, **consent_times):
+        self._bind_fixture()
+        preflight = _authorized_dispatch_fixture(**consent_times)
+        with (mock.patch.object(_cli_main, "_audit_asset_hashes", return_value=[]),
+              mock.patch.object(_cli_main, "build_upload_execution_gate", return_value=preflight),
+              mock.patch.object(_cli_main, "load_oauth_session", return_value={}),
+              mock.patch.object(_cli_main, "exchange_refresh_token", return_value={"access_token": "fixture"}),
+              mock.patch.object(_cli_main, "_verify_oauth_channel") as binding,
+              mock.patch.object(_cli_main, "_start_resumable_session", return_value="fixture only") as start,
+              mock.patch.object(_cli_main, "_stream_video", side_effect=stream),
+              mock.patch.object(_cli_main, "_set_thumbnail", return_value=True),
+              _NetworkTrap() as trap):
+            yield binding, start
+        self.assertEqual(trap.calls, [])
+
+    def _manual_upload(self, masters, *, clock=None, **overrides):
+        self._bind_fixture()
+        asset, thumbnail = masters[UPLOAD_SLOT]
+        args = {
+            "slot_id": UPLOAD_SLOT, "asset_path": asset, "thumbnail_path": thumbnail,
+            "vault": self.vault, "consent_path": self.consents / f"{UPLOAD_SLOT}.consent.json",
+            "consent_signature_path": self.consents / f"{UPLOAD_SLOT}.consent.sig",
+            "owner_pubkey_path": self.owner.public_key,
+        }
+        args.update(overrides)
+        with mock.patch.object(_cli_main, "_dispatch_now", side_effect=clock,
+                               return_value=_dt(2026, 11, 27, 15, tzinfo=_tz.utc)):
+            return _cli_main.execute_ch1_upload(**args)
+
+    def test_manual_route_cannot_repeat_a_scheduled_success(self) -> None:
+        masters = self._dispatch_fixture()
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {"privacyStatus": "private"}}) as (binding, start):
+            successful = self._run(masters=masters)
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "ALREADY_UPLOADED"):
+                self._manual_upload(masters)
+        self.assertEqual(successful["uploaded"], 1)
+        binding.assert_called_once()
+        start.assert_called_once()
+
+    def test_signed_manual_completion_is_seen_by_daemon_before_vault_access(self) -> None:
+        masters = self._dispatch_fixture()
+        asset, thumb = masters[UPLOAD_SLOT]
+        root = self.tmp / "synthetic-root"
+        path = root / gate.SCHEDULE_REL
+        path.parent.mkdir(parents=True)
+        schedule = _cli_main._read_daemon_schedule(ROOT)
+        row = next(slot for slot in schedule["slots"] if slot["slot_id"] == UPLOAD_SLOT)
+        row["sha256"] = hashlib.sha256(asset.read_bytes()).hexdigest()
+        row["v3_thumbnail"]["sha256"] = hashlib.sha256(thumb.read_bytes()).hexdigest()
+        path.write_text(json.dumps(schedule), encoding="utf-8")
+        self.owner.sign(_consent_document(
+            not_before_utc="2026-11-27T14:00:00Z", expires_at_utc="2026-11-27T16:30:00Z",
+            per_slot_sha256={UPLOAD_SLOT: row["sha256"]},
+            per_slot_thumbnail_sha256={UPLOAD_SLOT: row["v3_thumbnail"]["sha256"]},
+        ))
+        consent, signature = [self.consents / f"{UPLOAD_SLOT}.consent.{ext}" for ext in ("json", "sig")]
+        consent.write_bytes(self.owner.consent.read_bytes())
+        signature.write_bytes(self.owner.signature.read_bytes())
+        _write_session(self.vault)
+        intent, result = [self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.{tag}.json" for tag in ("intent", "result")]
+        upload_location = "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=fixture"
+        calls = []
+
+        @contextlib.contextmanager
+        def fake_provider(request, **_kwargs):
+            url = request.full_url
+            calls.append(request.method)
+            response = mock.Mock(status=200, headers={})
+            if url == _cli_main.YOUTUBE_TOKEN_URL:
+                payload = {"access_token": "fixture", "scope": f"{PRIVATE} {READONLY}"}
+            elif url == _cli_main.YOUTUBE_CHANNEL_READBACK_URL:
+                self.assertFalse(intent.exists())
+                payload = {"items": [{"id": CHANNEL_ID}]}
+            elif url == _cli_main.YOUTUBE_UPLOAD_URL:
+                claimed = json.loads(intent.read_bytes())
+                self.assertEqual(claimed["asset_sha256"], row["sha256"])
+                self.assertEqual(claimed["thumbnail_sha256"], row["v3_thumbnail"]["sha256"])
+                self.assertEqual(json.loads(request.data)["status"]["privacyStatus"], "private")
+                response.headers["Location"] = upload_location
+                payload = {}
+            elif url == upload_location:
+                self.assertEqual(request.data.read(), asset.read_bytes())
+                payload = {"id": "fixtureVID1", "status": {"privacyStatus": "private"}}
+            elif url.startswith(_cli_main.YOUTUBE_THUMBNAIL_URL + "?"):
+                self.assertEqual(json.loads(result.read_bytes())["intent_sha256"], hashlib.sha256(intent.read_bytes()).hexdigest())
+                raise _cli_main.HTTPException("synthetic thumbnail response loss")
+            else:
+                self.fail("unexpected synthetic provider request")
+            response.read.return_value = json.dumps(payload).encode()
+            yield response
+
+        now = _dt(2026, 11, 27, 15, tzinfo=_tz.utc)
+        verify = gate.verify_publish_consent
+        with (mock.patch.object(gate, "TRUSTED_OWNER_ED25519_SPKI", self.owner.public_der()),
+              mock.patch.object(gate, "verify_publish_consent", side_effect=lambda *a, **kw: verify(*a, **kw, now=now)),
+              mock.patch.object(_cli_main, "_youtube_open", side_effect=fake_provider)):
+            first = self._manual_upload(masters, root=root)
+        self.assertEqual(calls, ["POST", "GET", "POST", "PUT", "POST"])
+        self.assertEqual(first["state"], "UPLOADED")
+        self.assertIs(first["thumbnail_set"], False)
+        saved = (intent.read_bytes(), result.read_bytes())
+        with mock.patch.object(_cli_main, "load_oauth_session") as vault, _NetworkTrap() as trap:
+            replay = self._run(root=root, masters=masters)
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "ALREADY_UPLOADED"):
+                self._manual_upload(masters, root=root)
+        vault.assert_not_called()
+        self.assertEqual(trap.calls, [])
+        self.assertEqual(replay["attempts"], 0)
+        self.assertEqual(replay["receipts"][0]["video_id"], "fixtureVID1")
+        self.assertEqual(replay["receipts"][0]["state"], "ALREADY_UPLOADED")
+        self.assertEqual((intent.read_bytes(), result.read_bytes()), saved)
+
+    def test_manual_response_loss_holds_the_scheduled_route(self) -> None:
+        masters = self._dispatch_fixture()
+
+        def lost(*_args):
+            raise _cli_main.UploadRefused("fixture_provider_response_lost")
+
+        with self._stub_dispatch(lost) as (binding, start):
+            with self.assertRaises(_cli_main.UploadRefused):
+                self._manual_upload(masters)
+            replay = self._run(masters=masters)
+        self.assertEqual(replay["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(replay["attempts"], 0)
+        binding.assert_called_once()
+        start.assert_called_once()
+
+    def test_direct_cli_distinguishes_an_uncertain_handoff_from_no_attempt(self) -> None:
+        masters = self._dispatch_fixture()
+        asset, thumb = masters[UPLOAD_SLOT]
+        args = ["ch1-upload", "--slot", UPLOAD_SLOT, "--asset", str(asset), "--thumbnail", str(thumb),
+                "--vault", str(self.vault), "--consent-file", str(self.consents / f"{UPLOAD_SLOT}.consent.json"),
+                "--consent-signature", str(self.consents / f"{UPLOAD_SLOT}.consent.sig")]
+        with (self._stub_dispatch(mock.Mock()) as (binding, start),
+              mock.patch.object(_cli_main, "_dispatch_now", return_value=_dt(2026, 11, 27, 15, tzinfo=_tz.utc))):
+            start.side_effect = _cli_main.HTTPException("synthetic handoff loss")
+            for _ in range(2):
+                with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                    self.assertEqual(_cli_main.cli(args), 4)
+                row = json.loads(stdout.getvalue())
+                self.assertEqual(row["state"], "AWAITING_PROVIDER_RECONCILIATION")
+                self.assertIsNone(row["upload_executed"])
+        start.assert_called_once()
+        binding.assert_called_once()
+
+    def test_manual_route_rechecks_pause_after_account_readback(self) -> None:
+        masters = self._dispatch_fixture()
+
+        def pause(*_args):
+            (self.vault / _cli_main.PAUSE_FLAG_FILENAME).touch()
+
+        with (self._stub_dispatch(mock.Mock()) as (binding, start),
+              self.assertRaisesRegex(_cli_main.UploadRefused, "pre_write_refused:R-PAUSE")):
+            binding.side_effect = pause
+            self._manual_upload(masters)
+        start.assert_not_called()
+        self.assertFalse(list(self.vault.glob("ch1-dispatch-*.intent.json")))
+
+    def test_window_is_checked_after_the_final_claim_readback(self) -> None:
+        masters = self._dispatch_fixture()
+        start_time = _dt(2026, 11, 27, 16, 29, 59, tzinfo=_tz.utc)
+        clock = mock.Mock(return_value=start_time)
+        read = _cli_main._read_daemon_record
+
+        def boundary(path):
+            saved = read(path)
+            if path.name.endswith(".intent.json") and saved is not None:
+                clock.return_value = start_time + _td(seconds=1)
+            return saved
+
+        with (self._stub_dispatch(mock.Mock()) as (_, start),
+              mock.patch.object(_cli_main, "_read_daemon_record", side_effect=boundary),
+              self.assertRaises(_cli_main.UploadReconciliationRequired)):
+            self._manual_upload(masters, clock=clock)
+        start.assert_not_called()
+        self.assertTrue((self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.intent.json").is_file())
+        self.assertFalse((self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.result.json").exists())
+
+    def test_pause_during_claim_readback_is_checked_before_handoff(self) -> None:
+        masters = self._dispatch_fixture()
+        read = _cli_main._read_daemon_record
+
+        def read_then_pause(path):
+            saved = read(path)
+            if path.name.endswith(".intent.json") and saved is not None:
+                (self.vault / _cli_main.PAUSE_FLAG_FILENAME).touch()
+            return saved
+
+        with (self._stub_dispatch(mock.Mock(return_value={"video_id": "fixtureVID1", "status": {}})) as (_, start),
+              mock.patch.object(_cli_main, "_read_daemon_record", side_effect=read_then_pause),
+              self.assertRaises(_cli_main.UploadReconciliationRequired)):
+            self._manual_upload(masters)
+        start.assert_not_called()
+        self.assertTrue((self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.intent.json").is_file())
+        self.assertFalse((self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.result.json").exists())
+
+    def test_manual_route_never_treats_damaged_legacy_history_as_empty(self) -> None:
+        masters = self._dispatch_fixture()
+        old = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        raw = b'{"uploads":'
+        old.write_bytes(raw)
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {"privacyStatus": "private"}}) as (binding, start):
+            with self.assertRaisesRegex(_cli_main.UploadRefused, "UPLOAD_HISTORY_UNVERIFIED"):
+                self._manual_upload(masters)
+        binding.assert_not_called()
+        start.assert_not_called()
+        self.assertEqual(old.read_bytes(), raw)
+        self.assertFalse(list(self.vault.glob("ch1-dispatch-*.intent.json")))
+
+    def test_manual_and_scheduled_overlap_send_at_most_once(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        masters = self._dispatch_fixture()
+        both_ready = Barrier(2, timeout=8)
+        def manual():
+            try:
+                return self._manual_upload(masters)["ok"] is True
+            except _cli_main.UploadRefused:
+                return False
+
+        with (self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {"privacyStatus": "private"}}) as (binding, start),
+              mock.patch.object(_cli_main, "_write_dispatch_record", wraps=_cli_main._write_dispatch_record) as writes,
+              ThreadPoolExecutor(2) as pool):
+            binding.side_effect = lambda *_: both_ready.wait()
+            from_manual = pool.submit(manual)
+            from_schedule = pool.submit(self._run, masters=masters)
+            self.assertEqual(from_manual.result(timeout=12) + from_schedule.result(timeout=12)["uploaded"], 1)
+        start.assert_called_once()
+        self.assertEqual(binding.call_count, 2)
+        intents = [call.args[0] for call in writes.call_args_list if call.args[0].name.endswith(".intent.json")]
+        self.assertEqual(intents, [self.vault / f"ch1-dispatch-{UPLOAD_SLOT}.intent.json"])
+
+    def test_response_loss_does_not_dispatch_twice_after_restart(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        seen_before_transfer = []
+
+        def lose_response(*_args):
+            seen_before_transfer.append(intent.read_bytes() if intent.is_file() else None)
+            raise _cli_main.UploadRefused("fixture_response_lost")
+
+        with self._stub_dispatch(lose_response) as (binding, start):
+            first = self._run(masters=masters)
+            replay = self._run(masters=masters)
+        start.assert_called_once()
+        binding.assert_called_once()
+        self.assertEqual(first["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(replay["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(replay["attempts"], 0)
+        self.assertEqual(first["uploaded"] + replay["uploaded"], 0)
+        self.assertEqual(seen_before_transfer, [intent.read_bytes()])
+        payload = json.loads(intent.read_bytes())
+        self.assertEqual((payload["slot_id"], payload["channel_id"], payload["asset_sha256"]),
+                         (UPLOAD_SLOT, CHANNEL_ID, _slot()["sha256"]))
+        self.assertNotIn(b"access_token", intent.read_bytes())
+        self.assertFalse((self.vault / "ch1-dispatch-S04_NEW.result.json").exists())
+
+    def test_concurrent_strict_runners_cannot_both_create_the_claim(self) -> None:
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        masters = self._dispatch_fixture()
+        wait_for_other_writer = Barrier(2, timeout=10)
+        with (self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start),
+              ThreadPoolExecutor(max_workers=2) as workers):
+            binding.side_effect = lambda *_: wait_for_other_writer.wait()
+            runs = [workers.submit(self._run, masters=masters) for _ in range(2)]
+            reports = [run.result(timeout=15) for run in runs]
+        start.assert_called_once()
+        self.assertEqual(sum(report["uploaded"] for report in reports), 1)
+        refused, = [report["receipts"][0]["state"] for report in reports if report["uploaded"] == 0]
+        self.assertIn(refused, {"UPLOAD_REFUSED", "AWAITING_PROVIDER_RECONCILIATION"})
+        self.assertEqual(self._run(masters=masters)["receipts"][0]["state"], "ALREADY_UPLOADED")
+
+    def test_refusal_before_claim_allows_a_later_verified_preflight(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            binding.side_effect = _cli_main.UploadRefused("fixture_account_readback_failed")
+            refused = self._run(masters=masters)
+            start.assert_not_called()
+            self.assertFalse(intent.exists())
+            binding.side_effect = None
+            recovered = self._run(masters=masters)
+        start.assert_called_once()
+        self.assertEqual(refused["receipts"][0]["state"], "UPLOAD_REFUSED")
+        self.assertEqual(recovered["receipts"][0]["state"], "UPLOADED")
+
+    def test_claim_flush_failure_preserves_evidence_and_refuses_before_first_write(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            with mock.patch.object(_cli_main.os, "fsync", side_effect=OSError("fixture storage error")):
+                first = self._run(masters=masters)
+            saved = intent.read_bytes()
+            replay = self._run(masters=masters)
+        start.assert_not_called()
+        binding.assert_called_once()
+        self.assertEqual(first["receipts"][0]["reason"], "dispatch_claim_not_verified")
+        self.assertEqual(replay["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(intent.read_bytes(), saved)
+
+    def test_expired_or_unreadable_consent_does_not_reach_account_readback(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        for expiry in ("2026-11-27T15:00:00Z", "2026-11-27T16:30:00", None):
+            with self.subTest(expiry=expiry), self._stub_dispatch(mock.Mock(), expires_at_utc=expiry) as (binding, start):
+                report = self._run(masters=masters)
+                binding.assert_not_called()
+                start.assert_not_called()
+                self.assertFalse(intent.exists())
+                self.assertEqual(report["receipts"][0]["reason"], "pre_write_refused:R-CONSENT:consent_deadline_unverified_or_expired")
+
+    def test_consent_clock_is_rechecked_after_account_readback(self) -> None:
+        masters = self._dispatch_fixture()
+        for readback_time, expected in (
+            (_dt(2026, 11, 27, 15, 5, 1, tzinfo=_tz.utc), "consent_deadline_unverified_or_expired"),
+            (_dt(2026, 11, 27, 15, 4, 59, tzinfo=_tz.utc), "consent_start_unverified_or_not_effective"),
+        ):
+            clock = mock.Mock(return_value=_dt(2026, 11, 27, 15, 5, tzinfo=_tz.utc))
+
+            def change_clock(*_args):
+                clock.return_value = readback_time
+
+            with (self.subTest(expected=expected),
+                  self._stub_dispatch(mock.Mock(), not_before_utc="2026-11-27T15:05:00Z",
+                                      expires_at_utc="2026-11-27T15:05:01Z") as (binding, start)):
+                binding.side_effect = change_clock
+                with self.assertRaisesRegex(_cli_main.UploadRefused, expected):
+                    self._manual_upload(masters, clock=clock)
+            binding.assert_called_once()
+            start.assert_not_called()
+            self.assertFalse(list(self.vault.iterdir()))
+
+    def test_consent_expiring_during_claim_flush_prevents_first_write(self) -> None:
+        masters = self._dispatch_fixture()
+        before_expiry = _dt(2026, 11, 27, 15, 0, 0, tzinfo=_tz.utc)
+        at_expiry = _dt(2026, 11, 27, 15, 0, 1, tzinfo=_tz.utc)
+        clock = mock.Mock(return_value=before_expiry)
+        write = _cli_main._write_dispatch_record
+
+        def expire_after_flush(path, document):
+            digest = write(path, document)
+            clock.return_value = at_expiry
+            return digest
+
+        with (self._stub_dispatch(mock.Mock(), expires_at_utc="2026-11-27T15:00:01Z") as (binding, start),
+              mock.patch.object(_cli_main, "_write_dispatch_record", side_effect=expire_after_flush)):
+            report = self._run(masters=masters, clock=clock)
+        binding.assert_called_once()
+        start.assert_not_called()
+        self.assertEqual(report["uploaded"], 0)
+        self.assertEqual(report["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertFalse((self.vault / "ch1-dispatch-S04_NEW.result.json").exists())
+
+    def test_partial_claim_does_not_hide_behind_an_old_legacy_success(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        ledger = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        raw = b'{"schema":"khattri-ch1-dispatch-intent-v1","slot_id":'
+        intent.write_bytes(raw)
+        legacy = json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": {
+            "S04_NEW": {"video_id": "legacyVID01", "recorded_at_utc": "2026-11-27T15:00:00Z"},
+        }}).encode()
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            torn = self._run(masters=masters)
+            ledger.write_bytes(legacy)
+            conflict = self._run(masters=masters)
+        self.assertEqual([r["receipts"][0]["state"] for r in (torn, conflict)], ["AWAITING_PROVIDER_RECONCILIATION"] * 2)
+        self.assertEqual(intent.read_bytes(), raw)
+        self.assertEqual(ledger.read_bytes(), legacy)
+        binding.assert_not_called()
+        start.assert_not_called()
+
+    def test_cutoff_at_claim_flush_prevents_first_write(self) -> None:
+        masters = self._dispatch_fixture()
+        open_time = _dt(2026, 11, 27, 16, 29, 59, tzinfo=_tz.utc)
+        close_time = _dt(2026, 11, 27, 16, 30, tzinfo=_tz.utc)
+        clock = mock.Mock(return_value=open_time)
+        write = _cli_main._write_dispatch_record
+
+        def reach_cutoff_after_flush(path, document):
+            digest = write(path, document)
+            clock.return_value = close_time
+            return digest
+
+        with (self._stub_dispatch(mock.Mock()) as (binding, start),
+              mock.patch.object(_cli_main, "_write_dispatch_record", side_effect=reach_cutoff_after_flush)):
+            refused = self._run(masters=masters, clock=clock)
+        binding.assert_called_once()
+        start.assert_not_called()
+        self.assertEqual(refused["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(refused["uploaded"], 0)
+        self.assertFalse((self.vault / "ch1-dispatch-S04_NEW.result.json").exists())
+
+    def test_global_stop_after_storage_still_prevents_first_write(self) -> None:
+        masters = self._dispatch_fixture()
+        sync = _cli_main.os.fsync
+
+        def stop_after_sync(fd):
+            sync(fd)
+            os.environ["CONTROL_PLANE_STOP"] = "1"
+
+        with (self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (_, start),
+              mock.patch.dict(os.environ, {"CONTROL_PLANE_STOP": "0"}),
+              mock.patch.object(_cli_main.os, "fsync", side_effect=stop_after_sync)):
+            report = self._run(masters=masters)
+        start.assert_not_called()
+        self.assertEqual(report["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(report["uploaded"], 0)
+
+    def test_linked_claim_is_a_hold_for_that_slot_only(self) -> None:
+        masters = self._dispatch_fixture()
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        target = self.tmp / "missing-blind-target.json"
+        try:
+            intent.symlink_to(target)
+        except (NotImplementedError, OSError):
+            self.skipTest("symlink fixtures unavailable on this host")
+        clock = mock.Mock(side_effect=[_dt(2026, 11, 27, 15, tzinfo=_tz.utc), _dt(2026, 11, 29, 15, tzinfo=_tz.utc)])
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            report = self._run(masters=masters, slots=["S04_NEW", "S05_NEW"], clock=clock)
+        binding.assert_not_called()
+        start.assert_not_called()
+        self.assertEqual([(r["slot_id"], r["state"]) for r in report["receipts"]],
+                         [("S04_NEW", "AWAITING_PROVIDER_RECONCILIATION"), ("S05_NEW", "AWAITING_MASTER_FILE")])
+        self.assertTrue(intent.is_symlink())
+        self.assertFalse(target.exists())
+
+    def test_missing_or_conflicting_result_holds_without_another_request(self) -> None:
+        masters = self._dispatch_fixture()
+        result_path = self.vault / "ch1-dispatch-S04_NEW.result.json"
+        real_write = _cli_main._write_dispatch_record
+
+        def fail_after_return(path, document):
+            if path == result_path:
+                raise OSError("fixture result storage failure")
+            return real_write(path, document)
+
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            with mock.patch.object(_cli_main, "_write_dispatch_record", side_effect=fail_after_return):
+                first = self._run(masters=masters)
+            replay = self._run(masters=masters)
+            raw = json.dumps({"schema": "khattri-ch1-dispatch-result-v1", "video_id": "fixtureVID1",
+                              "intent_sha256": "0" * 64, "recorded_at_utc": "2026-11-27T15:00:00Z"}).encode()
+            result_path.write_bytes(raw)
+            conflict = self._run(masters=masters)
+        start.assert_called_once()
+        binding.assert_called_once()
+        self.assertEqual(first["receipts"][0]["state"], "UPLOAD_CONFIRMED_RECEIPT_UNVERIFIED")
+        self.assertEqual([r["receipts"][0]["state"] for r in (replay, conflict)],
+                         ["AWAITING_PROVIDER_RECONCILIATION"] * 2)
+        self.assertEqual(result_path.read_bytes(), raw)
+
+    def test_success_uses_immutable_result_and_preserves_legacy_history(self) -> None:
+        masters = self._dispatch_fixture()
+        legacy = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        raw = b'{"schema":"khattri-ch1-stock-ledger-v1","uploads":{}}\n'
+        legacy.write_bytes(raw)
+        intent = self.vault / "ch1-dispatch-S04_NEW.intent.json"
+        result = self.vault / "ch1-dispatch-S04_NEW.result.json"
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {"privacyStatus": "private"}}) as (_, start):
+            first = self._run(masters=masters, slots=[UPLOAD_SLOT, UPLOAD_SLOT], max_attempts=2)
+            replay = self._run(masters=masters)
+        start.assert_called_once()
+        self.assertEqual([row["state"] for row in first["receipts"]], ["UPLOADED", "ALREADY_UPLOADED"])
+        self.assertEqual(first["uploaded"], 1)
+        self.assertEqual(replay["receipts"][0]["state"], "ALREADY_UPLOADED")
+        self.assertEqual(replay["receipts"][0]["video_id"], "fixtureVID1")
+        self.assertEqual(replay["attempts"], 0)
+        self.assertEqual(legacy.read_bytes(), raw)
+        self.assertTrue(intent.is_file())
+        self.assertEqual(json.loads(result.read_bytes())["video_id"], "fixtureVID1")
+
+    def test_corrupt_or_ambiguous_legacy_history_is_not_an_empty_ledger(self) -> None:
+        masters = self._dispatch_fixture()
+        ledger = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        for raw in (b'{not-json', b'{"schema":"khattri-ch1-stock-ledger-v1","uploads":{},"upl\\u006fads":{}}',
+                    b'{"schema":"khattri-ch1-stock-ledger-v1","uploads":{"S04_NEW":null}}'):
+            with self.subTest(raw=raw):
+                ledger.write_bytes(raw)
+                with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+                    replay = self._run(masters=masters)
+                binding.assert_not_called()
+                start.assert_not_called()
+                self.assertEqual(replay["receipts"][0]["state"], "UPLOAD_HISTORY_UNVERIFIED")
+                self.assertEqual(replay["attempts"], 0)
+                self.assertEqual(ledger.read_bytes(), raw)
+
+    def test_future_dated_receipts_are_not_treated_as_completed_uploads(self) -> None:
+        masters = self._dispatch_fixture()
+        legacy = self.vault / _cli_main.STOCK_LEDGER_FILENAME
+        result = self.vault / "ch1-dispatch-S04_NEW.result.json"
+        with self._stub_dispatch(lambda *_: {"video_id": "fixtureVID1", "status": {}}) as (binding, start):
+            first = self._run(masters=masters, clock=lambda: _dt(2026, 11, 27, 16, tzinfo=_tz.utc))
+            saved = result.read_bytes()
+            replay = self._run(masters=masters)
+            legacy.write_text(json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": {
+                "S04_NEW": {"video_id": "legacyVID01", "recorded_at_utc": "2099-01-01T00:00:00Z"},
+            }}), encoding="utf-8")
+            corrupt = self._run(masters=masters)
+        self.assertEqual(first["receipts"][0]["state"], "UPLOADED")
+        self.assertEqual(replay["receipts"][0]["state"], "AWAITING_PROVIDER_RECONCILIATION")
+        self.assertEqual(corrupt["receipts"][0]["state"], "UPLOAD_HISTORY_UNVERIFIED")
+        self.assertEqual(result.read_bytes(), saved)
+        binding.assert_called_once()
+        start.assert_called_once()
 
     def test_daemon_has_no_delete_or_wipe_call(self) -> None:
         source = Path(_cli_main.__file__).read_text(encoding="utf-8")

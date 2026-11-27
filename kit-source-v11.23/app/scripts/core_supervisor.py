@@ -104,8 +104,9 @@ def _present(path: Path) -> bool:
 def halt_reason(kit: Path, runtime: Path) -> str | None:
     if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
         return "stop_env"
-    for name, token in (("STOP", "stop"), ("PAUSE.flag", "pause"),
-                        ("SECURITY-HALT.flag", "security_halt"), ("ROLLBACK-REQUESTED.flag", "rollback_requested"),
+    for name, token in (("STOP", "stop"), ("PAUSE", "pause"), ("PAUSE.flag", "pause"),
+                        ("SECURITY-HALT", "security_halt"), ("SECURITY-HALT.flag", "security_halt"),
+                        ("ROLLBACK-REQUESTED", "rollback_requested"), ("ROLLBACK-REQUESTED.flag", "rollback_requested"),
                         ("UPDATE-HEALTH-REQUIRED.json", "update_health_unreconciled"),
                         (RESTART_MARKER, "kit_restart_required")):
         for folder in (kit, kit / "app", runtime):
@@ -296,6 +297,7 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
     progress_at = 0.0
     last = None
     reason = "interrupted"
+    hold = previous_status = None
     next_receipt = 0.0
     try:
         if not allowed() or boot_integrity() != 0 or not allowed():
@@ -332,12 +334,10 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
                     elif worker_ready and now - due.get("worker", now) >= 120:
                         delays.pop("worker", None)
             if not jobs and now >= due.get("worker", 0):
-                refusal = preflight()
+                hold = preflight()
                 now = clock()
-                if refusal:
+                if hold:
                     backoff("worker", now)
-                    status(runtime, "holding", jobs, respawns, refusal)
-                    next_receipt = now + 30
                 elif allowed() and before == _manifest_id(kit):
                     last = _heartbeat(runtime / "heartbeat.json")
                     jobs["worker"] = boot.OwnedJob("worker", _worker_argv(kit, runtime, worker_rel), kit.parent)
@@ -363,10 +363,14 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
                             print(f"V1_ROLE_HOLD role={role} reason=contained_start_failed", flush=True)
                         else:
                             respawns += int(role in due)
-            if now >= next_receipt:
-                state = ("running" if worker_ready and len(jobs) == len(sidecars) + 1 else
-                         "degraded" if worker_ready else "worker_starting" if jobs else "holding")
-                status(runtime, state, jobs, respawns)
+            state = ("running" if worker_ready and len(jobs) == len(sidecars) + 1 else
+                     "degraded" if worker_ready else "worker_starting" if jobs else "holding")
+            snapshot = state, hold, tuple((role, job.pid) for role, job in sorted(jobs.items()))
+            if snapshot != previous_status or now >= next_receipt:
+                # Replace obsolete diagnostics on transitions, not by clearing
+                # a marker or trusting any saved HOLD/heartbeat at startup.
+                status(runtime, state, jobs, respawns, hold)
+                previous_status = snapshot
                 next_receipt = now + 30
             sleep(TICK_SECONDS)
     except KeyboardInterrupt:

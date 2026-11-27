@@ -123,6 +123,33 @@ def verify_source(pin: dict, metadata: dict, exported: bytes) -> bool:
             and hashlib.sha256(exported).hexdigest() == pin["export_sha256"])
 
 
+def _retained_pin(item_id: object, record: dict) -> tuple[str, str, str] | None:
+    kept = _obj(record.get("retained_copy"))
+    kept_id, version, digest = kept.get("id"), kept.get("version"), kept.get("sha256")
+    if (record.get("kind") == "exact_duplicate" and _match(SAFE_ID, item_id)
+            and _version(record.get("version")) and record.get("unreferenced") is True
+            and _match(SAFE_ID, kept_id) and kept_id != item_id and _version(version)
+            and _match(SHA256, digest) and digest == record.get("sha256")
+            and kept.get("retained_outside_delete_and_trash") is True):
+        return kept_id, version, digest
+    return None
+
+
+def _conflicted_retained_ids(candidates: dict) -> set[str]:
+    """Scope-complete inventory: one exact pin per keeper, never disposable."""
+    pins: dict[str, tuple[str, str]] = {}
+    conflicts = set()
+    for item_id, record in candidates.items():
+        proof = _retained_pin(item_id, _obj(record))
+        if proof is None:
+            continue
+        kept_id, version, digest = proof
+        key = (version, digest)
+        if kept_id in candidates or pins.setdefault(kept_id, key) != key:
+            conflicts.add(kept_id)
+    return conflicts
+
+
 def audit_items(operator: dict, retention: dict, *, master: dict, exported: bytes, delete_folder: dict,
                 inventory: dict, items: list, now_utc: datetime) -> dict:
     """Recompute each verdict; previous advisory wait/ready states have no input role.
@@ -153,6 +180,7 @@ def audit_items(operator: dict, retention: dict, *, master: dict, exported: byte
         protected.update(ids)
     rows = [_obj(item) for item in items]
     identities = Counter(row["id"] for row in rows if _match(SAFE_ID, row.get("id")))
+    retained_conflicts = _conflicted_retained_ids(candidates) if source_ok and route_ok and inventory_ok else set()
 
     def review(row: dict) -> tuple[str, str]:
         item_id = row.get("id")
@@ -174,12 +202,13 @@ def audit_items(operator: dict, retention: dict, *, master: dict, exported: byte
         if (record.get("version") != row["version"] or record.get("sha256") != row["sha256"]
                 or record.get("unreferenced") is not True):
             return "SCOPED_WAIT", "exact_disposable_proof_missing"
+        # A contradictory keeper claim affects both the keeper if proposed
+        # as disposable and the duplicates which depend on it, in any batch.
+        if item_id in retained_conflicts:
+            return "SCOPED_WAIT", "retained_exact_copy_unverified"
         if record.get("kind") == "exact_duplicate":
-            kept = _obj(record.get("retained_copy"))
-            kept_id = kept.get("id")
-            if (not _match(SAFE_ID, kept_id) or kept_id in identities or kept_id == item_id
-                    or not _version(kept.get("version")) or kept.get("sha256") != row["sha256"]
-                    or kept.get("retained_outside_delete_and_trash") is not True):
+            kept = _retained_pin(item_id, record)
+            if kept is None or kept[0] in identities or kept[0] in retained_conflicts:
                 return "SCOPED_WAIT", "retained_exact_copy_unverified"
         elif record.get("kind") != "owned_disposable_scratch":
             return "SCOPED_WAIT", "disposable_provenance_unverified"
@@ -210,14 +239,27 @@ def _config_bytes(root: Path, rel: str) -> bytes:
     return data
 
 
+def _unique_config_fields(pairs: list[tuple[str, object]]) -> dict:
+    doc = dict(pairs)
+    if len(doc) != len(pairs):
+        raise ValueError("duplicate_config_field")
+    return doc
+
+
+def _reject_config_constant(_token: str) -> None:
+    raise ValueError("non_json_config_constant")
+
+
 def check_config(root: Path = ROOT) -> dict:
-    """Only compare the two checked-in root/kit contracts, not an installed kit."""
+    """Validate the two checked-in root/kit contracts, not an installed kit."""
     values = []
     for rel in (CONTRACT, RETENTION):
         raw = _config_bytes(root, rel)
         if raw != _config_bytes(root, f"kit-source-v11.23/app/{rel}"):
             raise ValueError("repo_kit_mirror_drift")
-        values.append(json.loads(raw))
+        # Equal bytes do not resolve contradictory fields within those bytes.
+        values.append(json.loads(raw, object_pairs_hook=_unique_config_fields,
+                                 parse_constant=_reject_config_constant))
     _rules(*values)
     return {"state": "SECTION_17_CONFIG_SYNCED", "mode": "METADATA_REVIEW_ONLY",
             "live_readiness_verified": False, "mutation_authorized": False}

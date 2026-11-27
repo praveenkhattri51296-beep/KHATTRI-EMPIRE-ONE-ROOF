@@ -1,10 +1,8 @@
 """Offline health doctor — one verdict over the whole 24/7 kit.
 
-Reads only what the kit already wrote (heartbeat, ledger, thermal, backup,
-TPM and audit reports) plus two live probes (disk free, updater dry-run),
-and writes ``runtime/health.json`` with ``state`` healthy / attention /
-critical. Read-only: it changes nothing, restarts nothing, uploads nothing,
-touches no network (the updater dry-run it shells out to is itself offline).
+Reads kit reports, checks disk free and compares the already-bound local
+release. Writes ``runtime/health.json`` with ``state`` healthy / attention /
+critical. No restart, upload, updater launch or network call.
 
 Checks:
 * worker_liveness   — heartbeat.json age (fresh <=180s / stale / missing)
@@ -16,8 +14,8 @@ Checks:
 * integrity         — quotes runtime/integrity-guard.json (halted = critical)
 * firewall          — quotes runtime/secret-firewall.json self-test verdict
 * audit_chain       — runs audit_receipts --verify (ok / broken / no_ledger)
-* update_pending    — runs auto_updater --once --dry-run against --sync-dir
-                      (none_available / available_<ver> / sync_not_configured)
+* update_pending    — checks the current bound local V1 release through the
+                      backup verifier; cannot select or approve an update
 
 ``critical`` means: worker heartbeat stale/missing, disk almost full, thermal
 critical, or the audit chain broken. Everything else is ``attention`` at
@@ -27,16 +25,18 @@ Exit codes: 0 healthy, 2 needs attention (attention or critical — the state
 field says which), 1 only when the report itself cannot be written.
 
 Usage:
-    python -I -B app/scripts/health_doctor.py  (Drive Desktop source auto-detected)
+    python -I -B app/scripts/health_doctor.py  (bound local V1 feed, if available)
 """
 from __future__ import annotations
 
 import json
 import shutil
+import stat
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from runpy import run_path
 
 SCHEMA = "KHATTRI_HEALTH_V1"
 REPORT_NAME = "health.json"
@@ -166,29 +166,21 @@ def _check_audit(scripts_dir: Path, runtime: Path) -> dict:
     return {"state": "attention", "detail": "audit_verify_inconclusive"}
 
 
-def _check_update_pending(scripts_dir: Path, kit_root: Path, runtime: Path,
-                          sync_dir: Path | None) -> dict:
-    if sync_dir is None:
-        return {"state": "unknown", "detail": "sync_not_configured"}
-    code, tail = _run_module(
-        scripts_dir, "auto_updater.py",
-        ["--kit-root", str(kit_root), "--runtime", str(runtime),
-         "--sync-dir", str(sync_dir), "--once", "--dry-run"], timeout=180)
-    # Updater dry-run semantics: exit 0 + would_update = newer kit waiting;
-    # exit 2 + UP_TO_DATE/NO_CANDIDATE = nothing to do. Parse the words, not
-    # just the code, so "up to date" is never misread as inconclusive.
-    if code == 127 or code == 126:
-        return {"state": "attention", "detail": "updater_module_unavailable"}
-    version = None
-    for line in tail.splitlines():
-        if "AUTO_UPDATE_CANDIDATE" in line and "version=" in line:
-            version = line.split("version=", 1)[1].strip()[:32]
-    if "would_update" in tail:
-        return {"state": "attention", "detail": "update_available",
-                "candidate": version}
-    if "AUTO_UPDATE_UP_TO_DATE" in tail or "AUTO_UPDATE_NO_CANDIDATE" in tail:
-        return {"state": "healthy", "detail": "no_update_available"}
-    return {"state": "attention", "detail": "updater_dry_run_inconclusive"}
+def _check_update_pending(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
+    # The legacy updater dry run now refuses by design. Reuse the same local
+    # release comparison as backup, not the retired discovery/apply CLI.
+    try:
+        sibling = Path(__file__).resolve(strict=True).with_name("backup_verify.py")
+        info = sibling.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
+            raise ValueError("unavailable_backup_verifier")
+        check = run_path(str(sibling))["_check_drive_sync"](kit_root, runtime, sync_dir)
+        state, detail = ("healthy" if check["state"] == "verified" else "unknown"), check["detail"]
+    except (OSError, ValueError, RuntimeError, TypeError, KeyError, ImportError, SyntaxError):
+        state, detail = "unknown", "bound_v1_observation_unavailable"
+    return {"state": state, "detail": detail, "scope": "bound_local_release_only",
+            "pending_update_verified": False}
 
 
 def build_report(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
@@ -199,19 +191,18 @@ def build_report(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
         "disk_free": _check_disk(),
         "thermal": _quote_report(runtime, "thermal-guard.json",
                                  {"normal"}, {"critical"}),
-        "backup": _quote_report(runtime, "backup-verify.json",
-                                {"verified", "verified_no_offline_attestation"}, set()),
+        "backup": _quote_report(runtime, "backup-verify.json", {"local_checks_passed"}, set()),
         "tpm": _quote_report(runtime, "tpm-readiness.json", {"ready"}, set()),
         "integrity": _quote_report(runtime, "integrity-guard.json",
                                    {"verified", "recovered"}, {"halted"}),
         "firewall": _check_firewall(runtime),
         "audit_chain": _check_audit(scripts_dir, runtime),
-        "update_pending": _check_update_pending(scripts_dir, kit_root, runtime, sync_dir),
+        "update_pending": _check_update_pending(kit_root, runtime, sync_dir),
     }
     states = {c["state"] for c in checks.values()}
     if "critical" in states:
         state = "critical"
-    elif "attention" in states:
+    elif states != {"healthy"}:
         state = "attention"
     else:
         state = "healthy"
@@ -235,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Offline health doctor (read-only).")
     ap.add_argument("--kit-root", default=str(default_kit), help="Kit root folder")
     ap.add_argument("--runtime", default="runtime", help="Runtime folder")
-    ap.add_argument("--sync-dir", default=None, help="Synced Drive folder (update check)")
+    ap.add_argument("--sync-dir", default=None, help="Optional exact match against the already-bound V1 core feed")
     ap.add_argument("--out", default=None, help="Output path (default <runtime>/health.json)")
     args = ap.parse_args(argv)
 

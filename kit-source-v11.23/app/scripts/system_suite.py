@@ -9,9 +9,8 @@ in ``runtime/system-suite.json`` for ``nightly_status.py`` (Owner review):
                          enforce 128 MB scratch hygiene
     3. tpm_readiness   — read-only TPM presence + TPM 2.0 signals + Ed25519
                          blind-ceremony verify-only probe
-    4. backup_verify   — 3-2-1-1-0 legs + temp-sandbox restore rehearsal
-                         (needs --sync-dir for the Drive leg, else that leg
-                         reports not_configured)
+    4. backup_verify   — local backup consistency and bound V1 feed checks;
+                         no restore, backup code execution or fallback
     5. secret_firewall — --self-test proves all 5 detection layers
     6. health_doctor   — whole-kit verdict over everything above
     7. audit seal      — appends a ``system_suite_run`` hash-chain receipt
@@ -19,15 +18,15 @@ in ``runtime/system-suite.json`` for ``nightly_status.py`` (Owner review):
 Every step is optional and every failure is recorded, never fatal: a missing
 input or a crashing module yields ``pending``/``error`` with a named reason,
 and the suite still runs the remaining steps. Changes nothing live, publishes
-nothing, zero network (all steps are offline; the health doctor's updater
-dry-run is itself a local read).
+nothing, zero network. Backup and health share the bound local release check;
+an explicit sync path cannot replace the saved binding.
 
 Exit code is always 0 when the summary is written (truth lives in ``state``:
 ``ok`` / ``partial`` / ``pending``); 1 only when the summary itself cannot
 be written.
 
 Usage (Owner laptop):
-    python -I -B app/scripts/system_suite.py  (Drive Desktop source auto-detected)
+    python -I -B app/scripts/system_suite.py  (bound local V1 feed, if available)
 """
 from __future__ import annotations
 
@@ -115,8 +114,7 @@ def build_summary(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
                                "tpm-readiness.json", {"ready", "not_observed"}),
         "backup_verify": _step(scripts_dir, runtime, "backup_verify",
                                "backup_verify.py", [*rt, *sync_args],
-                               "backup-verify.json",
-                               {"verified", "verified_no_offline_attestation"}),
+                               "backup-verify.json", {"local_checks_passed"}),
         "secret_firewall": _step(scripts_dir, runtime, "secret_firewall",
                                  "secret_firewall.py", [*rt, "--self-test"],
                                  "secret-firewall.json", {"blocking"}),
@@ -160,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run all kit system checks and summarize.")
     ap.add_argument("--kit-root", default=str(default_kit), help="Kit root folder")
     ap.add_argument("--runtime", default="runtime", help="Runtime folder")
-    ap.add_argument("--sync-dir", default=None, help="Synced Drive folder")
+    ap.add_argument("--sync-dir", default=None, help="Optional exact match against the already-bound V1 core feed")
     ap.add_argument("--out", default=None, help="Output path (default <runtime>/system-suite.json)")
     args = ap.parse_args(argv)
 

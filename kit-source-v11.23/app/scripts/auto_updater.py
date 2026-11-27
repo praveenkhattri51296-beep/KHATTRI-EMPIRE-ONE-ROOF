@@ -684,6 +684,40 @@ def _check_kit(kit_root: Path) -> tuple[int, list[str]]:
         return 1, [f"KIT_VERSION_CHECK_FAILED err={type(exc).__name__}"]
 
 
+_LEGACY_ROLLBACK_INPUTS = ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json")
+_LEGACY_HALT_NAMES = ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                      "ROLLBACK-REQUESTED", "RESTART-FOR-UPDATE.flag", *_LEGACY_ROLLBACK_INPUTS)
+
+
+def _rollback_input_stamp(path: Path) -> tuple[int, ...] | None:
+    """Identity of an optional fixture control; never open or follow it."""
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or getattr(info, "st_file_attributes", 0) & 0x400:
+        raise ValueError("rollback_input_not_plain")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _legacy_route_hold(*routes: Path, require_existing: bool = False) -> str | None:
+    try:
+        for value in routes:
+            path = value.absolute()
+            resolved = path.resolve(strict=require_existing)
+            if any(_core_live_slot(p) for route in (path, resolved) for p in (route, *route.parents)):
+                return "legacy_write_forbidden_in_core_live"
+            if path != resolved:
+                return "legacy_rehearsal_route_ambiguous"
+            if require_existing:
+                info = path.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                    return "legacy_rehearsal_route_ambiguous"
+    except (OSError, RuntimeError, ValueError):
+        return "legacy_rehearsal_route_unconfirmed"
+    return None
+
+
 def _legacy_write_hold(kit_root: Path, runtime_dir: Path, *extra: Path,
                        rollback: bool = False) -> str | None:
     """Block live-slot and halt-state changes even in imported test helpers."""
@@ -691,25 +725,23 @@ def _legacy_write_hold(kit_root: Path, runtime_dir: Path, *extra: Path,
         return "legacy_rehearsal_requires_posix"
     if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
         return "stop_requested"
-    flags = ("STOP", "PAUSE.flag", "SECURITY-HALT.flag")
-    if not rollback:
-        flags += ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag")
+    if reason := _legacy_route_hold(kit_root, runtime_dir, *extra):
+        return reason
     try:
-        for value in (kit_root, runtime_dir, *extra):
-            path = value.absolute()
-            resolved = path.resolve(strict=False)
-            if any(_core_live_slot(p) for route in (path, resolved) for p in (route, *route.parents)):
-                return "legacy_write_forbidden_in_core_live"
-            if path != resolved:
-                return "legacy_rehearsal_route_ambiguous"
-        for folder in (kit_root, kit_root / "app", runtime_dir):
+        folders = (kit_root, kit_root / "app", runtime_dir, *(p for root in extra for p in (root, root / "app")))
+        for folder in folders:
             try:
                 info = folder.lstat()
             except FileNotFoundError:
                 continue
             if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
                 return "legacy_rehearsal_route_ambiguous"
-            for name in flags:
+            for name in _LEGACY_HALT_NAMES:
+                if rollback and folder == runtime_dir and name in _LEGACY_ROLLBACK_INPUTS:
+                    # Only a plain marker in the designated fixture runtime is
+                    # an input to the rehearsal. It never conveys authority.
+                    _rollback_input_stamp(folder / name)
+                    continue
                 try:
                     (folder / name).lstat()
                 except FileNotFoundError:
@@ -890,12 +922,35 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
     deleted); the backup's items are renamed live; live Owner secrets
     (``.secure/``, tokens, flags, keys) OVERWRITE the backup's older copies
     because the live ones are current. A post-swap self-check gates the
-    commit: on failure the park is restored (nothing is lost either way).
-    Consumes ``ROLLBACK-REQUESTED.flag`` + ``UPDATE-HEALTH-REQUIRED.json``
-    on success and signals ``RESTART-FOR-UPDATE.flag``.
+    fixture commit before any such overlay. On a handled failure, compensate
+    the renames without deleting or replacing an unexpected entry. A failed
+    compensation leaves the copies where they are and requires stopped review.
+    This is not recoverable across arbitrary process or power loss.
+    Only the original plain runtime rollback inputs may be consumed, on
+    fixture success. A stop before the success overlay restores both copies
+    when possible, without consuming recovery inputs or signalling restart.
     """
     if reason := _legacy_write_hold(kit_root, runtime_dir, rollback=True):
         return 2, [f"AUTO_ROLLBACK_REFUSED reason={reason}"]
+
+    def recovery_inputs() -> dict[str, tuple[int, ...] | None]:
+        return {name: _rollback_input_stamp(runtime_dir / name) for name in _LEGACY_ROLLBACK_INPUTS}
+
+    try:
+        original_inputs = recovery_inputs()
+    except (OSError, ValueError):
+        return 2, ["AUTO_ROLLBACK_REFUSED reason=rollback_inputs_unverified"]
+
+    def recovery_hold(*extra: Path) -> str | None:
+        if reason := _legacy_write_hold(kit_root, runtime_dir, *extra, rollback=True):
+            return reason
+        try:
+            if recovery_inputs() != original_inputs:
+                return "rollback_inputs_changed"
+        except (OSError, ValueError):
+            return "rollback_inputs_unverified"
+        return None
+
     notes: list[str] = []
     live_manifest = _read_json(kit_root / "VERSION.json")
     live_ver = str((live_manifest or {}).get("version", "?"))
@@ -903,69 +958,90 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
     if not candidates:
         return 1, ["AUTO_ROLLBACK_REFUSED reason=no_verified_backup"]
     backup_dir, backup_ver = candidates[0]
+    if reason := recovery_hold(backup_dir):
+        return 2, [f"AUTO_ROLLBACK_REFUSED reason={reason}"]
     if require_owned_boot and not _same_owned_boot(kit_root, backup_dir):
         # The existing tasks still point to these launchers after a swap.
         # Never put legacy detached-process startup back under a live task.
         return 2, ["AUTO_ROLLBACK_REFUSED reason=backup_ownership_contract_changed"]
     notes.append(f"AUTO_ROLLBACK_SOURCE backup={backup_dir.name} version={backup_ver}")
 
+    live_app = kit_root / "app"
+    preserved_live = _collect_preserved_app_files(live_app)
+    sig_pre = _snapshot_signature_bundle(kit_root)
+    if reason := recovery_hold(backup_dir):
+        return 2, notes + [f"AUTO_ROLLBACK_REFUSED reason={reason}"]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    park_dir = runtime_dir / f"failed-{live_ver}-{stamp}"
+    safe_version = live_ver if len(live_ver) <= 32 and VERSION_RE.fullmatch(live_ver) else "unknown"
+    park_dir = runtime_dir / f"failed-{safe_version}-{stamp}"
     try:
         park_dir.mkdir(parents=True, exist_ok=False)
     except OSError as exc:
         return 1, notes + [f"AUTO_ROLLBACK_REFUSED reason=park_dir_unwritable err={type(exc).__name__}"]
 
-    live_app = kit_root / "app"
-    preserved_live = _collect_preserved_app_files(live_app)
-    sig_pre = _snapshot_signature_bundle(kit_root)
-
-    # 1. Park every replaceable live item (rename = atomic).
-    live_items = _replaceable_root_items(kit_root)
     parked: list[str] = []
-    try:
-        for name in live_items:
-            src = kit_root / name
-            if src.exists() or src.is_symlink():
-                os.rename(src, park_dir / name)
-                parked.append(name)
-    except OSError as exc:
-        for name in reversed(parked):
-            try:
-                os.rename(park_dir / name, kit_root / name)
-            except OSError:
-                pass
-        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=park_move_failed err={type(exc).__name__}"]
-
-    # 2. Move the backup's items live.
-    backup_items = _replaceable_root_items(backup_dir)
     placed: list[str] = []
 
-    def _restore_park() -> None:
-        for name in reversed(placed):
-            try:
-                target = kit_root / name
-                if target.is_dir() and not target.is_symlink():
-                    shutil.rmtree(target)
-                elif target.exists() or target.is_symlink():
-                    target.unlink()
-            except OSError:
-                pass
-        for name in reversed(parked):
-            try:
-                os.rename(park_dir / name, kit_root / name)
-            except OSError:
-                pass
+    def move_to_empty(source: Path, target: Path) -> None:
+        # Disposable stopped fixture only; this is not atomic no-replace
+        # against a foreign writer and cannot implement a live swap.
+        try:
+            target.lstat()
+        except FileNotFoundError:
+            os.rename(source, target)
+            return
+        raise FileExistsError("fixture destination already exists")
 
+    def compensate() -> str:
+        # STOP permits preserving the original fixture, not moving a copy
+        # through an ambiguous path to make the rehearsal look restored.
+        if _legacy_route_hold(kit_root, runtime_dir, backup_dir, park_dir, require_existing=True):
+            return "compensation_unverified_keep_stopped"
+        incomplete = False
+        for names, source, target in ((placed, kit_root, backup_dir), (parked, park_dir, kit_root)):
+            for name in reversed(names):
+                try:
+                    move_to_empty(source / name, target / name)
+                except OSError:
+                    incomplete = True  # Leave every conflicting copy untouched.
+        return "compensation_incomplete_keep_stopped" if incomplete else "fixture_state_restored"
+
+    def stop_after_move() -> tuple[int, list[str]] | None:
+        # A stop in app/ can have moved with the parked directory.
+        if reason := recovery_hold(backup_dir, park_dir):
+            return 2, notes + [f"AUTO_ROLLBACK_REFUSED reason={reason} {compensate()}"]
+        return None
+
+    # 1. Park the fixture's existing replaceable files.
     try:
-        for name in backup_items:
-            os.rename(backup_dir / name, kit_root / name)
+        for name in _replaceable_root_items(kit_root):
+            move_to_empty(kit_root / name, park_dir / name)
+            parked.append(name)
+    except OSError as exc:
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=park_move_failed err={type(exc).__name__} {compensate()}"]
+    if held := stop_after_move():
+        return held
+
+    # 2. Place the backup's items. A failed handoff must put them back, not
+    # delete them as if they were expendable staging files.
+    try:
+        for name in _replaceable_root_items(backup_dir):
+            move_to_empty(backup_dir / name, kit_root / name)
             placed.append(name)
     except OSError as exc:
-        _restore_park()
-        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=swap_failed err={type(exc).__name__}"]
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=swap_failed err={type(exc).__name__} {compensate()}"]
+    if held := stop_after_move():
+        return held
 
-    # 3. Live Owner secrets win over the backup's older copies (overwrite).
+    # 3. Before any legacy copy overlays, validate the candidate code. This
+    # check uses the shipped files, not the fixture's local secret material.
+    rc, check_notes = _check_kit(kit_root)
+    if held := stop_after_move():
+        return held
+    if rc != 0:
+        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=self_check_failed notes={check_notes[:3]} {compensate()}"]
+
+    # 4. Legacy success-only overlay: current fixture inputs win.
     restored = 0
     for old_path in preserved_live:
         try:
@@ -983,12 +1059,6 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
         except OSError:
             pass
 
-    # 4. Post-swap self-check gates the commit.
-    rc, check_notes = _check_kit(kit_root)
-    if rc != 0:
-        _restore_park()
-        return 1, notes + [f"AUTO_ROLLBACK_FAILED reason=self_check_failed notes={check_notes[:3]}"]
-
     try:
         if sig_pre:
             _copy_signature_bundle_into(kit_root, park_dir)
@@ -1000,6 +1070,28 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
                                  notes=sig_notes)
     except Exception:  # noqa: BLE001 - preservation must never break rollback
         sig_state = "preserved_partial"
+
+    # Once the fixture overlay has run, don't move the altered candidate back
+    # over the verified backup. Keep both copies stopped if a new hold appears.
+    if reason := recovery_hold(backup_dir, park_dir):
+        return 2, notes + [f"AUTO_ROLLBACK_REFUSED reason={reason} after_overlay_keep_stopped"]
+    try:
+        with (runtime_dir / "RESTART-FOR-UPDATE.flag").open("x", encoding="utf-8") as stream:
+            stream.write(f"rollback {live_ver} -> {backup_ver}\n")
+    except OSError:
+        return 2, notes + ["AUTO_ROLLBACK_REFUSED reason=restart_signal_unverified_keep_stopped"]
+    try:
+        if recovery_inputs() != original_inputs:
+            return 2, notes + ["AUTO_ROLLBACK_REFUSED reason=rollback_inputs_changed_keep_stopped"]
+        for name, original in original_inputs.items():
+            if original is None:
+                continue
+            marker = runtime_dir / name
+            if _rollback_input_stamp(marker) != original:
+                return 2, notes + ["AUTO_ROLLBACK_REFUSED reason=rollback_inputs_changed_keep_stopped"]
+            marker.unlink()  # Only the unchanged input to this disposable fixture.
+    except (OSError, ValueError):
+        return 2, notes + ["AUTO_ROLLBACK_REFUSED reason=rollback_inputs_unverified_keep_stopped"]
 
     rolled_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     _write_json_atomic(runtime_dir / "ROLLBACK-APPLIED.json", {
@@ -1014,18 +1106,6 @@ def rollback_once(kit_root: Path, runtime_dir: Path, *, require_owned_boot: bool
         "publish_authorized": False,
         "uploads_performed": 0,
     })
-    for marker in ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json"):
-        try:
-            p = runtime_dir / marker
-            if p.is_file() and not p.is_symlink():
-                p.unlink()
-        except OSError:
-            pass
-    try:
-        (runtime_dir / "RESTART-FOR-UPDATE.flag").write_text(
-            f"rollback {live_ver} -> {backup_ver}\n", encoding="utf-8")
-    except OSError:
-        pass
     notes.append(f"AUTO_ROLLBACK_APPLIED from={live_ver} to={backup_ver} "
                  f"parked={park_dir.name} preserved_restored={restored} "
                  f"signature={sig_state}")
@@ -1251,7 +1331,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--runtime", default="runtime",
                         help="Runtime folder (backups, markers, staging)")
     parser.add_argument("--sync-dir", default=None,
-                        help="Synced Drive kit folder (auto-detected when omitted)")
+                        help="Optional exact match against the already-bound V1 core feed")
     parser.add_argument("--once", action="store_true", help="Reserved apply flag; cutover is on HOLD")
     parser.add_argument("--dry-run", action="store_true",
                         help="Reserved legacy flag; use kit_version --review-v1-home for a pinned review")

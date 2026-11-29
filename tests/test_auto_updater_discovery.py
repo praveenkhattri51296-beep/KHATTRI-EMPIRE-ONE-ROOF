@@ -357,3 +357,65 @@ class CutoverRecoveryInspectionTests(unittest.TestCase):
                 capture_output=True,text=True,timeout=15)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertFalse(json.loads(result.stdout)['cutover_allowed'])
+
+
+class PackagedGenerationVerificationTests(unittest.TestCase):
+    _fixture = StagedPackageHandoffTests._fixture
+
+    def generation_fixture(self, root):
+        b,p,c,commit,loader=self._fixture(root)
+        generation=root/'generation';generation.mkdir()
+        scope=[]
+        with zipfile.ZipFile(p) as z:
+            for info in z.infolist():
+                rel=info.filename[len(b.ZIP_WRAPPER)+1:];scope.append(rel)
+                dest=generation/rel;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.read(info))
+        real=b._load
+        def load(path,tag):
+            return real(path,tag) if tag=='generation_inventory' else loader(path,tag)
+        return b,p,c,commit,generation,tuple(sorted(scope)),load
+
+    def verify(self, root, mutate=None, role='backup'):
+        b,p,c,commit,g,scope,loader=self.generation_fixture(root)
+        if mutate:mutate(g)
+        with patch.object(b,'_generation_scope',return_value=scope),patch.object(b,'_load',side_effect=loader):
+            return b.verify_packaged_generation(p,c,g,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                expected_commit=commit,expected_version='11.44.0',role=role)
+
+    def test_backup_and_active_all_payload_bytes_verified_without_authority(self):
+        for role in ('backup','active','staged'):
+            with self.subTest(role=role),tempfile.TemporaryDirectory() as td:
+                result=self.verify(Path(td),role=role)
+                self.assertTrue(result['packaged_generation_verified'])
+                self.assertEqual(result['checked_files'],3)
+                self.assertFalse(result['activation_allowed']);self.assertFalse(result['rollback_allowed'])
+                self.assertFalse(result['unpackaged_state_verified']);self.assertFalse(result['extra_files_verified'])
+
+    def test_missing_or_modified_shipped_file_refused(self):
+        for mutate in (lambda g:(g/'app/data.txt').unlink(),lambda g:(g/'app/data.txt').write_bytes(b'tampered')):
+            with tempfile.TemporaryDirectory() as td,self.assertRaises((OSError,ValueError)):
+                self.verify(Path(td),mutate)
+
+    def test_linked_payload_refused(self):
+        import os
+        for link in ('hard','symbolic'):
+            def mutate(g):
+                path=g/'app/data.txt'
+                if link=='hard':os.link(path,g/'alias')
+                else:
+                    path.rename(g/'original');path.symlink_to(g/'original')
+            with self.subTest(link=link),tempfile.TemporaryDirectory() as td,self.assertRaises((OSError,ValueError)):
+                self.verify(Path(td),mutate)
+
+    def test_runtime_credentials_not_traversed(self):
+        def mutate(g):
+            # A broken private/mutable route must not be followed or inspected.
+            (g/'runtime').symlink_to(g/'missing-private-directory')
+        with tempfile.TemporaryDirectory() as td:
+            self.assertTrue(self.verify(Path(td),mutate)['packaged_generation_verified'])
+
+    def test_package_extra_scope_refused_before_generation_file_reads(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,g,scope,loader=self.generation_fixture(Path(td))
+            with patch.object(b,'_generation_scope',return_value=scope+('unexpected.txt',)),patch.object(b,'_load',side_effect=loader),self.assertRaisesRegex(RuntimeError,'scope_mismatch'):
+                b.verify_packaged_generation(p,c,g,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')

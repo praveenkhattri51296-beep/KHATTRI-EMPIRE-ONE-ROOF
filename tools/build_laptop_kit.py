@@ -646,6 +646,61 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
 
 
 
+
+def _generation_scope() -> tuple[str, ...]:
+    """Trusted checkout inventory, never filesystem paths taken from a ZIP/index."""
+    source = REPO_ROOT / "kit-source-v11.23"
+    names = {p.relative_to(source).as_posix() for p in _kit_files(source)}
+    names.update((MANIFEST_NAME, INDEX_NAME, *(p.as_posix() for p in WORKER_KIT_TARGETS),
+                  *("app/pwa/" + name for name in PHONE_ASSET_NAMES)))
+    for rel in names:
+        parts = rel.split("/")
+        if (any(p in ("", ".", "..") or p.casefold() in
+                ("runtime", ".git", "secrets", "vault", "google_drive") for p in parts)
+                or "\\" in rel or ":" in rel
+                or any(p.casefold().startswith(".env") for p in parts)
+                or Path(rel).suffix.lower() in (".pem", ".key", ".enc", ".dpapi", ".pfx", ".p12")):
+            raise RuntimeError("generation_scope_not_public_payload")
+    return tuple(sorted(names))
+
+
+def verify_packaged_generation(package: Path, companion: Path, generation: Path, *,
+                                expected_sha256: str, expected_commit: str,
+                                expected_version: str, role: str = "staged") -> dict:
+    """Verify all shipped bytes for backup/activation review, never mutable state.
+
+    Fixed checkout inventory must equal the package inventory. No ZIP-selected
+    path is opened on disk. No manifest-only or partial-generation success.
+    """
+    if role not in ("staged", "backup", "active"):
+        raise RuntimeError("generation_role_invalid")
+    validate_staged_package(package, companion, expected_sha256=expected_sha256,
+                            expected_commit=expected_commit, expected_version=expected_version)
+    scope = _generation_scope()
+    members = {}
+    with zipfile.ZipFile(package) as archive:
+        prefix = ZIP_WRAPPER + "/"
+        if {i.filename[len(prefix):] for i in archive.infolist()} != set(scope):
+            raise RuntimeError("generation_package_scope_mismatch")
+        for rel in scope:
+            raw = archive.read(prefix + rel)
+            members[rel] = hashlib.sha256(raw).hexdigest(), len(raw)
+    inventory = _load(REPO_ROOT / "kit-source-v11.23/app/scripts/kit_version.py", "generation_inventory")
+    count, recheck = inventory._compare_fixed_files(generation.absolute(), scope, members)
+    if _sha256(package) != expected_sha256:
+        raise RuntimeError("generation_package_changed")
+    recheck()
+    # An immutable digest for exactly the verified packaged generation, including
+    # the manifest/index and all shipped files (not just the 47 manifest rows).
+    inventory_sha = hashlib.sha256(json.dumps(members, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return dict(schema="KHATTRI_PACKAGED_GENERATION_CHECK_V1", role=role,
+                packaged_generation_verified=True, checked_files=count,
+                payload_inventory_sha256=inventory_sha, zip_sha256=expected_sha256,
+                main_commit=expected_commit, version=expected_version,
+                unpackaged_state_verified=False, extra_files_verified=False,
+                activation_allowed=False, rollback_allowed=False, live_install_modified=False)
+
+
 def inspect_cutover_recovery(journal: Path, active_manifest: Path, backup_manifest: Path, *,
                              old_sha256: str, new_sha256: str, expected_version: str) -> dict:
     """Inspect crash state without executing a transaction or trusting journal paths.
@@ -734,6 +789,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--backup-manifest", type=Path)
     ap.add_argument("--old-manifest-sha256")
     ap.add_argument("--new-manifest-sha256")
+    ap.add_argument("--generation-root", type=Path, help="Compare all shipped bytes, never writes")
+    ap.add_argument("--generation-role", choices=("staged", "backup", "active"), default="staged")
     ap.add_argument("--check-package", type=Path, help="Read-only staged ZIP handoff check; never applies")
     ap.add_argument("--companion", type=Path, help="Staged SHA256 companion index")
     ap.add_argument("--expected-sha256", help="Independently reviewed ZIP digest")
@@ -751,7 +808,7 @@ def main(argv: list[str] | None = None) -> int:
     recovery_args = (args.active_manifest, args.backup_manifest, args.old_manifest_sha256, args.new_manifest_sha256)
     if args.inspect_cutover_journal is not None:
         if (not all(recovery_args) or args.check_package or args.offline_demo or args.require_clean_pin
-                or args.companion or args.expected_sha256):
+                or args.companion or args.expected_sha256 or args.generation_root):
             ap.error("journal inspection requires independent manifest paths and pins; no build/check modes")
         try:
             report = inspect_cutover_recovery(args.inspect_cutover_journal, args.active_manifest,
@@ -769,15 +826,20 @@ def main(argv: list[str] | None = None) -> int:
                 or args.offline_demo or args.require_clean_pin):
             ap.error("check-package requires companion, expected-sha256, main-commit and version; no build modes")
         try:
-            report = validate_staged_package(args.check_package, args.companion,
-                expected_sha256=args.expected_sha256, expected_commit=args.main_commit,
-                expected_version=args.version)
+            if args.generation_root is not None:
+                report = verify_packaged_generation(args.check_package, args.companion, args.generation_root,
+                    expected_sha256=args.expected_sha256, expected_commit=args.main_commit,
+                    expected_version=args.version, role=args.generation_role)
+            else:
+                report = validate_staged_package(args.check_package, args.companion,
+                    expected_sha256=args.expected_sha256, expected_commit=args.main_commit,
+                    expected_version=args.version)
         except (OSError, RuntimeError, ValueError, KeyError, zipfile.BadZipFile):
             print("KIT_HANDOFF_HOLD reason=package_validation_failed cutover_allowed=false")
             return 1
         print(json.dumps(report, sort_keys=True))
         return 0
-    if args.companion is not None or args.expected_sha256 is not None:
+    if args.companion is not None or args.expected_sha256 is not None or args.generation_root is not None or args.generation_role != "staged":
         ap.error("handoff pins require check-package")
     version = args.version.strip()
     try:

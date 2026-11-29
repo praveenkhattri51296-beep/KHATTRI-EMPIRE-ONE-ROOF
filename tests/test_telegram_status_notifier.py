@@ -446,3 +446,50 @@ class MilestoneDirectoryDurabilityTests(unittest.TestCase):
                 tsn._save_milestones(root,{'fixture':True})
             self.assertEqual(len(descriptors),1)
             with self.assertRaises(OSError):tsn.os.fstat(descriptors[0])
+
+
+class MilestoneOutboxInvariantTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def assert_held(self, doc):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);target=root/tsn.MILESTONE_OUTBOX
+            raw=json.dumps(doc).encode();target.write_bytes(raw);send=Mock()
+            with patch.object(tsn,'_save_milestones') as save:
+                self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'hold')
+            send.assert_not_called();save.assert_not_called()
+            self.assertEqual(target.read_bytes(),raw)
+
+    def valid(self):
+        return dict(schema=tsn.MILESTONE_SCHEMA,sequence=1,last_state='running',
+                    pending=dict(state='running',phase='pending',attempts=0,next_at=1000))
+
+    def test_missing_mandatory_fields_hold_without_reinitializing_or_sending(self):
+        for key in ('schema','sequence','last_state','pending'):
+            with self.subTest(key=key):
+                doc=self.valid();del doc[key];self.assert_held(doc)
+
+    def test_sequence_and_last_state_must_describe_same_event(self):
+        for changes in ({'sequence':0},{'sequence':0,'pending':None},
+                        {'last_state':None},{'last_state':[]},{'sequence':True}):
+            with self.subTest(changes=changes):
+                doc=self.valid();doc.update(changes);self.assert_held(doc)
+
+    def test_pending_event_state_must_match_last_observed_state(self):
+        for phase in ('pending','inflight','unknown'):
+            with self.subTest(phase=phase):
+                doc=self.valid();doc['pending'].update(state='stopped',phase=phase)
+                self.assert_held(doc)
+
+    def test_invalid_retry_time_including_huge_json_integer_holds(self):
+        for value in (-1,True,10**1000,float('inf'),float('nan')):
+            with self.subTest(kind=type(value).__name__,negative=value == -1):
+                doc=self.valid();doc['pending']['next_at']=value;self.assert_held(doc)
+
+    def test_huge_caller_time_holds_before_read_or_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);send=Mock()
+            with patch.object(tsn,'_read_json') as read,patch.object(tsn,'_save_milestones') as save:
+                self.assertEqual(tsn.milestone_tick(root,now=10**1000,sender=send),'hold')
+            read.assert_not_called();save.assert_not_called();send.assert_not_called()
+            self.assertEqual(list(root.iterdir()),[])

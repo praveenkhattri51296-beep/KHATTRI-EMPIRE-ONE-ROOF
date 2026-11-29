@@ -315,8 +315,16 @@ def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> s
     """
     import time
     from datetime import datetime, timezone
+    def valid_time(value):
+        # JSON integers may exceed float range; malformed local state must HOLD,
+        # not crash the owned nightly hook or reach a sender.
+        try:
+            return type(value) in (int, float) and value >= 0 and math.isfinite(value)
+        except OverflowError:
+            return False
+
     now = time.time() if now is None else now
-    if type(now) not in (int, float) or not math.isfinite(now) or now < 0:
+    if not valid_time(now):
         return 'hold'
     target = runtime / MILESTONE_OUTBOX
     doc = _read_json(target)
@@ -324,16 +332,20 @@ def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> s
         if target.exists() or target.is_symlink():
             return 'hold'
         doc = dict(schema=MILESTONE_SCHEMA, last_state=None, sequence=0, pending=None)
-    if (doc.get('schema') != MILESTONE_SCHEMA or type(doc.get('sequence')) is not int
-            or doc['sequence'] < 0 or (doc.get('last_state') is not None and (not isinstance(doc.get('last_state'), str) or doc['last_state'] not in _MILESTONE_STATES))):
+    if (not {'schema', 'sequence', 'last_state', 'pending'} <= doc.keys()
+            or doc.get('schema') != MILESTONE_SCHEMA or type(doc.get('sequence')) is not int
+            or doc['sequence'] < 0
+            or (doc['sequence'] == 0 and (doc['last_state'] is not None or doc['pending'] is not None))
+            or (doc['sequence'] > 0 and (not isinstance(doc['last_state'], str)
+                                       or doc['last_state'] not in _MILESTONE_STATES))):
         return 'hold'
     pending = doc.get('pending')
     if pending is not None:
         if (not isinstance(pending, dict) or not isinstance(pending.get('state'), str) or pending['state'] not in _MILESTONE_STATES
                 or pending.get('phase') not in ('pending', 'inflight', 'unknown')
                 or type(pending.get('attempts')) is not int or not 0 <= pending['attempts'] <= 1000000
-                or type(pending.get('next_at')) not in (int, float)
-                or not math.isfinite(pending['next_at'])):
+                or pending['state'] != doc['last_state']
+                or not valid_time(pending.get('next_at'))):
             return 'hold'
         if pending['phase'] in ('inflight', 'unknown'):
             # Retiring a pinned ambiguous event never retries it or confirms delivery.

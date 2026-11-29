@@ -663,3 +663,36 @@ class NightlyStatusPublicationTests(unittest.TestCase):
             with patch.object(n,'build_status',return_value={}),patch('runpy.run_path') as hook:
                 self.assertEqual(n._write_once(root,runtime,runtime/'nightly-status.json'),1)
             hook.assert_not_called();self.assertEqual(list(real.iterdir()),[])
+
+
+class MilestoneConcurrentTargetTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def test_new_or_replaced_outbox_is_preserved_and_sender_blocked(self):
+        for existing in (False,True):
+            with self.subTest(existing=existing),tempfile.TemporaryDirectory() as td:
+                root=Path(td);self.fixture(root);target=root/tsn.MILESTONE_OUTBOX
+                if existing:
+                    tsn._save_milestones(root,dict(schema=tsn.MILESTONE_SCHEMA,last_state=None,sequence=0,pending=None))
+                real=tsn.os.fsync;changed=False;send=Mock()
+                def race(fd):
+                    nonlocal changed
+                    real(fd)
+                    if not changed:
+                        changed=True
+                        if target.exists():target.rename(root/'parked-outbox')
+                        target.write_bytes(b'concurrent outbox')
+                with patch.object(tsn.os,'fsync',side_effect=race),self.assertRaisesRegex(OSError,'outbox changed before replacement'):
+                    tsn.milestone_tick(root,now=1000,sender=send)
+                send.assert_not_called();self.assertEqual(target.read_bytes(),b'concurrent outbox')
+                self.assertEqual(list(root.glob('.telegram-milestones-*.tmp')),[])
+
+    def test_inplace_target_edit_during_staging_is_preserved(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/tsn.MILESTONE_OUTBOX
+            doc=dict(schema=tsn.MILESTONE_SCHEMA,last_state=None,sequence=0,pending=None)
+            tsn._save_milestones(root,doc);real=tsn.os.fsync
+            def edit(fd):real(fd);target.write_bytes(b'inplace edit')
+            with patch.object(tsn.os,'fsync',side_effect=edit),self.assertRaisesRegex(OSError,'outbox changed before replacement'):
+                tsn._save_milestones(root,doc)
+            self.assertEqual(target.read_bytes(),b'inplace edit');self.assertEqual(list(root.glob('.telegram-milestones-*.tmp')),[])

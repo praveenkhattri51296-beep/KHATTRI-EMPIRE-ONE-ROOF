@@ -239,15 +239,31 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
     encoded = json.dumps(doc, sort_keys=True, allow_nan=False).encode('utf-8')
     if len(encoded) > MAX_STATUS_BYTES:
         raise OSError('outbox exceeds byte limit')
-    for parent in (*reversed(runtime.absolute().parents), runtime.absolute()):
-        info = parent.lstat()
-        if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-            raise OSError('unsafe runtime')
-    runtime_identity = (info.st_dev, info.st_ino)
+    runtime = runtime.absolute()
+    def route_identity():
+        route = []
+        for parent in (*reversed(runtime.parents), runtime):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe runtime')
+            route.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(route)
+    route = route_identity()
+    runtime_identity = route[-1][:2]
     target = runtime / MILESTONE_OUTBOX
-    if target.exists() or target.is_symlink():
-        if _read_local_bytes(target) is None:
+    def target_identity():
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, 'st_file_attributes', 0) & 0x400):
             raise OSError('unsafe outbox')
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    original = target_identity()
+    if original is not None and _read_local_bytes(target) is None:
+        raise OSError('unsafe outbox')
     fd, name = tempfile.mkstemp(prefix='.telegram-milestones-', suffix='.tmp', dir=runtime)
     scratch = Path(name)
     created = None
@@ -255,7 +271,8 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
     def owns(path):
         try:
             parent, entry = runtime.lstat(), path.lstat()
-            return (created is not None and (parent.st_dev, parent.st_ino) == runtime_identity
+            return (created is not None and route_identity() == route
+                    and (parent.st_dev, parent.st_ino) == runtime_identity
                     and stat.S_ISDIR(parent.st_mode)
                     and not getattr(parent, 'st_file_attributes', 0) & 0x400
                     and stat.S_ISREG(entry.st_mode) and entry.st_nlink == 1
@@ -272,6 +289,8 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
             os.fsync(stream.fileno())
         if not owns(scratch) or _read_local_bytes(scratch) != encoded or not owns(scratch):
             raise OSError('staged outbox changed')
+        if target_identity() != original:
+            raise OSError('outbox changed before replacement')
         os.replace(name, target)
         if not owns(target) or _read_local_bytes(target) != encoded or not owns(target):
             raise OSError('published outbox changed')

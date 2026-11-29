@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import math
 import os
 import re
@@ -108,6 +109,96 @@ def _health_label(value):
     return value if isinstance(value, str) and value in {'healthy', 'attention', 'critical', 'unknown', 'degraded'} else None
 
 
+EVIDENCE_FILE = "verification-evidence.json"
+EVIDENCE_SCHEMA = "KHATTRI_VERIFICATION_EVIDENCE_V1"
+EVIDENCE_AREAS = ("installed_runtime", "drive", "dropbox", "telegram", "reboot")
+
+
+def verification_observation(doc: object, version: dict, *, now: datetime | None = None) -> dict:
+    """Correlate supplied non-secret evidence; never authenticate its provenance.
+
+    Producers supply this opt-in record through their existing guarded writer.
+    Merely matching local fields cannot establish native/provider acceptance.
+    Unknown fields are never forwarded into the cross-agent manifest.
+    """
+    result = {"schema": "KHATTRI_VERIFICATION_OBSERVATION_V1",
+              "scope": "supplied_records_only", "independently_verified": False,
+              "execution_authorized": False, "areas": {k: "missing" for k in EVIDENCE_AREAS}}
+    if not isinstance(doc, dict) or not doc:
+        return result
+    result['areas'] = {k: 'invalid' for k in EVIDENCE_AREAS}
+    def digest(value):
+        return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+    def instant(value):
+        if _time_label(value) is None:
+            return None
+        try:
+            return datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            return None
+    release = doc.get('release')
+    run = doc.get('run_id')
+    if (doc.get('schema') != EVIDENCE_SCHEMA or not isinstance(release, dict)
+            or _version_label(release.get('version')) is None
+            or release['version'] != version.get('version')
+            or not digest(release.get('worker_sha256'))
+            or release['worker_sha256'] != version.get('worker_sha256')
+            or not digest(release.get('index_sha256'))
+            or not isinstance(run, str) or not re.fullmatch(r'[0-9a-f]{32}', run)):
+        return result
+    now = datetime.now(timezone.utc) if now is None else now
+    if now.tzinfo is None or now.utcoffset() is None:
+        return result
+    records = doc.get('records')
+    if not isinstance(records, dict):
+        return result
+    for area in EVIDENCE_AREAS:
+        item = records.get(area)
+        if item is None:
+            result['areas'][area] = 'missing'
+            continue
+        if not isinstance(item, dict) or item.get('run_id') != run or item.get('index_sha256') != release['index_sha256']:
+            continue
+        sampled, expires = instant(item.get('observed_utc')), instant(item.get('expires_utc'))
+        if sampled is None or expires is None or not 0 < (expires - sampled).total_seconds() <= 86400:
+            continue
+        if not sampled <= now <= expires:
+            result['areas'][area] = 'not_current'
+            continue
+        valid = False
+        if area == 'installed_runtime':
+            valid = (item.get('version') == release['version']
+                     and item.get('primary_worker_sha256') == release['worker_sha256']
+                     and item.get('secondary_worker_sha256') == release['worker_sha256']
+                     and item.get('observed_index_sha256') == release['index_sha256'])
+        elif area in ('drive', 'dropbox'):
+            captured = instant(item.get('provider_modified_utc'))
+            valid = (digest(item.get('local_sha256')) and captured is not None and captured <= sampled
+                     and digest(item.get('route_sha256')) and digest(item.get('revision_sha256')))
+            if area == 'drive':
+                valid = valid and item.get('provider_sha256') == item.get('local_sha256')
+            else:
+                # Existing native bridge receipts are bounded below one 4MiB block.
+                size = item.get('size_bytes')
+                valid = (valid and type(size) is int and 0 < size <= MAX_REPORT_BYTES
+                         and item.get('content_hash') == hashlib.sha256(
+                             bytes.fromhex(item['local_sha256'])).hexdigest())
+        elif area == 'telegram':
+            valid = (item.get('destination_matched') is True and digest(item.get('destination_sha256'))
+                     and type(item.get('message_id')) is int and item['message_id'] > 0
+                     and type(item.get('event_sequence')) is int and item['event_sequence'] > 0)
+        elif area == 'reboot':
+            valid = (digest(item.get('previous_boot_sha256')) and digest(item.get('current_boot_sha256'))
+                     and item['previous_boot_sha256'] != item['current_boot_sha256']
+                     and digest(item.get('previous_state_sha256'))
+                     and item.get('recovered_state_sha256') == item['previous_state_sha256']
+                     and item.get('directory_sync_observed') is True
+                     and item.get('owned_supervisor_recovered') is True)
+        if valid:
+            result['areas'][area] = 'correlated_supplied_record'
+    return result
+
+
 def build_manifest(kit_root: Path, runtime: Path) -> dict:
     version = _json(kit_root / "VERSION.json")
     heartbeat = _json(runtime / "heartbeat.json")
@@ -131,6 +222,7 @@ def build_manifest(kit_root: Path, runtime: Path) -> dict:
             "google_drive_folder_ids": DRIVE_IDS,
             "github_repositories": [GITHUB_REPOSITORY],
         },
+        "verification": verification_observation(_json(runtime / EVIDENCE_FILE), version),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,
             # Prefer the current worker schema; a malformed canonical value

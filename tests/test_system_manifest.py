@@ -209,3 +209,63 @@ class ManifestRouteAndPublicationTests(unittest.TestCase):
             with mock.patch('sys.stdout',new_callable=io.StringIO):self.assertEqual(module.main(args),0)
             doc=json.loads((root/'runtime'/'SYSTEM-MANIFEST.json').read_bytes())
             self.assertFalse(doc['system']['publish_authorized'])
+
+
+class SuppliedVerificationEvidenceTests(unittest.TestCase):
+    def fixture(self):
+        import hashlib
+        from datetime import datetime, timezone
+        release=dict(version='11.99.0',worker_sha256='a'*64,index_sha256='b'*64)
+        run='c'*32
+        common=dict(run_id=run,index_sha256='b'*64,observed_utc='2026-11-25T00:00:00Z',expires_utc='2026-11-25T00:05:00Z')
+        records={area:dict(common) for area in module.EVIDENCE_AREAS}
+        records['installed_runtime'].update(version='11.99.0',primary_worker_sha256='a'*64,
+            secondary_worker_sha256='a'*64,observed_index_sha256='b'*64)
+        for area in ('drive','dropbox'):
+            records[area].update(local_sha256='d'*64,provider_modified_utc=common['observed_utc'],route_sha256='e'*64,revision_sha256='f'*64)
+        records['drive']['provider_sha256']='d'*64
+        records['dropbox'].update(size_bytes=123,content_hash=hashlib.sha256(bytes.fromhex('d'*64)).hexdigest())
+        records['telegram'].update(destination_matched=True,destination_sha256='e'*64,message_id=12,event_sequence=1)
+        records['reboot'].update(previous_boot_sha256='a'*64,current_boot_sha256='b'*64,
+            previous_state_sha256='d'*64,recovered_state_sha256='d'*64,directory_sync_observed=True,owned_supervisor_recovered=True)
+        return dict(schema=module.EVIDENCE_SCHEMA,release=release,run_id=run,records=records),release,datetime(2026,11,25,0,1,tzinfo=timezone.utc)
+
+    def test_all_five_correlate_without_authority_or_private_field_forwarding(self):
+        doc,version,now=self.fixture();doc['private']='do-not-forward'
+        result=module.verification_observation(doc,version,now=now)
+        self.assertEqual(set(result['areas'].values()),{'correlated_supplied_record'})
+        self.assertFalse(result['execution_authorized']);self.assertFalse(result['independently_verified'])
+        self.assertNotIn('do-not-forward',json.dumps(result));self.assertNotIn('a'*64,json.dumps(result))
+
+    def test_release_and_per_record_run_pin_mismatches_refuse(self):
+        doc,version,now=self.fixture();doc['release']=dict(doc['release'],worker_sha256='f'*64)
+        self.assertEqual(set(module.verification_observation(doc,version,now=now)['areas'].values()),{'invalid'})
+        doc,version,now=self.fixture();doc['records']['drive']['run_id']='d'*32
+        self.assertEqual(module.verification_observation(doc,version,now=now)['areas']['drive'],'invalid')
+
+    def test_missing_expired_and_unknown_offset_are_explicit(self):
+        doc,version,now=self.fixture();del doc['records']['drive']
+        doc['records']['dropbox']['expires_utc']='2026-11-25T00:00:30Z'
+        doc['records']['telegram']['observed_utc']='2026-11-25T00:00:00-00:00'
+        result=module.verification_observation(doc,version,now=now)['areas']
+        self.assertEqual(result['drive'],'missing');self.assertEqual(result['dropbox'],'not_current');self.assertEqual(result['telegram'],'invalid')
+
+    def test_hash_reboot_and_boolean_boundary_regressions(self):
+        cases=(('dropbox','content_hash','d'*64),('dropbox','size_bytes',True),
+               ('drive','provider_sha256','a'*64),('reboot','current_boot_sha256','a'*64),
+               ('reboot','directory_sync_observed',1),('telegram','message_id',True),
+               ('installed_runtime','secondary_worker_sha256','f'*64))
+        for area,key,value in cases:
+            doc,version,now=self.fixture();doc['records'][area][key]=value
+            with self.subTest(area=area,key=key):self.assertEqual(module.verification_observation(doc,version,now=now)['areas'][area],'invalid')
+
+    def test_existing_manifest_reads_only_bounded_expected_evidence_file(self):
+        doc,version,_=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir();(root/'VERSION.json').write_text(json.dumps(version))
+            (runtime/module.EVIDENCE_FILE).write_text(json.dumps(doc))
+            result=module.build_manifest(root,runtime)
+            self.assertEqual(result['verification']['scope'],'supplied_records_only')
+            self.assertFalse(result['verification']['independently_verified'])
+            (runtime/module.EVIDENCE_FILE).write_text('{"schema":1,"schema":2}')
+            self.assertEqual(set(module.build_manifest(root,runtime)['verification']['areas'].values()),{'missing'})

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from datetime import datetime, timezone
@@ -96,21 +97,27 @@ def _parse_time(value: object) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip().replace("Z", "+00:00")
+    if re.search(r"-00(?::?00){0,2}(?:[.,]0+)?$", text):
+        return None  # Negative zero is an unknown offset, not UTC evidence.
     try:
         stamp = datetime.fromisoformat(text)
     except ValueError:
         return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
+    if stamp.tzinfo is None or stamp.utcoffset() is None:
+        return None  # Unknown timezone is not evidence of UTC publication.
     return stamp
 
 
 def _as_float(value: object) -> float | None:
+    if isinstance(value, bool):
+        return None
     try:
         number = float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    return number if number == number else None  # reject NaN
+    # CTR is a percentage; impossible/non-finite values are not observations.
+    # Keep numeric strings supported for existing imported analytics.
+    return number if math.isfinite(number) and 0 <= number <= 100 else None
 
 
 def make_title_b(title: str) -> str | None:
@@ -153,7 +160,10 @@ def rescue_plan_for(video: dict, now: datetime) -> dict:
     ctr = _as_float(video.get("ctr"))
     age_hours = None
     if published is not None:
-        age_hours = max(0.0, (now - published).total_seconds() / 3600.0)
+        age_hours = (now - published).total_seconds() / 3600.0
+        if age_hours < 0:
+            return {"video_id": video_id, "title": title, "state": "unknown",
+                    "reason": "publish_time_in_future"}
 
     if ctr is None or age_hours is None:
         return {"video_id": video_id, "title": title, "state": "unknown",

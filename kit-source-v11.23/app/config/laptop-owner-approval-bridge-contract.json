@@ -31,6 +31,23 @@
     "command_allowlist_required": true,
     "owner_visible_kill_switch_required": true
   },
+  "owner_signature_policy": {
+    "state": "DESIGNED_NOT_PROVISIONED",
+    "algorithm": "Ed25519",
+    "payload_encoding": "RFC8785_JSON_CANONICALIZATION",
+    "trust_anchor_fingerprint_required": true,
+    "trust_anchor_fingerprint_source": "owner-local-out-of-band-confirmation",
+    "trust_anchor_fingerprint_provisioned": false,
+    "public_key_supplied_with_request_is_authority": false,
+    "private_key_location": "owner-local-hardware-backed-vault",
+    "private_key_exported": false,
+    "signed_fields": ["action", "target", "nonce", "issued_at", "expires_at", "device_id", "scope", "contract_sha256"],
+    "maximum_signature_age_seconds": 300,
+    "one_time_nonce_required": true,
+    "replay_rejected": true,
+    "cloud_attestation_authorizes_laptop": false,
+    "verifier_deployed": false
+  },
   "default_capability": {
     "mode": "READ_ONLY_METADATA",
     "candidate_drives": [
@@ -81,8 +98,17 @@
   },
   "current_evidence": {
     "google_drive_owner_guardian_v4_package_matches_repository_md5": true,
-    "google_drive_personal_encrypted_vault_folder_has_active_vault_files": false,
-    "dropbox_used_bytes": 0,
+    "google_drive_personal_encrypted_vault_folder_has_active_vault_files": true,
+    "google_drive_vault_metadata_observation": {
+      "observed_on": "2026-11-21",
+      "folder_owner_only": true,
+      "direct_child_folders": 2,
+      "my_vault_01_direct_items": 7,
+      "nested_c9r_named_files": 2,
+      "content_opened": false,
+      "laptop_sync_verified": false,
+      "account_quota_bytes": null
+    },
     "laptop_c_e_f_g_inventory_observed": false,
     "laptop_c_d_e_f_g_inventory_observed": false,
     "trading_material_touched": false
@@ -106,5 +132,5 @@
       "the protected KHATTRI folder without fresh exact permission"
     ]
   },
-  "truth": "The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation. CH2 laptop sync remains PENDING until owner approval and device-initiated session."
+  "truth": "This static contract records no verified device agent or remote session for this bridge model; its readiness flags are not a live host probe and do not establish that the owner's laptop is offline or that a separately installed historical bridge is absent. Owner reports Windows and Wi-Fi ON with 24/7 availability; current authenticated binding remains unverified here. This model forbids permanent unattended remote sessions and arbitrary remote shells; reuse only an authorized device-initiated bounded session. A live score requires verified identity and bounded operation. CH2 laptop sync remains PENDING under this contract until its owner approval and device-initiated session requirements pass."
 }

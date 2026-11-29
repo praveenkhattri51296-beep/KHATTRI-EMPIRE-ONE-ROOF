@@ -6,19 +6,25 @@ import argparse
 import hashlib
 import json
 import shlex
+import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRUTH = ROOT / "toonbaazi/truth.json"
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+from scripts.v1_release_evidence import _read, _object
 
 
 def load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+    raw, _ = _read(path.absolute(), 2_000_000)
+    return _object(raw)
 
 
 def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    raw, _ = _read(path.absolute(), 2_000_000)
+    return hashlib.sha256(raw).hexdigest()
 
 
 def verify() -> dict:
@@ -82,6 +88,16 @@ def verify() -> dict:
     page_score = truth["active_episode"].get("active_revision_page_score", {})
     if page_score.get("reported") != 84 or page_score.get("raw") != 93 or page_score.get("evidence_cap") != 84:
         failures.append("exact active page score drift")
+    # The compact score index must describe this revision, not the historical
+    # comparison candidate. This checks consistency, never awards a new score.
+    page_rows = [row for row in truth.get("scores", [])
+                 if isinstance(row, dict) and row.get("id") == "active_script_exact_page_review"]
+    fields = {"raw_value": "raw", "evidence_cap": "evidence_cap", "value": "reported"}
+    if (len(page_rows) != 1 or any(
+            type(page_rows[0].get(key)) is not int
+            or page_rows[0][key] != page_score.get(source_key)
+            for key, source_key in fields.items())):
+        failures.append("active page score summary drift")
 
     comparison = load(ROOT / "toonbaazi/production/episodes/tb-s01e01/ultimate-battle/comparison.json")
     totals = {key: sum(row[key] for row in comparison["dimensions"].values()) for key in (
@@ -105,7 +121,9 @@ def verify() -> dict:
     )
     if any(state.get(key) is not False for key in required_false):
         failures.append("ready was confused with proven")
-    if state.get("verified_external_receipts") != 0 or state.get("required_external_receipts") != 6:
+    if (type(state.get("verified_external_receipts")) is not int
+            or type(state.get("required_external_receipts")) is not int
+            or state.get("verified_external_receipts") != 0 or state.get("required_external_receipts") != 6):
         failures.append("external receipt state drift")
     if truth.get("freeze", {}).get("status") != "OPEN":
         failures.append("truth was frozen before proof and owner approval")
@@ -163,7 +181,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true", help="Verify all authority, score, proof and freeze boundaries")
     args = parser.parse_args()
-    result = verify()
+    try:
+        result = verify()
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
+        result = {"ok": False, "proven": False, "release_ready": False,
+                  "failures": ["truth input unavailable, malformed or unsafe"]}
     if args.verify:
         print(json.dumps(result, indent=2))
     else:

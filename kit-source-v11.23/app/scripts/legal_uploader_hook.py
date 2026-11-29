@@ -5,8 +5,8 @@ every precondition for a real ``videos.insert`` WITHOUT any network call, in
 the same order as the repo authority (``main.py::build_upload_execution_gate``
 + ``scripts/ch1_launch_schedule_gate.py::verify_publish_consent``):
 
-    1. Owner consent proof (3 paths, outside this kit, size-bounded)
-    2. Ed25519 signature over the consent bytes (OpenSSL ``pkeyutl -verify``)
+    1. Signed consent document + signature (outside this kit, size-bounded)
+    2. Ed25519 verification using the bundled gate's approved public key
     3. Consent claims (exact key set, prohibitions, window, slot scope,
        channel binding, per-slot hashes vs the locked schedule)
     4. Private-vault OAuth session (presence-only probe; secret values are
@@ -31,16 +31,15 @@ Exit codes: 0 READY (nothing executed), 3 BLOCKED_* (nothing executed),
 
 Usage (Owner laptop, consent + vault live OUTSIDE this kit folder):
     python -I -B app/scripts/legal_uploader_hook.py --slot S01_A --vault <vault-dir> ^
-        --consent <consent.json> --owner-pubkey <owner-ed25519.pem> ^
+        --consent <consent.json> ^
         --consent-signature <consent.sig> --asset <video.mp4> --thumbnail <thumb.jpg>
 """
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
-import shutil
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,11 +65,7 @@ CONSENT_REQUIRED_KEYS = (
     "cross_pillar_assets",
 )
 CONSENT_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-CONSENT_CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
-MAX_CONSENT_BYTES = 64 * 1024
-MAX_OWNER_PUBKEY_BYTES = 8 * 1024
-MAX_OWNER_SIGNATURE_BYTES = 1 * 1024
 MAX_VAULT_SESSION_BYTES = 64 * 1024
 MAX_SCHEDULE_BYTES = 512 * 1024
 MAX_UPLOAD_BYTES = 128 * 1024 * 1024 * 1024
@@ -118,21 +113,17 @@ def _outside_kit(path: Path, kit_root: Path) -> bool:
         return True
 
 
-def _openssl_ed25519_verify(pubkey: Path, message: Path, signature: Path) -> tuple[bool, str]:
-    binary = shutil.which("openssl")
-    if not binary:
-        return False, "openssl_binary_not_found"
-    try:
-        proc = subprocess.run(
-            [binary, "pkeyutl", "-verify", "-pubin", "-inkey", str(pubkey),
-             "-rawin", "-in", str(message), "-sigfile", str(signature)],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False, "openssl_execution_failed"
-    if proc.returncode != 0:
-        return False, "ed25519_signature_mismatch"
-    return True, ""
+def _load_signed_consent_gate():
+    """Resolve the bundled verifier, even when invoked under isolated Python."""
+    verifier = Path(__file__).resolve().with_name("ch1_launch_schedule_gate.py")
+    if verifier.is_symlink() or not verifier.is_file():
+        raise ValueError("bundled_consent_verifier_absent")
+    spec = importlib.util.spec_from_file_location("_kit_ch1_consent_gate", verifier)
+    if spec is None or spec.loader is None:
+        raise ValueError("bundled_consent_verifier_unloadable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _parse_utc(value: object) -> datetime | None:
@@ -177,7 +168,7 @@ def verify_consent(
     *,
     slot_id: str,
     consent_path: Path | None,
-    owner_pubkey_path: Path | None,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path | None,
     schedule: dict,
     now: datetime | None = None,
@@ -193,42 +184,24 @@ def verify_consent(
     }
     failures: list[str] = report["failures"]
 
-    if consent_path is None and owner_pubkey_path is None and consent_signature_path is None:
-        failures.append("owner_consent_not_supplied")
+    try:
+        verifier = _load_signed_consent_gate()
+        payload, state, proof_failures = verifier.read_verified_owner_consent_bytes(
+            kit_root, consent_path, consent_signature_path, owner_pubkey_path=owner_pubkey_path,
+        )
+    except (ImportError, AttributeError, OSError, SyntaxError, ValueError, RuntimeError):
+        report["state"] = "CONSENT_VERIFIER_UNAVAILABLE"
+        failures.append("bundled_consent_verifier_unavailable")
         return report
-    if not all(p is not None for p in (consent_path, owner_pubkey_path, consent_signature_path)):
-        report["state"] = "CONSENT_PROOF_INCOMPLETE"
-        failures.append("all_three_owner_proof_paths_required")
-        return report
-    assert consent_path is not None and owner_pubkey_path is not None
-    assert consent_signature_path is not None
-
-    # Proof material must be real files OUTSIDE this kit (Owner vault).
-    for label, item, limit in (
-        ("consent", consent_path, MAX_CONSENT_BYTES),
-        ("pubkey", owner_pubkey_path, MAX_OWNER_PUBKEY_BYTES),
-        ("signature", consent_signature_path, MAX_OWNER_SIGNATURE_BYTES),
-    ):
-        if not _outside_kit(item, kit_root):
-            failures.append(f"owner_proof_{label}_inside_kit")
-        elif item.is_symlink() or not item.is_file():
-            failures.append(f"missing_or_unsafe_{label}")
-        elif not 0 < item.stat().st_size <= limit:
-            failures.append(f"invalid_size_{label}")
-    if failures:
-        report["state"] = "CONSENT_PROOF_PATH_REJECTED"
-        return report
-
-    ok, reason = _openssl_ed25519_verify(owner_pubkey_path, consent_path, consent_signature_path)
-    if not ok:
-        report["state"] = "CONSENT_SIGNATURE_INVALID"
-        failures.append(reason)
+    if payload is None:
+        report["state"] = state
+        failures.extend(proof_failures)
         return report
     report["owner_verified"] = True
 
     try:
-        document = json.loads(consent_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        document = verifier.parse_verified_consent_document(payload)
+    except (ValueError, RecursionError):
         report["state"] = "CONSENT_DOCUMENT_INVALID"
         failures.append("consent_document_unreadable_or_invalid_json")
         return report
@@ -280,8 +253,8 @@ def verify_consent(
         failures.append("consent_max_uploads_invalid")
 
     channel_id = document.get("channel_id")
-    if not isinstance(channel_id, str) or not CONSENT_CHANNEL_ID_RE.fullmatch(channel_id):
-        failures.append("consent_channel_id_missing_or_malformed")
+    if channel_issue := verifier.ch1_consent_channel_failure(channel_id):
+        failures.append(channel_issue)
 
     slots = {s.get("slot_id"): s for s in schedule.get("slots", []) if isinstance(s, dict)}
     slot_doc = slots.get(slot_id)
@@ -313,8 +286,10 @@ def verify_consent(
     report["authorized"] = True
     report["state"] = "CONSENT_VERIFIED_DRY_RUN"
     report["authorization_id"] = document.get("authorization_id")
+    report["not_before_utc"] = document.get("not_before_utc")
     report["expires_at_utc"] = document.get("expires_at_utc")
     report["channel_id"] = document.get("channel_id")
+    report["max_uploads"] = max_uploads
     return report
 
 
@@ -404,25 +379,42 @@ def probe_vault(vault_path: Path | None, kit_root: Path) -> dict:
     return probe
 
 
+def _read_launch_schedule(path: Path, verifier) -> tuple[dict, str]:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("unsafe launch schedule")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_SCHEDULE_BYTES + 1)
+    if not 0 < len(raw) <= MAX_SCHEDULE_BYTES:
+        raise ValueError("invalid launch schedule length")
+    schedule = verifier.parse_verified_consent_document(raw)
+    if not isinstance(schedule, dict) or not isinstance(schedule.get("slots"), list):
+        raise ValueError("invalid launch schedule")
+    json.dumps(schedule, allow_nan=False)  # also reject NaN/Infinity and overflowed numbers
+    return schedule, hashlib.sha256(raw).hexdigest()
+
+
 def build_hook_report(
     kit_root: Path,
     *,
     slot_id: str,
     consent_path: Path | None,
-    owner_pubkey_path: Path | None,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path | None,
     asset_path: Path | None,
     thumbnail_path: Path | None,
     schedule_path: Path,
     vault_path: Path | None,
 ) -> dict:
-    """Prove every E4(d) precondition offline. Closed by default."""
+    """Check the E4(d) offline preconditions. Closed by default."""
     report: dict = {
         "schema": SCHEMA,
         "phase": PHASE,
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "slot_id": slot_id,
-        "upload_authorized": False,
+        "upload_authorized": False,  # Offline gate only; never a live publish grant.
+        "provider_account_binding_verified": False,
+        "publish_authorized": False,
+        "owner_offline_publish_authorized": False,
         "upload_executed": False,
         "network_call_executed": False,
         "delete_capable": False,
@@ -432,19 +424,14 @@ def build_hook_report(
     }
     failures: list[str] = report["failures"]
 
-    # Locked schedule first (consent binds against it).
+    # Bind both the gate and the later execution plan to these exact bytes.
     try:
-        if schedule_path.is_symlink() or not schedule_path.is_file():
-            raise OSError("missing")
-        if schedule_path.stat().st_size > MAX_SCHEDULE_BYTES:
-            raise ValueError("oversized")
-        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
-        if not isinstance(schedule, dict):
-            raise ValueError("not_object")
-    except (OSError, ValueError):
+        schedule, schedule_sha256 = _read_launch_schedule(schedule_path, _load_signed_consent_gate())
+    except (ImportError, AttributeError, OSError, SyntaxError, ValueError, RuntimeError):
         report["state"] = "BLOCKED_SCHEDULE"
         failures.append("ch1_launch_schedule_unreadable")
         return report
+    report["schedule_sha256"] = schedule_sha256
 
     consent = verify_consent(
         kit_root, slot_id=slot_id, consent_path=consent_path,
@@ -461,8 +448,11 @@ def build_hook_report(
         failures.extend(consent.get("failures") or ["owner_consent_not_authorized"])
         report["state"] = "BLOCKED_CONSENT"
         return report
+    report["signed_channel_id"] = consent.get("channel_id")
     report["authorization_id"] = consent.get("authorization_id")
+    report["not_before_utc"] = consent.get("not_before_utc")
     report["expires_at_utc"] = consent.get("expires_at_utc")
+    report["max_uploads"] = consent.get("max_uploads")
 
     vault = probe_vault(vault_path, kit_root)
     report["vault"] = vault
@@ -513,10 +503,12 @@ def build_hook_report(
                 expected = (slot_doc or {}).get(key)
                 if key == "v3_thumbnail":
                     expected = (expected or {}).get("sha256")
-                if _sha256_file(item) != expected:
+                actual = _sha256_file(item)
+                if actual != expected:
                     failures.append(f"{label}_hash_mismatch")
                 else:
                     report[f"{label}_hash_verified"] = True
+                    report[f"{label}_sha256"] = actual
 
     if failures:
         report["state"] = "BLOCKED_ASSETS"
@@ -525,10 +517,9 @@ def build_hook_report(
     report["upload_authorized"] = True
     report["state"] = "READY_FOR_OWNER_LAPTOP_EXECUTION"
     report["truth"] = (
-        "Every precondition verified offline: unexpired Ed25519 Owner consent bound to this "
-        "exact slot and asset hashes, private-vault OAuth session with a least-privilege scope "
-        "firewall, private privacy only. Phase 1 executes nothing: no network call, no upload, "
-        "no deletion and no wipe was performed by this hook."
+        "Offline preflight passed: CH1 slot consent and declared vault scopes checked; "
+        "local file hashes checked when supplied. Provider account/scopes and host are not "
+        "verified here. No network call, upload, deletion or wipe was performed."
     )
     return report
 
@@ -554,7 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--runtime", default="runtime", help="Runtime folder for the report")
     ap.add_argument("--slot", required=True, help="CH1 slot id (e.g. S01_A)")
     ap.add_argument("--consent", default=None, help="Owner consent JSON (outside the kit)")
-    ap.add_argument("--owner-pubkey", default=None, help="Owner Ed25519 public key PEM (outside the kit)")
+    ap.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy; cannot select the trusted key")
     ap.add_argument("--consent-signature", default=None, help="Detached signature over the consent bytes")
     ap.add_argument("--asset", default=None, help="Video file to hash-bind")
     ap.add_argument("--thumbnail", default=None, help="Thumbnail file to hash-bind")

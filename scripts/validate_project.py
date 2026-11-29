@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import selectors
 import signal
@@ -15,6 +16,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+from autopilot.safety import stop_requested
+
 # Explicit reviewed commands, in the same order as the local portions of control-plane.yml.
 STEPS = [
     ('snapshot_budget', ['scripts/snapshot_budget_gate.py']),
@@ -63,23 +68,32 @@ MAX_OUTPUT_BYTES = 2_000_000
 
 def run_command(command, cwd, env, timeout):
     """Hash merged output while enforcing a byte and time limit, without storing it."""
+    if (type(timeout) not in (int, float) or not 0 < timeout <= MAX_STEP_SECONDS
+            or not math.isfinite(timeout)):
+        return {'exit_code': None, 'error': 'invalid resource limit'}
+    if stop_requested(Path(cwd))[0]:
+        return {'exit_code': None, 'error': 'STOP active'}
+    from scripts.run_bounded_tests import STOP_POLL_SECONDS, _wait_for_exit
     process = None
     error = None
     digest = hashlib.sha256()
     size = 0
     deadline = time.monotonic() + timeout
     try:
-        process = subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.PIPE,
+        process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, start_new_session=True)
         with selectors.DefaultSelector() as selector:
             selector.register(process.stdout, selectors.EVENT_READ)
             while selector.get_map():
+                if stop_requested(Path(cwd))[0]:
+                    error = 'STOP active'; break
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     error = 'timeout'; break
-                events = selector.select(remaining)
+                events = selector.select(min(remaining, STOP_POLL_SECONDS))
                 if not events:
-                    error = 'timeout'; break
+                    continue
                 chunk = os.read(process.stdout.fileno(), min(65536, MAX_OUTPUT_BYTES - size + 1))
                 if not chunk:
                     selector.unregister(process.stdout); break
@@ -88,22 +102,22 @@ def run_command(command, cwd, env, timeout):
                     error = 'output budget exceeded'; break
                 digest.update(chunk)
             if not error:
-                try:
-                    process.wait(timeout=max(0, deadline - time.monotonic()))
-                except subprocess.TimeoutExpired:
-                    error = 'timeout'
+                error = _wait_for_exit(process, deadline, lambda: stop_requested(Path(cwd))[0])
     except OSError:
         error = 'could not start or read command'
+    except BaseException:
+        # Preserve the original exception, including owner interruption, while
+        # ensuring cleanup does not wait on an unterminated child group.
+        error = 'command interrupted'
+        raise
     finally:
         if process is not None:
-            if error:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-            process.wait()
-            if process.stdout:
-                process.stdout.close()
+            from scripts.run_bounded_tests import _cleanup_process
+            cleanup_error = _cleanup_process(process)
+            if cleanup_error:
+                error = cleanup_error
+    if stop_requested(Path(cwd))[0]:
+        error = 'STOP active'
     if error:
         return {'exit_code': None, 'error': error}
     return {'exit_code': process.returncode, 'output_sha256': digest.hexdigest(), 'output_bytes': size}
@@ -111,8 +125,7 @@ def run_command(command, cwd, env, timeout):
 
 def _unbound_main():
     """Block before any test or transport until checkout authorization exists."""
-    stop = os.environ.get('CONTROL_PLANE_STOP', '').strip().lower() in ('1', 'true', 'yes', 'stop')
-    if stop or os.path.lexists(ROOT / 'STOP'):
+    if stop_requested(ROOT)[0]:
         failure = 'CONTROL_PLANE_STOP'
     else:
         # A successful PR metadata check alone is not a checkout authorization.
@@ -143,7 +156,7 @@ OWNER_ORIGINAL_ALLOWLIST_SHA256 = "0a475b69e944d2b568976c4d2b43d7d724a85e707c843
 
 
 def main():
-    if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop") or os.path.lexists(ROOT / "STOP"):
+    if stop_requested(ROOT)[0]:
         return _unbound_main()
     try:
         try:
@@ -176,8 +189,7 @@ def main():
     passed = 0
     failure = None
     for name, command in STEPS:
-        if (os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in ("1", "true", "yes", "stop")
-                or os.path.lexists(ROOT / "STOP")):
+        if stop_requested(ROOT)[0]:
             failure = "CONTROL_PLANE_STOP"
             break
         remaining = MAX_TOTAL_SECONDS - (time.monotonic() - start)
@@ -204,6 +216,9 @@ def main():
     ok = failure is None and passed == completed == len(STEPS)
     if ok and not owner_review.runtime_authorized(ROOT, require_clean=False):
         failure = "OWNER_AUTHORIZATION_OR_CHECKOUT_CHANGED"
+        ok = False
+    if ok and stop_requested(ROOT)[0]:
+        failure = "CONTROL_PLANE_STOP"
         ok = False
     binding = ("OWNER_DELEGATED_EXACT_HEAD" if os.environ.get("OWNER_VALIDATION_CONTEXT") == "owner-delegated-pr"
                else "CURRENT_MAIN_EXACT_HEAD")

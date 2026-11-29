@@ -35,6 +35,17 @@ class CIDigestEvidenceTests(unittest.TestCase):
             digest.update(b'\0' + values[path] + b'\0')
         return values, digest.hexdigest()
 
+    def test_json_evidence_rejects_nonfinite_constants_and_exponent_overflow(self):
+        path = 'config/synthetic-digest.json'
+        allowed = frozenset({path})
+        for literal in ('NaN', 'Infinity', '-Infinity', '1e999', '-1e999'):
+            self.put(path, ('{"nested":[{"value":' + literal + '}]}').encode())
+            with self.subTest(literal=literal), self.assertRaises(ValueError):
+                evidence.load_json(self.root, path, allowed, gate.read_regular)
+        self.put(path, b'{"nested":[{"value":1.25}],"missing":null}')
+        self.assertEqual(evidence.load_json(self.root, path, allowed, gate.read_regular),
+                         {'nested': [{'value': 1.25}], 'missing': None})
+
     def test_episode_tree_requires_exact_reviewed_files_and_rehashes_bytes(self):
         values, expected = self.tree_fixture()
         allowed = frozenset(values)
@@ -98,6 +109,52 @@ class CIDigestEvidenceTests(unittest.TestCase):
         self.assertEqual(set(reads), {evidence.CREATIVE_LAB, evidence.EPISODES})
         with self.assertRaises(ValueError):
             evidence.creative_digest(gate.ROOT, allowed - {evidence.EPISODES}, gate.read_regular)
+
+    def test_creative_options_require_unambiguous_ids_and_nonnegative_integer_complexity(self):
+        import copy
+        valid = {'count': {'minimum': 1, 'maximum': 200}, 'hard_gates': [],
+                 'dimensions': {name: [{'id': name, 'complexity': 1}] for name in evidence.CREATIVE_DIMENSIONS}}
+        bank = {'jobs': [{'slug': 'tb-s01e01'}]}
+        first = evidence.CREATIVE_DIMENSIONS[0]
+        for complexity in (True, 1.5, '2', -1, None):
+            lab = copy.deepcopy(valid); lab['dimensions'][first][0]['complexity'] = complexity
+            with self.subTest(complexity=complexity), patch.object(evidence, 'load_json', side_effect=[lab, bank]):
+                with self.assertRaises(ValueError):
+                    evidence.creative_digest(self.root, frozenset(), gate.read_regular)
+        lab = copy.deepcopy(valid); lab['dimensions'][first].append(dict(lab['dimensions'][first][0]))
+        with patch.object(evidence, 'load_json', side_effect=[lab, bank]), self.assertRaises(ValueError):
+            evidence.creative_digest(self.root, frozenset(), gate.read_regular)
+
+    def test_creative_identity_delimiter_rejected_before_product_in_both_paths(self):
+        from autopilot import creative_engine as producer
+        # Different recipes otherwise have exactly the same joined identity.
+        first = {name: {'id': name} for name in producer.DIMENSION_ORDER}
+        second = {name: dict(item) for name, item in first.items()}
+        a, b = producer.DIMENSION_ORDER[:2]
+        first[a]['id'], first[b]['id'] = 'a|b', 'c'
+        second[a]['id'], second[b]['id'] = 'a', 'b|c'
+        self.assertEqual(producer._signature(first), producer._signature(second))
+        lab = json.loads((gate.ROOT / evidence.CREATIVE_LAB).read_text())
+        bank = json.loads((gate.ROOT / evidence.EPISODES).read_text())
+        lab['dimensions'][a][0]['id'] = 'ambiguous|option'
+        for mode in ('producer', 'verifier'):
+            with self.subTest(mode=mode), patch.object(producer.itertools, 'product',
+                    side_effect=AssertionError('ambiguous identity enumerated')):
+                with self.assertRaises(ValueError):
+                    if mode == 'producer':
+                        with patch.object(producer, '_load', side_effect=[lab, bank]):
+                            producer.generate_battle(self.root, 'tb-s01e01', 200)
+                    else:
+                        with patch.object(evidence, 'load_json', side_effect=[lab, bank]):
+                            evidence.creative_digest(self.root, frozenset(), gate.read_regular)
+
+    def test_negative_agent_index_cannot_bind_last_row_digest(self):
+        value = 'a' * 64
+        report = {'agents': [{'name': 'creative_room', 'detail': {'digest': value}}]}
+        with patch.object(evidence, 'creative_digest', return_value=value) as derive:
+            self.assertFalse(evidence.classify_agent_field(self.root, report,
+                ('agents', -1, 'detail', 'digest'), value, frozenset(), gate.read_regular))
+        derive.assert_not_called()
 
     def test_creative_combinatorial_explosion_is_blocked(self):
         dimensions = {name: [{'id': str(i)} for i in range(16)] for name in evidence.CREATIVE_DIMENSIONS}

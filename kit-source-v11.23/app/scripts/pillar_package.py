@@ -153,6 +153,10 @@ def _package_for(pillar: str, words: list[str]) -> dict:
 
 def build_package(idea: str) -> tuple[dict | None, str]:
     """Return (package, reason). package is None when the idea is refused."""
+    if not isinstance(idea, str):
+        return None, "input_not_text"
+    if len(idea) > 200:
+        return None, "input_too_long"
     words = idea.strip().split()
     if len(words) != 3:
         return None, f"idea_must_be_exactly_3_words got={len(words)}"
@@ -194,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
 
     package, reason = build_package(args.idea)
     if package is None:
-        print(f"PILLAR_PACKAGE_REFUSED reason={reason} idea={args.idea!r}", flush=True)
+        print(f"PILLAR_PACKAGE_REFUSED reason={reason}", flush=True)
         return 1
 
     runtime = Path(clean_path_arg(args.runtime)).expanduser()

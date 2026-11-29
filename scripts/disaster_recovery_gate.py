@@ -32,9 +32,17 @@ def load(path: Path) -> dict[str, Any]:
 
 
 def head_sha(root: Path) -> str | None:
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=root, text=True, capture_output=True
-    )
+    try:
+        from scripts.safe_improvement_runner import _task_environment
+    except ModuleNotFoundError:
+        from safe_improvement_runner import _task_environment
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True, capture_output=True,
+            stdin=subprocess.DEVNULL, env=_task_environment(), timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
     value = result.stdout.strip()
     return value if result.returncode == 0 and GIT_SHA.fullmatch(value) else None
 

@@ -1,18 +1,25 @@
 # CH1 (`@unfortunatelyhuman_`) Live YouTube Setup, Unlist, V3 Thumbnails & Lifetime Guardrail Runbook
 
+> **Current execution: HOLD.** The [one V1 rule reference and identity HOLD](../README.md#khattri-supreme-v1--start-here)
+> is separate from runtime authorization. CH1 public Go-Live remains manual;
+> CH2, Instagram and Facebook remain prep-only. These are the unchanged code
+> locks, not an authorization inferred from a Doc. A verified signature is
+> exact-scope evidence, not a substitute for policy, account or host checks.
+> FILE 04 v19's older wording is historical; do not treat it as a fallback rulebook.
+
 > **Historical status snapshot (2026-11-20 / PR #161), not current authorization:**
 > Sections E4(a)-(c) were reported as implemented and committed slots were reported
-> false. Later source review confirms a network-capable root uploader exists, but
-> deployment, Owner identity, policy precedence, consent/vault contents, laptop state,
-> and historical YouTube uploads are not established by this snapshot. The verifier's
-> caller-supplied key lacks an independently pinned Owner fingerprint. Preserve the
-> old E4 description as history only; do not treat `publish_authorized` gate semantics
-> or old “zero uploads/no consent” wording as proof of present or historical state.
+> false. Current source contains a guarded network-capable root uploader and the
+> CH1 consent gate verifies a signed approval against the previously approved
+> Ed25519 public key. The public key itself is not approval or device attestation. Deployment, policy precedence, consent/vault
+> contents, laptop state and historical uploads are not established by this
+> snapshot. Preserve the old E4 description as history only; do not treat a
+> `publish_authorized` flag or old “zero uploads/no consent” wording as proof.
 
 ## 1. Lifetime Owner Guardrails (Gate-Derived Fail-Closed)
 
 Enforced by `config/ch1-youtube-launch-schedule.json` and `scripts/ch1_launch_schedule_gate.py`:
-- `publish_authorized = false` per committed slot at rest. Historical E4 gate-derived semantics do not by themselves resolve current policy precedence or authenticate Owner identity. Consent/vault presence is unknown; a supplied-key signature is not an independently pinned Owner identity. Do not infer authorization from a flag or old policy claim.
+- `publish_authorized = false` per committed slot at rest. A verified signature from the approved key is required for exact-slot consent; an arbitrary supplied key cannot prove Owner identity. Actual live consent and vault usability are unknown. Do not infer authorization from a flag or old policy claim.
 - `automated_direct_youtube_push_allowed = false`.
 - `delete_existing_videos_allowed = false` / `unlist_only_policy = true` (old/mismatched channel videos are **Unlisted only**, never permanently deleted).
 - `locked_originals_immutable = true` (locked A CLEAN, B DARK-VOICE-V3, C FIRST-PIC-V3 videos, their 3 voices, and original DP/Banner remain byte-for-byte untouched).
@@ -83,29 +90,46 @@ Pre-staged means format, metadata, language/air-gap rules, thumbnails and target
 
 - `publish_authorized`, `auto_upload_enabled`, `scheduler_active` and `performance_tracking_active` are `false` for every non-CH1 platform, and `scripts/ch1_launch_schedule_gate.py` fails closed if any of them flips.
 - A 2026-11-19 Owner-laptop host order is recorded historically, but the laptop/runtime has not been directly attested in this audit. GitHub scheduled runs remain best-effort and are not evidence of an Owner-hosted runtime.
-- No single GO/flag flip is sufficient authority. Committed publish flags are false, policy precedence remains unresolved, and source capability does not prove deployment or consent. A merged PR never establishes Owner identity or live authorization.
-- Protected OAuth-vault contents and real Owner consent were not inspected here. Do not assert they are absent or present. The reviewed verifier accepts a caller-supplied public key without a pinned Owner fingerprint; live publishing remains held until policy is resolved and Owner identity is independently authenticated.
+- No single GO/flag flip is sufficient authority. FILE 04 v19 records the older RULE 9/33 wording as history and the committed publish flags remain false. Source capability or a merged PR never establishes deployment or valid live consent.
+- Protected OAuth-vault contents and real Owner consent were not inspected here. Do not assert they are absent or present. The verifier uses the approved public key from reviewed source, not a caller-supplied signing identity. Live publishing remains held pending applicable signed consent, policy and host verification.
 
-### If any of this drifts
+### Owner offline: prep continues; publishing remains gated
 
-Run `python3 scripts/ch1_launch_schedule_gate.py --summary-only`. It prints `CH1_LAUNCH_KIT_OK` when every locked value matches and `CH1_LAUNCH_KIT_BLOCKED` otherwise, and it never prints hashes. Blocked means stop and fix the config — never weaken the gate to clear the message.
+A verified running host can do approved prep, monitoring and routine rechecks
+without the Owner present. Strictness is on agents and the system: they own the
+`--summary-only` schedule check and other read-only diagnostics. An unchanged
+mismatch is an internal HOLD, not another approval request. Recheck the same
+approved inputs at bounded intervals; resume only the checks that recover, and
+keep unaffected safe work going. Never switch feeds, reuse another platform's
+credentials, bypass STOP/PAUSE, or retry a held publish as if it were approved.
+The approval inbox is for a specific Owner decision once its prerequisites are
+ready, not for routine tests or repeated status confirmation.
+
+Publish authority is distinct. A named-platform GO only opens a separate review;
+it does not flip flags. CH1 public Go-Live remains manual under the existing execution locks, and
+CH2, Instagram and Facebook remain prep-only. For any separately approved future
+unattended publish path, require advance signed scope and independently verified
+asset, account, host, time-window and limit bindings. Neither the signed-input
+checker nor its exit code alone attests a deployment or authorizes a public upload.
+24/7 is an operating goal; verify uptime separately with fresh native and provider
+receipts. No such uptime is inferred from this runbook or an offline test.
 
 ---
 
 # CH1 Live-Auto Activation Plan — HISTORICAL PROPOSAL, NOT APPROVED; activation held
 
-> **Scope warning (2026-11-22):** The L1–L6 design and Phases 1–4 below are legacy proposals, not approved work orders or current operational instructions. In particular, the earlier “Phase 1 is safe to build now” sentence is superseded: no activation, vault, credential, laptop/Bridge, build, schedule, rehearsal upload, or publishing step is authorized by this document or this audit. Current policy, Owner trust anchor, and protected device/vault state remain unresolved/unverified. Do not execute these proposals without separate explicit authorization and independent review.
+> **Scope warning (2026-11-22):** The L1–L6 design and Phases 1–4 below are legacy proposals, not approved work orders or current operational instructions. In particular, the earlier “Phase 1 is safe to build now” sentence is superseded: no activation, vault, credential, laptop/Bridge, build, schedule, rehearsal upload, or publishing step is authorized by this document or this audit. Current publish policy, actual signed scope and protected device/vault state remain unresolved or unverified. Do not execute these proposals without separate explicit authorization and independent review.
 
 **Status: activation path held; prior status claims are superseded.** Repository-root
 `main.py` contains a network-capable CH1 resumable-upload implementation, but this
 proves source capability only—not deployment, execution, valid Owner identity, or
-authorization. Committed publish flags remain `false`; the caller-supplied signing
-key is not bound to an independently pinned Owner fingerprint, and the RULE 9/33
-policy interpretation conflicts with current fail-closed controls. Older claims that
-the uploader is absent or policy is settled are historical, not current authority.
-The laptop-as-24/7-host statement is also an attributed Owner-order claim, not direct
-laptop attestation. Do not build, run, schedule, or enable publishing until the
-policy and trust-anchor questions are explicitly resolved and independently reviewed.
+authorization. Committed publish flags remain `false`. The consent gate uses the
+approved public key, but no genuine live-slot grant was verified in this review. The
+FILE 04 v19 marks the RULE 9/33 automatic green-pass reading as history; current
+controls remain fail-closed. The laptop-as-24/7-host statement is an attributed
+historical claim, not direct laptop attestation. Do not run, schedule or enable
+publishing until the applicable policy, signed execution scope and host have been
+verified and independently reviewed.
 
 ## 0. Why a flag flip alone does not authorize or enable publishing
 
@@ -120,21 +144,73 @@ Editing one `true` does not make it work. Repository controls, policy precedence
    `main.py::build_legal_ch1_upload_plan` is an offline dry-run planner, while
    `main.py::execute_ch1_upload` / `run_ch1_upload` contain a network-capable
    resumable-upload path. The CLI path rechecks an offline gate and an interactive
-   guard; this does not prove live device state or successful execution. The consent
-   verifier has no repository-pinned Owner public-key fingerprint, so signature
-   validity does not authenticate Owner identity. Do not run the uploader until the
-   policy conflict and trust-anchor gap are resolved and independently reviewed.
+   guard; this does not prove live device state or successful execution. The CH1
+   consent gate checks the detached approval signature against the same previously
+   approved public key in source. The signed document and signature are sufficient
+   inputs; no fingerprint or public-key file is required. A legacy key argument is
+   a consistency check only, never an alternate trust anchor.
+   Do not run the uploader until policy and execution scope have been independently
+   reviewed and the actual slot authorization verified. The kit hook uses the
+   bundled gate to verify the exact approval bytes and the same CH1 target. A
+   signed approval for another validly formatted channel ID is refused before the
+   vault probe. This binds the *approval*, not the actual OAuth account. If the
+   existing guarded executor is ever authorized to run, it requires both granted
+   `youtube.upload` and `youtube.readonly`, then reads `channels.list(mine=true)`
+   with that same access token. A wrong, missing, ambiguous, or unreadable account
+   blocks the first write. Both executors reject redirects, environment proxies
+   and off-endpoint resumable URLs. The root `ch1-upload` and `ch1-daemon` routes
+   share the same private-only slot window and exclusive journal in one verified
+   local vault. A claim without a matching result holds for reconciliation, **not
+   retry**; keep any journal records and the read-only legacy ledger intact. The
+   direct CLI reports an unverified handoff separately from a pre-write refusal.
+   The shared uploader records the confirmed upload before optional thumbnail work.
+   Before the local binding guard, a fixture could start two uploads for the
+   same slot from independent journals, even with the same OAuth vault. The
+   current source requires a pre-existing v2 binding of both reviewed local
+   histories to one sealed kit reservation lock. An absent, obsolete, copied or
+   changed binding holds before token exchange. Under that lock, a peer claim,
+   result or legacy row holds the slot; switching paths cannot replenish a
+   grant's quota. Root history without grant IDs is charged conservatively.
+   Both routes save the intent and append and read back its digest witness
+   under the lock. They recheck the claim, stop markers and current consent
+   after releasing the lock and before opening a provider session, then again
+   before streaming. A halt at lock release keeps the claim and witness; it
+   does not permit a retry from the other route. STOP, PAUSE, security halt,
+   rollback and update-recovery markers in the checked local paths are holds,
+   not files to clean up. A missing or changed witnessed intent, changed
+   baseline ledger or torn witness also holds. Offline tests cover both
+   same-slot orderings, a same-slot race, the final quota unit across two slots,
+   and a stop at lock release with no provider session. This interlock cannot detect a
+   coordinated rollback of both history copies. Separate devices, older executors,
+   and actual vault/provider outcomes still require reviewed continuity and
+   cutover. Do not provision or switch a live route based on these tests. The
+   GO-pack generator never overwrites an existing approval document. Device
+   attestations and worker monitoring signatures are not publish approval.
+
+   For stopped cutover/rollback review only, `scripts/ch1_dispatch_continuity_gate.py
+   --staging <offline-copy>` compares `before/{root,kit}` and `candidate/{root,kit}`.
+   Use independent copies of the exact `ch1-dispatch-*.{intent,result}.json` and
+   `ch1-stock-ledger.json` (root), and `legal-upload-*.{intent,result}.json` and
+   `legal-uploads-ledger.jsonl` (kit). Never pass a live vault/runtime or copy
+   credentials, the binding descriptor, the lock, or the mutable summary. A
+   stopped recovery review must separately account for the original sealed
+   lock/witness and its identity; journal byte parity alone omits them. The audit
+   only reads: it notices
+   lost/changed records and overlapping slots, keeps even torn intent bytes as
+   evidence, and emits no paths, video IDs or grant names. Exit 2 is review/HOLD
+   even if the copies match or are empty; exit 1 means the evidence could not be
+   verified. Matching copies do not prove a stopped writer, full live history,
+   successful upload or one shared writer. No retry, migration or rollback runs.
 3. **No directly attested always-on host is available in this audit.** GitHub cron at
    `cron "17 */6 * * *"` is a read-only audit, is best-effort, can be delayed or dropped,
    and must never hold a long-lived publishing credential. The 2026-11-19 laptop-host
    order is an attributed historical claim, not direct laptop attestation.
 
-Live-auto is **held**, not an approved build task. Source contains a network-capable
-executor, committed flags remain false, policy precedence is unresolved, and Owner
-identity is not established by the caller-supplied key. Credential/device status is
-unverified because protected laptop/vault state was not inspected. Do not execute or
-enable publishing. Resolve policy and authenticate the Owner trust anchor first; then
-independently review deployment and CI evidence.
+Live-auto is **held**, not an approved activation task. Source contains a
+network-capable executor, but its committed flags still hold
+publishing. Exact live-slot consent, credential and device status are unverified.
+Do not execute or enable publishing. Verify the applicable policy and signed scope,
+then independently review account binding, deployment and CI evidence.
 
 ## 1. The central design decision: replace "must be false" with "cannot be true without proof"
 
@@ -285,6 +361,36 @@ backup thumbnail hook, both recorded next to the primary.
 Voice stays `VOICE-A-DARK-REFINED`, language stays `en-US`, dubbing stays `false`,
 and the Global Crossover window stays 19:30-22:00 IST (14:00-16:30 UTC).
 
+#### Preserved Voice A recipe — selected sample, not publication approval
+
+Historical Dropbox `CH1-VOICE-A-LOCK.json` (`id:n8Xhts0JH7UAAAAAAAAEXg`,
+revision `01660595f09f8e9000000033cc3ff71`, 2445 bytes) records the request
+for Voice A with a slightly heavier/darker treatment. It explicitly says no
+owner feedback was received on the revised sample and the lock is not release
+approval. This is provenance for the existing selected preview asset, not a
+new channel-wide voice default or authority to regenerate/publish content.
+
+- Engine: Kokoro-82M v1.0 q8 ONNX via kokoro-onnx 0.6.1; model SHA-256
+  `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478`;
+  voice tensor SHA-256 `da5d135b424164916d75a68ffb4c2abce3d7d5ccc82dd1ee6cf447ce286145e6`.
+- Voice `am_onyx`, language `en-us`, speed `0.9`, pitch ratio `0.98`,
+  inter-sentence gap `0.26` seconds. Per-sentence pitch processing:
+  `per sentence: asetrate=23520,aresample=24000,atempo=1.020408163`.
+- Mastering: highpass 45 Hz; 100 Hz EQ +2.8 dB; compressor 3:1;
+  loudness target -14 LUFS, TP -2 dB; 44100 Hz stereo MP3.
+- Exact existing A_voice and A_video identities (bytes, SHA-256, Dropbox content
+  hash, Drive ID and Dropbox ID) remain in `config/ch1-selected-assets.json`;
+  both were cross-checked field-for-field against this record. A recipe does not
+  establish that regenerated audio will be byte-identical to the stored sample.
+- Historical Drive restriction: sample read-only `true`, owner-restricted
+  `false`, observed version `8`. It prevents content edits on that Drive file,
+  not Dropbox edits or all metadata/trash actions. The record's provider hash
+  verification booleans are historical observations, not fresh media readback.
+- Reuse the exact sample and recipe; do not overwrite selections, owner-memory
+  locks, channel workflow or YouTube publication state. No synthesis engine,
+  voice service, dependency, credential or new processing script is installed
+  by preserving this recipe. CH2 voices remain isolated.
+
 ### Legal Uploader Kit alignment
 
 Repository-root `main.py` and the v11.23 kit source contain distinct network-capable
@@ -297,11 +403,11 @@ them. No upload or OAuth operation was performed by this audit.
 
 ### What still blocks a real upload
 
-Historical blocker list above is not exhaustive or current proof. Current reviewed
-blockers include unresolved RULE 9/33 policy precedence, absent independently pinned
-Owner-key identity, and unverified deployment/device/vault/consent state. Rights/QC
-status must be checked from current evidence. Do not run, schedule, or publish from
-this plan until policy and Owner identity are independently resolved and reviewed.
+Historical blockers above are not a live receipt. The approved CH1 signing key
+is pinned in reviewed source; that does not establish any live grant. FILE 04 v19
+lines 24–25 still require Owner Go-Live and the required checks. Verify the actual
+signed scope, provider/vault binding, deployment, device and rights/QC from current
+evidence. Do not run, schedule or publish from this historical plan.
 
 ## 8. Owner Review Scorecard (one page, generated)
 
@@ -469,10 +575,9 @@ caused purely by invocation style.
 
 ## 10. Historical source-only record: two NOT-DEPLOYED items
 
-The earlier record described two items as NOT DEPLOYED and cited local tests. Treat
-those build/test statements as historical evidence only; they were not freshly
-re-run in this audit and are not CI, installed-device, credential, or deployment
-attestation. The distinction matters: structure in source is not deployment.
+The earlier record described two items as NOT DEPLOYED and cited local tests. Those
+statements are historical. The source checks below describe the dry-run boundary;
+passing local tests is not CI, installed-device, credential, or deployment proof.
 
 ### 10.1 Cloud Auto-Publisher Readiness Module
 
@@ -481,27 +586,88 @@ an exact list). It provides:
 
 | Piece | What it does |
 | --- | --- |
-| `publisher_isolation_report()` | proves the four pillars share no credential, scope or ledger (RULE 15) |
-| `publisher_scope_audit()` | refuses any destructive scope by name |
-| `publisher_credential_readiness()` | reports presence only — a token value is never read, logged or returned |
-| `publisher_ledger_path()` | one append-only ledger per pillar, never shared |
-| `plan_publish()` | computes the exact upload it *would* perform and refuses to perform it |
-| `publisher_readiness_report()` | one report, always `STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED` |
+| `publisher_isolation_report()` | checks collisions in declared input names, scope labels, ledger paths and managed-vault namespaces; does not verify live bindings (RULE 15) |
+| `publisher_scope_audit()` | refuses destructive scope names in the dry-run plan; does not inspect provider grants |
+| `publisher_credential_readiness()` | iterates input names only — no values or vault access, no account verification, never reports credentials ready |
+| `publisher_ledger_path()` | derives a separate ledger path per pillar; does not create or write it |
+| `plan_publish()` | describes a hypothetical upload and refuses to perform it |
+| `publisher_readiness_report()` | `STRUCTURE_BUILT_DRY_RUN_ONLY_NOT_DEPLOYED`; `ok` means structure only and `ready_to_publish` is false |
+
+`python -I -B deployment/ch1_ch2_worker/worker.py --publisher-readiness` is a standalone no-write diagnostic. It exits before monitor startup, trading status, sidecars, vault access or sockets; it rejects combinations with runtime options. A successful exit verifies declarations only, not live bindings or activation.
 
 `plan_publish` returns `executable: false` and `performed: false` **even with
-every credential present and a matching digest**. There is no argument that makes
-it upload, no OAuth client imported, and no network call. The module refuses a
-missing RULE 16 backup title, a digest mismatch, an asset inside the Git tree, a
-`.pem` used as an asset, CH1 non-English copy, and the TRADING pillar entirely.
+every declared input name present and a matching digest**. It also returns
+`publish_authorized: false` and `owner_offline_publish_authorized: false`.
+There is no argument that makes it upload, no OAuth client imported, and no
+network call. The module refuses a missing RULE 16 backup title, a digest
+mismatch, an asset inside the Git tree, a `.pem` used as an asset, CH1
+non-English copy, and the TRADING pillar entirely.
 
-Per-pillar credential families are deliberately disjoint: `YT_*` for CH1/CH2
-(different token names), `META_*` for Instagram, `META_FB_*` for Facebook.
+| Dry-run pillar | Declared input names (not a setup command) | Required managed binding |
+| --- | --- | --- |
+| CH1 | `YT_CREDENTIALS`, `YT_TOKENS_MAIN`, `EXPECTED_CHANNEL_ID` | Existing CH1 scope unchanged |
+| CH2 | `YT_CREDENTIALS_CH2`, `YT_TOKENS_CH2`, `EXPECTED_CHANNEL_ID_CH2` | `publisher/ch2` |
+| Instagram | `META_ACCESS_TOKEN`, `META_IG_USER_ID` | `publisher/instagram` |
+| Facebook | `META_FB_ACCESS_TOKEN`, `META_FB_PAGE_ID` | `publisher/facebook` |
 
-**Still Owner-only / not verified here:** cloud hosting, real OAuth credentials,
-and any reviewed activation that could change a gate. This audit did not inspect
-protected credential/device state or attest a deployment; do not convert an
-unobserved state into an “absent” claim. This module itself remains a source-level
-dry-run structure only, not evidence of deployed capability.
+The three namespace labels are logical requirements, not existing vaults or
+paths. Do not fill `.env` files, sync folders, repository artifacts or reports
+with token values. `environment_names_complete: true` only means the names
+exist; they can have empty, stale, or misbound values. The worker does not
+observe credentials (`credentials_present: null` in the report), and a local
+vault permission/lock probe does not verify managed-vault access or OAuth.
+This dry-run change does not create an account, provision a secret, or affect
+the separate CH1 uploader.
+
+**Required before separately reviewed activation:** bind an approved execution
+identity to each intended account and minimum provider scopes; for CH2,
+Instagram and Facebook use separate access to approved managed storage without
+plaintext files or log output. Verify the account binding independently of the
+dry-run inputs. Keep an Owner-approved action/window and signed proof according
+to its applicable gate; CH1 still requires its manual public Go-Live. Until
+then, a structural pass, a local vault check, and a simulated receipt do not
+attest an authorized publisher or deployment. A missing namespace or a label
+that does not match the exact pillar's namespace is a structural failure, not
+proof that any live credential is absent. Readiness output reports the expected
+label, never the invalid one.
+
+**Noninteractive auth is not verified here.** CH1 has source for exchanging an
+already authorized refresh token; its legacy JSON-file loader is not an approved
+managed-vault binding for a no-plaintext deployment. Before unattended use, verify
+that the enrolled worker can retrieve its own credential without file export,
+refresh it without an interactive prompt, and read back the exact account and
+minimum scopes. Never reuse another pillar's token on failure. A revoked or expired
+grant must stop publishing until re-authorized through the provider. Keepalive,
+Windows autostart, and supervisor checks are monitor wiring, not a renewal receipt
+or evidence that a scheduler has run.
+
+**Zero-wipe V1 kit review:** `tools/build_laptop_kit.py` verifies the staged trio
+before writing, refuses a same-version destination or alias, and uses exclusive
+creation. Build only to a fresh scratch location; do not use the builder to
+write a live feed. The ZIP is copied last. A failed or interrupted attempt is
+not an install candidate. `kit_version.py --review-v1-home` requires an exact ZIP
+pin and rejects a dirty or duplicate-field manifest even if the bytes match the
+provided SHA. V1.43 remains byte-for-byte unchanged. Build a new version with
+`tools/build_laptop_kit.py --require-clean-pin --main-commit <approved full main SHA>`
+from that exact clean checkout. Strict staging takes only regular tracked
+kit files, the tracked worker and the two tracked root phone assets, rejecting
+bytes that differ from the pinned Git blobs (including line-ending conversion).
+`live-status.html` and `manifest.json` are staged only in `app/pwa` and required
+by the release and installed-file checks. The worker does not repair them from
+loose copies. Strict staging also refuses missing or mismatched policy mirrors
+on the same commit; it never repairs a mirror or reads ignored kit files.
+Non-strict builds are rehearsals; never re-pin a lab manifest as main. A matching
+`/phone` response in a fixture is not native readback or live proof. Independently
+review the new trio and its native device readback; never repair V1.43 in place
+or bypass review with a direct updater call.
+
+**Native readback:** the mirror tags an already-bound, pinned Windows observer's
+matching `SYSTEM-MANIFEST.json` with a run ID. `--capture-windows-receipt` prints
+a redacted readback only; on Linux, missing binding, stale proof or pause it
+returns a hold with no run ID. Follow the kit README to compare the exact local
+capture with independently retrieved Drive and (if separately delivered)
+Dropbox metadata. The report is unsigned and isn't a device, OAuth, scheduler
+activation or deployment attestation.
 
 ### 10.2 TRINETRA / Bridge device-initiated outbound skeleton
 

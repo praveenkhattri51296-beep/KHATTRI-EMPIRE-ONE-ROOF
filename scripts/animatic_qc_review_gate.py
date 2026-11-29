@@ -6,24 +6,24 @@ from datetime import datetime,timezone
 from pathlib import Path
 from typing import Any
 ROOT=Path(__file__).resolve().parents[1];SHA=re.compile(r'^[a-f0-9]{64}$')
-def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
+try:
+ from scripts.rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+except ModuleNotFoundError:  # direct script execution
+ from rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+def load(path):return _load_evidence(Path(path))
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def private_keys(value:Any,forbidden:set[str])->set[str]:
- out=set()
- if isinstance(value,dict):
-  for key,item in value.items():
-   if key in forbidden:out.add(key)
-   out|=private_keys(item,forbidden)
- elif isinstance(value,list):
-  for item in value:out|=private_keys(item,forbidden)
- return out
+ return _forbidden_keys(value,forbidden)
 def evaluate(root:Path=ROOT)->tuple[dict,list[str]]:
  contract=load(root/'toonbaazi/production/animatic-qc-review-contract.json');selection=load(root/contract['candidate_source']);plan_path=root/contract['plan_path'];packet_path=root/contract['review_packet_path'];plan=load(plan_path);packet=load(packet_path);receipt_path=root/contract['receipt_path'];fail=[];base={'version':1,'generated_at':datetime.now(timezone.utc).isoformat(),'episode':contract['episode'],'candidate_sha256':selection['active_script_sha256'],'animatic_qc_passed':False,'final_render_qc_proven':False,'audience_retention_proven':False,'publish_authorized':False}
- if not receipt_path.is_file():return {**base,'ok':True,'state':'PENDING_RENDERED_HUMAN_ANIMATIC_REVIEW','present':False,'failures':[],'truth':'The exact-candidate animatic QC intake is ready, but no rendered animatic and human-observation receipt exists. Missing evidence remains pending.'},[]
+ try:receipt_path.lstat()
+ except FileNotFoundError:return {**base,'ok':True,'state':'PENDING_RENDERED_HUMAN_ANIMATIC_REVIEW','present':False,'failures':[],'truth':'The exact-candidate animatic QC intake is ready, but no rendered animatic and human-observation receipt exists. Missing evidence remains pending.'},[]
+ except OSError:
+  fail.append('receipt presence is unconfirmed');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
  try:r=load(receipt_path)
  except (OSError,ValueError):
   fail.append('animatic QC receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
- if r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256'] or r.get('production_revision')!=selection['production_revision']:fail.append('schema, episode or exact Revision 4 binding mismatch')
+ if type(r.get('schema')) is not int or r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256'] or r.get('production_revision')!=selection['production_revision']:fail.append('schema, episode or exact Revision 4 binding mismatch')
  if r.get('plan_sha256')!=digest(plan_path) or r.get('review_packet_sha256')!=digest(packet_path) or packet.get('plan_sha256')!=digest(plan_path):fail.append('animatic plan or review packet hash mismatch')
  for field in contract['required_true']:
   if r.get(field) is not True:fail.append(f'required animatic evidence is not true: {field}')

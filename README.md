@@ -2,6 +2,16 @@
 
 A secure, local-first automation layer around the existing content bank and publish queue.
 
+## KHATTRI SUPREME V1 — start here
+
+[1‑Tap Start Here](kit-source-v11.23/1-TAP-START-HERE.md) is the common map for the current kit, Windows startup, proof and separate archives. The branch launcher reuses existing pending prep after a pinned native check; it does not install, start tasks or publish. Native cutover has not been verified.
+
+The sole V1 target rule reference is the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit), verified by exact object, parent and raw text export pin in `config/operator-command-contract.json`. The [prior consolidated FILE-04](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view), [original FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view), its [retired folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi) and older copies are history only; no fallback. See the [read-only Section 17 audit](docs/REPOSITORY-HYGIENE.md#v1-master-section-17) for the cleanup boundary.
+
+Agents own routine checks and unchanged HOLDs without repeat Owner prompts. The Owner's unattended publishing design GO is recorded once. Per-run prompting may be removed only inside a later reviewed, active signed scope; this pin does not turn on auto-upload, publish or One-Tap.
+The [V1 project and laptop kit map](docs/OWNER-VAULT-AND-PROJECTS.md#master-ecosystem-index--canonical-vault-owner_scoped_pr_validation_v1)
+is navigation. Neither code nor a linked document proves activation.
+
 ## Selected source capabilities — not deployment proof
 
 - health-agent source for integrity, content stock, queue, credentials and policy
@@ -53,4 +63,4 @@ The safe-cycle endpoint additionally requires a fresh one-time envelope defined 
 
 ## Release boundary
 
-The GitHub YouTube workflow is dry-run only. Separately, repository-root `main.py` contains a guarded, network-capable resumable CH1 upload executor exposed by the `ch1-upload` CLI path. This is source capability only—not evidence of execution, authorization, valid Owner identity, or live channel state. Committed publish/schedule flags remain false; policy conflicts and the unpinned Owner-key trust anchor remain unresolved. Do not run, schedule, or enable publishing until those issues are resolved and implementation is independently reviewed. The legacy `scripts/release_gate.py` remains blocked even when its configuration and environment switches are enabled: it cannot independently verify exact final-media decode, QC, rights, and Owner approval. Generic file presence, flags, or a saved report are not that evidence.
+The GitHub YouTube workflow is dry-run only. Separately, repository-root `main.py` contains a guarded, network-capable resumable CH1 upload executor exposed by the `ch1-upload` CLI path. This is source capability only—not evidence of execution, authorization, valid Owner consent for a live slot, or live channel state. The CH1 gate pins a signing-key fingerprint in source; that is not live consent or proof of installation. The executor still requires an interactive Owner terminal. Committed publish/schedule flags remain false. Do not run, schedule, or enable publishing pending policy reconciliation, exact authorization and independent review. The legacy `scripts/release_gate.py` remains blocked even when its configuration and environment switches are enabled: it cannot independently verify exact final-media decode, QC, rights, and Owner approval. Generic file presence, flags, or a saved report are not that evidence.

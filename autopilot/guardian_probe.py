@@ -160,6 +160,10 @@ def probe_once(root: Path, *, timeout_seconds: float = 5.0) -> str:
         while True:
             returncode = process.poll()
             if returncode is not None:
+                # STOP may arrive as the worker exits; do not publish a clean
+                # observation without checking the shared boundary once more.
+                if stop_requested(root)[0]:
+                    return _STOPPED
                 return _EXIT_TO_STATUS.get(returncode, _ERROR)
             if stop_requested(root)[0]:
                 return _STOPPED if _kill_worker(process) else _KILL_FAILED

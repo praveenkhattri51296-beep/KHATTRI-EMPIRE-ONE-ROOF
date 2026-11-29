@@ -305,6 +305,13 @@ class OwnerAuthorizationBindingTests(unittest.TestCase):
 
     def test_source_pin_and_filesystem_identity_are_enforced(self):
         import os
+        from scripts import owner_validation_authorization as auth
+        # This is specifically an immutable historical-binding integration
+        # test. A source-only/shallow fixture cannot replace its pinned blobs
+        # with current files or manufacture equivalent authorization evidence.
+        baseline = auth._git(self.root, "cat-file", "-e", auth.INITIAL_HEAD + "^{commit}")
+        if baseline.returncode != 0:
+            self.skipTest("immutable historical authorization baseline is unavailable; no current-source fallback")
         with self._tempfile.TemporaryDirectory() as tmp:
             root = self.Path(tmp)
             listing = self._json.loads(self.allowlist)

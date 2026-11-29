@@ -94,7 +94,7 @@ class ExtremeCoreTests(unittest.TestCase):
         html = (ROOT / "live-status.html").read_text(encoding="utf-8")
         self.assertIn('id="paper_ready"', html)
         self.assertIn('id="real_money"', html)
-        self.assertIn("LOCKED · OWNER GO", html)
+        self.assertIn("LOCKED BY POLICY", html)
         self.assertIn("pg.evidence_ready", html)
 
 

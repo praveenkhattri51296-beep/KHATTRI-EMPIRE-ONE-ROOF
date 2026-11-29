@@ -362,12 +362,18 @@ def assess_heartbeat(raw: bytes, max_age_seconds: int, now: datetime | None = No
         expected = "BLOCKED" if doc["pins"] == "BLOCKED" else "MATCH" if all_match else "ATTENTION"
         if doc["status"] != expected:
             return result
-        observed = datetime.fromisoformat(doc["observed_at"].replace("Z", "+00:00"))
-        reference = now or datetime.now(timezone.utc)
-        if observed.tzinfo is None or reference.tzinfo is None:
+        stamp = doc["observed_at"]
+        if (not re.fullmatch(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+                             r'(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])', stamp)
+                or stamp.endswith('-00:00')):
+            return result
+        observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        reference = datetime.now(timezone.utc) if now is None else now
+        if (not isinstance(reference, datetime) or observed.tzinfo is None
+                or reference.tzinfo is None):
             return result
         age = (reference.astimezone(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
-        if age < -30:
+        if age < 0:
             result["state"] = "FUTURE"
         elif age > max_age_seconds:
             result["state"] = "STALE"

@@ -22,6 +22,7 @@ Usage (Owner laptop):
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,7 +74,7 @@ def build_checklist(episode_dir: Path) -> dict:
     else:
         publish_claims.extend(f"active-selection:{c}" for c in _boundary_publish_claims(selection))
         sha = selection.get("active_script_sha256")
-        if isinstance(sha, str) and len(sha) == 64:
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{64}", sha):
             _item("selection_locked", "ready", "canonical script pinned by sha256")
         else:
             _item("selection_locked", "unknown", "selection present but script hash unpinned")
@@ -109,7 +110,8 @@ def build_checklist(episode_dir: Path) -> dict:
         _item("rights_routed",
               "ready" if isinstance(process, str) and process.startswith("GREEN_") else "unknown",
               f"rights process={process}")
-        cleared = (rights.get("boundaries") or {}).get("claims_rights_cleared") is True
+        rights_bounds = rights.get("boundaries")
+        cleared = isinstance(rights_bounds, dict) and rights_bounds.get("claims_rights_cleared") is True
         _item("rights_cleared", "ready" if cleared else "pending",
               "rights cleared" if cleared else "rights intake routed, clearance not claimed")
 

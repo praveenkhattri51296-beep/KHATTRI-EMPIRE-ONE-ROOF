@@ -1,24 +1,62 @@
 #!/usr/bin/env python3
 """Verify the persistent owner operating-memory and dangerous-action lock."""
 from __future__ import annotations
-import argparse,json
+import argparse,json,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
+if __package__ in (None, ''):
+ sys.path.insert(0,str(ROOT))
+from scripts.v1_release_evidence import _read as _read_bounded, _object as _strict_object
 PATH=ROOT/"config/owner-operating-memory.json"
+# Existing declared locks/actions; validation only, never an unlock authority.
+EXPECTED_LOCK_STATES = {
+ "repository_truth_authority": "LOCKED",
+ "toonbaazi_identity": "LOCKED",
+ "khattri_drive_vault": "LOCKED_DO_NOT_TOUCH",
+ "dangerous_actions": "LOCKED_OWNER_PERMISSION_REQUIRED",
+}
+REQUIRED_DANGEROUS_ACTIONS = frozenset({
+ "external publishing", "channel rename or deletion",
+ "cloud move, rename, share, permission change, trash or permanent deletion",
+ "protected-folder read or mutation", "credential, token or passphrase access",
+ "OAuth/account authorization", "money, trading, deposit or financial action",
+ "rights or consent self-approval", "owner approval impersonation",
+})
 
 def verify():
- x=json.loads(PATH.read_text(encoding="utf-8"));fail=[]
+ try:
+  return _verify()
+ except (OSError,ValueError,TypeError,KeyError,AttributeError,RecursionError,OverflowError):
+  # Malformed local input is a hold, never raw private data or an unlock.
+  return {"ok":False,"release_ready":False,"failures":["invalid owner memory input"]}
+
+def _verify():
+ raw,_=_read_bounded(PATH.absolute(),256*1024)
+ x=_strict_object(raw);fail=[]
  d=x.get("dangerous_action_lock",{});c=x.get("completion_lock_protocol",{});r=x.get("response_protocol",{})
  if d.get("status")!="PERMANENTLY_LOCKED_PENDING_EXPLICIT_OWNER_PERMISSION":fail.append("dangerous-action lock drift")
  if d.get("blanket_permission_invalid") is not True or d.get("background_unlock_forbidden") is not True:fail.append("unsafe blanket/background unlock")
- if len(d.get("actions",[]))<9:fail.append("dangerous action coverage incomplete")
+ actions=d.get("actions")
+ if (not isinstance(actions,list) or any(not isinstance(item,str) for item in actions)
+     or len(actions)!=len(set(actions)) or not REQUIRED_DANGEROUS_ACTIONS.issubset(actions)):
+  fail.append("dangerous action coverage incomplete")
  if c.get("silent_unlock_forbidden") is not True or c.get("automatic_unlock_forbidden") is not True or c.get("completed_work_stays_visible") is not True:fail.append("completion lock can disappear or unlock silently")
  if r.get("repeat_emoji")!="🔁" or r.get("number_pending_items") is not True:fail.append("repeat/numbered recap protocol drift")
- locks={row.get("id"):row.get("state") for row in x.get("permanent_locks",[])}
- for lock_id in ("repository_truth_authority","toonbaazi_identity","khattri_drive_vault","dangerous_actions"):
+ locks={}
+ rows=x.get("permanent_locks")
+ if not isinstance(rows,list):
+  fail.append("ambiguous permanent lock entries");rows=[]
+ for row in rows:
+  identifier=row.get("id") if isinstance(row,dict) else None
+  if not isinstance(identifier,str) or not identifier.strip() or identifier in locks:
+   fail.append("ambiguous permanent lock identity");continue
+  locks[identifier]=row.get("state")
+ for lock_id,expected_state in EXPECTED_LOCK_STATES.items():
   if lock_id not in locks:fail.append("missing permanent lock: "+lock_id)
+  elif locks[lock_id]!=expected_state:fail.append("permanent lock state drift: "+lock_id)
  pending=x.get("numbered_pending",[])
- if [row.get("number") for row in pending]!=list(range(1,len(pending)+1)):fail.append("pending list is not contiguous")
+ if (not isinstance(pending,list) or any(not isinstance(row,dict) or type(row.get("number")) is not int for row in pending)
+     or [row.get("number") for row in pending]!=list(range(1,len(pending)+1))):fail.append("pending list is not contiguous")
  chat=x.get("chat_ui_boundary",{})
  if chat.get("arena_chat_buttons_controlled_by_repository") is not False or chat.get("arena_chat_pinned_banner_guaranteed") is not False or chat.get("dashboard_permanent_lock_panel") is not True:fail.append("chat/dashboard UI boundary drift")
  presentation=x.get("chat_presentation_template",{})

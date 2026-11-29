@@ -12,6 +12,10 @@ from threading import Lock
 from typing import Any
 
 _COMMAND_ID = re.compile(r"^cmd-[a-z0-9-]{10,80}$")
+_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 _ALLOWED_ACTIONS = {"safe_cycle"}
 _MAX_LIFETIME = timedelta(minutes=10)
 _MAX_FUTURE_SKEW = timedelta(minutes=2)
@@ -22,19 +26,26 @@ class CommandRejected(ValueError):
     """Raised when a command envelope fails closed."""
 
 
-def _timestamp(value: Any, field: str) -> datetime:
+def _timestamp(value: Any, field: str, *, allow_minutes: bool = False) -> datetime:
     if not isinstance(value, str) or not value.strip():
         raise CommandRejected(f"{field} is required")
     normalized = value.strip()
+    if allow_minutes:
+        # Existing queue serialization uses minute precision. Keep command
+        # envelopes second-precision by default; never rewrite stored slots.
+        minute = re.fullmatch(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2})(Z|[+-][0-9]{2}:[0-9]{2})', normalized)
+        if minute:
+            normalized = minute[1] + ':00' + minute[2]
+    # RFC 3339 negative-zero is an unknown offset, not proof of UTC. The
+    # regex also prevents fromisoformat from normalizing e.g. +04:90 to +05:30.
+    if _TIMESTAMP.fullmatch(normalized) is None or normalized.endswith("-00:00"):
+        raise CommandRejected(f"{field} must be ISO-8601 with a known timezone offset")
     if normalized.endswith("Z"):
         normalized = normalized[:-1] + "+00:00"
     try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError as exc:
-        raise CommandRejected(f"{field} must be ISO-8601") from exc
-    if parsed.tzinfo is None:
-        raise CommandRejected(f"{field} must include a timezone")
-    return parsed.astimezone(timezone.utc)
+        return datetime.fromisoformat(normalized).astimezone(timezone.utc)
+    except (ValueError, OverflowError) as exc:
+        raise CommandRejected(f"{field} must be a valid ISO-8601 instant") from exc
 
 
 class OperatorCommandGate:
@@ -83,7 +94,10 @@ class OperatorCommandGate:
             # Sample while holding the lock so normal concurrent request ordering
             # cannot look like a rollback. Never revive expired/pruned IDs if the
             # process wall clock later jumps backwards.
-            current = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+            sample = datetime.now(timezone.utc) if now is None else now
+            if not isinstance(sample, datetime) or sample.utcoffset() is None:
+                raise CommandRejected("trusted clock must include a timezone")
+            current = sample.astimezone(timezone.utc)
             if self._last_clock is not None and current < self._last_clock:
                 raise CommandRejected("clock moved backwards; wait for it to recover")
             self._last_clock = current
@@ -105,5 +119,6 @@ class OperatorCommandGate:
             "action": action,
             "issued_at": issued.isoformat(),
             "expires_at": expires.isoformat(),
-            "expected": expected,
+            # Return the validated intent, not a mutable alias to caller input.
+            "expected": {"external_publish": False},
         }

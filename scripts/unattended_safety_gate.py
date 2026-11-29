@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail closed if scheduled automation gains unattended mutation capability."""
+import ast
 import json
 import re
 import sys
@@ -63,24 +64,34 @@ def _load_runtime_agents(root: Path) -> tuple[set, str]:
     reasons unrelated to the agents themselves. Parsing the AGENTS tuple reads
     the same truth without touching any dependency.
     """
-    module = root / RUNTIME_AGENT_MODULE
-    if not module.is_file():
-        return set(), "runtime_agent_module_absent"
     try:
-        source = module.read_text(encoding="utf-8")
+        # Reuse the bounded descriptor reader: a linked/out-of-scope source
+        # must not supply roster evidence, even if its Python text looks valid.
+        source = ci_artifact_secret_gate.read_regular(root, RUNTIME_AGENT_MODULE).decode('utf-8')
+    except FileNotFoundError:
+        return set(), "runtime_agent_module_absent"
     except (OSError, ValueError):
         return set(), "runtime_agents_unreadable"
-    match = re.search(r"^AGENTS\s*:[^=]*=\s*\((.*?)\)", source, re.MULTILINE | re.DOTALL)
-    if match is None:
-        return set(), "runtime_agent_tuple_not_found"
-    names = {
-        token.strip()
-        for token in match.group(1).replace("\n", ",").split(",")
-        if token.strip() and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", token.strip())
-    }
-    if not names:
-        return set(), "runtime_agent_roster_empty"
-    return names, ""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return set(), "runtime_agent_module_invalid"
+    assignments = [node for node in tree.body if isinstance(node, ast.AnnAssign)
+                   and isinstance(node.target, ast.Name) and node.target.id == 'AGENTS']
+    stores = [node for node in ast.walk(tree) if isinstance(node, ast.Name)
+              and node.id == 'AGENTS' and isinstance(node.ctx, (ast.Store, ast.Del))]
+    if len(assignments) != 1 or len(stores) != 1:
+        return set(), "runtime_agent_tuple_not_found_or_ambiguous"
+    roster = assignments[0].value
+    if not isinstance(roster, ast.Tuple) or not roster.elts:
+        return set(), "runtime_agent_roster_empty_or_invalid"
+    if any(not isinstance(node, ast.Name) for node in roster.elts):
+        return set(), "runtime_agent_roster_expression_refused"
+    names = [node.id for node in roster.elts]
+    definitions = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+    if len(set(names)) != len(names) or not set(names) <= definitions:
+        return set(), "runtime_agent_roster_duplicate_or_undefined"
+    return set(names), ""
 
 
 def run_agent_review(root: Path = ROOT) -> dict:

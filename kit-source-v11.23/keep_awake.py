@@ -53,14 +53,27 @@ def _battery_note() -> str:
 def main(argv: list[str]) -> int:
     interval = 60
     for i, a in enumerate(argv):
-        if a == "--interval" and i + 1 < len(argv):
-            interval = max(10, int(argv[i + 1]))
+        if a == "--interval":
+            try:
+                interval = max(10, int(argv[i + 1]))
+            except (IndexError, TypeError, ValueError):
+                print("KEEP_AWAKE_FAILED reason=invalid_interval")
+                return 2
     once = "--once" in argv
 
     if os.name != "nt":
         print(f"KEEP_AWAKE_SKIPPED platform={os.name} reason=windows_only_api")
         print("  SetThreadExecutionState exists only on Windows. Nothing to hold here.")
         return 0
+
+    from runpy import run_path
+
+    try:
+        allowed = run_path(str(Path(__file__).resolve().parent / "app/scripts/boot_preflight.py"))["in_owned_job"]("KHATTRI-KEEP-AWAKE")
+    except (OSError, KeyError, RuntimeError, SyntaxError):
+        allowed = False
+    if not allowed:
+        return 2
 
     try:
         if _set_state(FLAGS) == 0:
@@ -75,7 +88,9 @@ def main(argv: list[str]) -> int:
     print("  Screen may still turn off. The system is held awake.")
     print("  This cannot wake a laptop that already slept; it prevents sleeping.")
     if once:
-        _set_state(ES_CONTINUOUS)  # release
+        if _set_state(ES_CONTINUOUS) == 0:  # release
+            print("KEEP_AWAKE_FAILED reason=release_returned_0")
+            return 1
         print("KEEP_AWAKE_RELEASED reason=once")
         return 0
 
@@ -83,7 +98,9 @@ def main(argv: list[str]) -> int:
         while True:
             # Windows drops the request if the thread ends, so refresh softly.
             time.sleep(interval)
-            _set_state(FLAGS)
+            if _set_state(FLAGS) == 0:
+                print("KEEP_AWAKE_FAILED reason=refresh_returned_0")
+                return 1
     except KeyboardInterrupt:
         pass
     finally:

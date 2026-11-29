@@ -7,20 +7,23 @@ Optional zero-secret alert hook. Fires ONLY on critical events:
   * security halt (SECURITY-HALT.flag present)
   * upload/readiness milestone (owner_signature_bound became true, or publish milestone)
 
-The Owner configures an endpoint URL in config/alert_config.json. Until configured,
-this hook is ARMED_AWAITING_CONFIG and fires nothing. No secrets are ever stored,
-printed, or returned — only the endpoint URL is read from the config file.
+This module evaluates supplied event inputs and writes a local alert report.
+It does not read an endpoint configuration, send push notifications, or prove
+that an external notifier delivered an alert. app/config/alert_config.json is
+separate declarative preparation, not a dispatch route used by this module.
 
-Zero network calls are made by this module itself; the alert dispatch is a
-read-only config read. The actual push (if Owner wires an endpoint) happens
-outside this kit via the configured endpoint.
+The CLI may read local heartbeat.json and writes alert-report.json (or --out).
+Zero network calls are made here. Any future external delivery needs separately
+reviewed wiring and evidence; a local event is not a delivered notification.
 
-Exit codes: 0 report written, 1 refused/config error, 2 alert dispatched (if configured).
+Exit codes: 0 report written with no alerts, 1 refused/write error,
+2 report written containing alerts (not dispatched).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -99,6 +102,12 @@ def evaluate_alerts(
     alerts: list[dict] = []
     now = datetime.now(timezone.utc)
 
+    # Reject ambiguous/non-finite observations without serializing raw input.
+    try:
+        age_valid = type(heartbeat_age_seconds) in (int, float) and math.isfinite(heartbeat_age_seconds)
+    except (OverflowError, ValueError):
+        age_valid = False
+
     # 1) Laptop stale/offline
     if heartbeat_age_seconds is None:
         alerts.append({
@@ -106,6 +115,22 @@ def evaluate_alerts(
             "severity": "critical",
             "reason": "heartbeat_missing",
             "message": "Worker heartbeat missing — laptop may be offline.",
+            "at_utc": now.replace(microsecond=0).isoformat(),
+        })
+    elif not age_valid:
+        alerts.append({
+            "event": "laptop_stale_offline",
+            "severity": "critical",
+            "reason": "heartbeat_age_unconfirmed",
+            "message": "Heartbeat age is invalid — liveness cannot be verified.",
+            "at_utc": now.replace(microsecond=0).isoformat(),
+        })
+    elif heartbeat_age_seconds < 0:
+        alerts.append({
+            "event": "laptop_stale_offline",
+            "severity": "critical",
+            "reason": "heartbeat_timestamp_in_future",
+            "message": "Heartbeat timestamp is in the future — liveness cannot be verified.",
             "at_utc": now.replace(microsecond=0).isoformat(),
         })
     elif heartbeat_age_seconds > STALE_AFTER_SECONDS:
@@ -217,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
     sidecar_proofs = {}
     if args.sidecar_proofs:
         try:
-            sidecar_proofs = json.loads(args.sidecar_proofs)
+            parsed = json.loads(args.sidecar_proofs)
+            sidecar_proofs = parsed if isinstance(parsed, dict) else {}
         except ValueError:
             sidecar_proofs = {}
     if not sidecar_proofs:
@@ -225,14 +251,16 @@ def main(argv: list[str] | None = None) -> int:
         hb_doc, _ = _read_json(hb_path)
         if isinstance(hb_doc, dict):
             epoch = hb_doc.get("sidecar_epoch") or {}
-            spawned = epoch.get("spawned") or {}
+            spawned = epoch.get("spawned") if isinstance(epoch, dict) else {}
             if isinstance(spawned, dict):
                 for title, detail in spawned.items():
                     if isinstance(detail, str):
-                        if "verified" in detail or "launched" in detail:
-                            sidecar_proofs[title] = "fresh"
-                        elif "missing" in detail or "dead" in detail or "not" in detail:
+                        words = set(detail.casefold().replace("_", " ").replace("-", " ").split())
+                        # Negative evidence wins over launch/verification history.
+                        if words & {"not", "unverified", "missing", "dead", "failed", "failure", "error"}:
                             sidecar_proofs[title] = "missing"
+                        elif words & {"verified", "launched"}:
+                            sidecar_proofs[title] = "fresh"
                         else:
                             sidecar_proofs[title] = "unknown"
 

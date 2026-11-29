@@ -25,16 +25,30 @@ def test_retry_has_six_hour_backoff(monkeypatch):
     assert not called
 
 
-def test_retry_runs_only_after_backoff(monkeypatch):
+def test_billing_retry_stays_held_even_after_backoff(monkeypatch):
     monkeypatch.setattr(watch, "retry_candidate", lambda: ("abc123", 42))
-    monkeypatch.setattr(watch, "load_state", lambda: {})
+    def forbidden_state_read():
+        raise AssertionError('read-only observation must not read legacy retry state')
+    monkeypatch.setattr(watch, "load_state", forbidden_state_read)
     saved = []
     monkeypatch.setattr(watch, "save_state", lambda state: saved.append(state))
     called = []
     monkeypatch.setattr(watch.subprocess, "run", lambda *a, **k: called.append(a))
-    assert watch.run_once(now=100_000)
-    assert called and "42" in called[0][0]
-    assert saved == [{"abc123:42": 100_000}]
+    assert not watch.run_once(now=100_000)
+    assert not called
+    assert not saved
+
+
+def test_metadata_probe_closes_stdin_and_has_finite_deadline(monkeypatch):
+    import subprocess
+    seen = []
+    def run(*args, **kwargs):
+        seen.append(kwargs)
+        return subprocess.CompletedProcess(args[0], 0, '[]', '')
+    monkeypatch.setattr(watch.subprocess, 'run', run)
+    assert watch.gh_json('api', 'synthetic-metadata') == []
+    assert seen[0].get('stdin') == subprocess.DEVNULL
+    assert 0 < seen[0].get('timeout', 0) <= 30
 
 
 def test_save_state_uses_atomic_private_temp_file(tmp_path, monkeypatch):

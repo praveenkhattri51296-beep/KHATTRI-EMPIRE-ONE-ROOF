@@ -26,6 +26,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ''):
+    sys.path.insert(0, str(ROOT))
+
 PLAN_REL = Path("config/disaster-recovery-plan.json")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 GIT_SHA_RE = re.compile(r"^[a-f0-9]{40}$")
@@ -64,8 +67,13 @@ def _is_safe_archive_member(name: str) -> bool:
     parts = name.split("/")
     if any(part in ("", ".", "..") for part in parts):
         return False
-    if re.match(r"^[A-Za-z]:", parts[0]):
-        return False
+    # Synthetic fixtures must be portable to the Windows recovery target:
+    # refuse ADS, reserved devices and names Windows silently normalizes.
+    for part in parts:
+        if (part.endswith((' ', '.')) or any(ord(ch) < 32 or ch in '<>:"|?*' for ch in part)
+                or re.fullmatch(r'(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])',
+                                part.split('.')[0], re.IGNORECASE)):
+            return False
     return True
 
 
@@ -89,18 +97,19 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
     else:
         if source.get("provider") != "google_drive":
             failures.append("unexpected recovery source provider")
-        if not GIT_SHA_RE.fullmatch(str(source.get("source_commit", ""))):
+        if not isinstance(source.get('source_commit'), str) or not GIT_SHA_RE.fullmatch(source['source_commit']):
             failures.append("invalid source_commit pin")
-        if not SHA256_RE.fullmatch(str(source.get("package_sha256", ""))):
+        if not isinstance(source.get('package_sha256'), str) or not SHA256_RE.fullmatch(source['package_sha256']):
             failures.append("invalid package_sha256 pin")
-        if not isinstance(source.get("tracked_file_count"), int) or source["tracked_file_count"] <= 0:
+        if type(source.get("tracked_file_count")) is not int or source["tracked_file_count"] <= 0:
             failures.append("invalid tracked_file_count")
 
     steps = plan.get("rehearsal_steps")
     if not isinstance(steps, list) or not (
         [row.get("order") for row in steps if isinstance(row, dict)] == list(range(1, len(EXPECTED_STEPS) + 1))
         and [row.get("id") for row in steps if isinstance(row, dict)] == EXPECTED_STEPS
-        and all(isinstance(row, dict) and row.get("automatic") is False for row in steps)
+        and all(isinstance(row, dict) and type(row.get("order")) is int
+                and row.get("automatic") is False for row in steps)
         and all(isinstance(row.get("action"), str) and row["action"].strip() for row in steps)
     ):
         failures.append("isolated recovery step order or owner gate drift")
@@ -110,7 +119,7 @@ def validate_plan(plan: dict[str, Any]) -> list[str]:
         failures.append("recovery plan boundary overclaim drift")
 
     required = plan.get("required_before_execution")
-    if not isinstance(required, list) or not (
+    if (not isinstance(required, list) or not all(isinstance(row, str) for row in required)) or not (
         any("fresh exact owner permission" in str(row) for row in required)
         and any("empty isolated destination" in str(row) for row in required)
         and any("external publishing" in str(row) for row in required)
@@ -170,13 +179,13 @@ def execute_isolated_restore(
         raise DrillError("manifest file count or map invalid")
 
     with zipfile.ZipFile(io.BytesIO(archive_bytes), "r") as zf:
-        bad = zf.testzip()
-        if bad is not None:
-            raise DrillError(f"corrupt archive entry: {bad}")
+        # Inspect all central-directory bounds/names before any decompression.
+        # Reading validated members below already verifies their ZIP CRCs.
         infos = zf.infolist()
         if len(infos) > MAX_SYNTHETIC_ENTRIES:
             raise DrillError("archive entry count exceeds synthetic drill bound")
         seen: set[str] = set()
+        portable_names: set[str] = set()
         total_bytes = 0
         staged: list[tuple[str, bytes]] = []
         for info in infos:
@@ -184,19 +193,35 @@ def execute_isolated_restore(
                 raise DrillError("unexpected directory entry in tracked-file archive")
             if _is_symlink_info(info):
                 raise DrillError("symlink entry blocked in archive")
+            if stat.S_IFMT(info.external_attr >> 16) not in (0, stat.S_IFREG):
+                raise DrillError('non-regular archive entry blocked')
             if not _is_safe_archive_member(info.filename):
                 raise DrillError("unsafe path in archive")
-            if info.filename in seen:
+            portable = info.filename.casefold()
+            if portable in portable_names:
                 raise DrillError("duplicate archive entry blocked")
+            portable_names.add(portable)
             seen.add(info.filename)
-            data = zf.read(info.filename)
-            total_bytes += len(data)
+            total_bytes += info.file_size
             if total_bytes > MAX_SYNTHETIC_BYTES:
                 raise DrillError("archive uncompressed size exceeds synthetic drill bound")
+        if seen != set(expected_files.keys()):
+            raise DrillError("archive entries do not match manifest file list")
+        for name in portable_names:
+            parts = name.split('/')
+            if any('/'.join(parts[:i]) in portable_names for i in range(1, len(parts))):
+                raise DrillError("archive file-directory path conflict")
+        for info in infos:
+            try:
+                with zf.open(info) as stream:
+                    data = stream.read(info.file_size + 1)
+            except zipfile.BadZipFile as exc:
+                raise DrillError("corrupt archive entry") from exc
+            if len(data) != info.file_size:
+                raise DrillError("archive member size mismatch")
+            if _sha256_bytes(data) != expected_files[info.filename]:
+                raise DrillError("archive member SHA-256 mismatch")
             staged.append((info.filename, data))
-
-    if seen != set(expected_files.keys()):
-        raise DrillError("archive entries do not match manifest file list")
 
     destination.mkdir(mode=0o700, parents=False, exist_ok=False)
     dest_resolved = destination.resolve()
@@ -210,7 +235,12 @@ def execute_isolated_restore(
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
         try:
-            os.write(fd, data)
+            remaining = memoryview(data)
+            while remaining:
+                written = os.write(fd, remaining)
+                if type(written) is not int or not 0 < written <= len(remaining):
+                    raise DrillError("restore write made invalid progress")
+                remaining = remaining[written:]
         finally:
             os.close(fd)
         restored_sha = _sha256_bytes(target.read_bytes())
@@ -231,9 +261,15 @@ def execute_isolated_restore(
 
 def run_synthetic_drill(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
     """Validate DR plan and execute one disposable synthetic restore rehearsal."""
-    plan_path = root / PLAN_REL
-    plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    failures = validate_plan(plan)
+    from scripts.v1_release_evidence import _read, _object
+    plan_path = (root / PLAN_REL).absolute()
+    plan = {}
+    try:
+        raw, _ = _read(plan_path, 128_000)
+        plan = _object(raw)
+        failures = validate_plan(plan)
+    except (OSError, ValueError, TypeError, RecursionError):
+        failures = ['disaster-recovery plan is missing, unsafe, oversized or invalid']
     drill_detail: dict[str, Any] | None = None
     if not failures:
         archive_bytes, manifest = build_synthetic_bundle()
@@ -251,7 +287,7 @@ def run_synthetic_drill(root: Path = ROOT) -> tuple[dict[str, Any], list[str]]:
         "ok": not failures,
         "state": "SYNTHETIC_DRILL_PASS_OWNER_GATED" if not failures else "BLOCKED",
         "plan_mode": plan.get("mode") if isinstance(plan, dict) else None,
-        "steps_verified": len(plan.get("rehearsal_steps", [])) if isinstance(plan, dict) else 0,
+        "steps_verified": len(plan['rehearsal_steps']) if isinstance(plan.get('rehearsal_steps'), list) else 0,
         "synthetic_drill_only": True,
         "protected_source_read": False,
         "live_restore_performed": False,

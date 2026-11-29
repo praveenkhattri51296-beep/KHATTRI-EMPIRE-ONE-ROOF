@@ -3,15 +3,14 @@
 Runs the kit system layers in a safe order and records a per-module verdict
 in ``runtime/system-suite.json`` for ``nightly_status.py`` (Owner review):
 
-    1. integrity_guard — pinned-hash verify + auto-recovery (runs FIRST so
-                         every later step runs on proven code)
+    1. integrity_guard — pinned-hash check; records drift and requests
+                         stopped recovery, never restores code here
     2. thermal_guard   — sample load/heat/power, maintain THROTTLE.flag,
                          enforce 128 MB scratch hygiene
     3. tpm_readiness   — read-only TPM presence + TPM 2.0 signals + Ed25519
                          blind-ceremony verify-only probe
-    4. backup_verify   — 3-2-1-1-0 legs + temp-sandbox restore rehearsal
-                         (needs --sync-dir for the Drive leg, else that leg
-                         reports not_configured)
+    4. backup_verify   — local backup consistency and bound V1 feed checks;
+                         no restore, backup code execution or fallback
     5. secret_firewall — --self-test proves all 5 detection layers
     6. health_doctor   — whole-kit verdict over everything above
     7. audit seal      — appends a ``system_suite_run`` hash-chain receipt
@@ -19,19 +18,22 @@ in ``runtime/system-suite.json`` for ``nightly_status.py`` (Owner review):
 Every step is optional and every failure is recorded, never fatal: a missing
 input or a crashing module yields ``pending``/``error`` with a named reason,
 and the suite still runs the remaining steps. Changes nothing live, publishes
-nothing, zero network (all steps are offline; the health doctor's updater
-dry-run is itself a local read).
+nothing, zero network. Backup and health share the bound local release check;
+an explicit sync path cannot replace the saved binding.
 
 Exit code is always 0 when the summary is written (truth lives in ``state``:
 ``ok`` / ``partial`` / ``pending``); 1 only when the summary itself cannot
 be written.
 
 Usage (Owner laptop):
-    python -I -B app/scripts/system_suite.py  (Drive Desktop source auto-detected)
+    python -I -B app/scripts/system_suite.py  (bound local V1 feed, if available)
 """
 from __future__ import annotations
 
 import json
+import math
+import os
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,13 +54,50 @@ def _diag_path(path: object) -> str:
 
 
 def _read_json(path: Path, limit: int = 1024 * 1024) -> tuple[object, str]:
+    # Keep this standalone kit reader local; no new loader/import authority.
+    if type(limit) is not int or not 0 < limit <= 1024 * 1024:
+        return None, "unreadable"
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("ambiguous_report")
+            result[key] = value
+        return result
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("nonfinite_report")
+        return number
+    def reject_constant(_value):
+        raise ValueError("nonfinite_report")
     try:
-        if path.is_symlink() or not path.is_file():
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
             return None, "missing"
-        if path.stat().st_size > limit:
+        if info.st_size > limit:
             return None, "oversized"
-        return json.loads(path.read_text(encoding="utf-8")), "ok"
-    except (OSError, ValueError):
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not os.path.samestat(info, opened) or not stat.S_ISREG(opened.st_mode):
+                return None, "unreadable"
+            raw = stream.read(limit + 1)
+            after = os.fstat(stream.fileno())
+        if len(raw) > limit:
+            return None, "oversized"
+        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns", "st_nlink")
+        current = path.lstat()
+        if (len(raw) != info.st_size
+                or any(getattr(info, key) != getattr(after, key) for key in fields)
+                or any(getattr(info, key) != getattr(current, key) for key in fields)):
+            return None, "unreadable"
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                          parse_float=finite, parse_constant=reject_constant), "ok"
+    except FileNotFoundError:
+        return None, "missing"
+    except (OSError, ValueError, RecursionError):
         return None, "unreadable"
 
 
@@ -72,29 +111,52 @@ def _run_module(scripts_dir: Path, name: str, args: list[str],
     try:
         proc = subprocess.run(
             [sys.executable, "-I", "-B", str(target), *args],
-            capture_output=True, text=True, timeout=timeout, check=False,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=timeout, check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return 126, f"module_launch_failed:{type(exc).__name__}"
-    tail = ((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()
-    return proc.returncode, (tail[-1][:300] if tail else "")
+    # Exit codes plus refreshed structured reports determine the verdict.
+    # Keep the diagnostic field without buffering arbitrary/private child logs.
+    return proc.returncode, "output withheld"
+
+
+def _report_stamp(path: Path) -> tuple | None:
+    """Local change observation only, not producer authentication."""
+    try:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
+            return None
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    except OSError:
+        return None
 
 
 def _step(scripts_dir: Path, runtime: Path, module: str, name: str,
           args: list[str], report_name: str, ok_states: set) -> dict:
     verdict: dict = {"module": module, "state": "pending",
                      "reason": "not_run_yet"}
+    report_path = runtime / report_name
+    before = _report_stamp(report_path)
     code, tail = _run_module(scripts_dir, name, args)
     verdict["exit_code"] = code
     verdict["tail"] = tail
-    doc, state = _read_json(runtime / report_name)
+    refreshed = _report_stamp(report_path)
+    doc, state = _read_json(report_path)
+    if refreshed is None or refreshed == before or _report_stamp(report_path) != refreshed:
+        verdict["state"] = "error"
+        verdict["reason"] = "module_report_not_refreshed"
+        return verdict
     if code not in (0, 2) or state != "ok" or not isinstance(doc, dict):
         verdict["state"] = "error"
         verdict["reason"] = "module_failed_or_report_unreadable"
         return verdict
     inner = str(doc.get("state") or doc.get("readiness") or "unknown")
     verdict["report_state"] = inner
-    verdict["state"] = "ok" if inner in ok_states else "partial"
+    # Exit 2 means attention or a refused role, never a successful check.
+    # A leftover green report cannot override that child outcome.
+    verdict["state"] = "ok" if code == 0 and inner in ok_states else "partial"
     verdict.pop("reason", None)
     return verdict
 
@@ -115,8 +177,7 @@ def build_summary(kit_root: Path, runtime: Path, sync_dir: Path | None) -> dict:
                                "tpm-readiness.json", {"ready", "not_observed"}),
         "backup_verify": _step(scripts_dir, runtime, "backup_verify",
                                "backup_verify.py", [*rt, *sync_args],
-                               "backup-verify.json",
-                               {"verified", "verified_no_offline_attestation"}),
+                               "backup-verify.json", {"local_checks_passed"}),
         "secret_firewall": _step(scripts_dir, runtime, "secret_firewall",
                                  "secret_firewall.py", [*rt, "--self-test"],
                                  "secret-firewall.json", {"blocking"}),
@@ -160,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run all kit system checks and summarize.")
     ap.add_argument("--kit-root", default=str(default_kit), help="Kit root folder")
     ap.add_argument("--runtime", default="runtime", help="Runtime folder")
-    ap.add_argument("--sync-dir", default=None, help="Synced Drive folder")
+    ap.add_argument("--sync-dir", default=None, help="Optional exact match against the already-bound V1 core feed")
     ap.add_argument("--out", default=None, help="Output path (default <runtime>/system-suite.json)")
     args = ap.parse_args(argv)
 

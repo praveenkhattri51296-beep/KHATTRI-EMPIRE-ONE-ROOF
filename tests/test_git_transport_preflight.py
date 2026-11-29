@@ -64,6 +64,39 @@ class TransportCapabilityTests(unittest.TestCase):
             with self.subTest(), self.assertRaises(transport.TransportError):
                 transport.parse_capability_advertisement(raw)
 
+    def test_fragmented_transport_reads_preserve_exact_capability_bytes(self):
+        class Fragmented(io.BytesIO):
+            def read(self, count=-1):
+                return super().read(min(count, 2))
+        raw = packet(b'# service=git-upload-pack\n') + b'0000' + advertisement()
+        stream = Fragmented(raw)
+        self.assertEqual(transport.read_v2_advertisement(stream), raw)
+        self.assertFalse(transport.parse_capability_advertisement(raw).checkout_authorized)
+        for end in (1, 3, len(raw) - 1):
+            with self.subTest(end=end), self.assertRaises(transport.TransportError):
+                transport.read_v2_advertisement(Fragmented(raw[:end]))
+
+    def test_fragmentation_never_causes_v1_reference_payload_to_be_read(self):
+        class Fragmented(io.BytesIO):
+            def read(self, count=-1):
+                return super().read(min(count, 1))
+        service = packet(b'# service=git-upload-pack\n') + b'0000'
+        stream = Fragmented(service + packet(fixture_payload('fragmented-reference')) + b'0000')
+        with self.assertRaises(transport.TransportError):
+            transport.read_v2_advertisement(stream)
+        self.assertEqual(stream.tell(), len(service) + 4)
+
+    def test_stream_reader_enforces_budget_before_reading_final_header(self):
+        for raw in (advertisement(), packet(b'# service=git-upload-pack\n') + b'0000' + advertisement()):
+            for budget in range(len(raw)):
+                stream = io.BytesIO(raw)
+                with self.subTest(budget=budget, length=len(raw)), patch.object(transport, 'MAX_CAPABILITY_BYTES', budget):
+                    with self.assertRaises(transport.TransportError):
+                        transport.read_v2_advertisement(stream)
+                    self.assertLessEqual(stream.tell(), budget)
+            with patch.object(transport, 'MAX_CAPABILITY_BYTES', len(raw)):
+                self.assertEqual(transport.read_v2_advertisement(io.BytesIO(raw)), raw)
+
     def test_v1_reference_payload_is_not_read(self):
         service = packet(b'# service=git-upload-pack\n') + b'0000'
         ref_payload = fixture_payload('synthetic-reference')

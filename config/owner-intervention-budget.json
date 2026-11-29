@@ -5,6 +5,13 @@
   "repeated_prompting": false,
   "manual_routine_work_allowed": false,
   "secret_collection_allowed": false,
+  "decision_handling": {
+    "routine_popups_allowed": false,
+    "unchanged_hold_prompts_allowed": false,
+    "reuse_decisions_across_sessions": true,
+    "operating_policy": "Reuse an existing verified decision for the exact same scope. Keep repeated or unresolved conditions in internal status and continue unaffected approved work; do not page an absent Owner for routine checks. Dedupe actionable requests by the actual scope and missing owner-reserved decision, not chat or process session. No prompt or status can grant authority.",
+    "unattended_publish": "Target only; do not ask for the same general GO again. No per-run prompt inside a separately reviewed, already-active, signed, time-bounded scope. Outside it, HOLD. No effect on current manual Go-Live, provider consent, or runtime locks."
+  },
   "approval_classes": {
     "oauth_consent": {
       "reason": "Only the account owner can grant or revoke provider consent.",
@@ -19,7 +26,7 @@
       "approval_only": true
     },
     "irreversible_or_external_impact": {
-      "reason": "Publish, delete, wipe, move, permission changes and external mutations require exact approval and preview.",
+      "reason": "External mutations require exact approval and preview. A later reviewed standing publish grant can cover only its signed windows/assets/account/limits; it does not cover delete, wipe, move, permission changes or other actions. Current publish stays locked.",
       "approval_only": true
     },
     "human_creative_judgment": {

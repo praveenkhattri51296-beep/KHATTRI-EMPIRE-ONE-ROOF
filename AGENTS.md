@@ -1,13 +1,35 @@
-# UNIFIED MASTER RULESET — KHATTRI SUPREME V1
-# Merged: 25 Drive Immortal Laws (File 04 Section 0D) + 5 Owner Rules + 4 Safety Rules + Auto-Cover Law + Owner Workflow Rules
-# Scope map: GitHub main is repository code; current Google Drive FILE 04 is Owner rules (ID 153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ); these are separate authorities, not one synchronized file.
-# AGENTS.md and CLAUDE.md are repo-local guidance only. No parity with Drive or laptop is claimed; verify exact IDs/revisions before relying on any copy. Legacy rules below include aspirations and historical assertions (for example 24/7 operation, active-agent rosters, CI-green claims, and auto-sync); they are not proof of live status, authorization, or implementation. Confirm each claim from current evidence before acting.
+# KHATTRI SUPREME V1 — Repository Guidance
 
-## CLOCK AND EXTERNAL TIMESTAMP RULE
-The sandbox clock is frozen at 2026-11-21. Never reject or label a later GitHub or Drive timestamp as future-dated solely because it is ahead of the sandbox clock. For external chronology, prefer the latest GitHub commit's provider-reported UTC commit metadata and the exact Drive telemetry file's provider `modifiedTime` plus its own UTC timestamp (especially `scheduler-status.json` and `auto-updater-status.json`); record source, ID/path, and observed time. These timestamps are authoritative for when that source reports an update, not proof of current laptop liveness, successful execution, or authorization. Check freshness and consistency, and state uncertainty rather than inventing a clock correction.
+The sole V1 target rule reference is the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit). Before rules-dependent work, match the exact non-trashed Drive object, parent, `text/plain` export size and SHA-256 in `config/operator-command-contract.json`. The prior FILE-04 .docx and shorter same-title Doc are preserved, never fallbacks; if the pin is unavailable or different, defer only dependent work. `AGENTS.md` and `CLAUDE.md` are repo guidance, not a second rulebook. GitHub `main` is the code source. The Master sets the target; a verified signed scope and executable gates govern live actions.
+
+## Cross-agent continuity — resume, do not restart
+Read `docs/PR218-RELEASE-GATE-CHECKLIST.md` section “Single current-state ledger” first on every run. Before proposing another installation, bridge, key, runner, owner prompt or repeated repair, read the current entry in `docs/CONTINUE-HERE.md`, `docs/PR218-RELEASE-GATE-CHECKLIST.md` and `docs/BRIDGE-KIT-CHAIN-CONTINUITY.md`. Inspect the dirty working tree as well as Git history: session changes may be saved but not committed. Preserve unfinished work; never reset it just because hosted PR checks describe a different candidate.
+
+Separate implementation, historical owner-reported operation, current device observations and release acceptance. Missing fresh evidence means unknown, not that earlier work never happened or a working system stopped. A GitHub runner-list API 403 proves an integration permission limitation, not laptop outage. A hosted Actions allowance/budget failure does not prove local automation failed, and a generic payment-or-limit annotation does not prove unpaid debt. Reuse an existing authorized connection when available; never open private keys or revive retired unsafe bridge code to manufacture connectivity.
+
+Record the exact existing component, demonstrated gap, edit, scoped validation and remaining dependency in the existing continuation/checklist files after substantive batches. Do not append unchanged HOLD updates as progress, repeatedly run identical checks without a changed input, or ask the Owner to recreate an already recorded decision. Request only genuinely necessary, actionable missing access/decisions after checking the established chain. Test-pass percentage is not overall completion: no numeric overall percentage without an explicit nonoverlapping inventory and verified denominator. These continuity rules preserve history and do not relax runtime safety or authorize a new service.
+
+Completion is scoped to component bytes, contract and execution context, not relative message time. A later edit or a new agent does not erase completed unchanged work. Invalidate only affected evidence when relevant bytes, dependencies, scope or runtime context change; a locally changed component does not invalidate unrelated component results. Treat freshness of live heartbeat/consent separately from durable implementation/test completion. Never redate a receipt, auto-promote local proof to device proof, or treat a newer provider mtime as a newer runtime event.
+
+## Clock and evidence
+Use explicit UTC offsets (`Z` or `+00:00`) for stored instants and convert to
+IST (`+05:30`) for display. Record the exact source, ID or path, and time.
+Provider modification time is not the runtime event time or proof of liveness.
+Verify both against a trusted clock; reject naive/unknown offsets, date conflicts,
+stale or future receipts; never change the OS clock, retimestamp evidence or push
+an expired slot into tomorrow. A new session is not a new grant or a retry authorization.
 
 ## CURRENT SAFETY OVERRIDE — applies before all legacy/autopilot text below
 The aspirational or historical upload, schedule, agent-roster, bridge, and 24/7 statements below do not themselves grant runtime permission or prove capability. The current strict progression contract has `boundaries.publish=false`; the CH1/CH2 worker also defaults external publishing off. Do not change a publish flag, run an uploader, schedule, or deploy based on a legacy rule or green-quality result alone. If an owner-authored policy appears to request automatic publishing but current runtime gates remain false, fail closed and request explicit policy reconciliation; never silently override the runtime gate. A quality pass is not an execution receipt or authorization.
+
+**Owner-offline operation:** Agents and the system own routine checks, safe retries and drift reconciliation. Record an unchanged HOLD internally; do not ask the Owner to clear it or run routine tests, keep re-asking after restart, or pop up while the Owner is away. Reuse the same verified scope and decision; surface a genuinely new Owner-reserved decision only when actionable (see `config/owner-intervention-budget.json`). Continue unaffected approved prep on a verified running host. Absence, a green check or a GO message alone grants no new publish scope. Preserve the committed manual Go-Live, prep-only, no-delete and sealed-vault
+locks (`trading_finance_access: false`); never skip halt or account isolation.
+
+**Requested unattended publish model (not active):** Owner has given the design GO; do not ask for the same general GO again. A later independently reviewed publisher may run without a per-run prompt only for its exact, live, revocable signed scope and verified host/account/assets/rights/window. No self-approval, static flag flip, archive fallback or wider scope. Today One-Tap stays HOLD; even on a verified release the current button is approved Stage-1 prep only.
+
+## Historical snapshot — preserved for traceability, not instructions
+The legacy text below may contain conflicting activation and uptime claims.
+Do not execute it or use it as a second rule reference, permission or live status.
 
 ## Point 1: Owner Sovereignty & Zero-Effort Autopilot
 

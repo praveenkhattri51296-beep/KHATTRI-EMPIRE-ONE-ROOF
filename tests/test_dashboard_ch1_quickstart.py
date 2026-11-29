@@ -1,4 +1,7 @@
 """Source-only checks: historical packages are not read or opened."""
+import copy
+import json
+import tempfile
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
@@ -61,8 +64,16 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         self.assertIn('id="refreshLivePanel"', page)
         self.assertIn("/api/status?refresh=${Date.now()}", page)
         self.assertIn("cache: 'no-store'", page)
-        self.assertIn("OFFLINE — cannot reach the local status service.", page)
+        self.assertIn("Cannot confirm the dashboard status service. Retrying automatically.", page)
         self.assertIn("LOCKED — enter the current dashboard process token.", page)
+        self.assertIn('id="releaseEvidenceScore"', page)
+        self.assertIn('id="deploymentPrecheck"', page)
+        self.assertIn('Cutover and 24×7 operation are checked after rollout.', page)
+        self.assertIn('data.v1_release_evidence', page)
+        self.assertIn('setTimeout(refreshLivePanel, refreshMs)', page)
+        self.assertIn("window.addEventListener('online', refreshLivePanel)", page)
+        self.assertIn("if (active) return; // Never overlap requests.", page)
+        self.assertEqual(page.count('/api/status?refresh='), 1)
         self.assertIn("Not reported", page)
         self.assertIn("LOCAL API RESPONSE · SNAPSHOTS", page)
         self.assertIn("local configuration or stored snapshots—not live Drive/Dropbox connections", page)
@@ -74,6 +85,159 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
                                ("Trading", "📈"), ("Standby", "⏳")):
             with self.subTest(category=category):
                 self.assertIn(f"{category}: ['{icon}'", page)
+
+    def test_release_renderer_rejects_reduced_or_duplicate_checkpoint_denominator(self):
+        import shutil
+        import subprocess
+        from scripts import v1_release_evidence as meter
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node is required for real renderer execution')
+        original = meter.review(ROOT)
+        reduced = copy.deepcopy(original)
+        reduced['checkpoints'] = [reduced['checkpoints'][0], reduced['checkpoints'][-1]]
+        reduced['total'] = 2
+        reduced['deployment_precheck']['required'] = 1
+        reduced['measurement'].update(required=2, not_verified=2)
+        duplicate = copy.deepcopy(original)
+        duplicate['checkpoints'][1]['id'] = duplicate['checkpoints'][0]['id']
+        phases = copy.deepcopy(original)
+        phases['checkpoints'][1]['phase'] = 'post_cutover'
+        phases['deployment_precheck']['required'] = 6
+        unknown = copy.deepcopy(original)
+        unknown['checkpoints'][0]['id'] = 'unrelated_check'
+        swapped = copy.deepcopy(original)
+        swapped['checkpoints'][0]['phase'], swapped['checkpoints'][-1]['phase'] = (
+            swapped['checkpoints'][-1]['phase'], swapped['checkpoints'][0]['phase'])
+        legacy = copy.deepcopy(original); legacy.pop('measurement')
+        reordered = copy.deepcopy(original); reordered['checkpoints'].reverse()
+        page = DASHBOARD.read_text(encoding='utf-8')
+        code = page[page.index('  function hideRelease()'):page.index('  const text =')]
+        harness = '''
+const fs = require('fs');
+const release = {hidden:true}, releaseScore = {}, deploymentPrecheck = {};
+const releaseChecks = {replaceChildren(){}};
+const document = {createElement(){return {};}};
+''' + code + '''
+const inputs = JSON.parse(fs.readFileSync(0, 'utf8'));
+console.log(JSON.stringify(inputs.map(e => {renderRelease(e); return release.hidden;})));
+'''
+        result = subprocess.run([node, '-e', harness],
+                                input=json.dumps([original, reduced, duplicate, phases, unknown, swapped, legacy, reordered]),
+                                capture_output=True, text=True, timeout=10, check=True)
+        self.assertEqual(json.loads(result.stdout), [False, True, True, True, True, True, False, False])
+
+    def test_status_refresh_clears_stale_score_and_recovers_without_bypassing_lock(self):
+        import shutil
+        import subprocess
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('Node is required for real refresh execution')
+        page = DASHBOARD.read_text(encoding='utf-8')
+        code = page[page.index('  function showUnavailable('):page.index("  refresh.addEventListener('click'")]
+        harness = '''
+const assert = require('assert');
+const release = {hidden:true}, releaseScore = {textContent:''};
+const grid = {replaceChildren(){}, append(){}};
+const errorEl = {}, statusEl = {}, timeEl = {}, refresh = {};
+const document = {createElement(){return {};}};
+const window = {dashboardAccess:{hasToken:()=>true, headers:()=>({})}};
+const refreshMs = 30000;
+let timer=null, active=null, refreshAfter=false, locked=false, mode='ok', calls=0;
+let schedules=0;
+const setTimeout = (fn, ms) => {if(ms===refreshMs)schedules++; return 1;};
+const clearTimeout = () => {};
+function hideRelease(){release.hidden=true; releaseScore.textContent='';}
+function render(){release.hidden=false; releaseScore.textContent='current score';}
+async function fetch(url, options){
+ calls++;
+ assert.equal(options.cache,'no-store');
+ assert.equal(options.credentials,'same-origin');
+ if(mode==='network')throw new Error('synthetic network failure');
+ return {status:mode==='locked'?403:200, ok:mode!=='locked', json:async()=>({})};
+}
+''' + code + '''
+(async()=>{
+ await refreshLivePanel(); assert.equal(release.hidden,false);
+ mode='network'; await refreshLivePanel();
+ assert.equal(release.hidden,true); assert.equal(releaseScore.textContent,'');
+ assert.equal(statusEl.textContent,'UNAVAILABLE'); assert.equal(active,null);
+ assert.equal(refresh.disabled,false); assert.equal(schedules,2);
+ mode='ok'; await refreshLivePanel(); assert.equal(release.hidden,false);
+ mode='locked'; await refreshLivePanel();
+ assert.equal(release.hidden,true); assert.equal(statusEl.textContent,'LOCKED');
+ const before=calls, scheduled=schedules;
+ mode='ok'; await refreshLivePanel();
+ assert.equal(calls,before); assert.equal(schedules,scheduled);
+ assert.equal(release.hidden,true);
+ console.log('PASS');
+})().catch(e=>{console.error(e); process.exitCode=1;});
+'''
+        result = subprocess.run([node, '-e', harness], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), 'PASS')
+
+    def test_release_score_consumes_explicit_measurement_without_inventing_completion(self):
+        page = DASHBOARD.read_text(encoding='utf-8')
+        self.assertIn('const measurement = evidence.measurement;', page)
+        self.assertIn("measurement.id !== 'v1_release_evidence_coverage'", page)
+        self.assertIn('measurement.percent !== 100 * verified / total', page)
+        self.assertIn('measurement.required !== total', page)
+        self.assertIn('measurement.verified !== verified', page)
+        self.assertIn('measurement.not_verified !== total - verified', page)
+        self.assertIn('measurement.functionality_completion_percent !== null', page)
+        self.assertIn('measurement === undefined', page)
+        self.assertIn('measuredPercent === null', page)
+        self.assertIn('release-evidence coverage', page)
+
+    def test_owner_inbox_malformed_shapes_never_crash_or_request_approval(self):
+        from autopilot.server import Dashboard
+        with tempfile.TemporaryDirectory() as td:
+            app = object.__new__(Dashboard); app.root = Path(td)
+            relatives = ('config/owner-operator-charter.json',
+                         'toonbaazi/production/episodes/tb-s01e01/review-status.json',
+                         'reports/production-gate.json', 'state/laptop-installation-status.json')
+            for relative in relatives:
+                path = app.root / relative; path.parent.mkdir(parents=True, exist_ok=True)
+                for value in ([], 'malformed', 1, None, {'checks': []}):
+                    with self.subTest(relative=relative, value=value):
+                        path.write_text(json.dumps(value))
+                        inbox = app.owner_approval_inbox()
+                        self.assertEqual(inbox['action_now_count'], 0)
+                        self.assertIs(inbox['contract_valid'], False)
+                        self.assertIs(inbox['external_publish_authorized'], False)
+                path.write_text('{}')
+            charter = app.root / relatives[0]
+            for document in ({'version': 1, 'boundaries': ['bad']},
+                             {'version': 1, 'boundaries': {'publish': False}, 'approval_inbox_policy': ['bad']},
+                             {'version': True, 'boundaries': {'publish': False}, 'approval_inbox_policy': {
+                                 'show_only_decisions_requiring_owner_authority': True,
+                                 'do_not_interrupt_owner_for_delegated_work': True,
+                                 'blocked_items_are_not_actionable': True}}):
+                with self.subTest(document=document):
+                    charter.write_text(json.dumps(document))
+                    inbox = app.owner_approval_inbox()
+                    self.assertIs(inbox['contract_valid'], False)
+                    self.assertEqual(inbox['action_now_count'], 0)
+
+    def test_owner_inbox_rejects_ambiguous_or_oversized_contract(self):
+        from autopilot.server import Dashboard
+        with tempfile.TemporaryDirectory() as td:
+            app = object.__new__(Dashboard); app.root = Path(td)
+            path = app.root / 'config/owner-operator-charter.json'; path.parent.mkdir()
+            valid = {'version': 1, 'boundaries': {'publish': False}, 'approval_inbox_policy': {
+                'show_only_decisions_requiring_owner_authority': True,
+                'do_not_interrupt_owner_for_delegated_work': True, 'blocked_items_are_not_actionable': True}}
+            raw_valid = json.dumps(valid).encode()
+            for raw in (raw_valid.replace(b'"version": 1', b'"version": 0, "version": 1'),
+                        json.dumps({**valid, 'unused': 'x' * 128000}).encode(),
+                        b'{"x":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}'):
+                with self.subTest(size=len(raw)):
+                    path.write_bytes(raw)
+                    inbox = app.owner_approval_inbox()
+                    self.assertIs(inbox['contract_valid'], False)
+                    self.assertEqual(inbox['action_now_count'], 0)
+                    self.assertEqual(path.read_bytes(), raw)
 
     def test_pillar_snapshot_names_sources_and_locked_states_honestly(self):
         from autopilot.server import Dashboard
@@ -93,6 +257,62 @@ class DashboardCh1QuickStartTests(unittest.TestCase):
         self.assertEqual(rows["Trading status"]["status"], "NOT_CONNECTED_BY_POLICY")
         self.assertIn("stored local snapshot", rows["Security & storage snapshot"]["source"])
         self.assertIn("not a live connector refresh", snapshot["stored_cloud_snapshot"]["note"])
+
+
+    def test_static_claims_and_mismatches_stay_held_not_owner_requests(self):
+        from autopilot.server import Dashboard
+
+        baseline = json.loads((ROOT / "config/ch1-youtube-launch-schedule.json").read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            app = object.__new__(Dashboard)
+            app.root = Path(tmp)
+            config = app.root / "config"
+            config.mkdir()
+            (config / "owner-operator-charter.json").write_text(json.dumps({
+                "version": 1,
+                "boundaries": {"operator_can_publish_externally": False},
+                "approval_inbox_policy": {
+                    "show_only_decisions_requiring_owner_authority": True,
+                    "do_not_interrupt_owner_for_delegated_work": True,
+                    "blocked_items_are_not_actionable": True,
+                },
+            }), encoding="utf-8")
+            schedule = config / "ch1-youtube-launch-schedule.json"
+            for case in ("raw_flags", "staging_safety", "invalid_schedule"):
+                with self.subTest(case=case):
+                    fixture = copy.deepcopy(baseline)
+                    expected = {
+                        "CH1 scheduled slots": "HELD_NO_AUTHORIZED_SLOT",
+                        "CH2 Toonbaazi standby": "PRE_STAGED_NOT_AUTHORIZED",
+                        "Instagram standby": "PRE_STAGED_NOT_AUTHORIZED",
+                        "Facebook standby": "PRE_STAGED_NOT_AUTHORIZED",
+                    }
+                    if case == "raw_flags":
+                        fixture["slots"][0]["publish_authorized"] = True
+                        platform = fixture["cross_platform_staging"]["platforms"]
+                        platform["CH2"]["queue_status"] = "OWNER_OFFLINE_PUBLISH_AUTHORIZED"
+                        platform["Instagram"]["auto_upload_enabled"] = True
+                        platform["Facebook"]["time_slot"]["publish_authorized"] = True
+                        expected = dict.fromkeys(expected, "HELD_UNVERIFIED_PUBLISH_CLAIM")
+                    elif case == "staging_safety":
+                        fixture["cross_platform_staging"]["safety"]["scheduler_active"] = True
+                        expected.update({key: "HELD_UNVERIFIED_PUBLISH_CLAIM" for key in expected
+                                         if key != "CH1 scheduled slots"})
+                    else:
+                        fixture = []
+                        expected = dict.fromkeys(expected, "NOT_REPORTED")
+                        expected["CH1 scheduled slots"] = "HELD_SCHEDULE_UNAVAILABLE"
+                    schedule.write_text(json.dumps(fixture), encoding="utf-8")
+                    snapshot = app.pillar_status_snapshot()
+                    rows = {row["name"]: row for row in snapshot["pillars"]}
+                    for name, state in expected.items():
+                        self.assertEqual(rows[name]["status"], state)
+                    self.assertEqual(rows["CH1 scheduled slots"]["authorized_slots"], 0)
+                    self.assertFalse(snapshot["publish_authority_verified"])
+                    inbox = app.owner_approval_inbox()
+                    self.assertTrue(inbox["contract_valid"])
+                    self.assertEqual(inbox["action_now"], [])
+                    self.assertFalse(inbox["external_publish_authorized"])
 
 
 if __name__ == "__main__":

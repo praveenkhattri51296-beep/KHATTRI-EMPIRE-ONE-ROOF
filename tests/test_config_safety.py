@@ -32,6 +32,111 @@ class ConfigSafetyTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_loader_and_watch_share_exact_integer_cadence_validation(self):
+        from autopilot.config import cycle_interval
+        for value in (True, False, 0, -1, 1.5, '60', None, 10**400):
+            doc = {'autonomy': {**SAFE['autonomy'], 'cycle_seconds': value}}
+            raw = json.dumps(doc); self.config.write_text(raw)
+            for strict in (False, True):
+                with self.subTest(value=str(value)[:25], strict=strict), self.assertRaises(ValueError):
+                    load_config(self.root, require_explicit_safety=strict)
+            self.assertEqual(self.config.read_text(), raw)
+        for value, expected in ((1, 60), (60, 60), (900, 900)):
+            doc = {'autonomy': {**SAFE['autonomy'], 'cycle_seconds': value}}
+            self.config.write_text(json.dumps(doc))
+            loaded = load_config(self.root, require_explicit_safety=True)
+            self.assertEqual(loaded['autonomy']['cycle_seconds'], value)
+            self.assertEqual(cycle_interval(loaded), expected)
+
+    def test_shared_channel_validation_preserves_extension_fields_and_exact_values(self):
+        from autopilot.config import validate_primary_bank_config
+        from autopilot.operations import _validate_primary_bank_config
+        self.assertIs(_validate_primary_bank_config, validate_primary_bank_config)
+        channel = {'id': 'toonbaazi', 'primary': True, 'paused': False,
+                   'bank': 'toonbaazi/episodes.json',
+                   'schedule': {'timezone': 'Asia/Kolkata', 'slots': ['08:30', '17:30', '19:30'],
+                                'instant': '2026-11-25T19:30:00+05:30'},
+                   'voice': {'language': 'hi-IN', 'speaker': 'fixture-only', 'rate': 0.95},
+                   'media': {'fps': '24000/1001', 'sample_rate': 48000, 'resolution': [1920, 1080]},
+                   'script': {'text': 'नमस्ते\\nExact punctuation: …!?', 'optional': None},
+                   'extension': {'empty': [], 'enabled': False, 'count': 0}}
+        doc = {**SAFE, 'channels': [channel], 'extension': {'schema': 'fixture-v1', 'unknown': {'keep': True}}}
+        raw = json.dumps(doc, ensure_ascii=False, indent=2)
+        self.config.write_text(raw, encoding='utf-8')
+        for strict in (False, True):
+            loaded = load_config(self.root, require_explicit_safety=strict)
+            self.assertEqual(loaded['channels'], doc['channels'])
+            self.assertEqual(loaded['extension'], doc['extension'])
+            before = json.dumps(loaded, ensure_ascii=False)
+            validate_primary_bank_config(loaded)
+            self.assertEqual(json.dumps(loaded, ensure_ascii=False), before)
+            self.assertEqual(self.config.read_text(encoding='utf-8'), raw)
+
+    def test_channel_selection_validation_is_shared_with_direct_operations(self):
+        channel = {'id': 'toonbaazi', 'primary': True, 'bank': 'toonbaazi/episodes.json'}
+        invalid = (None, {}, [None],
+                   [dict(channel, primary='false')], [dict(channel, paused=1)],
+                   [channel, dict(channel)], [dict(channel, bank='../toonbaazi/episodes.json')])
+        for channels in invalid:
+            raw = json.dumps({**SAFE, 'channels': channels})
+            self.config.write_text(raw)
+            for strict in (False, True):
+                with self.subTest(channels=channels, strict=strict), self.assertRaises(ValueError):
+                    load_config(self.root, require_explicit_safety=strict)
+            self.assertEqual(self.config.read_text(), raw)
+        for channels in ([], [channel], [channel, dict(channel, paused=True)]):
+            self.config.write_text(json.dumps({**SAFE, 'channels': channels}))
+            self.assertEqual(load_config(self.root, require_explicit_safety=True)['channels'], channels)
+
+    def test_nested_exponent_overflow_cannot_enter_merged_configuration(self):
+        for number in ('1e999', '-1e999'):
+            for strict in (False, True):
+                raw = json.dumps(SAFE)[:-1] + ', "extra": {"nested": [' + number + ']}}'
+                self.config.write_text(raw)
+                with self.subTest(number=number, strict=strict), self.assertRaises(ValueError):
+                    load_config(self.root, require_explicit_safety=strict)
+                self.assertEqual(self.config.read_text(), raw)
+        self.config.write_text(json.dumps({**SAFE, 'extra': {'nested': [1.25, None, 1e100]}}))
+        self.assertEqual(load_config(self.root, require_explicit_safety=True)['extra']['nested'],
+                         [1.25, None, 1e100])
+
+    def test_config_replacement_during_descriptor_read_is_refused(self):
+        replacement = self.base / 'replacement.json'
+        replacement.write_text(json.dumps({**SAFE, 'extra': 'replacement'}))
+        original = self.config.read_bytes()
+        real_read = os.read
+        swapped = []
+        def swap(fd, count):
+            raw = real_read(fd, count)
+            if not swapped:
+                replacement.replace(self.config)
+                swapped.append(True)
+            return raw
+        with patch('autopilot.config.os.read', side_effect=swap):
+            with self.assertRaises(ValueError):
+                load_config(self.root, require_explicit_safety=True)
+        self.assertTrue(swapped)
+        self.assertNotEqual(self.config.read_bytes(), original)
+        self.assertEqual(load_config(self.root, require_explicit_safety=True)['extra'], 'replacement')
+
+    def test_config_directory_replacement_during_read_is_refused(self):
+        real_read = os.read
+        moved = self.root / 'retained-fixture-directory'
+        swapped = []
+        def swap(fd, count):
+            raw = real_read(fd, count)
+            if not swapped:
+                (self.root / 'config').rename(moved)
+                (self.root / 'config').mkdir()
+                self.config.write_text(json.dumps(SAFE))
+                swapped.append(True)
+            return raw
+        with patch('autopilot.config.os.read', side_effect=swap):
+            with self.assertRaises(ValueError):
+                load_config(self.root, require_explicit_safety=True)
+        self.assertTrue((moved / 'control-plane.json').is_file())
+        self.assertIs(load_config(self.root, require_explicit_safety=True)['autonomy']['external_publish'], False)
+
     def test_valid_configuration_and_missing_defaults(self):
         self.assertIs(load_config(self.root, require_explicit_safety=True)["autonomy"]["external_publish"], False)
         self.config.unlink()

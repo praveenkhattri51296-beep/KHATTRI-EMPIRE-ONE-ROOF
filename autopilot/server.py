@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import secrets
+import sqlite3
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,6 +10,7 @@ from .command_gate import CommandRejected, OperatorCommandGate
 from .controller import Controller
 from .safety import CycleBlocked, CycleStopped
 from .toonbaazi import audit as toonbaazi_audit
+from scripts import v1_release_evidence
 
 class Dashboard:
     def __init__(self, root: Path):
@@ -18,19 +20,31 @@ class Dashboard:
         self._page_session = secrets.token_urlsafe(32)
         self.command_gate = OperatorCommandGate()
 
+    def _status_object(self, relative: str, *, limit: int = v1_release_evidence.MAX_FILE) -> dict:
+        """Read fixed local status inputs without repairing or trusting claims."""
+        try:
+            raw, _ = v1_release_evidence._read((self.root / relative).absolute(), limit)
+            return v1_release_evidence._object(raw)
+        except (OSError, ValueError, RecursionError):
+            return {}
+
     def local_security_status(self) -> dict:
-        def read(relative: str) -> dict:
-            try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
-            except (OSError, ValueError): return {}
-        laptop=read("state/laptop-installation-status.json")
-        incidents=read("state/cloud-security-incidents.json")
-        bridge=next((row for row in incidents.get("incidents",[]) if row.get("id")=="drive-bridge-laptop-2026-11-12"),{})
+        laptop=self._status_object("state/laptop-installation-status.json")
+        incidents=self._status_object("state/cloud-security-incidents.json")
+        rows = incidents.get('incidents', [])
+        matches = ([row for row in rows if isinstance(row, dict)
+                    and row.get('id') == 'drive-bridge-laptop-2026-11-12'] if isinstance(rows, list) else [])
+        # Ambiguous incident identities are not containment evidence.
+        bridge = matches[0] if len(matches) == 1 else {}
+        containment = bridge.get('containment', {})
+        if not isinstance(containment, dict):
+            containment = {}
         return {
             "laptop": laptop,
             "bridge_containment": {
-                "state": bridge.get("containment",{}).get("state"),
+                "state": containment.get("state"),
                 "credential_activation": bridge.get("credential_activation"),
-                "permanent_deletion": bridge.get("containment",{}).get("permanent_deletion"),
+                "permanent_deletion": containment.get("permanent_deletion"),
             },
             "remote_control_available": False,
             "install_authorized": False,
@@ -38,17 +52,17 @@ class Dashboard:
         }
 
     def security_control_center(self) -> dict:
-        try:
-            center=json.loads((self.root/"state/security-control-center.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            center={}
-        services=center.get("services",{})
-        boundaries=center.get("boundaries",{})
-        try:
-            channel_lock=json.loads((self.root/"config/toonbaazi-channel-lock.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            channel_lock={}
-        protected_folder=channel_lock.get("protected_google_drive_folder",{})
+        center = self._status_object('state/security-control-center.json')
+        services = center.get('services', {})
+        boundaries = center.get('boundaries', {})
+        service_shapes = (isinstance(services, dict) and
+                          all(isinstance(value, dict) for value in services.values()))
+        if not service_shapes:
+            services = {}
+        channel_lock = self._status_object('config/toonbaazi-channel-lock.json')
+        protected_folder = channel_lock.get('protected_google_drive_folder', {})
+        if not isinstance(protected_folder, dict):
+            protected_folder = {}
         folder_lock_safe=(
             channel_lock.get("identity_locked") is True
             and channel_lock.get("external_publish_authorized") is False
@@ -57,7 +71,9 @@ class Dashboard:
             and all(protected_folder.get(key) is False for key in ("contents_read","mutation_performed","permissions_changed","sharing_changed"))
         )
         contract_valid=(
-            center.get("version")==1
+            type(center.get("version")) is int and center.get("version")==1
+            and service_shapes
+            and isinstance(boundaries, dict)
             and set(services)=={"laptop","google_drive","dropbox"}
             and bool(boundaries)
             and all(value is False for value in boundaries.values())
@@ -70,7 +86,7 @@ class Dashboard:
             and google.get("permanent_deletion_owner_authorized") is True
             and google.get("permanent_deletion_scope")=="VERIFIED_BYTE_IDENTICAL_DUPLICATES_ONLY"
             and google.get("unique_or_ambiguous_items_permanently_deleted") is False
-            and isinstance(google.get("permanent_duplicate_deletions"),int)
+            and type(google.get("permanent_duplicate_deletions")) is int
             and google.get("permanent_duplicate_deletions")>=4
         )
         drive_mutation_safe=(
@@ -87,18 +103,18 @@ class Dashboard:
         )
         cloud_safe=(
             google.get("credential_validation")=="PASS"
-            and google.get("active_bridge_laptop_matches")==0
+            and (type(google.get("active_bridge_laptop_matches")) is int and google.get("active_bridge_laptop_matches")==0)
             and drive_mutation_safe
             and dropbox.get("credential_validation")=="PASS"
             and (
                 dropbox.get("toonbaazi_backup_found") is True
                 or (
-                    dropbox.get("used_bytes")==0
-                    and dropbox.get("active_recursive_items")==0
+                    (type(dropbox.get("used_bytes")) is int and dropbox.get("used_bytes")==0)
+                    and (type(dropbox.get("active_recursive_items")) is int and dropbox.get("active_recursive_items")==0)
                     and dropbox.get("active_inventory_complete") is True
                 )
             )
-            and dropbox.get("toonbaazi_backup_active_shared_links")==0
+            and (type(dropbox.get("toonbaazi_backup_active_shared_links")) is int and dropbox.get("toonbaazi_backup_active_shared_links")==0)
             and dropbox.get("mutation_performed_in_refresh") is False
             and folder_lock_safe
         )
@@ -123,38 +139,47 @@ class Dashboard:
         }
 
     def pillar_status_snapshot(self, run: dict | None = None) -> dict:
-        """Build a truthful local-only pillar view; never contacts cloud or trading services."""
-        try:
-            schedule = json.loads((self.root / "config/ch1-youtube-launch-schedule.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            schedule = {}
-        try:
-            center = json.loads((self.root / "state/security-control-center.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            center = {}
-        staging = schedule.get("cross_platform_staging", {})
-        platforms = staging.get("platforms", {}) if isinstance(staging, dict) else {}
-        slots = schedule.get("slots", [])
-        if not isinstance(slots, list):
-            slots = []
-        authorized_slots = sum(isinstance(slot, dict) and slot.get("publish_authorized") is True for slot in slots)
+        """Report local holds without treating config claims as verified authority."""
+        schedule = self._status_object('config/ch1-youtube-launch-schedule.json')
+        slots = schedule.get("slots")
+        if not isinstance(slots, list) or not slots or any(not isinstance(slot, dict) for slot in slots):
+            ch1_state = "HELD_SCHEDULE_UNAVAILABLE"
+        elif any(slot.get("publish_authorized") is not False for slot in slots):
+            ch1_state = "HELD_UNVERIFIED_PUBLISH_CLAIM"
+        else:
+            ch1_state = "HELD_NO_AUTHORIZED_SLOT"
+
+        staging = schedule.get("cross_platform_staging")
+        platforms = staging.get("platforms") if isinstance(staging, dict) else None
+        safety = staging.get("safety") if isinstance(staging, dict) else None
+        held_flags = ("publish_authorized", "auto_upload_enabled", "scheduler_active")
+
+        def platform_state(name: str) -> str:
+            item = platforms.get(name) if isinstance(platforms, dict) else None
+            if not isinstance(item, dict):
+                return "NOT_REPORTED"
+            slot = item.get("time_slot")
+            if (staging.get("staging_is_documentation_only") is not True
+                    or not isinstance(safety, dict)
+                    or any(safety.get(flag) is not False or item.get(flag) is not False for flag in held_flags)
+                    or not isinstance(slot, dict) or slot.get("publish_authorized") is not False
+                    or item.get("queue_status") != "PRE_STAGED_NOT_AUTHORIZED"):
+                return "HELD_UNVERIFIED_PUBLISH_CLAIM"
+            return "PRE_STAGED_NOT_AUTHORIZED"
+
         security_snapshot = self.security_control_center()
         security_time = security_snapshot.get("verified_at")
         cloud_services = security_snapshot.get("services", {})
         drive = cloud_services.get("google_drive", {}) if isinstance(cloud_services, dict) else {}
         dropbox = cloud_services.get("dropbox", {}) if isinstance(cloud_services, dict) else {}
-
-        def platform_state(name: str) -> str:
-            item = platforms.get(name, {}) if isinstance(platforms, dict) else {}
-            value = item.get("queue_status") if isinstance(item, dict) else None
-            return value if isinstance(value, str) and value else "NOT_REPORTED"
-
         core_state = run.get("status") if isinstance(run, dict) else None
         return {
             "source": "local repository configuration and recorded snapshots only",
             "read_only": True,
             "cloud_connectors_refreshed": False,
             "trading_connected": False,
+            "publish_authority_verified": False,
+            "note": "This view does not verify signed consent or account and host binding. Routine holds are status, not Owner approval requests.",
             "pillars": [
                 {"category": "Core", "name": "Control-plane run", "status": core_state or "NO_RUN_REPORTED",
                  "source_time": run.get("created_at") if isinstance(run, dict) else None,
@@ -163,8 +188,9 @@ class Dashboard:
                  "source_time": security_time, "source": "stored local snapshot; not a live Drive/Dropbox check"},
                 {"category": "Bridges", "name": "Laptop / remote bridge", "status": "UNAVAILABLE_BY_POLICY",
                  "source_time": security_time, "source": "stored local security snapshot"},
-                {"category": "YouTube", "name": "CH1 scheduled slots", "status": "AUTHORIZED_SLOTS_REPORTED" if authorized_slots else "HELD_NO_AUTHORIZED_SLOT",
-                 "authorized_slots": authorized_slots, "source_time": None, "source": "repository schedule configuration"},
+                {"category": "YouTube", "name": "CH1 scheduled slots", "status": ch1_state,
+                 "authorized_slots": 0, "source_time": None,
+                 "source": "repository schedule only; no signed consent checked"},
                 {"category": "YouTube", "name": "CH2 Toonbaazi standby", "status": platform_state("CH2"),
                  "source_time": None, "source": "repository staging configuration"},
                 {"category": "Standby", "name": "Instagram standby", "status": platform_state("Instagram"),
@@ -183,20 +209,16 @@ class Dashboard:
         }
 
     def owner_approval_inbox(self) -> dict:
-        def read(relative: str) -> dict:
-            try: return json.loads((self.root / relative).read_text(encoding="utf-8"))
-            except (OSError, ValueError): return {}
-
-        charter=read("config/owner-operator-charter.json")
-        review=read("toonbaazi/production/episodes/tb-s01e01/review-status.json")
-        production=read("reports/production-gate.json")
-        laptop=read("state/laptop-installation-status.json")
-        checks=review.get("checks",{})
-        boundaries=charter.get("boundaries",{})
-        inbox_policy=charter.get("approval_inbox_policy",{})
+        charter = self._status_object('config/owner-operator-charter.json', limit=128_000)
+        review = self._status_object('toonbaazi/production/episodes/tb-s01e01/review-status.json', limit=128_000)
+        production = self._status_object('reports/production-gate.json', limit=128_000)
+        laptop = self._status_object('state/laptop-installation-status.json', limit=128_000)
+        checks=review.get("checks") if isinstance(review.get("checks"), dict) else {}
+        boundaries=charter.get("boundaries") if isinstance(charter.get("boundaries"), dict) else {}
+        inbox_policy=charter.get("approval_inbox_policy") if isinstance(charter.get("approval_inbox_policy"), dict) else {}
         contract_valid=(
-            charter.get("version")==1
-            and boundaries
+            type(charter.get("version")) is int and charter["version"]==1
+            and bool(boundaries)
             and all(value is False for value in boundaries.values())
             and inbox_policy.get("show_only_decisions_requiring_owner_authority") is True
             and inbox_policy.get("do_not_interrupt_owner_for_delegated_work") is True
@@ -249,7 +271,7 @@ class Dashboard:
             "action_now":action_now,
             "action_now_count":len(action_now),
             "waiting":waiting,
-            "delegated_work_continues_without_owner_interrupt":charter.get("approval_inbox_policy",{}).get("do_not_interrupt_owner_for_delegated_work") is True,
+            "delegated_work_continues_without_owner_interrupt":contract_valid and inbox_policy.get("do_not_interrupt_owner_for_delegated_work") is True,
             "money_or_trading_action":False,
             "external_publish_authorized":False,
             "truth":"Only genuine owner-reserved decisions appear here. Waiting items are not approval requests yet.",
@@ -259,7 +281,14 @@ class Dashboard:
         app = self
         class Handler(BaseHTTPRequestHandler):
             def send_json(self, obj, status=200, extra_headers=()):
-                body = json.dumps(obj, ensure_ascii=False, default=str).encode()
+                try:
+                    body = json.dumps(obj, ensure_ascii=False, default=str, allow_nan=False).encode()
+                except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+                    # Serialize before headers; never leak exception/source data or
+                    # send a successful partial response for invalid observations.
+                    body = b'{"error": "Response data is invalid or unsafe."}'
+                    status = 500
+                    extra_headers = ()
                 self.send_response(status); self.send_header("Content-Type", "application/json")
                 self.send_header("Cache-Control", "no-store"); self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
@@ -293,37 +322,40 @@ class Dashboard:
                 if path in ("/api/status", "/api/memory") and not self.authenticated():
                     return self.send_json({"error": "forbidden"}, 403)
                 if path == "/api/status":
-                    data = app.controller.memory.snapshot()
+                    try:
+                        data = app.controller.memory.snapshot()
+                    except (sqlite3.Error, OSError, ValueError, TypeError, RecursionError):
+                        return self.send_json({'error': 'Local memory is unavailable.'}, 503)
                     for key, filename in (("latest", "latest.json"), ("quality", "quality.json"),
                                           ("analytics", "analytics-summary.json"), ("plan", "pipeline-plan.json")):
-                        try: data[key] = json.loads((app.root / "reports" / filename).read_text(encoding="utf-8"))
-                        except (OSError, ValueError): data[key] = None
+                        data[key] = app._status_object('reports/' + filename) or None
                     data["local_security"] = app.local_security_status()
                     data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     data["pillar_snapshot"] = app.pillar_status_snapshot(data.get("run"))
+                    data["v1_release_evidence"] = v1_release_evidence.review(app.root)
+                    for key, relative in (
+                        ('owner_operating_memory', 'config/owner-operating-memory.json'),
+                        ('locked_work_ledger', 'config/locked-work-ledger.json'),
+                        ('creative_battle', 'toonbaazi/development/tb-s01e01-battle.json'),
+                        ('completeness', 'toonbaazi/production/completeness-matrix.json'),
+                        ('ep01_review', 'toonbaazi/production/episodes/tb-s01e01/review-status.json'),
+                        ('ep01_board', 'toonbaazi/production/episodes/tb-s01e01/active-scene-board.json'),
+                        ('ep01_stage_score', 'toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json'),
+                    ):
+                        data[key] = app._status_object(relative) or None
                     try:
-                        data["owner_operating_memory"] = json.loads((app.root / "config/owner-operating-memory.json").read_text(encoding="utf-8"))
-                        data["locked_work_ledger"] = json.loads((app.root / "config/locked-work-ledger.json").read_text(encoding="utf-8"))
-                    except (OSError, ValueError):
-                        data["owner_operating_memory"] = None
-                        data["locked_work_ledger"] = None
-                    try:
-                        data["toonbaazi"] = toonbaazi_audit(app.root)
-                        data["creative_battle"] = json.loads((app.root / "toonbaazi/development/tb-s01e01-battle.json").read_text(encoding="utf-8"))
-                        data["completeness"] = json.loads((app.root / "toonbaazi/production/completeness-matrix.json").read_text(encoding="utf-8"))
-                        data["ep01_review"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/review-status.json").read_text(encoding="utf-8"))
-                        data["ep01_board"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/active-scene-board.json").read_text(encoding="utf-8"))
-                        data["ep01_stage_score"] = json.loads((app.root / "toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json").read_text(encoding="utf-8"))
-                    except (OSError, ValueError, KeyError) as exc:
-                        data["toonbaazi"] = {"ok": False, "errors": [str(exc)[:300]]}
-                        data["creative_battle"] = None
-                        data["completeness"] = None
-                        data["ep01_review"] = None
-                        data["ep01_board"] = None
-                        data["ep01_stage_score"] = None
+                        data['toonbaazi'] = toonbaazi_audit(app.root)
+                    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+                        # Source exceptions may contain private paths/content.
+                        data['toonbaazi'] = {'ok': False, 'errors': ['local canon audit unavailable']}
                     return self.send_json(data)
-                if path == "/api/memory": return self.send_json({"facts": app.controller.memory.facts()})
+                if path == "/api/memory":
+                    try:
+                        facts = app.controller.memory.facts()
+                    except (sqlite3.Error, OSError, ValueError, TypeError, RecursionError):
+                        return self.send_json({'error': 'Local memory is unavailable.'}, 503)
+                    return self.send_json({"facts": facts})
                 if path == "/dashboard-access.js":
                     body = (app.root / "dashboard/access.js").read_bytes()
                     self.send_response(200); self.send_header("Content-Type", "text/javascript; charset=utf-8")
@@ -369,9 +401,15 @@ class Dashboard:
                         return self.send_json({"error": "invalid content length"}, 400)
                     if length <= 0 or length > 8192:
                         return self.send_json({"error": "command envelope required"}, 400)
+                    try:
+                        raw = self.rfile.read(length)
+                        if len(raw) != length:
+                            raise ValueError("incomplete command")
+                        envelope = v1_release_evidence._object(raw)
+                    except (UnicodeError, ValueError, RecursionError):
+                        return self.send_json({"error": "invalid JSON"}, 400)
                     cycle_invoked = False
                     try:
-                        envelope = json.loads(self.rfile.read(length).decode("utf-8"))
                         # Reject STOP and runtime state drift before claiming the
                         # envelope; run_once repeats the check before its first action.
                         app.controller.assert_safe_cycle()

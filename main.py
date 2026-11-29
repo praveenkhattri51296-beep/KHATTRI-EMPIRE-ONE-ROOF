@@ -6,14 +6,18 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
-from datetime import datetime, timedelta, timezone
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote_plus
-from urllib.request import Request, urlopen
+from urllib.parse import quote_plus, urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 SLUG_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,78}[a-z0-9])?\Z")
 CHANNEL_ID_PATTERN = re.compile(r"UC[A-Za-z0-9_-]{20,24}\Z")
@@ -179,7 +183,7 @@ def verify_owner_consent_for_slot(
     *,
     slot_id: str,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
 ) -> dict[str, Any]:
     """Delegate to the single CH1 consent authority; never reimplement it."""
@@ -205,7 +209,7 @@ def build_upload_execution_gate(
     asset_path: Path | None = None,
     thumbnail_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Prove every precondition for a real CH1 upload WITHOUT any network call.
+    """Check the offline CH1 preconditions WITHOUT any network call.
 
     Order is deliberate: consent first (cheapest, most authoritative), then the
     vault, then the OAuth scope firewall, then asset hash binding. The report is
@@ -215,7 +219,10 @@ def build_upload_execution_gate(
     report: dict[str, Any] = {
         "schema": "khattri-ch1-upload-execution-gate-v1",
         "slot_id": slot_id,
-        "upload_authorized": False,
+        "upload_authorized": False,  # Offline gate only; never a live publish grant.
+        "provider_account_binding_verified": False,
+        "publish_authorized": False,
+        "owner_offline_publish_authorized": False,
         "network_call_executed": False,
         "upload_executed": False,
         "delete_capable": False,
@@ -243,6 +250,11 @@ def build_upload_execution_gate(
         report["state"] = "BLOCKED_CONSENT"
         return report
 
+    report["signed_channel_id"] = consent["channel_id"]
+    report["authorization_id"] = consent.get("authorization_id")
+    report["max_uploads"] = consent.get("max_uploads")
+    report["consent_not_before_utc"] = consent.get("not_before_utc")
+    report["consent_expires_at_utc"] = consent.get("expires_at_utc")
     try:
         session = load_oauth_session(vault or default_private_vault(), root)
     except ValueError as exc:
@@ -259,7 +271,7 @@ def build_upload_execution_gate(
         root,
         slot_id=slot_id,
         privacy="private",
-        expected_channel_id=None,
+        expected_channel_id=consent["channel_id"],
     )
     report["plan_schema"] = plan.get("schema")
     report["privacy"] = plan["youtube_api_v3_payload"]["status"]["privacyStatus"]
@@ -268,25 +280,19 @@ def build_upload_execution_gate(
         if asset_path is None or thumbnail_path is None:
             failures.append("asset_and_thumbnail_must_be_supplied_together")
         else:
-            for label, item, key in (
-                ("asset", asset_path, "sha256"),
-                ("thumbnail", thumbnail_path, "v3_thumbnail"),
-            ):
+            for label, item in (("asset", asset_path), ("thumbnail", thumbnail_path)):
                 if item.is_symlink() or not item.is_file():
                     failures.append(f"{label}_file_missing_or_unsafe")
                     continue
-                schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
-                slot = next(
-                    (s for s in schedule.get("slots", []) if s.get("slot_id") == slot_id), None
-                )
-                expected = (slot or {}).get(key)
-                if key == "v3_thumbnail":
-                    expected = (expected or {}).get("sha256")
+                # Use the exact signed digest that the consent gate matched to
+                # the schedule, not a second, possibly changed schedule read.
+                expected = consent.get(f"signed_slot_{label}_sha256")
                 actual = hashlib.sha256(item.read_bytes()).hexdigest()
                 if actual != expected:
                     failures.append(f"{label}_hash_mismatch")
                 else:
                     report[f"{label}_hash_verified"] = True
+                    report[f"{label}_sha256"] = actual
 
     if failures:
         report["state"] = "BLOCKED_ASSETS"
@@ -295,10 +301,9 @@ def build_upload_execution_gate(
     report["upload_authorized"] = True
     report["state"] = "READY_FOR_OWNER_LAPTOP_EXECUTION"
     report["truth"] = (
-        "Every precondition verified offline: unexpired Ed25519 Owner consent bound to this "
-        "exact slot and asset hashes, OAuth session read only from the private vault with a "
-        "least-privilege scope firewall, private privacy only. No network call, no upload, no "
-        "deletion and no wipe was performed by this gate."
+        "Offline preflight passed: CH1 slot consent and declared vault scopes checked; "
+        "local file hashes checked when supplied. Provider account/scopes and host are not "
+        "verified here. No network call, upload, deletion or wipe was performed."
     )
     return report
 
@@ -313,11 +318,16 @@ def build_upload_execution_gate(
 #   * It re-runs the whole offline gate first; a closed gate means no request.
 #   * Credentials come only from the Owner private vault, never from argv, never
 #     from the environment, never from the repository.
-#   * privacy=public is impossible. Only private or unlisted.
-#   * There is no delete, no update, no wipe and no re-upload path in this file.
+#   * The execution path accepts only private uploads, each with a durable
+#     same-vault slot claim shared by the direct and scheduled entrypoints.
+#   * There is no delete, no wipe and no automatic re-upload path.
 #   * Secrets are never printed, never logged and never echoed back.
 # ---------------------------------------------------------------------------
 YOUTUBE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_CHANNEL_READBACK_URL = (
+    "https://www.googleapis.com/youtube/v3/channels"
+    "?part=id&mine=true&maxResults=2&fields=items%28id%29%2CnextPageToken"
+)
 YOUTUBE_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
     "?uploadType=resumable&part=snippet,status,contentDetails"
@@ -330,6 +340,13 @@ MAX_RESPONSE_BODY = 1024 * 1024
 
 class UploadRefused(RuntimeError):
     """The engine refused to start. Carries no secret material."""
+
+
+class UploadReconciliationRequired(UploadRefused):
+    """There is a claim, but no verified completion; do not retry it."""
+
+    def __init__(self) -> None:
+        super().__init__("AWAITING_PROVIDER_RECONCILIATION")
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +484,30 @@ def _engine_guard() -> None:
         raise UploadRefused("engine_requires_explicit_owner_confirmation_env")
 
 
+class _BlockYouTubeRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # Never forward OAuth payloads or Authorization headers.
+
+
+def _youtube_open(request: Request, *, timeout: int):
+    """Fixed HTTPS egress; do not use injected proxies or follow redirects."""
+    _engine_guard()
+    if request.type != "https" or request.host not in {"oauth2.googleapis.com", "www.googleapis.com"}:
+        raise UploadRefused("youtube_request_endpoint_not_allowed")
+    return build_opener(ProxyHandler({}), _BlockYouTubeRedirects()).open(request, timeout=timeout)
+
+
+def _resumable_location_allowed(location: object) -> bool:
+    if not isinstance(location, str) or not location.isascii() or any(c.isspace() for c in location):
+        return False
+    try:
+        url = urlsplit(location)
+    except ValueError:
+        return False
+    return (url.scheme == "https" and url.netloc == "www.googleapis.com"
+            and url.path == "/upload/youtube/v3/videos" and bool(url.query) and not url.fragment)
+
+
 def _formencode(value: str) -> str:
     return quote_plus(value, safe="")
 
@@ -491,7 +532,7 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"oauth_token_exchange_failed_http_{exc.code}") from None
@@ -509,12 +550,36 @@ def exchange_refresh_token(session: dict[str, Any]) -> dict[str, Any]:
     audit = audit_youtube_oauth_scopes(scopes)
     if not audit["ok"]:
         raise UploadRefused("oauth_granted_scope_firewall_blocked")
+    if set(scopes) != YT_ALLOWED_SCOPES:
+        raise UploadRefused("oauth_granted_upload_and_readonly_scopes_required")
     return {
         "access_token": token,
         "expires_in": document.get("expires_in"),
         "scopes_ok": True,
         "scope_count": len(scopes),
     }
+
+
+def _verify_oauth_channel(access_token: str, expected_channel_id: object) -> None:
+    """Bind the token used for upload to the signed CH1 target before any write."""
+    from scripts import ch1_launch_schedule_gate as verifier
+
+    _engine_guard()
+    if verifier.ch1_consent_channel_failure(expected_channel_id):
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    request = Request(YOUTUBE_CHANNEL_READBACK_URL, method="GET",
+                      headers={"Authorization": "Bearer " + access_token})
+    try:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            if response.status != 200:
+                raise UploadRefused("oauth_channel_readback_status_not_ok")
+            body = response.read(verifier.CH1_CHANNEL_READBACK_MAX_BYTES + 1)
+    except HTTPError as exc:
+        raise UploadRefused(f"oauth_channel_readback_failed_http_{exc.code}") from None
+    except (OSError, HTTPException, ValueError):
+        raise UploadRefused("oauth_channel_readback_unavailable") from None
+    if failure := verifier.ch1_account_readback_failure(expected_channel_id, body):
+        raise UploadRefused(failure)
 
 
 def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count: int) -> str:
@@ -536,19 +601,21 @@ def _start_resumable_session(access_token: str, plan: dict[str, Any], byte_count
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             location = response.headers.get("Location")
     except HTTPError as exc:
         raise UploadRefused(f"upload_session_failed_http_{exc.code}") from None
     except (URLError, OSError):
         raise UploadRefused("upload_session_unreachable") from None
-    if not isinstance(location, str) or not location.startswith("https://"):
-        raise UploadRefused("upload_session_missing_secure_location")
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     return location
 
 
 def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[str, Any]:
     _engine_guard()
+    if not _resumable_location_allowed(location):
+        raise UploadRefused("upload_session_location_not_allowed")
     size = asset_path.stat().st_size
     request = Request(
         location,
@@ -565,7 +632,7 @@ def _stream_video(location: str, asset_path: Path, access_token: str) -> dict[st
         # master is hundreds of megabytes and must never be fully resident.
         with asset_path.open("rb") as handle:
             request.data = handle
-            with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
                 body = response.read(MAX_RESPONSE_BODY)
     except HTTPError as exc:
         raise UploadRefused(f"video_upload_failed_http_{exc.code}") from None
@@ -590,7 +657,7 @@ def _set_thumbnail(video_id: str, thumbnail_path: Path, access_token: str) -> bo
         method="POST",
     )
     try:
-        with urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with _youtube_open(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
             response.read(MAX_RESPONSE_BODY)
     except (HTTPError, URLError, OSError):
         return False
@@ -605,15 +672,11 @@ def execute_ch1_upload(
     thumbnail_path: Path,
     vault: Path | None = None,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
     privacy: str = "private",
 ) -> dict[str, Any]:
-    """Upload exactly one CH1 video, or refuse and do nothing.
-
-    The process guard runs before the offline gate. Only if the gate says
-    authorized and the helper-level Owner guard passes can network work begin.
-    """
+    """Owner-terminal entrypoint for the shared, journaled CH1 uploader."""
     _engine_guard()
     return run_ch1_upload(
         root,
@@ -636,67 +699,192 @@ def run_ch1_upload(
     thumbnail_path: Path,
     vault: Path | None = None,
     consent_path: Path,
-    owner_pubkey_path: Path,
+    owner_pubkey_path: Path | None = None,
     consent_signature_path: Path,
     privacy: str = "private",
+    _expected_schedule: dict[str, Any] | None = None,
+    _expected_route: tuple[Path, os.stat_result] | None = None,
+    _clock: Callable[[], datetime] | None = None,
 ) -> dict[str, Any]:
-    """The upload work itself, with a guard at the network boundary.
+    """Common write path: both entrypoints must claim the same slot before a POST.
 
-    Kept separate so closed-gate behaviour can be tested without a TTY. A
-    closed offline gate returns first; if it authorizes, the Owner process
-    guard is enforced before plan, vault, token, or network work.
+    The daemon's optional snapshots can only add refusals. It cannot supply a
+    different journal or a callback in place of the claim. The bound kit lock
+    coordinates two local histories, not alternate machines or publisher copies.
     """
+    from scripts.ch1_launch_schedule_gate import CrossDispatchBinding, CrossDispatchHold
+
     if privacy not in YT_ALLOWED_PRIVACY:
         raise UploadRefused("direct_public_publish_blocked")
+    if privacy != "private":
+        raise UploadRefused("ch1_execution_requires_private")
+    _engine_guard()
+    clock = _dispatch_now if _clock is None else _clock
+    vault_dir = vault or default_private_vault()
+    schedule = _read_daemon_schedule(root) if _expected_schedule is None else _expected_schedule
+
+    def require_window(instant: datetime) -> str:
+        if instant is None:
+            raise UploadRefused("pre_write_refused:R-TIME:slot_clock_requires_explicit_offset")
+        checks = audit_daemon_run(root, vault=vault_dir, slot_id=slot_id, now=instant,
+                                  _expected_schedule=schedule)
+        if checks:
+            rule, detail = checks[0]["rule"], checks[0]["detail"]
+            raise UploadRefused(f"pre_write_refused:{rule}" + (f":{detail}" if rule == "R-TIME" else ""))
+        return _dispatch_utc_stamp(instant)
+
+    observed = require_window(clock())
+    slot = next(row for row in schedule["slots"] if isinstance(row, dict) and row.get("slot_id") == slot_id)
+    try:
+        journal = _Ch1DispatchJournal.open(root, vault_dir, slot)
+        if _expected_route is not None:
+            journal.require_route(*_expected_route)
+        prior = journal.status(observed)
+    except (OSError, ValueError):
+        raise UploadRefused("UPLOAD_HISTORY_UNVERIFIED") from None
+    _refuse_recorded_dispatch(prior)
 
     report = build_upload_execution_gate(
         root,
         slot_id=slot_id,
-        vault=vault,
+        vault=vault_dir,
         consent_path=consent_path,
         owner_pubkey_path=owner_pubkey_path,
         consent_signature_path=consent_signature_path,
         asset_path=asset_path,
         thumbnail_path=thumbnail_path,
     )
-    if not report.get("upload_authorized"):
+    if report.get("upload_authorized") is not True:
         raise UploadRefused("offline_gate_closed:" + ",".join(report.get("failures") or []))
 
-    # Defense in depth: this lower-level function is importable and may be
-    # called directly, so enforce the interactive Owner boundary here too.
-    # Closed-gate dry-run tests still return above without requiring a TTY.
-    _engine_guard()
+    expected_channel_id = journal.identity["channel_id"]
+    if report.get("signed_channel_id") != expected_channel_id:
+        raise UploadRefused("ch1_verified_channel_scope_unavailable")
+    if any(report.get(key) != journal.identity[key] for key in ("slot_id", "asset_sha256", "thumbnail_sha256")):
+        raise UploadRefused("dispatch_scope_changed")
 
-    plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy)
-    session = load_oauth_session(vault or default_private_vault(), root)
+    def require_current(claim_digest: str | None = None) -> str:
+        if claim_digest is not None:
+            journal.verify_claim(claim_digest)
+            binding.require_unpaused()
+        require_window(clock())
+        if claim_digest is not None:
+            journal.verify_route()
+        # Audit and claim readback can take time. Sample again after disk I/O.
+        instant = clock()
+        if failure := _daemon_slot_time_failure(schedule, slot, instant):
+            raise UploadRefused(f"pre_write_refused:R-TIME:{failure}")
+        current = _dispatch_utc_stamp(instant)
+        expires, starts = report.get("consent_expires_at_utc"), report.get("consent_not_before_utc")
+        if not _daemon_utc_stamp(expires) or current >= expires:
+            raise UploadRefused("pre_write_refused:R-CONSENT:consent_deadline_unverified_or_expired")
+        if not _daemon_utc_stamp(starts) or current < starts:
+            raise UploadRefused("pre_write_refused:R-CONSENT:consent_start_unverified_or_not_effective")
+        return current
+
+    plan = build_legal_ch1_upload_plan(root, slot_id=slot_id, privacy=privacy, expected_channel_id=expected_channel_id)
     byte_count = asset_path.stat().st_size
     if not 0 < byte_count <= MAX_UPLOAD_BYTES:
         raise UploadRefused("asset_size_out_of_bounds")
 
-    token = exchange_refresh_token(session)
+    def require_available(at: str) -> None:
+        binding.require_available("root", slot_id, datetime.fromisoformat(at.replace("Z", "+00:00")),
+                                  report.get("authorization_id"), report.get("max_uploads"))
+
+    current = require_current()
+    try:
+        journal.verify_route()
+    except (OSError, ValueError):
+        raise UploadRefused("UPLOAD_HISTORY_UNVERIFIED") from None
+    try:
+        binding = CrossDispatchBinding(journal.directory)
+        require_available(current)
+    except CrossDispatchHold as exc:
+        raise UploadRefused(str(exc)) from None
+    session = load_oauth_session(vault_dir, root)
+    try:
+        token = exchange_refresh_token(session)
+    finally:
+        del session
     access_token = token["access_token"]
-    location = _start_resumable_session(access_token, plan, byte_count)
-    uploaded = _stream_video(location, asset_path, access_token)
-    thumb_ok = _set_thumbnail(uploaded["video_id"], thumbnail_path, access_token)
+    _verify_oauth_channel(access_token, expected_channel_id)
+
+    try:
+        with binding.lock() as (verify_lock, append_witness):
+            require_available(require_current())
+            claimed_at = require_current()
+            verify_lock()
+            claim_digest = journal.reserve(claimed_at)
+            try:
+                # Storage may cross a cutoff or STOP. A flushed claim is
+                # retained even when the final readback prevents transport.
+                verify_lock()
+                if require_current(claim_digest) < claimed_at:
+                    raise UploadRefused("pre_write_refused:R-TIME:clock_rewound_after_claim")
+                append_witness("root", slot_id, claim_digest)
+            except (UploadRefused, OSError, ValueError):
+                raise UploadReconciliationRequired() from None
+    except CrossDispatchHold as exc:
+        raise UploadRefused(str(exc)) from None
+    try:
+        # Recheck the witnessed claim after releasing the lock. A halt or
+        # cutoff may have arrived during release, before the first provider write.
+        binding.require_witness("root", slot_id, claim_digest)
+        if require_current(claim_digest) < claimed_at:
+            raise UploadRefused("pre_write_refused:R-TIME:clock_rewound_after_claim")
+        location = _start_resumable_session(access_token, plan, byte_count)
+        # A response is not permission to stream through a new hold or lost claim.
+        binding.require_witness("root", slot_id, claim_digest)
+        if require_current(claim_digest) < claimed_at:
+            raise UploadRefused("pre_write_refused:R-TIME:clock_rewound_after_claim")
+        uploaded = _stream_video(location, asset_path, access_token)
+    except (UploadRefused, HTTPException, OSError, ValueError, TypeError):
+        raise UploadReconciliationRequired() from None
+    if not isinstance(uploaded, dict):
+        raise UploadReconciliationRequired()
+    video_id, provider_status = uploaded.get("video_id"), uploaded.get("status")
+    if not _dispatch_video_id(video_id) or not isinstance(provider_status, dict):
+        raise UploadReconciliationRequired()
+    reported_privacy = provider_status.get("privacyStatus")
+    # Match the existing kit executor: a private request is not evidence of a
+    # private outcome. Preserve the claim without completion or automatic retry
+    # when the provider omits, changes or cannot confirm the resulting privacy.
+    if reported_privacy != "private":
+        raise UploadReconciliationRequired()
+
+    receipt_verified = False
+    try:
+        journal.record_completion(claim_digest, video_id, claimed_at, _dispatch_utc_stamp(clock()))
+        receipt_verified = True
+    except (OSError, ValueError):
+        pass  # The upload was confirmed; do not retry or replace its claim.
+    thumb_ok = False
+    if receipt_verified:
+        try:
+            binding.require_witness("root", slot_id, claim_digest)
+            require_current(claim_digest)
+            thumb_ok = _set_thumbnail(video_id, thumbnail_path, access_token)
+        except (UploadRefused, HTTPException, OSError, ValueError):
+            pass  # Optional thumbnail work does not undo the completion.
 
     return {
         "schema": "khattri-ch1-upload-result-v1",
         "ok": True,
+        "state": "UPLOADED" if receipt_verified else "UPLOAD_CONFIRMED_RECEIPT_UNVERIFIED",
+        "upload_executed": True,
+        "dispatch_receipt_verified": receipt_verified,
+        "provider_account_binding_verified": True,
         "slot_id": slot_id,
-        "video_id": uploaded["video_id"],
-        "privacy": plan["youtube_api_v3_payload"]["status"]["privacyStatus"],
-        "privacy_status_reported": (uploaded.get("status") or {}).get("privacyStatus"),
+        "video_id": video_id,
+        "privacy": privacy,
+        "privacy_status_reported": reported_privacy,
         "thumbnail_set": thumb_ok,
         "delete_executed": False,
         "wipe_executed": False,
         "secrets_written_to_disk": False,
         "secrets_printed": False,
-        "video_url": "https://youtu.be/" + uploaded["video_id"],
-        "truth": (
-            "One private CH1 video was uploaded with its thumbnail. No deletion, no wipe, "
-            "no credential was written to disk or printed. A 'private' upload is visible "
-            "only to the Owner until it is deliberately published."
-        ),
+        "video_url": "https://youtu.be/" + video_id,
+        "truth": "YouTube returned a video ID for the private upload request. The receipt and thumbnail have separate statuses.",
     }
 
 
@@ -738,7 +926,7 @@ def inspect_stock_readiness(
                 slot_id=slot_id,
                 vault=vault,
                 consent_path=consent_path or Path(os.devnull),
-                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=consent_signature_path or Path(os.devnull),
             )
             row["ready"] = bool(report.get("upload_authorized"))
@@ -798,7 +986,7 @@ def run_stock_daemon(
         try:
             report = build_upload_execution_gate(
                 root, slot_id=slot_id, vault=vault,
-                consent_path=consent, owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                consent_path=consent, owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=signature,
             )
         except (ValueError, OSError, TypeError):
@@ -869,14 +1057,18 @@ DAEMON_RULES: dict[str, str] = {
     "R-CONSENT": "RULE 33: real Owner signature per slot; the daemon never signs",
     "R-VAULT": "RULE 10: credentials only from the local private vault, never Drive",
     "R-HASH": "RULE 20: exact SHA-256 counter-proof binding for video and thumbnail",
-    "R-TIME": "RULE 16: a slot is not attempted before its own publish time",
+    "R-TIME": "RULE 16 / V1 Master §3: only the pinned slot instant through its same-day cutoff",
     "R-BUDGET": "RULE 24: bounded attempts per run so a loop can never storm",
-    "R-NODELETE": "RULE 33: no delete, no wipe, no re-upload path exists at all",
+    "R-NODELETE": "RULE 33: no delete or wipe; the strict daemon holds completed or uncertain attempts",
     "R-OWNER": "RULE 24: Owner laptop, real TTY, explicit acknowledgement only",
     "R-CI": "RULE 9: a CI runner may verify but must never publish",
 }
 PAUSE_FLAG_FILENAME = "PAUSE.flag"
 STOCK_LEDGER_FILENAME = "ch1-stock-ledger.json"
+STOCK_LEDGER_SCHEMA = "khattri-ch1-stock-ledger-v1"
+DISPATCH_INTENT_SCHEMA = "khattri-ch1-dispatch-intent-v1"
+DISPATCH_RESULT_SCHEMA = "khattri-ch1-dispatch-result-v1"
+DAEMON_STATE_LIMIT = 256 * 1024
 DAEMON_MAX_ATTEMPTS_HARD_CAP = 5
 
 # RULE 15 (100% Air-Gapped Zero-Mix Law). Every pillar is declared here with the
@@ -1326,18 +1518,84 @@ def run_pillar_isolation_lock(as_json: bool = False) -> int:
     return 0 if report["ok"] else 1
 
 
-def _slot_publish_moment(slot: dict[str, Any]) -> datetime | None:
-    """Resolve a slot's publish moment from its schedule day offset and UTC time."""
-    day_offset = slot.get("day_offset")
-    publish_utc = slot.get("publish_time_utc")
-    if type(day_offset) is not int or not isinstance(publish_utc, str):
+def _decode_daemon_json(raw: bytes) -> Any:
+    """Never let a later duplicate field override a reviewed value or receipt."""
+    def unique_fields(pairs):
+        fields = {}
+        for key, value in pairs:
+            if key in fields:
+                raise ValueError("duplicate daemon JSON field")
+            fields[key] = value
+        return fields
+
+    def reject_constant(_value):
+        raise ValueError("non-JSON daemon constant")
+
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields, parse_constant=reject_constant)
+    except RecursionError:
+        raise ValueError("invalid daemon JSON") from None
+
+
+def _read_daemon_schedule(root: Path) -> dict[str, Any]:
+    schedule = _decode_daemon_json((root / CH1_LAUNCH_SCHEDULE_REL).read_bytes())
+    if not isinstance(schedule, dict) or not isinstance(schedule.get("slots"), list):
+        raise ValueError("invalid daemon schedule")
+    return schedule
+
+
+def _slot_publish_window(schedule: dict[str, Any], slot: dict[str, Any]) -> tuple[datetime, datetime] | None:
+    """Resolve one absolute CH1 slot; neither today's date nor a preview queue can move it."""
+    from scripts.ch1_launch_schedule_gate import CH1_QUEUE_WINDOW_IST, CLOCK_RE, IST_OFFSET_MINUTES, IST_ZONE
+
+    anchor, policy = schedule.get("schedule_anchor"), schedule.get("schedule_policy")
+    offset, clock_utc = slot.get("day_offset"), slot.get("publish_time_utc")
+    if (not isinstance(anchor, dict) or anchor.get("owner_approval_required_for_change") is not True
+            or not isinstance(policy, dict) or policy.get("timezone_display") != IST_ZONE
+            or type(offset) is not int or offset < 1
+            or not isinstance(clock_utc, str) or not CLOCK_RE.fullmatch(clock_utc)):
         return None
     try:
-        hour, minute = (int(part) for part in publish_utc.split(":"))
-        base = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-        return base + timedelta(days=day_offset, hours=hour, minutes=minute)
-    except (ValueError, TypeError):
+        anchor_text, date_text = anchor.get("anchor_utc_date"), slot.get("publish_date_utc")
+        anchor_day, day = date.fromisoformat(anchor_text), date.fromisoformat(date_text)
+        if (anchor_day.isoformat() != anchor_text or day.isoformat() != date_text
+                or anchor_day + timedelta(days=offset - 1) != day):
+            return None
+        # This modern CH1 schedule pins Asia/Kolkata's +05:30 offset. No host
+        # timezone or optional Windows zoneinfo database is used.
+        ist = timezone(timedelta(minutes=IST_OFFSET_MINUTES), IST_ZONE)
+        start_ist, end_ist = CH1_QUEUE_WINDOW_IST
+        start = datetime.combine(day, time.fromisoformat(start_ist), ist)
+        end = datetime.combine(day, time.fromisoformat(end_ist), ist)
+        moment = datetime.combine(day, time.fromisoformat(clock_utc), timezone.utc)
+        local = moment.astimezone(ist)
+        start_utc, end_utc = start.astimezone(timezone.utc), end.astimezone(timezone.utc)
+        if (policy.get("prime_time_ist") != f"{start_ist}-{end_ist}"
+                or policy.get("prime_time_utc") != f"{start_utc:%H:%M}-{end_utc:%H:%M}"
+                or local.date() != day or local.strftime("%H:%M") != slot.get("publish_time_ist")
+                or not start <= local < end):
+            return None
+        return moment, end_utc
+    except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _daemon_slot_time_failure(schedule: dict[str, Any], slot: dict[str, Any], current: datetime) -> str | None:
+    try:
+        if not isinstance(current, datetime) or current.utcoffset() is None:
+            return "slot_clock_requires_explicit_offset"
+        instant = current.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return "slot_clock_requires_explicit_offset"
+    window = _slot_publish_window(schedule, slot)
+    if window is None:
+        return "slot_publish_moment_unresolvable"
+    opens, closes = window
+    if instant < opens:
+        return f"slot_window_not_open:{opens:%Y-%m-%dT%H:%M:%SZ}"
+    if instant >= closes:
+        return f"slot_window_closed:{closes:%Y-%m-%dT%H:%M:%SZ}"
+    return None
 
 
 def audit_daemon_run(
@@ -1350,6 +1608,7 @@ def audit_daemon_run(
     master: tuple[Path, Path] | None = None,
     consent_dir: Path | None = None,
     owner_pubkey_path: Path | None = None,
+    _expected_schedule: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """Run every applicable strict rule for one slot. Returns refusals.
 
@@ -1363,7 +1622,7 @@ def audit_daemon_run(
     still never uploads and an unsigned slot is still refused.
     """
     refusals: list[dict[str, str]] = []
-    current = now or datetime.now(timezone.utc)
+    current = datetime.now(timezone.utc) if now is None else now
 
     # R-OWNER / R-CI first: never do real work in the wrong place.
     if os.environ.get("GITHUB_ACTIONS") == "true":
@@ -1373,33 +1632,45 @@ def audit_daemon_run(
         refusals.append(_daemon_rule_failure("R-OWNER", "owner_acknowledgement_absent"))
         return refusals
 
-    # R-PAUSE: the Owner's one-tap kill switch wins over everything else.
-    for candidate in ((vault or default_private_vault()), root):
-        try:
-            if (candidate / PAUSE_FLAG_FILENAME).exists():
-                refusals.append(_daemon_rule_failure("R-PAUSE", f"pause_flag_present:{candidate.name}"))
-                return refusals
-        except OSError:
-            refusals.append(_daemon_rule_failure("R-PAUSE", "pause_flag_unreadable_fail_closed"))
-            return refusals
+    # R-PAUSE: global STOP plus the exact CH1 stop/recovery markers. Scope
+    # this to dispatch; a release evidence wait is not a stop marker.
+    from autopilot.safety import stop_requested
+    from scripts.ch1_launch_schedule_gate import CH1_DISPATCH_HALT_MARKERS
+
+    stopped, _ = stop_requested(root)
+    if stopped:
+        return [_daemon_rule_failure("R-PAUSE", "control_plane_stop_active")]
+    for scope, candidate in (("repository", root), ("vault", vault or default_private_vault())):
+        for name in CH1_DISPATCH_HALT_MARKERS:
+            try:
+                (candidate / name).lstat()
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return [_daemon_rule_failure("R-PAUSE", "pause_flag_unreadable_fail_closed")]
+            return [_daemon_rule_failure("R-PAUSE", f"pause_flag_present:{scope}")]
 
     # R-BUDGET
     if type(max_attempts) is not int or not 1 <= max_attempts <= DAEMON_MAX_ATTEMPTS_HARD_CAP:
         refusals.append(_daemon_rule_failure("R-BUDGET", "attempt_budget_out_of_bounds"))
         return refusals
 
-    schedule_path = root / CH1_LAUNCH_SCHEDULE_REL
     try:
-        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+        schedule = _read_daemon_schedule(root)
     except (OSError, ValueError):
         refusals.append(_daemon_rule_failure("R-CONSENT", "launch_schedule_unreadable"))
         return refusals
+    if _expected_schedule is not None and schedule != _expected_schedule:
+        return [_daemon_rule_failure("R-TIME", "schedule_changed_during_daemon_run")]
 
-    slots = [s for s in schedule.get("slots", []) if isinstance(s, dict)]
-    slot = next((s for s in slots if s.get("slot_id") == slot_id), None)
-    if slot is None:
+    matches = [s for s in schedule["slots"] if isinstance(s, dict) and s.get("slot_id") == slot_id]
+    if not matches:
         refusals.append(_daemon_rule_failure("R-AIRGAP", f"slot_not_in_ch1_schedule:{slot_id}"))
         return refusals
+    if len(matches) != 1:
+        refusals.append(_daemon_rule_failure("R-TIME", "slot_schedule_ambiguous"))
+        return refusals
+    slot = matches[0]
 
     # R-AIRGAP: the slot must be a CH1 slot and must not reference another pillar.
     pillar = str(slot.get("pillar", "CH1")).upper()
@@ -1427,13 +1698,10 @@ def audit_daemon_run(
     except ValueError as exc:
         refusals.append(_daemon_rule_failure("R-VAULT", str(exc)))
 
-    # R-TIME: a slot is never pushed before its own moment.
-    moment = _slot_publish_moment(slot)
-    if moment is None:
-        refusals.append(_daemon_rule_failure("R-TIME", "slot_publish_moment_unresolvable"))
-    elif current < moment:
-        refusals.append(_daemon_rule_failure(
-            "R-TIME", "slot_window_not_open:" + moment.strftime("%Y-%m-%dT%H:%M:%SZ")))
+    # R-TIME: a restart is not a new window for the same slot.
+    failure = _daemon_slot_time_failure(schedule, slot, current)
+    if failure is not None:
+        refusals.append(_daemon_rule_failure("R-TIME", failure))
 
     # R-HASH: when the real files are named, prove them. Without this an audit
     # could report "clean" for a slot whose master is missing entirely, which is
@@ -1456,7 +1724,7 @@ def audit_daemon_run(
                     root,
                     slot_id=slot_id,
                     consent_path=consent_path,
-                    owner_pubkey_path=Path(owner_pubkey_path or os.devnull),
+                    owner_pubkey_path=owner_pubkey_path,
                     consent_signature_path=signature_path,
                 )
             except (OSError, ValueError) as exc:
@@ -1469,49 +1737,245 @@ def audit_daemon_run(
     return refusals
 
 
-def read_daemon_ledger(vault: Path | None = None) -> dict[str, Any]:
-    """Read the upload ledger so a slot is never uploaded twice."""
-    path = (vault or default_private_vault()) / STOCK_LEDGER_FILENAME
-    if not path.is_file():
-        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}}
-    try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}, "unreadable": True}
-    if not isinstance(document, dict) or not isinstance(document.get("uploads"), dict):
-        return {"schema": "khattri-ch1-stock-ledger-v1", "uploads": {}, "unreadable": True}
-    return document
+def _plain_daemon_state(info: os.stat_result, kind: Callable[[int], bool]) -> bool:
+    return (kind(info.st_mode) and not
+            (getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)))
 
 
-def _record_upload(vault: Path, slot_id: str, video_id: str) -> bool:
-    ledger = read_daemon_ledger(vault)
-    uploads = dict(ledger.get("uploads") or {})
-    uploads[slot_id] = {
-        "video_id": video_id,
-        "recorded_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
+def _dispatch_vault(vault: Path, root: Path) -> tuple[Path, os.stat_result]:
     try:
-        vault.mkdir(parents=True, exist_ok=True)
-        (vault / STOCK_LEDGER_FILENAME).write_text(
-            json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": uploads},
-                       indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
-    except OSError:
+        directory = assert_vault_is_private(vault, root)
+    except RuntimeError:
+        raise ValueError("dispatch_vault_route_unsafe") from None
+    if (vault.expanduser().absolute() != directory
+            or (os.name == "nt" and str(directory).startswith("\\\\"))):
+        raise ValueError("dispatch_vault_route_unsafe")
+    info = directory.lstat()
+    if (not _plain_daemon_state(info, stat.S_ISDIR)
+            or (hasattr(os, "geteuid") and (info.st_uid != os.geteuid() or info.st_mode & 0o022))):
+        raise ValueError("dispatch_vault_route_unsafe")
+    return directory, info
+
+
+def _read_daemon_record(path: Path) -> tuple[Any, str] | None:
+    """A genuinely absent file is distinct from an unsafe or interrupted record."""
+    def stamp(info):
+        if not _plain_daemon_state(info, stat.S_ISREG) or info.st_nlink != 1:
+            raise ValueError("unsafe dispatch state file")
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+    try:
+        before = stamp(path.lstat())
+    except FileNotFoundError:
+        return None
+    if not 0 < before[2] <= DAEMON_STATE_LIMIT:
+        raise ValueError("invalid dispatch state size")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        if stamp(os.fstat(stream.fileno())) != before:
+            raise ValueError("dispatch state changed during open")
+        raw = stream.read(DAEMON_STATE_LIMIT + 1)
+        if len(raw) != before[2] or stamp(os.fstat(stream.fileno())) != before or stamp(path.lstat()) != before:
+            raise ValueError("dispatch state changed during read")
+    return _decode_daemon_json(raw), hashlib.sha256(raw).hexdigest()
+
+
+def _write_dispatch_record(path: Path, document: dict[str, Any]) -> str:
+    """Create once and flush before handoff. Never overwrite or remove a partial record."""
+    raw = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii") + b"\n"
+    if len(raw) > DAEMON_STATE_LIMIT:
+        raise ValueError("invalid dispatch state size")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    with os.fdopen(os.open(path, flags, 0o600), "wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if os.name != "nt":
+        parent_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path.parent, parent_flags)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _daemon_utc_stamp(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", value):
+        return False
+    try:
+        datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError:
         return False
     return True
+
+
+def _dispatch_video_id(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", value) is not None
+
+
+def read_daemon_ledger(vault: Path | None = None) -> dict[str, Any]:
+    """Observe the legacy ledger without creating, repairing or rewriting it."""
+    from scripts.ch1_launch_schedule_gate import SLOT_ID_RE
+
+    empty = {"schema": STOCK_LEDGER_SCHEMA, "uploads": {}}
+    try:
+        snapshot = _read_daemon_record((vault or default_private_vault()) / STOCK_LEDGER_FILENAME)
+        if snapshot is None:
+            return empty
+        document, _ = snapshot
+        if (not isinstance(document, dict) or set(document) != {"schema", "uploads"}
+                or document["schema"] != STOCK_LEDGER_SCHEMA or not isinstance(document["uploads"], dict)):
+            raise ValueError("legacy ledger shape invalid")
+        for slot_id, row in document["uploads"].items():
+            if (not SLOT_ID_RE.fullmatch(slot_id) or not isinstance(row, dict)
+                    or set(row) != {"video_id", "recorded_at_utc"} or not _dispatch_video_id(row["video_id"])
+                    or not _daemon_utc_stamp(row["recorded_at_utc"])):
+                raise ValueError("legacy upload row invalid")
+        return document
+    except (OSError, ValueError):
+        return {**empty, "unreadable": True}
+
+
+def _dispatch_identity(slot: dict[str, Any]) -> dict[str, Any]:
+    from scripts.ch1_launch_schedule_gate import CH1_CONSENT_CHANNEL_ID, SLOT_ID_RE
+
+    slot_id, asset = slot.get("slot_id"), slot.get("sha256")
+    thumbnail = slot.get("v3_thumbnail")
+    thumb = thumbnail.get("sha256") if isinstance(thumbnail, dict) else None
+    if (not isinstance(slot_id, str) or not SLOT_ID_RE.fullmatch(slot_id)
+            or not all(isinstance(sha, str) and _SHA256_RE.fullmatch(sha) for sha in (asset, thumb))):
+        raise ValueError("dispatch_scope_unverified")
+    return {"schema": DISPATCH_INTENT_SCHEMA, "platform": "youtube", "action": "private_upload",
+            "channel_id": CH1_CONSENT_CHANNEL_ID, "slot_id": slot_id,
+            "asset_sha256": asset, "thumbnail_sha256": thumb}
+
+
+def _dispatch_status(vault: Path, identity: dict[str, Any], intent: Path, result: Path,
+                     observed_at_utc: str) -> dict[str, Any] | None:
+    slot_id = identity["slot_id"]
+    previous = read_daemon_ledger(vault)
+    legacy = previous["uploads"].get(slot_id)
+    if previous.get("unreadable") is True or (legacy is not None and legacy["recorded_at_utc"] > observed_at_utc):
+        return {"slot_id": slot_id, "state": "UPLOAD_HISTORY_UNVERIFIED"}
+    hold = {"slot_id": slot_id, "state": "AWAITING_PROVIDER_RECONCILIATION"}
+    try:
+        claim, completion = _read_daemon_record(intent), _read_daemon_record(result)
+    except (OSError, ValueError):
+        return hold
+    if claim is None and completion is None:
+        if legacy is not None:
+            return {"slot_id": slot_id, "state": "ALREADY_UPLOADED", "video_id": legacy["video_id"]}
+        return None
+    if claim is None or completion is None:
+        return hold
+    submitted, digest = claim
+    done, _ = completion
+    if (not isinstance(submitted, dict) or set(submitted) != set(identity) | {"claimed_at_utc"}
+            or any(submitted[key] != value for key, value in identity.items())
+            or not _daemon_utc_stamp(submitted["claimed_at_utc"])
+            or not isinstance(done, dict) or set(done) != {"schema", "video_id", "intent_sha256", "recorded_at_utc"}
+            or done["schema"] != DISPATCH_RESULT_SCHEMA or done["intent_sha256"] != digest
+            or not _dispatch_video_id(done["video_id"]) or not _daemon_utc_stamp(done["recorded_at_utc"])
+            or not submitted["claimed_at_utc"] <= done["recorded_at_utc"] <= observed_at_utc
+            or (legacy is not None and done["video_id"] != legacy["video_id"])):
+        return hold
+    return {"slot_id": slot_id, "state": "ALREADY_UPLOADED", "video_id": done["video_id"]}
+
+
+def _dispatch_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _dispatch_utc_stamp(instant: datetime) -> str:
+    if not isinstance(instant, datetime) or instant.utcoffset() is None:
+        raise ValueError("dispatch_clock_unavailable")
+    return instant.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _refuse_recorded_dispatch(prior: dict[str, Any] | None) -> None:
+    if prior is not None:
+        if prior["state"] == "AWAITING_PROVIDER_RECONCILIATION":
+            raise UploadReconciliationRequired()
+        raise UploadRefused(prior["state"])
+
+
+@dataclass(frozen=True)
+class _Ch1DispatchJournal:
+    """One exact CH1 slot in the existing local, canonical private vault."""
+
+    root: Path
+    vault: Path
+    directory: Path
+    directory_info: os.stat_result
+    identity: dict[str, Any]
+
+    @classmethod
+    def open(cls, root: Path, vault: Path, slot: dict[str, Any]) -> _Ch1DispatchJournal:
+        directory, info = _dispatch_vault(vault, root)
+        return cls(root, vault, directory, info, _dispatch_identity(slot))
+
+    @property
+    def intent(self) -> Path:
+        return self.directory / f"ch1-dispatch-{self.identity['slot_id']}.intent.json"
+
+    @property
+    def result(self) -> Path:
+        return self.directory / f"ch1-dispatch-{self.identity['slot_id']}.result.json"
+
+    def require_route(self, directory: Path, info: os.stat_result) -> None:
+        if directory != self.directory or not os.path.samestat(info, self.directory_info):
+            raise ValueError("dispatch_vault_changed")
+
+    def verify_route(self) -> None:
+        self.require_route(*_dispatch_vault(self.vault, self.root))
+
+    def status(self, observed_at: str) -> dict[str, Any] | None:
+        self.verify_route()
+        prior = _dispatch_status(self.directory, self.identity, self.intent, self.result, observed_at)
+        self.verify_route()
+        return prior
+
+    def reserve(self, claimed_at: str) -> str:
+        try:
+            _refuse_recorded_dispatch(self.status(claimed_at))
+            # Exclusive creation arbitrates even when two callers saw no history.
+            return _write_dispatch_record(self.intent, {**self.identity, "claimed_at_utc": claimed_at})
+        except (OSError, ValueError):
+            raise UploadRefused("dispatch_claim_not_verified") from None
+
+    def verify_claim(self, digest: str) -> None:
+        self.verify_route()
+        claim = _read_daemon_record(self.intent)
+        if claim is None or claim[1] != digest:
+            raise ValueError("dispatch_claim_changed")
+        self.verify_route()
+
+    def record_completion(self, digest: str, video_id: str, claimed_at: str, recorded_at: str) -> None:
+        self.verify_claim(digest)
+        if recorded_at < claimed_at:
+            raise ValueError("dispatch_result_binding_unverified")
+        result_digest = _write_dispatch_record(self.result, {
+            "schema": DISPATCH_RESULT_SCHEMA, "video_id": video_id,
+            "intent_sha256": digest, "recorded_at_utc": recorded_at,
+        })
+        self.verify_route()
+        saved = _read_daemon_record(self.result)
+        if saved is None or saved[1] != result_digest:
+            raise ValueError("dispatch_result_readback_unverified")
+        self.verify_route()
 
 
 def _audit_asset_hashes(root: Path, slot_id: str, video: Path, thumb: Path) -> list[dict[str, str]]:
     """R-HASH: prove the exact files match the locked schedule before any attempt."""
     try:
-        schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
+        schedule = _read_daemon_schedule(root)
     except (OSError, ValueError):
         return [_daemon_rule_failure("R-HASH", "launch_schedule_unreadable")]
-    slot = next((s for s in schedule.get("slots", [])
-                 if isinstance(s, dict) and s.get("slot_id") == slot_id), None)
-    if slot is None:
-        return [_daemon_rule_failure("R-HASH", "slot_not_found")]
+    matches = [s for s in schedule["slots"] if isinstance(s, dict) and s.get("slot_id") == slot_id]
+    if len(matches) != 1:
+        return [_daemon_rule_failure("R-HASH", "slot_schedule_ambiguous" if matches else "slot_not_found")]
+    slot = matches[0]
     refusals: list[dict[str, str]] = []
     expected_video = slot.get("sha256")
     expected_thumb = (slot.get("v3_thumbnail") or {}).get("sha256")
@@ -1547,30 +2011,41 @@ def run_strict_daemon(
     pulls from another pillar. A slot with no master is reported, not uploaded.
     """
     _engine_guard()
-    current = (clock or (lambda: datetime.now(timezone.utc)))()
+    clock = _dispatch_now if clock is None else clock
     masters = masters or {}
-    consent_dir = consent_dir
     vault_dir = vault or default_private_vault()
-    schedule = json.loads((root / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
-    wanted = slots or [s.get("slot_id") for s in schedule.get("slots", []) if isinstance(s, dict)]
-    ledger = read_daemon_ledger(vault_dir)
-    uploads = ledger.get("uploads") or {}
+    schedule = _read_daemon_schedule(root)
+    planned = [row for row in schedule["slots"] if isinstance(row, dict)]
+    wanted = slots or [row.get("slot_id") for row in planned]
 
     receipts: list[dict[str, Any]] = []
     uploaded = 0
     attempted = 0
+    run_stop_rules = {"R-CI", "R-OWNER", "R-PAUSE", "R-BUDGET"}
+
+    def current_refusals(slot_id: str, instant: datetime) -> list[dict[str, str]]:
+        if instant is None:
+            return [_daemon_rule_failure("R-TIME", "slot_clock_requires_explicit_offset")]
+        return audit_daemon_run(root, vault=vault_dir, slot_id=slot_id, now=instant,
+                                max_attempts=max_attempts, _expected_schedule=schedule)
+
     for slot_id in wanted:
-        refusals = audit_daemon_run(
-            root, vault=vault_dir, slot_id=slot_id, now=current, max_attempts=max_attempts,
-        )
+        instant = clock()
+        refusals = current_refusals(slot_id, instant)
         if refusals:
             receipts.append({"slot_id": slot_id, "state": "REFUSED", "refusals": refusals})
-            if any(item["rule"] in ("R-CI", "R-OWNER", "R-PAUSE", "R-BUDGET") for item in refusals):
+            if any(item["rule"] in run_stop_rules for item in refusals):
                 break
             continue
-        if slot_id in uploads:
-            receipts.append({"slot_id": slot_id, "state": "ALREADY_UPLOADED",
-                             "video_id": uploads[slot_id].get("video_id")})
+        slot = next(row for row in planned if row.get("slot_id") == slot_id)
+        try:
+            journal = _Ch1DispatchJournal.open(root, vault_dir, slot)
+            prior = journal.status(_dispatch_utc_stamp(instant))
+        except (OSError, ValueError):
+            receipts.append({"slot_id": slot_id, "state": "UPLOAD_HISTORY_UNVERIFIED"})
+            continue
+        if prior is not None:
+            receipts.append(prior)
             continue
         if attempted >= max_attempts:
             receipts.append({"slot_id": slot_id, "state": "DEFERRED_ATTEMPT_BUDGET"})
@@ -1590,26 +2065,34 @@ def run_strict_daemon(
         if hash_refusals:
             receipts.append({"slot_id": slot_id, "state": "REFUSED", "refusals": hash_refusals})
             continue
+        # Hashing real masters can straddle the cutoff or a PAUSE. Recheck
+        # before the handoff; this does not authorize or interrupt a transfer.
+        refusals = current_refusals(slot_id, clock())
+        if refusals:
+            receipts.append({"slot_id": slot_id, "state": "REFUSED", "refusals": refusals})
+            if any(item["rule"] in run_stop_rules for item in refusals):
+                break
+            continue
+
         attempted += 1
         try:
             result = run_ch1_upload(
                 root, slot_id=slot_id, asset_path=video, thumbnail_path=thumb,
                 vault=vault_dir, consent_path=consent,
-                owner_pubkey_path=owner_pubkey_path or Path(os.devnull),
+                owner_pubkey_path=owner_pubkey_path,
                 consent_signature_path=signature,
+                _expected_schedule=schedule,
+                _expected_route=(journal.directory, journal.directory_info),
+                _clock=clock,
             )
+        except UploadReconciliationRequired:
+            receipts.append({"slot_id": slot_id, "state": "AWAITING_PROVIDER_RECONCILIATION"})
+            continue
         except UploadRefused as exc:
-            receipts.append({"slot_id": slot_id, "state": "UPLOAD_REFUSED",
-                             "reason": str(exc)})
+            receipts.append({"slot_id": slot_id, "state": "UPLOAD_REFUSED", "reason": str(exc)})
             continue
         uploaded += 1
-        _record_upload(vault_dir, slot_id, str(result.get("video_id")))
-        receipts.append({
-            "slot_id": slot_id, "state": "UPLOADED",
-            "video_id": result.get("video_id"),
-            "privacy": result.get("privacy"),
-            "thumbnail_set": result.get("thumbnail_set"),
-        })
+        receipts.append({key: result[key] for key in ("slot_id", "state", "video_id", "privacy", "thumbnail_set")})
 
     return {
         "schema": "khattri-strict-daemon-run-v1",
@@ -1622,10 +2105,10 @@ def run_strict_daemon(
         "wipe_executed": False,
         "signed_anything": False,
         "truth": (
-            "Strict schedule-driven CH1 daemon. It uploads only a slot whose window is open, "
-            "whose assets hash-match the locked schedule, whose Owner signature is valid, and "
-            "which has not been uploaded before. It never signs, never deletes, never wipes and "
-            "never publishes publicly."
+            "Owner-terminal CH1 path only. A local claim is recorded before a private upload "
+            "can start under the existing gates. Uncertain or conflicting results hold instead "
+            "of retrying. This does not reconcile other uploaders, vaults or provider outcomes. "
+            "It never signs, deletes, wipes or publishes publicly."
         ),
     }
 
@@ -1756,7 +2239,7 @@ def build_ch1_go_pack(
     *,
     slots: list[str] | None = None,
     owner_id: str = "KHATTRI",
-    channel_id: str = "UCuy4vdFV3fHUmbhXCKmSHtg",
+    channel_id: str | None = None,
     max_uploads: int = 1,
     validity_hours: int = 72,
     created_at: datetime | None = None,
@@ -1766,8 +2249,13 @@ def build_ch1_go_pack(
     Nothing is signed here. Signing needs the Owner's private key, which by
     RULE 10 stays on the Owner's laptop and never enters this process. The output
     directory must be OUTSIDE the repository so consent material can never be
-    committed.
+    committed. An existing approval document is never replaced.
     """
+    from scripts.ch1_launch_schedule_gate import CH1_CONSENT_CHANNEL_ID, ch1_consent_channel_failure
+
+    channel_id = CH1_CONSENT_CHANNEL_ID if channel_id is None else channel_id
+    if channel_issue := ch1_consent_channel_failure(channel_id):
+        return {"ok": False, "reason": channel_issue}
     try:
         schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -1825,9 +2313,15 @@ def build_ch1_go_pack(
     }
     assert tuple(sorted(consent)) == tuple(sorted(GO_PACK_CONSENT_KEYS))
 
-    target.mkdir(parents=True, exist_ok=True)
     consent_file = target / "ch1-go-consent.json"
-    consent_file.write_text(json.dumps(consent, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+        with consent_file.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(consent, indent=2, sort_keys=True) + "\n")
+    except FileExistsError:
+        return {"ok": False, "reason": "existing_consent_document_preserved"}
+    except OSError:
+        return {"ok": False, "reason": "consent_document_write_failed"}
 
     return {
         "version": 1,
@@ -1838,10 +2332,10 @@ def build_ch1_go_pack(
         "slots": preview,
         "owner_steps": [
             "1. Private key laptop pe ho — Drive/Dropbox pe NEVER (RULE 10)",
-            "2. Public key alag file me: OWNER-PUBLIC-KEY.pem",
+            "2. Approved public key verifier mein hai; alag key ya fingerprint supply nahi chahiye.",
             f"3. Sign: openssl pkeyutl -sign -inkey OWNER-PRIVATE-KEY.pem -rawin -in {consent_file} -out {consent_file}.sig",
-            f"4. Verify: openssl pkeyutl -verify -pubin -inkey OWNER-PUBLIC-KEY.pem -rawin -in {consent_file} -sigfile {consent_file}.sig",
-            f"5. Audit first: python main.py ch1-daemon --vault VAULT --consent-dir {target} --owner-pubkey OWNER-PUBLIC-KEY.pem --slot {wanted[0]} --master {wanted[0]}=VIDEO.mp4=THUMB.png --max-attempts 1 --audit-only",
+            f"4. Verify offline: python -B scripts/ch1_launch_schedule_gate.py --consent-check --consent-file {consent_file} --consent-signature {consent_file}.sig --slot {wanted[0]} --summary-only",
+            "5. For a separately approved audit, use the existing <SLOT>.consent.json and <SLOT>.consent.sig names outside the repository. Do not change the signed bytes or run an uploader based on this pack alone.",
         ],
         "upload_executed": False,
         "network_call_executed": False,
@@ -1891,7 +2385,7 @@ def cli(argv: list[str] | None = None) -> int:
     prep.add_argument("--vault", default=None, help="Owner private vault dir (default: %%LOCALAPPDATA%%\\KhattriSovereignCore\\private-vault)")
     prep.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
     prep.add_argument("--consent-signature", required=True, help="Ed25519 detached signature of the consent file")
-    prep.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    prep.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     prep.add_argument("--asset", default=None, help="Optional local video file to hash-bind")
     prep.add_argument("--thumbnail", default=None, help="Optional local thumbnail file to hash-bind")
     execs = sub.add_parser(
@@ -1904,7 +2398,7 @@ def cli(argv: list[str] | None = None) -> int:
     execs.add_argument("--vault", default=None, help="Owner private vault dir")
     execs.add_argument("--consent-file", required=True, help="Owner signed consent JSON (outside the repo)")
     execs.add_argument("--consent-signature", required=True, help="Ed25519 detached signature")
-    execs.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    execs.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     awake = sub.add_parser(
         "stay-awake",
         help="keep the Owner laptop awake and online for an upload run (preview unless --apply)",
@@ -1916,7 +2410,7 @@ def cli(argv: list[str] | None = None) -> int:
     )
     stock.add_argument("--vault", default=None, help="Owner private vault dir")
     stock.add_argument("--consent-dir", required=True, help="Folder of <SLOT>.consent.json + .sig files")
-    stock.add_argument("--owner-pubkey", required=True, help="Owner Ed25519 public key")
+    stock.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     stock.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs (repeatable)")
     stock.add_argument("--max-attempts", type=int, default=STOCK_MAX_ATTEMPTS_PER_RUN)
     stock.add_argument("--check", action="store_true", help="Readiness report only; upload nothing")
@@ -1926,7 +2420,7 @@ def cli(argv: list[str] | None = None) -> int:
     )
     strict.add_argument("--vault", default=None, help="Owner private vault dir")
     strict.add_argument("--consent-dir", default=None, help="Folder of <SLOT>.consent.json + .sig")
-    strict.add_argument("--owner-pubkey", default=None, help="Owner Ed25519 public key")
+    strict.add_argument("--owner-pubkey", default=None, help="Optional legacy public-key copy (never selects the trusted key)")
     strict.add_argument("--master", action="append", default=None,
                         metavar="SLOT=VIDEO=THUMB", help="Bind a slot to its master file and thumbnail")
     strict.add_argument("--slot", action="append", default=None, help="Limit to these slot IDs")
@@ -1987,7 +2481,7 @@ def cli(argv: list[str] | None = None) -> int:
                 slot_id=args.slot,
                 vault=Path(args.vault) if args.vault else None,
                 consent_path=Path(args.consent_file),
-                owner_pubkey_path=Path(args.owner_pubkey),
+                owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                 consent_signature_path=Path(args.consent_signature),
                 asset_path=Path(args.asset) if args.asset else None,
                 thumbnail_path=Path(args.thumbnail) if args.thumbnail else None,
@@ -2023,9 +2517,8 @@ def cli(argv: list[str] | None = None) -> int:
             masters[parts[0]] = (Path(parts[1]), Path(parts[2]))
         try:
             if args.audit_only:
-                schedule = json.loads((ROOT / CH1_LAUNCH_SCHEDULE_REL).read_text(encoding="utf-8"))
-                wanted = args.slot or [s.get("slot_id") for s in schedule.get("slots", [])
-                                       if isinstance(s, dict)]
+                schedule = _read_daemon_schedule(ROOT)
+                wanted = args.slot or [s.get("slot_id") for s in schedule["slots"] if isinstance(s, dict)]
                 report = {
                     "schema": "khattri-strict-daemon-audit-v1",
                     "rules_applied": DAEMON_RULES,
@@ -2069,9 +2562,15 @@ def cli(argv: list[str] | None = None) -> int:
                 thumbnail_path=Path(args.thumbnail),
                 vault=Path(args.vault) if args.vault else None,
                 consent_path=Path(args.consent_file),
-                owner_pubkey_path=Path(args.owner_pubkey),
+                owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                 consent_signature_path=Path(args.consent_signature),
             )
+        except UploadReconciliationRequired as exc:
+            print(json.dumps({"schema": "khattri-ch1-upload-result-v1", "ok": False,
+                              "state": str(exc), "upload_executed": None,
+                              "delete_executed": False, "wipe_executed": False},
+                             indent=2, ensure_ascii=False))
+            return 4
         except UploadRefused as exc:
             print(json.dumps({"schema": "khattri-ch1-upload-result-v1", "ok": False,
                               "refused": str(exc), "upload_executed": False,
@@ -2084,7 +2583,7 @@ def cli(argv: list[str] | None = None) -> int:
                              indent=2, ensure_ascii=False))
             return 3
         print(json.dumps(result, indent=2, ensure_ascii=False))
-        return 0
+        return 0 if result["dispatch_receipt_verified"] else 4
     if command == "stay-awake":
         report = apply_stay_awake(apply=bool(args.apply))
         print(json.dumps(report, indent=2, ensure_ascii=False))
@@ -2096,7 +2595,7 @@ def cli(argv: list[str] | None = None) -> int:
                     ROOT,
                     vault=Path(args.vault) if args.vault else None,
                     consent_path=None,
-                    owner_pubkey_path=Path(args.owner_pubkey),
+                    owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                     slots=args.slot,
                 )
             else:
@@ -2105,7 +2604,7 @@ def cli(argv: list[str] | None = None) -> int:
                     vault=Path(args.vault) if args.vault else None,
                     slots=args.slot,
                     consent_dir=Path(args.consent_dir),
-                    owner_pubkey_path=Path(args.owner_pubkey),
+                    owner_pubkey_path=Path(args.owner_pubkey) if args.owner_pubkey else None,
                     max_attempts=args.max_attempts,
                 )
         except UploadRefused as exc:

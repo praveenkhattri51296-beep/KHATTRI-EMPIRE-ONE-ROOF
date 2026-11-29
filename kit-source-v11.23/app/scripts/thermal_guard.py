@@ -30,11 +30,9 @@ does not throttle: the guard requires the previous report (if fresh,
 <15 min) to agree, otherwise it reports ``watching`` and waits for
 confirmation. No flapping, no false alarms.
 
-v11.11 also samples power (AC/battery + charge %) and enforces temp
-hygiene: the kit-owned ``runtime/scratch/`` folder is capped at 128 MB —
-oldest regular files first, symlinks never followed nor deleted, every
-removal counted in the report. Nothing outside ``runtime/scratch/`` is
-ever touched by the hygiene pass.
+Power sampling includes AC/battery and charge. Filesystem-wide disk usage
+is sampled without walking or pruning scratch. Placement inside scratch is
+not evidence that an old file may be removed.
 
 v11.14 names the hunger: the report carries the top-5 RAM consumers by
 process name (``sample.top_processes``) and a safe, self-only memory relief
@@ -60,6 +58,7 @@ from __future__ import annotations
 
 import gc
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -528,11 +527,18 @@ def classify(sample: dict) -> tuple[str, list[str]]:
     """Map one sample to (level, reasons). Pure function — unit-testable."""
     reasons: list[str] = []
     level = "normal"
+    observations = 0
 
     def _check(value: object, warn: float, crit: float, label: str) -> None:
-        nonlocal level
-        if not isinstance(value, (int, float)):
+        nonlocal level, observations
+        try:
+            if type(value) not in (int, float) or not math.isfinite(value):
+                return
+        except OverflowError:
             return
+        if (label != 'temp' and not 0 <= value <= 100) or (label == 'temp' and value < -273.15):
+            return
+        observations += 1
         if value >= crit:
             level = "critical"
             reasons.append(f"{label}_critical:{value}")
@@ -547,63 +553,10 @@ def classify(sample: dict) -> tuple[str, list[str]]:
     power = sample.get("power")
     if isinstance(power, dict) and power.get("source") == "battery":
         pct = power.get("battery_percent")
-        if isinstance(pct, (int, float)) and pct <= BATTERY_LOW_PCT and level == "normal":
+        if type(pct) in (int, float) and 0 <= pct <= BATTERY_LOW_PCT and level == "normal":
             level = "throttled"
             reasons.append(f"battery_low:{pct}")
-    return level, reasons
-
-
-def enforce_scratch_hygiene(runtime: Path, cap_bytes: int = HYGIENE_CAP_BYTES) -> dict:
-    """Cap kit-owned runtime/scratch/ at 128 MB, oldest files first.
-
-    Only regular files strictly inside the scratch dir are ever removed;
-    symlinks are never followed and never deleted. Returns counts only.
-    Never raises.
-    """
-    result: dict = {"dir": HYGIENE_DIRNAME, "cap_bytes": cap_bytes,
-                    "bytes_before": 0, "bytes_after": 0, "files_seen": 0,
-                    "removed_files": 0, "removed_bytes": 0, "state": "absent"}
-    try:
-        scratch = runtime / HYGIENE_DIRNAME
-        if scratch.is_symlink() or not scratch.is_dir():
-            return result
-        result["state"] = "ok"
-        entries: list[tuple[float, int, Path]] = []
-        for entry in scratch.rglob("*"):
-            try:
-                if entry.is_symlink() or not entry.is_file():
-                    continue
-                # Belt and braces: the file must really live under scratch/.
-                entry.relative_to(scratch)
-                st = entry.stat()
-                entries.append((st.st_mtime, st.st_size, entry))
-            except (OSError, ValueError):
-                continue
-        result["files_seen"] = len(entries)
-        total = sum(size for _, size, _ in entries)
-        result["bytes_before"] = total
-        result["bytes_after"] = total
-        if total <= cap_bytes:
-            return result
-        entries.sort(key=lambda e: (e[0], str(e[2])))
-        for _mtime, size, entry in entries:
-            if total <= cap_bytes:
-                break
-            try:
-                if entry.is_symlink() or not entry.is_file():
-                    continue
-                entry.unlink()
-            except OSError:
-                continue
-            total -= size
-            result["removed_files"] += 1
-            result["removed_bytes"] += size
-        result["bytes_after"] = total
-        result["state"] = "enforced" if total <= cap_bytes else "over_cap_unremovable"
-        return result
-    except OSError:
-        result["state"] = "unreadable"
-        return result
+    return ('unknown' if observations == 0 and level == 'normal' else level), reasons
 
 
 def _read_prev(runtime: Path) -> dict | None:
@@ -621,9 +574,12 @@ def _prev_fresh(prev: dict | None) -> bool:
     if not prev:
         return False
     try:
-        stamp = datetime.fromisoformat(str(prev.get("sampled_utc")))
-        if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=timezone.utc)
+        raw_stamp = prev.get("sampled_utc")
+        if not isinstance(raw_stamp, str) or raw_stamp.endswith(("-00:00", "-0000", "-00")):
+            return False  # Negative zero denotes unknown offset, not UTC proof.
+        stamp = datetime.fromisoformat(raw_stamp)
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            return False
         age = (datetime.now(timezone.utc) - stamp).total_seconds()
         return 0 <= age <= CONFIRM_SECONDS
     except (ValueError, TypeError):
@@ -661,17 +617,26 @@ def build_report(runtime: Path, scripts_dir: Path) -> dict:
     # report (or flag already set) confirms. Critical heat skips confirmation.
     flag_path = runtime / THROTTLE_FLAG
     flag_present = flag_path.is_file() or flag_path.is_symlink()
-    if level == "critical":
+    if level == "unknown":
+        # Telemetry loss cannot clear a previously established backoff flag.
+        state = "throttled" if flag_present else "unknown"
+        reasons.append("resource_sample_unconfirmed")
+    elif level == "critical":
         state = "critical"
-    elif level == "throttled" and (_prev_fresh(prev) and prev_state in ("throttled", "critical")
-                                  or flag_present):
+    elif level == "throttled" and (
+            flag_present or (_prev_fresh(prev) and (
+                prev_state in ("throttled", "critical") or
+                (prev_state == "watching" and prev.get("instant_level") == "throttled")))):
         state = "throttled"
     elif level == "throttled":
         state = "watching"
     else:
         state = "normal"
 
-    hygiene = enforce_scratch_hygiene(runtime)
+    hygiene = {"dir": HYGIENE_DIRNAME, "cap_bytes": HYGIENE_CAP_BYTES,
+               "state": "not_scanned_no_eviction", "bytes_before": None,
+               "bytes_after": None, "files_seen": None,
+               "removed_files": 0, "removed_bytes": 0}
     pagefile = reading.get("pagefile") if isinstance(reading.get("pagefile"), dict) else {}
     pagefile_note = None
     mem_for_note = reading.get("mem_percent")

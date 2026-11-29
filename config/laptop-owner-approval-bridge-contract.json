@@ -132,5 +132,5 @@
       "the protected KHATTRI folder without fresh exact permission"
     ]
   },
-  "truth": "The security contract is complete, but no laptop bridge is installed or reachable. Permanent unattended access would be a backdoor and is forbidden. A live score remains zero until an owner-approved, device-initiated session proves identity and bounded read-only operation. CH2 laptop sync remains PENDING until owner approval and device-initiated session."
+  "truth": "This static contract records no verified device agent or remote session for this bridge model; its readiness flags are not a live host probe and do not establish that the owner's laptop is offline or that a separately installed historical bridge is absent. Owner reports Windows and Wi-Fi ON with 24/7 availability; current authenticated binding remains unverified here. This model forbids permanent unattended remote sessions and arbitrary remote shells; reuse only an authorized device-initiated bounded session. A live score requires verified identity and bounded operation. CH2 laptop sync remains PENDING under this contract until its owner approval and device-initiated session requirements pass."
 }

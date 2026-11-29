@@ -125,11 +125,13 @@ def _facebook_spec(words: list[str], topic: str) -> dict:
 
 
 def build_spec(topic: str) -> tuple[dict | None, str]:
+    if not isinstance(topic, str):
+        return None, "input_not_text"
+    if len(topic) > 200:
+        return None, "input_too_long"
     words = [w for w in re.split(r"\s+", topic.strip()) if w]
     if not words:
         return None, "topic_empty"
-    if len(topic.strip()) > 200:
-        return None, "topic_too_long"
     specs = [_instagram_spec(words, topic.strip()), _facebook_spec(words, topic.strip())]
     short = [s["pillar"] for s in specs if not s["hashtags_in_range"]]
     return {

@@ -76,6 +76,34 @@ class ProjectValidationTests(unittest.TestCase):
             self.assertEqual(validate_project.main(), 1)
         run.assert_not_called()
 
+    def test_uninspectable_stop_blocks_validator_before_authorization_or_spawn(self):
+        with patch.object(Path, 'lstat', side_effect=PermissionError('private-fixture')), \
+                patch('scripts.owner_validation_authorization.runtime_authorized', return_value=False) as authorize, \
+                patch.object(validate_project.subprocess, 'Popen', side_effect=AssertionError('must not spawn')) as spawn, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(validate_project.main(), 1)
+        self.assertEqual(json.loads(output.getvalue())['failure'], 'CONTROL_PLANE_STOP')
+        authorize.assert_not_called()
+        spawn.assert_not_called()
+
+    def test_command_stop_boundaries_refuse_and_withdraw_success(self):
+        with patch.object(validate_project, 'stop_requested', return_value=(True, 'fixture'), create=True), \
+                patch.object(validate_project.subprocess, 'Popen', side_effect=AssertionError('must not spawn')) as spawn:
+            result = validate_project.run_command(['unused'], ROOT, {}, 1)
+        self.assertEqual(result, {'exit_code': None, 'error': 'STOP active'})
+        spawn.assert_not_called()
+        from scripts import run_bounded_tests as runner
+        stopped = []
+        cleanup = runner._cleanup_process
+        def finish(process):
+            result = cleanup(process)
+            stopped.append(True)
+            return result
+        with patch.object(validate_project, 'stop_requested', side_effect=lambda *_: (bool(stopped), 'fixture')), \
+             patch.object(runner, '_cleanup_process', side_effect=finish):
+            result = validate_project.run_command([sys.executable, '-c', 'pass'], ROOT, {}, 2)
+        self.assertEqual(result, {'exit_code': None, 'error': 'STOP active'})
+
     def test_failure_diagnostics_do_not_disclose_command_output(self):
         result = validate_project.run_command([sys.executable, '-c', "import sys; print('private output'); sys.exit(2)"], ROOT, {}, 2)
         self.assertEqual(result['exit_code'], 2)
@@ -89,6 +117,22 @@ class ProjectValidationTests(unittest.TestCase):
         self.assertEqual(result, {'exit_code': None, 'error': 'output budget exceeded'})
         result = validate_project.run_command([sys.executable, '-c', 'import time; time.sleep(2)'], ROOT, {}, 0.1)
         self.assertEqual(result, {'exit_code': None, 'error': 'timeout'})
+
+    def test_invalid_deadlines_refuse_before_spawn(self):
+        for timeout in (True, False, None, '2', 0, -1, float('nan'), float('inf'), 241, 10**1000):
+            with self.subTest(timeout=str(timeout)[:30]), \
+                 patch.object(validate_project.subprocess, 'Popen') as spawn:
+                result = validate_project.run_command(['unused'], ROOT, {}, timeout)
+                self.assertEqual(result, {'exit_code': None, 'error': 'invalid resource limit'})
+                spawn.assert_not_called()
+
+    def test_command_stdin_is_closed_for_unattended_validation(self):
+        original = validate_project.subprocess.Popen
+        with patch.object(validate_project.subprocess, 'Popen', wraps=original) as spawn:
+            result = validate_project.run_command(
+                [sys.executable, '-c', 'import sys; assert sys.stdin.read() == ""'], ROOT, {}, 2)
+        self.assertEqual(result['exit_code'], 0)
+        self.assertEqual(spawn.call_args.kwargs.get('stdin'), subprocess.DEVNULL)
 
     def test_bound_validation_prefixes_python_and_checks_every_step(self):
         from scripts import owner_validation_authorization as owner_review
@@ -110,6 +154,24 @@ class ProjectValidationTests(unittest.TestCase):
                             and "GIT_INDEX_FILE" not in env for env in environments))
         self.assertEqual([i for i, env in enumerate(environments) if "GH_TOKEN" in env],
                          [next(i for i, (name, _) in enumerate(validate_project.STEPS) if name == 'safe_improvement_runner')])
+
+    def test_stop_during_final_authorization_withdraws_success(self):
+        from scripts import owner_validation_authorization as owner_review
+        stopped = False
+        def authorize(root, *, require_clean):
+            nonlocal stopped
+            if not require_clean:
+                stopped = True
+            return True
+        with patch.object(owner_review, 'runtime_authorized', side_effect=authorize), \
+             patch.object(validate_project, 'STEPS', [('fixture', ['fixture.py'])]), \
+             patch.object(validate_project, 'run_command', return_value={'exit_code': 0}), \
+             patch.object(validate_project, 'stop_requested', side_effect=lambda root: (stopped, None)), \
+             contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(validate_project.main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertFalse(report['ok'])
+        self.assertEqual(report['failure'], 'CONTROL_PLANE_STOP')
 
     def test_authorization_change_after_checks_invalidates_success(self):
         from scripts import owner_validation_authorization as owner_review
@@ -140,7 +202,7 @@ class ProjectValidationTests(unittest.TestCase):
         from scripts import owner_validation_authorization as owner_review
         output = io.StringIO()
         with patch.object(owner_review, "runtime_authorized", return_value=True), \
-             patch.object(validate_project.os.path, "lexists", side_effect=[False, False, True]), \
+             patch.object(validate_project, "stop_requested", side_effect=[(False, None), (False, None), (True, 'fixture')]), \
              patch.object(validate_project, "run_command", return_value={"exit_code": 0}) as execute, \
              patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "0"}), \
              contextlib.redirect_stdout(output):

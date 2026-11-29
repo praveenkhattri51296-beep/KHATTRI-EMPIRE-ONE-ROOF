@@ -8,6 +8,8 @@ Builds ``KHATTRI-SUPREME-V1.<minor>-Laptop-Kit.zip`` +
   * worker bytes      = ``deployment/ch1_ch2_worker/worker.py`` in this repo
     (laid down at BOTH ``app/deployment/ch1_ch2_worker/worker.py`` and
     ``app/scripts/laptop_24x7_worker.py``, exactly like v11.13 shipped)
+  * phone status      = root ``live-status.html`` and ``manifest.json``,
+    staged once under ``app/pwa/`` so they move with the app on update
 
 Zero manual Drive-zip downloads, zero hand edits. Same inputs + same
 ``--timestamp`` = byte-identical zip (sorted members, fixed ZipInfo
@@ -15,7 +17,11 @@ timestamps, fixed unix attributes, fixed VERSION ``built_utc``).
 
 Pipeline (fails closed at every step):
 
-  1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker overlay).
+  1. Assemble a staging tree (kit source minus ``.gitkeep`` + worker and phone overlays).
+     ``--require-clean-pin`` stages only regular files listed on the exact
+     source commit, checking their raw bytes against the Git blob IDs.
+     Release builds also require the bundled policy mirrors to match
+     the root policy blobs on the same commit.
   2. Rebuild ``VERSION.json`` with the kit's OWN ``kit_version.build_manifest``
      (previous version carried over, ``main_commit`` recorded).
   3. Regenerate ``SHA256-KHATTRI-SUPREME-V1.txt`` over every staged file (sorted).
@@ -23,6 +29,8 @@ Pipeline (fails closed at every step):
   5. Write the deterministic zip (members wrapped in ``KHATTRI-SUPREME-V1/``).
   6. Self-verify with the kit's OWN ``auto_updater.verify_zip_against_index``
      against the companion index (the exact gate the laptop runs).
+  7. Create the verified trio at fresh output paths only, with the ZIP last.
+     Existing same-version artifacts and aliases are never replaced.
 
 Usage:
     python3 tools/build_laptop_kit.py --version 11.14.0
@@ -37,7 +45,9 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -47,10 +57,20 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WORKER_REPO_REL = Path("deployment/ch1_ch2_worker/worker.py")
+MIRRORED_POLICY_RELS = (
+    "config/ch1-youtube-launch-schedule.json",
+    "config/operator-command-contract.json",
+    "config/laptop-owner-approval-bridge-contract.json",
+    "config/owner-intervention-budget.json",
+    "config/owner-operator-charter.json",
+    "config/retention-policy.json",
+)
 WORKER_KIT_TARGETS = (
     Path("app/deployment/ch1_ch2_worker/worker.py"),
     Path("app/scripts/laptop_24x7_worker.py"),
 )
+PHONE_ASSET_NAMES = ("live-status.html", "manifest.json")
+PHONE_ASSET_LIMIT_BYTES = 262_144
 ZIP_WRAPPER = "KHATTRI-SUPREME-V1"
 INDEX_NAME = "SHA256-KHATTRI-SUPREME-V1.txt"
 MANIFEST_NAME = "VERSION.json"
@@ -67,7 +87,17 @@ def _load(path: Path, tag: str):
     return mod
 
 
-def _reject_symlink_tree(root: Path) -> None:
+def _reject_phone_override(relative: str) -> None:
+    # The staging overlay owns app/pwa. Also refuse older paths for the pair,
+    # including case/trailing-dot-or-space aliases on Windows.
+    parts = tuple(part.rstrip(" .").casefold() for part in relative.split("/"))
+    if parts[0] in PHONE_ASSET_NAMES or (
+        len(parts) > 1 and parts[0] == "app" and parts[1] in (*PHONE_ASSET_NAMES, "pwa")
+    ):
+        raise RuntimeError("build_phone_asset_collision")
+
+
+def _reject_symlink_tree(root: Path, *, kit_input: bool = False) -> None:
     """Refuse symlinked kit inputs; never let staging dereference them."""
     # The root itself may be plain while an ancestor redirects the whole tree.
     _reject_symlink_path(root)
@@ -76,6 +106,8 @@ def _reject_symlink_tree(root: Path) -> None:
     for directory, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
         for name in (*dirnames, *filenames):
             candidate = Path(directory) / name
+            if kit_input:
+                _reject_phone_override(candidate.relative_to(root).as_posix())
             if candidate.is_symlink():
                 raise RuntimeError(f"kit_source_symlink_refused path={candidate}")
 
@@ -88,6 +120,64 @@ def _reject_symlink_path(path: Path) -> None:
         current = current / part
         if current.is_symlink():
             raise RuntimeError(f"output_symlink_refused path={current}")
+
+
+def _read_phone_input(path: Path) -> bytes:
+    _reject_symlink_path(path)
+    info = path.lstat()
+    if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or not 0 < info.st_size <= PHONE_ASSET_LIMIT_BYTES):
+        raise RuntimeError("build_phone_asset_not_plain_or_outside_size_limit")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    def identity(item):
+        return (item.st_dev, item.st_ino, item.st_mode, item.st_nlink,
+                item.st_size, item.st_mtime_ns, item.st_ctime_ns,
+                getattr(item, 'st_file_attributes', 0))
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        # Windows path/fd ctime representations may differ; preserve the
+        # existing path-to-fd identity test and compare each observation domain.
+        if not os.path.samestat(info, opened) or identity(info)[:6] != identity(opened)[:6]:
+            raise RuntimeError("build_phone_asset_changed")
+        raw = stream.read(PHONE_ASSET_LIMIT_BYTES + 1)
+        if identity(os.fstat(stream.fileno())) != identity(opened):
+            raise RuntimeError("build_phone_asset_changed")
+    _reject_symlink_path(path)
+    if len(raw) != info.st_size or identity(path.lstat()) != identity(info):
+        raise RuntimeError("build_phone_asset_changed")
+    return raw
+
+
+def _stage_phone_assets(staging: Path, assets: dict[str, bytes]) -> None:
+    destination = staging / "app/pwa"
+    destination.mkdir(parents=True)  # The overlay is the only owner of this path.
+    for name in PHONE_ASSET_NAMES:
+        with (destination / name).open("xb") as stream:
+            stream.write(assets[name])
+
+
+def _reject_existing_release_outputs(out_dir: Path, names: tuple[str, ...]) -> None:
+    _reject_symlink_path(out_dir)
+    blocked = {name.casefold() for name in names}
+    try:
+        # Include case variants and trailing-dot/space aliases that Windows
+        # treats as the same name. Never open an existing destination file.
+        for entry in out_dir.iterdir():
+            if entry.name.rstrip(" .").casefold() in blocked:
+                raise FileExistsError(f"release_output_already_exists name={entry.name!r}")
+    except FileNotFoundError:
+        pass  # The output directory has not been created yet.
+
+
+def _copy_new_artifact(source: Path, destination: Path) -> None:
+    # Exclusive creation is also necessary after the all-member preflight:
+    # a concurrent build or sync may have created this exact path since then.
+    _reject_symlink_path(destination)
+    with source.open("rb") as src, destination.open("xb") as dst:
+        shutil.copyfileobj(src, dst)
+        dst.flush()
+        os.fsync(dst.fileno())
 
 
 def _sha256(path: Path) -> str:
@@ -103,7 +193,7 @@ def _git_head() -> str:
         out = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
                              text=True, cwd=REPO_ROOT, timeout=30, check=False)
         head = (out.stdout or "").strip()
-        return head if head else "unknown"
+        return head if out.returncode == 0 and head else "unknown"
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
 
@@ -112,9 +202,100 @@ def _git_dirty() -> bool:
     try:
         out = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
                              text=True, cwd=REPO_ROOT, timeout=30, check=False)
-        return bool((out.stdout or "").strip())
+        # A failed status query is not evidence of a clean source tree.
+        return out.returncode != 0 or bool((out.stdout or "").strip())
     except (OSError, subprocess.TimeoutExpired):
         return True
+
+
+def _stage_pinned_inputs(source_path: Path, staging: Path, pin: str) -> bytes:
+    """Stage only exact current-tree inputs; do not read ignored local files."""
+    source_rel = source_path.relative_to(REPO_ROOT).as_posix()
+    worker_rel = WORKER_REPO_REL.as_posix()
+    try:
+        tree = subprocess.run(
+            ["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-rz", "--full-tree",
+             pin, "--", source_rel, worker_rel, *MIRRORED_POLICY_RELS, *PHONE_ASSET_NAMES],
+            cwd=REPO_ROOT, timeout=30, check=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""},
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise RuntimeError("build_pinned_input_tree_unavailable") from None
+
+    kit_entries: dict[str, bytes] = {}
+    policy_oids: dict[str, bytes] = {}
+    phone_oids: dict[str, bytes] = {}
+    worker_oid = None
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, separator, encoded_name = entry.partition(b"\t")
+        match = re.fullmatch(rb"100(?:644|755) blob ([0-9a-f]{40})", metadata)
+        if not separator or match is None:
+            raise RuntimeError("build_pinned_input_not_regular_blob")
+        name = os.fsdecode(encoded_name)
+        oid = match[1]
+        if name == worker_rel and worker_oid is None:
+            worker_oid = oid
+            continue
+        if name in MIRRORED_POLICY_RELS:
+            if name in policy_oids:
+                raise RuntimeError("build_pinned_input_path_invalid")
+            policy_oids[name] = oid
+            continue
+        if name in PHONE_ASSET_NAMES:
+            if name in phone_oids:
+                raise RuntimeError("build_pinned_input_path_invalid")
+            phone_oids[name] = oid
+            continue
+        if not name.startswith(source_rel + "/"):
+            raise RuntimeError("build_pinned_input_path_invalid")
+        relative = name[len(source_rel) + 1:]
+        if (relative in kit_entries or "\\" in relative or ":" in relative
+                or any(part in ("", ".", "..") or part.casefold() == ".git" for part in relative.split("/"))):
+            raise RuntimeError("build_pinned_input_path_invalid")
+        _reject_phone_override(relative)
+        kit_entries[relative] = oid
+    if set(phone_oids) != set(PHONE_ASSET_NAMES):
+        raise RuntimeError("build_pinned_phone_assets_missing")
+    if worker_oid is None or not kit_entries:
+        raise RuntimeError("build_pinned_inputs_missing")
+
+    # Match fixed policy blob IDs before opening any inputs. The root policies
+    # are references only; do not copy them over the bundle or read extra files.
+    for relative in MIRRORED_POLICY_RELS:
+        expected = policy_oids.get(relative)
+        if expected is None or kit_entries.get(f"app/{relative}") != expected:
+            raise RuntimeError(f"build_pinned_policy_mirror_mismatch path={relative}")
+
+    def exact_bytes(path: Path, expected_oid: bytes, *, phone: bool = False) -> bytes:
+        if phone:
+            raw = _read_phone_input(path)
+        else:
+            _reject_symlink_path(path)
+            if not path.is_file():
+                raise RuntimeError("build_pinned_input_missing")
+            raw = path.read_bytes()
+        header = f"blob {len(raw)}\0".encode("ascii")
+        h = hashlib.sha1(header, usedforsecurity=False)  # Git SHA-1 object format, not a release digest.
+        h.update(raw)
+        if h.hexdigest().encode("ascii") != expected_oid:
+            raise RuntimeError("build_pinned_input_bytes_mismatch")
+        return raw
+
+    assets = {name: exact_bytes(REPO_ROOT / name, phone_oids[name], phone=True) for name in PHONE_ASSET_NAMES}
+    worker = exact_bytes(REPO_ROOT / WORKER_REPO_REL, worker_oid)
+    for relative, oid in kit_entries.items():
+        raw = exact_bytes(source_path / relative, oid)
+        if Path(relative).name == ".gitkeep":
+            continue
+        destination = staging / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("xb") as stream:
+            stream.write(raw)
+    _stage_phone_assets(staging, assets)
+    return worker
 
 
 def _kit_files(staging: Path) -> list[Path]:
@@ -134,29 +315,64 @@ def _kit_files(staging: Path) -> list[Path]:
                   key=lambda p: p.relative_to(staging).as_posix())
 
 
+def _build_minor(version: str) -> str:
+    # Same canonical version domain as the installed kit's reviewed release
+    # validator: no aliases, path separators, stream suffixes or patch variants.
+    match = re.fullmatch(r"11\.(0|[1-9][0-9]{0,3})\.0", version) if isinstance(version, str) else None
+    if match is None:
+        raise RuntimeError("build_version_invalid")
+    return match.group(1)
+
+
 def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
-          timestamp: datetime, out_dir: Path) -> dict:
-    minor = version.strip().lstrip("v").split(".")[1]
+          timestamp: datetime, out_dir: Path, require_clean_pin: bool = False) -> dict:
+    minor = _build_minor(version)
+    if (not isinstance(timestamp, datetime) or timestamp.tzinfo is None
+            or timestamp.utcoffset() is None):
+        raise RuntimeError("build_timestamp_invalid")
+    try:
+        zip_timestamp = timestamp.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        raise RuntimeError("build_timestamp_invalid") from None
+    # ZIP's DOS date field can represent only UTC years 1980 through 2107.
+    # Refuse before source/staging/output access; never clamp or retimestamp.
+    if not 1980 <= zip_timestamp.year <= 2107:
+        raise RuntimeError("build_timestamp_invalid")
     zip_name = f"KHATTRI-SUPREME-V1.{minor}-Laptop-Kit.zip"
     companion_name = f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt"
     readme_name = f"README-KHATTRI-SUPREME-V1.{minor}.txt"
+    reserved_names = (zip_name, companion_name, readme_name,
+                      f"Khattri-Sovereign-Core-v11.{minor}-Laptop-Kit.zip", f"SHA256-KIT-V11.{minor}.txt")
 
-    _reject_symlink_tree(kit_source)
-    _reject_symlink_path(out_dir)
-    worker_src = REPO_ROOT / WORKER_REPO_REL
-    if not worker_src.is_file():
-        raise FileNotFoundError(f"repo worker missing: {worker_src}")
-    worker_bytes = worker_src.read_bytes()
-    worker_sha = hashlib.sha256(worker_bytes).hexdigest()
+    _reject_existing_release_outputs(out_dir, reserved_names)
+    source_head = _git_head()
+    source_path = kit_source.absolute()
+    source_matches_pin = (re.fullmatch(r"[0-9a-f]{40}", source_head) is not None
+                          and main_commit == source_head
+                          and source_path.is_relative_to(REPO_ROOT) and ".." not in source_path.parts)
+    if require_clean_pin and (not source_matches_pin or source_path.parent != REPO_ROOT
+                              or not re.fullmatch(r"kit-source-v11\.[0-9]+", source_path.name)):
+        raise RuntimeError("build_source_commit_or_path_mismatch")
+    source_was_dirty = _git_dirty()
+    if require_clean_pin and source_was_dirty:
+        raise RuntimeError("build_source_tree_not_clean")
 
     tmp = Path(tempfile.mkdtemp(prefix="kitbuild-"))
     try:
         staging = tmp / "kit"
-        # Preserve links during copy and reject them before any kit code is
-        # loaded; never dereference a source-tree link into the release staging area.
-        shutil.copytree(kit_source, staging, symlinks=True,
-                        ignore=shutil.ignore_patterns(".gitkeep"))
-        _reject_symlink_tree(staging)
+        if require_clean_pin:
+            worker_bytes = _stage_pinned_inputs(source_path, staging, source_head)
+        else:
+            _reject_symlink_tree(kit_source, kit_input=True)
+            assets = {name: _read_phone_input(REPO_ROOT / name) for name in PHONE_ASSET_NAMES}
+            worker_src = REPO_ROOT / WORKER_REPO_REL
+            worker_bytes = worker_src.read_bytes()
+            # Preserve links during copy and reject them before loading kit code.
+            shutil.copytree(kit_source, staging, symlinks=True,
+                            ignore=shutil.ignore_patterns(".gitkeep"))
+            _reject_symlink_tree(staging, kit_input=True)
+            _stage_phone_assets(staging, assets)
+        worker_sha = hashlib.sha256(worker_bytes).hexdigest()
         for target in WORKER_KIT_TARGETS:
             dest = staging / target
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -173,11 +389,20 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         manifest = kit_version.build_manifest(
             staging, version=version, main_commit=main_commit,
             previous=previous, notes=notes)
+        # An older kit inventory which does not bind the packaged assets
+        # cannot pass merely because its own legacy check did not expect them.
+        for name in PHONE_ASSET_NAMES:
+            rel = f"app/pwa/{name}"
+            if rel not in manifest["expected_files"] or manifest["files"].get(rel, {}).get("present") is not True:
+                raise RuntimeError("build_phone_asset_not_in_kit_inventory")
         # Deterministic build stamp (same timestamp => same bytes).
         manifest["built_utc"] = timestamp.replace(microsecond=0).isoformat()
         manifest["builder"] = "tools/build_laptop_kit.py"
         manifest["worker_sha256"] = worker_sha
-        manifest["tree_dirty"] = _git_dirty()
+        manifest["tree_dirty"] = (not source_matches_pin or source_was_dirty
+                                  or _git_dirty() or _git_head() != source_head)
+        if require_clean_pin and manifest["tree_dirty"]:
+            raise RuntimeError("build_source_changed_during_staging")
         kit_version.write_manifest(staging, manifest)
 
         files = _kit_files(staging)
@@ -193,15 +418,12 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
         if rc != 0:
             raise RuntimeError(f"staged check_kit failed rc={rc} notes={check_notes[:5]}")
 
-        out_dir.mkdir(parents=True, exist_ok=True)
-        _reject_symlink_path(out_dir)
-        zip_path = out_dir / zip_name
-        companion_path = out_dir / companion_name
-        readme_path = out_dir / readme_name
-        for artifact in (zip_path, companion_path, readme_path):
-            _reject_symlink_path(artifact)
-        dt = timestamp.astimezone(timezone.utc).timetuple()[:6]
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        artifacts = tmp / "verified-output"
+        artifacts.mkdir()
+        zip_path = artifacts / zip_name
+        companion_path = artifacts / companion_name
+        dt = zip_timestamp.timetuple()[:6]
+        with zipfile.ZipFile(zip_path, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             for p in sorted(files + [staging / INDEX_NAME],
                             key=lambda q: q.relative_to(staging).as_posix()):
                 rel = p.relative_to(staging).as_posix()
@@ -211,7 +433,6 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
                 info.compress_type = zipfile.ZIP_DEFLATED
                 zf.writestr(info, p.read_bytes())
 
-        _reject_symlink_path(companion_path)
         companion_path.write_bytes((staging / INDEX_NAME).read_bytes())
 
         auto_updater = _load(staging / "app/scripts/auto_updater.py", "auto_updater")
@@ -239,24 +460,118 @@ def build(*, kit_source: Path, version: str, main_commit: str, notes: str,
             f"notes: {notes}\n"
             f"publish_authorized: False | uploads_performed: 0 | network_calls: 0\n"
         )
-        readme_path = out_dir / readme_name
+        readme_path = artifacts / readme_name
         readme_path.write_text(readme_body, encoding="utf-8")
+
+        # Do not expose a candidate that failed self-verification. Copy the ZIP
+        # last so a verifier cannot discover it before its companions exist.
+        # A late failure may leave fresh files; never roll back by deleting an
+        # output in a shared folder. Report failure and use a new scratch path.
+        if require_clean_pin and (_git_head() != source_head or _git_dirty()):
+            raise RuntimeError("build_source_changed_before_output")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _reject_existing_release_outputs(out_dir, reserved_names)
+        for artifact in (companion_path, readme_path, zip_path):
+            _copy_new_artifact(artifact, out_dir / artifact.name)
         return {
             "version": version, "previous": previous,
-            "zip": str(zip_path), "zip_bytes": zip_path.stat().st_size,
-            "zip_sha256": zip_sha, "companion": str(companion_path),
-            "readme": str(readme_path), "files": len(files),
+            "zip": str(out_dir / zip_name), "zip_bytes": zip_path.stat().st_size,
+            "zip_sha256": zip_sha, "companion": str(out_dir / companion_name),
+            "readme": str(out_dir / readme_name), "files": len(files),
             "check_notes": check_notes[:3],
         }
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def build_offline_demo(*, kit_source: Path, version: str, out_dir: Path) -> dict:
+    """Portable source-layout monitor; never an auto-updater release or installer."""
+    name = "KHATTRI-V1-OFFLINE-MONITOR.zip"
+    out_dir = Path(out_dir)
+    _reject_existing_release_outputs(out_dir, [name])
+    with tempfile.TemporaryDirectory(prefix="khattri-offline-build-") as temporary:
+        temp = Path(temporary)
+        candidate = build(kit_source=kit_source, version=version,
+                          main_commit=_git_head(), notes="Offline monitor input only",
+                          timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                          out_dir=temp / "verified-input", require_clean_pin=False)
+        payload = {}
+        prefix = "KHATTRI-SUPREME-V1/app/"
+        with zipfile.ZipFile(candidate["zip"]) as source:
+            for member in source.namelist():
+                if not member.startswith(prefix):
+                    continue
+                relative = member[len(prefix):]
+                if relative.startswith(("config/", "toonbaazi/", "autopilot/")):
+                    payload[relative] = source.read(member)
+                elif relative in ("scripts/alert_hook.py", "scripts/ctr_doctor.py"):
+                    payload["app/" + relative] = source.read(member)
+                elif relative == "deployment/ch1_ch2_worker/worker.py":
+                    payload[relative] = source.read(member)
+                elif relative.startswith("pwa/"):
+                    payload[relative[4:]] = source.read(member)
+        if "deployment/ch1_ch2_worker/worker.py" not in payload:
+            raise RuntimeError("offline_worker_missing")
+        launcher = r'''@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+set "NoDefaultCurrentDirectoryInExePath=1"
+if not defined LOCALAPPDATA goto missing_runtime
+set "DEMO_RUNTIME=%LOCALAPPDATA%\Khattri-V1-Offline-Monitor"
+set "DEMO_PY="
+py -3 -I -c "import sys;sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
+if not errorlevel 1 set "DEMO_PY=py -3"
+if defined DEMO_PY goto run_monitor
+python -I -c "import sys;sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1
+if not errorlevel 1 set "DEMO_PY=python"
+if defined DEMO_PY goto run_monitor
+echo Cannot start: existing Python 3.10+ was not found. Nothing was installed or changed.
+pause
+exit /b 1
+:missing_runtime
+echo Cannot start: LOCALAPPDATA is unavailable. Nothing was started.
+pause
+exit /b 1
+:run_monitor
+echo OFFLINE MONITOR ONLY - uploads OFF. Keep this window open. Ctrl+C stops.
+echo Dashboard: http://127.0.0.1:8091/phone
+%DEMO_PY% -I -B "%~dp0deployment\ch1_ch2_worker\worker.py" --root "%~dp0." --runtime-dir "%DEMO_RUNTIME%" --live-dir "%DEMO_RUNTIME%\live" --health-host 127.0.0.1 --health-port 8091 --interval 60 --open-browser --summary-only
+set "DEMO_RC=%ERRORLEVEL%"
+echo Monitor stopped, exit code %DEMO_RC%. Python 3.10+ must already be installed.
+pause
+exit /b %DEMO_RC%
+'''
+        payload["0-ONE-TAP-V1.cmd"] = launcher.replace("\n", "\r\n").encode("ascii")
+        payload["README.txt"] = (
+            "OFFLINE READINESS MONITOR - NOT A CONTENT GENERATOR OR INSTALLER.\n"
+            "Extract All, then double-click 0-ONE-TAP-V1.cmd. Requires existing Python 3.10+.\n"
+            "No pip, admin, updater, scheduled tasks, external binding, or online promotion.\n"
+            "Dashboard: http://127.0.0.1:8091/phone . Leave console open; Ctrl+C stops.\n"
+            "Runs existing source-layout worker every 60 seconds; publishing remains locked.\n"
+            "Closing console, sleep, shutdown stops monitoring. No reboot persistence.\n"
+            "Missing device/bridge/pool warnings are not proof your installed system is offline.\n"
+            "Does not exercise installed bridge, real render/upload, Windows rollback, or 24h uptime.\n"
+        ).encode("utf-8")
+        payload["SHA256.txt"] = "".join(
+            hashlib.sha256(data).hexdigest() + "  " + rel + "\n"
+            for rel, data in sorted(payload.items())).encode("ascii")
+        archive = temp / name
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as target:
+            for rel, data in sorted(payload.items()):
+                target.writestr("KHATTRI-V1-OFFLINE-MONITOR/" + rel, data)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        _copy_new_artifact(archive, out_dir / name)
+    return {"zip": str(out_dir / name), "sha256": _sha256(out_dir / name),
+            "files": len(payload), "mode": "offline_monitor_not_installer"}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministically build a v11 laptop kit.")
+    ap.add_argument("--offline-demo", action="store_true", help="Build separate portable offline monitor, never an update release")
     ap.add_argument("--version", required=True, help="Full version, e.g. 11.14.0")
     ap.add_argument("--kit-source", default=None, help="Kit source dir (default kit-source-v11.<minor>/)")
-    ap.add_argument("--main-commit", default=None, help="Repo commit (default: git HEAD)")
+    ap.add_argument("--main-commit", default=None, help="Requested build source commit (default: git HEAD)")
+    ap.add_argument("--require-clean-pin", action="store_true",
+                    help="Refuse before output unless the explicit full commit matches a clean source checkout")
     ap.add_argument("--notes", default="", help="Release notes for VERSION.json")
     ap.add_argument("--timestamp", default=None, help="Build stamp ISO (default: now UTC)")
     ap.add_argument("--out-dir", default="dist", help="Output dir (default dist/)")
@@ -264,9 +579,8 @@ def main(argv: list[str] | None = None) -> int:
 
     version = args.version.strip()
     try:
-        major, minor, _patch = version.lstrip("v").split(".")
-        int(major), int(minor)
-    except (ValueError, AttributeError):
+        minor = _build_minor(version)
+    except RuntimeError:
         print(f"KIT_BUILD_REFUSED reason=version_invalid value={version!r}")
         return 1
     kit_source = Path(args.kit_source) if args.kit_source else REPO_ROOT / f"kit-source-v11.{minor}"
@@ -274,18 +588,35 @@ def main(argv: list[str] | None = None) -> int:
         print(f"KIT_BUILD_REFUSED reason=kit_source_missing path={kit_source}")
         return 1
     try:
+        # fromisoformat normalizes invalid offset minutes/seconds. Check raw
+        # components first so the stored build label cannot conceal bad input.
+        offset = (re.search(r'[+-]([0-9]{2})(?::?([0-9]{2}))?(?::?([0-9]{2})(?:\.[0-9]{1,6})?)?$',
+                            args.timestamp) if args.timestamp else None)
+        if offset and (int(offset[1]) > 23 or int(offset[2] or '0') > 59
+                       or int(offset[3] or '0') > 59):
+            raise ValueError("invalid_build_timezone_components")
         timestamp = (datetime.fromisoformat(args.timestamp) if args.timestamp
                      else datetime.now(timezone.utc))
-        if timestamp.tzinfo is None:
-            timestamp = timestamp.replace(tzinfo=timezone.utc)
+        if (timestamp.tzinfo is None or timestamp.utcoffset() is None
+                or (args.timestamp and args.timestamp.endswith(('-00:00', '-0000', '-00')))):
+            raise ValueError("explicit_known_build_timezone_required")
     except ValueError:
         print(f"KIT_BUILD_REFUSED reason=timestamp_invalid value={args.timestamp!r}")
         return 1
+    if args.require_clean_pin and not args.main_commit:
+        print("KIT_BUILD_REFUSED reason=explicit_main_commit_required")
+        return 1
+    if args.offline_demo:
+        if args.require_clean_pin or args.main_commit:
+            ap.error("offline demo is not a pinned release")
+        result = build_offline_demo(kit_source=kit_source, version=version, out_dir=Path(args.out_dir))
+        print(json.dumps(result, sort_keys=True))
+        return 0
     try:
         result = build(kit_source=kit_source, version=version,
                        main_commit=args.main_commit or _git_head(),
                        notes=args.notes, timestamp=timestamp,
-                       out_dir=Path(args.out_dir))
+                       out_dir=Path(args.out_dir), require_clean_pin=args.require_clean_pin)
     except (OSError, RuntimeError) as exc:
         print(f"KIT_BUILD_FAILED err={type(exc).__name__} detail={str(exc)[:300]}")
         return 1

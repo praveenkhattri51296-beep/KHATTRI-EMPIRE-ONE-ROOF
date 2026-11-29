@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Retry only billing-blocked pull_request CI for PR 184, with a six-hour backoff.
+"""Read-only observation of historical billing-blocked pull_request CI for PR184.
 
-Uses the already-authenticated GitHub CLI. Never retries pull_request_target,
-never retries ordinary test failures, and never changes repository settings.
+Uses the already-authenticated GitHub CLI for metadata only. Automatic hosted
+reruns are held: a billing failure is not authority to spend or retry CI.
+Never changes repository settings, retries jobs or activates another branch.
+Legacy state helpers remain available, but observation does not write state.
 """
 from __future__ import annotations
 
@@ -12,7 +14,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 REPOSITORY = "praveenkhattri51296-beep/youtube-uploader"
@@ -29,7 +30,8 @@ STATE_PATH = Path(os.environ.get("CI_RECOVERY_STATE", "/tmp/youtube-uploader-ci-
 
 
 def gh_json(*args: str):
-    result = subprocess.run(["gh", *args], check=True, text=True, capture_output=True)
+    result = subprocess.run(["gh", *args], check=True, text=True, capture_output=True,
+                            stdin=subprocess.DEVNULL, timeout=15)
     return json.loads(result.stdout)
 
 
@@ -102,36 +104,21 @@ def retry_candidate() -> tuple[str, int] | None:
 
 
 def run_once(now: float | None = None) -> bool:
-    """Attempt at most one eligible, billing-only retry; return True if triggered."""
-    now = time.time() if now is None else now
+    """Observe an eligible historical failure; never trigger or authorize a retry."""
+    del now  # Retained for caller compatibility; no retry/backoff state is needed.
     candidate = retry_candidate()
     if candidate is None:
         print("No current-head billing-only PR failure; no action.", flush=True)
         return False
-    head, run_id = candidate
-    state = load_state()
-    key = f"{head}:{run_id}"
-    last = float(state.get(key, 0))
-    wait = BACKOFF_SECONDS - (now - last)
-    if wait > 0:
-        print(f"Billing block remains; retry backoff {int(wait)}s for run {run_id}.", flush=True)
-        return False
-    subprocess.run(
-        ["gh", "run", "rerun", str(run_id), "--failed", "--repo", REPOSITORY],
-        check=True,
-    )
-    state[key] = now
-    save_state(state)
-    stamp = datetime.fromtimestamp(now, timezone.utc).isoformat()
-    print(f"Triggered failed-job-only retry for current PR head {head}, run {run_id} at {stamp}.", flush=True)
-    return True
+    print("Billing-only failure observed; automatic hosted reruns are held. No action.", flush=True)
+    return False
 
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--once":
         run_once()
         return 0
-    print(f"Watching PR {PR_NUMBER} billing-blocked CI; 30m checks, 6h retry backoff.", flush=True)
+    print(f"Read-only observation of historical PR {PR_NUMBER}; 30m checks, automatic reruns held.", flush=True)
     while True:
         try:
             run_once()

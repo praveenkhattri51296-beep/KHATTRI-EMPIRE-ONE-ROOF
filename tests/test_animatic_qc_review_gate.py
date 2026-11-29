@@ -5,6 +5,15 @@ ROOT=Path(__file__).resolve().parents[1]
 class AnimaticQcReviewGateTests(unittest.TestCase):
  def test_missing_receipt_is_pending_not_render_or_observation(self):
   report,fail=evaluate(ROOT);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_RENDERED_HUMAN_ANIMATIC_REVIEW');self.assertFalse(report['animatic_qc_passed']);self.assertFalse(report['final_render_qc_proven']);self.assertFalse(report['audience_retention_proven'])
+ def test_receipt_schema_requires_exact_integer_version(self):
+  for version in (True, 1.0, '1', None, 0, 2):
+   with self.subTest(version=version), tempfile.TemporaryDirectory() as temp:
+    root,path,receipt=self.fixture(temp)
+    receipt['schema']=version;path.write_text(json.dumps(receipt))
+    report,fail=evaluate(root)
+    self.assertTrue(any('schema' in item for item in fail))
+    self.assertEqual(report['state'],'BLOCKED')
+    self.assertFalse(report['publish_authorized'])
  def fixture(self,temp):
   root=Path(temp)
   for rel in ('toonbaazi/production/animatic-qc-review-contract.json','toonbaazi/production/episodes/tb-s01e01/active-selection.json','toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json','toonbaazi/production/episodes/tb-s01e01/active-animatic-retention-packet.json'):

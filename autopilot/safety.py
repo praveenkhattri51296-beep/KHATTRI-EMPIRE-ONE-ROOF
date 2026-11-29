@@ -80,6 +80,15 @@ def exclusive_cycle(root: Path) -> Iterator[None]:
 
 
 def stop_requested(root: Path) -> tuple[bool, str | None]:
+    # Missing or redirected workspace roots cannot establish the absence of
+    # their STOP entry. This is an observation, not a filesystem lease.
+    try:
+        info = root.lstat()
+        if (not stat.S_ISDIR(info.st_mode)
+                or getattr(info, 'st_file_attributes', 0) & 0x400):
+            return True, 'workspace root is unsafe'
+    except OSError:
+        return True, 'workspace root could not be inspected'
     # A directory, broken symlink, or inaccessible STOP entry is not permission
     # to run. Do not follow the entry or assume it is a regular file.
     try:

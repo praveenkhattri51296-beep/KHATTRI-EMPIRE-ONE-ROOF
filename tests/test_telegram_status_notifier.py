@@ -3,12 +3,183 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kit-source-v11.23" / "app" / "scripts"))
 import telegram_status_notifier as tsn  # noqa: E402
 
 
 class TestTelegramStatusNotifier(unittest.TestCase):
+    def test_optional_settings_refuse_ambiguous_invalid_and_large_bytes(self):
+        variants = [b'TELEGRAM_CHAT_ID=first\nTELEGRAM_CHAT_ID=second\n',
+                    b'TELEGRAM_CHAT_ID=bad\xffvalue\n', b'X=' + b'x' * 262145]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'fixture-settings'
+            for raw in variants:
+                path.write_bytes(raw)
+                with self.subTest(size=len(raw)):
+                    self.assertEqual(tsn.load_dotenv_file(path), {})
+                    self.assertEqual(path.read_bytes(), raw)
+            path.write_bytes(b'# comment\nEXTRA="preserved"\nTELEGRAM_CHAT_ID=fixture\n')
+            self.assertEqual(tsn.load_dotenv_file(path), {'EXTRA': 'preserved', 'TELEGRAM_CHAT_ID': 'fixture'})
+            alias = Path(tmp) / 'alias'; alias.symlink_to(path)
+            self.assertEqual(tsn.load_dotenv_file(alias), {})
+
+    def test_local_status_refuses_ambiguous_nonfinite_and_oversized_input(self):
+        variants = [b'{"feed_health":"BAD","feed_health":"LIVE"}',
+                    b'{"readiness_pct":NaN}', b'{"extra":1e9999}',
+                    b'{"feed_health":"LIVE"}' + b' ' * 262145]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'status.json'
+            for raw in variants:
+                path.write_bytes(raw)
+                with self.subTest(size=len(raw)):
+                    self.assertEqual(tsn._read_json(path), {})
+                    self.assertEqual(path.read_bytes(), raw)
+            raw = b'{"feed_health":"LIVE","extra":{"text":"preserved"}}'
+            path.write_bytes(raw)
+            self.assertEqual(tsn._read_json(path), json.loads(raw))
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_local_status_refuses_linked_files_without_reading_them(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); path = root / 'status.json'
+            raw = b'{"feed_health":"LIVE"}'; path.write_bytes(raw)
+            hardlink = root / 'hard.json'; os.link(path, hardlink)
+            self.assertEqual(tsn._read_json(hardlink), {})
+            alias = root / 'alias.json'; alias.symlink_to(path)
+            self.assertEqual(tsn._read_json(alias), {})
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_readiness_extremes_stay_unknown_without_formatter_crash(self):
+        for readiness in (10 ** 1000, True, float('nan'), float('inf'), -1, 101):
+            with self.subTest(kind=type(readiness).__name__):
+                self.assertIn('Readiness: UNKNOWN', tsn.format_status_message({'readiness_pct': readiness}, {}))
+
+    def test_secret_bearing_messages_are_refused_before_transport(self):
+        messages = ['status ghp_synthetic_fixture_only', '-----BEGIN PRIVATE KEY-----',
+                    'status ya29.synthetic_fixture_only', 'token 123:fixture', 'अ' * 3000]
+        for text in messages:
+            with self.subTest(kind=messages.index(text)), \
+                 patch.object(tsn.urllib.request, 'build_opener') as build:
+                self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', text))
+                build.assert_not_called()
+
+    def test_display_control_characters_are_withheld_before_transport(self):
+        # Preserve normal Hindi/English and line breaks, but never visual spoofing.
+        controls = [chr(code) for code in (*range(32), *range(127, 160)) if code != 10]
+        controls += list('\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029')
+        for control in controls:
+            text = 'status ' + control + 'LIVE'
+            with self.subTest(codepoint=ord(control)), \
+                 patch.object(tsn.urllib.request, 'build_opener') as build:
+                self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', text))
+                build.assert_not_called()
+        self.assertTrue(tsn._message_safe('स्थिति UNKNOWN\nSafety: disabled'))
+        self.assertTrue(tsn._message_safe('क्\u200dष UNKNOWN\nSafety: disabled'))
+
+    def test_display_control_snapshot_is_withheld_without_mutating_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'auto-updater-status.json'
+            for control in ('\r', '\u202e', '\u2066', '\u2028'):
+                raw = json.dumps({'mode': 'unknown' + control + 'LIVE'}).encode('utf-8')
+                path.write_bytes(raw)
+                with self.subTest(codepoint=ord(control)), \
+                     patch.dict(tsn.os.environ, {}, clear=True), \
+                     patch.object(tsn, 'send_telegram_message') as send:
+                    ok, message = tsn.notify_once(root)
+                    self.assertFalse(ok)
+                    self.assertIn('withheld', message)
+                    self.assertNotIn(control, message)
+                    send.assert_not_called()
+                    self.assertEqual(path.read_bytes(), raw)
+
+    def test_missing_firewall_refuses_even_clean_message_before_transport(self):
+        with patch.object(tsn.importlib.util, 'spec_from_file_location', return_value=None), \
+             patch.object(tsn.urllib.request, 'build_opener') as build:
+            self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', 'status unknown'))
+        build.assert_not_called()
+
+    def test_secret_snapshot_is_not_returned_or_sent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); path = root / 'trading-status.json'
+            raw = b'{"feed_health":"ghp_synthetic_fixture_only"}'; path.write_bytes(raw)
+            with patch.dict(tsn.os.environ, {}, clear=True), \
+                 patch.object(tsn, 'send_telegram_message') as send:
+                ok, message = tsn.notify_once(root)
+            self.assertFalse(ok)
+            self.assertNotIn('ghp_', message)
+            self.assertIn('withheld', message)
+            send.assert_not_called()
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_http_success_requires_explicit_provider_acknowledgement(self):
+        import io
+        from contextlib import contextmanager
+        @contextmanager
+        def response(raw):
+            stream = io.BytesIO(raw); stream.status = 200
+            yield stream
+        for raw, expected in ((b'{"ok":true}', True), (b'{"ok":false}', False),
+                              (b'{}', False), (b'{"ok":1}', False),
+                              (b'{"ok":false,"ok":true}', False), (b'not-json', False),
+                              (b'{"ok":true,"extra":NaN}', False),
+                              (b'{"ok":true,"extra":1e9999}', False),
+                              (b'\xff', False), (b' ' * (tsn.MAX_RESPONSE_BYTES + 1), False)):
+            opener = Mock()
+            opener.open.return_value = response(raw)
+            with self.subTest(length=len(raw), expected=expected), \
+                    patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
+                    patch.object(tsn.urllib.request, 'build_opener', return_value=opener):
+                self.assertIs(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'), expected)
+
+    def test_delivery_network_error_is_reported_without_exception(self):
+        opener = Mock()
+        opener.open.side_effect = OSError('private-fixture')
+        with patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
+                patch.object(tsn.urllib.request, 'build_opener', return_value=opener):
+            self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'))
+
+    def test_private_transport_disables_redirects_and_environment_proxies(self):
+        import io
+        response = io.BytesIO(b'{"ok":true}'); response.status = 200
+        opener = Mock(); opener.open.return_value = response
+        with patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
+                patch.object(tsn.urllib.request, 'build_opener', return_value=opener) as build:
+            self.assertTrue(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'))
+        handlers = build.call_args.args
+        self.assertTrue(any(isinstance(h, tsn.urllib.request.ProxyHandler) and h.proxies == {} for h in handlers))
+        redirect = next(h for h in handlers if isinstance(h, tsn.urllib.request.HTTPRedirectHandler))
+        self.assertIsNone(redirect.redirect_request(None, None, 302, 'fixture', {}, 'https://example.invalid/'))
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.full_url, 'https://api.telegram.org/bot123:fixture/sendMessage')
+        self.assertEqual(opener.open.call_args.kwargs['timeout'], 15)
+
+    def test_invalid_request_inputs_refuse_before_transport_construction(self):
+        for token, chat, text in ((None, 'fixture', 'fixture'), ('fixture/../route', 'fixture', 'fixture'),
+                                   ('123:fixture', '', 'fixture'), ('123:fixture', 'fixture', None),
+                                   ('123:fixture', 'fixture', 'x' * 4097)):
+            with self.subTest(kind=type(token).__name__), \
+                    patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('must not send')), \
+                    patch.object(tsn.urllib.request, 'build_opener') as build:
+                self.assertFalse(tsn.send_telegram_message(token, chat, text))
+                build.assert_not_called()
+
+    def test_missing_status_is_unknown_not_live_or_zero_readiness(self):
+        for stages in (None, [], 'invalid', 1):
+            with self.subTest(stages=stages):
+                trading = {} if stages is None else {'readiness_stages': stages}
+                msg = tsn.format_status_message(trading, {})
+                self.assertNotIn('LIVE STATUS', msg)
+                self.assertIn('LOCAL SNAPSHOT', msg)
+                self.assertIn('Readiness: UNKNOWN', msg)
+                self.assertNotIn('Readiness: 0%', msg)
+                self.assertIn('live_orders=UNKNOWN', msg)
+                self.assertIn('not verified', msg)
+                self.assertEqual(trading, {} if stages is None else {'readiness_stages': stages})
+
     def test_format_status_message_preserves_safety_fields(self):
         trading = {
             "feed_health": "LIVE",
@@ -30,6 +201,21 @@ class TestTelegramStatusNotifier(unittest.TestCase):
         self.assertIn("live_orders=0", msg)
         self.assertIn("live_release=DISABLED", msg)
         self.assertIn("OOS: 0/1000", msg)
+
+    def test_missing_native_or_hosted_evidence_does_not_gate_visibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rt = Path(tmp)
+            (rt / ".mirror-status.json").write_bytes(b'{"state":"v1_home_missing"}')
+            (rt / "core-supervisor-status.json").write_bytes(b'{"supervisor_state":"holding"}')
+            (rt / "auto-updater-status.json").write_text(json.dumps({"current_version": "11.42.0", "mode": "watch"}))
+            before = {p: p.read_bytes() for p in rt.iterdir()}
+            with (patch.dict(tsn.os.environ, {"TELEGRAM_BOT_TOKEN": "fixture", "TELEGRAM_CHAT_ID": "fixture"}, clear=True),
+                  patch.object(tsn, "send_telegram_message", return_value=True) as send):
+                triggered, msg = tsn.notify_once(rt)
+            self.assertTrue(triggered)
+            self.assertIn("Updater: v11.42.0 (watch)", msg)
+            send.assert_called_once_with("fixture", "fixture", msg)
+            self.assertEqual({p: p.read_bytes() for p in rt.iterdir()}, before)
 
     def test_notify_once_skips_network_when_env_missing(self):
         with tempfile.TemporaryDirectory() as tmp:

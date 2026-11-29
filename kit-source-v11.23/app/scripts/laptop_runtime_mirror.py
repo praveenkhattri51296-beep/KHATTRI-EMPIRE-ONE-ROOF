@@ -1191,7 +1191,7 @@ def _bridge_halted(runtime: Path) -> bool:
     for folder in (runtime.parent, runtime.parent / "app", runtime):
         for flag in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
                      "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag",
-                     "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag"):
+                     "UPDATE-HEALTH-REQUIRED.json", "CUTOVER-JOURNAL.json", "RESTART-FOR-UPDATE.flag"):
             try:
                 (folder / flag).lstat()
             except FileNotFoundError:

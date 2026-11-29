@@ -1375,8 +1375,10 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         for flag in (app / "STOP", app / "PAUSE", app / "PAUSE.flag", self.runtime / "SECURITY-HALT",
                      self.runtime / "SECURITY-HALT.flag", self.runtime / "ROLLBACK-REQUESTED",
                      self.runtime / "ROLLBACK-REQUESTED.flag", self.runtime / "RESTART-FOR-UPDATE.flag",
-                     self.runtime / "UPDATE-HEALTH-REQUIRED.json"):
-            with self.subTest(flag=flag.name):
+                     self.runtime / "UPDATE-HEALTH-REQUIRED.json",
+                     self.runtime.parent / "CUTOVER-JOURNAL.json", app / "CUTOVER-JOURNAL.json",
+                     self.runtime / "CUTOVER-JOURNAL.json"):
+            with self.subTest(flag=str(flag)):
                 flag.write_bytes(b"unresolved marker")
                 self.assertEqual(self._once(), (2, "paused"))
                 self.assertIsNone(self._doc(self.receipt)["local_handoff_utc"])
@@ -1392,6 +1394,7 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         make_temp = self.mirror.tempfile.mkstemp
         cases = (
             (self.runtime / "STOP", b"stop during staging", (2, "paused")),
+            (self.runtime / "CUTOVER-JOURNAL.json", b"cutover during staging", (2, "paused")),
             (self.proof / "SYSTEM-MANIFEST (1).json", b"keep the sync conflict", (1, "status_name_conflict")),
             (self.target, before + b"\n", (2, "status_changed_during_readback")),
         )

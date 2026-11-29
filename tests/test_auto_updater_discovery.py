@@ -925,3 +925,25 @@ class ArtifactInitialOpenGuardTests(unittest.TestCase):
 
     def test_identical_byte_replacement_at_initial_open_never_copied(self):
         self.swapped_source('regular')
+
+
+@unittest.skipUnless(__import__('os').name == 'posix','legacy rehearsal requires POSIX')
+class CutoverUpdaterInterlockTests(unittest.TestCase):
+    def test_cutover_marker_blocks_apply_and_rollback_at_every_checked_scope(self):
+        for scope in ('kit','app','runtime','stage','stage_app'):
+            with self.subTest(scope=scope),tempfile.TemporaryDirectory() as td:
+                root=Path(td);kit=root/'kit';runtime=kit/'runtime';stage=root/'stage'
+                runtime.mkdir(parents=True);(kit/'app').mkdir();(stage/'app').mkdir(parents=True)
+                folder={'kit':kit,'app':kit/'app','runtime':runtime,'stage':stage,'stage_app':stage/'app'}[scope]
+                marker=folder/'CUTOVER-JOURNAL.json';marker.write_bytes(b'unresolved fixture journal')
+                with patch.object(UPDATER,'_snapshot_signature_bundle',side_effect=AssertionError('no payload reads')):
+                    self.assertEqual(UPDATER.apply_update(kit,runtime,stage,'11.99'),
+                                     (False,'stop_or_recovery_pending',None))
+                self.assertEqual(UPDATER._legacy_write_hold(kit,runtime,stage,rollback=True),
+                                 'stop_or_recovery_pending')
+                self.assertEqual(marker.read_bytes(),b'unresolved fixture journal')
+                self.assertEqual(list(runtime.glob('backup-*')),[])
+                if scope in ('kit','app','runtime'):
+                    rc,lines=UPDATER.rollback_once(kit,runtime)
+                    self.assertNotEqual(rc,0)
+                    self.assertTrue(any('stop_or_recovery_pending' in line for line in lines))

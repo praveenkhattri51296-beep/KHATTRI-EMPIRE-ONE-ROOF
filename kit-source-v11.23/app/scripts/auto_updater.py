@@ -734,7 +734,7 @@ def _check_kit(kit_root: Path) -> tuple[int, list[str]]:
 
 _LEGACY_ROLLBACK_INPUTS = ("ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json")
 _LEGACY_HALT_NAMES = ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
-                      "ROLLBACK-REQUESTED", "RESTART-FOR-UPDATE.flag", *_LEGACY_ROLLBACK_INPUTS)
+                      "ROLLBACK-REQUESTED", "CUTOVER-JOURNAL.json", "RESTART-FOR-UPDATE.flag", *_LEGACY_ROLLBACK_INPUTS)
 
 
 def _rollback_input_stamp(path: Path) -> tuple[int, ...] | None:

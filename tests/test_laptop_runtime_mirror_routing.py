@@ -138,3 +138,27 @@ class BridgeReportPublicationTests(unittest.TestCase):
                     self.assertRaisesRegex(OSError,'published report changed'):
                 MIRROR._replace_bridge_report(root,target.name,{'state':'fixture'})
             self.assertEqual(target.read_bytes(),b'changed in place')
+
+
+class CutoverBridgeInterlockTests(unittest.TestCase):
+    def test_journal_at_each_supervisor_scope_blocks_handoff_bind_and_feed_before_reads(self):
+        for scope in ('kit','app','runtime'):
+            with self.subTest(scope=scope),tempfile.TemporaryDirectory() as td:
+                root=Path(td);runtime=root/'runtime';runtime.mkdir();(root/'app').mkdir()
+                folder={'kit':root,'app':root/'app','runtime':runtime}[scope]
+                marker=folder/'CUTOVER-JOURNAL.json';marker.write_bytes(b'unresolved fixture journal')
+                with mock.patch.object(MIRROR,'detect_bridge_dest',side_effect=AssertionError('no discovery')), \
+                        mock.patch.object(MIRROR,'_read_plain_local_bytes',side_effect=AssertionError('no reads')):
+                    self.assertEqual(MIRROR._handoff_bridge(runtime,None,None),(2,'paused'))
+                    self.assertEqual(MIRROR._bind_bridge_dest(runtime,root),(2,'paused'))
+                    self.assertEqual(MIRROR.observe_bound_v1_update_feed(runtime,None),(None,'paused_or_halted'))
+                self.assertEqual(marker.read_bytes(),b'unresolved fixture journal')
+
+    def test_broken_link_and_directory_journal_are_holds_not_parsed_receipts(self):
+        for kind in ('broken_link','directory'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);runtime=root/'runtime';runtime.mkdir();marker=runtime/'CUTOVER-JOURNAL.json'
+                if kind=='broken_link':marker.symlink_to(root/'absent')
+                else:marker.mkdir()
+                self.assertTrue(MIRROR._bridge_halted(runtime))
+                self.assertTrue(marker.is_symlink() if kind=='broken_link' else marker.is_dir())

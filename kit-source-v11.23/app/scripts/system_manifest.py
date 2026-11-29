@@ -368,13 +368,20 @@ def source_observation(value: object, *, now: datetime, max_age_seconds: int) ->
     return result
 
 
-def channel_preparation_observation(nightly: object, *, now: datetime) -> dict:
+def channel_preparation_observation(nightly: object, *, now: datetime, version: dict | None = None) -> dict:
     """Observe existing prep reports only; never schedule, block or unlock a lane."""
     lanes = ('CH1', 'CH2', 'CH3', 'Instagram', 'Facebook', 'Trading')
     result = {name: dict(state='not_reported', scope='stored_prep_report_only',
                         execution_authorized=False, revenue_verified=False) for name in lanes}
     if not isinstance(nightly, dict):
         return result
+    if version is not None:
+        kit = nightly.get('kit')
+        if (not isinstance(version, dict) or _version_label(version.get('version')) is None
+                or not isinstance(kit, dict) or kit.get('version') != version['version']):
+            for lane in result.values():
+                lane['state'] = 'version_unconfirmed_or_mismatched'
+            return result
     stage = nightly.get('stage1')
     if not isinstance(stage, dict):
         return result
@@ -402,10 +409,18 @@ def channel_preparation_observation(nightly: object, *, now: datetime) -> dict:
             result[name]['state'] = 'reported_hold'
             continue
         state = row.get('state')
-        allowed = {'ready', 'partial', 'unknown'} if name == 'CH1' else {
-            'pre_go_prepared_report_only', 'pre_staged_not_wired_in_kit',
-            'ch2_prep_partial', 'ch2_prep_pending', 'ch2_prep_error',
-            'igfb_prep_partial', 'igfb_prep_pending', 'igfb_prep_error'}
+        allowed = {
+            'CH1': {'ready', 'partial', 'unknown'},
+            'CH2': {'pre_go_prepared_report_only', 'pre_staged_not_wired_in_kit',
+                    'ch2_prep_partial', 'ch2_prep_pending', 'ch2_prep_error'},
+            # No CH3 evaluator currently exists: do not borrow another lane's
+            # prepared claim, even if a supplied report labels the row CH3.
+            'CH3': {'pre_staged_not_wired_in_kit'},
+            'Instagram': {'pre_go_prepared_report_only', 'pre_staged_not_wired_in_kit',
+                          'igfb_prep_partial', 'igfb_prep_pending', 'igfb_prep_error'},
+            'Facebook': {'pre_go_prepared_report_only', 'pre_staged_not_wired_in_kit',
+                         'igfb_prep_partial', 'igfb_prep_pending', 'igfb_prep_error'},
+        }[name]
         result[name]['state'] = ('reported_' + state if isinstance(state, str) and state in allowed else 'invalid')
     # Trading is deliberately not inferred from media prep or heartbeat. Its
     # existing dedicated paper observer remains authoritative for report scope.
@@ -457,7 +472,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
         "verification": verification,
         "readiness": readiness_summary(verification),
         "recorded_tests": tests,
-        "channel_preparation": channel_preparation_observation(nightly, now=now),
+        "channel_preparation": channel_preparation_observation(nightly, now=now, version=version),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,
             # Prefer the current worker schema; a malformed canonical value

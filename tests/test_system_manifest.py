@@ -503,3 +503,35 @@ class ChannelPreparationObservationTests(unittest.TestCase):
         result=module.channel_preparation_observation(report,now=now)
         self.assertEqual(result['CH1']['state'],'reported_hold');self.assertEqual(report,original)
         self.assertEqual(result['Trading']['state'],'not_reported')
+
+
+class ChannelVersionIsolationTests(unittest.TestCase):
+    def test_another_lanes_verdict_cannot_be_borrowed(self):
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['stage1']['pillars']=[dict(pillar='CH2',state='igfb_prep_partial'),
+                                    dict(pillar='Instagram',state='ch2_prep_partial'),
+                                    dict(pillar='CH3',state='pre_go_prepared_report_only'),
+                                    dict(pillar='CH1',state='ready')]
+        result=module.channel_preparation_observation(report,now=now)
+        for name in ('CH2','Instagram','CH3'):self.assertEqual(result[name]['state'],'invalid')
+        self.assertEqual(result['CH1']['state'],'reported_ready');self.assertEqual(result['Trading']['state'],'not_reported')
+
+    def test_old_or_missing_installed_version_never_reports_ready(self):
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['kit']=dict(version='11.98.0')
+        for version in ({'version':'11.99.0'},{}):
+            result=module.channel_preparation_observation(report,now=now,version=version)
+            self.assertEqual({lane['state'] for lane in result.values()},{'version_unconfirmed_or_mismatched'})
+            self.assertTrue(all(lane['execution_authorized'] is False for lane in result.values()))
+        result=module.channel_preparation_observation(report,now=now,version={'version':'11.98.0'})
+        self.assertEqual(result['CH1']['state'],'reported_ready')
+
+    def test_manifest_wires_release_binding_without_modifying_input(self):
+        report,now=ChannelPreparationObservationTests().fixture();report['kit']={'version':'11.98.0'}
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            (root/'VERSION.json').write_text(json.dumps({'version':'11.99.0'}))
+            path=runtime/'nightly-status.json';path.write_text(json.dumps(report));original=path.read_bytes()
+            result=module.build_manifest(root,runtime,now=now)
+            self.assertEqual(result['channel_preparation']['CH1']['state'],'version_unconfirmed_or_mismatched')
+            self.assertEqual(path.read_bytes(),original)

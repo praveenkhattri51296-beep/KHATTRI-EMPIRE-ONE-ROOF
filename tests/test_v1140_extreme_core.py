@@ -165,3 +165,81 @@ class PaperEvidenceReadinessTests(unittest.TestCase):
             report['trading_paper']=worker.read_trading_paper_status(_path=path)
             self.assertFalse(self.gates(report)['gates']['evidence_ready'])
             self.assertEqual(path.read_bytes(),raw)
+
+
+class WorkerManifestConsolidationTests(unittest.TestCase):
+    def fixture(self,root):
+        runtime=root/'runtime';runtime.mkdir();(root/'VERSION.json').write_text('{"version":"11.40.0"}')
+        return runtime
+
+    def test_only_typed_public_labels_escape_source_reports(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root);sentinel='synthetic-private-not-a-public-label'
+            for name,doc in (('heartbeat.json',{'ok':sentinel,'updated_at_utc':sentinel,'utc':'2026-11-25T00:00:00Z'}),
+                             ('nightly-status.json',{'health':{'state':sentinel,'nested':sentinel}}),
+                             ('scheduler-status.json',{'tick_utc':sentinel}),
+                             ('auto-updater-status.json',{'current_version':sentinel})):
+                (runtime/name).write_text(json.dumps(doc))
+            self.assertTrue(worker._write_system_manifest(root,runtime))
+            doc=json.loads((runtime/'SYSTEM-MANIFEST.json').read_bytes())
+            self.assertNotIn(sentinel,json.dumps(doc));self.assertTrue(all(v is None for v in doc['health'].values()))
+            self.assertFalse(doc['system']['publish_authorized'])
+
+    def test_valid_typed_sources_and_nested_health_project_only_state(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root);stamp='2026-11-25T00:00:00Z'
+            (runtime/'heartbeat.json').write_text(json.dumps({'ok':False,'updated_at_utc':stamp}))
+            (runtime/'nightly-status.json').write_text('{"health":{"state":"degraded","extra":"do-not-copy"}}')
+            self.assertTrue(worker._write_system_manifest(root,runtime))
+            doc=json.loads((runtime/'SYSTEM-MANIFEST.json').read_bytes())
+            self.assertEqual(doc['health']['heartbeat_utc'],stamp);self.assertIs(doc['health']['heartbeat_ok'],False)
+            self.assertEqual(doc['health']['nightly_health'],'degraded');self.assertNotIn('do-not-copy',json.dumps(doc))
+
+    def test_predictable_scratch_link_is_untouched_and_output_links_refused(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root);other=root/'unrelated';other.write_bytes(b'preserve')
+            legacy=runtime/'.SYSTEM-MANIFEST.json.tmp';legacy.symlink_to(other)
+            self.assertTrue(worker._write_system_manifest(root,runtime));self.assertEqual(other.read_bytes(),b'preserve')
+            target=runtime/'SYSTEM-MANIFEST.json';target.unlink();os.link(other,target)
+            self.assertFalse(worker._write_system_manifest(root,runtime));self.assertEqual(other.read_bytes(),b'preserve')
+            self.assertTrue(legacy.is_symlink())
+
+    def test_sync_failure_preserves_old_manifest_and_cleans_owned_scratch(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root);target=runtime/'SYSTEM-MANIFEST.json';target.write_bytes(b'original')
+            with mock.patch.object(worker.os,'fsync',side_effect=OSError('fixture')):
+                self.assertFalse(worker._write_system_manifest(root,runtime))
+            self.assertEqual(target.read_bytes(),b'original');self.assertEqual(list(runtime.glob('.SYSTEM-MANIFEST-*.tmp')),[])
+
+    def test_invalid_json_extensions_do_not_yield_green_heartbeat(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root)
+            for raw in (b'{"ok":false,"ok":true}',b'{"ok":true,"extra":NaN}',b'{"ok":true,"extra":1e9999}'):
+                (runtime/'heartbeat.json').write_bytes(raw)
+                self.assertTrue(worker._write_system_manifest(root,runtime))
+                doc=json.loads((runtime/'SYSTEM-MANIFEST.json').read_bytes());self.assertIsNone(doc['health']['heartbeat_ok'])
+                self.assertEqual((runtime/'heartbeat.json').read_bytes(),raw)
+
+    def test_replaced_scratch_is_preserved_without_overwriting_prior_manifest(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=self.fixture(root);target=runtime/'SYSTEM-MANIFEST.json';target.write_bytes(b'original')
+            real=worker.os.fsync
+            def replace_scratch(fd):
+                real(fd);scratch=next(runtime.glob('.SYSTEM-MANIFEST-*.tmp'))
+                scratch.rename(root/'parked');scratch.write_bytes(b'foreign')
+            with mock.patch.object(worker.os,'fsync',side_effect=replace_scratch):
+                self.assertFalse(worker._write_system_manifest(root,runtime))
+            self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(next(runtime.glob('.SYSTEM-MANIFEST-*.tmp')).read_bytes(),b'foreign')
+
+    def test_linked_runtime_parent_refused_before_source_reads(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();runtime=self.fixture(real)
+            alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            with mock.patch.object(worker,'_read_bounded_json',side_effect=AssertionError('no linked reads')):
+                self.assertFalse(worker._write_system_manifest(alias,alias/'runtime'))
+            self.assertEqual(list(runtime.iterdir()),[])

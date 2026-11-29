@@ -38,6 +38,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from datetime import datetime, timezone
@@ -3513,48 +3514,88 @@ def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
     if runtime is None:
         return False
     try:
-        if runtime.is_symlink() or not runtime.is_dir():
-            return False
-        names = ("heartbeat.json", "scheduler-status.json", "nightly-status.json",
-                 "auto-updater-status.json")
-        docs: dict[str, Any] = {}
-        for name in names:
-            path = runtime / name
-            try:
-                if path.is_symlink() or not path.is_file() or path.stat().st_size > 262_144:
-                    docs[name] = {}
-                    continue
-                value = json.loads(path.read_text(encoding="utf-8"))
-                docs[name] = value if isinstance(value, dict) else {}
-            except (OSError, ValueError):
-                docs[name] = {}
+        runtime = runtime.absolute()
+        root = root.absolute()
+        def route_identity():
+            result = []
+            for folder in (root, runtime):
+                for parent in (*reversed(folder.parents), folder):
+                    info = parent.lstat()
+                    if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                        raise OSError('unsafe manifest route')
+                    result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        route = route_identity()
+        names = ("heartbeat.json", "scheduler-status.json", "nightly-status.json", "auto-updater-status.json")
+        docs = {name: _read_bounded_json(runtime / name, limit=262_144) or {} for name in names}
+        def version_label(value):
+            return value if isinstance(value, str) and re.fullmatch(r'[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}', value) else None
+        def time_label(value):
+            return value if _paper_report_current(value, value) else None
+        health = docs['nightly-status.json'].get('health')
+        health = health.get('state') if isinstance(health, dict) else docs['nightly-status.json'].get('health_state')
+        health = health if isinstance(health, str) and health in (
+            'healthy', 'attention', 'critical', 'unknown', 'degraded') else None
+        heartbeat = docs['heartbeat.json']
         version_doc = _read_bounded_json(root / "VERSION.json", limit=65_536) or {}
         payload = {
             "schema": "KHATTRI_SYSTEM_MANIFEST_V1",
             "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
             "system": {
-                "kit_version": version_doc.get("version"),
+                "kit_version": version_label(version_doc.get("version")),
                 "publish_authorized": False,
                 "bootstrap_pr": 87,
             },
             "health": {
-                "heartbeat_ok": docs["heartbeat.json"].get("ok"),
-                "heartbeat_utc": (docs["heartbeat.json"].get("updated_at_utc")
-                                  or docs["heartbeat.json"].get("timestamp")),
-                "scheduler_tick_utc": docs["scheduler-status.json"].get("tick_utc"),
-                "nightly_health": docs["nightly-status.json"].get("health_state")
-                or docs["nightly-status.json"].get("health"),
-                "updater_version": docs["auto-updater-status.json"].get("current_version"),
+                "heartbeat_ok": heartbeat.get('ok') if type(heartbeat.get('ok')) is bool else None,
+                "heartbeat_utc": (time_label(heartbeat.get('updated_at_utc')) if 'updated_at_utc' in heartbeat
+                                  else time_label(heartbeat.get('utc')) or time_label(heartbeat.get('timestamp'))),
+                "scheduler_tick_utc": time_label(docs["scheduler-status.json"].get("tick_utc")),
+                "nightly_health": health,
+                "updater_version": version_label(docs["auto-updater-status.json"].get("current_version")),
             },
             "network_calls": 0,
             "uploads_performed": 0,
         }
         target = runtime / "SYSTEM-MANIFEST.json"
-        if target.is_symlink():
-            return False
-        tmp = runtime / ".SYSTEM-MANIFEST.json.tmp"
-        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(target)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        def target_identity():
+            try:
+                info = target.lstat()
+            except FileNotFoundError:
+                return None
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or getattr(info, 'st_file_attributes', 0) & 0x400):
+                raise OSError('unsafe manifest target')
+            return fingerprint(info)
+        original = target_identity()
+        fd, name = tempfile.mkstemp(prefix='.SYSTEM-MANIFEST-', suffix='.tmp', dir=runtime)
+        scratch, created = Path(name), None
+        def owned():
+            try:
+                info = scratch.lstat()
+                return (created is not None and route_identity() == route
+                        and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                        and not getattr(info, 'st_file_attributes', 0) & 0x400
+                        and os.path.samestat(info, created))
+            except OSError:
+                return False
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
+                created = os.fstat(stream.fileno())
+                json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
+                stream.write('\n');stream.flush();os.fsync(stream.fileno())
+                completed = fingerprint(os.fstat(stream.fileno()))
+            if not owned() or fingerprint(scratch.lstat()) != completed or target_identity() != original:
+                raise OSError('manifest changed before replace')
+            os.replace(scratch, target)
+            if route_identity() != route or fingerprint(target.lstat())[:6] != completed[:6]:
+                raise OSError('manifest changed after replace')
+        finally:
+            if owned():
+                scratch.unlink(missing_ok=True)
         return True
     except (OSError, TypeError, ValueError):
         return False

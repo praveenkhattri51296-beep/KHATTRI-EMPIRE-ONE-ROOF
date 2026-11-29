@@ -5032,3 +5032,40 @@ class CH2StrictBoardExecutionTests(unittest.TestCase):
             with mock.patch.object(prep.os,'open',side_effect=swap):
                 self.assertEqual(prep._read_json(path),(None,'unreadable'))
             self.assertEqual(prep._read_json(path),({'ok':True},'ok'))
+
+
+class CH2OwnedPrepOutputTests(unittest.TestCase):
+    def test_safe_output_and_failed_sync_preserves_original_then_recovers(self):
+        prep=load_kit_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            out=Path(td)/'runtime/ch2-prep.json';prep._write_report(out,{'state':'pending'})
+            old=out.read_bytes()
+            with mock.patch.object(prep.os,'fsync',side_effect=OSError('synthetic')),self.assertRaises(OSError):
+                prep._write_report(out,{'state':'partial'})
+            self.assertEqual(out.read_bytes(),old);self.assertFalse(list(out.parent.glob('.ch2-prep-*.tmp')))
+            prep._write_report(out,{'state':'partial'});self.assertEqual(json.loads(out.read_bytes())['state'],'partial')
+
+    def test_foreign_scratch_and_concurrent_output_are_preserved(self):
+        prep=load_kit_module('ch2_prep.py')
+        for kind in ('scratch','target'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);out=root/'ch2-prep.json';out.write_bytes(b'original');real=prep.os.fsync
+                def race(fd):
+                    real(fd)
+                    if kind=='scratch':
+                        path=next(root.glob('.ch2-prep-*.tmp'));path.rename(root/'parked');path.write_bytes(b'foreign')
+                    else:out.write_bytes(b'concurrent')
+                with mock.patch.object(prep.os,'fsync',side_effect=race),self.assertRaises(OSError):
+                    prep._write_report(out,{'state':'partial'})
+                self.assertEqual(out.read_bytes(),b'original' if kind=='scratch' else b'concurrent')
+                if kind=='scratch':self.assertEqual(next(root.glob('.ch2-prep-*.tmp')).read_bytes(),b'foreign')
+
+    def test_linked_parent_and_hardlinked_target_refused(self):
+        prep=load_kit_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            with self.assertRaises(OSError):prep._write_report(alias/'new/report.json',{})
+            self.assertFalse((real/'new').exists())
+            unrelated=root/'unrelated';unrelated.write_bytes(b'preserve');out=root/'ch2-prep.json';os.link(unrelated,out)
+            with self.assertRaises(OSError):prep._write_report(out,{})
+            self.assertEqual(unrelated.read_bytes(),b'preserve')

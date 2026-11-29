@@ -25,6 +25,7 @@ import json
 import math
 import os
 import stat
+import tempfile
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -172,6 +173,60 @@ def build_checklist(episode_dir: Path) -> dict:
     return {"items": items, "state": state}
 
 
+def _write_report(out: Path, report: dict) -> None:
+    """Owned atomic prep publication; preserve foreign output and scratch paths."""
+    out = out.absolute()
+    def route(allow_missing=False):
+        rows = []
+        for parent in reversed(out.parents):
+            try:
+                info = parent.lstat()
+            except FileNotFoundError:
+                if allow_missing:
+                    continue
+                raise
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe prep output route')
+            rows.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(rows)
+    def target():
+        try:
+            info = out.lstat()
+        except FileNotFoundError:
+            return None
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or getattr(info, 'st_file_attributes', 0) & 0x400:
+            raise OSError('unsafe prep output')
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    encoded = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + '\n').encode('utf-8')
+    if len(encoded) > 262144:
+        raise OSError('prep report too large')
+    route(allow_missing=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    parents, original = route(), target()
+    fd, name = tempfile.mkstemp(prefix='.ch2-prep-', suffix='.tmp', dir=out.parent)
+    scratch, created = Path(name), None
+    def owned():
+        try:
+            info = scratch.lstat()
+            return (created is not None and route() == parents and stat.S_ISREG(info.st_mode)
+                    and info.st_nlink == 1 and not getattr(info, 'st_file_attributes', 0) & 0x400
+                    and os.path.samestat(info, created))
+        except OSError:
+            return False
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            created = os.fstat(stream.fileno())
+            stream.write(encoded);stream.flush();os.fsync(stream.fileno())
+        # Strict bounded reader also detects scratch mutation and unsafe route.
+        staged, state = _read_json(scratch)
+        if not owned() or state != 'ok' or staged != report or target() != original:
+            raise OSError('prep publication changed')
+        os.replace(scratch, out)
+    finally:
+        if owned():
+            scratch.unlink(missing_ok=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -211,10 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         "zero_mix": True,
     }
     try:
-        runtime.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(f".{out.name}.tmp")
-        tmp.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(out)
+        _write_report(out, report)
     except OSError as exc:
         print(f"CH2_PREP_WRITE_FAILED err={type(exc).__name__}", flush=True)
         return 1

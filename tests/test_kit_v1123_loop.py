@@ -1349,6 +1349,22 @@ class V1CanonicalBridgeTests(unittest.TestCase):
         self.assertEqual(self._once(), (0, "local_handoff_waiting_for_matching_reports"))
         self.assertIsNone(self._doc()["signals"]["scheduler"]["version"])
 
+    def test_nonfinite_or_non_utf8_scheduler_cannot_supply_a_current_signal(self):
+        scheduler=self.runtime / "scheduler-status.json"
+        original=scheduler.read_bytes()
+        base=original.rstrip()
+        variants=[base[:-1]+b',"extension":'+number+b'}' for number in (b'NaN',b'Infinity',b'1e9999')]
+        variants.append(original.decode('utf-8').encode('utf-16'))
+        for raw in variants:
+            with self.subTest(size=len(raw)):
+                scheduler.write_bytes(raw)
+                self.assertEqual(self._once(),(0,"local_handoff_waiting_for_matching_reports"))
+                self.assertIsNone(self._doc()["signals"]["scheduler"]["version"])
+                self.assertEqual(scheduler.read_bytes(),raw)
+        scheduler.write_bytes(original)
+        self.assertEqual(self._once()[0],0)
+        self.assertEqual(self._doc()["signals"]["scheduler"]["version"],json.loads(original)["kit_version"])
+
     def test_multiple_v1_homes_refused_even_if_one_lacks_a_proof_folder(self):
         second = self.folder / "another-mount" / "My Drive"
         (second / "KHATTRI SUPREME V1").mkdir(parents=True)

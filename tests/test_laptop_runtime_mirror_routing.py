@@ -198,3 +198,28 @@ class BridgeReadRouteTests(unittest.TestCase):
             relative=Path(os.path.relpath(path,Path.cwd()))
             self.assertEqual(MIRROR._read_plain_local_bytes(relative),b'fixture')
             self.assertEqual(MIRROR._read_stable_bridge_bytes(relative,3),b'')
+
+
+class BridgeReportJsonContractTests(unittest.TestCase):
+    def test_invalid_extensions_and_encodings_cannot_become_reports(self):
+        variants=[b'{"state":"healthy","extra":NaN}',b'{"extra":Infinity}',
+                  b'{"extra":-Infinity}',b'{"extra":1e9999}',
+                  b'{"extra":{"x":1,"x":2}}',b'{"extra":"\xff"}',
+                  '{"state":"healthy"}'.encode('utf-16'),
+                  b'{"state":"healthy"}'+b' '*MIRROR.BRIDGE_REPORT_LIMIT]
+        for raw in variants:
+            with self.subTest(size=len(raw)):
+                self.assertEqual(MIRROR._decode_bridge_report(raw),{})
+
+    def test_finite_utf8_extensions_are_preserved_without_coercing_integers(self):
+        import json
+        doc={'state':'fixture','extension':{'fraction':1.25,'integer':10**100,'text':'हिंदी','empty':None}}
+        raw=json.dumps(doc,ensure_ascii=False).encode('utf-8')
+        decoded=MIRROR._decode_bridge_report(raw)
+        self.assertEqual(decoded,doc);self.assertIs(type(decoded['extension']['integer']),int)
+
+    def test_invalid_local_report_bytes_are_preserved_by_shared_reader(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'report.json';raw=b'{"state":"healthy","extra":NaN}';path.write_bytes(raw)
+            self.assertEqual(MIRROR._read_bridge_report(path),{})
+            self.assertEqual(path.read_bytes(),raw)

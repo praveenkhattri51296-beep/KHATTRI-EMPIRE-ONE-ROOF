@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -657,13 +658,23 @@ def _read_bridge_bytes(path: Path) -> bytes:
     return _read_stable_bridge_bytes(path, BRIDGE_REPORT_LIMIT, allow_sync_reparse=True)
 
 
+def _finite_bridge_number(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite bridge report number")
+    return number
+
+
 def _decode_bridge_report(raw: bytes) -> dict:
-    if raw:
+    # Reject ambiguous/nonstandard JSON even in unused extension fields. A
+    # malformed source must not become a current signal or provider receipt.
+    if isinstance(raw, bytes) and 0 < len(raw) <= BRIDGE_REPORT_LIMIT:
         try:
-            doc = json.loads(raw, object_pairs_hook=_unique_report_object)
+            doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_report_object,
+                             parse_float=_finite_bridge_number, parse_constant=_finite_bridge_number)
             if isinstance(doc, dict):
                 return doc
-        except (ValueError, RecursionError):
+        except (ValueError, UnicodeError, RecursionError):
             pass
     return {}
 

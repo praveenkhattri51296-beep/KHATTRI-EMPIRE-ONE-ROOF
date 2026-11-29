@@ -2304,7 +2304,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Owned unique status staging; linked runtime/output routes fail closed.
         # Prior source pin: 28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802.
         # Display-only paper quote: bounded stable reads and strict JSON.
-        "app/scripts/nightly_status.py": "e94d400ec6cea7f60fcb6d8eb0f4ce2a019c98f7943ccdc173056aca3343f189",
+        "app/scripts/nightly_status.py": "8a76192a72c4b1524aae65b09a9a57a963a4d0044d9d395e6aec948c43c349f8",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; stable manifest/progress reads cannot accept malformed

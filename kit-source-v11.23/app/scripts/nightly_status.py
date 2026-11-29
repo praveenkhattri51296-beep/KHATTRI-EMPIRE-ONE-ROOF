@@ -396,6 +396,19 @@ def cloud_vs_laptop_24x7(runtime_dir: Path, *, liveness: str,
     }
 
 
+def _telegram_observation(runtime: Path) -> dict:
+    # Same packaged implementation as the owned sender; no credentials/network.
+    from runpy import run_path
+    try:
+        doc, state = _read_json(runtime / 'telegram-milestones.json')
+        observe = run_path(str(Path(__file__).resolve().with_name('telegram_status_notifier.py')))['milestone_observation']
+        return observe(doc if state == 'ok' else None)
+    except (OSError, ValueError, KeyError, RuntimeError, SyntaxError):
+        return {'schema': 'KHATTRI_TELEGRAM_OBSERVATION_V1', 'state': 'unavailable',
+                'scope': 'stored_outbox_only', 'destination_matched_response_observed': False,
+                'device_delivery_verified': False, 'network_calls': 0}
+
+
 def build_status(kit_root: Path, runtime_dir: Path) -> dict:
     hb, hb_state = _read_json(runtime_dir / "heartbeat.json")
     ver, ver_state = _read_json(kit_root / "VERSION.json")
@@ -480,6 +493,7 @@ def build_status(kit_root: Path, runtime_dir: Path) -> dict:
     stage1_state = "paused" if owner_pause else ("prep_running" if live == "fresh" else "prep_not_proven")
 
     return {
+        "telegram_milestones": _telegram_observation(runtime_dir),
         "schema": SCHEMA,
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "kit": {

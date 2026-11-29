@@ -244,6 +244,53 @@ MILESTONE_RECONCILE = 'telegram-milestone-reconcile.json'
 _MILESTONE_STATES = frozenset(('running', 'degraded', 'holding', 'stopped'))
 
 
+def milestone_observation(doc: object) -> dict:
+    """Pure redacted projection; stored responses are not independent delivery proof."""
+    result = dict(schema='KHATTRI_TELEGRAM_OBSERVATION_V1', state='unavailable',
+                  scope='stored_outbox_only', destination_matched_response_observed=False,
+                  device_delivery_verified=False, network_calls=0)
+    if not isinstance(doc, dict) or not doc:
+        return result
+    result['state'] = 'invalid'
+    if (doc.get('schema') != MILESTONE_SCHEMA or type(doc.get('sequence')) is not int
+            or doc['sequence'] < 0 or 'pending' not in doc or 'last_state' not in doc):
+        return result
+    sequence, state, pending = doc['sequence'], doc['last_state'], doc['pending']
+    if sequence == 0:
+        if state is None and pending is None and 'last_acknowledgement' not in doc:
+            result['state'] = 'no_events'
+        return result
+    if not isinstance(state, str) or state not in _MILESTONE_STATES:
+        return result
+    if pending is not None:
+        if (not isinstance(pending, dict) or pending.get('state') != state
+                or pending.get('phase') not in ('pending', 'inflight', 'unknown')
+                or type(pending.get('attempts')) is not int or not 0 <= pending['attempts'] <= 1000000):
+            return result
+        result['state'] = 'pending' if pending['phase'] == 'pending' else 'unknown'
+        return result  # Never promote an older successful event over a new one.
+    ack = doc.get('last_acknowledgement')
+    if ack is None:
+        result['state'] = 'no_provider_acknowledgement'
+        return result
+    if (not isinstance(ack, dict) or ack.get('schema') != 'KHATTRI_TELEGRAM_ACK_V1'
+            or ack.get('scope') != 'provider_response_only_not_device_delivery'
+            or ack.get('destination_matched') is not True
+            or type(ack.get('sequence')) is not int or ack['sequence'] != sequence
+            or ack.get('state') != state or type(ack.get('message_id')) is not int or ack['message_id'] <= 0
+            or not isinstance(ack.get('destination_sha256'), str)
+            or not re.fullmatch(r'[0-9a-f]{64}', ack['destination_sha256'])):
+        return result
+    try:
+        if type(ack.get('observed_at')) not in (int, float) or ack['observed_at'] < 0 or not math.isfinite(ack['observed_at']):
+            return result
+    except OverflowError:
+        return result
+    result.update(state='matched_response_recorded', destination_matched_response_observed=True,
+                  event_sequence=sequence, event_state=state)
+    return result
+
+
 def _save_milestones(runtime: Path, doc: dict) -> None:
     """Single owned nightly writer; durable intent precedes any network attempt."""
     import tempfile

@@ -750,3 +750,43 @@ class DurableMilestoneAcknowledgementTests(unittest.TestCase):
             root=Path(td);self.fixture(root)
             self.assertEqual(tsn.milestone_tick(root,now=1000,sender=lambda text:'sent'),'sent')
             self.assertNotIn('last_acknowledgement',json.loads((root/tsn.MILESTONE_OUTBOX).read_text()))
+
+
+class MilestoneObservationTests(unittest.TestCase):
+    def fixture(self):
+        return dict(schema=tsn.MILESTONE_SCHEMA,sequence=1,last_state='running',pending=None,
+                    last_acknowledgement=dict(schema='KHATTRI_TELEGRAM_ACK_V1',sequence=1,state='running',
+                        scope='provider_response_only_not_device_delivery',destination_matched=True,
+                        destination_sha256='a'*64,message_id=12,observed_at=1000))
+
+    def test_only_matching_event_projects_redacted_stored_evidence(self):
+        doc=self.fixture();doc['private-extra']='not-public'
+        result=tsn.milestone_observation(doc)
+        self.assertEqual(result['state'],'matched_response_recorded')
+        self.assertTrue(result['destination_matched_response_observed'])
+        self.assertFalse(result['device_delivery_verified']);self.assertNotIn('a'*64,json.dumps(result))
+        self.assertNotIn('not-public',json.dumps(result))
+
+    def test_malformed_or_unmatched_ack_never_promoted(self):
+        for key,value in (('sequence',True),('sequence',2),('message_id',True),('observed_at',10**1000),
+                          ('destination_matched',1),('destination_sha256','private text'),('state','stopped')):
+            doc=self.fixture();doc['last_acknowledgement'][key]=value
+            with self.subTest(key=key):
+                self.assertEqual(tsn.milestone_observation(doc)['state'],'invalid')
+
+    def test_pending_or_unknown_event_never_uses_old_ack(self):
+        for phase,expected in (('pending','pending'),('inflight','unknown'),('unknown','unknown')):
+            doc=self.fixture();doc['sequence']=2
+            doc['pending']=dict(state='running',phase=phase,attempts=1)
+            result=tsn.milestone_observation(doc)
+            self.assertEqual(result['state'],expected);self.assertFalse(result['destination_matched_response_observed'])
+
+    def test_existing_nightly_report_consumes_same_projection_without_sending(self):
+        from runpy import run_path
+        nightly=run_path(str(Path(tsn.__file__).with_name('nightly_status.py')))
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);(root/tsn.MILESTONE_OUTBOX).write_text(json.dumps(self.fixture()))
+            with patch.object(tsn,'send_telegram_message',side_effect=AssertionError('no send')):
+                status=nightly['build_status'](root,root)
+            self.assertEqual(status['telegram_milestones']['state'],'matched_response_recorded')
+            self.assertFalse(status['telegram_milestones']['device_delivery_verified'])

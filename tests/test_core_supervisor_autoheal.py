@@ -1461,3 +1461,45 @@ class VerifiedWorkerBufferTests(unittest.TestCase):
             with mock.patch.object(SUP.importlib.util,'spec_from_loader',side_effect=replace_then_spec):
                 mod=SUP._load_worker(root)
             self.assertEqual(mod.WINDOWS_PROCESS_MODEL,'synthetic-fixture')
+
+
+class OwnedSupervisorReceiptTests(unittest.TestCase):
+    def test_foreign_scratch_is_preserved_and_prior_receipt_not_replaced(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/SUP.STATUS_NAME;target.write_bytes(b'original');real=SUP.os.fsync
+            def substitute(fd):
+                real(fd);scratch=next(root.glob('.core-supervisor-*.tmp'))
+                scratch.rename(root/'parked');scratch.write_bytes(b'foreign')
+            with mock.patch.object(SUP.os,'fsync',side_effect=substitute),mock.patch('builtins.print') as output:
+                SUP._receipt(root,'running',{},0)
+            output.assert_called_once_with('V1_STATUS_HOLD reason=status_write_failed',flush=True)
+            self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(next(root.glob('.core-supervisor-*.tmp')).read_bytes(),b'foreign')
+
+    def test_hardlinked_receipt_refused_before_staging(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);other=root/'unrelated';other.write_bytes(b'preserve');os.link(other,root/SUP.STATUS_NAME)
+            with mock.patch.object(SUP.tempfile,'mkstemp') as stage,mock.patch('builtins.print') as output:
+                SUP._receipt(root,'running',{},0)
+            stage.assert_not_called();self.assertEqual(other.read_bytes(),b'preserve')
+            output.assert_called_once_with('V1_STATUS_HOLD reason=status_target_not_plain',flush=True)
+
+    def test_concurrent_target_creation_is_preserved_then_normal_tick_recovers(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/SUP.STATUS_NAME;real=SUP.os.fsync
+            def race(fd):real(fd);target.write_bytes(b'concurrent')
+            with mock.patch.object(SUP.os,'fsync',side_effect=race),mock.patch('builtins.print'):
+                SUP._receipt(root,'running',{},0)
+            self.assertEqual(target.read_bytes(),b'concurrent');self.assertEqual(list(root.glob('.core-supervisor-*.tmp')),[])
+            SUP._receipt(root,'stopped',{},1,'fixture')
+            doc=json.loads(target.read_bytes());self.assertEqual(doc['supervisor_state'],'stopped')
+            self.assertFalse(doc['publish_authorized'])
+
+    def test_linked_parent_refused_before_staging(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();(real/'runtime').mkdir()
+            alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            with mock.patch.object(SUP.tempfile,'mkstemp') as stage,mock.patch('builtins.print') as output:
+                SUP._receipt(alias/'runtime','running',{},0)
+            stage.assert_not_called();self.assertEqual(list((real/'runtime').iterdir()),[])
+            output.assert_called_once_with('V1_STATUS_HOLD reason=status_write_failed',flush=True)

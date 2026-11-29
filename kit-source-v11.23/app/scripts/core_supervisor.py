@@ -136,14 +136,49 @@ def _receipt(runtime: Path, state: str, jobs: dict, respawns: int, reason=None) 
     """Local, handle-based diagnostics, not a provider or uptime attestation."""
     if not _plain(runtime, stat.S_ISDIR):
         return
+    runtime = runtime.absolute()
     target = runtime / STATUS_NAME
+    def fingerprint(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    def route_identity():
+        result = []
+        for parent in (*reversed(runtime.parents), runtime):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise OSError("unsafe receipt route")
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+    def target_identity():
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
+            raise OSError("unsafe receipt target")
+        return fingerprint(info)
     try:
-        if _present(target) and not _plain_file(target):
+        route = route_identity()
+        try:
+            original = target_identity()
+        except OSError:
             print("V1_STATUS_HOLD reason=status_target_not_plain", flush=True)
             return
         fd, name = tempfile.mkstemp(prefix=".core-supervisor-", suffix=".tmp", dir=runtime)
+        scratch, created = Path(name), None
+        def owned():
+            try:
+                info = scratch.lstat()
+                return (created is not None and route_identity() == route
+                        and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                        and not getattr(info, "st_file_attributes", 0) & 0x400
+                        and os.path.samestat(info, created))
+            except OSError:
+                return False
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                created = os.fstat(stream.fileno())
                 json.dump({
                     "schema": SCHEMA, "generated_utc": _utc(), "loop": "watch",
                     "supervisor_state": state, "reason": reason,
@@ -152,14 +187,19 @@ def _receipt(runtime: Path, state: str, jobs: dict, respawns: int, reason=None) 
                     "respawns_total": respawns, "publish_authorized": False,
                     "uploads_performed": 0, "ch2_unlock": False, "real_money_access": False,
                     "trading_finance_access": False, "network_calls": 0,
-                }, stream, sort_keys=True)
-                stream.write("\n")
-            os.replace(name, target)
+                }, stream, sort_keys=True, allow_nan=False)
+                stream.write("\n");stream.flush();os.fsync(stream.fileno())
+                completed = fingerprint(os.fstat(stream.fileno()))
+            if not owned() or fingerprint(scratch.lstat()) != completed or target_identity() != original:
+                raise OSError("receipt changed before replacement")
+            os.replace(scratch, target)
+            if route_identity() != route or fingerprint(target.lstat())[:6] != completed[:6]:
+                raise OSError("receipt changed after replacement")
         finally:
-            Path(name).unlink(missing_ok=True)
-    except OSError:
-        # Keep a previous report intact, but never make a failed refresh silent.
-        # The next normal status tick retries; no process launch or gate change.
+            if owned():
+                scratch.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        # Status failures never launch processes or weaken an existing halt.
         print("V1_STATUS_HOLD reason=status_write_failed", flush=True)
 
 

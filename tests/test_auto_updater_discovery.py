@@ -879,3 +879,49 @@ class ArtifactIdentityGuardTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError,'source_unsafe'):
                     b._copy_new_artifact(alias,dest)
                 self.assertFalse(dest.exists());self.assertEqual(list(root.glob('.khattri-artifact-*')),[])
+
+
+class ArtifactInitialOpenGuardTests(unittest.TestCase):
+    fixture=AtomicArtifactPublicationTests.fixture
+
+    def swapped_source(self, kind):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.os.open
+            parked=root/'original-source';replacement=root/'replacement'
+            replacement.write_bytes(b'not-authorized-for-reading')
+            swapped=False
+            def substitute(path, flags, *args, **kwargs):
+                nonlocal swapped
+                if Path(path)==source and not swapped:
+                    swapped=True;source.rename(parked)
+                    if kind=='symlink':
+                        self.assertTrue(flags & os.O_NOFOLLOW)
+                        source.symlink_to(replacement)
+                    elif kind=='fifo':
+                        # Assert before opening so a regression cannot hang the suite.
+                        self.assertTrue(flags & os.O_NONBLOCK)
+                        os.mkfifo(source)
+                    else:source.write_bytes(parked.read_bytes())
+                return real(path,flags,*args,**kwargs)
+            with patch.object(b.os,'open',side_effect=substitute), \
+                    patch.object(b.shutil,'copyfileobj') as copy, \
+                    self.assertRaises((OSError,RuntimeError)):
+                b._copy_new_artifact(source,dest)
+            self.assertTrue(swapped);copy.assert_not_called()
+            self.assertFalse(dest.exists())
+            self.assertEqual(list(root.glob('.khattri-artifact-*')),[])
+            self.assertTrue(source.is_symlink() if kind=='symlink' else source.exists())
+            self.assertEqual(replacement.read_bytes(),b'not-authorized-for-reading')
+            self.assertEqual(parked.read_bytes(),b'verified-fixture-bytes'*100)
+
+    @unittest.skipUnless(hasattr(__import__('os'),'O_NOFOLLOW'),'requires no-follow open')
+    def test_symlink_swap_at_initial_open_is_not_followed(self):
+        self.swapped_source('symlink')
+
+    @unittest.skipUnless(hasattr(__import__('os'),'mkfifo'),'requires POSIX FIFO')
+    def test_fifo_swap_at_initial_open_is_nonblocking_and_never_copied(self):
+        self.swapped_source('fifo')
+
+    def test_identical_byte_replacement_at_initial_open_never_copied(self):
+        self.swapped_source('regular')

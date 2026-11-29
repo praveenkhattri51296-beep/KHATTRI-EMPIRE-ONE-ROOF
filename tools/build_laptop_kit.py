@@ -213,8 +213,16 @@ def _copy_new_artifact(source: Path, destination: Path) -> None:
     scratch = Path(name)
     scratch_id = os.fstat(fd).st_dev, os.fstat(fd).st_ino
     try:
-        with os.fdopen(fd, "wb") as dst, source.open("rb") as src:
-            if fingerprint(os.fstat(src.fileno())) != fingerprint(before):
+        # The initial read needs the same no-follow/nonblocking discipline as
+        # digest verification: a swapped FIFO must not hang packaging before
+        # its descriptor identity can be rejected. Never retry with Path.open.
+        source_flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                        | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(fd, "wb") as dst, os.fdopen(os.open(source, source_flags), "rb") as src:
+            opened = os.fstat(src.fileno())
+            if (not stat.S_ISREG(opened.st_mode)
+                    or getattr(opened, "st_file_attributes", 0) & 0x400
+                    or fingerprint(opened) != fingerprint(before)):
                 raise RuntimeError("artifact_source_changed")
             shutil.copyfileobj(src, dst)
             dst.flush()

@@ -830,3 +830,52 @@ class AtomicArtifactPublicationTests(unittest.TestCase):
             with patch.object(b.shutil,'copyfileobj',side_effect=mutate),self.assertRaises(RuntimeError):
                 b._copy_new_artifact(source,dest)
             self.assertFalse(dest.exists());self.assertEqual(set(root.iterdir()),{source})
+
+
+class ArtifactIdentityGuardTests(unittest.TestCase):
+    fixture=AtomicArtifactPublicationTests.fixture
+
+    def test_replaced_scratch_symlink_refused_without_following_or_deleting_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.shutil.copyfileobj
+            unrelated=root/'unrelated-fixture';unrelated.write_bytes(b'unrelated')
+            def substitute(src,dst):
+                real(src,dst)
+                scratch=next(root.glob('.khattri-artifact-*.tmp'))
+                scratch.rename(root/'parked-copy');scratch.symlink_to(unrelated)
+            with patch.object(b.shutil,'copyfileobj',side_effect=substitute),self.assertRaisesRegex(RuntimeError,'replaced'):
+                b._copy_new_artifact(source,dest)
+            self.assertFalse(dest.exists());self.assertEqual(unrelated.read_bytes(),b'unrelated')
+            self.assertTrue(next(root.glob('.khattri-artifact-*.tmp')).is_symlink())
+
+    def test_replaced_regular_scratch_is_not_accepted_or_cleaned_as_ours(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.shutil.copyfileobj
+            def substitute(src,dst):
+                real(src,dst);scratch=next(root.glob('.khattri-artifact-*.tmp'))
+                scratch.rename(root/'parked-copy');scratch.write_bytes(source.read_bytes())
+            with patch.object(b.shutil,'copyfileobj',side_effect=substitute),self.assertRaisesRegex(RuntimeError,'replaced'):
+                b._copy_new_artifact(source,dest)
+            self.assertFalse(dest.exists())
+            self.assertEqual(next(root.glob('.khattri-artifact-*.tmp')).read_bytes(),source.read_bytes())
+
+    def test_final_name_replacement_detected_before_success(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.os.link
+            def substitute(src,dst,**kwargs):
+                real(src,dst,**kwargs);dest.unlink();dest.write_bytes(b'concurrent replacement')
+            with patch.object(b.os,'link',side_effect=substitute),self.assertRaisesRegex(RuntimeError,'identity_changed_after_publish'):
+                b._copy_new_artifact(source,dest)
+            self.assertEqual(dest.read_bytes(),b'concurrent replacement')
+            self.assertEqual(set(root.iterdir()),{source,dest})
+
+    def test_symlink_or_hardlinked_source_refused_before_scratch(self):
+        import os
+        for kind in ('symbolic','hard'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);b,source,dest=self.fixture(root);alias=root/'source-alias'
+                if kind=='symbolic':alias.symlink_to(source)
+                else:os.link(source,alias)
+                with self.assertRaisesRegex(RuntimeError,'source_unsafe'):
+                    b._copy_new_artifact(alias,dest)
+                self.assertFalse(dest.exists());self.assertEqual(list(root.glob('.khattri-artifact-*')),[])

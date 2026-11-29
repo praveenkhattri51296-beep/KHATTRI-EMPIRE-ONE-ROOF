@@ -191,6 +191,24 @@ def _copy_new_artifact(source: Path, destination: Path) -> None:
             or getattr(before, "st_file_attributes", 0) & 0x400):
         raise RuntimeError("artifact_source_unsafe")
     fingerprint = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_nlink, st.st_mtime_ns)
+    def digest_plain(path, required_id):
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400
+                or (info.st_dev, info.st_ino) != required_id):
+            raise RuntimeError("artifact_digest_input_replaced")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        digest = hashlib.sha256()
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(info):
+                raise RuntimeError("artifact_digest_input_changed")
+            for chunk in iter(lambda: stream.read(65536), b""):
+                digest.update(chunk)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(info):
+                raise RuntimeError("artifact_digest_input_changed")
+        if fingerprint(path.lstat()) != fingerprint(info):
+            raise RuntimeError("artifact_digest_input_changed")
+        return digest.hexdigest(), fingerprint(info)
     fd, name = tempfile.mkstemp(prefix=".khattri-artifact-", suffix=".tmp", dir=destination.parent)
     scratch = Path(name)
     scratch_id = os.fstat(fd).st_dev, os.fstat(fd).st_ino
@@ -203,16 +221,23 @@ def _copy_new_artifact(source: Path, destination: Path) -> None:
             os.fsync(dst.fileno())
             if fingerprint(os.fstat(src.fileno())) != fingerprint(before):
                 raise RuntimeError("artifact_source_changed")
-        if (fingerprint(source.lstat()) != fingerprint(before)
+        copied_digest, copied_identity = digest_plain(scratch, scratch_id)
+        source_digest, source_identity = digest_plain(source, (before.st_dev, before.st_ino))
+        if (source_identity != fingerprint(before)
+                or fingerprint(source.lstat()) != fingerprint(before)
                 or directories(source) != source_route or directories(destination) != target_route
-                or scratch.lstat().st_nlink != 1 or _sha256(scratch) != _sha256(source)
-                or fingerprint(source.lstat()) != fingerprint(before)):
+                or copied_digest != source_digest or fingerprint(scratch.lstat()) != copied_identity):
             raise RuntimeError("artifact_copy_or_route_changed")
         # Creating a link is atomic and refuses an existing destination. Both
         # names temporarily reference complete fsync'd bytes, not a live copy.
         os.link(scratch, destination, follow_symlinks=False)
-        if directories(destination) != target_route:
-            raise RuntimeError("artifact_directory_changed_after_publish")
+        published = destination.lstat()
+        if (not stat.S_ISREG(published.st_mode) or published.st_nlink != 2
+                or getattr(published, "st_file_attributes", 0) & 0x400
+                or (published.st_dev, published.st_ino) != scratch_id
+                or published.st_size != copied_identity[2] or published.st_mtime_ns != copied_identity[4]
+                or directories(destination) != target_route):
+            raise RuntimeError("artifact_identity_changed_after_publish")
         if os.name == "posix":
             directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:

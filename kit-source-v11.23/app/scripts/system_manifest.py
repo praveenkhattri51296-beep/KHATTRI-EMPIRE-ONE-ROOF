@@ -376,6 +376,10 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
     if not isinstance(nightly, dict):
         return result
     if version is not None:
+        if nightly.get('schema') != 'KHATTRI_NIGHTLY_STATUS_V1':
+            for lane in result.values():
+                lane['state'] = 'schema_unconfirmed'
+            return result
         kit = nightly.get('kit')
         if (not isinstance(version, dict) or _version_label(version.get('version')) is None
                 or not isinstance(kit, dict) or kit.get('version') != version['version']):
@@ -384,6 +388,12 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
             return result
     stage = nightly.get('stage1')
     if not isinstance(stage, dict):
+        return result
+    halt = stage.get('security_halt')
+    halt = halt.get('marker_present') if isinstance(halt, dict) else halt
+    if type(stage.get('owner_pause')) is not bool or type(halt) is not bool:
+        for lane in result.values():
+            lane['state'] = 'hold_boundary_unconfirmed'
         return result
     rows = stage.get('pillars')
     if not isinstance(rows, list):
@@ -405,7 +415,7 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
         if clock['state'] != 'current':
             result[name]['state'] = clock['state']
             continue
-        if stage.get('owner_pause') is True or stage.get('security_halt') is True:
+        if stage.get('owner_pause') is True or halt is True:
             result[name]['state'] = 'reported_hold'
             continue
         state = row.get('state')

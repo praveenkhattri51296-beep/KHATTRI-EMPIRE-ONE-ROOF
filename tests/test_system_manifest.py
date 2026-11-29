@@ -472,7 +472,7 @@ class ChannelPreparationObservationTests(unittest.TestCase):
     def fixture(self):
         from datetime import datetime, timezone
         now=datetime(2026,11,25,tzinfo=timezone.utc)
-        report=dict(generated_utc=now.isoformat(),stage1=dict(owner_pause=False,security_halt=False,
+        report=dict(schema='KHATTRI_NIGHTLY_STATUS_V1',generated_utc=now.isoformat(),stage1=dict(owner_pause=False,security_halt=False,
             suite=dict(generated_utc=now.isoformat()),pillars=[dict(pillar='CH1',state='ready'),
                 dict(pillar='CH2',state='pre_go_prepared_report_only'),dict(pillar='Instagram',state='pre_go_prepared_report_only')]))
         return report,now
@@ -535,3 +535,47 @@ class ChannelVersionIsolationTests(unittest.TestCase):
             result=module.build_manifest(root,runtime,now=now)
             self.assertEqual(result['channel_preparation']['CH1']['state'],'version_unconfirmed_or_mismatched')
             self.assertEqual(path.read_bytes(),original)
+
+
+class ChannelSchemaHoldBoundaryTests(unittest.TestCase):
+    def test_correct_version_cannot_mask_wrong_or_missing_schema(self):
+        for schema in (None,'private-untrusted-schema'):
+            report,now=ChannelPreparationObservationTests().fixture();report['kit']={'version':'11.99.0'}
+            report['schema']=schema
+            result=module.channel_preparation_observation(report,now=now,version={'version':'11.99.0'})
+            self.assertEqual({lane['state'] for lane in result.values()},{'schema_unconfirmed'})
+            self.assertNotIn('private-untrusted-schema',json.dumps(result))
+
+    def test_missing_or_nonboolean_hold_boundary_never_means_false(self):
+        for key in ('owner_pause','security_halt'):
+            for value in (None,0,'false',[]):
+                report,now=ChannelPreparationObservationTests().fixture();report['stage1'][key]=value
+                result=module.channel_preparation_observation(report,now=now)
+                self.assertEqual({lane['state'] for lane in result.values()},{'hold_boundary_unconfirmed'})
+                self.assertTrue(all(lane['execution_authorized'] is False for lane in result.values()))
+
+    def test_real_nightly_shape_can_be_projected_without_process_or_network_calls(self):
+        from runpy import run_path
+        from unittest import mock
+        from datetime import datetime, timezone
+        nightly=run_path(str(MODULE_PATH.with_name('nightly_status.py')))
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);(root/'VERSION.json').write_text(json.dumps({'version':'11.99.0'}))
+            # Replace only heavyweight queue planning; no native process launched.
+            with mock.patch.dict(nightly['build_status'].__globals__,{'_queue_plan':lambda _: {'available':False}}):
+                report=nightly['build_status'](root,root)
+            result=module.channel_preparation_observation(report,now=datetime.now(timezone.utc),version={'version':'11.99.0'})
+            self.assertNotIn('schema_unconfirmed',{lane['state'] for lane in result.values()})
+            self.assertNotIn('hold_boundary_unconfirmed',{lane['state'] for lane in result.values()})
+
+
+class NativeNightlyHaltShapeTests(unittest.TestCase):
+    def test_nested_halt_marker_is_respected_and_private_reason_withheld(self):
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['stage1']['security_halt']={'marker_present':True,'reason':'private-do-not-forward'}
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH1']['state'],'reported_hold')
+        self.assertNotIn('private-do-not-forward',json.dumps(result))
+        report['stage1']['security_halt']={}
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH1']['state'],'hold_boundary_unconfirmed')

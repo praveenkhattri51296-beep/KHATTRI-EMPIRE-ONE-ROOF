@@ -493,3 +493,55 @@ class MilestoneOutboxInvariantTests(unittest.TestCase):
                 self.assertEqual(tsn.milestone_tick(root,now=10**1000,sender=send),'hold')
             read.assert_not_called();save.assert_not_called();send.assert_not_called()
             self.assertEqual(list(root.iterdir()),[])
+
+
+class MilestonePublicationIdentityTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def test_substituted_scratch_is_neither_published_nor_deleted(self):
+        for kind in ('regular','symlink','mutated'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);self.fixture(root);real=tsn.os.fsync;changed=False;send=Mock()
+                unrelated=root/'unrelated';unrelated.write_bytes(b'preserve unrelated')
+                def sync(fd):
+                    nonlocal changed
+                    real(fd)
+                    if not changed:
+                        changed=True;scratch=next(root.glob('.telegram-milestones-*.tmp'))
+                        if kind=='mutated':scratch.write_bytes(b'{}')
+                        else:
+                            scratch.rename(root/'parked-original')
+                            if kind=='symlink':scratch.symlink_to(unrelated)
+                            else:scratch.write_bytes(b'replacement')
+                with patch.object(tsn.os,'fsync',side_effect=sync),self.assertRaisesRegex(OSError,'staged outbox changed'):
+                    tsn.milestone_tick(root,now=1000,sender=send)
+                send.assert_not_called();self.assertFalse((root/tsn.MILESTONE_OUTBOX).exists())
+                self.assertEqual(unrelated.read_bytes(),b'preserve unrelated')
+                scratch=list(root.glob('.telegram-milestones-*.tmp'))
+                if kind=='mutated':self.assertEqual(scratch,[])
+                elif kind=='symlink':self.assertTrue(scratch[0].is_symlink())
+                else:self.assertEqual(scratch[0].read_bytes(),b'replacement')
+
+    def test_final_substitution_during_inflight_save_blocks_sender_and_is_preserved(self):
+        for kind in ('regular','mutated'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);self.fixture(root);target=root/tsn.MILESTONE_OUTBOX
+                real=tsn.os.replace;calls=0;send=Mock()
+                def replace(src,dst):
+                    nonlocal calls
+                    real(src,dst);calls+=1
+                    if calls==2:
+                        if kind=='regular':target.rename(root/'parked-inflight')
+                        target.write_bytes(b'concurrent replacement')
+                with patch.object(tsn.os,'replace',side_effect=replace),self.assertRaisesRegex(OSError,'published outbox changed'):
+                    tsn.milestone_tick(root,now=1000,sender=send)
+                send.assert_not_called();self.assertEqual(target.read_bytes(),b'concurrent replacement')
+                self.assertEqual(list(root.glob('.telegram-milestones-*.tmp')),[])
+
+    def test_oversized_or_nonfinite_outbox_never_creates_scratch(self):
+        for doc,error in (({'data':'x'*tsn.MAX_STATUS_BYTES},OSError),({'value':float('nan')},ValueError)):
+            with self.subTest(error=error),tempfile.TemporaryDirectory() as td:
+                root=Path(td)
+                with patch('tempfile.mkstemp') as stage,self.assertRaises(error):
+                    tsn._save_milestones(root,doc)
+                stage.assert_not_called();self.assertEqual(list(root.iterdir()),[])

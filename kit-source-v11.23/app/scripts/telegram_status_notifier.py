@@ -224,6 +224,9 @@ _MILESTONE_STATES = frozenset(('running', 'degraded', 'holding', 'stopped'))
 def _save_milestones(runtime: Path, doc: dict) -> None:
     """Single owned nightly writer; durable intent precedes any network attempt."""
     import tempfile
+    encoded = json.dumps(doc, sort_keys=True, allow_nan=False).encode('utf-8')
+    if len(encoded) > MAX_STATUS_BYTES:
+        raise OSError('outbox exceeds byte limit')
     for parent in (*reversed(runtime.absolute().parents), runtime.absolute()):
         info = parent.lstat()
         if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
@@ -234,12 +237,32 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
         if _read_local_bytes(target) is None:
             raise OSError('unsafe outbox')
     fd, name = tempfile.mkstemp(prefix='.telegram-milestones-', suffix='.tmp', dir=runtime)
+    scratch = Path(name)
+    created = None
+
+    def owns(path):
+        try:
+            parent, entry = runtime.lstat(), path.lstat()
+            return (created is not None and (parent.st_dev, parent.st_ino) == runtime_identity
+                    and stat.S_ISDIR(parent.st_mode)
+                    and not getattr(parent, 'st_file_attributes', 0) & 0x400
+                    and stat.S_ISREG(entry.st_mode) and entry.st_nlink == 1
+                    and not getattr(entry, 'st_file_attributes', 0) & 0x400
+                    and os.path.samestat(entry, created))
+        except OSError:
+            return False
+
     try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            json.dump(doc, stream, sort_keys=True)
+        with os.fdopen(fd, 'wb') as stream:
+            created = os.fstat(stream.fileno())
+            stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
+        if not owns(scratch) or _read_local_bytes(scratch) != encoded or not owns(scratch):
+            raise OSError('staged outbox changed')
         os.replace(name, target)
+        if not owns(target) or _read_local_bytes(target) != encoded or not owns(target):
+            raise OSError('published outbox changed')
         # Persist the name replacement as well as the file contents before
         # allowing delivery. A failed intent save must never reach the sender.
         # Windows needs native directory-durability acceptance separately.
@@ -253,7 +276,9 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
             finally:
                 os.close(directory)
     finally:
-        Path(name).unlink(missing_ok=True)
+        # A replaced scratch path belongs to somebody else. Never delete it.
+        if owns(scratch):
+            scratch.unlink(missing_ok=True)
 
 
 def _deliver_milestone(text: str) -> str:

@@ -2298,7 +2298,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
         # Scheduler manifest: ancestor checks, owned staging and CLI safe HOLD.
         "app/scripts/system_manifest.py": "4421edb60aa634e73cdd80d171097c6df8b849303a862e0226bcd8cf36518948",
-        "app/scripts/ch2_prep.py": "e2bf78d34bc471df982b057e02ab185915c0dcf94096ce7fc7dd5d8da1c13cc0",
+        "app/scripts/ch2_prep.py": "d210971724e147e890cce67ad0d8ff43e7f51c898796028e6ba4de575cfdfd72",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
         "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",
         "app/scripts/stage1_suite.py": "8fdba953520c3fe08fa9878cde5fd225c924e765ca69029aabeb9eff63577cd7",

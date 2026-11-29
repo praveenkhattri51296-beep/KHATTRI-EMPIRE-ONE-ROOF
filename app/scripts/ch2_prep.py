@@ -22,6 +22,9 @@ Usage (Owner laptop):
 from __future__ import annotations
 
 import json
+import math
+import os
+import stat
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,15 +46,53 @@ def _diag_path(path: object) -> str:
 
 
 def _read_json(path: Path) -> tuple[dict | None, str]:
+    def unique(pairs):
+        doc = dict(pairs)
+        if len(doc) != len(pairs):
+            raise ValueError('ambiguous board')
+        return doc
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('nonfinite board')
+        return number
+    def identity(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    def route():
+        rows = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe board route')
+            rows.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(rows)
     try:
-        if path.is_symlink() or not path.is_file():
-            return None, "missing"
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None, "unreadable"
+        path = path.absolute()
+        parents = route()
+        named = path.lstat()
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= 262144):
+            return None, 'unreadable'
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if identity(opened)[:6] != identity(named)[:6]:
+                return None, 'unreadable'
+            raw = stream.read(262145)
+            if identity(os.fstat(stream.fileno())) != identity(opened):
+                return None, 'unreadable'
+        if len(raw) != named.st_size or identity(path.lstat()) != identity(named) or route() != parents:
+            return None, 'unreadable'
+        doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique, parse_float=finite, parse_constant=finite)
+    except FileNotFoundError:
+        return None, 'missing'
+    except (OSError, ValueError, RecursionError):
+        return None, 'unreadable'
     if not isinstance(doc, dict):
-        return None, "not_object"
-    return doc, "ok"
+        return None, 'not_object'
+    return doc, 'ok'
 
 
 def _boundary_publish_claims(doc: dict) -> list[str]:

@@ -4997,3 +4997,38 @@ class CH2PrepExecutionVerdictTests(unittest.TestCase):
                     mock.patch.object(suite,'_read_json',return_value=(report,'ok')):
                 row=suite._run_ch2(SCRIPTS,Path('/synthetic-kit'),Path('/synthetic-runtime'))
             self.assertEqual(row['state'],'error');self.assertNotIn('private-fake-green',json.dumps(row))
+
+
+class CH2StrictBoardExecutionTests(unittest.TestCase):
+    def test_ambiguous_publish_boundary_never_becomes_ready(self):
+        prep=load_kit_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);path=root/'active-selection.json'
+            raw=b'{"active_script_sha256":"'+b'a'*64+b'","boundaries":{"authorizes_publish":true,"authorizes_publish":false}}'
+            path.write_bytes(raw)
+            checklist=prep.build_checklist(root)
+            item=next(i for i in checklist['items'] if i['name']=='selection_locked')
+            self.assertEqual(item['state'],'pending');self.assertEqual(path.read_bytes(),raw)
+
+    def test_linked_hardlinked_oversize_nonfinite_boards_refused(self):
+        prep=load_kit_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);path=root/'board.json'
+            for raw in (b'{"metric":NaN}',b'{"metric":1e9999}',b'x'*262145,b'\xff'):
+                path.write_bytes(raw);self.assertEqual(prep._read_json(path),(None,'unreadable'))
+            path.write_bytes(b'{}');alias=root/'alias';alias.symlink_to(path)
+            self.assertEqual(prep._read_json(alias),(None,'unreadable'))
+            hard=root/'hard';os.link(path,hard)
+            self.assertEqual(prep._read_json(hard),(None,'unreadable'))
+
+    def test_replaced_board_refused_while_normal_other_board_remains_readable(self):
+        prep=load_kit_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);path=root/'board.json';path.write_bytes(b'{"ok":true}');real=prep.os.open
+            def swap(name,flags,*args,**kwargs):
+                fd=real(name,flags,*args,**kwargs)
+                path.rename(root/'parked');path.write_bytes(b'{"ok":true}')
+                return fd
+            with mock.patch.object(prep.os,'open',side_effect=swap):
+                self.assertEqual(prep._read_json(path),(None,'unreadable'))
+            self.assertEqual(prep._read_json(path),({'ok':True},'ok'))

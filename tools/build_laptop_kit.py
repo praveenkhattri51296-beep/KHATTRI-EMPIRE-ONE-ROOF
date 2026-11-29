@@ -760,6 +760,147 @@ def verify_and_advance_cutover_transaction(state: dict, event: str, *, checks: d
     return advance_cutover_transaction(state, event, binding=binding, checks=checks)
 
 
+
+def persist_cutover_step(journal: Path, event: str, *, expected_sequence: int,
+                          expected_head_sha256: str, checks: dict, payload: bytes,
+                          signature: bytes, public_key_der: bytes, trusted_key_sha256: str,
+                          expected: dict, now: datetime) -> dict:
+    """Locked, append-only, fsync'd transaction journal; NOT a filesystem executor.
+
+    Caller must retain the returned sequence/head independently. Hash chains alone
+    cannot detect rollback of BOTH store and external anchor by a privileged actor.
+    A torn tail fails closed; never truncates/repairs a journal to obtain success.
+    Native Windows directory durability is unimplemented: refuse before any IO.
+    """
+    if os.name != "posix":
+        raise RuntimeError("journal_native_durability_adapter_required")
+    if (type(expected_sequence) is not int or not 0 <= expected_sequence <= 1000
+            or not isinstance(expected_head_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", expected_head_sha256)
+            or (expected_sequence == 0 and expected_head_sha256 != "0" * 64)):
+        raise RuntimeError("journal_anchor_invalid")
+    binding = verify_cutover_approval(payload, signature, public_key_der,
+        trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
+    if type(checks) is not dict or any(type(v) is not bool for v in checks.values()):
+        raise RuntimeError("journal_checks_invalid")
+    import fcntl
+    journal = journal.absolute()
+    inventory = _load(REPO_ROOT / "kit-source-v11.23/app/scripts/kit_version.py", "journal_paths")
+    route = tuple(reversed(journal.parent.parents)) + (journal.parent,)
+    identities = tuple(inventory._install_dir_identity(p) for p in route)
+    directory = os.open(journal.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fd = None
+    def stable():
+        if tuple(inventory._install_dir_identity(p) for p in route) != identities:
+            raise RuntimeError("journal_route_changed")
+        named, opened = os.stat(journal.name, dir_fd=directory, follow_symlinks=False), os.fstat(fd)
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                or getattr(named, "st_file_attributes", 0) & 0x400
+                or (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino)):
+            raise RuntimeError("journal_identity_unsafe")
+    def canonical(doc):
+        return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    def unique(pairs):
+        doc = {}
+        for key, value in pairs:
+            if key in doc:
+                raise ValueError("duplicate journal field")
+            doc[key] = value
+        return doc
+    try:
+        stable_route = tuple(inventory._install_dir_identity(p) for p in route)
+        opened_dir = os.fstat(directory)
+        if (stable_route != identities
+                or (opened_dir.st_dev, opened_dir.st_ino, opened_dir.st_mode) != identities[-1]):
+            raise RuntimeError("journal_route_changed")
+        fd = os.open(journal.name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=directory)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        stable()
+        before = os.fstat(fd)
+        if before.st_size > 1048576:
+            raise RuntimeError("journal_resource_limit")
+        fingerprint = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        chunks, total = [], 0
+        while total <= 1048576:
+            chunk = os.read(fd, min(65536, 1048577-total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        raw = b"".join(chunks)
+        if len(raw) != before.st_size or fingerprint(os.fstat(fd)) != fingerprint(before):
+            raise RuntimeError("journal_changed_while_reading")
+        if raw and not raw.endswith(b"\n"):
+            raise RuntimeError("journal_torn_tail")
+        lines = raw.splitlines()
+        if len(lines) > 1000:
+            raise RuntimeError("journal_resource_limit")
+        sequence, head, previous = 0, "0" * 64, None
+        initial = dict(schema="KHATTRI_CUTOVER_TRANSACTION_V1", phase="prepared",
+                       transaction_id=expected["transaction_id"], approval_sha256=binding["approval_sha256"])
+        for line in lines:
+            record = json.loads(line, object_pairs_hook=unique)
+            fields = {"schema", "sequence", "previous_sha256", "event", "checks", "state", "record_sha256"}
+            if type(record) is not dict or set(record) != fields:
+                raise RuntimeError("journal_record_invalid")
+            digest = record["record_sha256"]
+            body = {k:v for k,v in record.items() if k != "record_sha256"}
+            if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_LOG_V1"
+                    or type(record["sequence"]) is not int or record["sequence"] != sequence + 1
+                    or record["previous_sha256"] != head
+                    or hashlib.sha256(canonical(body)).hexdigest() != digest
+                    or type(record["checks"]) is not dict
+                    or any(type(v) is not bool for v in record["checks"].values())):
+                raise RuntimeError("journal_chain_invalid")
+            if previous is None:
+                if (record["event"] != "prepare" or record["state"] != initial
+                        or any(record["checks"].get(k) is not True for k in
+                               ("lease_owned", "route_verified", "quiescent", "halt_scope_clear"))):
+                    raise RuntimeError("journal_initial_state_invalid")
+            else:
+                result = advance_cutover_transaction(previous, record["event"], binding=binding, checks=record["checks"])
+                if result != record["state"]:
+                    raise RuntimeError("journal_state_invalid")
+            previous, sequence, head = record["state"], record["sequence"], digest
+        if (sequence, head) != (expected_sequence, expected_head_sha256):
+            raise RuntimeError("journal_replay_or_stale_anchor")
+        if sequence >= 1000:
+            raise RuntimeError("journal_resource_limit")
+        if previous is None:
+            if event != "prepare" or any(checks.get(k) is not True for k in
+                    ("lease_owned", "route_verified", "quiescent", "halt_scope_clear")):
+                raise RuntimeError("journal_prepare_preconditions_unconfirmed")
+            state = initial
+        else:
+            state = advance_cutover_transaction(previous, event, binding=binding, checks=checks)
+        body = dict(schema="KHATTRI_CUTOVER_LOG_V1", sequence=sequence+1,
+                    previous_sha256=head, event=event, checks=dict(checks), state=state)
+        digest = hashlib.sha256(canonical(body)).hexdigest()
+        encoded = canonical({**body, "record_sha256": digest}) + b"\n"
+        if len(raw) + len(encoded) > 1048576:
+            raise RuntimeError("journal_resource_limit")
+        stable()
+        if fingerprint(os.fstat(fd)) != fingerprint(before):
+            raise RuntimeError("journal_changed_before_append")
+        os.fsync(directory)  # Persist file creation before acknowledging any step.
+        os.lseek(fd, 0, os.SEEK_END)
+        remaining = memoryview(encoded)
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise OSError("journal_short_write")
+            remaining = remaining[written:]
+        os.fsync(fd)
+        stable()
+        os.fsync(directory)
+        return dict(sequence=sequence+1, head_sha256=digest, state=state,
+                    filesystem_activation_performed=False, native_windows_ready=False)
+    finally:
+        if fd is not None:
+            os.close(fd)  # OS lock is released even on failure; no stale lock file.
+        os.close(directory)
+
+
 def _generation_scope() -> tuple[str, ...]:
     """Trusted checkout inventory, never filesystem paths taken from a ZIP/index."""
     source = REPO_ROOT / "kit-source-v11.23"

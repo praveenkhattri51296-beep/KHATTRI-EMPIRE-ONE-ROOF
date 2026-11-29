@@ -508,3 +508,98 @@ class SignedCutoverTransactionTests(unittest.TestCase):
                 b.verify_and_advance_cutover_transaction(state,'park_old',checks={**checks,key:False},**k)
         with self.assertRaises(RuntimeError):
             b.verify_and_advance_cutover_transaction({**state,'transaction_id':'f'*32},'park_old',checks=checks,**k)
+
+
+@unittest.skipUnless(__import__('os').name == 'posix', 'POSIX durable journal adapter tests')
+class DurableCutoverJournalTests(unittest.TestCase):
+    setUpClass=classmethod(SignedCutoverTransactionTests.setUpClass.__func__)
+    tearDownClass=classmethod(SignedCutoverTransactionTests.tearDownClass.__func__)
+    fixture=SignedCutoverTransactionTests.fixture
+
+    def step(self, b,k,path,event,anchor=None,**overrides):
+        checks=dict.fromkeys(('lease_owned','route_verified','quiescent','halt_scope_clear',
+            'backup_payload_verified','same_volume','new_payload_verified','native_health_verified',
+            'independent_acceptance_verified','old_payload_restored_verified'),True)
+        args=dict(expected_sequence=anchor['sequence'] if anchor else 0,
+                  expected_head_sha256=anchor['head_sha256'] if anchor else '0'*64,checks=checks)
+        args.update(overrides)
+        return b.persist_cutover_step(path,event,**args,**k)
+
+    def test_durable_ordered_activation_and_rollback_journals(self):
+        b,k=self.fixture()
+        for events,last in ((('prepare','park_old','activate','accept_health','commit'),'committed'),
+                            (('prepare','park_old','activate','request_rollback','restore_old'),'rolled_back')):
+            with self.subTest(last=last),tempfile.TemporaryDirectory() as td:
+                p=Path(td)/'journal';anchor=None
+                for n,event in enumerate(events,1):
+                    anchor=self.step(b,k,p,event,anchor)
+                    self.assertEqual(anchor['sequence'],n)
+                    self.assertEqual(len(p.read_bytes().splitlines()),n)
+                    self.assertFalse(anchor['filesystem_activation_performed'])
+                self.assertEqual(anchor['state']['phase'],last)
+                before=p.read_bytes()
+                with self.assertRaises(RuntimeError):self.step(b,k,p,'activate',anchor)
+                self.assertEqual(p.read_bytes(),before)
+
+    def test_stale_anchor_replay_and_truncation_refused(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'journal';a=self.step(b,k,p,'prepare');first=p.read_bytes()
+            second=self.step(b,k,p,'park_old',a);before=p.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'anchor'):self.step(b,k,p,'park_old',a)
+            self.assertEqual(p.read_bytes(),before)
+            p.write_bytes(first)
+            with self.assertRaisesRegex(RuntimeError,'anchor'):self.step(b,k,p,'activate',second)
+
+    def test_corrupt_chain_and_torn_tail_preserved(self):
+        b,k=self.fixture()
+        for corrupt in (lambda raw:raw[:-1],lambda raw:raw.replace(b'prepared',b'committed')):
+            with tempfile.TemporaryDirectory() as td:
+                p=Path(td)/'journal';a=self.step(b,k,p,'prepare');bad=corrupt(p.read_bytes());p.write_bytes(bad)
+                with self.assertRaises((RuntimeError,ValueError)):self.step(b,k,p,'park_old',a)
+                self.assertEqual(p.read_bytes(),bad)
+
+    def test_real_os_lock_and_links_prevent_writes(self):
+        import os,fcntl
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'journal';a=self.step(b,k,p,'prepare');before=p.read_bytes()
+            fd=os.open(p,os.O_RDWR)
+            try:
+                fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                with self.assertRaises(OSError):self.step(b,k,p,'park_old',a)
+            finally:os.close(fd)
+            self.assertEqual(p.read_bytes(),before)
+            os.link(p,Path(td)/'alias')
+            with self.assertRaises(RuntimeError):self.step(b,k,p,'park_old',a)
+            self.assertEqual(p.read_bytes(),before)
+
+    def test_fsync_failure_is_not_acknowledged_or_duplicated(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'journal';a=self.step(b,k,p,'prepare');real=b.os.fsync;calls=[]
+            def fail(fd):
+                calls.append(fd)
+                if len(calls)==2:raise OSError('synthetic interrupted durability')
+                return real(fd)
+            with patch.object(b.os,'fsync',side_effect=fail),self.assertRaises(OSError):
+                self.step(b,k,p,'park_old',a)
+            before=p.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'anchor'):self.step(b,k,p,'park_old',a)
+            self.assertEqual(p.read_bytes(),before)
+
+    def test_invalid_signature_prevents_journal_creation(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'journal'
+            with self.assertRaises(RuntimeError):self.step(b,{**k,'signature':b'0'*64},p,'prepare')
+            self.assertFalse(p.exists())
+
+    def test_native_windows_adapter_refuses_before_io(self):
+        from types import SimpleNamespace
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td)/'journal'
+            with patch.object(b,'os',SimpleNamespace(name='nt')),self.assertRaisesRegex(RuntimeError,'native_durability'):
+                self.step(b,k,p,'prepare')
+            self.assertFalse(p.exists())

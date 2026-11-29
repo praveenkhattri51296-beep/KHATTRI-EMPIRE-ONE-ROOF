@@ -947,3 +947,79 @@ class CutoverUpdaterInterlockTests(unittest.TestCase):
                     rc,lines=UPDATER.rollback_once(kit,runtime)
                     self.assertNotEqual(rc,0)
                     self.assertTrue(any('stop_or_recovery_pending' in line for line in lines))
+
+
+class SplitStoreInspectionCliTests(unittest.TestCase):
+    setUpClass=classmethod(SignedCutoverTransactionTests.setUpClass.__func__)
+    tearDownClass=classmethod(SignedCutoverTransactionTests.tearDownClass.__func__)
+    fixture=SignedCutoverTransactionTests.fixture
+    paths=IndependentAnchorTests.paths
+    step=IndependentAnchorTests.step
+
+    def cli_fixture(self, root):
+        from datetime import datetime,timezone,timedelta
+        now=datetime.now(timezone.utc).replace(microsecond=0)
+        stamp=lambda t:t.strftime('%Y-%m-%dT%H:%M:%SZ')
+        b,k=self.fixture(issued_utc=stamp(now-timedelta(seconds=30)),expires_utc=stamp(now+timedelta(minutes=5)))
+        k['now']=now;j,a=self.paths(root)
+        argv=['--version','11.23.0','--inspect-cutover-stores',str(j),'--anchor-store',str(a),
+              '--approval-json',k['payload'].decode(),'--approval-signature-hex',k['signature'].hex(),
+              '--approval-public-key-hex',k['public_key_der'].hex(),
+              '--trusted-key-sha256',k['trusted_key_sha256'],'--expected-cutover-pins',json.dumps(k['expected'])]
+        return b,k,j,a,argv
+
+    def invoke(self,b,argv,rc):
+        import io
+        with patch('sys.stdout',new_callable=io.StringIO) as out:
+            self.assertEqual(b.main(argv),rc)
+        return out.getvalue()
+
+    def test_signed_synchronized_and_journal_ahead_diagnosis_never_writes(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,k,j,a,argv=self.cli_fixture(Path(td))
+            doc=json.loads(self.invoke(b,argv,0));self.assertEqual(doc['disposition'],'not_started')
+            self.assertFalse(j.exists());self.assertFalse(a.exists())
+            self.step(b,k,j,a,'prepare');old=a.read_bytes();self.step(b,k,j,a,'park_old')
+            before=j.read_bytes(),a.read_bytes()
+            doc=json.loads(self.invoke(b,argv,0));self.assertTrue(doc['stores_synchronized'])
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+            a.write_bytes(old);before=j.read_bytes(),a.read_bytes()
+            doc=json.loads(self.invoke(b,argv,1));self.assertEqual(doc['disposition'],'hold_journal_ahead_one_step')
+            self.assertFalse(doc['activation_allowed']);self.assertFalse(doc['rollback_allowed'])
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+
+    def test_invalid_expired_or_wrong_independent_inputs_hold_without_creation(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,k,j,a,argv=self.cli_fixture(Path(td))
+            for flag,value in (('--approval-signature-hex','00'*64),
+                               ('--approval-public-key-hex','not-der'),
+                               ('--trusted-key-sha256','0'*64),
+                               ('--expected-cutover-pins','{"transaction_id":"a","transaction_id":"b"}'),
+                               ('--approval-json',k['payload'].decode().replace('2026','2020'))):
+                with self.subTest(flag=flag):
+                    bad=list(argv);bad[bad.index(flag)+1]=value
+                    self.assertIn('KIT_RECOVERY_HOLD',self.invoke(b,bad,1))
+                    self.assertFalse(j.exists());self.assertFalse(a.exists())
+
+    def test_mixed_modes_and_orphan_public_inputs_are_usage_errors_before_inspection(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,k,j,a,argv=self.cli_fixture(Path(td))
+            for bad in (argv+['--offline-demo'],argv+['--timestamp','2026-11-25T10:00:00Z'],
+                        ['--version','11.23.0','--anchor-store',str(a)]):
+                with self.subTest(last=bad[-1]),patch('sys.stderr'), \
+                        patch.object(b,'inspect_cutover_stores') as inspect,self.assertRaises(SystemExit) as exc:
+                    b.main(bad)
+                self.assertEqual(exc.exception.code,2);inspect.assert_not_called()
+            self.assertFalse(j.exists());self.assertFalse(a.exists())
+
+    def test_isolated_cli_process_verifies_public_signature_without_creating_stores(self):
+        import subprocess,sys
+        with tempfile.TemporaryDirectory() as td:
+            b,k,j,a,argv=self.cli_fixture(Path(td))
+            result=subprocess.run([sys.executable,'-I','-B',str(REPO_ROOT/'tools/build_laptop_kit.py'),*argv],
+                                  cwd=td,capture_output=True,text=True,timeout=20)
+            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+            doc=json.loads(result.stdout)
+            self.assertEqual(doc['disposition'],'not_started')
+            self.assertFalse(doc['stores_modified']);self.assertFalse(doc['recovery_authorized'])
+            self.assertFalse(j.exists());self.assertFalse(a.exists())

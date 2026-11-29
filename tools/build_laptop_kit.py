@@ -1364,6 +1364,13 @@ def inspect_cutover_recovery(journal: Path, active_manifest: Path, backup_manife
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministically build a v11 laptop kit.")
+    ap.add_argument("--inspect-cutover-stores", type=Path, help="Read-only signed JSONL journal/anchor diagnosis; never repairs")
+    ap.add_argument("--anchor-store", type=Path)
+    ap.add_argument("--approval-json", help="Canonical public cutover approval JSON, not a credential")
+    ap.add_argument("--approval-signature-hex", help="Public detached Ed25519 signature")
+    ap.add_argument("--approval-public-key-hex", help="Public Ed25519 SPKI DER bytes, never a private key")
+    ap.add_argument("--trusted-key-sha256", help="Independently trusted public-key fingerprint")
+    ap.add_argument("--expected-cutover-pins", help="Independent JSON transaction/commit/ZIP/inventory/target pins")
     ap.add_argument("--inspect-cutover-journal", type=Path, help="Read-only crash journal/manifest observation")
     ap.add_argument("--active-manifest", type=Path)
     ap.add_argument("--backup-manifest", type=Path)
@@ -1386,6 +1393,36 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     recovery_args = (args.active_manifest, args.backup_manifest, args.old_manifest_sha256, args.new_manifest_sha256)
+    store_args = (args.anchor_store, args.approval_json, args.approval_signature_hex,
+                  args.approval_public_key_hex, args.trusted_key_sha256, args.expected_cutover_pins)
+    if args.inspect_cutover_stores is not None:
+        if (not all(store_args) or args.inspect_cutover_journal is not None
+                or any(value is not None for value in recovery_args)
+                or args.check_package or args.offline_demo or args.require_clean_pin
+                or args.companion or args.expected_sha256 or args.generation_root
+                or args.generation_role != "staged" or args.main_commit or args.kit_source
+                or args.timestamp or args.notes or args.out_dir != "dist"):
+            ap.error("store inspection requires public approval and independent pins; no build/check modes")
+        try:
+            _build_minor(args.version)
+            if (len(args.approval_json) > 16384 or len(args.expected_cutover_pins) > 16384
+                    or not re.fullmatch(r"[0-9a-f]{128}", args.approval_signature_hex)
+                    or not re.fullmatch(r"[0-9a-f]{88}", args.approval_public_key_hex)):
+                raise RuntimeError("inspection_public_inputs_invalid")
+            report = inspect_cutover_stores(args.inspect_cutover_stores, args.anchor_store,
+                payload=args.approval_json.encode("utf-8"),
+                signature=bytes.fromhex(args.approval_signature_hex),
+                public_key_der=bytes.fromhex(args.approval_public_key_hex),
+                trusted_key_sha256=args.trusted_key_sha256,
+                expected=json.loads(args.expected_cutover_pins, object_pairs_hook=_cutover_unique),
+                now=datetime.now(timezone.utc))
+        except (OSError, ValueError, RuntimeError, RecursionError):
+            print("KIT_RECOVERY_HOLD reason=invalid_or_unavailable_stores")
+            return 1
+        print(json.dumps(report, sort_keys=True))
+        return 0 if report["disposition"] in ("not_started", "uninitialized", "synchronized") else 1
+    if any(value is not None for value in store_args):
+        ap.error("store approval arguments require inspect-cutover-stores")
     if args.inspect_cutover_journal is not None:
         if (not all(recovery_args) or args.check_package or args.offline_demo or args.require_clean_pin
                 or args.companion or args.expected_sha256 or args.generation_root):

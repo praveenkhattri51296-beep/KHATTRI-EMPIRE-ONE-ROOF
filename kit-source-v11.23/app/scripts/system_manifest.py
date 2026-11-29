@@ -9,7 +9,7 @@ import os
 import re
 import stat
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 SCHEMA = "KHATTRI_SYSTEM_MANIFEST_V1"
@@ -219,7 +219,7 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
     return result
 
 
-def _verification_file_observation(runtime: Path, version: dict) -> dict:
+def _verification_file_observation(runtime: Path, version: dict, *, now: datetime | None = None) -> dict:
     path = runtime / EVIDENCE_FILE
     doc = _json(path)
     if not doc:
@@ -234,10 +234,10 @@ def _verification_file_observation(runtime: Path, version: dict) -> dict:
             except OSError:
                 pass
             else:
-                return verification_observation(None, version)
+                return verification_observation(None, version, now=now)
         except OSError:
             pass
-    return verification_observation(doc, version)
+    return verification_observation(doc, version, now=now)
 
 
 def readiness_summary(observation: dict, pr: object = None, *, expected_head: str | None = None,
@@ -334,7 +334,7 @@ def recorded_test_observation(doc: object, version: dict, *, now: datetime | Non
     return result
 
 
-def _recorded_test_file(runtime: Path, version: dict) -> dict:
+def _recorded_test_file(runtime: Path, version: dict, *, now: datetime | None = None) -> dict:
     path = runtime / 'test-summary.json'
     doc = _json(path)
     if not doc:
@@ -342,25 +342,62 @@ def _recorded_test_file(runtime: Path, version: dict) -> dict:
             _plain_route(path.absolute().parent)
             path.lstat()
         except FileNotFoundError:
-            return recorded_test_observation(None, version)
+            return recorded_test_observation(None, version, now=now)
         except OSError:
             pass
-    return recorded_test_observation(doc, version)
+    return recorded_test_observation(doc, version, now=now)
 
 
-def build_manifest(kit_root: Path, runtime: Path) -> dict:
+def source_observation(value: object, *, now: datetime, max_age_seconds: int) -> dict:
+    """UTC/IST represent the same source instant, never refreshed by collection."""
+    result = dict(state='missing', observed_utc=None, observed_ist=None, age_seconds=None,
+                  scope='stored_source_timestamp_only')
+    if value is None:
+        return result
+    result['state'] = 'invalid'
+    if _time_label(value) is None:
+        return result
+    try:
+        stamp = datetime.fromisoformat(value.replace('Z', '+00:00')).astimezone(timezone.utc)
+        age = (now - stamp).total_seconds()
+        ist = stamp.astimezone(timezone(timedelta(hours=5, minutes=30)))
+    except (ValueError, OverflowError):
+        return result
+    result.update(state='future' if age < 0 else 'stale' if age > max_age_seconds else 'current',
+                  observed_utc=stamp.isoformat(), observed_ist=ist.isoformat(), age_seconds=age)
+    return result
+
+
+def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None) -> dict:
+    now = datetime.now(timezone.utc) if now is None else now
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError('aware observation clock required')
+    now = now.astimezone(timezone.utc)
     version = _json(kit_root / "VERSION.json")
     heartbeat = _json(runtime / "heartbeat.json")
     scheduler = _json(runtime / "scheduler-status.json")
     nightly = _json(runtime / "nightly-status.json")
     updater = _json(runtime / "auto-updater-status.json")
-    verification = _verification_file_observation(runtime, version)
-    tests = _recorded_test_file(runtime, version)
+    verification = _verification_file_observation(runtime, version, now=now)
+    tests = _recorded_test_file(runtime, version, now=now)
     jobs = scheduler.get("jobs")
     known_jobs = {"integrity", "thermal", "suite", "backup", "stage1", "e4d", "storage"}
     return {
         "schema": SCHEMA,
-        "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "generated_utc": now.replace(microsecond=0).isoformat(),
+        "generated_ist": now.astimezone(timezone(timedelta(hours=5, minutes=30))).replace(microsecond=0).isoformat(),
+        "observation_scope": "stored_local_reports_not_live_process_or_provider_attestation",
+        "source_observations": {
+            "worker": source_observation(heartbeat.get('updated_at_utc') if 'updated_at_utc' in heartbeat else heartbeat.get('utc'), now=now, max_age_seconds=180),
+            "scheduler": source_observation(scheduler.get('tick_utc'), now=now, max_age_seconds=180),
+            "nightly": source_observation(nightly.get('generated_utc'), now=now, max_age_seconds=180),
+            "updater": source_observation(updater.get('generated_utc'), now=now, max_age_seconds=600),
+        },
+        "git_provenance": {
+            "scope": "packaged_manifest_only_not_current_checkout",
+            "build_commit": version.get('main_commit') if isinstance(version.get('main_commit'), str) and re.fullmatch(r'[0-9a-f]{40}', version['main_commit']) else None,
+            "current_checkout_verified": False,
+        },
         "system": {
             "kit_version": _version_label(version.get("version")),
             "canonical_display_name": "KHATTRI SUPREME V1",
@@ -445,15 +482,21 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kit-root", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--runtime", default="runtime")
+    ap.add_argument("--snapshot-only", action="store_true", help="Print a fresh redacted snapshot without writing or controlling processes")
     ap.add_argument("--readiness-only", action="store_true", help="Print redacted advisory status without writing or starting anything")
     ap.add_argument("--expected-head", help="Independently known exact Git head for optional PR snapshot comparison")
     args = ap.parse_args(argv)
+    if args.snapshot_only and args.readiness_only:
+        ap.error("choose one read-only view")
     if args.expected_head is not None and not args.readiness_only:
         ap.error("--expected-head requires --readiness-only")
     kit_root = Path(args.kit_root).expanduser()
     runtime = Path(args.runtime).expanduser()
     if not runtime.is_absolute():
         runtime = kit_root / runtime
+    if args.snapshot_only:
+        print(json.dumps(build_manifest(kit_root, runtime), sort_keys=True))
+        return 2
     if args.readiness_only:
         observation = _verification_file_observation(runtime, _json(kit_root / 'VERSION.json'))
         pr_path = runtime / 'pr218-readiness.json'

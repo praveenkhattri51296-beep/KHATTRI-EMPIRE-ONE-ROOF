@@ -432,3 +432,37 @@ class RecordedSnapshotCollectorTests(unittest.TestCase):
             self.assertIsNone(snapshot['readiness']['overall_completion_percent'])
             self.assertFalse(snapshot['readiness']['deployment_authorized'])
             self.assertEqual(sorted(p.name for p in runtime.iterdir()),['SYSTEM-MANIFEST.json'])
+
+
+class SourceFreshnessSnapshotTests(unittest.TestCase):
+    def test_utc_ist_midnight_conversion_and_freshness_states(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,11,25,20,tzinfo=timezone.utc)
+        valid=module.source_observation('2026-11-25T19:59:00Z',now=now,max_age_seconds=180)
+        self.assertEqual(valid['state'],'current');self.assertEqual(valid['observed_ist'],'2026-11-26T01:29:00+05:30')
+        for raw,state in ((None,'missing'),('private free text','invalid'),('2026-11-25T19:00:00Z','stale'),
+                          ('2026-11-25T20:00:01Z','future'),('2026-11-25T20:00:00-00:00','invalid')):
+            with self.subTest(raw=raw):
+                self.assertEqual(module.source_observation(raw,now=now,max_age_seconds=180)['state'],state)
+
+    def test_new_snapshot_never_refreshes_old_source_or_claims_checkout_verified(self):
+        from datetime import datetime, timezone
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            (runtime/'heartbeat.json').write_text(json.dumps(dict(ok=True,updated_at_utc='2026-11-24T00:00:00Z')))
+            (root/'VERSION.json').write_text(json.dumps(dict(main_commit='a'*40)))
+            result=module.build_manifest(root,runtime,now=datetime(2026,11,25,tzinfo=timezone.utc))
+            self.assertEqual(result['source_observations']['worker']['state'],'stale')
+            self.assertEqual(result['source_observations']['worker']['observed_utc'],'2026-11-24T00:00:00+00:00')
+            self.assertFalse(result['git_provenance']['current_checkout_verified'])
+            self.assertEqual(result['git_provenance']['build_commit'],'a'*40)
+            self.assertFalse(result['readiness']['deployment_authorized'])
+
+    def test_readonly_snapshot_cli_does_not_create_runtime(self):
+        from unittest import mock
+        import io
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(module,'write_manifest',side_effect=AssertionError('no writes')),mock.patch('sys.stdout',new_callable=io.StringIO) as output:
+                self.assertEqual(module.main(['--kit-root',td,'--snapshot-only']),2)
+            result=json.loads(output.getvalue());self.assertIn('generated_ist',result)
+            self.assertEqual(list(Path(td).iterdir()),[])

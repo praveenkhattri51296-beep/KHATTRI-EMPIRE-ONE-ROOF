@@ -774,3 +774,59 @@ class SplitStoreInspectionTests(unittest.TestCase):
             self.assertEqual(a.read_bytes(),before[1][:-1]);self.assertEqual(j.read_bytes(),before[0])
             a.unlink();a.symlink_to(j)
             with self.assertRaises(OSError):b.inspect_cutover_stores(j,a,**k)
+
+
+class AtomicArtifactPublicationTests(unittest.TestCase):
+    def fixture(self, root):
+        from tools import build_laptop_kit as b
+        source=root/'source';source.write_bytes(b'verified-fixture-bytes'*100)
+        return b,source,root/'artifact.zip'
+
+    def test_final_name_absent_during_copy_then_complete_and_no_scratch(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.shutil.copyfileobj
+            def copy(src,dst):
+                self.assertFalse(dest.exists());self.assertNotEqual(Path(dst.name) if isinstance(dst.name,str) else None,dest)
+                return real(src,dst)
+            with patch.object(b.shutil,'copyfileobj',side_effect=copy):b._copy_new_artifact(source,dest)
+            self.assertEqual(dest.read_bytes(),source.read_bytes())
+            self.assertEqual(dest.stat().st_nlink,1)
+            self.assertEqual(set(root.iterdir()),{source,dest})
+
+    def test_interrupted_copy_never_exposes_final_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root)
+            def interrupted(src,dst):dst.write(b'partial');raise OSError('fixture interruption')
+            with patch.object(b.shutil,'copyfileobj',side_effect=interrupted),self.assertRaises(OSError):
+                b._copy_new_artifact(source,dest)
+            self.assertFalse(dest.exists());self.assertEqual(set(root.iterdir()),{source})
+            b._copy_new_artifact(source,dest)
+            self.assertEqual(dest.read_bytes(),source.read_bytes())
+
+    def test_existing_or_concurrently_created_destination_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);dest.write_bytes(b'existing')
+            with self.assertRaises(FileExistsError):b._copy_new_artifact(source,dest)
+            self.assertEqual(dest.read_bytes(),b'existing')
+            dest.unlink();real=b.os.link
+            def race(src,dst,**kwargs):dest.write_bytes(b'concurrent');return real(src,dst,**kwargs)
+            with patch.object(b.os,'link',side_effect=race),self.assertRaises(FileExistsError):
+                b._copy_new_artifact(source,dest)
+            self.assertEqual(dest.read_bytes(),b'concurrent');self.assertEqual(set(root.iterdir()),{source,dest})
+
+    def test_fsync_or_unsupported_link_failure_never_falls_back_to_direct_copy(self):
+        for fault in ('fsync','link'):
+            with self.subTest(fault=fault),tempfile.TemporaryDirectory() as td:
+                root=Path(td);b,source,dest=self.fixture(root)
+                with patch.object(b.os,fault,side_effect=OSError('fixture unsupported')),self.assertRaises(OSError):
+                    b._copy_new_artifact(source,dest)
+                self.assertFalse(dest.exists());self.assertEqual(set(root.iterdir()),{source})
+
+    def test_mutated_source_refused_before_final_publication(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,source,dest=self.fixture(root);real=b.shutil.copyfileobj
+            def mutate(src,dst):
+                real(src,dst);source.write_bytes(b'changed')
+            with patch.object(b.shutil,'copyfileobj',side_effect=mutate),self.assertRaises(RuntimeError):
+                b._copy_new_artifact(source,dest)
+            self.assertFalse(dest.exists());self.assertEqual(set(root.iterdir()),{source})

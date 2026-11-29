@@ -171,13 +171,66 @@ def _reject_existing_release_outputs(out_dir: Path, names: tuple[str, ...]) -> N
 
 
 def _copy_new_artifact(source: Path, destination: Path) -> None:
-    # Exclusive creation is also necessary after the all-member preflight:
-    # a concurrent build or sync may have created this exact path since then.
-    _reject_symlink_path(destination)
-    with source.open("rb") as src, destination.open("xb") as dst:
-        shutil.copyfileobj(src, dst)
-        dst.flush()
-        os.fsync(dst.fileno())
+    """Publish complete bytes with atomic no-clobber link, never a partial final ZIP.
+
+    Filesystems lacking hard-link support fail closed; never fall back to an
+    overwrite-capable rename or direct copy into a discoverable final name.
+    """
+    source, destination = source.absolute(), destination.absolute()
+    def directories(path):
+        result = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise RuntimeError("artifact_directory_unsafe")
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+    source_route, target_route = directories(source), directories(destination)
+    before = source.lstat()
+    if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+            or getattr(before, "st_file_attributes", 0) & 0x400):
+        raise RuntimeError("artifact_source_unsafe")
+    fingerprint = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_nlink, st.st_mtime_ns)
+    fd, name = tempfile.mkstemp(prefix=".khattri-artifact-", suffix=".tmp", dir=destination.parent)
+    scratch = Path(name)
+    scratch_id = os.fstat(fd).st_dev, os.fstat(fd).st_ino
+    try:
+        with os.fdopen(fd, "wb") as dst, source.open("rb") as src:
+            if fingerprint(os.fstat(src.fileno())) != fingerprint(before):
+                raise RuntimeError("artifact_source_changed")
+            shutil.copyfileobj(src, dst)
+            dst.flush()
+            os.fsync(dst.fileno())
+            if fingerprint(os.fstat(src.fileno())) != fingerprint(before):
+                raise RuntimeError("artifact_source_changed")
+        if (fingerprint(source.lstat()) != fingerprint(before)
+                or directories(source) != source_route or directories(destination) != target_route
+                or scratch.lstat().st_nlink != 1 or _sha256(scratch) != _sha256(source)
+                or fingerprint(source.lstat()) != fingerprint(before)):
+            raise RuntimeError("artifact_copy_or_route_changed")
+        # Creating a link is atomic and refuses an existing destination. Both
+        # names temporarily reference complete fsync'd bytes, not a live copy.
+        os.link(scratch, destination, follow_symlinks=False)
+        if directories(destination) != target_route:
+            raise RuntimeError("artifact_directory_changed_after_publish")
+        if os.name == "posix":
+            directory = os.open(destination.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(directory)
+                if (info.st_dev, info.st_ino, info.st_mode) != target_route[-1]:
+                    raise RuntimeError("artifact_directory_changed_after_publish")
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+    finally:
+        # Only remove the temporary inode this call created, never any final
+        # artifact or a scratch name replaced by another process/sync client.
+        try:
+            info = scratch.lstat()
+            if (info.st_dev, info.st_ino) == scratch_id:
+                scratch.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def _sha256(path: Path) -> str:

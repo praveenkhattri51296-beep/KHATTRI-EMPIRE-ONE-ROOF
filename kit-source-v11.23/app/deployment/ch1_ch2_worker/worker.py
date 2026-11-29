@@ -1043,22 +1043,57 @@ def read_trading_paper_status(*, _path: Any = None) -> dict[str, Any]:
     except (TypeError, ValueError, OSError):
         return _trading_paper_blank("report_invalid")
     try:
-        if path.is_symlink():
-            return _trading_paper_blank("report_invalid")
-        if not path.is_file():
-            return _trading_paper_blank("not_reported")
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe paper report route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError('ambiguous paper report')
+                result[key] = value
+            return result
+        def finite(value):
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError('nonfinite paper report')
+            return number
+        route = route_identity()
         try:
-            if path.stat().st_size > _TRADING_PAPER_MAX_BYTES:
+            named = path.lstat()
+        except FileNotFoundError:
+            return _trading_paper_blank("not_reported")
+        if stat.S_ISDIR(named.st_mode) and not getattr(named, 'st_file_attributes', 0) & 0x400:
+            return _trading_paper_blank("not_reported")
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= _TRADING_PAPER_MAX_BYTES):
+            return _trading_paper_blank("report_invalid")
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if fingerprint(opened)[:6] != fingerprint(named)[:6]:
                 return _trading_paper_blank("report_invalid")
-        except OSError:
+            raw = stream.read(_TRADING_PAPER_MAX_BYTES + 1)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(opened):
+                return _trading_paper_blank("report_invalid")
+        if (len(raw) != named.st_size or len(raw) > _TRADING_PAPER_MAX_BYTES
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return _trading_paper_blank("report_invalid")
-        raw = path.read_bytes()[:_TRADING_PAPER_MAX_BYTES + 1]
-        if len(raw) > _TRADING_PAPER_MAX_BYTES:
-            return _trading_paper_blank("report_invalid")
-        doc = json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return _trading_paper_blank("report_invalid")
-    except Exception:  # noqa: BLE001 - quote errors never propagate
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                         parse_constant=finite, parse_float=finite)
+    except FileNotFoundError:
+        return _trading_paper_blank("not_reported")
+    except Exception:
         return _trading_paper_blank("report_invalid")
     if not isinstance(doc, dict):
         return _trading_paper_blank("report_invalid")
@@ -1072,11 +1107,14 @@ def read_trading_paper_status(*, _path: Any = None) -> dict[str, Any]:
             lowered = name.strip().lower()
             if any(bad in lowered for bad in _TRADING_PAPER_SENSITIVE_SUBSTRINGS):
                 continue
+            display_name = name.strip()[:64]
+            if display_name in fields:
+                return _trading_paper_blank("report_invalid")
             value = doc[name]
             if value is None or isinstance(value, (bool, int, float)):
-                fields[name.strip()[:64]] = value
+                fields[display_name] = value
             elif isinstance(value, str):
-                fields[name.strip()[:64]] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
+                fields[display_name] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
     except Exception:  # noqa: BLE001 - filtering never propagates
         return _trading_paper_blank("report_invalid")
     mode = fields.get("mode")

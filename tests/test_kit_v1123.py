@@ -2302,7 +2302,8 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/auto_updater.py": "e7813aa4890dedffc25430471304ed95b8cc197b0ef3e6eb7565eef721933b86",
         # Owned unique status staging; linked runtime/output routes fail closed.
         # Prior source pin: 28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802.
-        "app/scripts/nightly_status.py": "bed9b4da85d3a01556a08d01d07aef3f1825ca3b513b9f8d7fcdf610c471afb5",
+        # Display-only paper quote: bounded stable reads and strict JSON.
+        "app/scripts/nightly_status.py": "e94d400ec6cea7f60fcb6d8eb0f4ce2a019c98f7943ccdc173056aca3343f189",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; stable manifest/progress reads cannot accept malformed
@@ -2712,3 +2713,84 @@ class OfflineMonitorBundleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TradingPaperReaderConsolidationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):cls.nightly=load_kit_module('nightly_status.py',tag='paper_guard')
+
+    def readers(self):
+        return (lambda p:W.read_trading_paper_status(_path=p),self.nightly.read_trading_paper_status)
+
+    def test_ambiguous_or_nonfinite_status_cannot_claim_paper_only(self):
+        variants=[b'{"mode":"live","mode":"paper"}',b'{"mode":"paper","extra":{"x":1,"x":2}}',
+                  b'{"mode":"paper","pnl":NaN}',b'{"mode":"paper","pnl":Infinity}',
+                  b'{"mode":"paper","pnl":1e9999}', '{"mode":"paper"}'.encode('utf-16')]
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json'
+            for raw in variants:
+                path.write_bytes(raw)
+                for read in self.readers():
+                    with self.subTest(size=len(raw),read=read):
+                        result=read(path);self.assertEqual(result['state'],'report_invalid')
+                        self.assertFalse(result['reported']);self.assertFalse(result['paper_only'])
+                        self.assertEqual(path.read_bytes(),raw)
+
+    def test_hardlink_and_linked_ancestor_refused_before_open(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'real';folder.mkdir();path=folder/'fixture.json';path.write_bytes(b'{"mode":"paper"}')
+            hard=root/'hard.json';os.link(path,hard);alias=root/'alias';alias.symlink_to(folder,target_is_directory=True)
+            for candidate in (hard,alias/path.name):
+                for read in self.readers():
+                    with mock.patch.object(os,'open',side_effect=AssertionError('no unsafe read')):
+                        self.assertEqual(read(candidate)['state'],'report_invalid')
+            self.assertEqual(path.read_bytes(),b'{"mode":"paper"}')
+
+    def test_growing_or_replaced_report_is_not_paper_readiness(self):
+        for read in self.readers():
+            with tempfile.TemporaryDirectory() as td:
+                path=Path(td)/'fixture.json';path.write_bytes(b'{"mode":"paper"}');real=os.open
+                def swap(name,flags,*args,**kwargs):
+                    if Path(name)==path:
+                        path.rename(path.with_suffix('.parked'));path.write_bytes(b'{"mode":"paper"}')
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(os,'open',side_effect=swap):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+                self.assertEqual(path.read_bytes(),b'{"mode":"paper"}')
+
+    def test_bounded_read_never_uses_whole_file_read_bytes_and_preserves_valid_contract(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json';path.write_text('{"mode":"paper","paper_pnl":1.25,"positions":2}')
+            results=[]
+            with mock.patch.object(Path,'read_bytes',side_effect=AssertionError('must use bounded descriptor read')):
+                for read in self.readers():results.append(read(path))
+            self.assertEqual(results[0],results[1]);self.assertTrue(results[0]['paper_only'])
+            self.assertEqual(results[0]['fields']['paper_pnl'],1.25)
+            path.write_bytes(b'x'*65537)
+            for read in self.readers():
+                with mock.patch.object(os,'open',side_effect=AssertionError('oversize before open')):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+
+    @unittest.skipUnless(hasattr(os,'mkfifo'),'requires FIFO')
+    def test_fifo_substitution_does_not_block_status_loop(self):
+        for read in self.readers():
+            with tempfile.TemporaryDirectory() as td:
+                path=Path(td)/'fixture.json';path.write_bytes(b'{"mode":"paper"}');real=os.open
+                def swap(name,flags,*args,**kwargs):
+                    if Path(name)==path:
+                        self.assertTrue(flags & os.O_NONBLOCK)
+                        path.rename(path.with_suffix('.parked'));os.mkfifo(path)
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(os,'open',side_effect=swap):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+
+
+    def test_normalized_display_key_collision_cannot_overwrite_live_mode_with_paper(self):
+        variants=[{'mode':'live','mode ':'paper'}, {'a'*64+'x':1,'a'*64+'y':2}]
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json'
+            for doc in variants:
+                path.write_text(json.dumps(doc))
+                for read in self.readers():
+                    result=read(path)
+                    self.assertEqual(result['state'],'report_invalid');self.assertFalse(result['paper_only'])

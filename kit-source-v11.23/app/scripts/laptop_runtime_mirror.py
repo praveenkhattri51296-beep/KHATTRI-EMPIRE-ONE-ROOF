@@ -1045,6 +1045,10 @@ def _review_bridge_proof(path: Path, pin: dict, receipt_sha256: str | None,
 
 def _replace_bridge_report(folder: Path, name: str, payload: dict, *,
                            before_replace: Callable[[], tuple[int, str] | None] | None = None) -> tuple[int, str] | None:
+    # Freeze the intended bytes before staging or invoking caller rechecks.
+    encoded = (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    if len(encoded) > BRIDGE_REPORT_LIMIT:
+        raise OSError("bridge report exceeds byte limit")
     folder_info = folder.lstat()
     if not _plain_stat(folder_info, stat.S_ISDIR) or folder_info.st_ino <= 0:
         raise OSError("unsafe destination folder")
@@ -1071,15 +1075,24 @@ def _replace_bridge_report(folder: Path, name: str, payload: dict, *,
             return False
 
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+        with os.fdopen(fd, "wb") as stream:
             created = os.fstat(stream.fileno())
-            json.dump(payload, stream, indent=2, sort_keys=True)
-            stream.write("\n")
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
         if before_replace is not None and (hold := before_replace()) is not None:
             return hold
         if not owns_scratch():
             raise OSError("staged report route changed")
+        if _read_bridge_bytes(staged) != encoded or not owns_scratch():
+            raise OSError("staged report bytes changed")
         os.replace(staged, target)
+        published = target.lstat()
+        if (not _plain_stat(published, stat.S_ISREG) or published.st_nlink != 1
+                or not os.path.samestat(published, created)
+                or _read_bridge_bytes(target) != encoded
+                or not os.path.samestat(folder.lstat(), folder_info)):
+            raise OSError("published report changed")
     finally:
         # A mount replacement can reuse the same temporary pathname. Don't
         # move or remove an entry we didn't create; don't search for ours.

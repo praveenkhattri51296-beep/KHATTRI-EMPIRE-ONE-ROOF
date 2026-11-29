@@ -85,3 +85,56 @@ class MirrorTargetRoutingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BridgeReportPublicationTests(unittest.TestCase):
+    def test_staged_in_place_mutation_does_not_replace_existing_report(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/MIRROR.BRIDGE_PROOF_FILE;target.write_bytes(b'original')
+            def mutate():
+                next(root.glob('.v1-bridge-*.tmp')).write_bytes(b'{}\n')
+            with self.assertRaisesRegex(OSError,'staged report bytes changed'):
+                MIRROR._replace_bridge_report(root,target.name,{'state':'fixture'},before_replace=mutate)
+            self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(list(root.glob('.v1-bridge-*.tmp')),[])
+
+    def test_concurrent_final_replacement_is_reported_and_preserved(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/MIRROR.BRIDGE_PROOF_FILE;real=MIRROR.os.replace
+            def replace(src,dst):
+                real(src,dst);target.unlink();target.write_bytes(b'concurrent')
+            with mock.patch.object(MIRROR.os,'replace',side_effect=replace), \
+                    self.assertRaisesRegex(OSError,'published report changed'):
+                MIRROR._replace_bridge_report(root,target.name,{'state':'fixture'})
+            self.assertEqual(target.read_bytes(),b'concurrent')
+
+    def test_oversized_or_nonfinite_report_is_rejected_before_staging(self):
+        for payload,error in (({'data':'x'*MIRROR.BRIDGE_REPORT_LIMIT},OSError),
+                              ({'value':float('nan')},ValueError)):
+            with self.subTest(error=error),tempfile.TemporaryDirectory() as td:
+                root=Path(td)
+                with mock.patch.object(MIRROR.tempfile,'mkstemp') as stage,self.assertRaises(error):
+                    MIRROR._replace_bridge_report(root,MIRROR.BRIDGE_PROOF_FILE,payload)
+                stage.assert_not_called();self.assertEqual(list(root.iterdir()),[])
+
+    def test_success_is_exact_bytes_and_file_sync_failure_preserves_old_report(self):
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/MIRROR.BRIDGE_PROOF_FILE;target.write_bytes(b'original')
+            with mock.patch.object(MIRROR.os,'fsync',side_effect=OSError('fixture')),self.assertRaises(OSError):
+                MIRROR._replace_bridge_report(root,target.name,{'state':'fixture'})
+            self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(list(root.glob('.v1-bridge-*.tmp')),[])
+            payload={'state':'fixture','unicode':'हिंदी'}
+            self.assertIsNone(MIRROR._replace_bridge_report(root,target.name,payload))
+            self.assertEqual(target.read_bytes(),(json.dumps(payload,indent=2,sort_keys=True)+'\n').encode())
+
+    def test_in_place_final_mutation_is_not_acknowledged_as_handoff(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/MIRROR.BRIDGE_PROOF_FILE;real=MIRROR.os.replace
+            def replace(src,dst):
+                real(src,dst);target.write_bytes(b'changed in place')
+            with mock.patch.object(MIRROR.os,'replace',side_effect=replace), \
+                    self.assertRaisesRegex(OSError,'published report changed'):
+                MIRROR._replace_bridge_report(root,target.name,{'state':'fixture'})
+            self.assertEqual(target.read_bytes(),b'changed in place')

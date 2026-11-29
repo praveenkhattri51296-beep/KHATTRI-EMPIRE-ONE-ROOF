@@ -559,16 +559,70 @@ def write_manifest(kit_root: Path, runtime: Path) -> Path:
     return target
 
 
+def isolated_paper_backtest(prices: list, positions: list, *, cost_bps: float = 0) -> dict:
+    """Pure long/flat arithmetic on caller-supplied fixtures, never a broker API.
+
+    Position i is a predeclared exposure for price interval i..i+1. Caller is
+    responsible for historical availability; this engine cannot prove no leakage.
+    """
+    if (not isinstance(prices, list) or not 2 <= len(prices) <= 10000
+            or not isinstance(positions, list) or len(positions) != len(prices)-1
+            or type(cost_bps) not in (int, float) or not 0 <= cost_bps <= 10000):
+        raise ValueError('invalid_paper_fixture')
+    if (not all(type(v) in (int, float) and 0 < v <= 1e12 for v in prices)
+            or not all(type(v) is int and v in (0, 1) for v in positions)):
+        raise ValueError('invalid_paper_fixture')
+    equity, previous = 1.0, 0
+    for index, position in enumerate(positions):
+        fee = abs(position-previous) * cost_bps / 10000
+        equity *= 1 - fee
+        equity *= 1 + position * (prices[index+1] / prices[index] - 1)
+        if not math.isfinite(equity):
+            raise ValueError('paper_numeric_overflow')
+        previous = position
+    equity *= 1 - previous * cost_bps / 10000  # Explicit final liquidation cost.
+    return dict(schema='KHATTRI_ISOLATED_PAPER_BACKTEST_V1', scope='caller_fixture_only',
+                intervals=len(positions), final_equity_multiple=equity,
+                live_trades=0, network_calls=0, real_money_authorized=False,
+                strategy_validated=False, revenue_verified=False)
+
+
+def safe_prep_check(kit_root: Path, idea: str) -> dict:
+    """One-shot existing offline builders, in-memory only; no runtime writes."""
+    from runpy import run_path
+    scripts = Path(__file__).resolve().parent
+    packages = run_path(str(scripts / 'pillar_package.py'))['build_package']
+    social = run_path(str(scripts / 'igfb_prep.py'))['build_spec']
+    ch2 = run_path(str(scripts / 'ch2_prep.py'))['build_checklist']
+    package, package_reason = packages(idea)
+    specs, social_reason = social(idea)
+    checklist = ch2(kit_root / 'app/toonbaazi/production/episodes/tb-s01e01')
+    # CH3 identity/rights/format are not inferred from CH1 or CH2. A separate
+    # requirements draft is useful prep, not a ready asset or publisher.
+    ch3 = dict(pillar='CH3', state='isolated_requirements_draft',
+               required=['independent_channel_brief', 'rights_review', 'format_review'],
+               execution_authorized=False)
+    return dict(schema='KHATTRI_SAFE_PREP_CHECK_V1', scope='offline_in_memory_only',
+                package=package, package_reason=package_reason,
+                social=specs, social_reason=social_reason, ch2=checklist, ch3=ch3,
+                trading=isolated_paper_backtest([100.0, 101.0, 99.0], [0, 0]),
+                trading_input_scope='built_in_synthetic_flat_fixture_not_live_or_strategy_evidence',
+                network_calls=0, files_written=False, publish_authorized=False,
+                deployment_authorized=False, real_money_authorized=False)
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kit-root", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--runtime", default="runtime")
+    ap.add_argument("--safe-prep-check", action="store_true", help="Run isolated existing prep builders and synthetic paper arithmetic in memory")
+    ap.add_argument("--idea", default="midnight chai mystery", help="Three-word offline prep idea")
     ap.add_argument("--snapshot-only", action="store_true", help="Print a fresh redacted snapshot without writing or controlling processes")
     ap.add_argument("--readiness-only", action="store_true", help="Print redacted advisory status without writing or starting anything")
     ap.add_argument("--expected-head", help="Independently known exact Git head for optional PR snapshot comparison")
     args = ap.parse_args(argv)
-    if args.snapshot_only and args.readiness_only:
+    if sum((args.snapshot_only, args.readiness_only, args.safe_prep_check)) > 1:
         ap.error("choose one read-only view")
     if args.expected_head is not None and not args.readiness_only:
         ap.error("--expected-head requires --readiness-only")
@@ -576,6 +630,10 @@ def main(argv=None) -> int:
     runtime = Path(args.runtime).expanduser()
     if not runtime.is_absolute():
         runtime = kit_root / runtime
+    if args.safe_prep_check:
+        print(json.dumps(dict(snapshot=build_manifest(kit_root, runtime),
+                              prep=safe_prep_check(kit_root, args.idea)), sort_keys=True))
+        return 2  # Successful observation is never release/live authorization.
     if args.snapshot_only:
         print(json.dumps(build_manifest(kit_root, runtime), sort_keys=True))
         return 2

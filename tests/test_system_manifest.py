@@ -622,3 +622,33 @@ class ChannelSourceCausalityTests(unittest.TestCase):
         result=module.channel_preparation_observation(report,now=now)
         self.assertEqual(result['CH2']['state'],'reported_pre_go_prepared_report_only')
         self.assertEqual(result['CH2']['observation']['observed_ist'],'2026-11-25T05:30:00+05:30')
+
+
+class SafeOfflinePrepCommandTests(unittest.TestCase):
+    def test_paper_arithmetic_costs_and_invalid_fixtures(self):
+        flat=module.isolated_paper_backtest([100,110,99],[0,0])
+        self.assertEqual(flat['final_equity_multiple'],1)
+        long=module.isolated_paper_backtest([100,110],[1],cost_bps=100)
+        self.assertAlmostEqual(long['final_equity_multiple'],.99*1.1*.99)
+        self.assertFalse(long['strategy_validated']);self.assertFalse(long['real_money_authorized'])
+        for prices,positions in (([100,float('nan')],[1]),([100,0],[1]),([100,101],[True]),([100,101],[])):
+            with self.assertRaises(ValueError):module.isolated_paper_backtest(prices,positions)
+
+    def test_existing_builders_execute_without_writes_or_channel_unlock(self):
+        result=module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')
+        self.assertEqual(set(result['package']['pillars']),{'CH1','CH2','INSTAGRAM','FACEBOOK'})
+        self.assertEqual(result['social']['hashtag_shortfalls'],[])
+        self.assertIn(result['ch2']['state'],('pending','partial','prepared','blocked'))
+        self.assertEqual(result['ch3']['state'],'isolated_requirements_draft')
+        self.assertFalse(result['files_written']);self.assertFalse(result['publish_authorized'])
+        self.assertEqual(result['trading']['live_trades'],0)
+
+    def test_single_command_combines_snapshot_and_prep_in_memory(self):
+        from unittest import mock
+        import io
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(module,'write_manifest',side_effect=AssertionError('no writes')), \
+                    mock.patch('sys.stdout',new_callable=io.StringIO) as output:
+                self.assertEqual(module.main(['--kit-root',td,'--safe-prep-check']),2)
+            result=json.loads(output.getvalue());self.assertIn('generated_ist',result['snapshot'])
+            self.assertFalse(result['prep']['deployment_authorized']);self.assertEqual(list(Path(td).iterdir()),[])

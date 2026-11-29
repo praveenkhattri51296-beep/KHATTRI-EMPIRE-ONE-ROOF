@@ -578,7 +578,14 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
         raise RuntimeError("handoff_commit_invalid")
     _build_minor(expected_version)
     for path in (package, companion):
-        if path.is_symlink() or not path.is_file():
+        for ancestor in reversed(path.absolute().parents):
+            info = ancestor.lstat()
+            if (not stat.S_ISDIR(info.st_mode)
+                    or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise RuntimeError("handoff_input_not_plain")
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
             raise RuntimeError("handoff_input_not_plain")
     # Use only this checkout's trusted verifier, never scripts from the ZIP.
     trusted = REPO_ROOT / "kit-source-v11.23" / "app/scripts"
@@ -593,6 +600,11 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
     if not ok:
         raise RuntimeError("handoff_zip_invalid:" + reason)
     with zipfile.ZipFile(package) as archive:
+        for member in archive.infolist():
+            kind = stat.S_IFMT(member.external_attr >> 16)
+            if (kind not in (0, stat.S_IFREG) or member.flag_bits & 1
+                    or member.external_attr & 0x10):
+                raise RuntimeError("handoff_member_not_regular")
         # Require builder's exact canonical layout; no mixed/legacy wrappers.
         if any(not i.filename.startswith(ZIP_WRAPPER + "/") or i.is_dir()
                for i in archive.infolist()):

@@ -279,3 +279,26 @@ class StagedPackageHandoffTests(unittest.TestCase):
             c.write_text('')
             with patch.object(b,'_load',side_effect=loader),self.assertRaises(RuntimeError):
                 b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+
+    def test_handoff_refuses_zip_symlink_even_with_matching_digest(self):
+        import stat
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,loader=self._fixture(Path(td))
+            with zipfile.ZipFile(p) as z:
+                members=[(i,z.read(i)) for i in z.infolist()]
+            with zipfile.ZipFile(p,'w') as z:
+                for info,data in members:
+                    if info.filename.endswith('/app/data.txt'):
+                        info.create_system=3
+                        info.external_attr=(stat.S_IFLNK | 0o777)<<16
+                    z.writestr(info,data)
+            with patch.object(b,'_load',side_effect=loader),self.assertRaisesRegex(RuntimeError,'handoff_member_not_regular'):
+                b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+
+    def test_handoff_refuses_hardlinked_package_input(self):
+        import os
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,loader=self._fixture(Path(td))
+            os.link(p,Path(td)/'alias.zip')
+            with patch.object(b,'_load',side_effect=loader),self.assertRaisesRegex(RuntimeError,'handoff_input_not_plain'):
+                b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')

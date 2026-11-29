@@ -228,6 +228,7 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
         info = parent.lstat()
         if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
             raise OSError('unsafe runtime')
+    runtime_identity = (info.st_dev, info.st_ino)
     target = runtime / MILESTONE_OUTBOX
     if target.exists() or target.is_symlink():
         if _read_local_bytes(target) is None:
@@ -239,6 +240,18 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(name, target)
+        # Persist the name replacement as well as the file contents before
+        # allowing delivery. A failed intent save must never reach the sender.
+        # Windows needs native directory-durability acceptance separately.
+        if os.name == 'posix':
+            directory = os.open(runtime, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                opened = os.fstat(directory)
+                if (opened.st_dev, opened.st_ino) != runtime_identity:
+                    raise OSError('runtime changed during outbox save')
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         Path(name).unlink(missing_ok=True)
 

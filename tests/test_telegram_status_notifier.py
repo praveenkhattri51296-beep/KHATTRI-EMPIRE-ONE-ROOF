@@ -389,3 +389,60 @@ class MilestoneReconciliationTests(unittest.TestCase):
             self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'unknown')
             self.assertEqual(tsn.milestone_tick(root,now=1003,sender=send),'unknown')
             self.assertEqual(send.call_count,1)
+
+
+@unittest.skipUnless(tsn.os.name == 'posix', 'POSIX directory durability')
+class MilestoneDirectoryDurabilityTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def test_inflight_directory_fsync_precedes_sender(self):
+        import stat
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);real=tsn.os.fsync;durable=[]
+            def sync(fd):
+                real(fd)
+                if stat.S_ISDIR(tsn.os.fstat(fd).st_mode):
+                    durable.append(tsn._read_json(root/tsn.MILESTONE_OUTBOX))
+            def send(text):
+                self.assertEqual(len(durable),2)
+                self.assertEqual(durable[-1]['pending']['phase'],'inflight')
+                return 'sent'
+            with patch.object(tsn.os,'fsync',side_effect=sync):
+                self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'sent')
+            self.assertEqual(len(durable),3)
+            self.assertIsNone(durable[-1]['pending'])
+            self.assertEqual(list(root.glob('.telegram-milestones-*')),[])
+
+    def test_failed_directory_sync_blocks_delivery_and_inflight_is_not_replayed(self):
+        import stat
+        for fail_at in (1,2):
+            with self.subTest(fail_at=fail_at),tempfile.TemporaryDirectory() as td:
+                root=Path(td);self.fixture(root);real=tsn.os.fsync;count=0;send=Mock(return_value='sent')
+                def sync(fd):
+                    nonlocal count
+                    if stat.S_ISDIR(tsn.os.fstat(fd).st_mode):
+                        count+=1
+                        if count==fail_at:raise OSError('fixture directory sync failed')
+                    return real(fd)
+                with patch.object(tsn.os,'fsync',side_effect=sync),self.assertRaises(OSError):
+                    tsn.milestone_tick(root,now=1000,sender=send)
+                send.assert_not_called()
+                self.assertEqual(list(root.glob('.telegram-milestones-*')),[])
+                result=tsn.milestone_tick(root,now=1001,sender=send)
+                if fail_at==2:
+                    self.assertEqual(result,'unknown');send.assert_not_called()
+                else:
+                    self.assertEqual(result,'sent');send.assert_called_once()
+
+    def test_directory_descriptor_closed_when_fsync_fails(self):
+        import stat
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);real=tsn.os.fsync;descriptors=[]
+            def sync(fd):
+                if stat.S_ISDIR(tsn.os.fstat(fd).st_mode):
+                    descriptors.append(fd);raise OSError('fixture')
+                return real(fd)
+            with patch.object(tsn.os,'fsync',side_effect=sync),self.assertRaises(OSError):
+                tsn._save_milestones(root,{'fixture':True})
+            self.assertEqual(len(descriptors),1)
+            with self.assertRaises(OSError):tsn.os.fstat(descriptors[0])

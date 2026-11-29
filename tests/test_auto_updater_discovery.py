@@ -1023,3 +1023,52 @@ class SplitStoreInspectionCliTests(unittest.TestCase):
             self.assertEqual(doc['disposition'],'not_started')
             self.assertFalse(doc['stores_modified']);self.assertFalse(doc['recovery_authorized'])
             self.assertFalse(j.exists());self.assertFalse(a.exists())
+
+
+class HandoffInputSnapshotTests(unittest.TestCase):
+    _fixture=StagedPackageHandoffTests._fixture
+
+    def test_companion_mutated_after_zip_reads_never_returns_verified(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,loader=self._fixture(Path(td));digest=hashlib.sha256(p.read_bytes()).hexdigest()
+            real=b._sha256;calls=0
+            def hash_then_change(path):
+                nonlocal calls
+                value=real(path);calls+=1
+                if calls==2:c.write_bytes(b'late replacement index')
+                return value
+            with patch.object(b,'_load',side_effect=loader),patch.object(b,'_sha256',side_effect=hash_then_change), \
+                    self.assertRaisesRegex(RuntimeError,'handoff_input_changed'):
+                b.validate_staged_package(p,c,expected_sha256=digest,expected_commit=commit,expected_version='11.44.0')
+            self.assertEqual(c.read_bytes(),b'late replacement index')
+
+    def test_identical_byte_companion_replacement_is_detected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);b,p,c,commit,loader=self._fixture(root);digest=hashlib.sha256(p.read_bytes()).hexdigest()
+            real=b._sha256;calls=0;original=c.read_bytes()
+            def hash_then_change(path):
+                nonlocal calls
+                value=real(path);calls+=1
+                if calls==2:
+                    c.rename(root/'parked-index');c.write_bytes(original)
+                return value
+            with patch.object(b,'_load',side_effect=loader),patch.object(b,'_sha256',side_effect=hash_then_change), \
+                    self.assertRaisesRegex(RuntimeError,'handoff_input_changed'):
+                b.validate_staged_package(p,c,expected_sha256=digest,expected_commit=commit,expected_version='11.44.0')
+            self.assertEqual(c.read_bytes(),original);self.assertEqual((root/'parked-index').read_bytes(),original)
+
+    def test_parent_replacement_detected_even_when_original_file_inodes_are_moved_back(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'inputs';folder.mkdir();b,p,c,commit,loader=self._fixture(folder)
+            digest=hashlib.sha256(p.read_bytes()).hexdigest();real=b._sha256;calls=0
+            def hash_then_change(path):
+                nonlocal calls
+                value=real(path);calls+=1
+                if calls==2:
+                    folder.rename(root/'parked');folder.mkdir()
+                    (root/'parked'/p.name).rename(p);(root/'parked'/c.name).rename(c)
+                return value
+            with patch.object(b,'_load',side_effect=loader),patch.object(b,'_sha256',side_effect=hash_then_change), \
+                    self.assertRaisesRegex(RuntimeError,'handoff_input_route_changed'):
+                b.validate_staged_package(p,c,expected_sha256=digest,expected_commit=commit,expected_version='11.44.0')
+            self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(),digest)

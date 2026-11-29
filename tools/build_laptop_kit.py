@@ -663,16 +663,34 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
     if not re.fullmatch(r"[0-9a-f]{40}", expected_commit or ""):
         raise RuntimeError("handoff_commit_invalid")
     _build_minor(expected_version)
+    package, companion = package.absolute(), companion.absolute()
+    fingerprint = lambda st: (st.st_dev, st.st_ino, st.st_mode, st.st_nlink,
+                              st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    input_ids, routes = {}, {}
     for path in (package, companion):
-        for ancestor in reversed(path.absolute().parents):
+        route = []
+        for ancestor in reversed(path.parents):
             info = ancestor.lstat()
             if (not stat.S_ISDIR(info.st_mode)
                     or getattr(info, "st_file_attributes", 0) & 0x400):
                 raise RuntimeError("handoff_input_not_plain")
+            route.append((ancestor, (info.st_dev, info.st_ino, info.st_mode)))
+        routes[path] = tuple(route)
         info = path.lstat()
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                 or getattr(info, "st_file_attributes", 0) & 0x400):
             raise RuntimeError("handoff_input_not_plain")
+        input_ids[path] = fingerprint(info)
+
+    def recheck_inputs():
+        for path, original in input_ids.items():
+            for parent, identity in routes[path]:
+                info = parent.lstat()
+                if (info.st_dev, info.st_ino, info.st_mode) != identity:
+                    raise RuntimeError("handoff_input_route_changed")
+            if fingerprint(path.lstat()) != original:
+                raise RuntimeError("handoff_input_changed")
+
     # Use only this checkout's trusted verifier, never scripts from the ZIP.
     trusted = REPO_ROOT / "kit-source-v11.23" / "app/scripts"
     updater = _load(trusted / "auto_updater.py", "handoff_verifier")
@@ -719,9 +737,12 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
                     or type(entry.get("bytes")) is not int or entry["bytes"] != len(payload)
                     or entry.get("sha256") != hashlib.sha256(payload).hexdigest()):
                 raise RuntimeError("handoff_manifest_hash_mismatch")
-    # Recheck pins after reads; a report never authorizes later changed bytes.
+    # Recheck BOTH inputs and their routes around the final digest. A stable
+    # ZIP digest alone cannot validate a changed companion or replaced parent.
+    recheck_inputs()
     if _sha256(package) != expected_sha256:
         raise RuntimeError("handoff_input_changed")
+    recheck_inputs()
     return {"schema": "KHATTRI_STAGED_HANDOFF_CHECK_V1", "integrity": "verified",
             "main_commit": expected_commit, "version": expected_version,
             "zip_sha256": expected_sha256, "cutover_allowed": False,

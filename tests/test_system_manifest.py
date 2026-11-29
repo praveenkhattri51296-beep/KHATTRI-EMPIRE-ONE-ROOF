@@ -579,3 +579,27 @@ class NativeNightlyHaltShapeTests(unittest.TestCase):
         report['stage1']['security_halt']={}
         result=module.channel_preparation_observation(report,now=now)
         self.assertEqual(result['CH1']['state'],'hold_boundary_unconfirmed')
+
+
+class ChannelWrapperFreshnessTests(unittest.TestCase):
+    def test_fresh_suite_cannot_mask_stale_future_missing_or_invalid_nightly(self):
+        for raw,state in (('2026-11-24T00:00:00Z','nightly_stale'),
+                          ('2026-11-25T00:00:01Z','nightly_future'),
+                          (None,'nightly_missing'),('private-non-time','nightly_invalid')):
+            report,now=ChannelPreparationObservationTests().fixture();report['generated_utc']=raw
+            result=module.channel_preparation_observation(report,now=now)
+            self.assertEqual({lane['state'] for lane in result.values()},{state})
+            self.assertTrue(all(lane['execution_authorized'] is False for lane in result.values()))
+            self.assertNotIn('private-non-time',json.dumps(result))
+
+    def test_equivalent_utc_ist_and_freshness_boundary_are_deterministic(self):
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['generated_utc']='2026-11-25T05:30:00+05:30'
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH1']['state'],'reported_ready')
+        self.assertEqual(result['CH1']['observation']['observed_utc'],'2026-11-25T00:00:00+00:00')
+        from datetime import timedelta
+        boundary=module.channel_preparation_observation(report,now=now+timedelta(seconds=600))
+        self.assertEqual(boundary['CH1']['state'],'reported_ready')
+        stale=module.channel_preparation_observation(report,now=now+timedelta(seconds=601))
+        self.assertEqual(stale['CH1']['state'],'nightly_stale')

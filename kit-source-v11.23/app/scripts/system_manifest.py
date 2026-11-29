@@ -386,6 +386,12 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
             for lane in result.values():
                 lane['state'] = 'version_unconfirmed_or_mismatched'
             return result
+    wrapper = source_observation(nightly.get('generated_utc'), now=now, max_age_seconds=600)
+    if wrapper['state'] != 'current':
+        for lane in result.values():
+            lane['state'] = 'nightly_' + wrapper['state']
+            lane['observation'] = dict(wrapper)
+        return result
     stage = nightly.get('stage1')
     if not isinstance(stage, dict):
         return result

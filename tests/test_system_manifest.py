@@ -466,3 +466,40 @@ class SourceFreshnessSnapshotTests(unittest.TestCase):
                 self.assertEqual(module.main(['--kit-root',td,'--snapshot-only']),2)
             result=json.loads(output.getvalue());self.assertIn('generated_ist',result)
             self.assertEqual(list(Path(td).iterdir()),[])
+
+
+class ChannelPreparationObservationTests(unittest.TestCase):
+    def fixture(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        report=dict(generated_utc=now.isoformat(),stage1=dict(owner_pause=False,security_halt=False,
+            suite=dict(generated_utc=now.isoformat()),pillars=[dict(pillar='CH1',state='ready'),
+                dict(pillar='CH2',state='pre_go_prepared_report_only'),dict(pillar='Instagram',state='pre_go_prepared_report_only')]))
+        return report,now
+
+    def test_lanes_are_separate_and_no_revenue_or_execution_claim(self):
+        report,now=self.fixture();result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH1']['state'],'reported_ready')
+        self.assertEqual(result['CH2']['state'],'reported_pre_go_prepared_report_only')
+        for name in ('CH3','Facebook','Trading'):self.assertEqual(result[name]['state'],'not_reported')
+        for lane in result.values():
+            self.assertFalse(lane['execution_authorized']);self.assertFalse(lane['revenue_verified'])
+
+    def test_fresh_nightly_does_not_refresh_old_suite(self):
+        report,now=self.fixture();report['stage1']['suite']['generated_utc']='2026-11-24T00:00:00Z'
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH2']['state'],'stale');self.assertEqual(result['Instagram']['state'],'stale')
+        self.assertEqual(result['CH1']['state'],'reported_ready')
+
+    def test_duplicate_or_private_state_not_forwarded_and_other_lane_survives(self):
+        report,now=self.fixture();report['stage1']['pillars'].append(dict(pillar='CH2',state='private-secret-label'))
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH2']['state'],'invalid');self.assertEqual(result['CH1']['state'],'reported_ready')
+        self.assertNotIn('private-secret-label',json.dumps(result))
+
+    def test_reported_hold_is_read_only_not_a_stop_writer(self):
+        import copy
+        report,now=self.fixture();report['stage1']['owner_pause']=True;original=copy.deepcopy(report)
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH1']['state'],'reported_hold');self.assertEqual(report,original)
+        self.assertEqual(result['Trading']['state'],'not_reported')

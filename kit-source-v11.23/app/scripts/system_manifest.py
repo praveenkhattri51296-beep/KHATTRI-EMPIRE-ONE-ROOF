@@ -368,6 +368,50 @@ def source_observation(value: object, *, now: datetime, max_age_seconds: int) ->
     return result
 
 
+def channel_preparation_observation(nightly: object, *, now: datetime) -> dict:
+    """Observe existing prep reports only; never schedule, block or unlock a lane."""
+    lanes = ('CH1', 'CH2', 'CH3', 'Instagram', 'Facebook', 'Trading')
+    result = {name: dict(state='not_reported', scope='stored_prep_report_only',
+                        execution_authorized=False, revenue_verified=False) for name in lanes}
+    if not isinstance(nightly, dict):
+        return result
+    stage = nightly.get('stage1')
+    if not isinstance(stage, dict):
+        return result
+    rows = stage.get('pillars')
+    if not isinstance(rows, list):
+        return result
+    suite = stage.get('suite') if isinstance(stage.get('suite'), dict) else {}
+    for name in lanes[:-1]:
+        matches = [row for row in rows if isinstance(row, dict) and row.get('pillar') == name]
+        if not matches:
+            continue
+        if len(matches) != 1:
+            result[name]['state'] = 'invalid'
+            continue
+        row = matches[0]
+        # CH1 queue is sampled by nightly; other prep verdicts must retain the
+        # suite producer timestamp, not a refreshed nightly wrapper timestamp.
+        sampled = nightly.get('generated_utc') if name == 'CH1' else suite.get('generated_utc')
+        clock = source_observation(sampled, now=now, max_age_seconds=600)
+        result[name]['observation'] = clock
+        if clock['state'] != 'current':
+            result[name]['state'] = clock['state']
+            continue
+        if stage.get('owner_pause') is True or stage.get('security_halt') is True:
+            result[name]['state'] = 'reported_hold'
+            continue
+        state = row.get('state')
+        allowed = {'ready', 'partial', 'unknown'} if name == 'CH1' else {
+            'pre_go_prepared_report_only', 'pre_staged_not_wired_in_kit',
+            'ch2_prep_partial', 'ch2_prep_pending', 'ch2_prep_error',
+            'igfb_prep_partial', 'igfb_prep_pending', 'igfb_prep_error'}
+        result[name]['state'] = ('reported_' + state if isinstance(state, str) and state in allowed else 'invalid')
+    # Trading is deliberately not inferred from media prep or heartbeat. Its
+    # existing dedicated paper observer remains authoritative for report scope.
+    return result
+
+
 def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None) -> dict:
     now = datetime.now(timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
@@ -413,6 +457,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
         "verification": verification,
         "readiness": readiness_summary(verification),
         "recorded_tests": tests,
+        "channel_preparation": channel_preparation_observation(nightly, now=now),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,
             # Prefer the current worker schema; a malformed canonical value

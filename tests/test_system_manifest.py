@@ -340,3 +340,53 @@ class VerificationReasonCodesTests(unittest.TestCase):
         self.assertEqual(first,module.verification_observation(doc,version,now=now));self.assertEqual(doc,original)
         self.assertEqual(set(first['reasons'].values()),{'fields_correlated_not_authenticated'})
         self.assertFalse(first['independently_verified']);self.assertFalse(first['execution_authorized'])
+
+
+class AdvisoryReadinessTests(unittest.TestCase):
+    def fixture(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        pr=dict(number=218,baseRefName='main',headRefOid='a'*40,observed_utc=now.isoformat(),
+                state='OPEN',isDraft=False,mergeable='MERGEABLE',mergeStateStatus='CLEAN',
+                statusCheckRollup=[dict(name=name,status='COMPLETED',conclusion='SUCCESS')
+                                  for name in ('scoped-pr','scoped-target-metadata','scoped-final')])
+        return pr,now
+
+    def test_coverage_not_overall_completion_or_authorization_even_at_100(self):
+        observation=dict(areas={k:'correlated_supplied_record' for k in module.EVIDENCE_AREAS})
+        pr,now=self.fixture();result=module.readiness_summary(observation,pr,expected_head='a'*40,now=now)
+        self.assertEqual(result['supplied_record_coverage_percent'],100)
+        self.assertIsNone(result['overall_completion_percent'])
+        for key in ('execution_authorized','deployment_authorized','merge_authorized','independently_verified'):
+            self.assertFalse(result[key])
+        self.assertEqual(result['pr_state'],'snapshot_checks_passed_not_authorization')
+
+    def test_head_draft_conflicts_and_check_failures_are_holds(self):
+        for key,value,reason in (('headRefOid','b'*40,'head_mismatch'),('isDraft',True,'draft_or_unknown'),
+                                 ('mergeable','CONFLICTING','merge_state_not_clean'),
+                                 ('statusCheckRollup',[],'checks_missing_or_not_successful')):
+            pr,now=self.fixture();pr[key]=value
+            with self.subTest(key=key):
+                result=module.readiness_summary({},pr,expected_head='a'*40,now=now)
+                self.assertEqual(result['pr_state'],'hold');self.assertIn(reason,result['pr_reasons'])
+
+    def test_stale_future_missing_and_skipped_checks_cannot_clear_hold(self):
+        from datetime import timedelta
+        for delta,reason in ((timedelta(seconds=301),'snapshot_stale'),(timedelta(seconds=-1),'snapshot_in_future')):
+            pr,now=self.fixture();result=module.readiness_summary({},pr,expected_head='a'*40,now=now+delta)
+            self.assertIn(reason,result['pr_reasons'])
+        pr,now=self.fixture();pr['statusCheckRollup'][0]['conclusion']='SKIPPED'
+        self.assertIn('checks_missing_or_not_successful',module.readiness_summary({},pr,expected_head='a'*40,now=now)['pr_reasons'])
+        self.assertEqual(module.readiness_summary({})['pr_state'],'missing')
+
+    def test_readonly_cli_never_writes_or_creates_runtime(self):
+        from unittest import mock
+        import io
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'absent'
+            with mock.patch.object(module,'write_manifest',side_effect=AssertionError('no writes')), \
+                    mock.patch('sys.stdout',new_callable=io.StringIO) as output:
+                self.assertEqual(module.main(['--kit-root',str(root),'--runtime',str(runtime),'--readiness-only']),2)
+            result=json.loads(output.getvalue())
+            self.assertEqual(result['readiness']['supplied_record_coverage_percent'],0)
+            self.assertFalse(runtime.exists());self.assertEqual(list(root.iterdir()),[])

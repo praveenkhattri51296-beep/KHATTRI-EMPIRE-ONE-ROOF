@@ -240,6 +240,61 @@ def _verification_file_observation(runtime: Path, version: dict) -> dict:
     return verification_observation(doc, version)
 
 
+def readiness_summary(observation: dict, pr: object = None, *, expected_head: str | None = None,
+                      now: datetime | None = None) -> dict:
+    """Advisory only: percentages measure supplied-record coverage, not completion."""
+    areas = observation.get('areas', {}) if isinstance(observation, dict) else {}
+    count = sum(areas.get(k) == 'correlated_supplied_record' for k in EVIDENCE_AREAS)
+    result = dict(schema='KHATTRI_READINESS_SUMMARY_V1', correlated_records=count,
+                  required_records=len(EVIDENCE_AREAS), supplied_record_coverage_percent=100 * count / len(EVIDENCE_AREAS),
+                  overall_completion_percent=None, independently_verified=False,
+                  execution_authorized=False, deployment_authorized=False, merge_authorized=False,
+                  rollout_state='hold_independent_native_provider_and_release_acceptance_required',
+                  pr_state='missing', pr_reasons=['snapshot_not_supplied'])
+    if pr is None:
+        return result
+    reasons = []
+    if not isinstance(pr, dict):
+        result.update(pr_state='invalid', pr_reasons=['invalid_snapshot'])
+        return result
+    if not isinstance(expected_head, str) or not re.fullmatch(r'[0-9a-f]{40}', expected_head):
+        reasons.append('expected_head_required')
+    elif pr.get('headRefOid') != expected_head:
+        reasons.append('head_mismatch')
+    raw = pr.get('observed_utc')
+    clock = datetime.now(timezone.utc) if now is None else now
+    if (_time_label(raw) is None or not isinstance(clock, datetime)
+            or clock.tzinfo is None or clock.utcoffset() is None):
+        reasons.append('invalid_snapshot_time')
+    else:
+        try:
+            age = (clock - datetime.fromisoformat(raw.replace('Z', '+00:00'))).total_seconds()
+            if age < 0:
+                reasons.append('snapshot_in_future')
+            elif age > 300:
+                reasons.append('snapshot_stale')
+        except (ValueError, OverflowError):
+            reasons.append('invalid_snapshot_time')
+    if type(pr.get('number')) is not int or pr['number'] != 218 or pr.get('baseRefName') != 'main':
+        reasons.append('pr_identity_mismatch')
+    if pr.get('state') != 'OPEN':
+        reasons.append('pr_not_open')
+    if pr.get('isDraft') is not False:
+        reasons.append('draft_or_unknown')
+    if pr.get('mergeable') != 'MERGEABLE' or pr.get('mergeStateStatus') != 'CLEAN':
+        reasons.append('merge_state_not_clean')
+    checks = pr.get('statusCheckRollup')
+    required = {'scoped-pr', 'scoped-target-metadata', 'scoped-final'}
+    if (not isinstance(checks, list) or not checks
+            or not all(isinstance(c, dict) and isinstance(c.get('name'), str)
+                       and c.get('status') == 'COMPLETED' and c.get('conclusion') == 'SUCCESS' for c in checks)
+            or not required <= {c.get('name') for c in checks if isinstance(c, dict)}):
+        reasons.append('checks_missing_or_not_successful')
+    result.update(pr_state='hold' if reasons else 'snapshot_checks_passed_not_authorization',
+                  pr_reasons=reasons or ['independent_required_checks_reviews_and_release_gates_still_required'])
+    return result
+
+
 def build_manifest(kit_root: Path, runtime: Path) -> dict:
     version = _json(kit_root / "VERSION.json")
     heartbeat = _json(runtime / "heartbeat.json")
@@ -333,11 +388,30 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kit-root", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--runtime", default="runtime")
+    ap.add_argument("--readiness-only", action="store_true", help="Print redacted advisory status without writing or starting anything")
+    ap.add_argument("--expected-head", help="Independently known exact Git head for optional PR snapshot comparison")
     args = ap.parse_args(argv)
+    if args.expected_head is not None and not args.readiness_only:
+        ap.error("--expected-head requires --readiness-only")
     kit_root = Path(args.kit_root).expanduser()
     runtime = Path(args.runtime).expanduser()
     if not runtime.is_absolute():
         runtime = kit_root / runtime
+    if args.readiness_only:
+        observation = _verification_file_observation(runtime, _json(kit_root / 'VERSION.json'))
+        pr_path = runtime / 'pr218-readiness.json'
+        pr = _json(pr_path)
+        if not pr:
+            try:
+                _plain_route(pr_path.absolute().parent)
+                pr_path.lstat()
+            except FileNotFoundError:
+                pr = None
+            except OSError:
+                pass
+        print(json.dumps(dict(verification=observation, readiness=readiness_summary(
+            observation, pr, expected_head=args.expected_head)), sort_keys=True))
+        return 2  # Report only, never a GO or an executor.
     try:
         target = write_manifest(kit_root, runtime)
     except (OSError, ValueError):

@@ -1309,3 +1309,65 @@ class NativeWindowsOwnershipTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StableSupervisorObservationTests(unittest.TestCase):
+    raw=b'{"pid":619,"cycle":1,"updated_at_utc":"2026-11-25T17:08:30Z"}'
+
+    def test_malformed_extensions_or_encoding_never_count_as_heartbeat(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'heartbeat.json'
+            variants=[self.raw[:-1]+b',"extra":'+v+b'}' for v in (b'NaN',b'Infinity',b'1e9999')]
+            variants.append(self.raw.decode().encode('utf-16'))
+            for raw in variants:
+                with self.subTest(size=len(raw)):
+                    path.write_bytes(raw);self.assertIsNone(SUP._heartbeat(path))
+                    self.assertEqual(path.read_bytes(),raw)
+
+    def test_linked_parent_refused_before_open_for_progress_and_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();(real/'VERSION.json').write_bytes(self.raw)
+            alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            with mock.patch.object(SUP.os,'open',side_effect=AssertionError('no linked read')):
+                self.assertEqual(SUP._read_report(alias/'VERSION.json'),{})
+                with self.assertRaisesRegex(OSError,'version_unavailable'):SUP._manifest_id(alias)
+
+    def test_initial_open_replacement_or_fifo_is_refused_without_blocking(self):
+        kinds=['regular']+(['fifo'] if hasattr(os,'mkfifo') else [])
+        for kind in kinds:
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);path=root/'heartbeat.json';path.write_bytes(self.raw);real=SUP.os.open
+                def swap(name,flags,*args,**kwargs):
+                    if Path(name)==path:
+                        path.rename(root/'parked')
+                        if kind=='fifo':
+                            self.assertTrue(flags & os.O_NONBLOCK);os.mkfifo(path)
+                        else:path.write_bytes(self.raw)
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(SUP.os,'open',side_effect=swap):
+                    self.assertIsNone(SUP._heartbeat(path))
+                self.assertEqual((root/'parked').read_bytes(),self.raw)
+
+    def test_parent_replaced_with_same_file_inode_is_not_a_stable_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'kit';folder.mkdir();path=folder/'VERSION.json';path.write_bytes(b'{}')
+            real=SUP.os.open
+            def swap(name,flags,*args,**kwargs):
+                if Path(name)==path:
+                    folder.rename(root/'parked');folder.mkdir();(root/'parked'/'VERSION.json').rename(path)
+                return real(name,flags,*args,**kwargs)
+            with mock.patch.object(SUP.os,'open',side_effect=swap),self.assertRaisesRegex(OSError,'version_unavailable'):
+                SUP._manifest_id(folder)
+            self.assertEqual(path.read_bytes(),b'{}')
+
+    def test_invalid_heartbeat_cannot_start_sidecars_until_valid_progress_returns(self):
+        with tempfile.TemporaryDirectory() as td:
+            model=OwnedModel(Path(td))
+            def step(m):
+                if m.now==2:m.heartbeat.write_bytes(self.raw[:-1]+b',"extra":NaN}')
+                if 2<=m.now<=6:self.assertEqual(set(m.jobs),{'worker'})
+                if m.now==6:m.heartbeat.write_bytes(self.raw)
+                if m.now==8:
+                    self.assertEqual(len(m.jobs),6);m.interrupt()
+            self.assertEqual(model.run(step),0)
+            self.assertEqual(model.jobs,{})

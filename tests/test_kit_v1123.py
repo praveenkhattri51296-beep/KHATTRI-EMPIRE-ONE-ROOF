@@ -2287,7 +2287,9 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/legal_uploader_executor.py": "4f1fb1394657c6bb1f61b7face0c129cba024847e0ca58e4d2c1b56b54f706d4",
         "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
         "app/scripts/thermal_guard.py": "376133595ce23ae5114b8abe6486f31550813f4bf600b2f4ff102ad28d958c7f",
-        "app/scripts/laptop_runtime_mirror.py": "afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2",
+        # Reviewed bridge publication/ancestor/strict JSON guards through dab9dc4.
+        # Prior source pin: afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2.
+        "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
         "app/scripts/system_manifest.py": "f43ed77d06b126fd20dcc608b4bd66ce4e0234d85281425ccd2e86ac9d174d49",
         "app/scripts/ch2_prep.py": "e2bf78d34bc471df982b057e02ab185915c0dcf94096ce7fc7dd5d8da1c13cc0",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
@@ -2295,13 +2297,16 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/stage1_suite.py": "2dea7c9d6f262c2dd5a009bf9e672949add25829bf564ac9db58f6fdc63038d4",
         "app/scripts/sovereign_scheduler.py": "93b4b239e2620fa31093cb1cf401d14d8c14bcdcad8d4e118dd5b66eece85aaa",
         "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-        # Same owned observer/retry loop; sanitized write-failure visibility only.
-        "app/scripts/auto_updater.py": "897b784372891f1d48a4a3d48eaadf96eaca96a2c5f98639fb957a4d4dbb1c68",
+        # Same owned observer: cutover marker hold and stable SHA-index reader.
+        # Prior source pin: 897b784372891f1d48a4a3d48eaadf96eaca96a2c5f98639fb957a4d4dbb1c68.
+        "app/scripts/auto_updater.py": "e7813aa4890dedffc25430471304ed95b8cc197b0ef3e6eb7565eef721933b86",
         "app/scripts/nightly_status.py": "28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
-        # and watch path; regression checks registration failure and STOP races.
-        "app/scripts/core_supervisor.py": "f206465783ad49046ba1fdfae2b60207856b06b93267ee3ef9b19347d4e809a2",
+        # and watch path; stable manifest/progress reads cannot accept malformed
+        # JSON or linked/replaced observations as permission to start sidecars.
+        # Prior source pin: f206465783ad49046ba1fdfae2b60207856b06b93267ee3ef9b19347d4e809a2.
+        "app/scripts/core_supervisor.py": "466d54f05f0948b2d09a118125250ca4431d3f752a4974e75f9f4c5074f98032",
         "app/scripts/health_doctor.py": "84deb0269f0968e5586001134f20c6ced60de73f003765adb18d85dd350d181e",
         # Header truth correction only; executable AST matches the prior kit.
         "app/scripts/alert_hook.py": "1e955ac07f6551ecb35b6576f18a0e9218ca4c27f74316a37173cb1456b342ba",

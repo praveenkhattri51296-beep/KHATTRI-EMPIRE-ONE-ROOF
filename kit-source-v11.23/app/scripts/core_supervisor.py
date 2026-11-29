@@ -14,6 +14,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -191,17 +192,65 @@ def _unique_report_fields(pairs):
     return result
 
 
+def _read_report_bytes(path: Path) -> bytes:
+    """Bounded stable local observation, never a lease for later operations."""
+    def fingerprint(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    def route_identity():
+        result = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise OSError("report_route_unsafe")
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+
+    try:
+        path = path.absolute()
+        route = route_identity()
+        named = path.lstat()
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, "st_file_attributes", 0) & 0x400
+                or not 0 < named.st_size <= 262_144):
+            return b""
+        flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            opened = os.fstat(stream.fileno())
+            # Windows path/fd ctime representations can differ. Compare ctime
+            # only within each observation domain, not across path and handle.
+            if fingerprint(opened)[:6] != fingerprint(named)[:6]:
+                return b""
+            raw = stream.read(262_145)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(opened):
+                return b""
+        if (len(raw) != named.st_size or len(raw) > 262_144
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
+            return b""
+        return raw
+    except (OSError, ValueError):
+        return b""
+
+
+def _report_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite_progress_field")
+    return number
+
+
 def _read_report(path: Path) -> dict:
-    if _plain_file(path):
-        try:
-            with path.open("rb") as stream:
-                raw = stream.read(262_145)
-            if len(raw) <= 262_144:
-                doc = json.loads(raw, object_pairs_hook=_unique_report_fields)
-                if isinstance(doc, dict):
-                    return doc
-        except (OSError, ValueError, RecursionError):
-            pass
+    try:
+        raw = _read_report_bytes(path)
+        if raw:
+            doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_report_fields,
+                             parse_float=_report_number, parse_constant=_report_number)
+            if isinstance(doc, dict):
+                return doc
+    except (ValueError, UnicodeError, RecursionError):
+        pass
     return {}
 
 
@@ -224,12 +273,8 @@ def _heartbeat(path: Path):
 
 
 def _manifest_id(kit: Path) -> str:
-    path = kit / "VERSION.json"
-    if not _plain_file(path):
-        raise OSError("version_unavailable")
-    with path.open("rb") as stream:
-        raw = stream.read(262_145)
-    if not 0 < len(raw) <= 262_144:
+    raw = _read_report_bytes(kit / "VERSION.json")
+    if not raw:
         raise OSError("version_unavailable")
     return hashlib.sha256(raw).hexdigest()
 

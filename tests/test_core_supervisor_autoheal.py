@@ -117,6 +117,19 @@ class OwnedModel:
 
 
 class SupervisorReportParsingTests(unittest.TestCase):
+    def test_any_cutover_journal_presence_holds_without_reading_or_clearing(self):
+        with tempfile.TemporaryDirectory() as td:
+            kit=Path(td);runtime=kit/'runtime';runtime.mkdir()
+            for folder in (kit,kit/'app',runtime):
+                folder.mkdir(exist_ok=True)
+                marker=folder/'CUTOVER-JOURNAL.json'
+                marker.write_text('{not trusted json')
+                self.assertEqual(SUP.halt_reason(kit,runtime),'cutover_recovery_required')
+                self.assertEqual(marker.read_text(),'{not trusted json')
+                marker.unlink()
+            marker=runtime/'CUTOVER-JOURNAL.json';marker.symlink_to(runtime/'absent')
+            self.assertEqual(SUP.halt_reason(kit,runtime),'cutover_recovery_required')
+
     def test_status_write_failure_is_visible_and_next_write_recovers(self):
         with tempfile.TemporaryDirectory() as td:
             runtime = Path(td)

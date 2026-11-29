@@ -109,6 +109,7 @@ def halt_reason(kit: Path, runtime: Path) -> str | None:
                         ("SECURITY-HALT", "security_halt"), ("SECURITY-HALT.flag", "security_halt"),
                         ("ROLLBACK-REQUESTED", "rollback_requested"), ("ROLLBACK-REQUESTED.flag", "rollback_requested"),
                         ("UPDATE-HEALTH-REQUIRED.json", "update_health_unreconciled"),
+                        ("CUTOVER-JOURNAL.json", "cutover_recovery_required"),
                         (RESTART_MARKER, "kit_restart_required")):
         for folder in (kit, kit / "app", runtime):
             try:

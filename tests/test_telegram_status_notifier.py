@@ -300,3 +300,18 @@ class MilestoneDeliveryTests(unittest.TestCase):
                  patch('runpy.run_path',return_value={'milestone_tick':hook}):
                 self.assertEqual(nightly['_write_once'](root,root,root/'nightly-status.json'),0)
             hook.assert_called_once_with(root)
+
+
+    def test_post_send_persistence_failure_leaves_inflight_not_replayed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);send=Mock(return_value='sent')
+            save=tsn._save_milestones
+            calls=[]
+            def flaky(runtime,doc):
+                calls.append(1)
+                if len(calls)==3:raise OSError('fixture')
+                return save(runtime,doc)
+            with patch.object(tsn,'_save_milestones',side_effect=flaky),self.assertRaises(OSError):
+                tsn.milestone_tick(root,now=1000,sender=send)
+            self.assertEqual(tsn.milestone_tick(root,now=1010,sender=send),'unknown')
+            self.assertEqual(send.call_count,1)

@@ -645,8 +645,95 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
                           "native_health_and_restart_acceptance"]}
 
 
+
+def inspect_cutover_recovery(journal: Path, active_manifest: Path, backup_manifest: Path, *,
+                             old_sha256: str, new_sha256: str, expected_version: str) -> dict:
+    """Inspect crash state without executing a transaction or trusting journal paths.
+
+    Manifest locations and digests are supplied independently of the journal.
+    Hashes identify manifests only, NOT the integrity/approval of whole generations.
+    No recommended disposition grants authority to rename, start or clear a halt.
+    """
+    _build_minor(expected_version)
+    if (not all(re.fullmatch(r"[0-9a-f]{64}", p or "") for p in (old_sha256, new_sha256))
+            or old_sha256 == new_sha256):
+        raise RuntimeError("recovery_independent_pins_required")
+
+    def read(path, *, optional=False):
+        path = path.absolute()
+        for ancestor in reversed(path.parents):
+            info = ancestor.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise RuntimeError("recovery_path_unsafe")
+        try:
+            before = path.lstat()
+        except FileNotFoundError:
+            if optional:
+                return None
+            raise
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                or before.st_size > 262144 or getattr(before, "st_file_attributes", 0) & 0x400):
+            raise RuntimeError("recovery_input_unsafe")
+        fields = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_nlink)
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(path, flags), "rb") as stream:
+            if fields(os.fstat(stream.fileno())) != fields(before):
+                raise RuntimeError("recovery_input_changed")
+            raw = stream.read(262145)
+            after = os.fstat(stream.fileno())
+        if len(raw) != before.st_size or fields(before) != fields(after) or fields(path.lstat()) != fields(before):
+            raise RuntimeError("recovery_input_changed")
+        return raw
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate recovery field")
+            result[key] = value
+        return result
+
+    raw = read(journal)
+    doc = json.loads(raw, object_pairs_hook=unique)
+    fields = {"schema", "transaction_id", "phase", "old_manifest_sha256", "new_manifest_sha256", "version"}
+    phases = {"prepared", "old_parked", "new_active", "health_confirmed", "committed", "rollback_pending", "rolled_back"}
+    if (not isinstance(doc, dict) or set(doc) != fields
+            or doc.get("schema") != "KHATTRI_CUTOVER_JOURNAL_V1"
+            or not isinstance(doc.get("transaction_id"), str)
+            or not re.fullmatch(r"[0-9a-f]{32}", doc["transaction_id"])
+            or not isinstance(doc.get("phase"), str) or doc["phase"] not in phases
+            or doc.get("version") != expected_version
+            or doc.get("old_manifest_sha256") != old_sha256
+            or doc.get("new_manifest_sha256") != new_sha256):
+        raise RuntimeError("recovery_journal_invalid")
+    active, backup = read(active_manifest, optional=True), read(backup_manifest, optional=True)
+    digest = lambda raw: hashlib.sha256(raw).hexdigest() if raw is not None else None
+    a, b, phase = digest(active), digest(backup), doc["phase"]
+    disposition = "hold_inconsistent_state"
+    if phase == "prepared" and a == old_sha256 and b in (None, old_sha256):
+        disposition = "old_generation_manifest_present"
+    elif phase in ("old_parked", "rollback_pending") and a in (None, new_sha256) and b == old_sha256:
+        disposition = "backup_manifest_available_for_reviewed_restore"
+    elif phase in ("new_active", "health_confirmed", "committed") and a == new_sha256 and b == old_sha256:
+        disposition = {"new_active": "health_acceptance_required", "health_confirmed": "independent_acceptance_required",
+                       "committed": "committed_manifest_pair_observed"}[phase]
+    elif phase == "rolled_back" and a == old_sha256 and b in (None, old_sha256):
+        disposition = "rollback_manifest_observed"
+    # Re-observe all inputs before reporting; no receipt is a lease for later writes.
+    if read(journal) != raw or read(active_manifest, optional=True) != active or read(backup_manifest, optional=True) != backup:
+        raise RuntimeError("recovery_input_changed")
+    return dict(schema="KHATTRI_CUTOVER_RECOVERY_INSPECTION_V1", phase=phase,
+                disposition=disposition, cutover_allowed=False, rollback_allowed=False,
+                whole_generation_verified=False, live_install_modified=False)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministically build a v11 laptop kit.")
+    ap.add_argument("--inspect-cutover-journal", type=Path, help="Read-only crash journal/manifest observation")
+    ap.add_argument("--active-manifest", type=Path)
+    ap.add_argument("--backup-manifest", type=Path)
+    ap.add_argument("--old-manifest-sha256")
+    ap.add_argument("--new-manifest-sha256")
     ap.add_argument("--check-package", type=Path, help="Read-only staged ZIP handoff check; never applies")
     ap.add_argument("--companion", type=Path, help="Staged SHA256 companion index")
     ap.add_argument("--expected-sha256", help="Independently reviewed ZIP digest")
@@ -661,6 +748,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", default="dist", help="Output dir (default dist/)")
     args = ap.parse_args(argv)
 
+    recovery_args = (args.active_manifest, args.backup_manifest, args.old_manifest_sha256, args.new_manifest_sha256)
+    if args.inspect_cutover_journal is not None:
+        if (not all(recovery_args) or args.check_package or args.offline_demo or args.require_clean_pin
+                or args.companion or args.expected_sha256):
+            ap.error("journal inspection requires independent manifest paths and pins; no build/check modes")
+        try:
+            report = inspect_cutover_recovery(args.inspect_cutover_journal, args.active_manifest,
+                args.backup_manifest, old_sha256=args.old_manifest_sha256,
+                new_sha256=args.new_manifest_sha256, expected_version=args.version)
+        except (OSError, ValueError, RuntimeError, RecursionError):
+            print("KIT_RECOVERY_HOLD reason=invalid_or_unavailable_state")
+            return 1
+        print(json.dumps(report, sort_keys=True))
+        return 0 if report["disposition"] != "hold_inconsistent_state" else 1
+    if any(value is not None for value in recovery_args):
+        ap.error("recovery arguments require inspect-cutover-journal")
     if args.check_package is not None:
         if (args.companion is None or args.expected_sha256 is None or args.main_commit is None
                 or args.offline_demo or args.require_clean_pin):

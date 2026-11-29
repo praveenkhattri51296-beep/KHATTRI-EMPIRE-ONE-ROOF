@@ -302,3 +302,58 @@ class StagedPackageHandoffTests(unittest.TestCase):
             os.link(p,Path(td)/'alias.zip')
             with patch.object(b,'_load',side_effect=loader),self.assertRaisesRegex(RuntimeError,'handoff_input_not_plain'):
                 b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+
+
+class CutoverRecoveryInspectionTests(unittest.TestCase):
+    def inspect(self, root, phase_name, active=b'new', backup=b'old', **changes):
+        from tools import build_laptop_kit as b
+        old,new=hashlib.sha256(b'old').hexdigest(),hashlib.sha256(b'new').hexdigest()
+        j,a,k=root/'CUTOVER-JOURNAL.json',root/'active.json',root/'backup.json'
+        doc=dict(schema='KHATTRI_CUTOVER_JOURNAL_V1',transaction_id='a'*32,phase=phase_name,
+                 old_manifest_sha256=old,new_manifest_sha256=new,version='11.44.0')
+        doc.update(changes);j.write_text(json.dumps(doc))
+        if active is not None:a.write_bytes(active)
+        if backup is not None:k.write_bytes(backup)
+        before={p.name:p.read_bytes() for p in root.iterdir()}
+        report=b.inspect_cutover_recovery(j,a,k,old_sha256=old,new_sha256=new,expected_version='11.44.0')
+        self.assertEqual(before,{p.name:p.read_bytes() for p in root.iterdir()})
+        self.assertFalse(report['cutover_allowed']);self.assertFalse(report['rollback_allowed'])
+        self.assertFalse(report['whole_generation_verified'])
+        return report
+
+    def test_all_crash_phases_classified_without_mutation(self):
+        cases=[('prepared',b'old',None,'old_generation_manifest_present'),
+               ('old_parked',None,b'old','backup_manifest_available_for_reviewed_restore'),
+               ('new_active',b'new',b'old','health_acceptance_required'),
+               ('health_confirmed',b'new',b'old','independent_acceptance_required'),
+               ('committed',b'new',b'old','committed_manifest_pair_observed'),
+               ('rollback_pending',b'new',b'old','backup_manifest_available_for_reviewed_restore'),
+               ('rolled_back',b'old',None,'rollback_manifest_observed')]
+        for phase,active,backup,want in cases:
+            with self.subTest(phase=phase),tempfile.TemporaryDirectory() as td:
+                self.assertEqual(self.inspect(Path(td),phase,active,backup)['disposition'],want)
+
+    def test_missing_or_corrupt_backup_holds(self):
+        for backup in (None,b'corrupt'):
+            with self.subTest(backup=backup),tempfile.TemporaryDirectory() as td:
+                self.assertEqual(self.inspect(Path(td),'new_active',backup=backup)['disposition'],'hold_inconsistent_state')
+
+    def test_wrong_pins_phase_version_or_journal_supplied_paths_refused(self):
+        for changes in ({'phase':'execute'},{'version':'11.45.0'},{'old_manifest_sha256':'0'*64},
+                        {'destination':'D:\\unexpected'},{'transaction_id':'../escape'}):
+            with self.subTest(changes=changes),tempfile.TemporaryDirectory() as td,self.assertRaises(RuntimeError):
+                self.inspect(Path(td),'prepared',active=b'old',**changes)
+
+    def test_cli_inspection_is_executable_and_fail_closed(self):
+        import subprocess,sys
+        from tools import build_laptop_kit as b
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.inspect(root,'new_active')
+            result=subprocess.run([sys.executable,'-B',str(Path(b.__file__)),
+                '--inspect-cutover-journal',str(root/'CUTOVER-JOURNAL.json'),
+                '--active-manifest',str(root/'active.json'),'--backup-manifest',str(root/'backup.json'),
+                '--old-manifest-sha256',hashlib.sha256(b'old').hexdigest(),
+                '--new-manifest-sha256',hashlib.sha256(b'new').hexdigest(),'--version','11.44.0'],
+                capture_output=True,text=True,timeout=15)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertFalse(json.loads(result.stdout)['cutover_allowed'])

@@ -2301,7 +2301,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; regression checks registration failure and STOP races.
-        "app/scripts/core_supervisor.py": "de0df0ccc4bf33e1dcd28750be8798497e482286d24a72300065ec4e77bf5aa5",
+        "app/scripts/core_supervisor.py": "f206465783ad49046ba1fdfae2b60207856b06b93267ee3ef9b19347d4e809a2",
         "app/scripts/health_doctor.py": "84deb0269f0968e5586001134f20c6ced60de73f003765adb18d85dd350d181e",
         # Header truth correction only; executable AST matches the prior kit.
         "app/scripts/alert_hook.py": "1e955ac07f6551ecb35b6576f18a0e9218ca4c27f74316a37173cb1456b342ba",

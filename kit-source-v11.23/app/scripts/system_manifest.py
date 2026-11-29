@@ -573,16 +573,29 @@ def isolated_paper_backtest(prices: list, positions: list, *, cost_bps: float = 
             or not all(type(v) is int and v in (0, 1) for v in positions)):
         raise ValueError('invalid_paper_fixture')
     equity, previous = 1.0, 0
+    peak, max_drawdown, turnover = 1.0, 0.0, 0
     for index, position in enumerate(positions):
-        fee = abs(position-previous) * cost_bps / 10000
+        change = abs(position-previous)
+        turnover += change
+        fee = change * cost_bps / 10000
         equity *= 1 - fee
-        equity *= 1 + position * (prices[index+1] / prices[index] - 1)
+        # Count entry-cost drawdown even if the subsequent interval recovers.
+        max_drawdown = max(max_drawdown, 1 - equity / peak)
+        if position:
+            equity *= prices[index+1] / prices[index]
         if not math.isfinite(equity):
             raise ValueError('paper_numeric_overflow')
+        peak = max(peak, equity)
+        max_drawdown = max(max_drawdown, 1 - equity / peak)
         previous = position
+    turnover += previous
     equity *= 1 - previous * cost_bps / 10000  # Explicit final liquidation cost.
+    max_drawdown = max(max_drawdown, 1 - equity / peak)
     return dict(schema='KHATTRI_ISOLATED_PAPER_BACKTEST_V1', scope='caller_fixture_only',
                 intervals=len(positions), final_equity_multiple=equity,
+                max_drawdown_percent=100 * max_drawdown, turnover_units=turnover,
+                exposed_intervals=sum(positions), cost_bps=cost_bps,
+                drawdown_scope='fixture_interval_endpoints_and_cost_events_only',
                 live_trades=0, network_calls=0, real_money_authorized=False,
                 strategy_validated=False, revenue_verified=False)
 

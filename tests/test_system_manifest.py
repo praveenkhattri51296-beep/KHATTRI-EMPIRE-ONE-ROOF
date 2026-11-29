@@ -652,3 +652,29 @@ class SafeOfflinePrepCommandTests(unittest.TestCase):
                 self.assertEqual(module.main(['--kit-root',td,'--safe-prep-check']),2)
             result=json.loads(output.getvalue());self.assertIn('generated_ist',result['snapshot'])
             self.assertFalse(result['prep']['deployment_authorized']);self.assertEqual(list(Path(td).iterdir()),[])
+
+
+class IsolatedPaperRiskMetricsTests(unittest.TestCase):
+    def test_known_drawdown_and_cost_liquidation_are_measured(self):
+        result=module.isolated_paper_backtest([100,120,90,100],[1,1,1])
+        self.assertAlmostEqual(result['max_drawdown_percent'],25)
+        self.assertAlmostEqual(result['final_equity_multiple'],1)
+        self.assertEqual(result['turnover_units'],2);self.assertEqual(result['exposed_intervals'],3)
+        fees=module.isolated_paper_backtest([100,100],[1],cost_bps=100)
+        self.assertAlmostEqual(fees['max_drawdown_percent'],1.99)
+        self.assertFalse(fees['strategy_validated']);self.assertFalse(fees['revenue_verified'])
+
+    def test_flat_exposure_does_not_overflow_on_extreme_unused_price_ratio(self):
+        result=module.isolated_paper_backtest([1e-300,1e12],[0])
+        self.assertEqual(result['final_equity_multiple'],1)
+        self.assertEqual(result['max_drawdown_percent'],0)
+        self.assertEqual(result['turnover_units'],0)
+        with self.assertRaisesRegex(ValueError,'paper_numeric_overflow'):
+            module.isolated_paper_backtest([1e-300,1e12],[1])
+
+    def test_turnover_and_inputs_deterministic_without_mutation(self):
+        prices=[100,110,100,110];positions=[1,0,1]
+        result=module.isolated_paper_backtest(prices,positions,cost_bps=10)
+        self.assertEqual(result['turnover_units'],4)
+        self.assertEqual(result,module.isolated_paper_backtest(prices,positions,cost_bps=10))
+        self.assertEqual(prices,[100,110,100,110]);self.assertEqual(positions,[1,0,1])

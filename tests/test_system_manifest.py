@@ -678,3 +678,52 @@ class IsolatedPaperRiskMetricsTests(unittest.TestCase):
         self.assertEqual(result['turnover_units'],4)
         self.assertEqual(result,module.isolated_paper_backtest(prices,positions,cost_bps=10))
         self.assertEqual(prices,[100,110,100,110]);self.assertEqual(positions,[1,0,1])
+
+
+class IsolatedPaperInvariantCoverageTests(unittest.TestCase):
+    def test_all_long_flat_sequences_match_independent_decimal_reference(self):
+        from decimal import Decimal
+        from itertools import product
+        prices=[100,125,75,150,90]
+        for positions in product((0,1),repeat=4):
+            for cost in (0,10,100,10000):
+                with self.subTest(positions=positions,cost=cost):
+                    equity=Decimal(1);previous=0;rate=Decimal(cost)/10000
+                    for index,position in enumerate(positions):
+                        equity*=1-abs(position-previous)*rate
+                        if position:equity*=Decimal(prices[index+1])/Decimal(prices[index])
+                        previous=position
+                    equity*=1-previous*rate
+                    result=module.isolated_paper_backtest(prices,list(positions),cost_bps=cost)
+                    self.assertAlmostEqual(result['final_equity_multiple'],float(equity),places=12)
+                    self.assertGreaterEqual(result['max_drawdown_percent'],0)
+                    self.assertLessEqual(result['max_drawdown_percent'],100)
+                    self.assertEqual(result['network_calls'],0);self.assertEqual(result['live_trades'],0)
+                    self.assertFalse(result['real_money_authorized'])
+
+    def test_flat_portfolio_unaffected_by_prices_or_cost(self):
+        for prices in ([100,1,10000],[1e-300,1e12,1e-300],[2,2,2]):
+            for cost in (0,9999,10000):
+                result=module.isolated_paper_backtest(prices,[0,0],cost_bps=cost)
+                self.assertEqual(result['final_equity_multiple'],1)
+                self.assertEqual(result['max_drawdown_percent'],0)
+                self.assertEqual(result['turnover_units'],0)
+
+    def test_zero_cost_long_compounding_telescopes_and_cost_never_improves_equity(self):
+        prices=[100,125,75,150,90]
+        base=module.isolated_paper_backtest(prices,[1,1,1,1])
+        self.assertAlmostEqual(base['final_equity_multiple'],prices[-1]/prices[0])
+        previous=base['final_equity_multiple']
+        for cost in (1,10,100,1000,10000):
+            result=module.isolated_paper_backtest(prices,[1,1,1,1],cost_bps=cost)
+            self.assertLessEqual(result['final_equity_multiple'],previous)
+            previous=result['final_equity_multiple']
+        self.assertEqual(previous,0)
+
+    def test_bad_cost_and_exposure_never_silently_coerce_into_paper_results(self):
+        for cost in (True,-1,10001,float('nan'),float('inf'),'10',None):
+            with self.subTest(cost=cost),self.assertRaises(ValueError):
+                module.isolated_paper_backtest([100,101],[1],cost_bps=cost)
+        for positions in ([2],[-1],[1.0],['1']):
+            with self.subTest(positions=positions),self.assertRaises(ValueError):
+                module.isolated_paper_backtest([100,101],positions)

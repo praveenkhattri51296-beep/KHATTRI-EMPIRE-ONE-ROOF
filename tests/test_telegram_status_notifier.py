@@ -315,3 +315,77 @@ class MilestoneDeliveryTests(unittest.TestCase):
                 tsn.milestone_tick(root,now=1000,sender=send)
             self.assertEqual(tsn.milestone_tick(root,now=1010,sender=send),'unknown')
             self.assertEqual(send.call_count,1)
+
+
+class MilestoneReconciliationTests(unittest.TestCase):
+    def fixture(self, root):
+        import hashlib
+        from datetime import datetime, timezone
+        (root/'core-supervisor-status.json').write_text(json.dumps(dict(
+            schema='KHATTRI_CORE_SUPERVISOR_V1', generated_utc=datetime.fromtimestamp(1000,timezone.utc).isoformat(),
+            supervisor_state='running',publish_authorized=False)))
+        self.assertEqual(tsn.milestone_tick(root,now=1000,sender=Mock(return_value='unknown')),'unknown')
+        raw=(root/tsn.MILESTONE_OUTBOX).read_bytes()
+        return dict(schema='KHATTRI_TELEGRAM_RECONCILE_V1',outbox_sha256=hashlib.sha256(raw).hexdigest(),
+                    sequence=1,state='running',decision='retire_without_resend')
+
+    def test_exact_retirement_never_resends_or_claims_delivery_and_unblocks_new_state(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);decision=self.fixture(root)
+            receipt=root/tsn.MILESTONE_RECONCILE;receipt.write_text(json.dumps(decision));original=receipt.read_bytes()
+            send=Mock(return_value='sent')
+            self.assertEqual(tsn.milestone_tick(root,now=1001,sender=send),'retired_without_resend')
+            send.assert_not_called()
+            doc=tsn._read_json(root/tsn.MILESTONE_OUTBOX)
+            self.assertFalse(doc['last_reconciliation']['delivery_confirmed'])
+            self.assertIsNone(doc['pending'])
+            self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'deduplicated')
+            report=tsn._read_json(root/'core-supervisor-status.json');report['supervisor_state']='degraded'
+            (root/'core-supervisor-status.json').write_text(json.dumps(report))
+            self.assertEqual(tsn.milestone_tick(root,now=1003,sender=send),'sent')
+            self.assertEqual(send.call_count,1)
+            self.assertEqual(receipt.read_bytes(),original)
+
+    def test_stale_wrong_scope_and_replay_requests_do_not_clear_unknown(self):
+        variants=[{'sequence':2},{'sequence':True},{'state':'degraded'},
+                  {'outbox_sha256':'0'*64},{'decision':'retry'},
+                  {'decision':'delivered'},{'extra_path':'untrusted'}]
+        for changes in variants:
+            with self.subTest(changes=changes),tempfile.TemporaryDirectory() as td:
+                root=Path(td);decision=self.fixture(root);decision.update(changes)
+                (root/tsn.MILESTONE_RECONCILE).write_text(json.dumps(decision))
+                before=(root/tsn.MILESTONE_OUTBOX).read_bytes();send=Mock()
+                self.assertEqual(tsn.milestone_tick(root,now=1001,sender=send),'unknown')
+                self.assertEqual((root/tsn.MILESTONE_OUTBOX).read_bytes(),before)
+                send.assert_not_called()
+
+    def test_failed_retirement_write_preserves_unknown_and_retries_only_local_decision(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);decision=self.fixture(root)
+            (root/tsn.MILESTONE_RECONCILE).write_text(json.dumps(decision));send=Mock()
+            before=(root/tsn.MILESTONE_OUTBOX).read_bytes()
+            with patch.object(tsn,'_save_milestones',side_effect=OSError('fixture')),self.assertRaises(OSError):
+                tsn.milestone_tick(root,now=1001,sender=send)
+            self.assertEqual((root/tsn.MILESTONE_OUTBOX).read_bytes(),before)
+            self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'retired_without_resend')
+            send.assert_not_called()
+
+    def test_receipt_symlink_or_corrupt_json_cannot_reconcile(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);decision=self.fixture(root);target=root/tsn.MILESTONE_RECONCILE;send=Mock()
+            target.write_text('{bad')
+            self.assertEqual(tsn.milestone_tick(root,now=1001,sender=send),'unknown')
+            target.unlink();other=root/'decision.json';other.write_text(json.dumps(decision));target.symlink_to(other)
+            self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'unknown')
+            send.assert_not_called()
+
+    def test_old_receipt_cannot_clear_later_event(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);decision=self.fixture(root)
+            (root/tsn.MILESTONE_RECONCILE).write_text(json.dumps(decision))
+            self.assertEqual(tsn.milestone_tick(root,now=1001,sender=Mock()),'retired_without_resend')
+            report=tsn._read_json(root/'core-supervisor-status.json');report['supervisor_state']='degraded'
+            (root/'core-supervisor-status.json').write_text(json.dumps(report));send=Mock(return_value='unknown')
+            self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'unknown')
+            self.assertEqual(tsn.milestone_tick(root,now=1003,sender=send),'unknown')
+            self.assertEqual(send.call_count,1)

@@ -217,6 +217,7 @@ def notify_once(runtime_dir: Path, env_path: Path | None = None) -> tuple[bool, 
 
 MILESTONE_OUTBOX = 'telegram-milestones.json'
 MILESTONE_SCHEMA = 'KHATTRI_TELEGRAM_MILESTONES_V1'
+MILESTONE_RECONCILE = 'telegram-milestone-reconcile.json'
 _MILESTONE_STATES = frozenset(('running', 'degraded', 'holding', 'stopped'))
 
 
@@ -254,6 +255,44 @@ def _deliver_milestone(text: str) -> str:
     return 'sent' if send_telegram_message(token, chat, text) else 'unknown'
 
 
+
+def _reconcile_unknown(runtime: Path, doc: dict) -> str:
+    """Consume only exact local retire-without-resend evidence; never delivery proof.
+
+    Called by the same single owned nightly writer as milestone_tick. The local
+    decision must bind the current outbox bytes and event; stale receipts cannot
+    clear later ambiguity. The receipt is retained, not deleted or retimestamped.
+    """
+    import hashlib
+    pending = doc.get('pending')
+    if not isinstance(pending, dict) or pending.get('phase') not in ('unknown', 'inflight'):
+        return 'hold'
+    raw = _read_local_bytes(runtime / MILESTONE_OUTBOX)
+    decision = _read_json(runtime / MILESTONE_RECONCILE)
+    keys = {'schema', 'outbox_sha256', 'sequence', 'state', 'decision'}
+    if (raw is None or not decision or set(decision) != keys
+            or decision.get('schema') != 'KHATTRI_TELEGRAM_RECONCILE_V1'
+            or decision.get('decision') != 'retire_without_resend'
+            or type(decision.get('sequence')) is not int
+            or decision['sequence'] != doc['sequence']
+            or decision.get('state') != pending['state']
+            or decision.get('outbox_sha256') != hashlib.sha256(raw).hexdigest()):
+        return 'unknown'
+    # Bind the validated in-memory state to exactly the pinned on-disk bytes.
+    if _read_json(runtime / MILESTONE_OUTBOX) != doc:
+        return 'hold'
+    updated = dict(doc)
+    updated['pending'] = None
+    updated['last_reconciliation'] = {
+        'sequence': doc['sequence'], 'state': pending['state'],
+        'decision': 'retire_without_resend', 'delivery_confirmed': False,
+        'outbox_sha256': decision['outbox_sha256']}
+    if _read_local_bytes(runtime / MILESTONE_OUTBOX) != raw:
+        return 'hold'
+    _save_milestones(runtime, updated)
+    return 'retired_without_resend'
+
+
 def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> str:
     """Coalesced observed supervisor transitions; one persistent pending event.
 
@@ -284,7 +323,8 @@ def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> s
                 or not math.isfinite(pending['next_at'])):
             return 'hold'
         if pending['phase'] in ('inflight', 'unknown'):
-            return 'unknown'  # No automatic replay after crash or ambiguous result.
+            # Retiring a pinned ambiguous event never retries it or confirms delivery.
+            return _reconcile_unknown(runtime, doc)
     else:
         report = _read_json(runtime / 'core-supervisor-status.json')
         try:

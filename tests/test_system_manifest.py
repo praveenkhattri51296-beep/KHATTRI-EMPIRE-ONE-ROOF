@@ -603,3 +603,22 @@ class ChannelWrapperFreshnessTests(unittest.TestCase):
         self.assertEqual(boundary['CH1']['state'],'reported_ready')
         stale=module.channel_preparation_observation(report,now=now+timedelta(seconds=601))
         self.assertEqual(stale['CH1']['state'],'nightly_stale')
+
+
+class ChannelSourceCausalityTests(unittest.TestCase):
+    def test_fresh_nested_source_after_wrapper_is_not_reported_prepared(self):
+        from datetime import timedelta
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['generated_utc']=(now-timedelta(seconds=10)).isoformat()
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH2']['state'],'source_after_nightly')
+        self.assertEqual(result['Instagram']['state'],'source_after_nightly')
+        self.assertEqual(result['CH1']['state'],'reported_ready')
+        self.assertFalse(result['CH2']['execution_authorized']);self.assertFalse(result['CH2']['revenue_verified'])
+
+    def test_equal_instants_in_different_offsets_preserve_prepared_report(self):
+        report,now=ChannelPreparationObservationTests().fixture()
+        report['stage1']['suite']['generated_utc']='2026-11-25T05:30:00+05:30'
+        result=module.channel_preparation_observation(report,now=now)
+        self.assertEqual(result['CH2']['state'],'reported_pre_go_prepared_report_only')
+        self.assertEqual(result['CH2']['observation']['observed_ist'],'2026-11-25T05:30:00+05:30')

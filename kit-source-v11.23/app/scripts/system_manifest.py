@@ -421,6 +421,12 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
         if clock['state'] != 'current':
             result[name]['state'] = clock['state']
             continue
+        if (datetime.fromisoformat(clock['observed_utc'])
+                > datetime.fromisoformat(wrapper['observed_utc'])):
+            # A wrapper cannot have observed a producer report from its future,
+            # even if both timestamps happen to be fresh at collection time.
+            result[name]['state'] = 'source_after_nightly'
+            continue
         if stage.get('owner_pause') is True or halt is True:
             result[name]['state'] = 'reported_hold'
             continue

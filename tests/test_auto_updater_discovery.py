@@ -1072,3 +1072,60 @@ class HandoffInputSnapshotTests(unittest.TestCase):
                     self.assertRaisesRegex(RuntimeError,'handoff_input_route_changed'):
                 b.validate_staged_package(p,c,expected_sha256=digest,expected_commit=commit,expected_version='11.44.0')
             self.assertEqual(hashlib.sha256(p.read_bytes()).hexdigest(),digest)
+
+
+class StableShaIndexReadTests(unittest.TestCase):
+    raw=('a'*64+'  app/data.txt\n').encode()
+
+    def test_hardlinked_file_and_linked_parent_refused_before_open(self):
+        import os
+        for kind in ('hardlink','parent_link'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);folder=root/'source';folder.mkdir();path=folder/'index.txt';path.write_bytes(self.raw)
+                if kind=='hardlink':os.link(path,root/'alias.txt');candidate=path
+                else:
+                    alias=root/'alias';alias.symlink_to(folder,target_is_directory=True);candidate=alias/path.name
+                with patch.object(UPDATER.os,'open',side_effect=AssertionError('must not open unsafe index')):
+                    self.assertEqual(UPDATER.parse_sha_index(candidate),{})
+                self.assertEqual(path.read_bytes(),self.raw)
+
+    def test_same_byte_replacement_or_parent_swap_during_open_invalidates_read(self):
+        for kind in ('file','parent'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);folder=root/'source';folder.mkdir();path=folder/'index.txt';path.write_bytes(self.raw)
+                real=UPDATER.os.open
+                def open_then_swap(name,flags,*args,**kwargs):
+                    fd=real(name,flags,*args,**kwargs)
+                    if Path(name)==path:
+                        if kind=='file':
+                            path.rename(root/'parked-index');path.write_bytes(self.raw)
+                        else:
+                            folder.rename(root/'parked');folder.mkdir();(root/'parked'/path.name).rename(path)
+                    return fd
+                with patch.object(UPDATER.os,'open',side_effect=open_then_swap):
+                    self.assertEqual(UPDATER.parse_sha_index(path),{})
+                self.assertEqual(path.read_bytes(),self.raw)
+
+    def test_stable_relative_index_preserves_comments_case_and_binary_marker_support(self):
+        import os
+        with tempfile.TemporaryDirectory(dir=REPO_ROOT) as td:
+            path=Path(td)/'index.txt';raw=('# public fixture\n'+'A'*64+' *app/हिंदी.txt\n').encode()
+            path.write_bytes(raw);relative=Path(os.path.relpath(path,REPO_ROOT))
+            self.assertEqual(UPDATER.parse_sha_index(relative),{'app/हिंदी.txt':'a'*64})
+            self.assertEqual(path.read_bytes(),raw)
+
+    def test_in_place_mutation_after_read_is_rejected_and_left_untouched(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'index.txt';path.write_bytes(self.raw);real=UPDATER.os.fstat;calls=0
+            changed=('b'*64+'  app/data.txt\n').encode()
+            def stat_after_mutation(fd):
+                nonlocal calls
+                calls+=1
+                if calls==2:
+                    before=path.stat();path.write_bytes(changed)
+                    # Make the mutation observable even on coarse-time mounts.
+                    UPDATER.os.utime(path,ns=(before.st_atime_ns,before.st_mtime_ns+1_000_000_000))
+                return real(fd)
+            with patch.object(UPDATER.os,'fstat',side_effect=stat_after_mutation):
+                self.assertEqual(UPDATER.parse_sha_index(path),{})
+            self.assertEqual(path.read_bytes(),changed)

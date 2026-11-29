@@ -374,15 +374,36 @@ def parse_sha_index(path: Path) -> dict[str, str]:
     entries: dict[str, str] = {}
     identities: set[str] = set()
     try:
-        if path.is_symlink():
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe index route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        route = route_identity()
+        named = path.lstat()
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= MAX_SHA_INDEX_BYTES):
             return {}
         flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
         with os.fdopen(os.open(path, flags), 'rb') as stream:
             info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_SHA_INDEX_BYTES:
+            # Compare shared path/fd fields; Windows ctime can differ across
+            # observation domains, so compare it only within each domain.
+            if fingerprint(info)[:6] != fingerprint(named)[:6]:
                 return {}
             raw = stream.read(MAX_SHA_INDEX_BYTES + 1)
-        if len(raw) > MAX_SHA_INDEX_BYTES:
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(info):
+                return {}
+        if (len(raw) != named.st_size or len(raw) > MAX_SHA_INDEX_BYTES
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return {}
         text = raw.decode('utf-8')
     except (OSError, UnicodeError):

@@ -268,4 +268,36 @@ class SuppliedVerificationEvidenceTests(unittest.TestCase):
             self.assertEqual(result['verification']['scope'],'supplied_records_only')
             self.assertFalse(result['verification']['independently_verified'])
             (runtime/module.EVIDENCE_FILE).write_text('{"schema":1,"schema":2}')
-            self.assertEqual(set(module.build_manifest(root,runtime)['verification']['areas'].values()),{'missing'})
+            self.assertEqual(set(module.build_manifest(root,runtime)['verification']['areas'].values()),{'invalid'})
+
+
+class VerificationInputClassificationTests(unittest.TestCase):
+    def test_absence_differs_from_rejected_empty_duplicate_and_nonobject_records(self):
+        with tempfile.TemporaryDirectory() as td:
+            runtime=Path(td);path=runtime/module.EVIDENCE_FILE
+            self.assertEqual(set(module._verification_file_observation(runtime,{})['areas'].values()),{'missing'})
+            for raw in (b'{}',b'[]',b'{"schema":1,"schema":2}',b'\xff',b' '*(module.MAX_REPORT_BYTES+1)):
+                path.write_bytes(raw)
+                with self.subTest(size=len(raw)):
+                    result=module._verification_file_observation(runtime,{})
+                    self.assertEqual(set(result['areas'].values()),{'invalid'})
+                    self.assertFalse(result['execution_authorized']);self.assertEqual(path.read_bytes(),raw)
+
+    def test_broken_link_and_unsafe_route_never_project_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir();path=runtime/module.EVIDENCE_FILE
+            path.symlink_to(root/'absent')
+            self.assertEqual(set(module._verification_file_observation(runtime,{})['areas'].values()),{'invalid'})
+            alias=root/'alias';alias.symlink_to(runtime,target_is_directory=True)
+            self.assertEqual(set(module._verification_file_observation(alias,{})['areas'].values()),{'invalid'})
+
+    def test_bad_pure_inputs_are_deterministic_invalid_not_exceptions(self):
+        from datetime import datetime
+        fixture=SuppliedVerificationEvidenceTests()
+        doc,version,_=fixture.fixture()
+        for now in (False,1,'2026-11-25',datetime(2026,11,25)):
+            with self.subTest(now=now):
+                self.assertEqual(set(module.verification_observation(doc,version,now=now)['areas'].values()),{'invalid'})
+        for bad in ({},[],False,'untrusted'):
+            self.assertEqual(set(module.verification_observation(bad,version)['areas'].values()),{'invalid'})
+        self.assertEqual(set(module.verification_observation(doc,None)['areas'].values()),{'invalid'})

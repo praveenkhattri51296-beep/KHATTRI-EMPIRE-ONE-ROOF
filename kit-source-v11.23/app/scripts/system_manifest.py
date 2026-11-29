@@ -124,9 +124,11 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
     result = {"schema": "KHATTRI_VERIFICATION_OBSERVATION_V1",
               "scope": "supplied_records_only", "independently_verified": False,
               "execution_authorized": False, "areas": {k: "missing" for k in EVIDENCE_AREAS}}
-    if not isinstance(doc, dict) or not doc:
+    if doc is None:
         return result
     result['areas'] = {k: 'invalid' for k in EVIDENCE_AREAS}
+    if not isinstance(doc, dict) or not doc or not isinstance(version, dict):
+        return result
     def digest(value):
         return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
     def instant(value):
@@ -147,7 +149,7 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
             or not isinstance(run, str) or not re.fullmatch(r'[0-9a-f]{32}', run)):
         return result
     now = datetime.now(timezone.utc) if now is None else now
-    if now.tzinfo is None or now.utcoffset() is None:
+    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         return result
     records = doc.get('records')
     if not isinstance(records, dict):
@@ -199,6 +201,27 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
     return result
 
 
+def _verification_file_observation(runtime: Path, version: dict) -> dict:
+    path = runtime / EVIDENCE_FILE
+    doc = _json(path)
+    if not doc:
+        # Only absence through a safe route is missing. Never mask a rejected
+        # file, an unreadable route or a broken link as not-yet-supplied input.
+        try:
+            _plain_route(path.absolute().parent)
+            path.lstat()
+        except FileNotFoundError:
+            try:
+                _plain_route(path.absolute().parent)
+            except OSError:
+                pass
+            else:
+                return verification_observation(None, version)
+        except OSError:
+            pass
+    return verification_observation(doc, version)
+
+
 def build_manifest(kit_root: Path, runtime: Path) -> dict:
     version = _json(kit_root / "VERSION.json")
     heartbeat = _json(runtime / "heartbeat.json")
@@ -222,7 +245,7 @@ def build_manifest(kit_root: Path, runtime: Path) -> dict:
             "google_drive_folder_ids": DRIVE_IDS,
             "github_repositories": [GITHUB_REPOSITORY],
         },
-        "verification": verification_observation(_json(runtime / EVIDENCE_FILE), version),
+        "verification": _verification_file_observation(runtime, version),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,
             # Prefer the current worker schema; a malformed canonical value

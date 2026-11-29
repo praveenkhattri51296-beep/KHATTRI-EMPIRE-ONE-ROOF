@@ -2297,7 +2297,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
         # Same owned observer/retry loop; sanitized write-failure visibility only.
         "app/scripts/auto_updater.py": "897b784372891f1d48a4a3d48eaadf96eaca96a2c5f98639fb957a4d4dbb1c68",
-        "app/scripts/nightly_status.py": "e518ab1604299672b33624a7a4c2929d87f21c41b61bf409c82713692dcb6d14",
+        "app/scripts/nightly_status.py": "28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; regression checks registration failure and STOP races.

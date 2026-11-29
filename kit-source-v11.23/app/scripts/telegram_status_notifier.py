@@ -213,3 +213,116 @@ def notify_once(runtime_dir: Path, env_path: Path | None = None) -> tuple[bool, 
         return False, msg
     ok = send_telegram_message(token, chat_id, msg)
     return ok, msg
+
+
+MILESTONE_OUTBOX = 'telegram-milestones.json'
+MILESTONE_SCHEMA = 'KHATTRI_TELEGRAM_MILESTONES_V1'
+_MILESTONE_STATES = frozenset(('running', 'degraded', 'holding', 'stopped'))
+
+
+def _save_milestones(runtime: Path, doc: dict) -> None:
+    """Single owned nightly writer; durable intent precedes any network attempt."""
+    import tempfile
+    for parent in (*reversed(runtime.absolute().parents), runtime.absolute()):
+        info = parent.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+            raise OSError('unsafe runtime')
+    target = runtime / MILESTONE_OUTBOX
+    if target.exists() or target.is_symlink():
+        if _read_local_bytes(target) is None:
+            raise OSError('unsafe outbox')
+    fd, name = tempfile.mkstemp(prefix='.telegram-milestones-', suffix='.tmp', dir=runtime)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(doc, stream, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, target)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def _deliver_milestone(text: str) -> str:
+    # No dotenv discovery, no credential reads until explicit delivery opt-in.
+    if os.environ.get('KHATTRI_TELEGRAM_MILESTONES') != '1':
+        return 'defer'
+    token, chat = os.environ.get('TELEGRAM_BOT_TOKEN'), os.environ.get('TELEGRAM_CHAT_ID')
+    if not token or not chat:
+        return 'defer'
+    # False from the legacy Boolean helper may mean response lost after send.
+    # Telegram has no idempotency key: never retry such ambiguous delivery.
+    return 'sent' if send_telegram_message(token, chat, text) else 'unknown'
+
+
+def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> str:
+    """Coalesced observed supervisor transitions; one persistent pending event.
+
+    Existing owned nightly loop is the only production caller. Pending delivery
+    coalesces intermediate transitions; no claim to a lossless event history.
+    Restart after in-flight intent never resends. Unknown outcomes require review.
+    """
+    import time
+    from datetime import datetime, timezone
+    now = time.time() if now is None else now
+    if type(now) not in (int, float) or not math.isfinite(now) or now < 0:
+        return 'hold'
+    target = runtime / MILESTONE_OUTBOX
+    doc = _read_json(target)
+    if not doc:
+        if target.exists() or target.is_symlink():
+            return 'hold'
+        doc = dict(schema=MILESTONE_SCHEMA, last_state=None, sequence=0, pending=None)
+    if (doc.get('schema') != MILESTONE_SCHEMA or type(doc.get('sequence')) is not int
+            or doc['sequence'] < 0 or (doc.get('last_state') is not None and (not isinstance(doc.get('last_state'), str) or doc['last_state'] not in _MILESTONE_STATES))):
+        return 'hold'
+    pending = doc.get('pending')
+    if pending is not None:
+        if (not isinstance(pending, dict) or not isinstance(pending.get('state'), str) or pending['state'] not in _MILESTONE_STATES
+                or pending.get('phase') not in ('pending', 'inflight', 'unknown')
+                or type(pending.get('attempts')) is not int or not 0 <= pending['attempts'] <= 1000000
+                or type(pending.get('next_at')) not in (int, float)
+                or not math.isfinite(pending['next_at'])):
+            return 'hold'
+        if pending['phase'] in ('inflight', 'unknown'):
+            return 'unknown'  # No automatic replay after crash or ambiguous result.
+    else:
+        report = _read_json(runtime / 'core-supervisor-status.json')
+        try:
+            stamp = datetime.fromisoformat(report['generated_utc'].replace('Z', '+00:00'))
+            age = now - stamp.astimezone(timezone.utc).timestamp()
+            if stamp.tzinfo is None or not 0 <= age <= 90:
+                return 'stale'
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+            return 'stale'
+        state = report.get('supervisor_state')
+        if (report.get('schema') != 'KHATTRI_CORE_SUPERVISOR_V1'
+                or report.get('publish_authorized') is not False or not isinstance(state, str) or state not in _MILESTONE_STATES):
+            return 'hold'
+        if state == doc['last_state']:
+            return 'deduplicated'
+        doc['sequence'] += 1
+        doc['last_state'] = state
+        pending = dict(state=state, phase='pending', attempts=0, next_at=now)
+        doc['pending'] = pending
+        _save_milestones(runtime, doc)
+    if now < pending['next_at']:
+        return 'backoff'
+    pending['phase'] = 'inflight'
+    _save_milestones(runtime, doc)  # Failure here prevents all network calls.
+    text = ('KHATTRI SUPREME V1 - observed supervisor milestone: ' + pending['state']
+            + '. Event ' + str(doc['sequence']) + '. Not an uptime or publish authorization.')
+    try:
+        result = (sender or _deliver_milestone)(text)
+    except Exception:
+        result = 'unknown'
+    pending['attempts'] = min(pending['attempts'] + 1, 1000000)
+    if result == 'sent':
+        doc['pending'] = None
+    elif result == 'defer':
+        pending['phase'] = 'pending'
+        pending['next_at'] = now + min(60 * (2 ** min(pending['attempts'] - 1, 4)), 900)
+    else:
+        pending['phase'] = 'unknown'
+        result = 'unknown'
+    _save_milestones(runtime, doc)
+    return result

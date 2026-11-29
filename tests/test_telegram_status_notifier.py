@@ -228,3 +228,75 @@ class TestTelegramStatusNotifier(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MilestoneDeliveryTests(unittest.TestCase):
+    def fixture(self, root, state='running'):
+        from datetime import datetime, timezone
+        (root/'core-supervisor-status.json').write_text(json.dumps(dict(
+            schema='KHATTRI_CORE_SUPERVISOR_V1', generated_utc=datetime.fromtimestamp(1000,timezone.utc).isoformat(),
+            supervisor_state=state,publish_authorized=False)))
+
+    def test_production_default_defers_without_credentials_or_network(self):
+        with tempfile.TemporaryDirectory() as td,patch.dict(tsn.os.environ,{},clear=True),patch.object(tsn,'send_telegram_message') as send:
+            root=Path(td);self.fixture(root)
+            self.assertEqual(tsn.milestone_tick(root,now=1000),'defer')
+            self.assertEqual(tsn.milestone_tick(root,now=1010),'backoff')
+            send.assert_not_called()
+
+    def test_success_deduplicates_across_restart_and_transition(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);send=Mock(return_value='sent')
+            self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'sent')
+            self.assertEqual(tsn.milestone_tick(root,now=1001,sender=send),'deduplicated')
+            self.fixture(root,'degraded')
+            self.assertEqual(tsn.milestone_tick(root,now=1002,sender=send),'sent')
+            self.assertEqual(send.call_count,2)
+
+    def test_definite_no_send_retries_with_backoff_then_succeeds(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);send=Mock(side_effect=['defer','sent'])
+            self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'defer')
+            self.assertEqual(tsn.milestone_tick(root,now=1059,sender=send),'backoff')
+            self.assertEqual(tsn.milestone_tick(root,now=1060,sender=send),'sent')
+            self.assertEqual(send.call_count,2)
+
+    def test_ambiguous_result_and_crash_intent_are_never_replayed(self):
+        for result in ('unknown',RuntimeError('fixture')):
+            with self.subTest(result=type(result).__name__),tempfile.TemporaryDirectory() as td:
+                root=Path(td);self.fixture(root)
+                send=Mock(side_effect=result) if isinstance(result,Exception) else Mock(return_value=result)
+                self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'unknown')
+                self.assertEqual(tsn.milestone_tick(root,now=1100,sender=send),'unknown')
+                self.assertEqual(send.call_count,1)
+                doc=tsn._read_json(root/tsn.MILESTONE_OUTBOX);doc['pending']['phase']='inflight'
+                tsn._save_milestones(root,doc)
+                self.assertEqual(tsn.milestone_tick(root,now=1200,sender=send),'unknown')
+                self.assertEqual(send.call_count,1)
+
+    def test_failed_intent_write_never_sends(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);send=Mock()
+            with patch.object(tsn,'_save_milestones',side_effect=OSError('fixture')),self.assertRaises(OSError):
+                tsn.milestone_tick(root,now=1000,sender=send)
+            send.assert_not_called()
+
+    def test_stale_corrupt_and_linked_outbox_never_send(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);send=Mock()
+            self.assertEqual(tsn.milestone_tick(root,now=1200,sender=send),'stale')
+            target=root/tsn.MILESTONE_OUTBOX;target.write_text('{broken')
+            self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'hold')
+            target.unlink();target.symlink_to(root/'core-supervisor-status.json')
+            self.assertEqual(tsn.milestone_tick(root,now=1000,sender=send),'hold')
+            send.assert_not_called()
+
+    def test_nightly_production_writer_calls_hook_without_failing_status(self):
+        import runpy
+        nightly=runpy.run_path(str(Path(tsn.__file__).with_name('nightly_status.py')))
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);hook=Mock(side_effect=OSError('fixture'))
+            with patch.dict(nightly['_write_once'].__globals__,build_status=Mock(return_value={})), \
+                 patch('runpy.run_path',return_value={'milestone_tick':hook}):
+                self.assertEqual(nightly['_write_once'](root,root,root/'nightly-status.json'),0)
+            hook.assert_called_once_with(root)

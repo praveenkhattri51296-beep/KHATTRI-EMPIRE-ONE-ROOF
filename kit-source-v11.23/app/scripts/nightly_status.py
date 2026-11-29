@@ -10,7 +10,8 @@ Truth rules this module will not break:
 * `publish_authorized` is always reported as observed, never as hoped for.
 * Stage 2 is reported as blocked with the exact reason, so a green Stage 1 can
   never be mistaken for "CH1 is about to upload".
-* No network, no Drive API, no upload. It writes one local file.
+* Status building uses no network. Optional milestone delivery uses the existing
+  Telegram helper only with KHATTRI_TELEGRAM_MILESTONES=1; otherwise queue-only.
 * v11.12+: a build failure writes an honest in-band error file and the
   --watch loop retries next pass instead of dying silently.
 * v11.17+: `cloud_vs_laptop_24x7` states the exact laptop-vs-cloud truth:
@@ -611,6 +612,17 @@ def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
     except OSError as exc:
         print(f"NIGHTLY_STATUS_WRITE_FAILED err={type(exc).__name__} path={_diag_path(out)}", flush=True)
         return 1
+
+    # Same owned nightly sidecar, not a new sender daemon or supervisor delay.
+    # Queue-only by default; delivery requires explicit host environment opt-in.
+    try:
+        from runpy import run_path
+        notifier = run_path(str(Path(__file__).resolve().with_name("telegram_status_notifier.py")))
+        outcome = notifier["milestone_tick"](runtime)
+        if outcome in ("hold", "unknown"):
+            print("TELEGRAM_MILESTONE_HOLD reason=" + outcome, flush=True)
+    except Exception:
+        print("TELEGRAM_MILESTONE_HOLD reason=local_hook_failed", flush=True)
 
     # Defensive summary: the error-shape file lacks full-shape keys, and a
     # summary print must never be what kills the writer.

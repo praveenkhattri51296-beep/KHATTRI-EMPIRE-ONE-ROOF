@@ -170,7 +170,11 @@ def _message_safe(text: str, token: str = '') -> bool:
         return False
 
 
-def send_telegram_message(token: str, chat_id: str, text: str) -> bool:
+def send_telegram_message(token: str, chat_id: str, text: str, *, acknowledgement: dict | None = None) -> bool:
+    # Caller-owned receipt contains no token, raw chat identifier or message text.
+    # Clear stale success even if this attempt fails before transport.
+    if acknowledgement is not None:
+        acknowledgement.clear()
     if (not isinstance(token, str) or not re.fullmatch(r'[0-9]{1,20}:[A-Za-z0-9_-]{1,200}', token)
             or not isinstance(chat_id, str)
             or not re.fullmatch(r'(?:-?[1-9][0-9]{0,19}|@[A-Za-z][A-Za-z0-9_]{4,31})', chat_id)
@@ -206,8 +210,15 @@ def send_telegram_message(token: str, chat_id: str, text: str) -> bool:
             return False
         if chat_id.startswith('@'):
             username = chat.get('username')
-            return isinstance(username, str) and username.casefold() == chat_id[1:].casefold()
-        return str(chat['id']) == chat_id
+            matched = isinstance(username, str) and username.casefold() == chat_id[1:].casefold()
+        else:
+            matched = str(chat['id']) == chat_id
+        if matched and acknowledgement is not None:
+            import hashlib
+            acknowledgement.update(schema='KHATTRI_TELEGRAM_ACK_V1', destination_matched=True,
+                                   message_id=result['message_id'],
+                                   destination_sha256=hashlib.sha256(str(chat['id']).encode('utf-8')).hexdigest())
+        return matched
     except (OSError, HTTPException, ValueError, UnicodeError, RecursionError):
         return False
 
@@ -312,7 +323,7 @@ def _save_milestones(runtime: Path, doc: dict) -> None:
             scratch.unlink(missing_ok=True)
 
 
-def _deliver_milestone(text: str) -> str:
+def _deliver_milestone(text: str, *, acknowledgement: dict | None = None) -> str:
     # No dotenv discovery, no credential reads until explicit delivery opt-in.
     if os.environ.get('KHATTRI_TELEGRAM_MILESTONES') != '1':
         return 'defer'
@@ -321,7 +332,7 @@ def _deliver_milestone(text: str) -> str:
         return 'defer'
     # False from the legacy Boolean helper may mean response lost after send.
     # Telegram has no idempotency key: never retry such ambiguous delivery.
-    return 'sent' if send_telegram_message(token, chat, text) else 'unknown'
+    return 'sent' if send_telegram_message(token, chat, text, acknowledgement=acknowledgement) else 'unknown'
 
 
 
@@ -432,12 +443,22 @@ def milestone_tick(runtime: Path, *, now: float | None = None, sender=None) -> s
     _save_milestones(runtime, doc)  # Failure here prevents all network calls.
     text = ('KHATTRI SUPREME V1 - observed supervisor milestone: ' + pending['state']
             + '. Event ' + str(doc['sequence']) + '. Not an uptime or publish authorization.')
+    acknowledgement = {}
     try:
-        result = (sender or _deliver_milestone)(text)
+        result = (sender(text) if sender is not None else
+                  _deliver_milestone(text, acknowledgement=acknowledgement))
     except Exception:
         result = 'unknown'
     pending['attempts'] = min(pending['attempts'] + 1, 1000000)
     if result == 'sent':
+        # Only the built-in destination-validating transport can produce this
+        # receipt. Injected test senders/legacy Boolean success are not proof.
+        if acknowledgement:
+            doc['last_acknowledgement'] = dict(acknowledgement, sequence=doc['sequence'],
+                                               state=pending['state'], observed_at=now,
+                                               scope='provider_response_only_not_device_delivery')
+        else:
+            doc.pop('last_acknowledgement', None)
         doc['pending'] = None
     elif result == 'defer':
         pending['phase'] = 'pending'

@@ -696,3 +696,57 @@ class MilestoneConcurrentTargetTests(unittest.TestCase):
             with patch.object(tsn.os,'fsync',side_effect=edit),self.assertRaisesRegex(OSError,'outbox changed before replacement'):
                 tsn._save_milestones(root,doc)
             self.assertEqual(target.read_bytes(),b'inplace edit');self.assertEqual(list(root.glob('.telegram-milestones-*.tmp')),[])
+
+
+class DurableMilestoneAcknowledgementTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def response(self, chat=456):
+        import io
+        from contextlib import contextmanager
+        @contextmanager
+        def opened():
+            stream=io.BytesIO(json.dumps({'ok':True,'result':{'message_id':71,'chat':{'id':chat}}}).encode())
+            stream.status=200
+            yield stream
+        opener=Mock();opener.open.return_value=opened()
+        return opener
+
+    def test_validated_response_is_durable_redacted_and_event_bound(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root)
+            with patch.dict(tsn.os.environ,{'KHATTRI_TELEGRAM_MILESTONES':'1','TELEGRAM_BOT_TOKEN':'123:fixture','TELEGRAM_CHAT_ID':'456'},clear=True), \
+                    patch.object(tsn,'_message_safe',return_value=True), \
+                    patch.object(tsn.urllib.request,'build_opener',return_value=self.response()):
+                self.assertEqual(tsn.milestone_tick(root,now=1000),'sent')
+            raw=(root/tsn.MILESTONE_OUTBOX).read_text();doc=json.loads(raw);ack=doc['last_acknowledgement']
+            self.assertIsNone(doc['pending']);self.assertEqual(ack['sequence'],1);self.assertEqual(ack['state'],'running')
+            self.assertEqual(ack['message_id'],71);self.assertTrue(ack['destination_matched'])
+            self.assertEqual(ack['destination_sha256'],hashlib.sha256(b'456').hexdigest())
+            self.assertEqual(ack['scope'],'provider_response_only_not_device_delivery')
+            self.assertNotIn('123:fixture',raw);self.assertNotIn('456',raw.replace(ack['destination_sha256'],''))
+            self.assertEqual(tsn.milestone_tick(root,now=1001,sender=Mock(side_effect=AssertionError('no replay'))),'deduplicated')
+            self.assertEqual(json.loads((root/tsn.MILESTONE_OUTBOX).read_text())['last_acknowledgement'],ack)
+
+    def test_destination_mismatch_records_no_ack_and_never_replays(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root)
+            with patch.dict(tsn.os.environ,{'KHATTRI_TELEGRAM_MILESTONES':'1','TELEGRAM_BOT_TOKEN':'123:fixture','TELEGRAM_CHAT_ID':'456'},clear=True), \
+                    patch.object(tsn,'_message_safe',return_value=True), \
+                    patch.object(tsn.urllib.request,'build_opener',return_value=self.response(chat=789)):
+                self.assertEqual(tsn.milestone_tick(root,now=1000),'unknown')
+            doc=json.loads((root/tsn.MILESTONE_OUTBOX).read_text())
+            self.assertNotIn('last_acknowledgement',doc);self.assertEqual(doc['pending']['phase'],'unknown')
+            send=Mock();self.assertEqual(tsn.milestone_tick(root,now=1001,sender=send),'unknown');send.assert_not_called()
+
+    def test_failed_transport_clears_caller_stale_ack(self):
+        ack={'destination_matched':True}
+        self.assertFalse(tsn.send_telegram_message('invalid','456','fixture',acknowledgement=ack))
+        self.assertEqual(ack,{})
+
+    def test_injected_sender_success_is_not_provider_acknowledgement(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root)
+            self.assertEqual(tsn.milestone_tick(root,now=1000,sender=lambda text:'sent'),'sent')
+            self.assertNotIn('last_acknowledgement',json.loads((root/tsn.MILESTONE_OUTBOX).read_text()))

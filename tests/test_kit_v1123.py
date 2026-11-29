@@ -2314,7 +2314,8 @@ class V1123KeepaliveTests(unittest.TestCase):
         # success cannot bypass a halt. Existing Job drain remains mandatory.
         # Worker selection compiles verified byte buffers, never a later path reopen.
         # Receipt staging owns its inode and checks routes/concurrent target.
-        "app/scripts/core_supervisor.py": "a23ef5301817e5207ea84d2aa6c7aa06917e161605f62ff5e19d415fc85d36e4",
+        # Reject digest-consistent malformed Python before module creation.
+        "app/scripts/core_supervisor.py": "873c46012fcc59a3146527c2a54e5de0ea15ee6c54c71b986fb7ac027b6dc9c7",
         "app/scripts/health_doctor.py": "84deb0269f0968e5586001134f20c6ced60de73f003765adb18d85dd350d181e",
         # Header truth correction only; executable AST matches the prior kit.
         "app/scripts/alert_hook.py": "1e955ac07f6551ecb35b6576f18a0e9218ca4c27f74316a37173cb1456b342ba",

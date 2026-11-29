@@ -98,10 +98,16 @@ def _load_worker(kit: Path):
     if any(_read_report_bytes(path, limit=2 * 1024 * 1024) != raw for path, raw in sources):
         return None
     path, raw = sources[0]
+    try:
+        code = compile(raw, str(path), "exec")
+    except (SyntaxError, UnicodeError, ValueError, RecursionError):
+        # Matching hashes establish generation consistency, not executable
+        # Python. Refuse malformed packages before creating/importing a module.
+        return None
     spec = importlib.util.spec_from_loader("_supervisor_worker", loader=None, origin=str(path))
     mod = importlib.util.module_from_spec(spec)
     mod.__file__ = str(path)
-    exec(compile(raw, str(path), "exec"), mod.__dict__)
+    exec(code, mod.__dict__)
     return mod
 
 

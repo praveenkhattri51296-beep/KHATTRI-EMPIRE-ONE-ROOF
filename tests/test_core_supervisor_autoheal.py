@@ -1503,3 +1503,35 @@ class OwnedSupervisorReceiptTests(unittest.TestCase):
                 SUP._receipt(alias/'runtime','running',{},0)
             stage.assert_not_called();self.assertEqual(list((real/'runtime').iterdir()),[])
             output.assert_called_once_with('V1_STATUS_HOLD reason=status_write_failed',flush=True)
+
+
+class MalformedPackagedWorkerTests(unittest.TestCase):
+    def test_digest_consistent_invalid_python_holds_before_module_creation(self):
+        import hashlib
+        samples=(b'def broken(:\n',b'# coding: made-up-encoding\n',b'\xff\xfeinvalid',b'valid = 1\x00')
+        for raw in samples:
+            with self.subTest(raw=raw),tempfile.TemporaryDirectory() as td:
+                root=Path(td)
+                for rel in SUP.WORKER_RELS:
+                    path=root/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
+                (root/'VERSION.json').write_text(json.dumps({'builder':'tools/build_laptop_kit.py',
+                    'worker_sha256':hashlib.sha256(raw).hexdigest()}))
+                with mock.patch.object(SUP.importlib.util,'spec_from_loader',side_effect=AssertionError('no module for invalid source')):
+                    self.assertIsNone(SUP._load_worker(root))
+
+    def test_compile_resource_refusal_holds_without_importing(self):
+        fixture=VerifiedWorkerBufferTests()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);fixture.fixture(root)
+            with mock.patch('builtins.compile',side_effect=RecursionError('synthetic compiler limit')):
+                self.assertIsNone(SUP._load_worker(root))
+
+    def test_runtime_failure_is_not_misreported_as_compile_refusal(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);raw=b'raise RuntimeError("synthetic runtime failure")\n'
+            for rel in SUP.WORKER_RELS:
+                path=root/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
+            (root/'VERSION.json').write_text(json.dumps({'builder':'tools/build_laptop_kit.py',
+                'worker_sha256':hashlib.sha256(raw).hexdigest()}))
+            with self.assertRaisesRegex(RuntimeError,'synthetic runtime failure'):SUP._load_worker(root)

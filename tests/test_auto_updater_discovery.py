@@ -419,3 +419,92 @@ class PackagedGenerationVerificationTests(unittest.TestCase):
             b,p,c,commit,g,scope,loader=self.generation_fixture(Path(td))
             with patch.object(b,'_generation_scope',return_value=scope+('unexpected.txt',)),patch.object(b,'_load',side_effect=loader),self.assertRaisesRegex(RuntimeError,'scope_mismatch'):
                 b.verify_packaged_generation(p,c,g,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+
+
+class SignedCutoverTransactionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import subprocess,shutil
+        if not shutil.which('openssl'):raise unittest.SkipTest('OpenSSL needed for synthetic Ed25519 fixture')
+        cls.temp=tempfile.TemporaryDirectory();root=Path(cls.temp.name)
+        # Ephemeral synthetic key only; no owner key or credentials are opened.
+        def run(args):subprocess.run(['openssl',*args],check=True,capture_output=True,timeout=10)
+        cls.runopenssl=staticmethod(run)
+        run(['genpkey','-algorithm','ED25519','-out',str(root/'fixture-private.pem')])
+        run(['pkey','-in',str(root/'fixture-private.pem'),'-pubout','-outform','DER','-out',str(root/'public.der')])
+        cls.pub=(root/'public.der').read_bytes()
+
+    @classmethod
+    def tearDownClass(cls):cls.temp.cleanup()
+
+    def fixture(self, **changes):
+        from tools import build_laptop_kit as b
+        from datetime import datetime,timezone
+        root=Path(self.temp.name)
+        pins=dict(transaction_id='a'*32,main_commit='b'*40,zip_sha256='c'*64,
+                  old_inventory_sha256='d'*64,new_inventory_sha256='e'*64,
+                  target=r'D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11')
+        doc=dict(**pins,schema='KHATTRI_CUTOVER_APPROVAL_V1',scope='packaged_generation_cutover_only',
+                 issued_utc='2026-11-25T10:00:00Z',expires_utc='2026-11-25T10:30:00Z',publish_authorized=False)
+        doc.update(changes);payload=json.dumps(doc,sort_keys=True,separators=(',',':')).encode()
+        (root/'payload').write_bytes(payload)
+        self.runopenssl(['pkeyutl','-sign','-inkey',str(root/'fixture-private.pem'),'-rawin',
+                         '-in',str(root/'payload'),'-out',str(root/'signature')])
+        kwargs=dict(payload=payload,signature=(root/'signature').read_bytes(),public_key_der=self.pub,
+                    trusted_key_sha256=hashlib.sha256(self.pub).hexdigest(),expected=pins,
+                    now=datetime(2026,11,25,10,5,tzinfo=timezone.utc))
+        return b,kwargs
+
+    def test_real_signature_binding_and_valid_activation_state_order(self):
+        b,k=self.fixture();binding=b.verify_cutover_approval(**k)
+        self.assertTrue(binding['binding_verified']);self.assertFalse(binding['activation_allowed'])
+        state=dict(schema='KHATTRI_CUTOVER_TRANSACTION_V1',phase='prepared',transaction_id='a'*32,
+                   approval_sha256=binding['approval_sha256'])
+        checks=dict.fromkeys(('lease_owned','route_verified','quiescent','halt_scope_clear',
+            'backup_payload_verified','same_volume','new_payload_verified','native_health_verified','independent_acceptance_verified'),True)
+        for event,phase in [('park_old','old_parked'),('activate','new_active'),('accept_health','health_confirmed'),('commit','committed')]:
+            previous=dict(state)
+            updated=b.verify_and_advance_cutover_transaction(state,event,checks=checks,**k)
+            self.assertEqual(state,previous);self.assertEqual(updated['phase'],phase);state=updated
+
+    def test_tampered_payload_signature_key_scope_and_target_rejected(self):
+        b,k=self.fixture()
+        for changes in ({'payload':k['payload']+b' '},{'signature':b'0'*64},
+                        {'trusted_key_sha256':'0'*64},{'expected':{**k['expected'],'target':'C:\\wrong'}}):
+            with self.subTest(changes=list(changes)),self.assertRaises((RuntimeError,ValueError)):
+                b.verify_cutover_approval(**{**k,**changes})
+        for changes in ({'scope':'publish'},{'publish_authorized':True},{'transaction_id':'f'*32}):
+            b,k=self.fixture(**changes)
+            with self.subTest(signed_changes=changes),self.assertRaises(RuntimeError):b.verify_cutover_approval(**k)
+
+    def test_expired_naive_future_and_overlong_windows_rejected(self):
+        from datetime import datetime,timezone
+        b,k=self.fixture()
+        for now in (datetime(2026,11,25,10,30,tzinfo=timezone.utc),datetime(2026,11,25,9,59,tzinfo=timezone.utc),datetime(2026,11,25,10,5)):
+            with self.subTest(now=now),self.assertRaises(RuntimeError):b.verify_cutover_approval(**{**k,'now':now})
+        b,k=self.fixture(expires_utc='2026-11-25T12:30:00Z')
+        with self.assertRaises(RuntimeError):b.verify_cutover_approval(**k)
+
+    def test_rollback_path_requires_verified_restore_and_does_not_skip_phases(self):
+        b,k=self.fixture();binding=b.verify_cutover_approval(**k)
+        state=dict(schema='KHATTRI_CUTOVER_TRANSACTION_V1',phase='new_active',transaction_id='a'*32,
+                   approval_sha256=binding['approval_sha256'])
+        checks=dict.fromkeys(('lease_owned','route_verified','quiescent','halt_scope_clear',
+                              'backup_payload_verified','old_payload_restored_verified','same_volume'),True)
+        state=b.verify_and_advance_cutover_transaction(state,'request_rollback',checks=checks,**k)
+        self.assertEqual(state['phase'],'rollback_pending')
+        for bad in (False,1,None):
+            with self.subTest(bad=bad),self.assertRaises(RuntimeError):
+                b.verify_and_advance_cutover_transaction(state,'restore_old',checks={**checks,'old_payload_restored_verified':bad},**k)
+        self.assertEqual(b.verify_and_advance_cutover_transaction(state,'restore_old',checks=checks,**k)['phase'],'rolled_back')
+        with self.assertRaises(RuntimeError):b.verify_and_advance_cutover_transaction(state,'commit',checks=checks,**k)
+
+    def test_lease_stop_and_approval_identity_preconditions_not_bypassed(self):
+        b,k=self.fixture();binding=b.verify_cutover_approval(**k)
+        state=dict(schema='KHATTRI_CUTOVER_TRANSACTION_V1',phase='prepared',transaction_id='a'*32,approval_sha256=binding['approval_sha256'])
+        checks=dict.fromkeys(('lease_owned','route_verified','quiescent','halt_scope_clear','backup_payload_verified','same_volume'),True)
+        for key in checks:
+            with self.subTest(key=key),self.assertRaises(RuntimeError):
+                b.verify_and_advance_cutover_transaction(state,'park_old',checks={**checks,key:False},**k)
+        with self.assertRaises(RuntimeError):
+            b.verify_and_advance_cutover_transaction({**state,'transaction_id':'f'*32},'park_old',checks=checks,**k)

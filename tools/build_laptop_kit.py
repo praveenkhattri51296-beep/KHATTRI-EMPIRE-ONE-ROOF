@@ -647,6 +647,119 @@ def validate_staged_package(package: Path, companion: Path, *, expected_sha256: 
 
 
 
+
+def verify_cutover_approval(payload: bytes, signature: bytes, public_key_der: bytes, *,
+                             trusted_key_sha256: str, expected: dict, now: datetime) -> dict:
+    """Authenticate exact cutover pins; caller's external trust root is mandatory.
+
+    No private-key access. A valid signature is not a process lease, native host
+    check, permission to publish, or an implemented filesystem executor.
+    """
+    pins = {"transaction_id", "main_commit", "zip_sha256", "old_inventory_sha256",
+            "new_inventory_sha256", "target"}
+    if (type(expected) is not dict or set(expected) != pins
+            or not isinstance(payload, bytes) or not 0 < len(payload) <= 16384
+            or not isinstance(signature, bytes) or len(signature) != 64
+            or not isinstance(public_key_der, bytes) or len(public_key_der) != 44
+            or public_key_der[:12] != bytes.fromhex("302a300506032b6570032100")
+            or not isinstance(trusted_key_sha256, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", trusted_key_sha256)
+            or hashlib.sha256(public_key_der).hexdigest() != trusted_key_sha256):
+        raise RuntimeError("approval_trust_or_input_invalid")
+    if (not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None
+            or any(not isinstance(expected[k], str) for k in pins)
+            or not re.fullmatch(r"[0-9a-f]{32}", expected["transaction_id"])
+            or not re.fullmatch(r"[0-9a-f]{40}", expected["main_commit"])
+            or any(not re.fullmatch(r"[0-9a-f]{64}", expected[k]) for k in
+                   ("zip_sha256", "old_inventory_sha256", "new_inventory_sha256"))
+            or expected["old_inventory_sha256"] == expected["new_inventory_sha256"]
+            or expected["target"] not in (
+                r"D:\Khattri-Supreme-V1\CORE-LIVE\Khattri-Sovereign-Core-v11",
+                r"D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1")):
+        raise RuntimeError("approval_expected_pins_invalid")
+    def unique(pairs):
+        doc = {}
+        for key, value in pairs:
+            if key in doc:
+                raise ValueError("duplicate approval field")
+            doc[key] = value
+        return doc
+    doc = json.loads(payload, object_pairs_hook=unique)
+    if (type(doc) is not dict or set(doc) != pins | {
+            "schema", "scope", "issued_utc", "expires_utc", "publish_authorized"}
+            or doc.get("schema") != "KHATTRI_CUTOVER_APPROVAL_V1"
+            or doc.get("scope") != "packaged_generation_cutover_only"
+            or doc.get("publish_authorized") is not False
+            or any(doc.get(k) != value for k, value in expected.items())
+            or json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode() != payload):
+        raise RuntimeError("approval_binding_invalid")
+    def stamp(raw):
+        if not isinstance(raw, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", raw):
+            raise RuntimeError("approval_time_invalid")
+        return datetime.fromisoformat(raw[:-1] + "+00:00")
+    issued, expires = stamp(doc["issued_utc"]), stamp(doc["expires_utc"])
+    if not issued <= now < expires or not 0 < (expires-issued).total_seconds() <= 3600:
+        raise RuntimeError("approval_window_invalid")
+    verifier = _load(REPO_ROOT / "kit-source-v11.23/app/scripts/ch1_launch_schedule_gate.py", "cutover_signature")
+    ok, _reason = verifier._openssl_ed25519_verify(REPO_ROOT, public_key_der, payload, signature)
+    if not ok:
+        raise RuntimeError("approval_signature_invalid_or_verifier_unavailable")
+    return dict(schema="KHATTRI_CUTOVER_BINDING_CHECK_V1", binding_verified=True,
+                approval_sha256=hashlib.sha256(payload).hexdigest(),
+                trusted_key_sha256=trusted_key_sha256, pins=dict(expected),
+                expires_utc=doc["expires_utc"], activation_allowed=False, publish_authorized=False)
+
+
+def advance_cutover_transaction(state: dict, event: str, *, binding: dict, checks: dict) -> dict:
+    """Pure fail-closed transaction reducer; never performs filesystem operations.
+
+    The caller must freshly verify the signed binding before each attempted
+    transition and persist intent BEFORE corresponding IO. Boolean observations
+    here are not a native host attestation or a durable journal writer.
+    """
+    if (type(state) is not dict or set(state) != {"schema", "phase", "transaction_id", "approval_sha256"}
+            or state.get("schema") != "KHATTRI_CUTOVER_TRANSACTION_V1"
+            or type(binding) is not dict or binding.get("schema") != "KHATTRI_CUTOVER_BINDING_CHECK_V1"
+            or binding.get("binding_verified") is not True
+            or binding.get("activation_allowed") is not False
+            or type(binding.get("pins")) is not dict
+            or state.get("transaction_id") != binding["pins"].get("transaction_id")
+            or not isinstance(state.get("approval_sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", state["approval_sha256"])
+            or state["approval_sha256"] != binding.get("approval_sha256")
+            or type(checks) is not dict):
+        raise RuntimeError("transaction_binding_invalid")
+    if any(checks.get(k) is not True for k in ("lease_owned", "route_verified", "quiescent", "halt_scope_clear")):
+        raise RuntimeError("transaction_preconditions_unconfirmed")
+    transitions = {
+        ("prepared", "park_old"): ("old_parked", ("backup_payload_verified", "same_volume")),
+        ("old_parked", "activate"): ("new_active", ("backup_payload_verified", "new_payload_verified", "same_volume")),
+        ("new_active", "accept_health"): ("health_confirmed", ("backup_payload_verified", "new_payload_verified", "native_health_verified")),
+        ("health_confirmed", "commit"): ("committed", ("independent_acceptance_verified", "new_payload_verified", "backup_payload_verified")),
+        ("old_parked", "request_rollback"): ("rollback_pending", ("backup_payload_verified",)),
+        ("new_active", "request_rollback"): ("rollback_pending", ("backup_payload_verified",)),
+        ("health_confirmed", "request_rollback"): ("rollback_pending", ("backup_payload_verified",)),
+        ("rollback_pending", "restore_old"): ("rolled_back", ("backup_payload_verified", "old_payload_restored_verified", "same_volume")),
+    }
+    phase = state.get("phase")
+    if not isinstance(phase, str) or not isinstance(event, str) or (phase, event) not in transitions:
+        raise RuntimeError("transaction_transition_invalid")
+    target, required = transitions[phase, event]
+    if any(checks.get(k) is not True for k in required):
+        raise RuntimeError("transaction_generation_or_health_unconfirmed")
+    return {**state, "phase": target}
+
+
+def verify_and_advance_cutover_transaction(state: dict, event: str, *, checks: dict,
+                                           payload: bytes, signature: bytes,
+                                           public_key_der: bytes, trusted_key_sha256: str,
+                                           expected: dict, now: datetime) -> dict:
+    """Reverify signature, external pins and time on every reducer transition."""
+    binding = verify_cutover_approval(payload, signature, public_key_der,
+        trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
+    return advance_cutover_transaction(state, event, binding=binding, checks=checks)
+
+
 def _generation_scope() -> tuple[str, ...]:
     """Trusted checkout inventory, never filesystem paths taken from a ZIP/index."""
     source = REPO_ROOT / "kit-source-v11.23"

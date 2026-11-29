@@ -2295,7 +2295,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         "app/scripts/ch2_prep.py": "e2bf78d34bc471df982b057e02ab185915c0dcf94096ce7fc7dd5d8da1c13cc0",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
         "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",
-        "app/scripts/stage1_suite.py": "2dea7c9d6f262c2dd5a009bf9e672949add25829bf564ac9db58f6fdc63038d4",
+        "app/scripts/stage1_suite.py": "ab96d8c667cad5066d18c9159c2851f7fed519d8c1e9b223196f38fa2a378891",
         "app/scripts/sovereign_scheduler.py": "93b4b239e2620fa31093cb1cf401d14d8c14bcdcad8d4e118dd5b66eece85aaa",
         "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
         # Same owned observer: cutover marker hold and stable SHA-index reader.

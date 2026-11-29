@@ -543,6 +543,9 @@ def _run_content(scripts_dir: Path, runtime: Path, name: str, *, guard=None, pin
         verdict["reason"] = "some_content_items_unresolved"
     if name == "igfb_prep":
         verdict["hashtag_shortfalls"] = sorted(shortfalls)
+        if shortfalls and verdict["state"] == "ok":
+            verdict["state"] = "partial"
+            verdict["reason"] = "hashtag_shortfalls"
     return verdict
 
 

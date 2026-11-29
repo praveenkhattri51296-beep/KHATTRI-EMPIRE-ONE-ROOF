@@ -4933,3 +4933,33 @@ class SystemSuiteVerdictTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IsolatedSocialPrepShortfallTests(unittest.TestCase):
+    def test_one_lane_shortfall_does_not_freeze_other_spec(self):
+        prep=load_kit_module('igfb_prep.py')
+        result,reason=prep.build_spec('chai')
+        self.assertEqual(reason,'ok')
+        specs={spec['pillar']:spec for spec in result['specs']}
+        self.assertEqual(specs['INSTAGRAM']['state'],'pre_go_prepared')
+        self.assertEqual(specs['FACEBOOK']['state'],'pre_go_partial')
+        self.assertEqual(result['hashtag_shortfalls'],['FACEBOOK'])
+        self.assertFalse(result['publish_authorized']);self.assertEqual(result['network_calls'],0)
+
+    def test_stage_suite_executes_offline_prep_and_retains_partial_on_reuse(self):
+        suite=load_kit_module('stage1_suite.py')
+        with tempfile.TemporaryDirectory() as td:
+            runtime=Path(td);(runtime/'stage1-topics.json').write_text(json.dumps({'topics':['chai']}))
+            first=suite._run_igfb(SCRIPTS,runtime)
+            self.assertEqual(first['created'],1);self.assertEqual(first['state'],'partial')
+            self.assertEqual(first['reason'],'hashtag_shortfalls')
+            output=runtime/'igfb-prep-chai.json';original=output.read_bytes()
+            second=suite._run_igfb(SCRIPTS,runtime)
+            self.assertEqual(second['reused'],1);self.assertEqual(second['state'],'partial')
+            self.assertEqual(output.read_bytes(),original)
+
+    def test_complete_topic_remains_prepared_without_unlocks(self):
+        prep=load_kit_module('igfb_prep.py');result,reason=prep.build_spec('midnight chai mystery')
+        self.assertEqual(reason,'ok');self.assertEqual(result['hashtag_shortfalls'],[])
+        self.assertEqual({s['state'] for s in result['specs']},{'pre_go_prepared'})
+        self.assertFalse(result['publish_authorized']);self.assertEqual(result['uploads_performed'],0)

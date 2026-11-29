@@ -364,7 +364,7 @@ class V1123LoopLoopTests(unittest.TestCase):
             self.assertEqual(marker.read_bytes(), saved)
             self.assertEqual(hashlib.sha256((root / 'VERSION.json').read_bytes()).hexdigest(), expected)
 
-    def test_stage1_partial_ch2_ok(self):
+    def test_stage1_partial_ch2_not_promoted_to_ok(self):
         doc = json.loads((self.runtime / "stage1-suite.json").read_text())
         self.assertEqual(doc["state"], "partial")
         if (self.runtime / 'THROTTLE.flag').exists():
@@ -377,7 +377,7 @@ class V1123LoopLoopTests(unittest.TestCase):
             self.assertEqual(doc["kit_manifest_sha256"], hashlib.sha256((self.kit / "VERSION.json").read_bytes()).hexdigest())
         modules = {k: v["state"] for k, v in doc["modules"].items()}
         self.assertEqual(len(modules), 6)
-        self.assertEqual(modules["ch2_prep"], "ok")
+        self.assertEqual(modules["ch2_prep"], "partial")
         for name, state in modules.items():
             if name != "ch2_prep":
                 self.assertEqual(state, "pending", name)
@@ -4963,3 +4963,37 @@ class IsolatedSocialPrepShortfallTests(unittest.TestCase):
         self.assertEqual(reason,'ok');self.assertEqual(result['hashtag_shortfalls'],[])
         self.assertEqual({s['state'] for s in result['specs']},{'pre_go_prepared'})
         self.assertFalse(result['publish_authorized']);self.assertEqual(result['uploads_performed'],0)
+
+
+class CH2PrepExecutionVerdictTests(unittest.TestCase):
+    def test_real_partial_checklist_stays_partial_and_other_prep_runs(self):
+        suite=load_kit_module('stage1_suite.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            episode=root/'app/toonbaazi/production/episodes/tb-s01e01';episode.mkdir(parents=True)
+            (episode/'active-selection.json').write_text(json.dumps({'active_script_sha256':'a'*64}))
+            row=suite._run_ch2(SCRIPTS,root,runtime)
+            self.assertEqual(row['checklist_state'],'partial');self.assertEqual(row['state'],'partial')
+            report=json.loads((runtime/'ch2-prep.json').read_text())
+            self.assertFalse(report['publish_authorized']);self.assertEqual(report['network_calls'],0)
+            (runtime/'stage1-topics.json').write_text(json.dumps({'topics':['midnight chai mystery']}))
+            self.assertEqual(suite._run_igfb(SCRIPTS,runtime)['created'],1)
+
+    def test_real_missing_boards_stay_pending_without_fake_prepared_claim(self):
+        suite=load_kit_module('stage1_suite.py')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            row=suite._run_ch2(SCRIPTS,root,runtime)
+            self.assertEqual(row['state'],'pending');self.assertEqual(row['checklist_state'],'pending')
+
+    def test_boundary_and_unknown_state_cannot_become_success(self):
+        suite=load_kit_module('stage1_suite.py')
+        base=dict(schema='KHATTRI_CH2_PREP_V1',state='prepared',publish_authorized=False,
+                  uploads_performed=0,network_calls=0,zero_mix=True)
+        for key,value in (('publish_authorized',True),('network_calls',False),('uploads_performed',1),
+                          ('zero_mix',False),('schema','unknown'),('state','private-fake-green')):
+            report=dict(base);report[key]=value
+            with self.subTest(key=key),mock.patch.object(suite,'_run_module',return_value=(0,'')), \
+                    mock.patch.object(suite,'_read_json',return_value=(report,'ok')):
+                row=suite._run_ch2(SCRIPTS,Path('/synthetic-kit'),Path('/synthetic-runtime'))
+            self.assertEqual(row['state'],'error');self.assertNotIn('private-fake-green',json.dumps(row))

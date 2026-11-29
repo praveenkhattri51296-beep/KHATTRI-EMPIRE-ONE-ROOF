@@ -630,8 +630,20 @@ def _run_ch2(scripts_dir: Path, kit_root: Path, runtime: Path) -> dict:
         verdict["state"] = "error"
         verdict["reason"] = "ch2_prep_failed"
         return verdict
+    if (prep.get("schema") != "KHATTRI_CH2_PREP_V1"
+            or prep.get("publish_authorized") is not False
+            or type(prep.get("uploads_performed")) is not int or prep["uploads_performed"] != 0
+            or type(prep.get("network_calls")) is not int or prep["network_calls"] != 0
+            or prep.get("zero_mix") is not True):
+        verdict["state"] = "error"
+        verdict["reason"] = "ch2_prep_boundary_unconfirmed"
+        return verdict
     prep_state = prep.get("state")
-    verdict["state"] = "ok" if prep_state in ("prepared", "partial") else "partial"
+    if prep_state not in ("prepared", "partial", "pending", "blocked"):
+        verdict["state"] = "error"
+        verdict["reason"] = "ch2_prep_state_invalid"
+        return verdict
+    verdict["state"] = {"prepared": "ok", "partial": "partial", "pending": "pending", "blocked": "error"}[prep_state]
     if prep_state == "blocked":
         verdict["state"] = "error"
         verdict["reason"] = "ch2_publish_claim_detected"

@@ -2290,7 +2290,8 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Reviewed bridge publication/ancestor/strict JSON guards through dab9dc4.
         # Prior source pin: afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2.
         "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
-        "app/scripts/system_manifest.py": "f43ed77d06b126fd20dcc608b4bd66ce4e0234d85281425ccd2e86ac9d174d49",
+        # Scheduler manifest: ancestor checks, owned staging and CLI safe HOLD.
+        "app/scripts/system_manifest.py": "192bc18141da7911a93d44fe79a3ff1988f0bf15bf7f34f312116762214c1a33",
         "app/scripts/ch2_prep.py": "e2bf78d34bc471df982b057e02ab185915c0dcf94096ce7fc7dd5d8da1c13cc0",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
         "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",

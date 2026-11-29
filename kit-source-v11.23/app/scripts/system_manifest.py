@@ -42,8 +42,25 @@ def _finite_float(value):
     return number
 
 
+def _plain_route(folder: Path, *, allow_missing=False):
+    result = []
+    for parent in (*reversed(folder.parents), folder):
+        try:
+            info = parent.lstat()
+        except FileNotFoundError:
+            if allow_missing:
+                continue
+            raise
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise OSError("unsafe manifest route")
+        result.append((info.st_dev, info.st_ino, info.st_mode))
+    return tuple(result)
+
+
 def _json(path: Path) -> dict:
     try:
+        path = path.absolute()
+        route = _plain_route(path.parent)
         info = path.lstat()
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
                 or getattr(info, "st_file_attributes", 0) & 0x400
@@ -59,9 +76,10 @@ def _json(path: Path) -> dict:
         fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_nlink")
         current = path.lstat()
         if (len(raw) != info.st_size or any(getattr(info, k) != getattr(after, k) for k in fields)
-                or any(getattr(info, k) != getattr(current, k) for k in fields)):
+                or any(getattr(info, k) != getattr(current, k) for k in fields)
+                or _plain_route(path.parent) != route):
             return {}
-        value = json.loads(raw, object_pairs_hook=_unique, parse_constant=_reject_constant,
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_reject_constant,
                            parse_float=_finite_float)
         return value if isinstance(value, dict) else {}
     except (OSError, ValueError, RecursionError):
@@ -128,22 +146,52 @@ def build_manifest(kit_root: Path, runtime: Path) -> dict:
 
 
 def write_manifest(kit_root: Path, runtime: Path) -> Path:
+    runtime = runtime.absolute()
+    _plain_route(runtime, allow_missing=True)  # Before mkdir can traverse links.
     runtime.mkdir(parents=True, exist_ok=True)
+    route = _plain_route(runtime)
     target = runtime / "SYSTEM-MANIFEST.json"
+    def fingerprint(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    def target_identity():
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & 0x400):
+            raise OSError("unsafe manifest target")
+        return fingerprint(info)
+    original = target_identity()
     payload = build_manifest(kit_root, runtime)
     fd, temp_name = tempfile.mkstemp(prefix=".SYSTEM-MANIFEST-", suffix=".tmp", dir=runtime)
+    scratch, created = Path(temp_name), None
+    def owned():
+        try:
+            info = scratch.lstat()
+            return (created is not None and _plain_route(runtime) == route
+                    and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and not getattr(info, "st_file_attributes", 0) & 0x400
+                    and os.path.samestat(info, created))
+        except OSError:
+            return False
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            json.dump(payload, stream, indent=2, sort_keys=True)
+            created = os.fstat(stream.fileno())
+            json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temp_name, target)
+            completed = fingerprint(os.fstat(stream.fileno()))
+        if not owned() or fingerprint(scratch.lstat()) != completed or target_identity() != original:
+            raise OSError("manifest changed before replacement")
+        os.replace(scratch, target)
+        if _plain_route(runtime) != route or fingerprint(target.lstat())[:6] != completed[:6]:
+            raise OSError("manifest changed after replacement")
     finally:
-        try:
-            os.unlink(temp_name)
-        except FileNotFoundError:
-            pass
+        if owned():
+            scratch.unlink(missing_ok=True)
     return target
 
 
@@ -157,7 +205,11 @@ def main(argv=None) -> int:
     runtime = Path(args.runtime).expanduser()
     if not runtime.is_absolute():
         runtime = kit_root / runtime
-    target = write_manifest(kit_root, runtime)
+    try:
+        target = write_manifest(kit_root, runtime)
+    except (OSError, ValueError):
+        print("SYSTEM_MANIFEST_HOLD reason=unsafe_or_unavailable_runtime")
+        return 1
     print(f"SYSTEM_MANIFEST_WRITTEN path={target}")
     return 0
 

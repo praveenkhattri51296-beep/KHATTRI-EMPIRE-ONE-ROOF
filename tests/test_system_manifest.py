@@ -150,3 +150,62 @@ class SystemManifestTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ManifestRouteAndPublicationTests(unittest.TestCase):
+    def test_linked_ancestor_refused_before_reads_or_directory_creation(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            (real/'heartbeat.json').write_text('{"ok":true}')
+            with mock.patch.object(module.os,'open',side_effect=AssertionError('no linked read')):
+                self.assertEqual(module._json(alias/'heartbeat.json'),{})
+            with self.assertRaises(OSError):module.write_manifest(root,alias/'new-runtime')
+            self.assertFalse((real/'new-runtime').exists())
+
+    def test_linked_output_preserves_unrelated_file(self):
+        import os
+        for kind in ('symbolic','hard'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);runtime=root/'runtime';runtime.mkdir();other=root/'unrelated';other.write_bytes(b'preserve')
+                target=runtime/'SYSTEM-MANIFEST.json'
+                if kind=='symbolic':target.symlink_to(other)
+                else:os.link(other,target)
+                with self.assertRaises(OSError):module.write_manifest(root,runtime)
+                self.assertEqual(other.read_bytes(),b'preserve');self.assertEqual(list(runtime.glob('.SYSTEM-MANIFEST-*.tmp')),[])
+
+    def test_scratch_replacement_is_not_published_or_cleaned_as_owned(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir();target=runtime/'SYSTEM-MANIFEST.json';target.write_bytes(b'original')
+            real=module.os.fsync
+            def replace(fd):
+                real(fd);scratch=next(runtime.glob('.SYSTEM-MANIFEST-*.tmp'))
+                scratch.rename(root/'parked');scratch.write_bytes(b'foreign scratch')
+            with mock.patch.object(module.os,'fsync',side_effect=replace),self.assertRaises(OSError):
+                module.write_manifest(root,runtime)
+            self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(next(runtime.glob('.SYSTEM-MANIFEST-*.tmp')).read_bytes(),b'foreign scratch')
+
+    def test_late_target_creation_is_not_overwritten(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir();target=runtime/'SYSTEM-MANIFEST.json';real=module.os.fsync
+            def race(fd):real(fd);target.write_bytes(b'concurrent status')
+            with mock.patch.object(module.os,'fsync',side_effect=race),self.assertRaises(OSError):
+                module.write_manifest(root,runtime)
+            self.assertEqual(target.read_bytes(),b'concurrent status')
+            self.assertEqual(list(runtime.glob('.SYSTEM-MANIFEST-*.tmp')),[])
+
+    def test_cli_holds_without_echoing_private_error_and_retry_recovers(self):
+        from unittest import mock
+        import io
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);args=['--kit-root',str(root),'--runtime','runtime']
+            with mock.patch.object(module.os,'fsync',side_effect=OSError('synthetic-private-error')), \
+                    mock.patch('sys.stdout',new_callable=io.StringIO) as output:
+                self.assertEqual(module.main(args),1)
+            self.assertEqual(output.getvalue(),'SYSTEM_MANIFEST_HOLD reason=unsafe_or_unavailable_runtime\n')
+            with mock.patch('sys.stdout',new_callable=io.StringIO):self.assertEqual(module.main(args),0)
+            doc=json.loads((root/'runtime'/'SYSTEM-MANIFEST.json').read_bytes())
+            self.assertFalse(doc['system']['publish_authorized'])

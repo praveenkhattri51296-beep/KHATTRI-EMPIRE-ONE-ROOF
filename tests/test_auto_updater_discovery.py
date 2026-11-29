@@ -223,3 +223,59 @@ class AutoUpdaterDiscoveryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StagedPackageHandoffTests(unittest.TestCase):
+    def _fixture(self, root, **changes):
+        from tools import build_laptop_kit as builder
+        from types import SimpleNamespace
+        commit = 'a' * 40
+        payload = b'synthetic-data\n'
+        doc = dict(schema='fixture-schema', main_commit=commit, version='11.44.0',
+                   tree_dirty=False, publish_authorized=False, uploads_performed=0,
+                   expected_files=['app/data.txt'], files={'app/data.txt': {
+                       'present': True, 'bytes': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}})
+        doc.update(changes)
+        contents = {'app/data.txt': payload, 'VERSION.json': json.dumps(doc).encode()}
+        index = ''.join(hashlib.sha256(v).hexdigest()+'  '+k+'\n' for k,v in contents.items()).encode()
+        package, companion = root/'fixture.zip', root/'index.txt'
+        companion.write_bytes(index)
+        with zipfile.ZipFile(package,'w') as z:
+            for name,data in {**contents,builder.INDEX_NAME:index}.items():
+                z.writestr(builder.ZIP_WRAPPER+'/'+name,data)
+        inventory = SimpleNamespace(SCHEMA='fixture-schema', APP_FILES=('app/data.txt',),
+                                    _review_manifest_fields=lambda pairs: dict(pairs))
+        real_load = builder._load
+        loader = lambda path,tag: inventory if tag=='handoff_inventory' else real_load(path,tag)
+        return builder,package,companion,commit,loader
+
+    def test_valid_handoff_is_read_only_and_never_cutover_authority(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,loader = self._fixture(Path(td))
+            original=(p.read_bytes(),c.read_bytes())
+            with patch.object(b,'_load',side_effect=loader):
+                report=b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(original[0]).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+            self.assertEqual(report['integrity'],'verified')
+            self.assertFalse(report['cutover_allowed'])
+            self.assertFalse(report['live_install_touched'])
+            self.assertEqual((p.read_bytes(),c.read_bytes()),original)
+            self.assertEqual(set(Path(td).iterdir()),{p,c})
+
+    def test_dirty_unlocked_wrong_inventory_and_wrong_identity_refused(self):
+        for changes in ({'tree_dirty':True},{'publish_authorized':True},{'uploads_performed':False},
+                        {'main_commit':'b'*40},{'expected_files':[]},{'files':{}},
+                        {'version':'11.45.0'}):
+            with self.subTest(changes=changes),tempfile.TemporaryDirectory() as td:
+                b,p,c,commit,loader=self._fixture(Path(td),**changes)
+                with patch.object(b,'_load',side_effect=loader),self.assertRaises(RuntimeError):
+                    b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')
+
+    def test_wrong_digest_or_companion_refused(self):
+        with tempfile.TemporaryDirectory() as td:
+            b,p,c,commit,loader=self._fixture(Path(td))
+            for digest in ('invalid','0'*64):
+                with patch.object(b,'_load',side_effect=loader),self.assertRaises(RuntimeError):
+                    b.validate_staged_package(p,c,expected_sha256=digest,expected_commit=commit,expected_version='11.44.0')
+            c.write_text('')
+            with patch.object(b,'_load',side_effect=loader),self.assertRaises(RuntimeError):
+                b.validate_staged_package(p,c,expected_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),expected_commit=commit,expected_version='11.44.0')

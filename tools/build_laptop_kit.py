@@ -564,8 +564,80 @@ exit /b %DEMO_RC%
             "files": len(payload), "mode": "offline_monitor_not_installer"}
 
 
+
+def validate_staged_package(package: Path, companion: Path, *, expected_sha256: str,
+                            expected_commit: str, expected_version: str) -> dict:
+    """Read-only handoff check. Integrity is NOT approval or cutover authority.
+
+    Pins must come from an independently reviewed release, not this ZIP itself.
+    Never imports package code, extracts members, reads the live install or starts jobs.
+    """
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256 or ""):
+        raise RuntimeError("handoff_digest_invalid")
+    if not re.fullmatch(r"[0-9a-f]{40}", expected_commit or ""):
+        raise RuntimeError("handoff_commit_invalid")
+    _build_minor(expected_version)
+    for path in (package, companion):
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError("handoff_input_not_plain")
+    # Use only this checkout's trusted verifier, never scripts from the ZIP.
+    trusted = REPO_ROOT / "kit-source-v11.23" / "app/scripts"
+    updater = _load(trusted / "auto_updater.py", "handoff_verifier")
+    version = _load(trusted / "kit_version.py", "handoff_inventory")
+    if package.stat().st_size > updater.MAX_UPDATE_ZIP_BYTES or companion.stat().st_size > 1_048_576:
+        raise RuntimeError("handoff_resource_limit")
+    if _sha256(package) != expected_sha256:
+        raise RuntimeError("handoff_digest_mismatch")
+    index = updater.parse_sha_index(companion)
+    ok, reason = updater.verify_zip_against_index(package, index)
+    if not ok:
+        raise RuntimeError("handoff_zip_invalid:" + reason)
+    with zipfile.ZipFile(package) as archive:
+        # Require builder's exact canonical layout; no mixed/legacy wrappers.
+        if any(not i.filename.startswith(ZIP_WRAPPER + "/") or i.is_dir()
+               for i in archive.infolist()):
+            raise RuntimeError("handoff_layout_invalid")
+        if archive.read(ZIP_WRAPPER + "/" + INDEX_NAME) != companion.read_bytes():
+            raise RuntimeError("handoff_embedded_index_mismatch")
+        raw = archive.read(ZIP_WRAPPER + "/" + MANIFEST_NAME)
+        if len(raw) > 262_144:
+            raise RuntimeError("handoff_manifest_oversize")
+        manifest = json.loads(raw, object_pairs_hook=version._review_manifest_fields)
+        if not isinstance(manifest, dict) or manifest.get("schema") != version.SCHEMA:
+            raise RuntimeError("handoff_manifest_invalid")
+        if manifest.get("main_commit") != expected_commit or manifest.get("version") != expected_version:
+            raise RuntimeError("handoff_identity_mismatch")
+        if (manifest.get("tree_dirty") is not False or manifest.get("publish_authorized") is not False
+                or type(manifest.get("uploads_performed")) is not int or manifest["uploads_performed"] != 0):
+            raise RuntimeError("handoff_clean_locked_manifest_required")
+        expected, entries = manifest.get("expected_files"), manifest.get("files")
+        if (not isinstance(expected, list) or expected != list(version.APP_FILES)
+                or not isinstance(entries, dict) or set(entries) != set(expected)):
+            raise RuntimeError("handoff_inventory_mismatch")
+        for rel in expected:
+            entry = entries[rel]
+            payload = archive.read(ZIP_WRAPPER + "/" + rel)
+            if (not isinstance(entry, dict) or entry.get("present") is not True
+                    or type(entry.get("bytes")) is not int or entry["bytes"] != len(payload)
+                    or entry.get("sha256") != hashlib.sha256(payload).hexdigest()):
+                raise RuntimeError("handoff_manifest_hash_mismatch")
+    # Recheck pins after reads; a report never authorizes later changed bytes.
+    if _sha256(package) != expected_sha256:
+        raise RuntimeError("handoff_input_changed")
+    return {"schema": "KHATTRI_STAGED_HANDOFF_CHECK_V1", "integrity": "verified",
+            "main_commit": expected_commit, "version": expected_version,
+            "zip_sha256": expected_sha256, "cutover_allowed": False,
+            "publish_authorized": False, "live_install_touched": False,
+            "remaining": ["independent_release_approval", "native_owner_lease_and_stop_checks",
+                          "crash_recoverable_cutover_journal", "verified_backup_and_rollback",
+                          "native_health_and_restart_acceptance"]}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Deterministically build a v11 laptop kit.")
+    ap.add_argument("--check-package", type=Path, help="Read-only staged ZIP handoff check; never applies")
+    ap.add_argument("--companion", type=Path, help="Staged SHA256 companion index")
+    ap.add_argument("--expected-sha256", help="Independently reviewed ZIP digest")
     ap.add_argument("--offline-demo", action="store_true", help="Build separate portable offline monitor, never an update release")
     ap.add_argument("--version", required=True, help="Full version, e.g. 11.14.0")
     ap.add_argument("--kit-source", default=None, help="Kit source dir (default kit-source-v11.<minor>/)")
@@ -577,6 +649,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out-dir", default="dist", help="Output dir (default dist/)")
     args = ap.parse_args(argv)
 
+    if args.check_package is not None:
+        if (args.companion is None or args.expected_sha256 is None or args.main_commit is None
+                or args.offline_demo or args.require_clean_pin):
+            ap.error("check-package requires companion, expected-sha256, main-commit and version; no build modes")
+        try:
+            report = validate_staged_package(args.check_package, args.companion,
+                expected_sha256=args.expected_sha256, expected_commit=args.main_commit,
+                expected_version=args.version)
+        except (OSError, RuntimeError, ValueError, KeyError, zipfile.BadZipFile):
+            print("KIT_HANDOFF_HOLD reason=package_validation_failed cutover_allowed=false")
+            return 1
+        print(json.dumps(report, sort_keys=True))
+        return 0
+    if args.companion is not None or args.expected_sha256 is not None:
+        ap.error("handoff pins require check-package")
     version = args.version.strip()
     try:
         minor = _build_minor(version)

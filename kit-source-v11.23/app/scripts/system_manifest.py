@@ -123,10 +123,12 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
     """
     result = {"schema": "KHATTRI_VERIFICATION_OBSERVATION_V1",
               "scope": "supplied_records_only", "independently_verified": False,
-              "execution_authorized": False, "areas": {k: "missing" for k in EVIDENCE_AREAS}}
+              "execution_authorized": False, "areas": {k: "missing" for k in EVIDENCE_AREAS},
+              "reasons": {k: "not_supplied" for k in EVIDENCE_AREAS}}
     if doc is None:
         return result
     result['areas'] = {k: 'invalid' for k in EVIDENCE_AREAS}
+    result['reasons'] = {k: 'invalid_envelope' for k in EVIDENCE_AREAS}
     if not isinstance(doc, dict) or not doc or not isinstance(version, dict):
         return result
     def digest(value):
@@ -142,31 +144,46 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
     run = doc.get('run_id')
     if (doc.get('schema') != EVIDENCE_SCHEMA or not isinstance(release, dict)
             or _version_label(release.get('version')) is None
-            or release['version'] != version.get('version')
             or not digest(release.get('worker_sha256'))
-            or release['worker_sha256'] != version.get('worker_sha256')
             or not digest(release.get('index_sha256'))
             or not isinstance(run, str) or not re.fullmatch(r'[0-9a-f]{32}', run)):
         return result
+    if (release['version'] != version.get('version')
+            or release['worker_sha256'] != version.get('worker_sha256')):
+        result['reasons'] = {k: 'release_binding_mismatch' for k in EVIDENCE_AREAS}
+        return result
+    result['reasons'] = {k: 'invalid_clock' for k in EVIDENCE_AREAS}
     now = datetime.now(timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
         return result
+    result['reasons'] = {k: 'invalid_records' for k in EVIDENCE_AREAS}
     records = doc.get('records')
     if not isinstance(records, dict):
         return result
     for area in EVIDENCE_AREAS:
-        item = records.get(area)
-        if item is None:
+        if area not in records:
             result['areas'][area] = 'missing'
+            result['reasons'][area] = 'not_supplied'
             continue
-        if not isinstance(item, dict) or item.get('run_id') != run or item.get('index_sha256') != release['index_sha256']:
+        item = records[area]
+        result['reasons'][area] = 'invalid_record'
+        if not isinstance(item, dict):
+            continue
+        if 'run_id' not in item or 'index_sha256' not in item:
+            result['reasons'][area] = 'binding_fields_missing'
+            continue
+        if item['run_id'] != run or item['index_sha256'] != release['index_sha256']:
+            result['reasons'][area] = 'record_binding_mismatch'
             continue
         sampled, expires = instant(item.get('observed_utc')), instant(item.get('expires_utc'))
+        result['reasons'][area] = 'invalid_validity_window'
         if sampled is None or expires is None or not 0 < (expires - sampled).total_seconds() <= 86400:
             continue
         if not sampled <= now <= expires:
             result['areas'][area] = 'not_current'
+            result['reasons'][area] = 'expired' if now > expires else 'observation_in_future'
             continue
+        result['reasons'][area] = 'invalid_or_mismatched_fields'
         valid = False
         if area == 'installed_runtime':
             valid = (item.get('version') == release['version']
@@ -198,6 +215,7 @@ def verification_observation(doc: object, version: dict, *, now: datetime | None
                      and item.get('owned_supervisor_recovered') is True)
         if valid:
             result['areas'][area] = 'correlated_supplied_record'
+            result['reasons'][area] = 'fields_correlated_not_authenticated'
     return result
 
 

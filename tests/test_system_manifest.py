@@ -301,3 +301,42 @@ class VerificationInputClassificationTests(unittest.TestCase):
         for bad in ({},[],False,'untrusted'):
             self.assertEqual(set(module.verification_observation(bad,version)['areas'].values()),{'invalid'})
         self.assertEqual(set(module.verification_observation(doc,None)['areas'].values()),{'invalid'})
+
+
+class VerificationReasonCodesTests(unittest.TestCase):
+    def fixture(self):
+        return SuppliedVerificationEvidenceTests().fixture()
+
+    def test_release_and_record_mismatch_have_redacted_explicit_reasons(self):
+        doc,version,now=self.fixture();version=dict(version);doc['release']['version']='99.99.0'
+        result=module.verification_observation(doc,version,now=now)
+        self.assertEqual(set(result['reasons'].values()),{'release_binding_mismatch'})
+        doc,version,now=self.fixture();doc['records']['drive']['run_id']='private-do-not-copy'
+        result=module.verification_observation(doc,version,now=now)
+        self.assertEqual(result['reasons']['drive'],'record_binding_mismatch')
+        self.assertNotIn('private-do-not-copy',json.dumps(result));self.assertFalse(result['execution_authorized'])
+
+    def test_expired_and_future_records_are_distinct_without_changing_status(self):
+        from datetime import timedelta
+        doc,version,now=self.fixture()
+        expired=module.verification_observation(doc,version,now=now+timedelta(hours=1))
+        future=module.verification_observation(doc,version,now=now-timedelta(hours=1))
+        self.assertEqual(set(expired['areas'].values()),{'not_current'})
+        self.assertEqual(set(expired['reasons'].values()),{'expired'})
+        self.assertEqual(set(future['reasons'].values()),{'observation_in_future'})
+
+    def test_missing_is_distinct_from_explicit_null_and_incomplete_binding(self):
+        doc,version,now=self.fixture();del doc['records']['drive'];doc['records']['dropbox']=None
+        del doc['records']['telegram']['run_id']
+        result=module.verification_observation(doc,version,now=now)
+        self.assertEqual(result['areas']['drive'],'missing');self.assertEqual(result['reasons']['drive'],'not_supplied')
+        self.assertEqual(result['areas']['dropbox'],'invalid');self.assertEqual(result['reasons']['dropbox'],'invalid_record')
+        self.assertEqual(result['reasons']['telegram'],'binding_fields_missing')
+
+    def test_repeatable_output_does_not_mutate_caller_or_grant_authority(self):
+        import copy
+        doc,version,now=self.fixture();original=copy.deepcopy(doc)
+        first=module.verification_observation(doc,version,now=now)
+        self.assertEqual(first,module.verification_observation(doc,version,now=now));self.assertEqual(doc,original)
+        self.assertEqual(set(first['reasons'].values()),{'fields_correlated_not_authenticated'})
+        self.assertFalse(first['independently_verified']);self.assertFalse(first['execution_authorized'])

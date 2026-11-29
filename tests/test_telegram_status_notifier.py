@@ -592,3 +592,74 @@ class TelegramDestinationAcknowledgementTests(unittest.TestCase):
                 self.assertEqual(tsn.milestone_tick(root,now=1001),'unknown')
             self.assertEqual(opener.open.call_count,1)
             self.assertEqual(tsn._read_json(root/tsn.MILESTONE_OUTBOX)['pending']['phase'],'unknown')
+
+
+class NightlyStatusPublicationTests(unittest.TestCase):
+    def module(self):
+        import importlib.util
+        path=Path(tsn.__file__).with_name('nightly_status.py')
+        spec=importlib.util.spec_from_file_location('_nightly_publication_fixture',path)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_predictable_scratch_link_never_touched_and_valid_write_calls_existing_hook(self):
+        n=self.module()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/'nightly-status.json';other=root/'unrelated';other.write_bytes(b'preserve')
+            legacy=root/'.nightly-status.json.tmp';legacy.symlink_to(other)
+            hook=Mock(return_value='defer')
+            with patch.object(n,'build_status',return_value={}),patch('runpy.run_path',return_value={'milestone_tick':hook}):
+                self.assertEqual(n._write_once(root,root,target),0)
+            hook.assert_called_once_with(root)
+            self.assertEqual(other.read_bytes(),b'preserve');self.assertTrue(legacy.is_symlink())
+            self.assertEqual(json.loads(target.read_bytes()),{})
+            self.assertEqual(list(root.glob('.nightly-status-*.tmp')),[])
+
+    def test_output_link_or_hardlink_is_refused_without_hook_or_overwrite(self):
+        import os
+        n=self.module()
+        for kind in ('symbolic','hard'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);other=root/'unrelated';other.write_bytes(b'preserve');target=root/'nightly-status.json'
+                if kind=='symbolic':target.symlink_to(other)
+                else:os.link(other,target)
+                with patch.object(n,'build_status',return_value={}),patch('runpy.run_path') as hook:
+                    self.assertEqual(n._write_once(root,root,target),1)
+                hook.assert_not_called();self.assertEqual(other.read_bytes(),b'preserve')
+
+    def test_scratch_substitution_is_preserved_and_prevents_hook(self):
+        n=self.module()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/'nightly-status.json';target.write_bytes(b'original')
+            real=n.os.fsync
+            def substitute(fd):
+                real(fd);scratch=next(root.glob('.nightly-status-*.tmp'))
+                scratch.rename(root/'parked');scratch.write_bytes(b'foreign scratch')
+            with patch.object(n,'build_status',return_value={}),patch.object(n.os,'fsync',side_effect=substitute), \
+                    patch('runpy.run_path') as hook:
+                self.assertEqual(n._write_once(root,root,target),1)
+            hook.assert_not_called();self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(next(root.glob('.nightly-status-*.tmp')).read_bytes(),b'foreign scratch')
+
+    def test_failed_sync_preserves_prior_status_then_next_tick_recovers(self):
+        n=self.module()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);target=root/'nightly-status.json';target.write_bytes(b'original')
+            with patch.object(n,'build_status',return_value={}),patch.object(n.os,'fsync',side_effect=OSError('fixture')), \
+                    patch('runpy.run_path') as hook:
+                self.assertEqual(n._write_once(root,root,target),1)
+            hook.assert_not_called();self.assertEqual(target.read_bytes(),b'original')
+            self.assertEqual(list(root.glob('.nightly-status-*.tmp')),[])
+            with patch.object(n,'build_status',return_value={}),patch('runpy.run_path',return_value={'milestone_tick':Mock(return_value='defer')}):
+                self.assertEqual(n._write_once(root,root,target),0)
+            self.assertEqual(json.loads(target.read_bytes()),{})
+
+
+    def test_linked_runtime_ancestor_is_refused_before_directory_creation(self):
+        n=self.module()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);real=root/'real';real.mkdir();alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+            runtime=alias/'new-runtime'
+            with patch.object(n,'build_status',return_value={}),patch('runpy.run_path') as hook:
+                self.assertEqual(n._write_once(root,runtime,runtime/'nightly-status.json'),1)
+            hook.assert_not_called();self.assertEqual(list(real.iterdir()),[])

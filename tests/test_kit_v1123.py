@@ -2300,7 +2300,9 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Same owned observer: cutover marker hold and stable SHA-index reader.
         # Prior source pin: 897b784372891f1d48a4a3d48eaadf96eaca96a2c5f98639fb957a4d4dbb1c68.
         "app/scripts/auto_updater.py": "e7813aa4890dedffc25430471304ed95b8cc197b0ef3e6eb7565eef721933b86",
-        "app/scripts/nightly_status.py": "28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802",
+        # Owned unique status staging; linked runtime/output routes fail closed.
+        # Prior source pin: 28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802.
+        "app/scripts/nightly_status.py": "bed9b4da85d3a01556a08d01d07aef3f1825ca3b513b9f8d7fcdf610c471afb5",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; stable manifest/progress reads cannot accept malformed

@@ -27,7 +27,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -598,6 +600,58 @@ def _error_status(where: str, exc: BaseException) -> dict:
     }
 
 
+def _write_status(out: Path, status: dict) -> None:
+    """Atomic local status replacement; never follow a scratch or output link."""
+    out = out.absolute()
+    def route_identity():
+        result = []
+        for parent in reversed(out.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe status route')
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+    def fingerprint(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    def target_identity():
+        try:
+            info = out.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, 'st_file_attributes', 0) & 0x400):
+            raise OSError('unsafe status target')
+        return fingerprint(info)
+    route, original = route_identity(), target_identity()
+    encoded = (json.dumps(status, indent=2, sort_keys=True, allow_nan=False) + '\n').encode('utf-8')
+    fd, name = tempfile.mkstemp(prefix='.nightly-status-', suffix='.tmp', dir=out.parent)
+    scratch, created = Path(name), None
+    def owned():
+        try:
+            info = scratch.lstat()
+            return (created is not None and route_identity() == route
+                    and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and not getattr(info, 'st_file_attributes', 0) & 0x400
+                    and os.path.samestat(info, created))
+        except OSError:
+            return False
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            created = os.fstat(stream.fileno())
+            stream.write(encoded);stream.flush();os.fsync(stream.fileno())
+            completed = fingerprint(os.fstat(stream.fileno()))
+        if (not owned() or fingerprint(scratch.lstat()) != completed
+                or target_identity() != original):
+            raise OSError('status changed before replacement')
+        os.replace(scratch, out)
+        if route_identity() != route or fingerprint(out.lstat())[:6] != completed[:6]:
+            raise OSError('status changed after replacement')
+    finally:
+        if owned():
+            scratch.unlink(missing_ok=True)
+
+
 def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
     try:
         status = build_status(kit_root, runtime)
@@ -605,11 +659,18 @@ def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
         print(f"NIGHTLY_STATUS_BUILD_FAILED err={type(exc).__name__}", flush=True)
         status = _error_status("build_status", exc)
     try:
+        # Refuse linked existing ancestors before mkdir can create anything
+        # through them. Missing plain runtime directories remain supported.
+        for parent in (*reversed(runtime.absolute().parents), runtime.absolute()):
+            try:
+                info = parent.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe runtime route')
         runtime.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(f".{out.name}.tmp")
-        tmp.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(out)
-    except OSError as exc:
+        _write_status(out, status)
+    except (OSError, ValueError) as exc:
         print(f"NIGHTLY_STATUS_WRITE_FAILED err={type(exc).__name__} path={_diag_path(out)}", flush=True)
         return 1
 

@@ -761,9 +761,92 @@ def verify_and_advance_cutover_transaction(state: dict, event: str, *, checks: d
 
 
 
+
+def _cutover_canonical(doc):
+    return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+
+
+def _cutover_unique(pairs):
+    doc = {}
+    for key, value in pairs:
+        if key in doc:
+            raise ValueError("duplicate cutover field")
+        doc[key] = value
+    return doc
+
+
+def _decode_cutover_log(raw: bytes, binding: dict) -> dict:
+    canonical, unique, expected = _cutover_canonical, _cutover_unique, binding["pins"]
+    if len(raw) > 1048576:
+        raise RuntimeError("journal_resource_limit")
+    if raw and not raw.endswith(b"\n"):
+        raise RuntimeError("journal_torn_tail")
+    lines = raw.splitlines()
+    if len(lines) > 1000:
+        raise RuntimeError("journal_resource_limit")
+    sequence, head, previous = 0, "0" * 64, None
+    heads = [head]
+    initial = dict(schema="KHATTRI_CUTOVER_TRANSACTION_V1", phase="prepared",
+                   transaction_id=expected["transaction_id"], approval_sha256=binding["approval_sha256"])
+    for line in lines:
+        record = json.loads(line, object_pairs_hook=unique)
+        fields = {"schema", "sequence", "previous_sha256", "event", "checks", "state", "record_sha256"}
+        if type(record) is not dict or set(record) != fields:
+            raise RuntimeError("journal_record_invalid")
+        digest = record["record_sha256"]
+        body = {k:v for k,v in record.items() if k != "record_sha256"}
+        if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_LOG_V1"
+                or type(record["sequence"]) is not int or record["sequence"] != sequence + 1
+                or record["previous_sha256"] != head
+                or hashlib.sha256(canonical(body)).hexdigest() != digest
+                or type(record["checks"]) is not dict
+                or any(type(v) is not bool for v in record["checks"].values())):
+            raise RuntimeError("journal_chain_invalid")
+        if previous is None:
+            if (record["event"] != "prepare" or record["state"] != initial
+                    or any(record["checks"].get(k) is not True for k in
+                           ("lease_owned", "route_verified", "quiescent", "halt_scope_clear"))):
+                raise RuntimeError("journal_initial_state_invalid")
+        else:
+            result = advance_cutover_transaction(previous, record["event"], binding=binding, checks=record["checks"])
+            if result != record["state"]:
+                raise RuntimeError("journal_state_invalid")
+        previous, sequence, head = record["state"], record["sequence"], digest
+        heads.append(head)
+    return dict(sequence=sequence, head=head, state=previous, initial=initial, heads=heads)
+
+def _decode_cutover_anchor(raw: bytes, binding: dict) -> dict:
+    canonical, unique, expected = _cutover_canonical, _cutover_unique, binding["pins"]
+    if len(raw) > 1048576 or len(raw.splitlines()) > 1000:
+        raise RuntimeError("anchor_resource_limit")
+    if raw and not raw.endswith(b"\n"):
+        raise RuntimeError("anchor_torn_tail")
+    sequence, journal_head, anchor_head = 0, "0"*64, "0"*64
+    heads = [journal_head]
+    for line in raw.splitlines():
+        record = json.loads(line, object_pairs_hook=unique)
+        fields = {"schema", "sequence", "journal_head_sha256", "previous_anchor_sha256",
+                  "transaction_id", "approval_sha256", "anchor_sha256"}
+        if type(record) is not dict or set(record) != fields:
+            raise RuntimeError("anchor_record_invalid")
+        body = {k:v for k,v in record.items() if k != "anchor_sha256"}
+        if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_ANCHOR_V1"
+                or type(record["sequence"]) is not int or record["sequence"] != sequence+1
+                or record["previous_anchor_sha256"] != anchor_head
+                or record["transaction_id"] != expected["transaction_id"]
+                or record["approval_sha256"] != binding["approval_sha256"]
+                or not isinstance(record["journal_head_sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", record["journal_head_sha256"])
+                or hashlib.sha256(canonical(body)).hexdigest() != record["anchor_sha256"]):
+            raise RuntimeError("anchor_chain_invalid")
+        sequence, journal_head, anchor_head = record["sequence"], record["journal_head_sha256"], record["anchor_sha256"]
+        heads.append(journal_head)
+    return dict(sequence=sequence, journal_head=journal_head, anchor_head=anchor_head, heads=heads)
+
+
 def persist_cutover_step(journal: Path, event: str, *, expected_sequence: int,
                           expected_head_sha256: str, checks: dict, payload: bytes,
-                          signature: bytes, public_key_der: bytes, trusted_key_sha256: str,
+                          expected_history: tuple[str, ...] | None = None, signature: bytes, public_key_der: bytes, trusted_key_sha256: str,
                           expected: dict, now: datetime) -> dict:
     """Locked, append-only, fsync'd transaction journal; NOT a filesystem executor.
 
@@ -798,15 +881,7 @@ def persist_cutover_step(journal: Path, event: str, *, expected_sequence: int,
                 or getattr(named, "st_file_attributes", 0) & 0x400
                 or (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino)):
             raise RuntimeError("journal_identity_unsafe")
-    def canonical(doc):
-        return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
-    def unique(pairs):
-        doc = {}
-        for key, value in pairs:
-            if key in doc:
-                raise ValueError("duplicate journal field")
-            doc[key] = value
-        return doc
+    canonical = _cutover_canonical
     try:
         stable_route = tuple(inventory._install_dir_identity(p) for p in route)
         opened_dir = os.fstat(directory)
@@ -830,40 +905,12 @@ def persist_cutover_step(journal: Path, event: str, *, expected_sequence: int,
         raw = b"".join(chunks)
         if len(raw) != before.st_size or fingerprint(os.fstat(fd)) != fingerprint(before):
             raise RuntimeError("journal_changed_while_reading")
-        if raw and not raw.endswith(b"\n"):
-            raise RuntimeError("journal_torn_tail")
-        lines = raw.splitlines()
-        if len(lines) > 1000:
-            raise RuntimeError("journal_resource_limit")
-        sequence, head, previous = 0, "0" * 64, None
-        initial = dict(schema="KHATTRI_CUTOVER_TRANSACTION_V1", phase="prepared",
-                       transaction_id=expected["transaction_id"], approval_sha256=binding["approval_sha256"])
-        for line in lines:
-            record = json.loads(line, object_pairs_hook=unique)
-            fields = {"schema", "sequence", "previous_sha256", "event", "checks", "state", "record_sha256"}
-            if type(record) is not dict or set(record) != fields:
-                raise RuntimeError("journal_record_invalid")
-            digest = record["record_sha256"]
-            body = {k:v for k,v in record.items() if k != "record_sha256"}
-            if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_LOG_V1"
-                    or type(record["sequence"]) is not int or record["sequence"] != sequence + 1
-                    or record["previous_sha256"] != head
-                    or hashlib.sha256(canonical(body)).hexdigest() != digest
-                    or type(record["checks"]) is not dict
-                    or any(type(v) is not bool for v in record["checks"].values())):
-                raise RuntimeError("journal_chain_invalid")
-            if previous is None:
-                if (record["event"] != "prepare" or record["state"] != initial
-                        or any(record["checks"].get(k) is not True for k in
-                               ("lease_owned", "route_verified", "quiescent", "halt_scope_clear"))):
-                    raise RuntimeError("journal_initial_state_invalid")
-            else:
-                result = advance_cutover_transaction(previous, record["event"], binding=binding, checks=record["checks"])
-                if result != record["state"]:
-                    raise RuntimeError("journal_state_invalid")
-            previous, sequence, head = record["state"], record["sequence"], digest
+        decoded = _decode_cutover_log(raw, binding)
+        sequence, head, previous, initial = (decoded[k] for k in ("sequence", "head", "state", "initial"))
         if (sequence, head) != (expected_sequence, expected_head_sha256):
             raise RuntimeError("journal_replay_or_stale_anchor")
+        if expected_history is not None and tuple(decoded["heads"]) != tuple(expected_history):
+            raise RuntimeError("journal_anchor_history_fork")
         if sequence >= 1000:
             raise RuntimeError("journal_resource_limit")
         if previous is None:
@@ -932,15 +979,7 @@ def persist_anchored_cutover_step(journal: Path, anchor: Path, event: str, *,
     directory = os.open(anchor.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     fd = None
     import fcntl
-    def canonical(doc):
-        return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
-    def unique(pairs):
-        doc = {}
-        for key, value in pairs:
-            if key in doc:
-                raise ValueError("duplicate anchor field")
-            doc[key] = value
-        return doc
+    canonical = _cutover_canonical
     def stable():
         if (tuple(inventory._install_dir_identity(p) for p in route) != identities
                 or tuple(inventory._install_dir_identity(p) for p in journal_route) != journal_ids):
@@ -979,26 +1018,8 @@ def persist_anchored_cutover_step(journal: Path, anchor: Path, event: str, *,
             raw = b"".join(chunks)
         if len(raw) != before.st_size or fingerprint(os.fstat(fd)) != fingerprint(before):
             raise RuntimeError("anchor_changed")
-        if raw and not raw.endswith(b"\n"):
-            raise RuntimeError("anchor_torn_tail")
-        sequence, journal_head, anchor_head = 0, "0"*64, "0"*64
-        for line in raw.splitlines():
-            record = json.loads(line, object_pairs_hook=unique)
-            fields = {"schema", "sequence", "journal_head_sha256", "previous_anchor_sha256",
-                      "transaction_id", "approval_sha256", "anchor_sha256"}
-            if type(record) is not dict or set(record) != fields:
-                raise RuntimeError("anchor_record_invalid")
-            body = {k:v for k,v in record.items() if k != "anchor_sha256"}
-            if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_ANCHOR_V1"
-                    or type(record["sequence"]) is not int or record["sequence"] != sequence+1
-                    or record["previous_anchor_sha256"] != anchor_head
-                    or record["transaction_id"] != expected["transaction_id"]
-                    or record["approval_sha256"] != binding["approval_sha256"]
-                    or not isinstance(record["journal_head_sha256"], str)
-                    or not re.fullmatch(r"[0-9a-f]{64}", record["journal_head_sha256"])
-                    or hashlib.sha256(canonical(body)).hexdigest() != record["anchor_sha256"]):
-                raise RuntimeError("anchor_chain_invalid")
-            sequence, journal_head, anchor_head = record["sequence"], record["journal_head_sha256"], record["anchor_sha256"]
+        decoded = _decode_cutover_anchor(raw, binding)
+        sequence, journal_head, anchor_head = (decoded[k] for k in ("sequence", "journal_head", "anchor_head"))
         if sequence >= 1000 or len(raw) > 1048576-4096:
             raise RuntimeError("anchor_resource_limit")
         # Persist anchor creation before the journal; any later split-store
@@ -1006,7 +1027,7 @@ def persist_anchored_cutover_step(journal: Path, anchor: Path, event: str, *,
         stable()
         os.fsync(directory)
         result = persist_cutover_step(journal, event, expected_sequence=sequence,
-            expected_head_sha256=journal_head, checks=checks, payload=payload,
+            expected_head_sha256=journal_head, expected_history=tuple(decoded["heads"]), checks=checks, payload=payload,
             signature=signature, public_key_der=public_key_der,
             trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
         stable()
@@ -1033,6 +1054,91 @@ def persist_anchored_cutover_step(journal: Path, anchor: Path, event: str, *,
         if fd is not None:
             os.close(fd)
         os.close(directory)
+
+
+
+def inspect_cutover_stores(journal: Path, anchor: Path, *, payload: bytes, signature: bytes,
+                            public_key_der: bytes, trusted_key_sha256: str,
+                            expected: dict, now: datetime) -> dict:
+    """Read-only locked split-store diagnosis, never repair or reanchor.
+
+    Fresh independently pinned approval required. Valid-but-divergent histories
+    return a HOLD disposition; malformed/unsafe/busy inputs raise and stay intact.
+    """
+    if os.name != "posix":
+        raise RuntimeError("recovery_native_storage_adapter_required")
+    binding = verify_cutover_approval(payload, signature, public_key_der,
+        trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
+    journal, anchor = journal.absolute(), anchor.absolute()
+    if (journal.parent == anchor.parent or journal.parent in anchor.parents
+            or anchor.parent in journal.parents):
+        raise RuntimeError("recovery_storage_not_separate")
+    import fcntl
+    inventory = _load(REPO_ROOT / "kit-source-v11.23/app/scripts/kit_version.py", "recovery_store_paths")
+    routes = {p:tuple(reversed(p.parent.parents))+(p.parent,) for p in (anchor,journal)}
+    ids = {p:tuple(inventory._install_dir_identity(a) for a in route) for p,route in routes.items()}
+    if ids[anchor][-1][:2] == ids[journal][-1][:2]:
+        raise RuntimeError("recovery_storage_not_separate")
+    handles, snapshots = {}, {}
+    fingerprint = lambda st: (st.st_dev,st.st_ino,st.st_mode,st.st_nlink,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+    def stable():
+        for path, route in routes.items():
+            if tuple(inventory._install_dir_identity(a) for a in route) != ids[path]:
+                raise RuntimeError("recovery_store_route_changed")
+            if handles.get(path) is None:
+                try:path.lstat()
+                except FileNotFoundError:continue
+                raise RuntimeError("recovery_store_appeared")
+            if (fingerprint(path.lstat()) != snapshots[path]
+                    or fingerprint(os.fstat(handles[path])) != snapshots[path]):
+                raise RuntimeError("recovery_store_changed")
+    try:
+        raw = {}
+        # Same lock order as writer: anchor, then journal. No lock files/creation.
+        for path in (anchor,journal):
+            try:
+                fd = os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            except FileNotFoundError:
+                handles[path]=None;raw[path]=None;continue
+            handles[path]=fd
+            fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB)
+            info=os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 1048576:
+                raise RuntimeError("recovery_store_unsafe")
+            snapshots[path]=fingerprint(info)
+            if fingerprint(path.lstat()) != snapshots[path]:
+                raise RuntimeError("recovery_store_changed")
+            chunks,total=[],0
+            while total<=1048576:
+                chunk=os.read(fd,min(65536,1048577-total))
+                if not chunk:break
+                chunks.append(chunk);total+=len(chunk)
+            raw[path]=b"".join(chunks)
+            if len(raw[path])!=info.st_size:
+                raise RuntimeError("recovery_store_changed")
+        stable()
+        j = _decode_cutover_log(raw[journal],binding) if raw[journal] is not None else None
+        a = _decode_cutover_anchor(raw[anchor],binding) if raw[anchor] is not None else None
+        if j is None and a is None: disposition="not_started"
+        elif j is None: disposition="hold_journal_missing"
+        elif a is None: disposition="hold_anchor_missing"
+        elif any(j["heads"][i] != head for i,head in enumerate(a["heads"]) if i<len(j["heads"])):
+            disposition="hold_history_fork"
+        elif a["sequence"] > j["sequence"]: disposition="hold_journal_behind_anchor"
+        elif j["sequence"] == a["sequence"]:
+            disposition="synchronized" if j["sequence"] else "uninitialized"
+        elif j["sequence"] == a["sequence"]+1: disposition="hold_journal_ahead_one_step"
+        else: disposition="hold_journal_ahead_multiple_steps"
+        stable()
+        return dict(schema="KHATTRI_SPLIT_STORE_INSPECTION_V1", disposition=disposition,
+            journal_sequence=j["sequence"] if j else None, anchor_sequence=a["sequence"] if a else None,
+            phase=j["state"]["phase"] if j and j["state"] else None,
+            stores_synchronized=disposition=="synchronized", recovery_authorized=False,
+            activation_allowed=False, rollback_allowed=False, stores_modified=False,
+            hardware_rollback_protected=False)
+    finally:
+        for fd in handles.values():
+            if fd is not None:os.close(fd)
 
 
 def _generation_scope() -> tuple[str, ...]:

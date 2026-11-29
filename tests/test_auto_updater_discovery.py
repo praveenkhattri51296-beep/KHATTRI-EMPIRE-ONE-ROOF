@@ -699,3 +699,78 @@ class IndependentAnchorTests(unittest.TestCase):
                 before=j.read_bytes()
                 with self.assertRaises((RuntimeError,ValueError)):self.step(b,k,j,a,'park_old')
                 self.assertEqual(a.read_bytes(),bad);self.assertEqual(j.read_bytes(),before)
+
+
+@unittest.skipUnless(__import__('os').name=='posix','POSIX split-store inspector')
+class SplitStoreInspectionTests(unittest.TestCase):
+    setUpClass=classmethod(SignedCutoverTransactionTests.setUpClass.__func__)
+    tearDownClass=classmethod(SignedCutoverTransactionTests.tearDownClass.__func__)
+    fixture=SignedCutoverTransactionTests.fixture
+    paths=IndependentAnchorTests.paths
+    step=IndependentAnchorTests.step
+
+    def inspect(self,b,k,j,a,want):
+        before={p:p.read_bytes() for p in (j,a) if p.exists()}
+        report=b.inspect_cutover_stores(j,a,**k)
+        self.assertEqual(report['disposition'],want)
+        self.assertFalse(report['recovery_authorized']);self.assertFalse(report['stores_modified'])
+        self.assertFalse(report['activation_allowed']);self.assertFalse(report['rollback_allowed'])
+        self.assertEqual(before,{p:p.read_bytes() for p in (j,a) if p.exists()})
+        return report
+
+    def test_missing_uninitialized_and_synchronized_stores_not_recreated(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.inspect(b,k,j,a,'not_started')
+            self.assertFalse(j.exists());self.assertFalse(a.exists())
+            j.write_bytes(b'');a.write_bytes(b'');self.inspect(b,k,j,a,'uninitialized')
+            self.step(b,k,j,a,'prepare');self.assertTrue(self.inspect(b,k,j,a,'synchronized')['stores_synchronized'])
+            j.unlink();self.inspect(b,k,j,a,'hold_journal_missing');self.assertFalse(j.exists())
+
+    def test_missing_anchor_remains_missing(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');a.unlink()
+            self.inspect(b,k,j,a,'hold_anchor_missing');self.assertFalse(a.exists())
+
+    def test_single_and_multiple_ahead_and_behind_classified(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');oldj,olda=j.read_bytes(),a.read_bytes()
+            self.step(b,k,j,a,'park_old');secondj,seconda=j.read_bytes(),a.read_bytes()
+            a.write_bytes(olda);self.inspect(b,k,j,a,'hold_journal_ahead_one_step')
+            a.write_bytes(seconda);self.step(b,k,j,a,'activate');thirdj,thirda=j.read_bytes(),a.read_bytes()
+            a.write_bytes(olda);self.inspect(b,k,j,a,'hold_journal_ahead_multiple_steps')
+            a.write_bytes(thirda);j.write_bytes(oldj);self.inspect(b,k,j,a,'hold_journal_behind_anchor')
+
+    def test_valid_hash_but_forked_historical_anchor_is_inspected_and_append_blocked(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');self.step(b,k,j,a,'park_old')
+            records=[json.loads(line) for line in a.read_bytes().splitlines()]
+            previous='0'*64
+            for i,record in enumerate(records):
+                if i==0:record['journal_head_sha256']='f'*64
+                record['previous_anchor_sha256']=previous
+                body={key:value for key,value in record.items() if key!='anchor_sha256'}
+                record['anchor_sha256']=hashlib.sha256(b._cutover_canonical(body)).hexdigest()
+                previous=record['anchor_sha256']
+            a.write_bytes(b'\n'.join(b._cutover_canonical(r) for r in records)+b'\n')
+            self.inspect(b,k,j,a,'hold_history_fork');before=j.read_bytes(),a.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'history_fork'):self.step(b,k,j,a,'activate')
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+
+    def test_torn_busy_or_linked_store_does_not_get_repaired(self):
+        import os,fcntl
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');fd=os.open(a,os.O_RDWR)
+            try:
+                fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                with self.assertRaises(OSError):b.inspect_cutover_stores(j,a,**k)
+            finally:os.close(fd)
+            before=j.read_bytes(),a.read_bytes();a.write_bytes(before[1][:-1])
+            with self.assertRaises(RuntimeError):b.inspect_cutover_stores(j,a,**k)
+            self.assertEqual(a.read_bytes(),before[1][:-1]);self.assertEqual(j.read_bytes(),before[0])
+            a.unlink();a.symlink_to(j)
+            with self.assertRaises(OSError):b.inspect_cutover_stores(j,a,**k)

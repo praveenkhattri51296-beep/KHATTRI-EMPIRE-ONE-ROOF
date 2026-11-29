@@ -55,14 +55,17 @@ class ExtremeCoreTests(unittest.TestCase):
 
     def test_paper_gates_never_grant_real_money(self):
         base = {
+            "checked_at_utc": "2026-11-25T02:30:00Z",
             "ok": True, "cycle": 3, "publish_authorized": False,
             "auto_upload_enabled": False, "wipe_authorized": False,
             "delete_existing_videos": False, "trading_finance_access": False,
             "owner_signature_bound": False, "bridge_contract_verified": False,
             "pool_drives": [], "pool_drive_count": 0, "alert_hook": {},
             "stage1_ops": {}, "stage1_feeders": {}, "trading_paper": {
+                "schema": worker.TRADING_PAPER_SCHEMA, "mode": "paper", "reported": True,
                 "state": "reported", "paper_only": True,
                 "fields": {
+                    "updated_utc": "2026-11-25T02:29:00Z",
                     "feed_health": "LIVE", "paper_simulation_state": "DISABLED",
                     "paper_entries_enabled": "False", "paper_ledger_state": "MISSING_OR_INVALID",
                     "paper_pnl": None, "tests_passed": None, "drawdown_pct": None,
@@ -79,6 +82,7 @@ class ExtremeCoreTests(unittest.TestCase):
 
         perfect = dict(base)
         perfect["trading_paper"] = {
+            "schema": worker.TRADING_PAPER_SCHEMA, "mode": "paper", "reported": True,
             "state": "reported", "paper_only": True,
             "fields": dict(base["trading_paper"]["fields"], **{
                 "paper_simulation_state": "ENABLED", "paper_entries_enabled": "True",
@@ -100,3 +104,64 @@ class ExtremeCoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaperEvidenceReadinessTests(unittest.TestCase):
+    def report(self):
+        return dict(checked_at_utc='2026-11-25T02:30:00Z',trading_paper=dict(
+            schema=worker.TRADING_PAPER_SCHEMA,state='reported',reported=True,mode='paper',paper_only=True,
+            fields=dict(updated_utc='2026-11-25T02:29:00Z',feed_health='LIVE',
+                        paper_simulation_state='ENABLED',paper_entries_enabled=True,paper_ledger_state='VERIFIED',
+                        paper_pnl=1,tests_passed=10,drawdown_pct=2,readiness_pct=100,live_orders=0)))
+
+    def gates(self,report):
+        result=worker._build_live_readiness(report,1,ROOT)
+        self.assertEqual(result['trading_paper']['real_money_authorization'],'OWNER_ONLY_NOT_GRANTED')
+        self.assertFalse(result['trading_finance_access'])
+        return result['trading_paper']
+
+    def test_positive_fields_require_confirmed_paper_quote(self):
+        for changes in ({'mode':'live'},{'paper_only':'true'},{'reported':False},
+                        {'schema':'wrong'},{'state':'report_invalid'}):
+            report=self.report();report['trading_paper'].update(changes)
+            with self.subTest(changes=changes):
+                row=self.gates(report);self.assertFalse(row['gates']['evidence_ready'])
+                self.assertIn('paper_report_confirmed',row['gates']['missing']);self.assertEqual(row['pct'],0)
+
+    def test_stale_future_missing_and_malformed_source_times_hold(self):
+        for source in (None,'2026-11-25T02:26:59Z','2026-11-25T02:30:01Z',
+                       '2026-11-25T02:29:00','2026-11-25T02:29:00-00:00','2026-11-25T02:29:00+00:99'):
+            report=self.report();report['trading_paper']['fields']['updated_utc']=source
+            with self.subTest(source=source):
+                row=self.gates(report);self.assertFalse(row['gates']['evidence_ready'])
+                self.assertIn('report_current',row['gates']['missing']);self.assertEqual(row['pct'],0)
+        report=self.report();report.pop('checked_at_utc');self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+
+    def test_nonfinite_huge_and_out_of_range_metrics_do_not_become_green_or_crash(self):
+        for key in ('paper_pnl','readiness_pct','tests_passed','drawdown_pct'):
+            for value in ('inf',float('nan'),10**1000):
+                report=self.report();report['trading_paper']['fields'][key]=value
+                with self.subTest(key=key,kind=type(value).__name__):
+                    self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+        report=self.report();report['trading_paper']['fields']['readiness_pct']=101
+        self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+
+    def test_valid_current_quote_and_bad_container_shapes_stay_non_authorizing(self):
+        row=self.gates(self.report());self.assertTrue(row['gates']['evidence_ready'])
+        self.assertEqual(row['pct_scope'],'current_paper_report_presence_not_strategy_readiness')
+        for malformed in ([],True,'reported'):
+            report=self.report();report['trading_paper']=malformed
+            self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+        report=self.report();report['trading_paper']['fields']=[]
+        self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+
+    def test_synthetic_quote_to_readiness_integration_never_promotes_ambiguous_source(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'paper-fixture.json';report=self.report()
+            path.write_text(json.dumps(dict(report['trading_paper']['fields'],mode='paper')))
+            report['trading_paper']=worker.read_trading_paper_status(_path=path)
+            self.assertTrue(self.gates(report)['gates']['evidence_ready'])
+            raw=b'{"mode":"live","mode":"paper"}';path.write_bytes(raw)
+            report['trading_paper']=worker.read_trading_paper_status(_path=path)
+            self.assertFalse(self.gates(report)['gates']['evidence_ready'])
+            self.assertEqual(path.read_bytes(),raw)

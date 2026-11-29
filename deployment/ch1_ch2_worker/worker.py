@@ -3467,32 +3467,40 @@ def evaluate_once(
 
 
 def _readiness_number(value: Any) -> float | None:
-    if isinstance(value, bool) or value is None:
+    if isinstance(value, bool) or value is None or not isinstance(value, (int, float, str)):
         return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.strip())
-        except ValueError:
-            return None
-    return None
+    try:
+        number = float(value.strip() if isinstance(value, str) else value)
+        return number if math.isfinite(number) else None
+    except (ValueError, OverflowError):
+        return None
 
 
 def _readiness_truth(value: Any) -> bool:
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
-        return value > 0
-    if isinstance(value, str):
-        text = value.strip()
-        if text.lower() in ("true", "yes", "enabled", "verified", "passed", "ok"):
-            return True
-        try:
-            return float(text) > 0
-        except ValueError:
-            return False
-    return False
+    if isinstance(value, str) and value.strip().lower() in (
+            "true", "yes", "enabled", "verified", "passed", "ok"):
+        return True
+    number = _readiness_number(value)
+    return number is not None and number > 0
+
+
+def _paper_report_current(source: object, observed: object) -> bool:
+    # Same 180-second source freshness window as the bridge display. The
+    # cycle's time cannot renew the underlying paper report's own timestamp.
+    def stamp(raw):
+        if (not isinstance(raw, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})", raw)
+                or raw.endswith("-00:00")):
+            raise ValueError("paper_time_invalid")
+        if not raw.endswith('Z') and (int(raw[-5:-3]) > 23 or int(raw[-2:]) > 59):
+            raise ValueError("paper_offset_invalid")
+        return datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    try:
+        return 0 <= (stamp(observed) - stamp(source)).total_seconds() <= 180
+    except (ValueError, OverflowError, TypeError):
+        return False
 
 
 def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
@@ -3563,8 +3571,15 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
     alert_hook = report.get("alert_hook") or {}
     ctr = report.get("ctr_rescue") or {}
     pool_drives = report.get("pool_drives") or []
-    trading_paper = report.get("trading_paper") or {}
-    tf = trading_paper.get("fields") or {}
+    trading_paper = report.get("trading_paper")
+    trading_paper = trading_paper if isinstance(trading_paper, dict) else {}
+    tf = trading_paper.get("fields")
+    tf = tf if isinstance(tf, dict) else {}
+    paper_confirmed = (trading_paper.get("schema") == TRADING_PAPER_SCHEMA
+                       and trading_paper.get("state") == "reported"
+                       and trading_paper.get("reported") is True
+                       and trading_paper.get("mode") == "paper"
+                       and trading_paper.get("paper_only") is True)
 
     # Evidence-only paper gate. It never grants real-money authority: the
     # external trading bot owns the two-key live lock and Owner final GO.
@@ -3573,6 +3588,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
     drawdown_pct = _readiness_number(tf.get("drawdown_pct"))
     live_orders = _readiness_number(tf.get("live_orders"))
     paper_gates = {
+        "paper_report_confirmed": paper_confirmed,
+        "report_current": _paper_report_current(tf.get("updated_utc"), report.get("checked_at_utc")),
         "feed_live": str(tf.get("feed_health", "")).upper() == "LIVE",
         "simulation_enabled": str(tf.get("paper_simulation_state", "")).upper() == "ENABLED",
         "entries_enabled": _readiness_truth(tf.get("paper_entries_enabled")),
@@ -3580,7 +3597,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
         "positive_paper_pnl": paper_pnl is not None and paper_pnl > 0,
         "tests_passed": _readiness_truth(tf.get("tests_passed")),
         "drawdown_controlled": drawdown_pct is not None and 0 <= drawdown_pct <= 10,
-        "readiness_complete": readiness_pct is not None and readiness_pct >= 100,
+        "readiness_complete": readiness_pct is not None and readiness_pct == 100,
         "zero_live_orders": live_orders is not None and live_orders == 0,
         "readiness_pct": int(readiness_pct) if readiness_pct is not None else None,
         "historical_oos_points": _readiness_number(tf.get("historical_oos_points")),
@@ -3589,6 +3606,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
     }
     paper_gates["evidence_ready"] = all(
         paper_gates[key] for key in (
+            "paper_report_confirmed", "report_current",
             "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
             "positive_paper_pnl", "tests_passed", "drawdown_controlled",
             "readiness_complete", "zero_live_orders",
@@ -3596,6 +3614,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
     )
     paper_gates["missing"] = [
         key for key in (
+            "paper_report_confirmed", "report_current",
             "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
             "positive_paper_pnl", "tests_passed", "drawdown_controlled",
             "readiness_complete", "zero_live_orders")
@@ -3638,7 +3657,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
             fb_state = "pre_go_prepared_report_only"
 
     trade_pct = 0.0
-    if trading_paper.get("state") == "reported":
+    if paper_confirmed and paper_gates["report_current"]:
         trade_pct = 100.0
 
     one_tap = "Attach D:/ or G:/ KHATTRI-SUPREME-V1 pool drive"
@@ -3697,8 +3716,9 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
         "publish_authorized": False,
         "trading_paper": {
             "state": trading_paper.get("state", "not_reported"),
-            "paper_only": bool(trading_paper.get("paper_only", False)),
+            "paper_only": paper_confirmed,
             "pct": trade_pct,
+            "pct_scope": "current_paper_report_presence_not_strategy_readiness",
             "updated": tf.get("updated_utc") or tf.get("generated_utc") or tf.get("timestamp"),
             "gates": paper_gates,
             "real_money_authorization": "OWNER_ONLY_NOT_GRANTED",

@@ -172,8 +172,8 @@ def _message_safe(text: str, token: str = '') -> bool:
 
 def send_telegram_message(token: str, chat_id: str, text: str) -> bool:
     if (not isinstance(token, str) or not re.fullmatch(r'[0-9]{1,20}:[A-Za-z0-9_-]{1,200}', token)
-            or not isinstance(chat_id, str) or not 0 < len(chat_id) <= 128
-            or any(ord(ch) < 32 or ord(ch) == 127 for ch in chat_id)
+            or not isinstance(chat_id, str)
+            or not re.fullmatch(r'(?:-?[1-9][0-9]{0,19}|@[A-Za-z][A-Za-z0-9_]{4,31})', chat_id)
             or not isinstance(text, str) or not 0 < len(text) <= 4096
             or not _message_safe(text, token)):
         return False
@@ -195,7 +195,19 @@ def send_telegram_message(token: str, chat_id: str, text: str) -> bool:
             return False
         body = json.loads(raw.decode('utf-8'), object_pairs_hook=_response_object,
                           parse_float=_response_number, parse_constant=_response_number)
-        return isinstance(body, dict) and body.get('ok') is True
+        if not isinstance(body, dict) or body.get('ok') is not True:
+            return False
+        result = body.get('result')
+        if (not isinstance(result, dict) or type(result.get('message_id')) is not int
+                or result['message_id'] <= 0 or not isinstance(result.get('chat'), dict)):
+            return False
+        chat = result['chat']
+        if type(chat.get('id')) is not int or chat['id'] == 0:
+            return False
+        if chat_id.startswith('@'):
+            username = chat.get('username')
+            return isinstance(username, str) and username.casefold() == chat_id[1:].casefold()
+        return str(chat['id']) == chat_id
     except (OSError, HTTPException, ValueError, UnicodeError, RecursionError):
         return False
 

@@ -63,7 +63,7 @@ class TestTelegramStatusNotifier(unittest.TestCase):
         for text in messages:
             with self.subTest(kind=messages.index(text)), \
                  patch.object(tsn.urllib.request, 'build_opener') as build:
-                self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', text))
+                self.assertFalse(tsn.send_telegram_message('123:fixture', '456', text))
                 build.assert_not_called()
 
     def test_display_control_characters_are_withheld_before_transport(self):
@@ -74,7 +74,7 @@ class TestTelegramStatusNotifier(unittest.TestCase):
             text = 'status ' + control + 'LIVE'
             with self.subTest(codepoint=ord(control)), \
                  patch.object(tsn.urllib.request, 'build_opener') as build:
-                self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', text))
+                self.assertFalse(tsn.send_telegram_message('123:fixture', '456', text))
                 build.assert_not_called()
         self.assertTrue(tsn._message_safe('स्थिति UNKNOWN\nSafety: disabled'))
         self.assertTrue(tsn._message_safe('क्\u200dष UNKNOWN\nSafety: disabled'))
@@ -99,7 +99,7 @@ class TestTelegramStatusNotifier(unittest.TestCase):
     def test_missing_firewall_refuses_even_clean_message_before_transport(self):
         with patch.object(tsn.importlib.util, 'spec_from_file_location', return_value=None), \
              patch.object(tsn.urllib.request, 'build_opener') as build:
-            self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', 'status unknown'))
+            self.assertFalse(tsn.send_telegram_message('123:fixture', '456', 'status unknown'))
         build.assert_not_called()
 
     def test_secret_snapshot_is_not_returned_or_sent(self):
@@ -122,7 +122,8 @@ class TestTelegramStatusNotifier(unittest.TestCase):
         def response(raw):
             stream = io.BytesIO(raw); stream.status = 200
             yield stream
-        for raw, expected in ((b'{"ok":true}', True), (b'{"ok":false}', False),
+        for raw, expected in ((b'{"ok":true,"result":{"message_id":7,"chat":{"id":456}}}', True),
+                              (b'{"ok":true}', False), (b'{"ok":false}', False),
                               (b'{}', False), (b'{"ok":1}', False),
                               (b'{"ok":false,"ok":true}', False), (b'not-json', False),
                               (b'{"ok":true,"extra":NaN}', False),
@@ -133,22 +134,22 @@ class TestTelegramStatusNotifier(unittest.TestCase):
             with self.subTest(length=len(raw), expected=expected), \
                     patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
                     patch.object(tsn.urllib.request, 'build_opener', return_value=opener):
-                self.assertIs(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'), expected)
+                self.assertIs(tsn.send_telegram_message('123:fixture', '456', 'fixture'), expected)
 
     def test_delivery_network_error_is_reported_without_exception(self):
         opener = Mock()
         opener.open.side_effect = OSError('private-fixture')
         with patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
                 patch.object(tsn.urllib.request, 'build_opener', return_value=opener):
-            self.assertFalse(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'))
+            self.assertFalse(tsn.send_telegram_message('123:fixture', '456', 'fixture'))
 
     def test_private_transport_disables_redirects_and_environment_proxies(self):
         import io
-        response = io.BytesIO(b'{"ok":true}'); response.status = 200
+        response = io.BytesIO(b'{"ok":true,"result":{"message_id":7,"chat":{"id":456}}}'); response.status = 200
         opener = Mock(); opener.open.return_value = response
         with patch.object(tsn.urllib.request, 'urlopen', side_effect=AssertionError('default transport forbidden')), \
                 patch.object(tsn.urllib.request, 'build_opener', return_value=opener) as build:
-            self.assertTrue(tsn.send_telegram_message('123:fixture', 'fixture', 'fixture'))
+            self.assertTrue(tsn.send_telegram_message('123:fixture', '456', 'fixture'))
         handlers = build.call_args.args
         self.assertTrue(any(isinstance(h, tsn.urllib.request.ProxyHandler) and h.proxies == {} for h in handlers))
         redirect = next(h for h in handlers if isinstance(h, tsn.urllib.request.HTTPRedirectHandler))
@@ -545,3 +546,49 @@ class MilestonePublicationIdentityTests(unittest.TestCase):
                 with patch('tempfile.mkstemp') as stage,self.assertRaises(error):
                     tsn._save_milestones(root,doc)
                 stage.assert_not_called();self.assertEqual(list(root.iterdir()),[])
+
+
+class TelegramDestinationAcknowledgementTests(unittest.TestCase):
+    fixture = MilestoneDeliveryTests.fixture
+
+    def deliver(self,body,chat='456'):
+        import io
+        response=io.BytesIO(json.dumps(body).encode());response.status=200
+        opener=Mock();opener.open.return_value=response
+        with patch.object(tsn.urllib.request,'build_opener',return_value=opener):
+            return tsn.send_telegram_message('123:fixture',chat,'fixture')
+
+    def test_missing_malformed_or_wrong_destination_result_never_confirms_send(self):
+        variants=[None,{},True,{'message_id':True,'chat':{'id':456}},
+                  {'message_id':0,'chat':{'id':456}},{'message_id':-1,'chat':{'id':456}},
+                  {'message_id':7,'chat':{'id':'456'}},{'message_id':7,'chat':{'id':True}},
+                  {'message_id':7,'chat':{'id':789}},{'message_id':7,'chat':None}]
+        for result in variants:
+            with self.subTest(result=result):self.assertFalse(self.deliver({'ok':True,'result':result}))
+
+    def test_matching_numeric_and_username_destinations_confirm_only_exact_target(self):
+        self.assertTrue(self.deliver({'ok':True,'result':{'message_id':7,'chat':{'id':456}}}))
+        self.assertTrue(self.deliver({'ok':True,'result':{'message_id':7,'chat':{'id':-100456}}},'-100456'))
+        body={'ok':True,'result':{'message_id':7,'chat':{'id':-100456,'username':'Fixture_Channel'}}}
+        self.assertTrue(self.deliver(body,'@fixture_channel'))
+        self.assertFalse(self.deliver(body,'@another_channel'))
+
+    def test_invalid_destination_refuses_before_transport(self):
+        for chat in ('fixture','0','+456','0456',' 456','@bad','@bad/name','456\n'):
+            with self.subTest(chat=chat),patch.object(tsn.urllib.request,'build_opener') as build:
+                self.assertFalse(tsn.send_telegram_message('123:fixture',chat,'fixture'))
+                build.assert_not_called()
+
+    def test_mismatched_provider_ack_leaves_milestone_unknown_without_replay(self):
+        import io
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root)
+            response=io.BytesIO(b'{"ok":true,"result":{"message_id":7,"chat":{"id":789}}}')
+            response.status=200;opener=Mock();opener.open.return_value=response
+            with patch.dict(tsn.os.environ,{'KHATTRI_TELEGRAM_MILESTONES':'1',
+                            'TELEGRAM_BOT_TOKEN':'123:fixture','TELEGRAM_CHAT_ID':'456'},clear=True), \
+                    patch.object(tsn.urllib.request,'build_opener',return_value=opener):
+                self.assertEqual(tsn.milestone_tick(root,now=1000),'unknown')
+                self.assertEqual(tsn.milestone_tick(root,now=1001),'unknown')
+            self.assertEqual(opener.open.call_count,1)
+            self.assertEqual(tsn._read_json(root/tsn.MILESTONE_OUTBOX)['pending']['phase'],'unknown')

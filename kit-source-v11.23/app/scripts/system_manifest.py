@@ -295,12 +295,67 @@ def readiness_summary(observation: dict, pr: object = None, *, expected_head: st
     return result
 
 
+def recorded_test_observation(doc: object, version: dict, *, now: datetime | None = None) -> dict:
+    """Project an existing producer summary, never launch tests or trust free text."""
+    result = dict(schema='KHATTRI_RECORDED_TEST_OBSERVATION_V1', state='missing',
+                  scope='recorded_summary_only_not_independently_verified', pass_percent=None)
+    if doc is None:
+        return result
+    result['state'] = 'invalid'
+    if (not isinstance(doc, dict) or doc.get('schema') != 'KHATTRI_TEST_SUMMARY_V1'
+            or not isinstance(version, dict)):
+        return result
+    if (doc.get('version') != version.get('version') or _version_label(doc.get('version')) is None
+            or not isinstance(doc.get('worker_sha256'), str)
+            or not re.fullmatch(r'[0-9a-f]{64}', doc['worker_sha256'])):
+        return result
+    if doc['worker_sha256'] != version.get('worker_sha256'):
+        result['state'] = 'mismatch'
+        return result
+    counts = [doc.get(k) for k in ('run', 'passed', 'failed', 'errors', 'skipped')]
+    if not all(type(v) is int and 0 <= v <= 10000000 for v in counts):
+        return result
+    run, passed, failed, errors, skipped = counts
+    if run != passed + failed + errors + skipped or run == 0:
+        return result
+    raw = doc.get('observed_utc')
+    clock = datetime.now(timezone.utc) if now is None else now
+    if _time_label(raw) is None or not isinstance(clock, datetime) or clock.tzinfo is None:
+        return result
+    try:
+        age = (clock - datetime.fromisoformat(raw.replace('Z', '+00:00'))).total_seconds()
+    except (ValueError, OverflowError):
+        return result
+    if age < 0 or age > 86400:
+        result['state'] = 'future' if age < 0 else 'stale'
+        return result
+    result.update(state='recorded', run=run, passed=passed, failed=failed, errors=errors, skipped=skipped,
+                  pass_percent=100 * passed / (run-skipped) if run > skipped else None)
+    return result
+
+
+def _recorded_test_file(runtime: Path, version: dict) -> dict:
+    path = runtime / 'test-summary.json'
+    doc = _json(path)
+    if not doc:
+        try:
+            _plain_route(path.absolute().parent)
+            path.lstat()
+        except FileNotFoundError:
+            return recorded_test_observation(None, version)
+        except OSError:
+            pass
+    return recorded_test_observation(doc, version)
+
+
 def build_manifest(kit_root: Path, runtime: Path) -> dict:
     version = _json(kit_root / "VERSION.json")
     heartbeat = _json(runtime / "heartbeat.json")
     scheduler = _json(runtime / "scheduler-status.json")
     nightly = _json(runtime / "nightly-status.json")
     updater = _json(runtime / "auto-updater-status.json")
+    verification = _verification_file_observation(runtime, version)
+    tests = _recorded_test_file(runtime, version)
     jobs = scheduler.get("jobs")
     known_jobs = {"integrity", "thermal", "suite", "backup", "stage1", "e4d", "storage"}
     return {
@@ -318,7 +373,9 @@ def build_manifest(kit_root: Path, runtime: Path) -> dict:
             "google_drive_folder_ids": DRIVE_IDS,
             "github_repositories": [GITHUB_REPOSITORY],
         },
-        "verification": _verification_file_observation(runtime, version),
+        "verification": verification,
+        "readiness": readiness_summary(verification),
+        "recorded_tests": tests,
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,
             # Prefer the current worker schema; a malformed canonical value
@@ -409,7 +466,7 @@ def main(argv=None) -> int:
                 pr = None
             except OSError:
                 pass
-        print(json.dumps(dict(verification=observation, readiness=readiness_summary(
+        print(json.dumps(dict(verification=observation, recorded_tests=_recorded_test_file(runtime, _json(kit_root / 'VERSION.json')), readiness=readiness_summary(
             observation, pr, expected_head=args.expected_head)), sort_keys=True))
         return 2  # Report only, never a GO or an executor.
     try:

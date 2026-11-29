@@ -390,3 +390,45 @@ class AdvisoryReadinessTests(unittest.TestCase):
             result=json.loads(output.getvalue())
             self.assertEqual(result['readiness']['supplied_record_coverage_percent'],0)
             self.assertFalse(runtime.exists());self.assertEqual(list(root.iterdir()),[])
+
+
+class RecordedSnapshotCollectorTests(unittest.TestCase):
+    def fixture(self):
+        from datetime import datetime, timezone
+        version=dict(version='11.99.0',worker_sha256='a'*64)
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        doc=dict(schema='KHATTRI_TEST_SUMMARY_V1',version='11.99.0',worker_sha256='a'*64,
+                 observed_utc=now.isoformat(),run=10,passed=8,failed=0,errors=0,skipped=2,private='never-forward')
+        return doc,version,now
+
+    def test_test_percentage_excludes_skips_but_never_grants_readiness(self):
+        doc,version,now=self.fixture();result=module.recorded_test_observation(doc,version,now=now)
+        self.assertEqual(result['pass_percent'],100);self.assertEqual(result['skipped'],2)
+        self.assertNotIn('never-forward',json.dumps(result))
+        self.assertEqual(result['scope'],'recorded_summary_only_not_independently_verified')
+        doc['passed']=0;doc['skipped']=10
+        self.assertIsNone(module.recorded_test_observation(doc,version,now=now)['pass_percent'])
+
+    def test_bad_counts_stale_future_and_worker_mismatch(self):
+        from datetime import timedelta
+        doc,version,now=self.fixture()
+        for key,value in (('run',True),('passed',9),('errors',-1),('skipped',10000001)):
+            candidate=dict(doc);candidate[key]=value
+            self.assertEqual(module.recorded_test_observation(candidate,version,now=now)['state'],'invalid')
+        self.assertEqual(module.recorded_test_observation(doc,version,now=now+timedelta(days=2))['state'],'stale')
+        self.assertEqual(module.recorded_test_observation(doc,version,now=now-timedelta(seconds=1))['state'],'future')
+        doc['worker_sha256']='b'*64
+        self.assertEqual(module.recorded_test_observation(doc,version,now=now)['state'],'mismatch')
+
+    def test_existing_snapshot_writer_records_separate_metrics_without_network(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            with mock.patch('subprocess.Popen',side_effect=AssertionError('no processes')):
+                target=module.write_manifest(root,runtime)
+            snapshot=json.loads(target.read_text())
+            self.assertEqual(snapshot['recorded_tests']['state'],'missing')
+            self.assertEqual(snapshot['readiness']['supplied_record_coverage_percent'],0)
+            self.assertIsNone(snapshot['readiness']['overall_completion_percent'])
+            self.assertFalse(snapshot['readiness']['deployment_authorized'])
+            self.assertEqual(sorted(p.name for p in runtime.iterdir()),['SYSTEM-MANIFEST.json'])

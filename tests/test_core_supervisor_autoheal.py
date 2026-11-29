@@ -1371,3 +1371,45 @@ class StableSupervisorObservationTests(unittest.TestCase):
                     self.assertEqual(len(m.jobs),6);m.interrupt()
             self.assertEqual(model.run(step),0)
             self.assertEqual(model.jobs,{})
+
+
+class FinalLaunchInterlockTests(unittest.TestCase):
+    def test_checked_job_does_not_spawn_when_initial_permission_is_false(self):
+        spawn=mock.Mock()
+        self.assertEqual(SUP._run_checked_job(spawn,'integrity',[],Path('kit'),lambda:False,
+                                             timeout=10,sleep=lambda _:None,clock=lambda:0),2)
+        spawn.assert_not_called()
+
+    def test_instant_checked_job_cannot_report_success_after_halt_and_is_drained(self):
+        job=SimpleNamespace(poll=lambda:0,drain=mock.Mock(),close=mock.Mock())
+        allowed=mock.Mock(side_effect=[True,False]);spawn=mock.Mock(return_value=job)
+        self.assertEqual(SUP._run_checked_job(spawn,'integrity',[],Path('kit'),allowed,
+                                             timeout=10,sleep=lambda _:None,clock=lambda:0),2)
+        spawn.assert_called_once();job.drain.assert_called_once();job.close.assert_called_once()
+
+    def test_cutover_appearing_while_worker_arguments_are_prepared_prevents_worker_spawn(self):
+        with tempfile.TemporaryDirectory() as td:
+            model=OwnedModel(Path(td));real=SUP._worker_argv;marker=model.runtime/'CUTOVER-JOURNAL.json'
+            def prepare(*args):
+                argv=real(*args);marker.write_bytes(b'unresolved fixture');return argv
+            with mock.patch.object(SUP,'_worker_argv',side_effect=prepare):
+                self.assertEqual(model.run(lambda m:None),2)
+            self.assertEqual(model.events_for('spawn','worker'),[])
+            self.assertEqual(model.jobs,{})
+            self.assertEqual(marker.read_bytes(),b'unresolved fixture')
+
+    def test_stop_appearing_during_sidecar_arguments_prevents_spawn_and_drains_worker(self):
+        with tempfile.TemporaryDirectory() as td:
+            model=OwnedModel(Path(td));real=SUP._script_argv;marker=model.runtime/'STOP'
+            def prepare(kit,rel,tail):
+                argv=real(kit,rel,tail)
+                if rel=='keep_awake.py':marker.write_bytes(b'fixture stop')
+                return argv
+            def step(m):
+                if m.now==2:m.write_heartbeat(1)
+            with mock.patch.object(SUP,'_script_argv',side_effect=prepare):
+                self.assertEqual(model.run(step),2)
+            self.assertEqual(len(model.events_for('spawn','worker')),1)
+            for role,_,_ in model.roles:self.assertEqual(model.events_for('spawn',role),[])
+            self.assertEqual(len(model.events_for('drain','worker')),1)
+            self.assertEqual(model.jobs,{});self.assertEqual(marker.read_bytes(),b'fixture stop')

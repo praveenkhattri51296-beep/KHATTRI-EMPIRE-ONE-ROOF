@@ -300,6 +300,10 @@ def _drain_all(jobs: dict) -> None:
 
 
 def _run_checked_job(spawn, role, argv, kit, still_allowed, *, timeout, sleep, clock):
+    # Argument/preflight reads can observe a STOP after their caller's check.
+    # Refuse even an instant job rather than relying only on the polling loop.
+    if not still_allowed():
+        return 2
     jobs = {role: spawn(role, argv, kit.parent)}
     try:
         deadline = clock() + timeout
@@ -307,7 +311,7 @@ def _run_checked_job(spawn, role, argv, kit, still_allowed, *, timeout, sleep, c
             if not still_allowed() or clock() >= deadline:
                 return 2
             sleep(0.25)
-        return code
+        return code if still_allowed() else 2
     finally:
         _drain_all(jobs)
 
@@ -401,7 +405,10 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
                     backoff("worker", now)
                 elif allowed() and before == _manifest_id(kit):
                     last = _heartbeat(runtime / "heartbeat.json")
-                    jobs["worker"] = boot.OwnedJob("worker", _worker_argv(kit, runtime, worker_rel), kit.parent)
+                    argv = _worker_argv(kit, runtime, worker_rel)
+                    if before != _manifest_id(kit) or not allowed():
+                        continue  # Re-enter the normal halt/generation drain path.
+                    jobs["worker"] = boot.OwnedJob("worker", argv, kit.parent)
                     progress_at = now
                     due["worker"] = now
             if worker_ready:
@@ -416,7 +423,10 @@ def _watch(kit, runtime, worker, boot, preflight, route_current, *,
                         try:
                             if role in proof_paths:
                                 proofs[role] = proof_sample(role), now
-                            jobs[role] = boot.OwnedJob(role, _script_argv(kit, rel, args), kit.parent)
+                            argv = _script_argv(kit, rel, args)
+                            if before != _manifest_id(kit) or not allowed():
+                                break
+                            jobs[role] = boot.OwnedJob(role, argv, kit.parent)
                         except OSError:
                             # A role that could not enter a Job stays stopped.
                             # Other healthy roles need not be restarted for it.

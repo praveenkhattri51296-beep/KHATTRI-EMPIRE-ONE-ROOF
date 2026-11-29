@@ -2308,7 +2308,9 @@ class V1123KeepaliveTests(unittest.TestCase):
         # and watch path; stable manifest/progress reads cannot accept malformed
         # JSON or linked/replaced observations as permission to start sidecars.
         # Prior source pin: f206465783ad49046ba1fdfae2b60207856b06b93267ee3ef9b19347d4e809a2.
-        "app/scripts/core_supervisor.py": "466d54f05f0948b2d09a118125250ca4431d3f752a4974e75f9f4c5074f98032",
+        # Final halt/generation rechecks after argv preparation; instant integrity
+        # success cannot bypass a halt. Existing Job drain remains mandatory.
+        "app/scripts/core_supervisor.py": "3fa4f5098b446230b999786ff25571dec0c36075278460b2bf2b5b00b197850e",
         "app/scripts/health_doctor.py": "84deb0269f0968e5586001134f20c6ced60de73f003765adb18d85dd350d181e",
         # Header truth correction only; executable AST matches the prior kit.
         "app/scripts/alert_hook.py": "1e955ac07f6551ecb35b6576f18a0e9218ca4c27f74316a37173cb1456b342ba",

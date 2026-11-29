@@ -243,3 +243,56 @@ class WorkerManifestConsolidationTests(unittest.TestCase):
             with mock.patch.object(worker,'_read_bounded_json',side_effect=AssertionError('no linked reads')):
                 self.assertFalse(worker._write_system_manifest(alias,alias/'runtime'))
             self.assertEqual(list(runtime.iterdir()),[])
+
+
+class StableWorkerSidecarReaderTests(unittest.TestCase):
+    def test_hardlink_and_parent_link_refused_before_open(self):
+        import os
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'real';folder.mkdir();path=folder/'sidecar.json';path.write_bytes(b'{"state":"healthy"}')
+            hard=root/'hard.json';os.link(path,hard);alias=root/'alias';alias.symlink_to(folder,target_is_directory=True)
+            for candidate in (hard,alias/path.name):
+                with mock.patch.object(worker.os,'open',side_effect=AssertionError('no unsafe read')):
+                    self.assertIsNone(worker._read_bounded_json(candidate))
+            self.assertEqual(path.read_bytes(),b'{"state":"healthy"}')
+
+    def test_replacement_after_open_invalidates_even_identical_bytes(self):
+        from unittest import mock
+        for kind in ('file','parent'):
+            with self.subTest(kind=kind),tempfile.TemporaryDirectory() as td:
+                root=Path(td);folder=root/'real';folder.mkdir();path=folder/'sidecar.json';path.write_bytes(b'{"state":"healthy"}')
+                real=worker.os.open
+                def swap(name,flags,*args,**kwargs):
+                    fd=real(name,flags,*args,**kwargs)
+                    if Path(name)==path:
+                        if kind=='file':path.rename(root/'parked');path.write_bytes(b'{"state":"healthy"}')
+                        else:
+                            folder.rename(root/'parked');folder.mkdir();(root/'parked'/path.name).rename(path)
+                    return fd
+                with mock.patch.object(worker.os,'open',side_effect=swap):self.assertIsNone(worker._read_bounded_json(path))
+                self.assertEqual(path.read_bytes(),b'{"state":"healthy"}')
+
+    def test_invalid_limits_and_oversize_refused_before_open_but_normal_report_preserved(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'sidecar.json';path.write_bytes(b'{"state":"healthy"}')
+            for limit in (True,0,-1,2):
+                with mock.patch.object(worker.os,'open',side_effect=AssertionError('no invalid read')):
+                    self.assertIsNone(worker._read_bounded_json(path,limit))
+            self.assertEqual(worker._read_bounded_json(path),{'state':'healthy'})
+
+    def test_manifest_projection_cannot_accept_a_substituted_healthy_sidecar(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir();path=runtime/'heartbeat.json'
+            path.write_bytes(b'{"ok":true}');real=worker.os.open
+            def swap(name,flags,*args,**kwargs):
+                fd=real(name,flags,*args,**kwargs)
+                if Path(name)==path:
+                    path.rename(root/'parked');path.write_bytes(b'{"ok":true}')
+                return fd
+            with mock.patch.object(worker.os,'open',side_effect=swap):
+                self.assertTrue(worker._write_system_manifest(root,runtime))
+            doc=json.loads((runtime/'SYSTEM-MANIFEST.json').read_bytes())
+            self.assertIsNone(doc['health']['heartbeat_ok']);self.assertFalse(doc['system']['publish_authorized'])

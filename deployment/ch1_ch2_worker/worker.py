@@ -602,15 +602,37 @@ def _read_bounded_json(path: Path | None, limit: int = 4096) -> dict | None:
         return number
 
     try:
-        if type(limit) is not int or limit <= 0 or path.is_symlink() or not path.is_file():
+        if type(limit) is not int or limit <= 0:
+            return None
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe sidecar route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        route = route_identity()
+        named = path.lstat()
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= limit):
             return None
         flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
         with os.fdopen(os.open(path, flags), 'rb') as stream:
             info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            # Separate path/fd ctime domains for Windows observations.
+            if fingerprint(info)[:6] != fingerprint(named)[:6]:
                 return None
             raw = stream.read(limit + 1)
-        if len(raw) > limit:
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(info):
+                return None
+        if (len(raw) != named.st_size or len(raw) > limit
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return None
         doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique,
                          parse_constant=reject, parse_float=finite)

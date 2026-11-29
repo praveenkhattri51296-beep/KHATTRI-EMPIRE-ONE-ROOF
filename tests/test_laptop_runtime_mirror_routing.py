@@ -162,3 +162,39 @@ class CutoverBridgeInterlockTests(unittest.TestCase):
                 else:marker.mkdir()
                 self.assertTrue(MIRROR._bridge_halted(runtime))
                 self.assertTrue(marker.is_symlink() if kind=='broken_link' else marker.is_dir())
+
+
+class BridgeReadRouteTests(unittest.TestCase):
+    def test_linked_ancestor_is_refused_before_open_for_local_and_sync_reads(self):
+        for sync in (False,True):
+            with self.subTest(sync=sync),tempfile.TemporaryDirectory() as td:
+                root=Path(td);real=root/'real';real.mkdir();(real/'report.json').write_bytes(b'fixture')
+                alias=root/'alias';alias.symlink_to(real,target_is_directory=True)
+                with mock.patch.object(MIRROR.os,'open',side_effect=AssertionError('must not open through link')):
+                    self.assertEqual(MIRROR._read_stable_bridge_bytes(alias/'report.json',100,allow_sync_reparse=sync),b'')
+                self.assertEqual((real/'report.json').read_bytes(),b'fixture')
+
+    def test_parent_replacement_during_open_is_refused_even_for_same_file_inode(self):
+        import os
+        for sync in (False,True):
+            with self.subTest(sync=sync),tempfile.TemporaryDirectory() as td:
+                root=Path(td);folder=root/'folder';folder.mkdir();path=folder/'report.json';path.write_bytes(b'fixture')
+                real=MIRROR.os.open;changed=False
+                def swap(name,flags,*args,**kwargs):
+                    nonlocal changed
+                    if Path(name)==path and not changed:
+                        changed=True;folder.rename(root/'parked');folder.mkdir()
+                        # Move the original inode to defeat file-only snapshots.
+                        os.rename(root/'parked'/'report.json',path)
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(MIRROR.os,'open',side_effect=swap):
+                    self.assertEqual(MIRROR._read_stable_bridge_bytes(path,100,allow_sync_reparse=sync),b'')
+                self.assertTrue(changed);self.assertEqual(path.read_bytes(),b'fixture')
+
+    def test_regular_relative_route_remains_readable_and_bounded(self):
+        import os
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as td:
+            path=Path(td)/'report.json';path.write_bytes(b'fixture')
+            relative=Path(os.path.relpath(path,Path.cwd()))
+            self.assertEqual(MIRROR._read_plain_local_bytes(relative),b'fixture')
+            self.assertEqual(MIRROR._read_stable_bridge_bytes(relative,3),b'')

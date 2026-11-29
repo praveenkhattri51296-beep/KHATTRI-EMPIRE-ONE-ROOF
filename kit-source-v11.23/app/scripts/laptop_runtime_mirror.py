@@ -1557,7 +1557,21 @@ def _read_stable_bridge_bytes(path: Path, limit: int, *, allow_sync_reparse: boo
     def identity(info, *, cross_view=False):
         return _plain_local_identity(info, cross_view=cross_view, allow_sync_reparse=allow_sync_reparse)
 
+    def route_identity():
+        result = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            plain = _plain_stat if allow_sync_reparse else _plain_local_info
+            if not plain(info, stat.S_ISDIR) or info.st_ino <= 0:
+                raise OSError("unsafe bridge read route")
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+
     try:
+        # Absolute spelling without resolving links; inspect ancestors top-down
+        # before opening any file, and recheck their identities after reading.
+        path = path.absolute()
+        route = route_identity()
         info = path.lstat()
         before = identity(info)
         if before is None or not 0 < before[2] <= limit:
@@ -1570,7 +1584,8 @@ def _read_stable_bridge_bytes(path: Path, limit: int, *, allow_sync_reparse: boo
                 return b""
             raw = stream.read(limit + 1)
             if (identity(opened) != identity(os.fstat(stream.fileno()))
-                    or before != identity(path.lstat()) or len(raw) != before[2]):
+                    or before != identity(path.lstat()) or len(raw) != before[2]
+                    or route_identity() != route):
                 return b""
         return raw
     except (OSError, ValueError):

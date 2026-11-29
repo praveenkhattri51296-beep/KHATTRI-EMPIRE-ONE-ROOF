@@ -901,6 +901,140 @@ def persist_cutover_step(journal: Path, event: str, *, expected_sequence: int,
         os.close(directory)
 
 
+
+def persist_anchored_cutover_step(journal: Path, anchor: Path, event: str, *,
+                                   checks: dict, payload: bytes, signature: bytes,
+                                   public_key_der: bytes, trusted_key_sha256: str,
+                                   expected: dict, now: datetime) -> dict:
+    """Persist journal then separately stored anchor, under an anchor OS lock.
+
+    Separate directories/identities, not hardware anti-rollback or two-phase
+    commit. Journal-ahead/anchor-ahead/torn writes HOLD without reanchoring.
+    Windows fails closed. No live generation operations are performed.
+    """
+    if os.name != "posix":
+        raise RuntimeError("anchor_native_durability_adapter_required")
+    binding = verify_cutover_approval(payload, signature, public_key_der,
+        trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
+    journal, anchor = journal.absolute(), anchor.absolute()
+    # Caller provisions an independent directory; never create/reconstruct a
+    # missing anchor for an existing journal, even if that journal looks valid.
+    if (journal.parent == anchor.parent or journal.parent in anchor.parents
+            or anchor.parent in journal.parents):
+        raise RuntimeError("anchor_storage_not_separate")
+    inventory = _load(REPO_ROOT / "kit-source-v11.23/app/scripts/kit_version.py", "anchor_paths")
+    route = tuple(reversed(anchor.parent.parents)) + (anchor.parent,)
+    identities = tuple(inventory._install_dir_identity(p) for p in route)
+    journal_route = tuple(reversed(journal.parent.parents)) + (journal.parent,)
+    journal_ids = tuple(inventory._install_dir_identity(p) for p in journal_route)
+    if identities[-1][:2] == journal_ids[-1][:2]:
+        raise RuntimeError("anchor_storage_not_separate")
+    directory = os.open(anchor.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    fd = None
+    import fcntl
+    def canonical(doc):
+        return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+    def unique(pairs):
+        doc = {}
+        for key, value in pairs:
+            if key in doc:
+                raise ValueError("duplicate anchor field")
+            doc[key] = value
+        return doc
+    def stable():
+        if (tuple(inventory._install_dir_identity(p) for p in route) != identities
+                or tuple(inventory._install_dir_identity(p) for p in journal_route) != journal_ids):
+            raise RuntimeError("anchor_route_changed")
+        opened, named = os.fstat(fd), os.stat(anchor.name, dir_fd=directory, follow_symlinks=False)
+        if (not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1
+                or (opened.st_dev, opened.st_ino) != (named.st_dev, named.st_ino)):
+            raise RuntimeError("anchor_file_unsafe")
+    fingerprint = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    try:
+        opened = os.fstat(directory)
+        if ((opened.st_dev, opened.st_ino, opened.st_mode) != identities[-1]
+                or tuple(inventory._install_dir_identity(p) for p in route) != identities):
+            raise RuntimeError("anchor_route_changed")
+        try:
+            anchor.lstat()
+        except FileNotFoundError:
+            try:
+                journal.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                raise RuntimeError("anchor_missing_for_existing_journal")
+        fd = os.open(anchor.name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600, dir_fd=directory)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        stable()
+        before = os.fstat(fd)
+        if before.st_size > 1048576:
+            raise RuntimeError("anchor_resource_limit")
+        raw, chunks = b"", []
+        while len(raw) <= 1048576:
+            chunk = os.read(fd, min(65536, 1048577-len(raw)))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            raw = b"".join(chunks)
+        if len(raw) != before.st_size or fingerprint(os.fstat(fd)) != fingerprint(before):
+            raise RuntimeError("anchor_changed")
+        if raw and not raw.endswith(b"\n"):
+            raise RuntimeError("anchor_torn_tail")
+        sequence, journal_head, anchor_head = 0, "0"*64, "0"*64
+        for line in raw.splitlines():
+            record = json.loads(line, object_pairs_hook=unique)
+            fields = {"schema", "sequence", "journal_head_sha256", "previous_anchor_sha256",
+                      "transaction_id", "approval_sha256", "anchor_sha256"}
+            if type(record) is not dict or set(record) != fields:
+                raise RuntimeError("anchor_record_invalid")
+            body = {k:v for k,v in record.items() if k != "anchor_sha256"}
+            if (canonical(record) != line or record["schema"] != "KHATTRI_CUTOVER_ANCHOR_V1"
+                    or type(record["sequence"]) is not int or record["sequence"] != sequence+1
+                    or record["previous_anchor_sha256"] != anchor_head
+                    or record["transaction_id"] != expected["transaction_id"]
+                    or record["approval_sha256"] != binding["approval_sha256"]
+                    or not isinstance(record["journal_head_sha256"], str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", record["journal_head_sha256"])
+                    or hashlib.sha256(canonical(body)).hexdigest() != record["anchor_sha256"]):
+                raise RuntimeError("anchor_chain_invalid")
+            sequence, journal_head, anchor_head = record["sequence"], record["journal_head_sha256"], record["anchor_sha256"]
+        if sequence >= 1000 or len(raw) > 1048576-4096:
+            raise RuntimeError("anchor_resource_limit")
+        # Persist anchor creation before the journal; any later split-store
+        # failure is detectable and never repaired by assuming successful IO.
+        stable()
+        os.fsync(directory)
+        result = persist_cutover_step(journal, event, expected_sequence=sequence,
+            expected_head_sha256=journal_head, checks=checks, payload=payload,
+            signature=signature, public_key_der=public_key_der,
+            trusted_key_sha256=trusted_key_sha256, expected=expected, now=now)
+        stable()
+        if fingerprint(os.fstat(fd)) != fingerprint(before):
+            raise RuntimeError("anchor_changed")
+        body = dict(schema="KHATTRI_CUTOVER_ANCHOR_V1", sequence=result["sequence"],
+            journal_head_sha256=result["head_sha256"], previous_anchor_sha256=anchor_head,
+            transaction_id=expected["transaction_id"], approval_sha256=binding["approval_sha256"])
+        digest = hashlib.sha256(canonical(body)).hexdigest()
+        encoded = canonical({**body, "anchor_sha256":digest}) + b"\n"
+        os.lseek(fd, 0, os.SEEK_END)
+        remaining = memoryview(encoded)
+        while remaining:
+            written = os.write(fd, remaining)
+            if written <= 0:
+                raise OSError("anchor_short_write")
+            remaining = remaining[written:]
+        os.fsync(fd)
+        stable()
+        os.fsync(directory)
+        return {**result, "anchor_sha256":digest, "independent_directory_anchor_persisted":True,
+                "hardware_rollback_protected":False}
+    finally:
+        if fd is not None:
+            os.close(fd)
+        os.close(directory)
+
+
 def _generation_scope() -> tuple[str, ...]:
     """Trusted checkout inventory, never filesystem paths taken from a ZIP/index."""
     source = REPO_ROOT / "kit-source-v11.23"

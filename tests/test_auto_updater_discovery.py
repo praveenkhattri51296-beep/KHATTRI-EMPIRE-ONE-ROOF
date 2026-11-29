@@ -603,3 +603,99 @@ class DurableCutoverJournalTests(unittest.TestCase):
             with patch.object(b,'os',SimpleNamespace(name='nt')),self.assertRaisesRegex(RuntimeError,'native_durability'):
                 self.step(b,k,p,'prepare')
             self.assertFalse(p.exists())
+
+
+@unittest.skipUnless(__import__('os').name == 'posix', 'POSIX independent anchor adapter')
+class IndependentAnchorTests(unittest.TestCase):
+    setUpClass=classmethod(SignedCutoverTransactionTests.setUpClass.__func__)
+    tearDownClass=classmethod(SignedCutoverTransactionTests.tearDownClass.__func__)
+    fixture=SignedCutoverTransactionTests.fixture
+
+    def paths(self, root):
+        (root/'journal-store').mkdir();(root/'anchor-store').mkdir()
+        return root/'journal-store'/'log',root/'anchor-store'/'anchor'
+
+    def step(self,b,k,j,a,event):
+        checks=dict.fromkeys(('lease_owned','route_verified','quiescent','halt_scope_clear',
+            'backup_payload_verified','same_volume','new_payload_verified','native_health_verified',
+            'independent_acceptance_verified','old_payload_restored_verified'),True)
+        return b.persist_anchored_cutover_step(j,a,event,checks=checks,**k)
+
+    def test_independent_anchor_survives_calls_without_in_memory_head(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td))
+            for n,event in enumerate(('prepare','park_old','activate','request_rollback','restore_old'),1):
+                result=self.step(b,k,j,a,event)
+                self.assertEqual(result['sequence'],n)
+                self.assertTrue(result['independent_directory_anchor_persisted'])
+                self.assertFalse(result['hardware_rollback_protected'])
+                self.assertEqual(len(a.read_bytes().splitlines()),n)
+            self.assertEqual(result['state']['phase'],'rolled_back')
+
+    def test_journal_only_and_anchor_only_rollback_refused(self):
+        b,k=self.fixture()
+        for rollback in ('journal','anchor'):
+            with self.subTest(rollback=rollback),tempfile.TemporaryDirectory() as td:
+                j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');oldj,olda=j.read_bytes(),a.read_bytes()
+                self.step(b,k,j,a,'park_old')
+                (j if rollback=='journal' else a).write_bytes(oldj if rollback=='journal' else olda)
+                beforej,beforea=j.read_bytes(),a.read_bytes()
+                with self.assertRaisesRegex(RuntimeError,'anchor'):self.step(b,k,j,a,'activate')
+                self.assertEqual((j.read_bytes(),a.read_bytes()),(beforej,beforea))
+
+    def test_missing_anchor_never_bootstrapped_from_existing_journal(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');a.unlink();before=j.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'anchor_missing'):self.step(b,k,j,a,'park_old')
+            self.assertFalse(a.exists());self.assertEqual(j.read_bytes(),before)
+
+    def test_journal_ahead_after_anchor_write_failure_holds_without_replay(self):
+        import os
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');real=b.os.write;anchor_ino=a.stat().st_ino
+            def fail_anchor(fd,data):
+                if os.fstat(fd).st_ino==anchor_ino:raise OSError('synthetic anchor write failure')
+                return real(fd,data)
+            with patch.object(b.os,'write',side_effect=fail_anchor),self.assertRaises(OSError):
+                self.step(b,k,j,a,'park_old')
+            before=j.read_bytes(),a.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'anchor'):self.step(b,k,j,a,'park_old')
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+
+    def test_same_directory_and_symlinked_anchor_parent_refused(self):
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);j,a=self.paths(root)
+            with self.assertRaisesRegex(RuntimeError,'separate'):
+                self.step(b,k,j,j.parent/'anchor','prepare')
+            alias=root/'alias';alias.symlink_to(a.parent)
+            with self.assertRaises((RuntimeError,ValueError,OSError)):
+                self.step(b,k,j,alias/'anchor','prepare')
+            self.assertFalse(j.exists())
+
+    def test_anchor_lock_contention_and_hardlink_refused(self):
+        import os,fcntl
+        b,k=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');before=j.read_bytes(),a.read_bytes()
+            fd=os.open(a,os.O_RDWR)
+            try:
+                fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                with self.assertRaises(OSError):self.step(b,k,j,a,'park_old')
+            finally:os.close(fd)
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+            os.link(a,a.parent/'alias')
+            with self.assertRaises(RuntimeError):self.step(b,k,j,a,'park_old')
+            self.assertEqual((j.read_bytes(),a.read_bytes()),before)
+
+    def test_corrupt_and_torn_anchor_preserved(self):
+        b,k=self.fixture()
+        for change in (lambda raw:raw[:-1],lambda raw:raw.replace(b'ANCHOR_V1',b'ANCHOR_V2')):
+            with tempfile.TemporaryDirectory() as td:
+                j,a=self.paths(Path(td));self.step(b,k,j,a,'prepare');bad=change(a.read_bytes());a.write_bytes(bad)
+                before=j.read_bytes()
+                with self.assertRaises((RuntimeError,ValueError)):self.step(b,k,j,a,'park_old')
+                self.assertEqual(a.read_bytes(),bad);self.assertEqual(j.read_bytes(),before)

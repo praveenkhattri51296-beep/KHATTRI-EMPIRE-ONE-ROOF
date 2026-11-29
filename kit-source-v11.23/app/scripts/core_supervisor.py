@@ -76,22 +76,33 @@ def _load_worker(kit: Path):
     This checks local generation consistency, not a release signature or
     independent proof that the pinned release is installed.
     """
-    manifest = _read_report(kit / "VERSION.json")
+    manifest_path = kit / "VERSION.json"
+    manifest_bytes = _read_report_bytes(manifest_path)
+    manifest = _decode_report(manifest_bytes)
     expected = manifest.get("worker_sha256")
     if (manifest.get("builder") != "tools/build_laptop_kit.py"
             or not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected)):
         return None
+    sources = []
     for rel in WORKER_RELS:
         path = kit / rel
-        if not _plain_file(path) or not all(_plain(p, stat.S_ISDIR) for p in path.parents):
+        raw = _read_report_bytes(path, limit=2 * 1024 * 1024)
+        if not raw or hashlib.sha256(raw).hexdigest() != expected:
             return None
-        with path.open("rb") as source:
-            digest = hashlib.sha256()
-            for block in iter(lambda: source.read(64 * 1024), b""):
-                digest.update(block)
-        if digest.hexdigest() != expected:
-            return None
-    return _load(kit / WORKER_RELS[0], "_supervisor_worker")
+        sources.append((path, raw))
+    # A later import-by-path would reopen unverified bytes. Recheck observations
+    # then compile ONLY the already verified buffer, with the real filename for
+    # existing worker-relative contracts. This is consistency, not approval.
+    if _read_report_bytes(manifest_path) != manifest_bytes:
+        return None
+    if any(_read_report_bytes(path, limit=2 * 1024 * 1024) != raw for path, raw in sources):
+        return None
+    path, raw = sources[0]
+    spec = importlib.util.spec_from_loader("_supervisor_worker", loader=None, origin=str(path))
+    mod = importlib.util.module_from_spec(spec)
+    mod.__file__ = str(path)
+    exec(compile(raw, str(path), "exec"), mod.__dict__)
+    return mod
 
 
 def _present(path: Path) -> bool:
@@ -192,7 +203,7 @@ def _unique_report_fields(pairs):
     return result
 
 
-def _read_report_bytes(path: Path) -> bytes:
+def _read_report_bytes(path: Path, *, limit=262_144) -> bytes:
     """Bounded stable local observation, never a lease for later operations."""
     def fingerprint(info):
         return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
@@ -213,7 +224,7 @@ def _read_report_bytes(path: Path) -> bytes:
         named = path.lstat()
         if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
                 or getattr(named, "st_file_attributes", 0) & 0x400
-                or not 0 < named.st_size <= 262_144):
+                or not 0 < named.st_size <= limit):
             return b""
         flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
                  | getattr(os, "O_NONBLOCK", 0))
@@ -223,10 +234,10 @@ def _read_report_bytes(path: Path) -> bytes:
             # only within each observation domain, not across path and handle.
             if fingerprint(opened)[:6] != fingerprint(named)[:6]:
                 return b""
-            raw = stream.read(262_145)
+            raw = stream.read(limit + 1)
             if fingerprint(os.fstat(stream.fileno())) != fingerprint(opened):
                 return b""
-        if (len(raw) != named.st_size or len(raw) > 262_144
+        if (len(raw) != named.st_size or len(raw) > limit
                 or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return b""
         return raw
@@ -241,9 +252,8 @@ def _report_number(value):
     return number
 
 
-def _read_report(path: Path) -> dict:
+def _decode_report(raw: bytes) -> dict:
     try:
-        raw = _read_report_bytes(path)
         if raw:
             doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_report_fields,
                              parse_float=_report_number, parse_constant=_report_number)
@@ -252,6 +262,10 @@ def _read_report(path: Path) -> dict:
     except (ValueError, UnicodeError, RecursionError):
         pass
     return {}
+
+
+def _read_report(path: Path) -> dict:
+    return _decode_report(_read_report_bytes(path))
 
 
 def _utc_stamp(raw):

@@ -1413,3 +1413,51 @@ class FinalLaunchInterlockTests(unittest.TestCase):
             for role,_,_ in model.roles:self.assertEqual(model.events_for('spawn',role),[])
             self.assertEqual(len(model.events_for('drain','worker')),1)
             self.assertEqual(model.jobs,{});self.assertEqual(marker.read_bytes(),b'fixture stop')
+
+
+class VerifiedWorkerBufferTests(unittest.TestCase):
+    def fixture(self,root):
+        import hashlib
+        raw=b'WINDOWS_PROCESS_MODEL = "synthetic-fixture"\n'
+        for rel in SUP.WORKER_RELS:
+            path=root/rel;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
+        (root/'VERSION.json').write_text(json.dumps({'builder':'tools/build_laptop_kit.py',
+                                                   'worker_sha256':hashlib.sha256(raw).hexdigest()}))
+        return raw
+
+    def test_success_imports_verified_buffer_without_path_loader(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root)
+            with mock.patch.object(SUP,'_load',side_effect=AssertionError('no path import')):
+                mod=SUP._load_worker(root)
+            self.assertEqual(mod.WINDOWS_PROCESS_MODEL,'synthetic-fixture')
+            self.assertEqual(mod.__file__,str(root/SUP.WORKER_RELS[0]))
+
+    def test_primary_substitution_while_twin_is_read_holds_before_compile(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);real=SUP._read_report_bytes
+            def read(path,**kwargs):
+                result=real(path,**kwargs)
+                if path==root/SUP.WORKER_RELS[1]:(root/SUP.WORKER_RELS[0]).write_bytes(b'raise AssertionError("must not import")')
+                return result
+            with mock.patch.object(SUP,'_read_report_bytes',side_effect=read),mock.patch('builtins.compile',side_effect=AssertionError('must hold before compile')):
+                self.assertIsNone(SUP._load_worker(root))
+
+    def test_manifest_change_during_worker_read_holds(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);real=SUP._read_report_bytes
+            def read(path,**kwargs):
+                result=real(path,**kwargs)
+                if path==root/SUP.WORKER_RELS[0]:(root/'VERSION.json').write_bytes(b'{}')
+                return result
+            with mock.patch.object(SUP,'_read_report_bytes',side_effect=read):self.assertIsNone(SUP._load_worker(root))
+
+    def test_change_after_last_observation_cannot_change_executed_buffer(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.fixture(root);real=SUP.importlib.util.spec_from_loader
+            def replace_then_spec(*args,**kwargs):
+                (root/SUP.WORKER_RELS[0]).write_bytes(b'raise AssertionError("unverified bytes")')
+                return real(*args,**kwargs)
+            with mock.patch.object(SUP.importlib.util,'spec_from_loader',side_effect=replace_then_spec):
+                mod=SUP._load_worker(root)
+            self.assertEqual(mod.WINDOWS_PROCESS_MODEL,'synthetic-fixture')

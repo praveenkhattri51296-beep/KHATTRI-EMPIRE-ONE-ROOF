@@ -11,6 +11,8 @@ Contract: config/laptop-owner-approval-bridge-contract.json
 
 Writes ONE manifest into KHATTRI-BLIND-OUTPUT/SAFE-UPLOAD-TO-DRIVE/.
 It never connects to the internet: the Owner carries the manifest to Drive.
+--status-only instead reads fixed kit/runtime status through the exact reviewed
+local implementation; no inventory, content hashing, writes or process control.
 """
 from __future__ import annotations
 import argparse
@@ -289,11 +291,67 @@ def _finalise(entries, skipped, hashed, drives, do_hash, reason, fw_blocked=0) -
     }
 
 
+# Reviewed local status implementation only; never import arbitrary runtime code.
+STATUS_IMPLEMENTATION_SHA256 = "0237c81e908a9df32a143f144c6aca32681ad7891fe706d4ffd00ecc385fba0d"
+
+
+def status_only(kit_root: Path) -> dict:
+    """Fixed read-only bridge tool, not remote command execution or deployment."""
+    result = dict(schema='KHATTRI_BRIDGE_STATUS_TOOL_V1', state='hold',
+                  network_calls=0, files_written=False, execution_authorized=False,
+                  deployment_authorized=False, laptop_verified=False)
+    try:
+        _check_stop()
+        root = kit_root.absolute()
+        script = root / 'app' / 'scripts' / 'system_manifest.py'
+        def route():
+            identities = []
+            for parent in (*reversed(script.parent.parents), script.parent):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('status route refused')
+                identities.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(identities)
+        initial_route = route()
+        initial = _hash_identity(script.lstat())
+        if initial[4] > 131072:
+            return result
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(script, flags), 'rb') as stream:
+            opened = _hash_identity(os.fstat(stream.fileno()))
+            raw = stream.read(131073)
+            after = _hash_identity(os.fstat(stream.fileno()))
+        if (initial != opened or opened != after or after != _hash_identity(script.lstat())
+                or len(raw) != initial[4] or initial_route != route()
+                or hashlib.sha256(raw).hexdigest() != STATUS_IMPLEMENTATION_SHA256):
+            return result
+        # Execute only the exact reviewed implementation bytes already read.
+        from types import ModuleType
+        module = ModuleType('_khattri_bridge_status_contract')
+        module.__file__ = str(script)
+        exec(compile(raw, str(script), 'exec'), module.__dict__)
+        snapshot = module.build_manifest(root, root / 'runtime')
+        _check_stop()
+        if initial_route != route() or after != _hash_identity(script.lstat()):
+            return result
+        result.update(state='observed_not_live_attestation',
+                      status=snapshot['consolidated_status'])
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        pass
+    return result
+
+
 def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--hash", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--status-only", action="store_true",
+                       help="Read consolidated status using the pinned local implementation; no scan, writes or process control")
+    modes.add_argument("--hash", action="store_true",
                         help="opt in to content inspection for eligible files")
     args = parser.parse_args(argv)
+    if args.status_only:
+        print(json.dumps(status_only(Path(__file__).absolute().parent), sort_keys=True))
+        return 2  # Read-only observation is not deployment authorization.
     do_hash = args.hash
     _check_stop()
     roots = _roots()

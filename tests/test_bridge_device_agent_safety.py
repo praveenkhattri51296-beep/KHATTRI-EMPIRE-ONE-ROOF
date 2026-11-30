@@ -419,3 +419,40 @@ class BridgeDeviceAgentSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExistingBridgeStatusToolTests(unittest.TestCase):
+    def make_root(self, root):
+        script=root/'app'/'scripts'/'system_manifest.py';script.parent.mkdir(parents=True)
+        script.write_bytes((ROOT/'kit-source-v11.23/app/scripts/system_manifest.py').read_bytes())
+        return script
+
+    def test_status_tool_reuses_pinned_implementation_without_scan_or_writes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);self.make_root(root)
+            with patch.object(AGENT,'_roots',side_effect=AssertionError('no drive scan')):
+                view=AGENT.status_only(root)
+            self.assertEqual(view['state'],'observed_not_live_attestation')
+            self.assertEqual(view['status']['watcher'],'unknown')
+            self.assertFalse(view['files_written']);self.assertFalse(view['deployment_authorized'])
+            self.assertFalse((root/'runtime').exists())
+            self.assertFalse((root/'KHATTRI-BLIND-OUTPUT').exists())
+
+    def test_changed_script_is_never_executed(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);script=self.make_root(root)
+            script.write_text("raise AssertionError('must not execute')")
+            self.assertEqual(AGENT.status_only(root)['state'],'hold')
+
+    def test_cli_routes_status_without_inventory_or_output_directory(self):
+        import json
+        out=io.StringIO()
+        with patch.object(AGENT,'status_only',return_value={'state':'test-observed'}) as read, \
+             patch.object(AGENT,'_roots',side_effect=AssertionError('no scan')),contextlib.redirect_stdout(out):
+            self.assertEqual(AGENT.main(['--status-only']),2)
+        read.assert_called_once()
+        self.assertEqual(json.loads(out.getvalue())['state'],'test-observed')
+
+    def test_status_and_hash_modes_are_mutually_exclusive(self):
+        with contextlib.redirect_stderr(io.StringIO()),self.assertRaises(SystemExit):
+            AGENT.main(['--status-only','--hash'])

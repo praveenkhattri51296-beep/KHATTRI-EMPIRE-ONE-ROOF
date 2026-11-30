@@ -727,3 +727,23 @@ class IsolatedPaperInvariantCoverageTests(unittest.TestCase):
         for positions in ([2],[-1],[1.0],['1']):
             with self.subTest(positions=positions),self.assertRaises(ValueError):
                 module.isolated_paper_backtest([100,101],positions)
+
+
+class ReusableProofEntryTests(unittest.TestCase):
+    def test_existing_launcher_proof_branch_cannot_fall_through_to_resume(self):
+        path=MODULE_PATH.parents[2]/'0-ONE-TAP-V1.cmd'
+        source=path.read_text()
+        gate=source.index('if /I "%~1"=="--proof-only" goto v1_proof')
+        self.assertLess(gate,source.index('--one-tap-resume'))
+        proof=source.split(':v1_proof',1)[1]
+        self.assertIn('--safe-prep-check',proof);self.assertIn('exit /b %ERRORLEVEL%',proof)
+        for forbidden in ('--one-tap-resume','schtasks','git pull','Start-Service','--watch'):
+            self.assertNotIn(forbidden,proof)
+        raw=path.read_bytes();self.assertEqual(raw.count(b'\n'),raw.count(b'\r\n'))
+
+    def test_safe_prep_explicitly_refuses_unreviewed_auto_pull(self):
+        result=module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')
+        update=result['update_readiness']
+        self.assertEqual(update['state'],'hold_reviewed_pinned_route_required')
+        self.assertFalse(update['git_pull_performed']);self.assertFalse(update['auto_pull_enabled'])
+        self.assertFalse(update['deployment_authorized'])

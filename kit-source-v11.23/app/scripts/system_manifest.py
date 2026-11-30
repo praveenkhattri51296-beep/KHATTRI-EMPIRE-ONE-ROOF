@@ -620,6 +620,9 @@ def safe_prep_check(kit_root: Path, idea: str) -> dict:
                 social=specs, social_reason=social_reason, ch2=checklist, ch3=ch3,
                 trading=isolated_paper_backtest([100.0, 101.0, 99.0], [0, 0]),
                 trading_input_scope='built_in_synthetic_flat_fixture_not_live_or_strategy_evidence',
+                update_readiness=dict(state='hold_reviewed_pinned_route_required',
+                    source_mode='standalone_runtime_kit_not_assumed_git_checkout',
+                    git_pull_performed=False, auto_pull_enabled=False, deployment_authorized=False),
                 network_calls=0, files_written=False, publish_authorized=False,
                 deployment_authorized=False, real_money_authorized=False)
 

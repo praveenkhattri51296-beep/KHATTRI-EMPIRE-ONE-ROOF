@@ -2247,8 +2247,14 @@ class V1123KeepaliveTests(unittest.TestCase):
                 self.assertLess(text.index('py -3 -I -c'), text.index('python -I -c'))
                 self.assertLess(text.index('exit /b 2'), text.index(':v1_run'))
                 action = [line for line in text.splitlines() if line.startswith('%V1_PY% -I -B ')]
-                self.assertEqual(len(action), 1)
+                self.assertEqual(len(action), 2 if name == '0-ONE-TAP-V1.cmd' else 1)
                 self.assertTrue(action[0].endswith(mode))
+                if name == '0-ONE-TAP-V1.cmd':
+                    self.assertTrue(action[1].endswith('--safe-prep-check'))
+                    default, proof = text.split(':v1_proof', 1)
+                    self.assertIn('exit /b %V1_RC%', default)
+                    self.assertNotIn('--one-tap-resume', proof)
+                    self.assertIn('if /I "%~1"=="--proof-only" goto v1_proof', default)
                 self.assertIn('echo V1_LAUNCH_START entry='+name, text)
                 self.assertIn('echo V1_LAUNCH_EXIT code=%V1_RC%', text)
                 self.assertIn('exit /b %V1_RC%', text)
@@ -2297,7 +2303,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Prior source pin: afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2.
         "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
         # Scheduler manifest: ancestor checks, owned staging and CLI safe HOLD.
-        "app/scripts/system_manifest.py": "93395a5225147cd6d803413550e3da1f42e58fc278c907f0d390ec1e30ce0fab",
+        "app/scripts/system_manifest.py": "4fd381e02798c32202b6074160440786e4d57de388432fe2da3227a43f36cdcf",
         "app/scripts/ch2_prep.py": "8d105db3debe1d0a53b954f41309673e4e6f9bc78fda02c68a39a6f038d3c298",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
         "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",

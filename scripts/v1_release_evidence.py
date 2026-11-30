@@ -405,6 +405,22 @@ def _profile_passed(report: bytes) -> bool:
     return ran == names
 
 
+def _profile_failure_modules(report: bytes) -> list[str]:
+    """Only fixed profile module identifiers; never forward raw test output."""
+    document = ElementTree.fromstring(report)
+    known = {Path(rel).stem for rel in TEST_MODULES}
+    failed = set()
+    for case in document.iter('testcase'):
+        if case.find('failure') is None and case.find('error') is None:
+            continue
+        parts = case.attrib.get('classname', '').split('.')
+        if parts and parts[0] == 'tests':
+            parts = parts[1:]
+        if parts and parts[0] in known:
+            failed.add(parts[0])
+    return sorted(failed)
+
+
 def _profile_stopped(root: Path) -> bool:
     return stop_requested(root)[0]
 
@@ -424,9 +440,14 @@ def _run_profile(root: Path) -> bool:
                                      "--junitxml", str(report), *TEST_MODULES],
                                     cwd=root, env=env, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
-            return (not _profile_stopped(root) and result.returncode == 0
-                    and _profile_passed(_read(report, MAX_FILE)[0]))
+            raw = _read(report, MAX_FILE)[0]
+            passed = not _profile_stopped(root) and result.returncode == 0 and _profile_passed(raw)
+            if not passed:
+                modules = _profile_failure_modules(raw)
+                print("V1_PROFILE_NOT_PASSED modules=" + (','.join(modules) if modules else 'unclassified_or_contract_hold'))
+            return passed
         except (OSError, ValueError, ElementTree.ParseError, subprocess.TimeoutExpired):
+            print("V1_PROFILE_NOT_PASSED reason=execution_or_report_unavailable")
             return False
 
 

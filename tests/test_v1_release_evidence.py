@@ -465,3 +465,13 @@ class ReleaseEvidenceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RedactedProfileDiagnosticsTests(unittest.TestCase):
+    def test_only_known_failed_module_names_are_forwarded(self):
+        report=b'<testsuites><testsuite><testcase classname="tests.test_system_manifest.Case" name="private-name"><failure>private trace</failure></testcase><testcase classname="test_kit_v1123.Case" name="ok"/><testcase classname="private-untrusted" name="secret"><error>private</error></testcase></testsuite></testsuites>'
+        self.assertEqual(meter._profile_failure_modules(report),['test_system_manifest'])
+
+    def test_success_and_output_embedded_failures_do_not_identify_failed_modules(self):
+        report=b'<testsuite><testcase classname="test_system_manifest.Case" name="ok"><system-out>private failure text</system-out></testcase></testsuite>'
+        self.assertEqual(meter._profile_failure_modules(report),[])

@@ -2,29 +2,45 @@
   "version": 1,
   "episode": "tb-s01e01",
   "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
-  "status": "FULL_CAST_IDENTITY_LOCK",
+  "status": "PARTIAL_CAST_LOCK_ROCKY_ONLY",
   "cast": {
     "GOLU": {
       "voice_id": "voice-46",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
+      "identity_state": "OWNER_REJECTED_NEEDS_REPICK",
+      "approval_scope": "owner said on 2026-11-30 this is NOT the right Golu voice; re-audition required",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "shortlist_alt": "voice-22"
+      "shortlist_alt": "voice-22",
+      "repick_candidates": [
+        {"name": "02-GOLU-VOICE22-HIGH-ENERGY-HINDI.mp3", "drive_link": "https://drive.google.com/file/d/1sRcf3yxojT93pQnex1oceemVlHc-53_4/view"},
+        {"name": "01-GOLU-VOICE46-HINGLISH-ENERGY.mp3", "drive_link": "https://drive.google.com/file/d/1C82uIOnXQxsSBsLEBBmXDMUFK9S3kgNj/view"},
+        {"name": "GOLU-SHORTLIST-BATTLE22-VOICE22-186HZ.mp3", "drive_link": "https://drive.google.com/file/d/1Axq_tXUi2ZVgZ-Co7N4oiCz7_G1D16cH/view"}
+      ]
     },
     "KHATTRI": {
       "voice_id": "voice-54",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
+      "identity_state": "OWNER_REJECTED_NEEDS_REPICK",
+      "approval_scope": "owner said on 2026-11-30 this is NOT the right Khattri voice; re-audition required",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "shortlist_alts": ["voice-47", "voice-48"]
+      "shortlist_alts": ["voice-47", "voice-48"],
+      "repick_candidates": [
+        {"name": "03-KHATTRI-VOICE54-STREET-ATTITUDE.mp3", "drive_link": "https://drive.google.com/file/d/1xukJuKFsk4q7uh3dYMYEInADdA0C30d7/view"},
+        {"name": "02-KHATTRI-VOICE48-CHARACTER-SWAGGER.mp3", "drive_link": "https://drive.google.com/file/d/1hYMB4d0YlKEphIXeBlXeGgHFPYyvlSC5/view"},
+        {"name": "01-KHATTRI-VOICE47-HINGLISH-PUNCH.mp3", "drive_link": "https://drive.google.com/file/d/1S07WP8l99iwHN5yMJT7mgF6dF7gLgIuR/view"},
+        {"name": "KHATTRI-KEPT-1-VOICE50.mp3", "drive_link": "https://drive.google.com/file/d/1vluVrmFAJzBJ_OIWg2_yAG9qpHl6VFab/view"}
+      ]
     },
     "ROCKY": {
       "voice_id": "voice-55",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
-      "exact_performance_take_locked": false,
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
+      "approval_scope": "owner confirmed this exact file as correct Rocky voice on 2026-11-30",
+      "exact_performance_take_locked": true,
+      "locked_file": {
+        "name": "02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3",
+        "drive_id": "1esnc8L72jtL7Zzp56t9qOUFAfFwoEQgZ",
+        "drive_link": "https://drive.google.com/file/d/1esnc8L72jtL7Zzp56t9qOUFAfFwoEQgZ/view"
+      },
       "final_voice_rights_verified": false,
       "shortlist_alts": ["voice-58", "voice-50", "voice-25"]
     },
@@ -38,12 +54,13 @@
   },
   "workflow_rule": "After identity selection, generate a canonical character line, preserve its exact file and hash, and obtain owner take approval before calling delivery locked.",
   "boundaries": {
-    "claims_full_cast_locked": true,
+    "claims_full_cast_locked": false,
+    "claims_rocky_performance_take_locked": true,
     "claims_golu_performance_take_locked": false,
     "claims_table_read_passed": false,
     "claims_final_voice_rights": false,
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "Full cast identity locked: GOLU voice-46, KHATTRI voice-54, ROCKY voice-55, PROFESSOR voice-59 (audition pending). Exact takes and final voice rights pending owner approval."
+  "truth": "Only ROCKY (voice-55, file 02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3) is owner-confirmed locked as of 2026-11-30. GOLU (voice-46) and KHATTRI (voice-54) were rejected by owner on 2026-11-30 as the wrong voices -- re-pick pending from repick_candidates. PROFESSOR (voice-59) has no recorded sample at all; audition still pending. Final voice rights not verified for anyone."
 }

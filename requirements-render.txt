@@ -1,2 +1,14 @@
 # Rendering only. Control-plane core uses Python standard library.
 edge-tts==7.3.1
+
+# CH3/Instagram/Facebook asset-render pipeline (scripts/viseme_timing_engine.py,
+# scripts/ch3_asset_render_engine.py). Chosen because every one of these is a
+# normal PyPI wheel that needs no GPU, no apt/system package, and no paid API
+# key -- unlike MuseTalk/Wav2Lip (GPU + multi-GB model weights) or rhubarb-
+# lip-sync (its binary releases are not reachable from a locked-down sandbox
+# allowlist). See docs/CH3-IG-FB-VIRAL-QUALITY-TOOLING-RESEARCH.md section
+# "CPU-only fallback" for why MuseTalk/rhubarb remain a later upgrade path
+# for whichever machine actually runs this kit, not a hard requirement.
+numpy==2.4.6
+pillow==13.0.0
+imageio-ffmpeg==0.8.2

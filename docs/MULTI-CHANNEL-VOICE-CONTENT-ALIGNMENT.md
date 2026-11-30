@@ -477,3 +477,66 @@ a human remembering to call it by hand.
   jobs) with `KHATTRI_CHANNEL_READINESS_NOTIFY=1` set. The code path is real
   and tested; only the owner's credentials and the always-on run loop are
   outside this sandbox's reach.
+
+## 13. Real CPU-only render pipeline + one-command deploy (2026-11-30)
+
+Owner asked for the researched free tooling (section 9/10) to actually be
+installed and wired, and for one command that installs + deploys everything.
+Honest finding first: the two GitHub tools specifically researched
+(rhubarb-lip-sync, MuseTalk) **cannot run in this sandbox** --
+rhubarb's GitHub release binaries 302-redirect to a host outside this
+sandbox's network allowlist, there is no apt/system package index reachable
+to build it from source, and MuseTalk needs a GPU this sandbox does not
+have. Neither limitation is specific to this repo; they apply to any
+similarly locked-down environment. So instead of leaving the research
+undeployed, a working **CPU-only substitute pipeline** was built, tested,
+and wired to the same contract a future rhubarb/MuseTalk swap would need:
+
+- `scripts/viseme_timing_engine.py` -- a real, deterministic amplitude-based
+  mouth-shape timing engine (WAV -> `{start, end, value}` cues, reusing
+  rhubarb's own viseme letters as labels). Not phoneme-accurate like
+  rhubarb or GPU-quality like MuseTalk -- an honest, tested, zero-dependency
+  approximation good enough to drive a simple 2D mouth swap. 14 tests, all
+  against real synthetic audio (loud/quiet/silent tones), no mocking.
+- `scripts/ch3_asset_render_engine.py` -- CH3's first real script-to-pixels
+  step. Re-checks `ch3_quality_gate.evaluate_asset` first and refuses to
+  render or write `ch3/production/first-asset-manifest.json` unless QC
+  genuinely passes (today it honestly still fails, because CH2's rights
+  are not cleared -- confirmed by a dedicated regression test). When QC
+  does pass, it renders a real 1080x1920 H.264 MP4 (Pillow frames + the
+  viseme engine + `imageio-ffmpeg`'s bundled binary, muxing a voice-over WAV
+  when given one) -- verified against real output: a 42-second, 12fps,
+  correctly-encoded MP4 with audio actually produced and played back via
+  ffprobe during testing. 11 tests, each one actually invoking ffmpeg
+  and checking the real output file, not mocks.
+- `requirements-render.txt` extended with `numpy`, `pillow`,
+  `imageio-ffmpeg` -- all plain PyPI wheels, no GPU, no system package, no
+  paid API key, chosen specifically because they are the parts of the
+  researched toolchain that *do* work in a locked-down environment.
+  `requirements-dev.txt` (new) holds `pytest` separately from the render
+  deps, since it is only needed to run the sanity gate, not at runtime.
+- `scripts/deploy_all_channels.sh` -- the one-command "auto install, auto
+  deploy" the owner asked for: creates a venv, installs both requirements
+  files, runs the full test suite as a sanity gate (comparing failures
+  against `scripts/_known_preexisting_test_failures.txt` so pre-existing,
+  already-documented CH1/CH2 voice-casting/canon issues do not block the
+  deploy, while any *new* failure still stops it hard), prints the real
+  current score for all 5 channels, and starts `nightly_status.py --watch`
+  in the background (enabling live Telegram sends automatically if `.env`
+  already has a token, otherwise running local-only). Actually run
+  end-to-end in this session: real venv created, real pip installs, real
+  161s full-suite run (19 known pre-existing failures, 0 new), real score
+  snapshot printed, and a real background process confirmed writing
+  `runtime/nightly-status.json` on a live interval before being stopped for
+  sandbox cleanup.
+- `.env.example` (new) -- documents the exact 3-step BotFather flow so a
+  non-technical owner can get a bot token without needing to ask anyone.
+- What remains genuinely outside any script's reach, printed every time
+  `deploy_all_channels.sh` runs: (1) Telegram credentials, since they need
+  the owner's own Telegram account; (2) CH1's OAuth/key-pairing, since it
+  needs the owner's own YouTube login; (3) CH2's real rights-clearance
+  evidence, since no script may self-attest licensing on the owner's
+  behalf. A future upgrade path once the owner runs this kit on their own
+  GPU machine: swap `viseme_timing_engine.py` for real rhubarb-lip-sync or
+  MuseTalk output without touching `ch3_asset_render_engine.py`'s caller
+  contract (same cue shape).

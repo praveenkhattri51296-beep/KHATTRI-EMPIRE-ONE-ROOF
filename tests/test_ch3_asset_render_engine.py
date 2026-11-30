@@ -1,0 +1,208 @@
+"""Tests for scripts/ch3_asset_render_engine.py -- the first real script-to-
+pixels render step for CH3. These tests actually invoke the bundled
+imageio-ffmpeg binary and really encode small MP4 files (kept tiny/fast via
+low resolution, fps and shot count) rather than mocking ffmpeg, because the
+whole point of this module is proving a real render happens -- a mocked
+ffmpeg call would not catch the real subprocess/pipe bugs this module has to
+get right (e.g. -shortest closing the pipe early).
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import wave
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+pytest.importorskip("PIL")
+imageio_ffmpeg = pytest.importorskip("imageio_ffmpeg")
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+spec = importlib.util.spec_from_file_location(
+    "ch3_asset_render_engine", ROOT / "scripts" / "ch3_asset_render_engine.py"
+)
+engine = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(engine)
+
+# Keep every render in this test file small and fast: tiny frame size, low
+# fps, short shots. The production defaults (1080x1920 @ 12fps) are exercised
+# separately by hand against the real repo, not in the hot test-suite path.
+TINY_KW = dict(width=64, height=96, fps=4, seconds_per_shot=0.5)
+
+
+def _passing_draft(slot_id="CH3-TEST-PASS", n_shots=6):
+    return {
+        "slot_id": slot_id,
+        "hook": "You won't believe what happens in this clip",
+        "logline": "A synthetic test draft.",
+        "shots": [{"shot_id": i, "beat": f"beat {i}", "caption": f"caption {i}"} for i in range(1, n_shots + 1)],
+        "voice_roles": ["ROCKY", "KHATTRI"],
+        "rights_cleared": True,
+    }
+
+
+def _locked_voice_lock():
+    return {
+        "cast": {
+            "ROCKY": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
+            "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
+        }
+    }
+
+
+def _write_wav(path: Path, seconds: float, sample_rate: int = 8000, amplitude: float = 0.7) -> None:
+    t = np.linspace(0, seconds, int(sample_rate * seconds), endpoint=False)
+    samples = (amplitude * np.sin(2 * np.pi * 220 * t)).astype(np.float32)
+    pcm = (samples * 32767).astype(np.int16)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm.tobytes())
+
+
+class TestRenderShotsVideo:
+    def test_renders_a_real_playable_mp4_without_audio(self, tmp_path):
+        draft = _passing_draft()
+        out = tmp_path / "out.mp4"
+        result = engine.render_shots_video(draft, out, **TINY_KW)
+        assert result["ok"] is True
+        assert out.is_file()
+        assert out.stat().st_size > 0
+        assert result["had_audio"] is False
+        assert result["frames"] == result["frames_planned"]
+
+    def test_renders_with_audio_and_trims_to_shortest_stream(self, tmp_path):
+        draft = _passing_draft(n_shots=8)  # 8 * 0.5s = 4.0s of shots
+        wav = tmp_path / "voice.wav"
+        _write_wav(wav, seconds=1.0)  # audio much shorter than shot duration
+        out = tmp_path / "out.mp4"
+        result = engine.render_shots_video(draft, out, audio_wav_path=wav, **TINY_KW)
+        assert result["ok"] is True
+        assert result["had_audio"] is True
+        assert result["had_viseme_timing"] is True
+        # ffmpeg's -shortest must have trimmed the container to ~1s of audio,
+        # not the full 4s of shot-implied video duration.
+        probe = _ffprobe_duration(out)
+        assert probe is not None
+        assert probe < 2.0
+
+    def test_no_shots_in_draft_fails_honestly(self, tmp_path):
+        result = engine.render_shots_video({"slot_id": "x", "shots": []}, tmp_path / "o.mp4", **TINY_KW)
+        assert result["ok"] is False
+        assert result["reason"] == "no_shots_in_draft"
+
+    def test_missing_audio_file_path_is_treated_as_no_audio(self, tmp_path):
+        draft = _passing_draft()
+        out = tmp_path / "out.mp4"
+        result = engine.render_shots_video(
+            draft, out, audio_wav_path=tmp_path / "does-not-exist.wav", **TINY_KW
+        )
+        assert result["ok"] is True
+        assert result["had_audio"] is False
+
+    def test_ffmpeg_unavailable_is_reported_not_crashed(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(engine, "_ffmpeg_exe", lambda: None)
+        result = engine.render_shots_video(_passing_draft(), tmp_path / "o.mp4", **TINY_KW)
+        assert result == {"ok": False, "reason": "ffmpeg_unavailable"}
+
+
+class TestProduceFirstAsset:
+    def test_qc_failing_draft_never_renders_or_writes_manifest(self, tmp_path):
+        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        draft = _passing_draft()
+        draft["rights_cleared"] = False  # the real, current repo state for CH3
+        draft_path = _write_draft(root, draft)
+        result = engine.produce_first_asset(draft_path, root=root)
+        assert result["ok"] is False
+        assert result["reason"] == "qc_failed"
+        assert "rights_cleared" in " ".join(result["qc_failures"]) or any(
+            "rights" in f for f in result["qc_failures"]
+        )
+        assert not (root / "ch3" / "production" / "first-asset-manifest.json").is_file()
+
+    def test_qc_passing_draft_renders_and_writes_manifest(self, tmp_path):
+        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        draft_path = _write_draft(root, _passing_draft())
+        result = engine.produce_first_asset(draft_path, root=root)
+        assert result["ok"] is True
+        manifest_path = root / "ch3" / "production" / "first-asset-manifest.json"
+        assert manifest_path.is_file()
+        manifest = json.loads(manifest_path.read_text())
+        assert manifest["qc_state"] == "pass"
+        assert manifest["asset_id"] == "CH3-TEST-PASS"
+        assert Path(manifest["video_path"]).is_file()
+
+    def test_unlocked_voice_fails_qc_and_never_writes_manifest(self, tmp_path):
+        unlocked = {"cast": {"ROCKY": {"identity_state": "PENDING_OWNER_AUDITION"}, "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"}}}
+        root = _make_root(tmp_path, voice_lock=unlocked)
+        draft_path = _write_draft(root, _passing_draft())
+        result = engine.produce_first_asset(draft_path, root=root)
+        assert result["ok"] is False
+        assert result["reason"] == "qc_failed"
+
+    def test_unreadable_draft_reports_honest_failure(self, tmp_path):
+        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        bad = root / "bad.json"
+        bad.write_text("not json at all {{{")
+        result = engine.produce_first_asset(bad, root=root)
+        assert result["ok"] is False
+        assert result["reason"].startswith("unreadable_draft")
+
+    def test_against_real_repo_honestly_fails_qc_today(self):
+        # As of 2026-11-30, CH2's rights are not yet cleared, so CH3's own
+        # real draft must still honestly fail QC -- this guards against a
+        # future change accidentally starting to fake a pass.
+        real_draft = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
+        if not real_draft.is_file():
+            pytest.skip("real CH3 draft not present in this checkout")
+        result = engine.produce_first_asset(real_draft, root=ROOT)
+        assert result["ok"] is False
+        assert result["reason"] == "qc_failed"
+
+
+def _ffprobe_duration(path: Path) -> float | None:
+    import subprocess
+
+    ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    proc = subprocess.run([ffmpeg, "-i", str(path)], capture_output=True, text=True)
+    for line in proc.stderr.splitlines():
+        line = line.strip()
+        if line.startswith("Duration:"):
+            # "Duration: 00:00:01.00, start: ..."
+            hms = line.split(",")[0].split(":", 1)[1].strip()
+            h, m, s = hms.split(":")
+            return int(h) * 3600 + int(m) * 60 + float(s)
+    return None
+
+
+def _make_root(tmp_path: Path, *, voice_lock: dict) -> Path:
+    root = tmp_path / "repo"
+    (root / "scripts").mkdir(parents=True)
+    for name in ("ch3_quality_gate.py", "ch1_launch_schedule_gate.py"):
+        (root / "scripts" / name).write_text((ROOT / "scripts" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    voice_dir = root / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
+    voice_dir.mkdir(parents=True)
+    (voice_dir / "voice-casting-lock.json").write_text(json.dumps(voice_lock), encoding="utf-8")
+    return root
+
+
+def _write_draft(root: Path, draft: dict) -> Path:
+    draft_dir = root / "ch3" / "production" / "drafts"
+    draft_dir.mkdir(parents=True, exist_ok=True)
+    path = draft_dir / f"{draft['slot_id']}.json"
+    path.write_text(json.dumps(draft), encoding="utf-8")
+    return path
+
+
+class TestCLI:
+    def test_main_with_no_args_uses_real_repo_draft_and_fails_honestly(self, capsys):
+        rc = engine.main([])
+        assert rc == 1
+        out = json.loads(capsys.readouterr().out)
+        assert out["ok"] is False

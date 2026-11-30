@@ -20,6 +20,34 @@ if not errorlevel 1 (set "PY=py -3") else (
   set "PY=python"
 )
 
+rem Auto-find OpenSSL if it is not already on PATH. This only widens THIS
+rem window's search path to common, already-installed locations (Git for
+rem Windows, standard OpenSSL installers). It never installs anything and
+rem never touches the system-wide PATH.
+where openssl >nul 2>nul
+if errorlevel 1 (
+  for %%P in (
+    "%ProgramFiles%\Git\usr\bin"
+    "%ProgramFiles%\Git\mingw64\bin"
+    "%ProgramFiles(x86)%\Git\usr\bin"
+    "%ProgramFiles(x86)%\Git\mingw64\bin"
+    "%LocalAppData%\Programs\Git\usr\bin"
+    "%ProgramFiles%\OpenSSL-Win64\bin"
+    "%ProgramFiles%\OpenSSL-Win32\bin"
+    "%ProgramFiles%\OpenSSL\bin"
+    "C:\msys64\usr\bin"
+    "C:\msys64\mingw64\bin"
+  ) do (
+    if exist "%%~P\openssl.exe" set "PATH=%PATH%;%%~P"
+  )
+)
+where openssl >nul 2>nul
+if errorlevel 1 (
+  echo BLOCKED=OpenSSL not found anywhere on this computer. Install it once ^(e.g. Git for Windows, which already includes it^), then double-click this file again. Nothing was changed.
+  pause
+  exit /b 1
+)
+
 set "KIT=%~1"
 if "%KIT%"=="" (
   if exist "D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1" set "KIT=D:\Khattri-Supreme-V1\CORE-LIVE\KHATTRI-SUPREME-V1"

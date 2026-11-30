@@ -11,21 +11,19 @@ import facebook_readiness_gate as gate  # noqa: E402
 class TestFacebookReadinessGate(unittest.TestCase):
     def test_current_repo_state_reflects_the_real_milestones_met_so_far(self):
         # As of 2026-11-30 the system autonomously decided Facebook's content
-        # strategy (config/facebook-content-strategy.json) and built its
-        # automated quality gate (scripts/facebook_quality_gate.py) and its
-        # content pipeline (scripts/facebook_content_pipeline.py), but has not
-        # yet built the dedicated cross-post integration engine or promoted a
-        # draft to the first-post manifest.
+        # strategy, and built its quality gate, content pipeline and
+        # cross-post integration engine, but has not yet promoted a draft to
+        # the first-post manifest (blocked on CH2's real rights clearance).
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "Facebook")
         self.assertEqual(report["possible"], 100)
-        self.assertEqual(report["earned"], 60)
+        self.assertEqual(report["earned"], 80)
         self.assertEqual(report["state"], "IN_PROGRESS")
         self.assertEqual(len(report["score_lines"]), 5)
         passed = {line["name"]: line["earned"] for line in report["score_lines"]}
         self.assertEqual(passed["Facebook page_strategy_decided"], 20)
         self.assertEqual(passed["Facebook content_pipeline_engine"], 20)
-        self.assertEqual(passed["Facebook crosspost_integration_engine"], 0)
+        self.assertEqual(passed["Facebook crosspost_integration_engine"], 20)
         self.assertEqual(passed["Facebook quality_gate"], 20)
         self.assertEqual(passed["Facebook first_post_ready"], 0)
 

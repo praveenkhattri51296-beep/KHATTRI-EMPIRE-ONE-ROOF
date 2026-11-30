@@ -393,3 +393,35 @@ engine; and, for all three, promoting a passing draft to the channel's
 `first-*-manifest.json` once one genuinely passes its own quality gate
 (which, honestly, cannot happen for CH3/Facebook until CH2's rights/QC gate
 closes, since both depend on it).
+
+## 11. Final automation milestone built for all three, in parallel (2026-11-30)
+
+- `scripts/ch3_trend_research.py` — ranks a local trend-signal feed
+  (`config/ch3-trend-signals.json`) with a real recency/engagement scoring
+  formula. No feed exists yet (this sandbox cannot browse platforms directly),
+  so it honestly reports zero signals available rather than inventing a
+  recommendation — the ranking logic itself is real and tested.
+- `scripts/instagram_posting_automation.py` — scans Instagram's drafts,
+  keeps only the ones that pass Instagram's own quality gate, and queues
+  them **locally only** if `publish_authorized` is explicitly True. It has no
+  network code path to Instagram at all; actual posting is a separate,
+  owner-authorized integration on the owner's own machine, matching
+  `automation: {"external publishing": DISABLED}` already in
+  `config/ultimate-master-workboard.json`.
+- `scripts/facebook_crosspost_engine.py` — independently re-verifies CH2's
+  real `review-status.json` and CH3's real draft files for `rights_cleared`
+  before calling anything eligible; it does not trust a Facebook-side
+  draft's own self-reported rights claim. Current real result: 0 eligible
+  assets, because CH2's `asset_rights` is still `waiting-evidence` and CH3's
+  one draft is honestly `rights_cleared: false`.
+
+**Live score after this (same moment, all three, parallel): CH3 80/100,
+Instagram 80/100, Facebook 80/100.** CH1 stays 83/100, CH2 stays 36/100 —
+neither touched. The only milestone left on all three is `first_asset_produced`
+/ `first_post_ready` (20 pts) — and it genuinely cannot be earned honestly
+until CH2's real rights/QC work (tracked separately in
+`toonbaazi/production/episodes/tb-s01e01/review-status.json`) actually
+closes, since CH3 and Facebook both structurally depend on it and Instagram's
+own content still needs a real (non-placeholder) creative pass. This is the
+correct stopping point for autonomous work right now — not a gap to paper
+over with a fake pass.

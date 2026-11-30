@@ -11,20 +11,19 @@ import ch3_readiness_gate as gate  # noqa: E402
 class TestCh3ReadinessGate(unittest.TestCase):
     def test_current_repo_state_reflects_the_real_milestones_met_so_far(self):
         # As of 2026-11-30 the system autonomously decided CH3's content
-        # direction (config/ch3-content-direction.json), built its automated
-        # quality gate (scripts/ch3_quality_gate.py) and its decision engine
-        # (scripts/ch3_decision_engine.py), but has not yet built the trend
-        # research engine or promoted a draft to the first-asset manifest.
+        # direction, and built its quality gate, decision engine and trend
+        # research engine, but has not yet promoted a draft to the
+        # first-asset manifest (blocked on CH2's real rights clearance).
         # This test exists to catch silent score drift either direction.
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "CH3")
         self.assertEqual(report["possible"], 100)
-        self.assertEqual(report["earned"], 60)
+        self.assertEqual(report["earned"], 80)
         self.assertEqual(report["state"], "IN_PROGRESS")
         self.assertEqual(len(report["score_lines"]), 5)
         passed = {line["name"]: line["earned"] for line in report["score_lines"]}
         self.assertEqual(passed["CH3 content_direction_decided"], 20)
-        self.assertEqual(passed["CH3 trend_research_engine"], 0)
+        self.assertEqual(passed["CH3 trend_research_engine"], 20)
         self.assertEqual(passed["CH3 decision_engine"], 20)
         self.assertEqual(passed["CH3 quality_gate"], 20)
         self.assertEqual(passed["CH3 first_asset_produced"], 0)

@@ -26,6 +26,73 @@ class LaptopBridgeContractTests(unittest.TestCase):
         self.assertEqual(report["live_bridge_readiness"], 0)
         self.assertFalse(report["remote_laptop_access_available"])
 
+    def assert_contract_held(self, path):
+        output = io.StringIO()
+        with patch.object(gate, "PATH", path), contextlib.redirect_stdout(output):
+            self.assertEqual(gate.main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertFalse(report["ok"])
+        self.assertIs(report["remote_laptop_access_available"], False)
+        self.assertNotIn(str(path), output.getvalue())
+        return report
+
+    def test_invalid_contract_json_and_numeric_inputs_emit_sanitized_hold(self):
+        variants = [b'{bad', b'[]', b'null', b'{"a":1,"a":2}',
+                    b'{"x":NaN}', b'{"x":Infinity}', b'{"x":1e9999}',
+                    b'{"x":-1e9999}', b'\xff',
+                    b'{"x":' + b'[' * 5000 + b'0' + b']' * 5000 + b'}']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "contract.json"
+            for raw in variants:
+                with self.subTest(raw=raw[:32]):
+                    path.write_bytes(raw)
+                    self.assertEqual(self.assert_contract_held(path)["state"], "HOLD")
+
+    def test_invalid_contract_section_types_never_raise_attribute_errors(self):
+        original = json.loads(CONTRACT.read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "contract.json"
+            for key in ("readiness", "connection_model", "default_capability",
+                        "owner_signature_policy", "mutation_gate", "superseded_paths",
+                        "current_evidence", "ch2_laptop_sync"):
+                for value in (None, [], "invalid", 0):
+                    variant = copy.deepcopy(original)
+                    variant[key] = value
+                    path.write_text(json.dumps(variant))
+                    with self.subTest(key=key, value=value):
+                        self.assert_contract_held(path)
+            for section, key, value in ((None, "always_excluded", [None]),
+                                        ("owner_signature_policy", "signed_fields", [{}]),
+                                        ("current_evidence", "google_drive_vault_metadata_observation", [])):
+                variant = copy.deepcopy(original)
+                (variant if section is None else variant[section])[key] = value
+                path.write_text(json.dumps(variant))
+                self.assert_contract_held(path)
+
+    def test_missing_oversized_and_linked_contract_hold_without_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "contract.json"
+            self.assert_contract_held(path)
+            path.write_bytes(b' ' * (gate.MAX_CONTRACT_BYTES + 1))
+            self.assert_contract_held(path)
+            self.assertEqual(path.stat().st_size, gate.MAX_CONTRACT_BYTES + 1)
+            link = Path(tmp) / "linked.json"
+            try:
+                link.symlink_to(CONTRACT)
+            except (OSError, NotImplementedError):
+                return
+            self.assert_contract_held(link)
+
+    def test_hardlinked_contract_cannot_supply_bridge_readiness_evidence(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / 'original.json'
+            raw = CONTRACT.read_bytes(); source.write_bytes(raw)
+            linked = Path(tmp) / 'shared.json'; os.link(source, linked)
+            self.assert_contract_held(linked)
+            self.assertEqual(source.read_bytes(), raw)
+            self.assertEqual(linked.read_bytes(), raw)
+
     def test_contract_forbids_backdoor_secrets_and_automatic_wipe(self):
         contract = json.loads(CONTRACT.read_text(encoding="utf-8"))
         connection = contract["connection_model"]
@@ -109,6 +176,11 @@ class LaptopBridgeContractTests(unittest.TestCase):
             variant = copy.deepcopy(original)
             variant["owner_signature_policy"][key] = value
             cases.append(variant)
+        for key in ("cloud_command_mailbox", "legacy_credential_reuse"):
+            for value in (True, "false", 0, None):
+                variant = copy.deepcopy(original)
+                variant["connection_model"][key] = value
+                cases.append(variant)
         with tempfile.TemporaryDirectory(prefix="laptop-bridge-contract-fixture-") as directory:
             path = Path(directory) / "contract.json"
             for variant in cases:
@@ -235,6 +307,45 @@ class TrinetraBridgeSkeletonTests(unittest.TestCase):
             dict(self.envelope(), offline_queued=True))
         self.assertFalse(executable)
         self.assertTrue(reason)
+
+    def test_concurrent_agents_cannot_claim_the_same_process_nonce(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        ledger = self.sk._NonceLedger()
+        barrier = Barrier(16)
+
+        def attempt(_):
+            barrier.wait(timeout=10)
+            try:
+                ledger.claim("abcdefgh12345678", expires_epoch=2000.0, now=1000.0)
+                return "claimed"
+            except self.sk.BridgeRefused:
+                return "refused"
+
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            outcomes = list(pool.map(attempt, range(16)))
+        self.assertEqual(outcomes.count("claimed"), 1)
+        self.assertEqual(outcomes.count("refused"), 15)
+
+    def test_claimed_chat_or_signature_flags_cannot_enable_execution(self):
+        self.skip_without_trinetra_contract()
+        for extra in (
+            {"signature_present": True, "executable": True, "remote_access_live": True},
+            {"owner_approved_in_chat": True, "agent_role": "trusted"},
+            {"offline_queued": True, "resume_automatically": True},
+        ):
+            with self.subTest(extra=extra):
+                allowed, reason = self.sk.envelope_is_executable(dict(self.envelope(), **extra))
+                self.assertFalse(allowed)
+                self.assertTrue(reason)
+
+    def test_process_nonce_claim_is_not_durable_device_authorization(self):
+        # Separate ledgers deliberately do not coordinate: do not mistake this
+        # process-local skeleton for a cross-agent/device replay store.
+        first, second = self.sk._NonceLedger(), self.sk._NonceLedger()
+        first.claim("abcdefgh12345678", expires_epoch=2000.0, now=1000.0)
+        second.claim("abcdefgh12345678", expires_epoch=2000.0, now=1000.0)
+        self.assertFalse(self.sk.envelope_is_executable(self.envelope())[0])
 
     def test_the_nonce_ledger_rejects_a_replay(self):
         ledger = self.sk._NonceLedger()

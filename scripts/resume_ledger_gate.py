@@ -6,10 +6,16 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ''):
+    sys.path.insert(0, str(ROOT))
+from scripts.v1_release_evidence import UTC, _read as _read_evidence, _recheck_file_stamps
+
 LEDGER = ROOT / 'state/agent-resume-ledger.json'
 MAX_BYTES = 200_000
 MAX_ENTRIES = 1_000
@@ -33,13 +39,30 @@ def entry_digest(entry):
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
 
 
+def _ancestor(older: str, newer: str, root: Path, deadline: float) -> bool:
+    try:
+        from scripts.safe_improvement_runner import _task_environment
+    except ModuleNotFoundError:
+        from safe_improvement_runner import _task_environment
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise ValueError('resume history time budget exhausted')
+    return subprocess.run(['git', 'merge-base', '--is-ancestor', older, newer], cwd=root,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL, env=_task_environment(),
+                          timeout=min(2, remaining)).returncode == 0
+
+
 def evaluate(path: Path = LEDGER, root: Path = ROOT, now: datetime | None = None):
+    deadline = time.monotonic() + 10
     failures = []
     entries = []
     try:
-        if path.is_symlink() or path.parent.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
-            raise ValueError('missing, unsafe or oversized ledger')
-        ledger = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
+        # Reuse the bounded descriptor/ancestor/identity checks used for local
+        # release evidence; a valid digest chain does not make linked input safe.
+        path = path.absolute()
+        raw, observed = _read_evidence(path, MAX_BYTES)
+        ledger = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_object)
         if not isinstance(ledger, dict) or set(ledger) != {'version', 'checkpoints'} or type(ledger['version']) is not int or ledger['version'] != 1:
             raise ValueError('invalid ledger')
         entries = ledger['checkpoints']
@@ -62,18 +85,20 @@ def evaluate(path: Path = LEDGER, root: Path = ROOT, now: datetime | None = None
                 raise ValueError('invalid validation counts')
             if entry['previous_digest'] != prior or not isinstance(digest, str) or not DIGEST.fullmatch(digest) or digest != entry_digest(entry):
                 raise ValueError('invalid checkpoint digest chain')
-            if not isinstance(entry['ci_observed_at_utc'], str) or len(entry['ci_observed_at_utc']) > 40:
+            if (not isinstance(entry['ci_observed_at_utc'], str)
+                    or len(entry['ci_observed_at_utc']) > 40
+                    or UTC.fullmatch(entry['ci_observed_at_utc']) is None):
                 raise ValueError('invalid checkpoint timestamp')
             timestamp = datetime.fromisoformat(entry['ci_observed_at_utc'].replace('Z', '+00:00'))
             if timestamp.tzinfo is None or timestamp > now or (last_timestamp is not None and timestamp <= last_timestamp):
                 raise ValueError('invalid checkpoint timestamp')
-            run = subprocess.run(['git', 'merge-base', '--is-ancestor', sha, 'HEAD'], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if run.returncode != 0:
+            if not _ancestor(sha, 'HEAD', root, deadline):
                 raise ValueError('checkpoint source commit unavailable or not an ancestor')
-            if last_commit is not None and subprocess.run(['git', 'merge-base', '--is-ancestor', last_commit, sha], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+            if last_commit is not None and not _ancestor(last_commit, sha, root, deadline):
                 raise ValueError('checkpoint commits not ordered')
             seen_commits.add(sha); seen_runs.add(run_id); prior = digest; last_timestamp = timestamp; last_commit = sha
-    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        _recheck_file_stamps([(path, observed)])
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError, subprocess.TimeoutExpired):
         failures.append('resume ledger missing, malformed, ambiguous, inconsistent or not an ancestor of HEAD')
     latest = entries[-1] if not failures else None
     report = {

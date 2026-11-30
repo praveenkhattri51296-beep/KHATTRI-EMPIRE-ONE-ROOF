@@ -95,7 +95,7 @@ TRUSTED_OWNER_FINGERPRINT_SHA256 = hashlib.sha256(TRUSTED_OWNER_ED25519_SPKI).he
 
 # Exact contract the approval is bound to.  Drift = refuse (fail closed).
 PINNED_CONTRACT_NAME = "config/laptop-owner-approval-bridge-contract.json"
-PINNED_CONTRACT_SHA256 = "80bac95197b623b36b294c680beb0eacb3c6ac9c0a887d8a2680afcaf6af7e19"
+PINNED_CONTRACT_SHA256 = "20737f476cd2c9087e66ec4787887f0780d940f6198cbba4b2a3638d77599010"
 
 # The only verbs a paired device may ever carry (trinetra contract).
 ALLOWED_ACTIONS = ("READ_ONLY_INVENTORY", "STATUS_ATTESTATION", "PREPARE_MUTATION_PLAN")

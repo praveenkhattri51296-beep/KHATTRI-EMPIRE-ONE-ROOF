@@ -1,6 +1,22 @@
 {
   "version": 2,
   "mode": "fail-closed",
+  "section_17_audit": {
+    "section": 17,
+    "source_ref": "config/operator-command-contract.json#ecosystem_index.canonical_source_of_truth.owner_rules_document",
+    "mode": "METADATA_REVIEW_ONLY",
+    "delete_folder": {
+      "provider": "google_drive",
+      "name": "Delete",
+      "id": "19SRTEJbSo1b6XaZV_KYZmIAZU5MFSCzy",
+      "parent_id": "0ACm4InNHDVQyUk9PVA"
+    },
+    "trash_more_than_days": 90,
+    "protected_disposition": "KEEP_IN_PLACE",
+    "requires_exact_source_and_complete_inventory": true,
+    "stale_advisory_disposition": "RECOMPUTE_AFFECTED_ITEM_FROM_FRESH_EVIDENCE",
+    "authorizes_move_or_delete": false
+  },
   "cloud": {
     "current_packages": [
       "UnfortunatelyHuman-ReadOnly-Verifier-v9.zip",

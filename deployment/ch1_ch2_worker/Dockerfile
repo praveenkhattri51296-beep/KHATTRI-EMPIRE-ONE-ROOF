@@ -1,5 +1,7 @@
 # Sovereign Core v11 CH1 + CH2 24/7 readiness worker — cloud deployable (Railway / Render / Fly.io / VPS).
 # Publish is permanently locked off; no credentials, media, or EXCLUDED_PATHS are copied.
+# Repository-root context; Dockerfile.dockerignore is the sole exact-file allowlist.
+# The plain nested .dockerignore is only a deny-all wrong-context guard.
 FROM python:3.12-slim
 WORKDIR /app
 COPY --chown=65532:65532 deployment/ch1_ch2_worker/worker.py /app/deployment/ch1_ch2_worker/worker.py

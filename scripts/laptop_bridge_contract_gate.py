@@ -1,15 +1,70 @@
 #!/usr/bin/env python3
 """Fail closed on laptop-bridge backdoor, secret, persistence, and deletion drift."""
 import json
+import math
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 PATH = ROOT / "config/laptop-owner-approval-bridge-contract.json"
 
 
+MAX_CONTRACT_BYTES = 256 * 1024
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("ambiguous contract")
+        result[key] = value
+    return result
+
+
+def _reject_constant(_value):
+    raise ValueError("non-finite contract number")
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite contract number")
+    return number
+
+
+def _load_contract():
+    # Fixed local source only. Reuse descriptor/ancestor/identity checks;
+    # an aliased contract must not supply readiness evidence.
+    from scripts.v1_release_evidence import _read
+    raw, _ = _read(PATH.absolute(), MAX_CONTRACT_BYTES)
+    contract = json.loads(raw, object_pairs_hook=_unique_object,
+                          parse_constant=_reject_constant, parse_float=_finite_float)
+    if not isinstance(contract, dict):
+        raise ValueError("contract object required")
+    for key in ("readiness", "connection_model", "default_capability",
+                "owner_signature_policy", "mutation_gate", "superseded_paths",
+                "current_evidence", "ch2_laptop_sync"):
+        if not isinstance(contract.get(key), dict):
+            raise ValueError("contract section required")
+    if not isinstance(contract["current_evidence"].get("google_drive_vault_metadata_observation"), dict):
+        raise ValueError("observation object required")
+    for value in (contract.get("always_excluded"),
+                  contract["owner_signature_policy"].get("signed_fields")):
+        if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+            raise ValueError("contract string list required")
+    return contract
+
+
 def main():
-    contract = json.loads(PATH.read_text(encoding="utf-8"))
+    try:
+        contract = _load_contract()
+    except (OSError, ValueError, UnicodeError, RecursionError):
+        print(json.dumps({"ok": False, "state": "HOLD",
+                          "remote_laptop_access_available": False,
+                          "failures": ["contract unavailable, unsafe, ambiguous or malformed"]}))
+        return 1
     failures = []
     readiness = contract.get("readiness", {})
     connection = contract.get("connection_model", {})
@@ -50,6 +105,11 @@ def main():
     )
     if any(connection.get(key) is not False for key in forbidden_connection):
         failures.append("backdoor or secret-collection capability enabled")
+    # Legacy Drive inbox polling is not a V1 device-session transport. Optional
+    # migration flags may document refusal, never silently introduce that route.
+    for key in ("cloud_command_mailbox", "legacy_credential_reuse"):
+        if connection.get(key, False) is not False:
+            failures.append("unsafe legacy migration capability: " + key)
     if (signature.get("state") != "DESIGNED_NOT_PROVISIONED"
             or signature.get("algorithm") != "Ed25519"
             or signature.get("payload_encoding") != "RFC8785_JSON_CANONICALIZATION"

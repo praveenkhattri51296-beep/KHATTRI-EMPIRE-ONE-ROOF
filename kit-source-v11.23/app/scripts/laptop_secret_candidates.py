@@ -62,9 +62,7 @@ EXCLUDED_FILE_SUFFIXES = (
     ".iso", ".vhd", ".vhdx", ".pvault", ".cryptomator",
     # Private-key material is outside this metadata prototype's scope.
     ".pem", ".key", ".p12", ".pfx",
-    # Kit v11.10 hardening: KeePass vaults are secret stores, not inventory.
-    # (Kit copy leads the repo copy here; the repo file is frozen outside the
-    # scoped-PR allowlist. The safety hold below is unchanged in both.)
+    # Secret-store databases are excluded even when named like candidates.
     ".kdbx", ".kwallet",
 )
 EXCLUDED_FILE_NAMES = frozenset({"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"})

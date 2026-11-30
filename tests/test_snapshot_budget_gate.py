@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from scripts.snapshot_budget_gate import evaluate
+from scripts import snapshot_budget_gate as gate
 
 
 def git(root, *args):
@@ -24,6 +25,62 @@ class SnapshotBudgetTests(unittest.TestCase):
         git(self.root, 'add', '.')
         git(self.root, 'commit', '-qm', 'base')
         self.base = git(self.root, 'rev-parse', 'HEAD').stdout.decode().strip()
+
+    def test_git_probes_are_bounded_filtered_and_have_explicit_input(self):
+        (self.root / 'untracked.txt').write_bytes(b'synthetic')
+        original = gate.subprocess.run
+        with patch.dict(os.environ, {'GITHUB_TOKEN': 'private-fixture', 'GIT_ALLOW_PROTOCOL': 'https'}), \
+             patch.object(gate.subprocess, 'run', wraps=original) as run:
+            report, failures = evaluate(self.root, self.base)
+        self.assertFalse(failures)
+        self.assertFalse(report['paths_disclosed'])
+        self.assertTrue(any('check-ignore' in call.args[0] for call in run.call_args_list))
+        for call in run.call_args_list:
+            kwargs = call.kwargs
+            self.assertEqual(kwargs['timeout'], 2)
+            self.assertNotIn('GITHUB_TOKEN', kwargs['env'])
+            self.assertEqual(kwargs['env']['GIT_ALLOW_PROTOCOL'], '')
+            self.assertEqual(kwargs['env']['GIT_NO_LAZY_FETCH'], '1')
+            if 'check-ignore' in call.args[0]:
+                self.assertIsInstance(kwargs['input'], bytes)
+                self.assertNotIn('stdin', kwargs)
+            else:
+                self.assertEqual(kwargs['stdin'], subprocess.DEVNULL)
+
+    def test_base_cannot_inject_git_output_option_or_create_files(self):
+        output = self.root / 'unexpected-diff-output'
+        (self.root / 'tracked').write_text('changed')
+        report, failures = evaluate(self.root, '--output=' + str(output))
+        self.assertFalse(output.exists(), 'metadata-only estimator created a Git output file')
+        self.assertTrue(failures)
+        self.assertFalse(report['ok'])
+        self.assertIsNone(report['estimated_bytes'])
+        self.assertNotIn(str(output), str(report))
+
+    def test_invalid_base_types_and_option_prefixes_never_launch_git(self):
+        for base in (True, 1, [], '', '--stat', '-R', 'HEAD\x00'):
+            with self.subTest(kind=type(base).__name__), patch.object(gate, 'git') as probe:
+                report, failures = evaluate(self.root, base)
+                self.assertTrue(failures)
+                self.assertFalse(report['ok'])
+                probe.assert_not_called()
+
+    def test_symbolic_commit_base_remains_supported(self):
+        (self.root / 'tracked').write_text('changed')
+        report, failures = evaluate(self.root, 'HEAD')
+        self.assertFalse(failures)
+        self.assertEqual(report['estimated_bytes'], 7)
+
+    def test_timeout_does_not_leak_probe_details_or_claim_available_budget(self):
+        before = (self.root / 'tracked').read_bytes()
+        with patch.object(gate.subprocess, 'run', side_effect=subprocess.TimeoutExpired('private-command', 2, output=b'private-output')):
+            report, failures = evaluate(self.root, self.base)
+        self.assertTrue(failures)
+        self.assertIsNone(report['estimated_files'])
+        self.assertIsNone(report['estimated_bytes'])
+        self.assertFalse(report['automatic_deletion_performed'])
+        self.assertNotIn('private-', str(report))
+        self.assertEqual((self.root / 'tracked').read_bytes(), before)
 
     def test_cumulative_changes_and_ignored_files_count_without_deletion(self):
         (self.root / 'tracked').write_text('changed')

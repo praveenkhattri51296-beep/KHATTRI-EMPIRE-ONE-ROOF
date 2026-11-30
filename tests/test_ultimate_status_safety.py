@@ -26,7 +26,7 @@ def synthetic_doctor(**overrides):
     return result
 
 
-def invoke_synthetic(doctor_result, child_results=None, unsafe_report_target=None, real_children=False):
+def invoke_synthetic(doctor_result, child_results=None, unsafe_report_target=None, real_children=False, input_overrides=None):
     """Run only mocked child checks and non-personal synthetic evidence."""
     with tempfile.TemporaryDirectory(prefix='ultimate-synthetic-') as directory:
         root = Path(directory)
@@ -95,6 +95,8 @@ def invoke_synthetic(doctor_result, child_results=None, unsafe_report_target=Non
                 'decision': 'foundation_only_not_direct_render_input',
                 'compatibility': {'old_voice_clips_directly_reusable': False}},
         }
+
+        fake_inputs.update(input_overrides or {})
 
         def load(path):
             key = path.relative_to(root).as_posix()
@@ -242,6 +244,15 @@ class UltimateDoctorFreshnessTests(unittest.TestCase):
                     self.assertEqual(report['overall'], 'BLOCKED')
                     self.assertIn('safe ultimate report regeneration failed', report['blockers'])
 
+    def test_dialogue_milestone_requires_actual_declared_cue_count(self):
+        for count in (0, 1, 52, 54):
+            with self.subTest(count=count):
+                manifest = {'cue_count':53, 'scenes':10, 'cues':[{'recording_state':'not_recorded', 'rights_state':'unverified'} for _ in range(count)]}
+                _, report, _ = invoke_synthetic((True, json.dumps(synthetic_doctor())), input_overrides={'toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json':manifest})
+                milestone = report['mission_milestones']['toonbaazi']['current_dialogue_cues']
+                self.assertEqual(milestone['earned'], 0)
+                self.assertFalse(milestone['passed'])
+
     def test_receipt_milestone_uses_all_seven_and_never_exceeds_its_weight(self):
         names = ('originality-review.json', 'platform-policy-review.json', 'table-read.json',
                  'animatic-qc.json', 'rights-clearance.json', 'render-qc.json', 'owner-approval.json')
@@ -270,6 +281,13 @@ class UltimateDoctorFreshnessTests(unittest.TestCase):
                 milestone = ultimate_status.production_receipt_milestone(invalid)
                 self.assertEqual(milestone['earned'], 0)
                 self.assertFalse(milestone['passed'])
+
+    def test_fresh_reports_reject_overflow_at_any_depth(self):
+        for number in ('1e999', '-1e999'):
+            for template in ('{"score":%s}', '{"checks":[{"score":%s}]}'):
+                with self.subTest(number=number, template=template):
+                    self.assertEqual(ultimate_status.fresh_json_report(True, template % number), (False, {}))
+        self.assertEqual(ultimate_status.fresh_json_report(True, '{"score":1.25e2}'), (True, {'score':125.0}))
 
     def test_invalid_fresh_output_fails_closed(self):
         cases = [

@@ -35,7 +35,11 @@ class RepositoryHygieneTests(unittest.TestCase):
             "personal-vault/Owner-Secure-Vault-v2.zip",
             "channel1-dark-v3/branding/unfortunately-human-branding-pack.zip",
         }
-        found={str(path.relative_to(ROOT)).replace("\\","/") for path in ROOT.rglob("*.zip")}
+        # This contract concerns tracked packages, not preserved local deliverables.
+        # Inspect Git path metadata only; do not traverse vault/archive contents.
+        tracked=subprocess.run(["git","ls-files","-z","--","*.zip"],cwd=ROOT,
+                               check=True,stdout=subprocess.PIPE).stdout
+        found={name.decode("utf-8") for name in tracked.split(b"\0") if name}
         self.assertEqual(found,allowed)
 
     def test_active_config_has_only_toonbaazi_and_no_retired_credentials(self):

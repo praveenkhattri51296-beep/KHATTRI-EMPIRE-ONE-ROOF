@@ -62,8 +62,10 @@ EXCLUDED_FILE_SUFFIXES = (
     ".iso", ".vhd", ".vhdx", ".pvault", ".cryptomator",
     # Private-key material is outside this metadata prototype's scope.
     ".pem", ".key", ".p12", ".pfx",
+    # Secret-store databases are excluded even when named like candidates.
+    ".kdbx", ".kwallet",
 )
-EXCLUDED_FILE_NAMES = frozenset({"id_rsa", "id_ed25519"})
+EXCLUDED_FILE_NAMES = frozenset({"id_rsa", "id_ed25519", "id_ecdsa", "id_dsa"})
 CANDIDATE = re.compile(
     r"(?i)(?:^|[._ -])(?:access[-_]?tokens?|refresh[-_]?tokens?|tokens?|secrets?|"
     r"credentials?|api[-_]?key|oauth|client[-_]?secrets?|service[-_]?account)"

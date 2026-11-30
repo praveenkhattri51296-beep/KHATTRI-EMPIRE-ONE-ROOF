@@ -27,6 +27,7 @@ import re
 import stat
 import sys
 import zipfile
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -84,10 +85,16 @@ def _diag_path(path: object) -> str:
     except Exception:
         return '"<unprintable>"'
 
-# Files main expects every v11.x laptop kit to carry, relative to the kit root.
+# Built once from the tracked root phone files, never from a runtime mirror.
+_PHONE_STATUS_FILES = ("app/pwa/live-status.html", "app/pwa/manifest.json")
+_PHONE_ASSET_LIMIT_BYTES = 262_144
+
+# Files main expects a new laptop kit to carry, relative to the kit root.
 # Keep this list honest: if main stops shipping one of these, remove it here in
 # the same PR, or stale-detection will fire forever.
 APP_FILES = (
+    "0-ONE-TAP-V1.cmd",
+    "1-TAP-START-HERE.md",
     "1-START-LIVE-24X7-CORE-V11.cmd",
     "2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd",
     "3-INSTALL-WINDOWS-AUTOSTART.cmd",
@@ -105,6 +112,7 @@ APP_FILES = (
     "heartbeat_watchdog.py",
     "safe_cleanup.py",
     "app/deployment/ch1_ch2_worker/worker.py",
+    *_PHONE_STATUS_FILES,
     "app/scripts/audit_receipts.py",
     "app/scripts/auto_updater.py",
     "app/scripts/backup_verify.py",
@@ -135,13 +143,14 @@ APP_FILES = (
 
 
 # Fixed build-time policy, not private device settings or data. The strict
-# builder also requires these five shipped mirrors to match the root blobs.
+# builder also requires these shipped mirrors to match the root blobs.
 _SHIPPED_POLICY_FILES = (
     "app/config/ch1-youtube-launch-schedule.json",
     "app/config/operator-command-contract.json",
     "app/config/laptop-owner-approval-bridge-contract.json",
     "app/config/owner-intervention-budget.json",
     "app/config/owner-operator-charter.json",
+    "app/config/retention-policy.json",
 )
 
 
@@ -205,6 +214,25 @@ def compare_versions(a: object, b: object) -> int | None:
     return (pa > pb) - (pa < pb)
 
 
+def _phone_status_members(manifest: dict) -> dict[str, tuple[str, int]]:
+    rows = manifest.get("files")
+    expected = manifest.get("expected_files")
+    if (not isinstance(rows, dict) or not isinstance(expected, list)
+            or any(rel not in expected for rel in _PHONE_STATUS_FILES)):
+        raise ValueError("phone_asset_manifest_invalid")
+    members = {}
+    for rel in _PHONE_STATUS_FILES:
+        row = rows.get(rel)
+        if not isinstance(row, dict) or row.get("present") is not True:
+            raise ValueError("phone_asset_manifest_invalid")
+        digest, size = row.get("sha256"), row.get("bytes")
+        if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or type(size) is not int or not 0 < size <= _PHONE_ASSET_LIMIT_BYTES):
+            raise ValueError("phone_asset_manifest_invalid")
+        members[rel] = digest, size
+    return members
+
+
 def check_kit(kit_root: Path, *, expected_version: str | None = None,
               main_manifest: dict | None = None) -> tuple[int, list[str]]:
     """Audit one kit on disk. Returns (rc, notes). rc 0 clean, 1 problem, 2 missing."""
@@ -217,7 +245,9 @@ def check_kit(kit_root: Path, *, expected_version: str | None = None,
     if not path.is_file():
         return 2, [f"KIT_MANIFEST_MISSING path={_diag_path(path)}"]
     try:
-        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_review_manifest_fields)
+        if not isinstance(manifest, dict):
+            raise ValueError("manifest_not_object")
     except (OSError, ValueError) as exc:
         return 2, [f"KIT_MANIFEST_UNREADABLE err={type(exc).__name__}"]
     if manifest.get("schema") != SCHEMA:
@@ -237,7 +267,7 @@ def check_kit(kit_root: Path, *, expected_version: str | None = None,
 
     # Every file main expects must be present in this kit.
     for rel in APP_FILES:
-        if not (kit_root / rel).is_file():
+        if rel not in _PHONE_STATUS_FILES and not (kit_root / rel).is_file():
             notes.append(f"KIT_FILE_MISSING rel={rel}")
 
     # The manifest's own recorded hashes must match what is on disk.
@@ -246,6 +276,8 @@ def check_kit(kit_root: Path, *, expected_version: str | None = None,
         notes.append("KIT_MANIFEST_FILES_INVALID")
     else:
         for rel, entry in recorded.items():
+            if rel in _PHONE_STATUS_FILES:
+                continue  # Verified from fixed, bounded paths below.
             p = kit_root / rel
             if not p.is_file():
                 continue
@@ -255,6 +287,13 @@ def check_kit(kit_root: Path, *, expected_version: str | None = None,
             got = _sha256(p)
             if got != want:
                 notes.append(f"KIT_FILE_HASH_DRIFT rel={rel} want={want[:12]} got={got[:12]}")
+
+    try:
+        _compare_fixed_files(kit_root.absolute(), _PHONE_STATUS_FILES, _phone_status_members(manifest))
+    except OSError:
+        notes.append("KIT_PHONE_ASSETS_INVALID reason=phone_asset_unavailable")
+    except ValueError as exc:
+        notes.append(f"KIT_PHONE_ASSETS_INVALID reason={exc}")
 
     # Compare against main's own manifest when one is supplied.
     if main_manifest is not None:
@@ -285,14 +324,37 @@ MAX_INDEX_BYTES = 256 * 1024
 MAX_EXPANDED_BYTES = 32 * 1024 * 1024
 
 
+def _name_redirects(info: os.stat_result) -> bool:
+    # Windows name-surrogate reparse points redirect lookup (for example,
+    # symlinks and junctions). Ordinary sync metadata need not do so.
+    tag = getattr(info, "st_reparse_tag", 0) or 0
+    return bool(tag & 0x20000000) if tag else _install_reparse_point(info)
+
+
+def _release_file_identity(info: os.stat_result, *, cross_view: bool = False) -> tuple[int, ...]:
+    if not stat.S_ISREG(info.st_mode) or _name_redirects(info) or info.st_nlink != 1 or info.st_ino <= 0:
+        raise ValueError("linked_or_invalid_release_entry")
+    # Reuse the Windows path/descriptor timestamp rules. Ignore non-redirecting
+    # sync metadata, not the actual file identity, size or time.
+    return _install_file_identity(info, cross_view=cross_view)[:-1]
+
+
 def _read_review_input(path: Path, limit: int) -> bytes:
     # Fixed release paths only; no links, devices, or unlimited reads.
-    if not stat.S_ISREG(path.lstat().st_mode):
-        raise ValueError("not_regular_file")
-    with path.open("rb") as handle:
-        data = handle.read(limit + 1)
-    if not data or len(data) > limit:
+    info = path.lstat()
+    before = _release_file_identity(info)
+    if not 0 < info.st_size <= limit:
         raise ValueError("missing_or_oversize_input")
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+             | getattr(os, "O_BINARY", 0))
+    with os.fdopen(os.open(path, flags), "rb") as handle:
+        opened = os.fstat(handle.fileno())
+        if _release_file_identity(opened, cross_view=True) != _release_file_identity(info, cross_view=True):
+            raise ValueError("release_view_changed")
+        data = handle.read(limit + 1)
+        if (_release_file_identity(os.fstat(handle.fileno())) != _release_file_identity(opened)
+                or _release_file_identity(path.lstat()) != before or len(data) != info.st_size):
+            raise ValueError("release_view_changed")
     return data
 
 
@@ -408,6 +470,8 @@ def _review_release_members(
     commit = manifest["main_commit"]
     if expected_main_commit is not None and commit != expected_main_commit:
         raise ValueError("candidate_main_commit_mismatch")
+    if any(verified[rel] != member for rel, member in _phone_status_members(manifest).items()):
+        raise ValueError("phone_asset_manifest_mismatch")
     if verify_readme:
         _review_release_readme(sync_dir / f"README-KHATTRI-SUPREME-V1.{minor}.txt", {
             "version": version,
@@ -482,42 +546,37 @@ def _v1_route_entries(directory: Path) -> set[str]:
     return names
 
 
-def _plain_v1_directory(directory: Path) -> bool:
+def _v1_directory_identity(directory: Path) -> tuple[int, ...]:
     info = directory.lstat()
-    return (stat.S_ISDIR(info.st_mode)
-            and getattr(info, "st_reparse_tag", None) not in (
-                getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1),
-                getattr(stat, "IO_REPARSE_TAG_SYMLINK", -1),
-            )
-            and directory.resolve(strict=True) == directory)
+    if not stat.S_ISDIR(info.st_mode) or _name_redirects(info) or info.st_ino <= 0:
+        raise ValueError("linked_or_invalid_route")
+    return info.st_dev, info.st_ino, info.st_mode
 
 
-def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | None:
-    """Return a layout hold reason, or None for one exact trio of names.
-
-    Only inspect immediate names and file types in the reviewed home and
-    core feed. No package bytes, archive traversal, selection, or writes.
-    Without a pin, a sole canonical ZIP name identifies the expected layout
-    only; it does not identify an approved release.
-    """
+def _v1_home_view(home: Path, version: str | None) -> tuple[str | None, tuple | None]:
+    private = {".secure", "personal_encrypted_vault", "00-token-security-vault", "runtime", "trading",
+               V1_HISTORY_FOLDER.casefold()}
     if (not home.is_absolute() or home.name.casefold() != V1_HOME_NAME.casefold()
-            or home.parent.name.casefold() != "my drive" or ".." in home.parts):
-        return "not_canonical_home"
-    pinned = _V1_VERSION.fullmatch(version) if version is not None else None
+            or home.parent.name.casefold() != "my drive" or ".." in home.parts
+            or home.drive.casefold() == "d:" or home.drive.startswith("\\\\")
+            or any(part in private or "do not touch" in part for part in map(str.casefold, home.parts))):
+        return "not_canonical_home", None
+    pinned = _V1_VERSION.fullmatch(version) if isinstance(version, str) else None
     if version is not None and pinned is None:
-        return "version_invalid"
+        return "version_invalid", None
     core = home / V1_CORE_FEED
     try:
-        route = (home.parent, home, core, home / V1_PROOF_FOLDER, home / V1_HISTORY_FOLDER)
-        if not all(_plain_v1_directory(p) for p in route):
-            return "linked_or_invalid_route"
+        route = (*reversed(home.parents), home, core, home / V1_PROOF_FOLDER, home / V1_HISTORY_FOLDER)
+        folders = tuple(_v1_directory_identity(path) for path in route)
+        if any(path.resolve(strict=True) != path for path in route[-4:]):
+            return "linked_or_invalid_route", None
         if any(name.casefold().startswith(_V1_RELEASE_PREFIXES) for name in _v1_route_entries(home)):
-            return "release_outside_core_feed"
+            return "release_outside_core_feed", None
         active = _v1_route_entries(core)
         if pinned is None:
             zip_names = [match for name in active if (match := _V1_ZIP_NAME.fullmatch(name))]
             if len(zip_names) != 1:
-                return "core_feed_zip_missing_or_ambiguous"
+                return "core_feed_zip_missing_or_ambiguous", None
             minor = zip_names[0].group(1)
         else:
             minor = pinned.group(1)
@@ -525,17 +584,28 @@ def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | Non
                     f"SHA256-KHATTRI-SUPREME-V1.{minor}.txt",
                     f"README-KHATTRI-SUPREME-V1.{minor}.txt"}
         if active - expected:
-            return "unexpected_core_feed_entries"
+            return "unexpected_core_feed_entries", None
         if active != expected:
-            return "release_trio_incomplete"
-        if any(not stat.S_ISREG((core / name).lstat().st_mode) for name in expected):
-            return "linked_or_invalid_release_entry"
+            return "release_trio_incomplete", None
+        members = tuple((name, _release_file_identity((core / name).lstat())) for name in sorted(expected))
     except (OSError, RuntimeError):
-        return "route_unavailable"
+        return "route_unavailable", None
     except ValueError as exc:
         reason = str(exc)
-        return reason if reason in {"route_entry_limit", "case_colliding_entries"} else "route_unavailable"
-    return None
+        return (reason if reason in {"route_entry_limit", "case_colliding_entries", "linked_or_invalid_route",
+                                     "linked_or_invalid_release_entry"} else "route_unavailable"), None
+    return None, (folders, members)
+
+
+def audit_v1_home_layout(home: Path, *, version: str | None = None) -> str | None:
+    """Check only the immediate layout and metadata, not release bytes or history."""
+    reason, _view = _v1_home_view(home, version)
+    return reason
+
+
+def _v1_release_changed(home: Path, version: str, reviewed: tuple | None) -> str | None:
+    reason, latest = _v1_home_view(home, version)
+    return reason or ("release_view_changed" if latest != reviewed else None)
 
 
 def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
@@ -543,13 +613,15 @@ def review_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
     """Read-only preflight of one reviewed local V1 home, never a live/device scan."""
     if not _full_commit_sha(expected_main_commit):
         return 1, ["V1_HOME_REVIEW_REFUSED reason=main_commit_pin_required"]
-    reason = audit_v1_home_layout(home, version=version)
+    reason, reviewed = _v1_home_view(home, version)
     if reason is not None:
         return 1, [f"V1_HOME_REVIEW_REFUSED reason={reason}"]
     rc, notes = review_update_source(kit_root, home / V1_CORE_FEED, version=version,
                                      zip_sha256=zip_sha256, verify_readme=True,
                                      expected_main_commit=expected_main_commit)
     if rc == 0:
+        if reason := _v1_release_changed(home, version, reviewed):
+            return 1, [f"V1_HOME_REVIEW_REFUSED reason={reason}"]
         notes.append(f"V1_HOME_REVIEW_ONLY feed={V1_CORE_FEED} proof={V1_PROOF_FOLDER} "
                      f"history={V1_HISTORY_FOLDER} history_contents_verified=false "
                      "release_commit_matches_pin=true installed_bytes_verified=false "
@@ -570,7 +642,7 @@ def _install_slot_shape(root: Path, home: Path) -> bool:
     # staging tree, remote share, vault or a directory in the Drive feed.
     parts = tuple(part.casefold() for part in root.parts)
     private = {".secure", "personal_encrypted_vault", "00-token-security-vault", "my drive",
-               "runtime", V1_HISTORY_FOLDER.casefold()}
+               "runtime", "trading", V1_HISTORY_FOLDER.casefold()}
     return (root.is_absolute() and path_problem(root) is None and 4 <= len(parts) <= 24 and ".." not in parts
             and not root.drive.startswith("\\\\")
             and parts[-3:-1] == ("khattri-supreme-v1", "core-live")
@@ -584,27 +656,42 @@ def _install_reparse_point(info: os.stat_result) -> bool:
                 & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
 
 
-def _install_file_identity(info: os.stat_result) -> tuple[int, ...]:
-    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink, info.st_size,
-            info.st_mtime_ns, info.st_ctime_ns, int(_install_reparse_point(info)))
+def _install_file_identity(info: os.stat_result, *, cross_view: bool = False) -> tuple[int, ...]:
+    mode, timestamp = info.st_mode, info.st_ctime_ns
+    if cross_view and hasattr(info, "st_file_attributes"):
+        # Windows path stats synthesize execute bits by extension (.cmd and
+        # others); fstat has no filename. In CPython 3.12+, the path view's
+        # ctime is creation time, the handle view's ctime is change time.
+        # Compare common fields across views, retaining the full checks
+        # between samples made with the same API.
+        mode &= ~0o111
+        timestamp = getattr(info, "st_birthtime_ns", timestamp)
+    return (info.st_dev, info.st_ino, mode, info.st_nlink, info.st_size,
+            info.st_mtime_ns, timestamp, int(_install_reparse_point(info)))
 
 
 def _install_dir_identity(path: Path) -> tuple[int, int, int]:
     info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or _install_reparse_point(info):
+    if not stat.S_ISDIR(info.st_mode) or _install_reparse_point(info) or info.st_ino <= 0:
         raise ValueError("installed_directory_unsafe")
     # Unrelated runtime or temp-directory writes do not change route identity.
     # Detect path replacement here and selected file changes separately.
     return info.st_dev, info.st_ino, info.st_mode
 
 
-def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) -> int:
+def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) -> tuple[int, Callable[[], None]]:
     # Never convert ZIP or installed manifest paths into disk lookups. Only
     # fixed kit code and shipped policies are read; other configs, vaults and
     # runtime data stay out.
     if not set(_INSTALLED_REVIEW_FILES) <= members.keys():
         raise ValueError("required_installed_review_member_missing")
     scope = (*_INSTALLED_REVIEW_FILES, *(rel for rel in _INSTALLED_REVIEW_OPTIONAL if rel in members))
+    return _compare_fixed_files(root, scope, members)
+
+
+def _compare_fixed_files(root: Path, scope: tuple[str, ...],
+                         members: dict[str, tuple[str, int]]) -> tuple[int, Callable[[], None]]:
+    # Callers define scope from installed code, never from unchecked data.
     dirs = {}
     files = {}
     flags = (os.O_RDONLY | getattr(os, "O_BINARY", 0)
@@ -617,7 +704,8 @@ def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) ->
                 raise ValueError("installed_directory_changed")
         info = path.lstat()
         fingerprint = _install_file_identity(info)
-        if not stat.S_ISREG(info.st_mode) or _install_reparse_point(info) or info.st_nlink != 1:
+        if (not stat.S_ISREG(info.st_mode) or _install_reparse_point(info)
+                or info.st_nlink != 1 or info.st_ino <= 0):
             raise ValueError(f"installed_file_unsafe file={rel}")
         digest, size = members[rel]
         if info.st_size != size:
@@ -625,21 +713,67 @@ def _compare_installed_files(root: Path, members: dict[str, tuple[str, int]]) ->
         with os.fdopen(os.open(path, flags), "rb") as handle:
             # Check the opened object before reading; detect replacements and
             # writes during the comparison rather than reporting a stale match.
-            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+            opened = os.fstat(handle.fileno())
+            if _install_file_identity(opened, cross_view=True) != _install_file_identity(info, cross_view=True):
                 raise ValueError(f"installed_file_changed file={rel}")
             payload = handle.read(size + 1)
-            if _install_file_identity(os.fstat(handle.fileno())) != fingerprint:
+            if _install_file_identity(os.fstat(handle.fileno())) != _install_file_identity(opened):
                 raise ValueError(f"installed_file_changed file={rel}")
         if len(payload) != size or hashlib.sha256(payload).hexdigest() != digest:
             raise ValueError(f"installed_file_mismatch file={rel}")
         files[path] = rel, fingerprint
-    for parent, identity in dirs.items():
-        if _install_dir_identity(parent) != identity:
-            raise ValueError("installed_directory_changed")
-    for path, (rel, fingerprint) in files.items():
-        if _install_file_identity(path.lstat()) != fingerprint:
-            raise ValueError(f"installed_file_changed file={rel}")
-    return len(scope)
+    def recheck() -> None:
+        for parent, identity in dirs.items():
+            if _install_dir_identity(parent) != identity:
+                raise ValueError("installed_directory_changed")
+        for path, (rel, fingerprint) in files.items():
+            if _install_file_identity(path.lstat()) != fingerprint:
+                raise ValueError(f"installed_file_changed file={rel}")
+
+    recheck()
+    return len(scope), recheck
+
+
+def _read_local_backup_manifest(root: Path) -> tuple[bytes, dict]:
+    route = (*reversed(root.parents), root)
+    before = tuple(_install_dir_identity(path) for path in route)
+    raw = _read_review_input(root / MANIFEST_NAME, MAX_INDEX_BYTES)
+    if tuple(_install_dir_identity(path) for path in route) != before:
+        raise ValueError("backup_route_changed")
+    doc = json.loads(raw, object_pairs_hook=_review_manifest_fields)
+    if (type(doc) is not dict or doc.get("schema") != SCHEMA
+            or doc.get("publish_authorized") is not False
+            or not isinstance(doc.get("version"), str)
+            or not re.fullmatch(r"11\.[0-9]{1,4}\.[0-9]{1,4}", doc["version"])):
+        raise ValueError("backup_manifest_unconfirmed")
+    return raw, doc
+
+
+def compare_local_backup(backup: Path, *, observed_version: str) -> tuple[int, bool]:
+    """Check local manifest consistency, not authenticity or ability to restore."""
+    raw, manifest = _read_local_backup_manifest(backup)
+    if manifest["version"] != observed_version:
+        raise ValueError("backup_manifest_changed")
+    expected, rows = manifest.get("expected_files"), manifest.get("files")
+    if (type(expected) is not list or not 0 < len(expected) <= len(APP_FILES)
+            or type(rows) is not dict or not all(isinstance(rel, str) and rel in APP_FILES for rel in expected)
+            or len(set(expected)) != len(expected) or set(expected) != rows.keys()):
+        raise ValueError("backup_inventory_outside_reviewed_scope")
+    scope = tuple(rel for rel in APP_FILES if rel in rows)
+    members = {MANIFEST_NAME: (hashlib.sha256(raw).hexdigest(), len(raw))}
+    for rel in scope:
+        entry = rows[rel]
+        if type(entry) is not dict or entry.get("present") is not True:
+            raise ValueError("backup_member_unconfirmed")
+        digest, size = entry.get("sha256"), entry.get("bytes")
+        if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or type(size) is not int or not 0 <= size <= MAX_RELEASE_BYTES):
+            raise ValueError("backup_member_unconfirmed")
+        members[rel] = digest, size
+    if sum(size for _, size in members.values()) > MAX_EXPANDED_BYTES:
+        raise ValueError("backup_read_limit")
+    _compare_fixed_files(backup, (MANIFEST_NAME, *scope), members)
+    return len(scope), scope == APP_FILES
 
 
 def verify_installed_v1_home(kit_root: Path, home: Path, *, version: str, zip_sha256: str,
@@ -653,7 +787,7 @@ def verify_installed_v1_home(kit_root: Path, home: Path, *, version: str, zip_sh
         return 1, [f"{prefix} reason={reason}"]
     if not _install_slot_shape(kit_root, home):
         return 1, [f"{prefix} reason=installed_root_not_reviewable"]
-    reason = audit_v1_home_layout(home, version=version)
+    reason, reviewed = _v1_home_view(home, version)
     if reason is not None:
         return 1, [f"{prefix} reason={reason}"]
     try:
@@ -665,7 +799,13 @@ def verify_installed_v1_home(kit_root: Path, home: Path, *, version: str, zip_sh
     except ValueError as exc:
         return 1, [f"{prefix} reason={exc}"]
     try:
-        count = _compare_installed_files(kit_root, members)
+        count, recheck_installed = _compare_installed_files(kit_root, members)
+        if reason := _v1_release_changed(home, version, reviewed):
+            return 1, [f"{prefix} reason={reason}"]
+        # The kit can change while the feed is being rechecked. Reuse the
+        # same file and directory identities; do not open any more files.
+        # This is still a bounded comparison, not a lock on either tree.
+        recheck_installed()
     except OSError:
         return 1, [f"{prefix} reason=installed_input_unavailable"]
     except ValueError as exc:

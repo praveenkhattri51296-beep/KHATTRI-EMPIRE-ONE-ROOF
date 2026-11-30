@@ -114,6 +114,40 @@ except CycleBlocked:
 
 
 class CycleProcessSafetyTests(unittest.TestCase):
+    def test_stop_refuses_missing_non_directory_or_linked_workspace_root(self):
+        from autopilot.safety import stop_requested
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'CONTROL_PLANE_STOP': '0'}):
+            base = Path(tmp); plain = base / 'plain'; plain.mkdir()
+            self.assertEqual(stop_requested(plain), (False, None))
+            file = base / 'file'; file.write_bytes(b'fixture')
+            alias = base / 'alias'; alias.symlink_to(plain, target_is_directory=True)
+            for root in (base / 'missing', file, alias):
+                with self.subTest(root=root.name):
+                    stopped, reason = stop_requested(root)
+                    self.assertTrue(stopped)
+                    self.assertIsInstance(reason, str)
+                    self.assertNotIn(str(base), reason)
+            (plain / 'STOP').symlink_to(base / 'absent')
+            self.assertTrue(stop_requested(plain)[0])
+            self.assertTrue((plain / 'STOP').is_symlink())
+
+    def test_stop_root_reparse_marker_and_inspection_error_fail_closed(self):
+        from autopilot.safety import stop_requested
+        real_lstat = Path.lstat
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            info = root.lstat()
+            def marked(path, *args, **kwargs):
+                if path == root:
+                    return SimpleNamespace(st_mode=info.st_mode, st_file_attributes=0x400)
+                return real_lstat(path, *args, **kwargs)
+            with patch.object(Path, 'lstat', marked):
+                self.assertTrue(stop_requested(root)[0])
+            with patch.object(Path, 'lstat', side_effect=PermissionError('private fixture')):
+                stopped, reason = stop_requested(root)
+                self.assertTrue(stopped)
+                self.assertNotIn('private', reason)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -466,6 +500,36 @@ class CycleProcessSafetyTests(unittest.TestCase):
                  patch("autopilot.controller.Controller") as cls, contextlib.redirect_stdout(io.StringIO()):
                 cls.return_value.run_once.return_value = {"status": status}
                 self.assertEqual(cli(["run"]), expected)
+
+    @unittest.skipUnless(LINUX, "safe configuration reads are Linux-only")
+    def test_watch_rejects_invalid_cadence_before_actions_and_prioritizes_stop(self):
+        controller = Controller(self.root)
+        for value in (True, False, 0, -1, 1.5, '60', None, 10**400):
+            controller.config['autonomy']['cycle_seconds'] = value
+            with self.subTest(value=str(value)[:25]), patch.object(controller, 'run_once') as run:
+                self.assertEqual(controller.run_forever(), 'blocked')
+                run.assert_not_called()
+        controller.config = {}  # STOP must not depend on valid runtime timing.
+        (self.root / 'STOP').touch()
+        with patch.object(controller, 'run_once') as run:
+            self.assertEqual(controller.run_forever(), 'stopped')
+            run.assert_not_called()
+
+    @unittest.skipUnless(LINUX, "safe configuration reads are Linux-only")
+    def test_watch_keeps_integer_cadence_and_existing_minimum(self):
+        controller = Controller(self.root)
+        for cadence, end in ((1, 159.5), (900, 999.5)):
+            controller.config['autonomy']['cycle_seconds'] = cadence
+            def stop_after_wait(_seconds):
+                (self.root / 'STOP').touch()
+            with self.subTest(cadence=cadence), \
+                 patch.object(controller, 'run_once', return_value={'status': 'ok'}) as run, \
+                 patch('autopilot.controller.time.monotonic', side_effect=[100.0, end]), \
+                 patch('autopilot.controller.time.sleep', side_effect=stop_after_wait) as sleep:
+                self.assertEqual(controller.run_forever(), 'stopped')
+                run.assert_called_once()
+                sleep.assert_called_once_with(0.5)
+            (self.root / 'STOP').unlink()
 
     @unittest.skipUnless(LINUX, "safe configuration reads are Linux-only")
     def test_watch_does_not_retry_error_or_malformed_result(self):

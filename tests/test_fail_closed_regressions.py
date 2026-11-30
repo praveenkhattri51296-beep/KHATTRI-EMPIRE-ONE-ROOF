@@ -31,6 +31,25 @@ class OperationSafetyRegressionTests(unittest.TestCase):
         atomic_json(self.root / "toonbaazi/episodes.json", {"jobs": [self.job]})
         atomic_json(self.root / "state/publish-queue.json", {"items": []})
 
+    def test_public_and_internal_pipeline_hold_preserves_expired_queue_before_any_operation(self):
+        from contextlib import ExitStack
+        from autopilot import operations
+        from autopilot.safety import CycleBlocked
+        queue = self.root / 'state/publish-queue.json'
+        raw = b'{"items":[{"slug":"one","state":"queued","kind":"long","slot":"2020-01-01T19:30:00+05:30"}],"extension":{"keep":true}}'
+        queue.write_bytes(raw)
+        plan = self.root / 'reports/pipeline-plan.json'; plan.write_bytes(b'prior-plan')
+        targets = ('repair_overdue_queue', 'build_rights_manifest', 'quality_report',
+                   'create_drafts', 'backup_manifest', 'analytics_summary', 'atomic_json')
+        for entry in (operations.pipeline_plan, operations._pipeline_plan_locked):
+            with self.subTest(entry=entry.__name__), ExitStack() as stack:
+                stack.enter_context(patch.dict(os.environ, {'CONTROL_PLANE_STOP': ''}))
+                calls = [stack.enter_context(patch.object(operations, name)) for name in targets]
+                with self.assertRaises(CycleBlocked): entry(self.root)
+                for call in calls: call.assert_not_called()
+                self.assertEqual(queue.read_bytes(), raw)
+                self.assertEqual(plan.read_bytes(), b'prior-plan')
+
     def test_concurrent_atomic_writes_do_not_share_a_temporary_filename(self):
         path = self.root / "state/concurrent.json"
         def write(index):

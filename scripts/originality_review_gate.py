@@ -6,24 +6,24 @@ from datetime import datetime,timezone
 from pathlib import Path
 from typing import Any
 ROOT=Path(__file__).resolve().parents[1]
-def load(p):return json.loads(Path(p).read_text(encoding='utf-8'))
+try:
+ from scripts.rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+except ModuleNotFoundError:  # direct script execution
+ from rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+def load(p):return _load_evidence(Path(p))
 def keys(value:Any,forbidden:set[str])->set[str]:
- out=set()
- if isinstance(value,dict):
-  for k,v in value.items():
-   if k in forbidden:out.add(k)
-   out|=keys(v,forbidden)
- elif isinstance(value,list):
-  for v in value:out|=keys(v,forbidden)
- return out
+ return _forbidden_keys(value,forbidden)
 def evaluate(root:Path=ROOT)->tuple[dict,list[str]]:
  contract=load(root/'toonbaazi/production/originality-review-contract.json');selection=load(root/contract['candidate_source']);path=root/contract['receipt_path'];fail=[]
  base={'version':1,'generated_at':datetime.now(timezone.utc).isoformat(),'episode':contract['episode'],'candidate_sha256':selection['active_script_sha256'],'independent_originality_passed':False,'publish_authorized':False}
- if not path.is_file():return {**base,'ok':True,'state':'PENDING_INDEPENDENT_REVIEW','present':False,'failures':[],'truth':'The intake contract is ready, but no independent review receipt exists. Missing evidence is pending, not a pass.'},[]
+ try:path.lstat()
+ except FileNotFoundError:return {**base,'ok':True,'state':'PENDING_INDEPENDENT_REVIEW','present':False,'failures':[],'truth':'The intake contract is ready, but no independent review receipt exists. Missing evidence is pending, not a pass.'},[]
+ except OSError:
+  fail.append('receipt presence is unconfirmed');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
  try:r=load(path)
  except (OSError,ValueError):
   fail.append('originality receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
- if r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256']:fail.append('schema, episode or exact Revision 4 hash mismatch')
+ if type(r.get('schema')) is not int or r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256']:fail.append('schema, episode or exact Revision 4 hash mismatch')
  for field in contract['required_boolean_fields']:
   if r.get(field) is not True:fail.append(f'required evidence is not true: {field}')
  reviewer=r.get('reviewer',{})
@@ -40,7 +40,7 @@ def evaluate(root:Path=ROOT)->tuple[dict,list[str]]:
   if not isinstance(fid,str) or not fid or fid in seen:fail.append(f'finding {i} id missing or duplicate')
   else:seen.add(fid)
   if row.get('severity') not in contract['allowed_finding_severity'] or row.get('state') not in contract['allowed_finding_state'] or not isinstance(row.get('evidence_reference'),str) or not row.get('evidence_reference'):fail.append(f'finding {i} metadata invalid')
-  if row.get('severity') in {'HIGH','CRITICAL'} and row.get('state')=='OPEN':unresolved.append(fid)
+  if row.get('severity') in {'HIGH','CRITICAL'} and row.get('state')=='OPEN':unresolved.append(fid if isinstance(fid,str) else f'finding {i}')
  if unresolved:fail.append('unresolved high/critical findings: '+','.join(unresolved))
  if r.get('conclusion')!='PASS':fail.append('independent conclusion is not PASS')
  private=keys(r,set(contract['privacy_forbidden_fields']))

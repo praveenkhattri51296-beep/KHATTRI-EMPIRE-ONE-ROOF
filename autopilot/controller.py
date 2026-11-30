@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 from .agents import AGENTS, AgentResult
-from .config import load_config
+from .config import cycle_interval, load_config
 from .memory import Memory
 from .operations import _pipeline_plan_locked
 from .safety import CycleBlocked, CycleStopped, ensure_not_stopped, exclusive_cycle, hold_cycle_writes, stop_requested
@@ -163,7 +163,12 @@ class Controller:
 
     def run_forever(self) -> str:
         """Run cycles until stopped or blocked; this is not a durable service."""
-        interval = max(60, int(self.config["autonomy"]["cycle_seconds"]))
+        if stop_requested(self.root)[0]:
+            return "stopped"
+        try:
+            interval = cycle_interval(self.config)
+        except (TypeError, ValueError):
+            return "blocked"
         while True:
             stopped, _ = stop_requested(self.root)
             if stopped:

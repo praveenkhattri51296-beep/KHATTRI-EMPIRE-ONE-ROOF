@@ -36,9 +36,136 @@ class DashboardCycleSafetyTests(unittest.TestCase):
             self.dashboard.serve("127.0.0.1", 0)
         self.handler_class = server.call_args.args[1]
 
+    def test_local_security_status_handles_invalid_snapshot_shapes_without_crashing(self):
+        state = self.root / 'state'; state.mkdir(exist_ok=True)
+        laptop = state / 'laptop-installation-status.json'
+        incidents = state / 'cloud-security-incidents.json'
+        for raw in (b'[]', b'null', b'{"incidents":null}', b'{"incidents":[null,1,"bad"]}',
+                    b'{"incidents":[{"id":"drive-bridge-laptop-2026-11-12","containment":null}]}',
+                    b'{"incidents":[],"incidents":[1]}', b'{"extra":1e999}',
+                    b'{}' + b' ' * 2_000_000):
+            with self.subTest(size=len(raw)):
+                laptop.write_bytes(raw); incidents.write_bytes(raw)
+                status = self.dashboard.local_security_status()
+                self.assertIs(status['remote_control_available'], False)
+                self.assertIs(status['install_authorized'], False)
+                self.assertIsNone(status['bridge_containment']['state'])
+                self.assertEqual(incidents.read_bytes(), raw)
+        laptop.write_bytes(b'{"fixture":true}')
+        incidents.write_bytes(b'{"incidents":[{"id":"drive-bridge-laptop-2026-11-12",'
+                              b'"containment":{"state":"fixture-contained"}}]}')
+        self.assertEqual(self.dashboard.local_security_status()['bridge_containment']['state'], 'fixture-contained')
+
+    def test_security_center_malformed_shapes_fail_closed(self):
+        state = self.root / 'state'; state.mkdir(exist_ok=True)
+        path = state / 'security-control-center.json'
+        for doc in (None, [], {'services': None}, {'services': []},
+                    {'services': {'google_drive': None}},
+                    {'version': 1, 'services': {'laptop': {}, 'google_drive': {}, 'dropbox': {}},
+                     'boundaries': [False]}):
+            with self.subTest(doc=doc):
+                raw = json.dumps(doc).encode(); path.write_bytes(raw)
+                status = self.dashboard.security_control_center()
+                self.assertEqual(status['status'], 'BLOCKED')
+                self.assertIs(status['contract_valid'], False)
+                self.assertIs(status['cloud_evidence_safe'], False)
+                self.assertEqual(path.read_bytes(), raw)
+        path.write_bytes(b'{"version":1,"services":{},"boundaries":{}}')
+        lock = self.root / 'config/toonbaazi-channel-lock.json'
+        for doc in (None, [], {'protected_google_drive_folder': None}):
+            lock.write_text(json.dumps(doc))
+            with self.subTest(lock=doc):
+                self.assertEqual(self.dashboard.security_control_center()['status'], 'BLOCKED')
+
+    def test_security_center_booleans_are_not_count_or_version_evidence(self):
+        import copy
+        from tests.test_control_plane import write_toonbaazi_lock
+        write_toonbaazi_lock(self.root)
+        state = self.root / 'state'; state.mkdir(exist_ok=True)
+        path = state / 'security-control-center.json'
+        clean = {'version': 1, 'boundaries': {'cloud_mutation': False}, 'services': {
+            'laptop': {}, 'google_drive': {'credential_validation': 'PASS',
+                'active_bridge_laptop_matches': 0, 'mutation_performed_in_refresh': False},
+            'dropbox': {'credential_validation': 'PASS', 'used_bytes': 0,
+                'active_recursive_items': 0, 'active_inventory_complete': True,
+                'toonbaazi_backup_active_shared_links': 0, 'mutation_performed_in_refresh': False}}}
+        path.write_text(json.dumps(clean))
+        self.assertTrue(self.dashboard.security_control_center()['cloud_evidence_safe'])
+        for service, field in (('google_drive', 'active_bridge_laptop_matches'),
+                               ('dropbox', 'used_bytes'), ('dropbox', 'active_recursive_items'),
+                               ('dropbox', 'toonbaazi_backup_active_shared_links')):
+            doc = copy.deepcopy(clean); doc['services'][service][field] = False
+            path.write_text(json.dumps(doc))
+            with self.subTest(service=service, field=field):
+                self.assertIs(self.dashboard.security_control_center()['cloud_evidence_safe'], False)
+        doc = copy.deepcopy(clean); doc['version'] = True; path.write_text(json.dumps(doc))
+        self.assertIs(self.dashboard.security_control_center()['contract_valid'], False)
+
+    def test_owner_inbox_retains_128k_limit_for_every_snapshot(self):
+        from autopilot import server as module
+        reader = module.v1_release_evidence._read
+        with patch.object(module.v1_release_evidence, '_read', wraps=reader) as read:
+            status = self.dashboard.owner_approval_inbox()
+        self.assertEqual(read.call_count, 4)
+        for call in read.call_args_list:
+            self.assertEqual(call.args[1], 128_000)
+        self.assertIs(status['external_publish_authorized'], False)
+        self.assertEqual(status['action_now_count'], 0)
+        state = self.root / 'state'; state.mkdir(exist_ok=True)
+        path = state / 'laptop-installation-status.json'
+        raw = b'{"overall":"BLOCKED_BY_WINDOWS_POLICY"}' + b' ' * 128_000
+        path.write_bytes(raw)
+        self.assertEqual(self.dashboard._status_object('state/laptop-installation-status.json', limit=128_000), {})
+        self.assertEqual(self.dashboard._status_object('state/laptop-installation-status.json')['overall'],
+                         'BLOCKED_BY_WINDOWS_POLICY')
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_pillar_schedule_ambiguous_or_linked_json_is_unavailable(self):
+        path = self.root / 'config/ch1-youtube-launch-schedule.json'
+        valid = b'{"slots":[{"publish_authorized":false}]}'
+        for raw in (b'{"slots":[{"publish_authorized":true,"publish_authorized":false}]}',
+                    valid[:-1] + b',"extra":1e999}', valid + b' ' * 2_000_000):
+            path.write_bytes(raw)
+            with self.subTest(size=len(raw)):
+                result = self.dashboard.pillar_status_snapshot()
+                slot = next(row for row in result['pillars'] if row['name'] == 'CH1 scheduled slots')
+                self.assertEqual(slot['status'], 'HELD_SCHEDULE_UNAVAILABLE')
+                self.assertIs(result['publish_authority_verified'], False)
+                self.assertEqual(path.read_bytes(), raw)
+        path.write_bytes(valid)
+        slot = next(row for row in self.dashboard.pillar_status_snapshot()['pillars']
+                    if row['name'] == 'CH1 scheduled slots')
+        self.assertEqual(slot['status'], 'HELD_NO_AUTHORIZED_SLOT')
+        target = self.root / 'fixture-schedule.json'; target.write_bytes(valid)
+        path.unlink(); path.symlink_to(target)
+        result = self.dashboard.pillar_status_snapshot()
+        slot = next(row for row in result['pillars'] if row['name'] == 'CH1 scheduled slots')
+        self.assertEqual(slot['status'], 'HELD_SCHEDULE_UNAVAILABLE')
+        self.assertEqual(target.read_bytes(), valid)
+
+    def test_status_api_refuses_ambiguous_reports_and_redacts_audit_errors(self):
+        reports = self.root / 'reports'; reports.mkdir(exist_ok=True)
+        latest = reports / 'latest.json'
+        memory = self.root / 'config/owner-operating-memory.json'
+        ledger = self.root / 'config/locked-work-ledger.json'
+        memory.write_bytes(b'{"value":1,"value":2}')
+        ledger.write_bytes(b'{"fixture":"valid-independent-ledger"}')
+        for raw in (b'{"value":1,"value":2}', b'{"value":1e999}', b'[]',
+                    b'{}' + b' ' * 2_000_000):
+            latest.write_bytes(raw)
+            with self.subTest(size=len(raw)), patch('autopilot.server.toonbaazi_audit',
+                    side_effect=ValueError('private-fixture-path-and-detail')):
+                response = self.request('GET', '/api/status', token=self.dashboard.token)
+                self.assertEqual(response['status'], 200)
+                self.assertIsNone(response['body']['latest'])
+                self.assertIsNone(response['body']['owner_operating_memory'])
+                self.assertEqual(response['body']['locked_work_ledger'], {'fixture': 'valid-independent-ledger'})
+                self.assertNotIn('private-fixture', json.dumps(response))
+                self.assertEqual(latest.read_bytes(), raw)
+
     def request(self, method, path, *, token=None, cookie=None, body=None):
         handler = object.__new__(self.handler_class)
-        payload = b"" if body is None else json.dumps(body).encode()
+        payload = body if isinstance(body, bytes) else b"" if body is None else json.dumps(body).encode()
         handler.headers = {"Content-Length": str(len(payload))}
         if token is not None:
             handler.headers["X-Control-Token"] = token
@@ -59,6 +186,53 @@ class DashboardCycleSafetyTests(unittest.TestCase):
         except ValueError:
             response["body"] = raw
         return response
+
+    def test_memory_read_failures_return_fixed_error_without_claiming_healthy_status(self):
+        import sqlite3
+        marker = 'fixture-private-database-path'
+        for route, method in (('/api/memory', 'facts'), ('/api/status', 'snapshot')):
+            for exception in (sqlite3.DatabaseError(marker), ValueError(marker), OSError(marker)):
+                with self.subTest(route=route, kind=type(exception).__name__), \
+                     patch('autopilot.memory.Memory.' + method, side_effect=exception):
+                    response = self.request('GET', route, token=self.dashboard.token)
+                    self.assertEqual(response['status'], 503)
+                    self.assertEqual(response['body'], {'error': 'Local memory is unavailable.'})
+                    self.assertNotIn(marker, json.dumps(response))
+                    self.assertEqual(response['headers']['Cache-Control'], 'no-store')
+
+    def test_json_response_rejects_nonfinite_and_recursive_payloads_with_fixed_error(self):
+        recursive = []; recursive.append(recursive)
+        for value in (float('nan'), float('inf'), float('-inf'), recursive):
+            with self.subTest(kind=type(value).__name__), \
+                 patch('autopilot.memory.Memory.facts', return_value=[{'value': value}]):
+                response = self.request('GET', '/api/memory', token=self.dashboard.token)
+            self.assertEqual(response['status'], 500)
+            self.assertEqual(response['body'], {'error': 'Response data is invalid or unsafe.'})
+            self.assertEqual(response['headers']['Cache-Control'], 'no-store')
+        with patch('autopilot.memory.Memory.facts', return_value=[{'value': {'text': 'नमस्ते', 'zero': 0}}]):
+            response = self.request('GET', '/api/memory', token=self.dashboard.token)
+        self.assertEqual(response['status'], 200)
+        self.assertEqual(response['body'], {'facts': [{'value': {'text': 'नमस्ते', 'zero': 0}}]})
+
+    def test_ambiguous_or_deep_command_json_never_claims_or_runs_a_cycle(self):
+        command = envelope()
+        encoded = json.dumps(command).encode()
+        variants = (encoded.replace(b'"action": "safe_cycle"', b'"action": "unsafe", "action": "safe_cycle"'),
+                    encoded.replace(b'"external_publish": false', b'"external_publish": true, "external_publish": false'),
+                    b'{"x":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}',
+                    b'{"x":NaN}', b'{"x":1e9999}', b'{"x":-1e9999}', b'[]')
+        for raw in variants:
+            with self.subTest(size=len(raw)), \
+                 patch.object(self.dashboard.controller, 'assert_safe_cycle') as preflight, \
+                 patch.object(self.dashboard.controller, 'run_once') as run:
+                result = self.request('POST', '/api/run', token=self.dashboard.token, body=raw)
+                self.assertEqual(result['status'], 400)
+                preflight.assert_not_called(); run.assert_not_called()
+        # Invalid parses do not consume the command ID; exact valid request still works.
+        with patch.object(self.dashboard.controller, 'assert_safe_cycle'), \
+             patch.object(self.dashboard.controller, 'run_once', return_value={'status': 'fixture'}) as run:
+            self.assertEqual(self.request('POST', '/api/run', token=self.dashboard.token, body=command)['status'], 200)
+        run.assert_called_once()
 
     def test_memory_and_status_require_process_token(self):
         for path in ("/api/status", "/api/memory"):

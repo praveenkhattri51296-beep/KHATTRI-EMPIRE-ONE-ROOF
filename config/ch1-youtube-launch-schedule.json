@@ -10,7 +10,7 @@
     "visual_dna": "DP-matched textured black, warm ivory, deep burgundy, restrained blue accent; dark psychology self-defense tone without diagnosis or fearbait"
   },
   "lifetime_guardrails": {
-    "owner_policy": "Owner Khattri final lifetime boundary lock (2026-11-17); publish authority is gate-derived per slot after a green gate pass (Owner order 2026-11-20, RULE 9/33, FILE 04 Section E4)",
+    "owner_policy": "CH1 exact-slot consent is gate-derived. Quality checks do not grant public Go-Live or an unattended publisher; current execution locks remain in place.",
     "automated_direct_youtube_push_allowed": false,
     "public_go_live_manual": true,
     "owner_manual_review_and_green_signal_required": true,
@@ -343,7 +343,7 @@
           "timezone": "Asia/Kolkata",
           "prime_time": "17:30-20:30",
           "cadence": "per episode, owner-approved slot",
-          "publish_time_utc": "12:00",
+          "publish_time_utc": "13:00",
           "publish_authorized": false
         },
         "seven_day_queue": {
@@ -677,7 +677,7 @@
     ],
     "activation_rule": "Only an explicit Owner GO for one named platform at a time is eligible for separately reviewed activation. GO alone does not flip flags or replace verified signed scope, host and account checks."
   },
-  "truth": "Historical asset and cadence claims are not fresh execution evidence. FILE 04 v19 keeps CH1 public Go-Live manual and CH2, Instagram and Facebook prep-only. Every committed slot has publish_authorized=false. The CH1 verifier pins the reviewed Ed25519 public key in source; a key, GO message, quality pass or Owner absence is not verified signed consent. Agents and system own routine preparation and mismatch rechecks, not the Owner. Real slot consent, device and account binding, publisher deployment and upload history are not verified by this schedule.",
+  "truth": "Historical asset and cadence claims are not fresh execution evidence. The V1 Master and its exact text export are pinned for target rules in the operator contract, not for activation. The requested unattended mode remains on review HOLD. Current runtime locks keep CH1 public Go-Live manual and CH2, Instagram and Facebook prep-only. Every committed slot has publish_authorized=false. The CH1 verifier pins the reviewed Ed25519 public key in source; a key, GO message, quality pass or Owner absence is not verified signed consent. Agents and system own routine preparation and mismatch rechecks, not the Owner. Real slot consent, device and account binding, publisher deployment and upload history are not verified by this schedule.",
   "seven_day_pre_staged_queue": {
     "schema": "ch1-seven-day-queue-v1",
     "scope": "documentation layer only — adds no slot and claims no hash",

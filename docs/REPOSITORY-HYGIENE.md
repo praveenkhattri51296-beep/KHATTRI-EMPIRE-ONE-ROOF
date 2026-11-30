@@ -2,6 +2,10 @@
 
 The machine-readable enforcement contract is `config/retention-policy.json`. It keeps cloud deletion recoverable, protects unclassified laptop data, and prevents Toonbaazi retirement before complete replacement proof. `scripts/hygiene_gate.py` enforces that contract read-only on every pull request and every scheduled six-hour control-plane run, generating `reports/hygiene-gate.json` as a job-controlled status input. The current CI does not upload that file; it scans bounded status inputs and publishes a verified redacted step-summary attestation. `scripts/owner_status.py` then produces one sanitized JSON/text owner report; an optional Guardian V4 aggregate is accepted only when its version, freshness, monotonic timestamp, privacy flags and no-mutation boundary verify. `scripts/owner_doctor.py` detects automation drift and validates optional restore receipts while limiting auto-healing to report regeneration.
 
+## V1 Master Section 17
+
+The exact master and Delete folder are bound in the operator and retention contracts. `scripts/v1_delete_audit.py` checks root/kit parity and audits supplied metadata only. Existing retention protections and indexed asset IDs override disposable claims. After verifying the common source, route and fresh inventory, the reviewer recomputes each verdict independently; only the item with missing proof waits. Protected items stay in place. Trash candidates need a verified UTC trash timestamp strictly older than 90 days. No move, trash, purge or live activation is authorized by a review verdict.
+
 ## Keep
 
 - Human-readable source, tests, policy, manifests and approved media required by the active systems.

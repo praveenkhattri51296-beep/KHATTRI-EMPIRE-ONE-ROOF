@@ -10,7 +10,8 @@ Truth rules this module will not break:
 * `publish_authorized` is always reported as observed, never as hoped for.
 * Stage 2 is reported as blocked with the exact reason, so a green Stage 1 can
   never be mistaken for "CH1 is about to upload".
-* No network, no Drive API, no upload. It writes one local file.
+* Status building uses no network. Optional milestone delivery uses the existing
+  Telegram helper only with KHATTRI_TELEGRAM_MILESTONES=1; otherwise queue-only.
 * v11.12+: a build failure writes an honest in-band error file and the
   --watch loop retries next pass instead of dying silently.
 * v11.17+: `cloud_vs_laptop_24x7` states the exact laptop-vs-cloud truth:
@@ -25,7 +26,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
+import stat
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -161,21 +166,56 @@ def read_trading_paper_status(path_override=None) -> dict:
     except (TypeError, ValueError, OSError):
         return _trading_paper_blank("report_invalid")
     try:
-        if path.is_symlink():
-            return _trading_paper_blank("report_invalid")
-        if not path.is_file():
-            return _trading_paper_blank("not_reported")
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe paper report route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError('ambiguous paper report')
+                result[key] = value
+            return result
+        def finite(value):
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError('nonfinite paper report')
+            return number
+        route = route_identity()
         try:
-            if path.stat().st_size > _TRADING_PAPER_MAX_BYTES:
+            named = path.lstat()
+        except FileNotFoundError:
+            return _trading_paper_blank("not_reported")
+        if stat.S_ISDIR(named.st_mode) and not getattr(named, 'st_file_attributes', 0) & 0x400:
+            return _trading_paper_blank("not_reported")
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= _TRADING_PAPER_MAX_BYTES):
+            return _trading_paper_blank("report_invalid")
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if fingerprint(opened)[:6] != fingerprint(named)[:6]:
                 return _trading_paper_blank("report_invalid")
-        except OSError:
+            raw = stream.read(_TRADING_PAPER_MAX_BYTES + 1)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(opened):
+                return _trading_paper_blank("report_invalid")
+        if (len(raw) != named.st_size or len(raw) > _TRADING_PAPER_MAX_BYTES
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return _trading_paper_blank("report_invalid")
-        raw = path.read_bytes()[:_TRADING_PAPER_MAX_BYTES + 1]
-        if len(raw) > _TRADING_PAPER_MAX_BYTES:
-            return _trading_paper_blank("report_invalid")
-        doc = json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return _trading_paper_blank("report_invalid")
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                         parse_constant=finite, parse_float=finite)
+    except FileNotFoundError:
+        return _trading_paper_blank("not_reported")
     except Exception:
         return _trading_paper_blank("report_invalid")
     if not isinstance(doc, dict):
@@ -190,11 +230,14 @@ def read_trading_paper_status(path_override=None) -> dict:
             lowered = name.strip().lower()
             if any(bad in lowered for bad in _TRADING_PAPER_SENSITIVE_SUBSTRINGS):
                 continue
+            display_name = name.strip()[:64]
+            if display_name in fields:
+                return _trading_paper_blank("report_invalid")
             value = doc[name]
             if value is None or isinstance(value, (bool, int, float)):
-                fields[name.strip()[:64]] = value
+                fields[display_name] = value
             elif isinstance(value, str):
-                fields[name.strip()[:64]] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
+                fields[display_name] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
     except Exception:
         return _trading_paper_blank("report_invalid")
     mode = fields.get("mode")
@@ -333,7 +376,9 @@ def cloud_vs_laptop_24x7(runtime_dir: Path, *, liveness: str,
             "secrets_copied": mirror_doc.get("secrets_copied"),
         },
         "private_cloud_pool": {
-            "report_state": pool_state,
+            "report_state": pool_state,  # receipt readability is not capacity health
+            "mode": pool_doc.get("mode"),
+            "capacity_state": pool_doc.get("state") if pool_doc.get("mode") == "capacity_only" else None,
             "generated_utc": pool_doc.get("generated_utc") if isinstance(pool_doc.get("generated_utc"), str) else None,
             "drives_seen": len(drives) if isinstance(drives, list) else None,
             "freest_pool_drive": pool_doc.get("freest_pool_drive"),
@@ -349,6 +394,19 @@ def cloud_vs_laptop_24x7(runtime_dir: Path, *, liveness: str,
         },
         "verdict": f"laptop_{lap}_cloud_{cloud}",
     }
+
+
+def _telegram_observation(runtime: Path) -> dict:
+    # Same packaged implementation as the owned sender; no credentials/network.
+    from runpy import run_path
+    try:
+        doc, state = _read_json(runtime / 'telegram-milestones.json')
+        observe = run_path(str(Path(__file__).resolve().with_name('telegram_status_notifier.py')))['milestone_observation']
+        return observe(doc if state == 'ok' else None)
+    except (OSError, ValueError, KeyError, RuntimeError, SyntaxError):
+        return {'schema': 'KHATTRI_TELEGRAM_OBSERVATION_V1', 'state': 'unavailable',
+                'scope': 'stored_outbox_only', 'destination_matched_response_observed': False,
+                'device_delivery_verified': False, 'network_calls': 0}
 
 
 def build_status(kit_root: Path, runtime_dir: Path) -> dict:
@@ -435,6 +493,7 @@ def build_status(kit_root: Path, runtime_dir: Path) -> dict:
     stage1_state = "paused" if owner_pause else ("prep_running" if live == "fresh" else "prep_not_proven")
 
     return {
+        "telegram_milestones": _telegram_observation(runtime_dir),
         "schema": SCHEMA,
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "kit": {
@@ -542,6 +601,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--watch", action="store_true", help="Refresh forever")
     ap.add_argument("--interval", type=int, default=60, help="Seconds between refreshes")
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+    if os.name == "nt":
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(Path(__file__).resolve().with_name("boot_preflight.py")))["in_owned_job"]("KHATTRI-NIGHTLY-STATUS")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
 
     for label, raw in (("kit-root", args.kit_root), ("runtime", args.runtime), ("out", args.out)):
         if raw is not None:
@@ -585,6 +653,58 @@ def _error_status(where: str, exc: BaseException) -> dict:
     }
 
 
+def _write_status(out: Path, status: dict) -> None:
+    """Atomic local status replacement; never follow a scratch or output link."""
+    out = out.absolute()
+    def route_identity():
+        result = []
+        for parent in reversed(out.parents):
+            info = parent.lstat()
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe status route')
+            result.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(result)
+    def fingerprint(info):
+        return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    def target_identity():
+        try:
+            info = out.lstat()
+        except FileNotFoundError:
+            return None
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, 'st_file_attributes', 0) & 0x400):
+            raise OSError('unsafe status target')
+        return fingerprint(info)
+    route, original = route_identity(), target_identity()
+    encoded = (json.dumps(status, indent=2, sort_keys=True, allow_nan=False) + '\n').encode('utf-8')
+    fd, name = tempfile.mkstemp(prefix='.nightly-status-', suffix='.tmp', dir=out.parent)
+    scratch, created = Path(name), None
+    def owned():
+        try:
+            info = scratch.lstat()
+            return (created is not None and route_identity() == route
+                    and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                    and not getattr(info, 'st_file_attributes', 0) & 0x400
+                    and os.path.samestat(info, created))
+        except OSError:
+            return False
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            created = os.fstat(stream.fileno())
+            stream.write(encoded);stream.flush();os.fsync(stream.fileno())
+            completed = fingerprint(os.fstat(stream.fileno()))
+        if (not owned() or fingerprint(scratch.lstat()) != completed
+                or target_identity() != original):
+            raise OSError('status changed before replacement')
+        os.replace(scratch, out)
+        if route_identity() != route or fingerprint(out.lstat())[:6] != completed[:6]:
+            raise OSError('status changed after replacement')
+    finally:
+        if owned():
+            scratch.unlink(missing_ok=True)
+
+
 def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
     try:
         status = build_status(kit_root, runtime)
@@ -592,13 +712,31 @@ def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
         print(f"NIGHTLY_STATUS_BUILD_FAILED err={type(exc).__name__}", flush=True)
         status = _error_status("build_status", exc)
     try:
+        # Refuse linked existing ancestors before mkdir can create anything
+        # through them. Missing plain runtime directories remain supported.
+        for parent in (*reversed(runtime.absolute().parents), runtime.absolute()):
+            try:
+                info = parent.lstat()
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise OSError('unsafe runtime route')
         runtime.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(f".{out.name}.tmp")
-        tmp.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(out)
-    except OSError as exc:
+        _write_status(out, status)
+    except (OSError, ValueError) as exc:
         print(f"NIGHTLY_STATUS_WRITE_FAILED err={type(exc).__name__} path={_diag_path(out)}", flush=True)
         return 1
+
+    # Same owned nightly sidecar, not a new sender daemon or supervisor delay.
+    # Queue-only by default; delivery requires explicit host environment opt-in.
+    try:
+        from runpy import run_path
+        notifier = run_path(str(Path(__file__).resolve().with_name("telegram_status_notifier.py")))
+        outcome = notifier["milestone_tick"](runtime)
+        if outcome in ("hold", "unknown"):
+            print("TELEGRAM_MILESTONE_HOLD reason=" + outcome, flush=True)
+    except Exception:
+        print("TELEGRAM_MILESTONE_HOLD reason=local_hook_failed", flush=True)
 
     # Defensive summary: the error-shape file lacks full-shape keys, and a
     # summary print must never be what kills the writer.

@@ -71,6 +71,10 @@ Use separate adapters with least-privilege official tokens (Meta Graph API for p
 - GitHub workflow `Creator Control Plane` — every six hours, tests first, no status artifact upload; a redacted scan attestation is verified in the same step.
 - Config: `config/control-plane.json`; policy: `policy/youtube-policy.json`.
 
+## Bounded repository verification queue (not live autonomy)
+
+The existing `scripts/safe_improvement_runner.py` remains exact-checkout authorized and allowlisted; its reviewed queue pin, zero retries and per-task/total ceilings are unchanged. Queue-contract reads are capped at 256 KiB (including a post-read growth check); excessive JSON nesting returns a sanitized refusal before any queued task. This does not replace the reviewed queue digest or protect against hostile concurrent path replacement. Child stdin/stdout/stderr go to `DEVNULL`: output is neither buffered unboundedly nor persisted. Results retain exit status and timing only. After each snapshot-budget preflight, the runner rechecks STOP and recomputes elapsed time before starting the next task; slow preflight cannot grant a task the old remaining-time allowance. These are cooperative checks, not atomic cancellation or whole-process-tree containment. No scheduler, permanent service, live writer or automatic code modification is added. The queue is not activated merely by these source changes or fixture tests.
+
 ## Short owner report format
 
 ```text

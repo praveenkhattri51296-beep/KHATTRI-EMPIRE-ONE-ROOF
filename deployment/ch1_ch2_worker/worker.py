@@ -29,12 +29,16 @@ import base64
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import signal
+import socket
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from datetime import datetime, timezone
@@ -49,6 +53,9 @@ _WORKER_SELF_PATH = Path(__file__).resolve()
 # both must resolve the same app root for local configs and autopilot imports.
 _PACKAGED_ALIAS = tuple(part.casefold() for part in _WORKER_SELF_PATH.parts[-3:]) == (
     "app", "scripts", "laptop_24x7_worker.py",
+)
+_PACKAGED_WORKER = _PACKAGED_ALIAS or tuple(part.casefold() for part in _WORKER_SELF_PATH.parts[-4:]) == (
+    "app", "deployment", "ch1_ch2_worker", "worker.py",
 )
 ROOT = _WORKER_SELF_PATH.parents[1 if _PACKAGED_ALIAS else 2]
 if str(ROOT) not in sys.path:
@@ -110,7 +117,11 @@ MAX_HTTP_PATH_LEN = 128
 # Tailscale/Wi-Fi client never depends on a second static server or a copied
 # file on the phone. Assets stay small, local and secret-free.
 PWA_SUBDIR = "pwa"
+PWA_ASSET_NAMES = ("live-status.html", "manifest.json")
 PWA_ASSET_LIMIT_BYTES = 262_144
+# Match the shipped phone page's maximum snapshot age. This is not uptime.
+PWA_REPORT_MAX_AGE_SECONDS = 15 * 60
+_PWA_REPORT_UTC = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)")
 PWA_ROUTES = frozenset({
     "/phone", "/live", "/live-status.html", "/manifest.json",
     "/live-readiness.json", "/apple-touch-icon.png", "/favicon.ico",
@@ -479,11 +490,13 @@ def should_honor_halt_at_boot(ledger_path: Any) -> bool:
         if marker is None:
             return False
         try:
-            present = bool(marker.is_symlink() or marker.is_file())
+            info = marker.lstat()
+        except FileNotFoundError:
+            return False
         except OSError:
-            return False
-        if not present:
-            return False
+            return True  # Uninspectable is not evidence that a halt is absent.
+        if not stat.S_ISREG(info.st_mode):
+            return True  # Directories, links and special entries are holds too.
         return peek_security_halt_reason(ledger_path) not in _OWN_HALT_REASONS
     except Exception:  # noqa: BLE001 - halt checks fail closed, never crash boot
         return True
@@ -573,12 +586,58 @@ def _resolve_kit_root_from_ledger(ledger_path: Any) -> Path | None:
 def _read_bounded_json(path: Path | None, limit: int = 4096) -> dict | None:
     if path is None:
         return None
+    def unique(pairs):
+        doc = dict(pairs)
+        if len(doc) != len(pairs):
+            raise ValueError('ambiguous sidecar')
+        return doc
+
+    def reject(_):
+        raise ValueError('nonfinite sidecar')
+
+    def finite(raw_number):
+        number = float(raw_number)
+        if not math.isfinite(number):
+            raise ValueError('nonfinite sidecar')
+        return number
+
     try:
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+        if type(limit) is not int or limit <= 0:
             return None
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe sidecar route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        route = route_identity()
+        named = path.lstat()
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= limit):
+            return None
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            # Separate path/fd ctime domains for Windows observations.
+            if fingerprint(info)[:6] != fingerprint(named)[:6]:
+                return None
+            raw = stream.read(limit + 1)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(info):
+                return None
+        if (len(raw) != named.st_size or len(raw) > limit
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
+            return None
+        doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique,
+                         parse_constant=reject, parse_float=finite)
         return doc if isinstance(doc, dict) else None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
@@ -698,21 +757,10 @@ def clear_update_health_required(ledger_path: Any) -> bool:
     return False
 
 
-# Sidecar epoch refresh (kit v11.15+): the updater swaps kit FILES, but the five
-# sidecar consoles (keep-awake, mirror, nightly, scheduler, updater) keep running
-# the OLD code from memory until 1-START relaunches. The worker is the only
-# component that restarts automatically after an update (RESTART-FOR-UPDATE.flag
-# + START watchdog), so the first worker boot on a new kit version refreshes the
-# sidecars itself, then records the epoch. Matching-epoch boots are a no-op.
-# Windows-only; repo/CI/dev runs and non-kit layouts only record a skipped
-# receipt. Never raises, never blocks boot.
-SIDECAR_EPOCH_NAME = "SIDECAR-EPOCH.json"
+# Existing sidecar roster consumed by the V1 process owner. The worker reports
+# epoch and proof health but never starts or stops a sidecar.
+WINDOWS_PROCESS_MODEL = "khattri-windows-owned-job-v1"
 SIDECAR_EPOCH_SCHEMA = "khattri-worker-sidecar-epoch-v1"
-SIDECAR_EPOCH_MAX_RETRIES = 3
-# (window title, script rel to kit root, argv tail; {kit}/{runtime} expand).
-# 1-START-LIVE-24X7-CORE-V11.cmd `start "TITLE" /min ...` lines are the authority;
-# tests pin this table against them so the two can never drift. The updater is
-# killed last so an in-flight apply has the narrowest possible race window.
 SIDECAR_TABLE = (
     ("KHATTRI-KEEP-AWAKE", "keep_awake.py",
      ["--interval", "60"]),
@@ -757,267 +805,15 @@ def _active_sidecar_table(kit_root: Path) -> tuple:
     return FAST_SIDECAR_TABLE if _kit_version_tuple(kit_root) >= (11, 39, 0) else SIDECAR_TABLE
 
 
-# Kit v11.22: spawn verification budget. After launching a sidecar console,
-# the runner polls tasklist for the titled window a few times so the epoch
-# receipt says launched_verified (window observed) instead of blindly
-# claiming "launched". Best-effort and boot-only: a few seconds worst case.
-_SPAWN_VERIFY_POLLS = 6
-_SPAWN_VERIFY_SLEEP_SECONDS = 0.5
+def ensure_sidecar_epoch(ledger_path: Any) -> dict[str, Any]:
+    """Describe the on-disk kit epoch; ownership belongs to the supervisor."""
+    kit = _resolve_kit_root_from_ledger(ledger_path)
+    version = (_read_bounded_json(kit / "VERSION.json", limit=65536) or {}).get("version") if kit else None
+    return {"schema": SIDECAR_EPOCH_SCHEMA, "version": version, "written": False,
+            "state": ("observed" if kit else "skipped_not_a_kit_layout")}
 
 
-def _sidecar_start_cmd(title: Any, argv: Any) -> str:
-    """Build the cmd line that opens a titled minimized sidecar console.
-
-    Returns ONE string, passed verbatim to CreateProcess (never a list:
-    list2cmdline backslash-escapes the title quotes into \\"..."\\", which
-    cmd.exe does not understand — live-proven v11.22 bug, same popup as
-    the v11.21 unquoted title). The prefix is byte-exact like 1-START's
-    proven line; only the python argv tail uses list2cmdline (correct:
-    CPython parses its own command line with MSVC rules).
-    """
-    tail = subprocess.list2cmdline([str(a) for a in argv])
-    return f'cmd /c start "{title}" /min {tail}'
-
-
-def _window_present(tasklist_text: str, title: Any) -> bool:
-    """True iff tasklist output shows the titled window (no-tasks aware)."""
-    try:
-        lowered = (tasklist_text or "").lower()
-    except (AttributeError, TypeError):
-        return False
-    if "no tasks" in lowered:
-        return False
-    try:
-        return str(title).lower() in lowered
-    except (AttributeError, TypeError, ValueError):
-        return False
-
-
-def _verify_spawned_window(title: Any) -> bool:
-    """Poll tasklist until the titled console appears. Never raises."""
-    for _ in range(_SPAWN_VERIFY_POLLS):
-        try:
-            proc = subprocess.run(
-                ["tasklist", "/FI", f"WINDOWTITLE eq {title}"],
-                capture_output=True, text=True, timeout=30, check=False)
-            if proc.returncode == 0 and _window_present(proc.stdout or "", title):
-                return True
-        except (OSError, ValueError, subprocess.SubprocessError):
-            return False
-        try:
-            time.sleep(_SPAWN_VERIFY_SLEEP_SECONDS)
-        except (OSError, ValueError):
-            return False
-    return False
-
-
-def _default_sidecar_runner(op: str, payload: Any) -> tuple[bool, str]:
-    """Run one kill/spawn against Windows. Returns (ok, detail). Never raises."""
-    try:
-        if op == "kill":
-            proc = subprocess.run(
-                ["taskkill", "/F", "/FI", f"WINDOWTITLE eq {payload}"],
-                capture_output=True, text=True, timeout=60, check=False)
-            if proc.returncode == 0:
-                return True, "killed"
-            combined = f"{proc.stdout or ''}{proc.stderr or ''}".lower()
-            if "no tasks" in combined or "not found" in combined:
-                return True, "not_running"
-            return False, f"taskkill_rc={proc.returncode}"
-        if op == "spawn":
-            title, argv = payload
-            subprocess.Popen(
-                _sidecar_start_cmd(title, argv),
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL, close_fds=True)
-            # NOTE: Popen takes the command STRING (see _sidecar_start_cmd):
-            # never convert back to a list, list2cmdline would re-mangle it.
-            if _verify_spawned_window(title):
-                return True, "launched_verified"
-            return True, "launched_unverified"
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        return False, f"{op}_failed:{type(exc).__name__}"
-    return False, f"unknown_op:{op}"
-
-
-def _sidecar_script_usable(script: Any) -> bool:
-    """True iff a sidecar script path is a real file (never a symlink)."""
-    try:
-        return not script.is_symlink() and script.is_file()
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
-def _sidecar_spawn_argv(kit_root: Any, runtime: Any, rel: str,
-                        tail: list[str]) -> list[str]:
-    """Build the exact spawn argv for one SIDECAR_TABLE row.
-
-    Shared by the boot-once epoch refresh and the per-cycle supervisor: one
-    builder, zero drift. Identical to the 1-START launch command.
-    """
-    return [sys.executable, "-I", "-B", str(Path(kit_root) / rel)] + [
-        a.replace("{kit}", str(kit_root)).replace("{runtime}", str(runtime))
-        for a in tail]
-
-
-def _epoch_spawned_summary(receipt: Any) -> dict[str, str]:
-    """Extract {title: detail} from an epoch receipt. Never raises.
-
-    Lets the heartbeat (and therefore Drive) prove every respawn verified
-    instead of trusting a bare state word. Garbage in -> {} out.
-    """
-    try:
-        if not isinstance(receipt, dict):
-            return {}
-        spawned = receipt.get("spawned")
-        if not isinstance(spawned, dict):
-            return {}
-        out: dict[str, str] = {}
-        for title, entry in spawned.items():
-            if not isinstance(title, str) or not title.strip():
-                continue
-            detail = (entry or {}).get("detail") if isinstance(entry, dict) else None
-            out[title.strip()[:64]] = str(detail)[:64] if detail is not None else "?"
-            if len(out) >= 8:
-                break
-        return out
-    except Exception:  # noqa: BLE001 - summaries never raise
-        return {}
-
-
-def read_sidecar_epoch(ledger_path: Any) -> dict[str, Any] | None:
-    """Bounded read of the epoch receipt for the heartbeat. Never raises."""
-    try:
-        marker = _sibling_marker_path(ledger_path, SIDECAR_EPOCH_NAME)
-        doc = _read_bounded_json(marker, limit=65536)
-        return doc if isinstance(doc, dict) else None
-    except Exception:  # noqa: BLE001 - epoch reads never break a cycle
-        return None
-
-
-def ensure_sidecar_epoch(ledger_path: Any, *, _runner: Any = None,
-                         _platform: str | None = None) -> dict[str, Any]:
-    """Boot-once sidecar refresh. Returns the receipt dict. Never raises.
-
-    Fail-closed at every step: unknown layout, unreadable version, non-Windows
-    and retry exhaustion all record an honest skipped/abandoned receipt and
-    leave every running process untouched. A partial refresh (some sidecar
-    failed to spawn) is retried on the next boot, at most
-    SIDECAR_EPOCH_MAX_RETRIES times, then abandoned loudly — never a kill loop.
-    """
-    try:
-        return _ensure_sidecar_epoch_inner(
-            ledger_path, _runner or _default_sidecar_runner,
-            _platform if _platform is not None else os.name)
-    except Exception as exc:  # noqa: BLE001 - epoch must never break boot
-        return {"schema": SIDECAR_EPOCH_SCHEMA, "state": "epoch_error",
-                "version": None, "written": False,
-                "error_type": type(exc).__name__}
-
-
-def _ensure_sidecar_epoch_inner(ledger_path: Any, runner: Any, platform: str) -> dict[str, Any]:
-    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-    marker = _sibling_marker_path(ledger_path, SIDECAR_EPOCH_NAME)
-
-    def _write(state: str, version: str | None, extra: dict[str, Any]) -> dict[str, Any]:
-        payload: dict[str, Any] = {
-            "schema": SIDECAR_EPOCH_SCHEMA,
-            "state": state,
-            "version": version,
-            "boot_utc": now,
-            "boot_pid": os.getpid(),
-            "publish_authorized": False,
-            "uploads_performed": 0,
-            "network_calls": 0,
-        }
-        payload.update(extra)
-        if marker is None:
-            payload["written"] = False
-            return payload
-        try:
-            if marker.is_symlink():
-                payload["written"] = False
-                return payload
-            tmp = marker.with_name(f".{marker.name}.tmp")
-            if tmp.is_symlink():
-                payload["written"] = False
-                return payload
-            tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
-            os.replace(tmp, marker)
-            payload["written"] = True
-        except OSError:
-            payload["written"] = False
-        return payload
-
-    kit_root = _resolve_kit_root_from_ledger(ledger_path)
-    if kit_root is None:
-        return _write("skipped_not_a_kit_layout", None, {})
-    manifest = _read_bounded_json(kit_root / "VERSION.json", limit=65536)
-    live = (manifest or {}).get("version")
-    live = live if isinstance(live, str) and live.strip() else None
-    if live is None:
-        return _write("skipped_version_unreadable", None, {})
-    prev = read_sidecar_epoch(ledger_path) or {}
-    if (prev.get("version") == live
-            and prev.get("state") in ("refreshed", "already_current", "refresh_abandoned")):
-        return _write("already_current", live, {"previous_state": prev.get("state")})
-    retries = 0
-    if prev.get("version") == live and prev.get("state") == "refresh_partial":
-        try:
-            retries = int(prev.get("retries", 0))
-        except (TypeError, ValueError):
-            retries = 0
-    if retries >= SIDECAR_EPOCH_MAX_RETRIES:
-        return _write("refresh_abandoned", live, {"retries": retries})
-    if platform != "nt":
-        return _write("skipped_non_windows", live, {})
-    try:
-        runtime = Path(ledger_path).parent
-    except (TypeError, ValueError, OSError):
-        return _write("skipped_ledger_unresolvable", live, {})
-
-    kills: dict[str, Any] = {}
-    for title, _rel, _tail in SIDECAR_TABLE:
-        try:
-            ok, detail = runner("kill", title)
-        except Exception as exc:  # noqa: BLE001 - one kill never stops the refresh
-            ok, detail = False, f"kill_crashed:{type(exc).__name__}"
-        kills[title] = {"ok": bool(ok), "detail": str(detail)[:64]}
-
-    spawns: dict[str, Any] = {}
-    all_spawned = True
-    for title, rel, tail in SIDECAR_TABLE:
-        script = kit_root / rel
-        if not _sidecar_script_usable(script):
-            spawns[title] = {"ok": False, "detail": "script_missing"}
-            all_spawned = False
-            continue
-        argv = _sidecar_spawn_argv(kit_root, runtime, rel, tail)
-        try:
-            ok, detail = runner("spawn", (title, argv))
-        except Exception as exc:  # noqa: BLE001 - one spawn never stops the refresh
-            ok, detail = False, f"spawn_crashed:{type(exc).__name__}"
-        spawns[title] = {"ok": bool(ok), "detail": str(detail)[:64]}
-        all_spawned = all_spawned and bool(ok)
-
-    if all_spawned:
-        return _write("refreshed", live,
-                      {"killed": kills, "spawned": spawns, "retries": 0})
-    return _write("refresh_partial", live,
-                  {"killed": kills, "spawned": spawns, "retries": retries + 1})
-
-
-# Kit v11.19+: per-cycle sidecar supervision. The v11.15 epoch refresh only
-# respawns sidecars at boot; a sidecar that died mid-run stayed dead and
-# silent (mirror down => cloud stale, updater down => no auto-update) while
-# the heartbeat kept claiming ok:true. The worker now stats each proof-backed
-# sidecar's status file every cycle — 4 stat()+parse ops, microseconds — and
-# relaunches stale ones with the exact SIDECAR_TABLE spawn spec (the same
-# command 1-START uses: zero drift). A stale proof triggers kill-by-window-
-# title plus a minimized respawn (the proven epoch sequence), guarded by
-# STOP/PAUSE/SECURITY-HALT and a per-sidecar cooldown, so a persistently
-# failing sidecar can never become a respawn loop. THROTTLE.flag is
-# intentionally ignored: supervision is local, offline and near-free.
+# Sidecar receipts are evidence of progress, not ownership or permission to kill.
 SUPERVISE_TABLE = (
     # (window title, proof file beside the ledger, proof timestamp key,
     #  stale_after_seconds, respawn_cooldown_seconds)
@@ -1041,7 +837,6 @@ def _active_supervise_table(kit_root: Path) -> tuple:
 
 # KHATTRI-KEEP-AWAKE is intentionally unsupervised: it writes no proof file,
 # and supervision without proof would be a claim, not a fact.
-SUPERVISE_STATE_NAME = ".supervisor-state.json"
 SUPERVISE_SCHEMA = "KHATTRI_SIDECAR_SUPERVISOR_V1"
 SUPERVISE_BOOT_GRACE_SECONDS = 240
 _SUPERVISE_SKEW_TOLERANCE_SECONDS = 60
@@ -1096,146 +891,31 @@ def _supervise_proof_state(ledger_path: Any, proof_name: str, proof_key: str,
 
 
 def supervise_sidecars(ledger_path: Any, *, boot_utc: datetime | None = None,
-                       _runner: Any = None, _platform: str | None = None,
-                       _now: datetime | None = None) -> dict[str, Any]:
-    """Supervise the proof-backed sidecars once. Heartbeat-ready receipt.
-
-    Returns {"schema", "state", "sidecars", "respawns_total", ...} where state
-    is green (every proof fresh), degraded (any proof stale/missing/invalid),
-    boot_grace (worker uptime below SUPERVISE_BOOT_GRACE_SECONDS), halted
-    (STOP/PAUSE/SECURITY-HALT present: observed only, never respawned),
-    skipped_non_windows / skipped_not_a_kit_layout /
-    skipped_ledger_unresolvable (fail-closed, repo/CI/dev runs unaffected) or
-    supervisor_error (bug: never raises, always reports). Never raises.
-    """
-    try:
-        return _supervise_sidecars_inner(
-            ledger_path, boot_utc, _runner or _default_sidecar_runner,
-            _platform if _platform is not None else os.name,
-            _now if _now is not None else datetime.now(timezone.utc))
-    except Exception as exc:  # noqa: BLE001 - supervision never breaks a cycle
-        return {"schema": SUPERVISE_SCHEMA, "state": "supervisor_error",
-                "sidecars": {}, "respawns_total": 0,
-                "error_type": type(exc).__name__}
-
-
-def _supervise_sidecars_inner(ledger_path: Any, boot_utc: datetime | None,
-                              runner: Any, platform: str,
-                              now: datetime) -> dict[str, Any]:
-    if platform != "nt":
-        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_non_windows",
-                "sidecars": {}, "respawns_total": 0}
-    kit_root = _resolve_kit_root_from_ledger(ledger_path)
-    if kit_root is None:
-        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_not_a_kit_layout",
-                "sidecars": {}, "respawns_total": 0}
-    try:
-        runtime = Path(ledger_path).parent
-    except (TypeError, ValueError, OSError):
-        return {"schema": SUPERVISE_SCHEMA, "state": "skipped_ledger_unresolvable",
-                "sidecars": {}, "respawns_total": 0}
-    if boot_utc is not None:
-        try:
-            uptime = (now - boot_utc).total_seconds()
-        except (TypeError, ValueError, OverflowError):
-            uptime = None
-        if uptime is not None and uptime < SUPERVISE_BOOT_GRACE_SECONDS:
-            return {"schema": SUPERVISE_SCHEMA, "state": "boot_grace",
-                    "sidecars": {},
-                    "respawns_total": 0,
-                    "grace_remaining_seconds": int(SUPERVISE_BOOT_GRACE_SECONDS - uptime)}
-
-    halted = kill_switch_active(root=kit_root / "app")
-    if not halted:
-        try:
-            halt_marker = _security_halt_marker_path(ledger_path)
-            halted = bool(halt_marker is not None and os.path.lexists(halt_marker))
-        except (OSError, ValueError):
-            halted = False
-
-    state_marker = _sibling_marker_path(ledger_path, SUPERVISE_STATE_NAME)
-    state_doc = _read_bounded_json(state_marker, limit=65536)
-    state_doc = state_doc if isinstance(state_doc, dict) else {}
-    spawn_specs = {title: (rel, tail)
-                   for title, rel, tail in _active_sidecar_table(kit_root)}
-    supervise_table = _active_supervise_table(kit_root)
-
-    sidecars: dict[str, Any] = {}
-    respawns_total = 0
-    for title, proof_name, proof_key, stale_after, cooldown in supervise_table:
-        proof_state, age = _supervise_proof_state(
-            ledger_path, proof_name, proof_key, stale_after, _now=now)
-        entry: dict[str, Any] = {"proof": proof_state, "age_seconds": age,
-                                 "action": "none"}
-        sidecars[title] = entry
-        if proof_state == "fresh":
-            continue
-        if halted:
-            entry["action"] = "halted_owner_or_security"
-            continue
-        prev = state_doc.get(title)
-        last_raw = prev.get("last_spawn_utc") if isinstance(prev, dict) else None
-        if isinstance(last_raw, str) and last_raw.strip():
-            try:
-                last = datetime.fromisoformat(last_raw.strip().replace("Z", "+00:00"))
-                if last.tzinfo is None:
-                    last = last.replace(tzinfo=timezone.utc)
-                since_spawn = (now - last).total_seconds()
-                if (-_SUPERVISE_SKEW_TOLERANCE_SECONDS <= since_spawn < cooldown):
-                    entry["action"] = "cooldown_wait"
-                    continue
-                # A far-future cooldown stamp is invalid evidence; do not let it
-                # suppress recovery indefinitely. A successful respawn rewrites it.
-            except ValueError:
-                pass
-        rel, tail = spawn_specs[title]
-        if not _sidecar_script_usable(kit_root / rel):
-            entry["action"] = "script_missing"
-            continue
-        try:
-            kill_ok, kill_detail = runner("kill", title)
-        except Exception as exc:  # noqa: BLE001 - one kill never stops supervision
-            kill_ok, kill_detail = False, f"kill_crashed:{type(exc).__name__}"
-        try:
-            spawn_ok, spawn_detail = runner(
-                "spawn", (title, _sidecar_spawn_argv(kit_root, runtime, rel, tail)))
-        except Exception as exc:  # noqa: BLE001 - one spawn never stops supervision
-            spawn_ok, spawn_detail = False, f"spawn_crashed:{type(exc).__name__}"
-        entry["kill"] = {"ok": bool(kill_ok), "detail": str(kill_detail)[:64]}
-        if not spawn_ok:
-            entry["action"] = f"respawn_failed:{str(spawn_detail)[:48]}"
-            continue
-        entry["action"] = "respawned"
-        state_doc[title] = {"last_spawn_utc": now.replace(microsecond=0).isoformat(),
-                            "proof": proof_state}
-        respawns_total += 1
-        print(f"CH1_CH2_WORKER_SUPERVISOR action=respawn sidecar={title} "
-              f"proof={proof_state} age_seconds={age}", flush=True)
-
-    if state_marker is not None and respawns_total:
-        try:
-            if not state_marker.is_symlink():
-                tmp = state_marker.with_name(f".{state_marker.name}.tmp")
-                if not tmp.is_symlink():
-                    # Persist state_doc verbatim (title keys at top level):
-                    # the reader looks up state_doc[title], so any wrapping
-                    # would silently void cooldowns after a worker restart.
-                    tmp.write_text(json.dumps(
-                        dict(state_doc,
-                             schema=SUPERVISE_SCHEMA,
-                             updated_utc=now.replace(microsecond=0).isoformat()),
-                        sort_keys=True) + "\n", encoding="utf-8")
-                    os.replace(tmp, state_marker)
-        except OSError:
-            pass
-
-    if halted:
-        overall = "halted"
-    else:
-        overall = ("green" if all(e["proof"] == "fresh" for e in sidecars.values())
-                   else "degraded")
-    return {"schema": SUPERVISE_SCHEMA, "state": overall, "sidecars": sidecars,
-            "respawns_total": respawns_total, "halted": halted}
+                       _platform: str | None = None, _now: datetime | None = None) -> dict[str, Any]:
+    """Read existing health proofs. Never launch, kill or update a state file."""
+    receipt: dict[str, Any] = {"schema": SUPERVISE_SCHEMA, "state": "skipped_non_windows",
+                               "sidecars": {}, "respawns_total": 0}
+    if (_platform if _platform is not None else os.name) != "nt":
+        return receipt
+    kit = _resolve_kit_root_from_ledger(ledger_path)
+    if kit is None:
+        receipt["state"] = "skipped_not_a_kit_layout"
+        return receipt
+    runtime = Path(ledger_path).parent
+    now = _now if _now is not None else datetime.now(timezone.utc)
+    halted = kill_switch_active(kit / "app") or any(os.path.lexists(runtime / marker) for marker in (
+        "SECURITY-HALT.flag", "ROLLBACK-REQUESTED.flag"))
+    receipt["halted"] = halted
+    if not halted and boot_utc is not None and (now - boot_utc).total_seconds() < SUPERVISE_BOOT_GRACE_SECONDS:
+        receipt["state"] = "boot_grace"
+        return receipt
+    table = _active_supervise_table(kit)
+    for role, proof_file, field, max_age, _legacy_cooldown in table:
+        state, age = _supervise_proof_state(ledger_path, proof_file, field, max_age, _now=now)
+        receipt["sidecars"][role] = {"proof": state, "age_seconds": age, "action": "none"}
+    receipt["state"] = ("halted" if halted else "green" if all(
+        row["proof"] == "fresh" for row in receipt["sidecars"].values()) else "degraded")
+    return receipt
 
 
 # Kit Stage-1 ops sidecars (kit v11.8+): the Stage-1 suite runner
@@ -1276,15 +956,7 @@ def _read_ops_sidecar(ledger_path: Any, name: str) -> dict[str, Any] | None:
         candidate = Path(ledger_path).with_name(name)
     except (TypeError, ValueError):
         return None
-    try:
-        if candidate.is_symlink() or not candidate.is_file():
-            return None
-        if candidate.stat().st_size > _OPS_SIDECAR_MAX_BYTES:
-            return None
-        doc = json.loads(candidate.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return doc if isinstance(doc, dict) else None
+    return _read_bounded_json(candidate, _OPS_SIDECAR_MAX_BYTES)
 
 
 def summarize_stage1_ops(ledger_path: Any) -> dict[str, Any]:
@@ -1394,22 +1066,57 @@ def read_trading_paper_status(*, _path: Any = None) -> dict[str, Any]:
     except (TypeError, ValueError, OSError):
         return _trading_paper_blank("report_invalid")
     try:
-        if path.is_symlink():
-            return _trading_paper_blank("report_invalid")
-        if not path.is_file():
-            return _trading_paper_blank("not_reported")
+        path = path.absolute()
+        def route_identity():
+            result = []
+            for parent in reversed(path.parents):
+                info = parent.lstat()
+                if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                    raise OSError('unsafe paper report route')
+                result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError('ambiguous paper report')
+                result[key] = value
+            return result
+        def finite(value):
+            number = float(value)
+            if not math.isfinite(number):
+                raise ValueError('nonfinite paper report')
+            return number
+        route = route_identity()
         try:
-            if path.stat().st_size > _TRADING_PAPER_MAX_BYTES:
+            named = path.lstat()
+        except FileNotFoundError:
+            return _trading_paper_blank("not_reported")
+        if stat.S_ISDIR(named.st_mode) and not getattr(named, 'st_file_attributes', 0) & 0x400:
+            return _trading_paper_blank("not_reported")
+        if (not stat.S_ISREG(named.st_mode) or named.st_nlink != 1
+                or getattr(named, 'st_file_attributes', 0) & 0x400
+                or not 0 < named.st_size <= _TRADING_PAPER_MAX_BYTES):
+            return _trading_paper_blank("report_invalid")
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            if fingerprint(opened)[:6] != fingerprint(named)[:6]:
                 return _trading_paper_blank("report_invalid")
-        except OSError:
+            raw = stream.read(_TRADING_PAPER_MAX_BYTES + 1)
+            if fingerprint(os.fstat(stream.fileno())) != fingerprint(opened):
+                return _trading_paper_blank("report_invalid")
+        if (len(raw) != named.st_size or len(raw) > _TRADING_PAPER_MAX_BYTES
+                or fingerprint(path.lstat()) != fingerprint(named) or route_identity() != route):
             return _trading_paper_blank("report_invalid")
-        raw = path.read_bytes()[:_TRADING_PAPER_MAX_BYTES + 1]
-        if len(raw) > _TRADING_PAPER_MAX_BYTES:
-            return _trading_paper_blank("report_invalid")
-        doc = json.loads(raw.decode("utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return _trading_paper_blank("report_invalid")
-    except Exception:  # noqa: BLE001 - quote errors never propagate
+        doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                         parse_constant=finite, parse_float=finite)
+    except FileNotFoundError:
+        return _trading_paper_blank("not_reported")
+    except Exception:
         return _trading_paper_blank("report_invalid")
     if not isinstance(doc, dict):
         return _trading_paper_blank("report_invalid")
@@ -1423,11 +1130,14 @@ def read_trading_paper_status(*, _path: Any = None) -> dict[str, Any]:
             lowered = name.strip().lower()
             if any(bad in lowered for bad in _TRADING_PAPER_SENSITIVE_SUBSTRINGS):
                 continue
+            display_name = name.strip()[:64]
+            if display_name in fields:
+                return _trading_paper_blank("report_invalid")
             value = doc[name]
             if value is None or isinstance(value, (bool, int, float)):
-                fields[name.strip()[:64]] = value
+                fields[display_name] = value
             elif isinstance(value, str):
-                fields[name.strip()[:64]] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
+                fields[display_name] = value.strip()[:_TRADING_PAPER_MAX_FIELD_CHARS]
     except Exception:  # noqa: BLE001 - filtering never propagates
         return _trading_paper_blank("report_invalid")
     mode = fields.get("mode")
@@ -3780,32 +3490,40 @@ def evaluate_once(
 
 
 def _readiness_number(value: Any) -> float | None:
-    if isinstance(value, bool) or value is None:
+    if isinstance(value, bool) or value is None or not isinstance(value, (int, float, str)):
         return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        try:
-            return float(value.strip())
-        except ValueError:
-            return None
-    return None
+    try:
+        number = float(value.strip() if isinstance(value, str) else value)
+        return number if math.isfinite(number) else None
+    except (ValueError, OverflowError):
+        return None
 
 
 def _readiness_truth(value: Any) -> bool:
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
-        return value > 0
-    if isinstance(value, str):
-        text = value.strip()
-        if text.lower() in ("true", "yes", "enabled", "verified", "passed", "ok"):
-            return True
-        try:
-            return float(text) > 0
-        except ValueError:
-            return False
-    return False
+    if isinstance(value, str) and value.strip().lower() in (
+            "true", "yes", "enabled", "verified", "passed", "ok"):
+        return True
+    number = _readiness_number(value)
+    return number is not None and number > 0
+
+
+def _paper_report_current(source: object, observed: object) -> bool:
+    # Same 180-second source freshness window as the bridge display. The
+    # cycle's time cannot renew the underlying paper report's own timestamp.
+    def stamp(raw):
+        if (not isinstance(raw, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})", raw)
+                or raw.endswith("-00:00")):
+            raise ValueError("paper_time_invalid")
+        if not raw.endswith('Z') and (int(raw[-5:-3]) > 23 or int(raw[-2:]) > 59):
+            raise ValueError("paper_offset_invalid")
+        return datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    try:
+        return 0 <= (stamp(observed) - stamp(source)).total_seconds() <= 180
+    except (ValueError, OverflowError, TypeError):
+        return False
 
 
 def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
@@ -3818,65 +3536,113 @@ def _write_system_manifest(root: Path, runtime: Path | None) -> bool:
     if runtime is None:
         return False
     try:
-        if runtime.is_symlink() or not runtime.is_dir():
-            return False
-        names = ("heartbeat.json", "scheduler-status.json", "nightly-status.json",
-                 "auto-updater-status.json")
-        docs: dict[str, Any] = {}
-        for name in names:
-            path = runtime / name
-            try:
-                if path.is_symlink() or not path.is_file() or path.stat().st_size > 262_144:
-                    docs[name] = {}
-                    continue
-                value = json.loads(path.read_text(encoding="utf-8"))
-                docs[name] = value if isinstance(value, dict) else {}
-            except (OSError, ValueError):
-                docs[name] = {}
+        runtime = runtime.absolute()
+        root = root.absolute()
+        def route_identity():
+            result = []
+            for folder in (root, runtime):
+                for parent in (*reversed(folder.parents), folder):
+                    info = parent.lstat()
+                    if not stat.S_ISDIR(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                        raise OSError('unsafe manifest route')
+                    result.append((info.st_dev, info.st_ino, info.st_mode))
+            return tuple(result)
+        route = route_identity()
+        names = ("heartbeat.json", "scheduler-status.json", "nightly-status.json", "auto-updater-status.json")
+        docs = {name: _read_bounded_json(runtime / name, limit=262_144) or {} for name in names}
+        def version_label(value):
+            return value if isinstance(value, str) and re.fullmatch(r'[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}', value) else None
+        def time_label(value):
+            return value if _paper_report_current(value, value) else None
+        health = docs['nightly-status.json'].get('health')
+        health = health.get('state') if isinstance(health, dict) else docs['nightly-status.json'].get('health_state')
+        health = health if isinstance(health, str) and health in (
+            'healthy', 'attention', 'critical', 'unknown', 'degraded') else None
+        heartbeat = docs['heartbeat.json']
         version_doc = _read_bounded_json(root / "VERSION.json", limit=65_536) or {}
         payload = {
             "schema": "KHATTRI_SYSTEM_MANIFEST_V1",
             "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
             "system": {
-                "kit_version": version_doc.get("version"),
+                "kit_version": version_label(version_doc.get("version")),
                 "publish_authorized": False,
                 "bootstrap_pr": 87,
             },
             "health": {
-                "heartbeat_ok": docs["heartbeat.json"].get("ok"),
-                "heartbeat_utc": (docs["heartbeat.json"].get("updated_at_utc")
-                                  or docs["heartbeat.json"].get("timestamp")),
-                "scheduler_tick_utc": docs["scheduler-status.json"].get("tick_utc"),
-                "nightly_health": docs["nightly-status.json"].get("health_state")
-                or docs["nightly-status.json"].get("health"),
-                "updater_version": docs["auto-updater-status.json"].get("current_version"),
+                "heartbeat_ok": heartbeat.get('ok') if type(heartbeat.get('ok')) is bool else None,
+                "heartbeat_utc": (time_label(heartbeat.get('updated_at_utc')) if 'updated_at_utc' in heartbeat
+                                  else time_label(heartbeat.get('utc')) or time_label(heartbeat.get('timestamp'))),
+                "scheduler_tick_utc": time_label(docs["scheduler-status.json"].get("tick_utc")),
+                "nightly_health": health,
+                "updater_version": version_label(docs["auto-updater-status.json"].get("current_version")),
             },
             "network_calls": 0,
             "uploads_performed": 0,
         }
         target = runtime / "SYSTEM-MANIFEST.json"
-        if target.is_symlink():
-            return False
-        tmp = runtime / ".SYSTEM-MANIFEST.json.tmp"
-        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(target)
+        def fingerprint(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        def target_identity():
+            try:
+                info = target.lstat()
+            except FileNotFoundError:
+                return None
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or getattr(info, 'st_file_attributes', 0) & 0x400):
+                raise OSError('unsafe manifest target')
+            return fingerprint(info)
+        original = target_identity()
+        fd, name = tempfile.mkstemp(prefix='.SYSTEM-MANIFEST-', suffix='.tmp', dir=runtime)
+        scratch, created = Path(name), None
+        def owned():
+            try:
+                info = scratch.lstat()
+                return (created is not None and route_identity() == route
+                        and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                        and not getattr(info, 'st_file_attributes', 0) & 0x400
+                        and os.path.samestat(info, created))
+            except OSError:
+                return False
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
+                created = os.fstat(stream.fileno())
+                json.dump(payload, stream, indent=2, sort_keys=True, allow_nan=False)
+                stream.write('\n');stream.flush();os.fsync(stream.fileno())
+                completed = fingerprint(os.fstat(stream.fileno()))
+            if not owned() or fingerprint(scratch.lstat()) != completed or target_identity() != original:
+                raise OSError('manifest changed before replace')
+            os.replace(scratch, target)
+            if route_identity() != route or fingerprint(target.lstat())[:6] != completed[:6]:
+                raise OSError('manifest changed after replace')
+        finally:
+            if owned():
+                scratch.unlink(missing_ok=True)
         return True
     except (OSError, TypeError, ValueError):
         return False
 
 
-def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dict[str, Any]:
+def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
+                          kit_version: object = None) -> dict[str, Any]:
     """Build live-readiness.json from the current cycle report — honest only.
 
-    Every value is read straight from the report; nothing is invented, no
-    green is faked. Mirrors exactly what the iPhone PWA (live-status.html)
-    displays.
+    Use the local cycle's measurements without inferring device or phone
+    reachability. The optional version is the observed boot epoch, not an
+    independently authenticated installed version.
     """
     alert_hook = report.get("alert_hook") or {}
     ctr = report.get("ctr_rescue") or {}
     pool_drives = report.get("pool_drives") or []
-    trading_paper = report.get("trading_paper") or {}
-    tf = trading_paper.get("fields") or {}
+    trading_paper = report.get("trading_paper")
+    trading_paper = trading_paper if isinstance(trading_paper, dict) else {}
+    tf = trading_paper.get("fields")
+    tf = tf if isinstance(tf, dict) else {}
+    paper_confirmed = (trading_paper.get("schema") == TRADING_PAPER_SCHEMA
+                       and trading_paper.get("state") == "reported"
+                       and trading_paper.get("reported") is True
+                       and trading_paper.get("mode") == "paper"
+                       and trading_paper.get("paper_only") is True)
 
     # Evidence-only paper gate. It never grants real-money authority: the
     # external trading bot owns the two-key live lock and Owner final GO.
@@ -3885,6 +3651,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     drawdown_pct = _readiness_number(tf.get("drawdown_pct"))
     live_orders = _readiness_number(tf.get("live_orders"))
     paper_gates = {
+        "paper_report_confirmed": paper_confirmed,
+        "report_current": _paper_report_current(tf.get("updated_utc"), report.get("checked_at_utc")),
         "feed_live": str(tf.get("feed_health", "")).upper() == "LIVE",
         "simulation_enabled": str(tf.get("paper_simulation_state", "")).upper() == "ENABLED",
         "entries_enabled": _readiness_truth(tf.get("paper_entries_enabled")),
@@ -3892,7 +3660,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "positive_paper_pnl": paper_pnl is not None and paper_pnl > 0,
         "tests_passed": _readiness_truth(tf.get("tests_passed")),
         "drawdown_controlled": drawdown_pct is not None and 0 <= drawdown_pct <= 10,
-        "readiness_complete": readiness_pct is not None and readiness_pct >= 100,
+        "readiness_complete": readiness_pct is not None and readiness_pct == 100,
         "zero_live_orders": live_orders is not None and live_orders == 0,
         "readiness_pct": int(readiness_pct) if readiness_pct is not None else None,
         "historical_oos_points": _readiness_number(tf.get("historical_oos_points")),
@@ -3901,6 +3669,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     }
     paper_gates["evidence_ready"] = all(
         paper_gates[key] for key in (
+            "paper_report_confirmed", "report_current",
             "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
             "positive_paper_pnl", "tests_passed", "drawdown_controlled",
             "readiness_complete", "zero_live_orders",
@@ -3908,6 +3677,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
     )
     paper_gates["missing"] = [
         key for key in (
+            "paper_report_confirmed", "report_current",
             "feed_live", "simulation_enabled", "entries_enabled", "ledger_verified",
             "positive_paper_pnl", "tests_passed", "drawdown_controlled",
             "readiness_complete", "zero_live_orders")
@@ -3950,7 +3720,7 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
             fb_state = "pre_go_prepared_report_only"
 
     trade_pct = 0.0
-    if trading_paper.get("state") == "reported":
+    if paper_confirmed and paper_gates["report_current"]:
         trade_pct = 100.0
 
     one_tap = "Attach D:/ or G:/ KHATTRI-SUPREME-V1 pool drive"
@@ -3962,7 +3732,8 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "generated_utc": report.get("checked_at_utc") or "",
         "cycle_ok": bool(report.get("ok", False)),
         "bridge_contract_verified": bool(report.get("bridge_contract_verified", False)),
-        "kit_version": "11.27",
+        "kit_version": (kit_version if isinstance(kit_version, str)
+                        and re.fullmatch(r"11\.[0-9]{1,4}\.[0-9]{1,4}", kit_version) else None),
         "cycle": cycle,
         "publish_authorized": bool(report.get("publish_authorized", False)),
         "auto_upload_enabled": bool(report.get("auto_upload_enabled", False)),
@@ -3973,8 +3744,10 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "pem_in_kit": 0,
         "zero_mix": True,
         "ch1_english_only": True,
-        "laptop_live": bool(report.get("ok", False)),
-        "phone_bridge_ok": bool(report.get("bridge_contract_verified", False)),
+        # The local worker cycle and bridge contract are separate from an
+        # independently observed device, phone connection or Drive delivery.
+        "laptop_live": None,
+        "phone_bridge_ok": None,
         "alert_count": int(alert_hook.get("alert_count", 0)),
         "alerts": alert_flags,
         "last_alert": last_alert,
@@ -4006,8 +3779,9 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path) -> dic
         "publish_authorized": False,
         "trading_paper": {
             "state": trading_paper.get("state", "not_reported"),
-            "paper_only": bool(trading_paper.get("paper_only", False)),
+            "paper_only": paper_confirmed,
             "pct": trade_pct,
+            "pct_scope": "current_paper_report_presence_not_strategy_readiness",
             "updated": tf.get("updated_utc") or tf.get("generated_utc") or tf.get("timestamp"),
             "gates": paper_gates,
             "real_money_authorization": "OWNER_ONLY_NOT_GRANTED",
@@ -4402,8 +4176,8 @@ PWA_FALLBACK_HTML = """<!doctype html>
 <div style="max-width:520px;margin:auto;border:1px solid #ffb74d;border-radius:14px;padding:18px">
 <div style="color:#f4c453;font-weight:700">KHATTRI SOVEREIGN CORE</div>
 <p style="color:#ffb74d">PWA assets missing — health UNKNOWN.</p>
-<p>The worker is reachable, but the phone status files are not installed yet.
-No status is claimed. Retry after the next self-heal pass.</p>
+<p>The worker is reachable, but the phone status files are missing or unconfirmed.
+No status is claimed. Retry when the verified files are available.</p>
 <p style="color:#98a4bc">Endpoint /inspector stays read-only. publish_authorized=false.</p>
 </div></body></html>
 """
@@ -4412,79 +4186,128 @@ PWA_ICON_PNG = base64.b64decode(
 )
 
 
-def _pwa_candidates(root: Path | None, name: str) -> tuple[Path, ...]:
-    if root is None:
-        return ()
-    return (root / PWA_SUBDIR / name, root / name)
+def _read_pwa_file(path: Path, limit: int) -> bytes:
+    """Read only a small plain file on the selected local route, without repair."""
+    def route() -> tuple:
+        stamps = []
+        for parent in reversed(path.parents):
+            info = parent.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_ino <= 0
+                    or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                raise ValueError("pwa_route_not_plain")
+            stamps.append((info.st_dev, info.st_ino, info.st_mode))
+        return tuple(stamps)
+
+    def identity(info: os.stat_result) -> tuple:
+        if (not stat.S_ISREG(info.st_mode) or info.st_ino <= 0 or info.st_nlink != 1
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                or not 0 < info.st_size <= limit):
+            raise ValueError("pwa_file_not_plain_or_bounded")
+        # Path and descriptor ctime can differ on Windows. Compare their
+        # shared fields, and check ctime separately within each view below.
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+    parents = route()
+    before = path.lstat()
+    stamp = identity(before)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as handle:
+        opened = os.fstat(handle.fileno())
+        if identity(opened) != stamp or route() != parents:
+            raise ValueError("pwa_file_changed")
+        data = handle.read(opened.st_size + 1)
+        after = os.fstat(handle.fileno())
+        if identity(after) != stamp or after.st_ctime_ns != opened.st_ctime_ns:
+            raise ValueError("pwa_file_changed")
+    path_now = path.lstat()
+    if (len(data) != before.st_size or identity(path_now) != stamp
+            or path_now.st_ctime_ns != before.st_ctime_ns or route() != parents):
+        raise ValueError("pwa_file_changed")
+    return data
 
 
-def _valid_pwa_file(path: Path) -> bool:
+def _pwa_manifest_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("pwa_manifest_duplicate_field")
+    return result
+
+
+def _read_pwa_assets(root: Path | None) -> dict[str, bytes] | None:
+    # Mode is tied to the running code, not to the presence of a loose file.
+    # A packaged worker never borrows from repo, kit root, runtime or a peer.
+    if root is None or root != ROOT:
+        return None
+    folder = root / PWA_SUBDIR if _PACKAGED_WORKER else root
     try:
-        return (not path.is_symlink() and path.is_file()
-                and 0 < path.stat().st_size <= PWA_ASSET_LIMIT_BYTES)
-    except OSError:
-        return False
+        if _PACKAGED_WORKER:
+            manifest_path = root.parent / "VERSION.json"
+            raw = _read_pwa_file(manifest_path, 65_536)
+            doc = json.loads(raw, object_pairs_hook=_pwa_manifest_object)
+            if (not isinstance(doc, dict) or doc.get("schema") != "KHATTRI_KIT_VERSION_MANIFEST_V1"
+                    or doc.get("publish_authorized") is not False or not isinstance(doc.get("files"), dict)
+                    or not isinstance(doc.get("expected_files"), list)):
+                return None
+        assets = {}
+        for name in PWA_ASSET_NAMES:
+            if _PACKAGED_WORKER:
+                rel = f"app/{PWA_SUBDIR}/{name}"
+                row = doc["files"].get(rel)
+                if rel not in doc["expected_files"] or not isinstance(row, dict) or row.get("present") is not True:
+                    return None
+            data = _read_pwa_file(folder / name, PWA_ASSET_LIMIT_BYTES)
+            if _PACKAGED_WORKER and (type(row.get("bytes")) is not int or row["bytes"] != len(data)
+                                     or row.get("sha256") != hashlib.sha256(data).hexdigest()):
+                return None
+            assets[name] = data
+        if _PACKAGED_WORKER and _read_pwa_file(manifest_path, 65_536) != raw:
+            return None
+        return assets
+    except (OSError, ValueError, RecursionError):
+        return None
 
 
 def _read_pwa_asset(root: Path | None, name: str) -> bytes | None:
-    for candidate in _pwa_candidates(root, name):
-        if _valid_pwa_file(candidate):
-            try:
-                return candidate.read_bytes()
-            except OSError:
-                return None
-    return None
+    if name not in PWA_ASSET_NAMES:
+        return None
+    return (_read_pwa_assets(root) or {}).get(name)
 
 
-def _ensure_pwa_assets(root: Path) -> str:
-    """Local-only self-heal: restore the two phone assets from the kit root.
-
-    Never reads outside the kit, never touches keys, never makes a network
-    call. A refusal leaves the visible fallback screen instead of a black one.
-    """
-    # Source checkout already keeps both assets at the root. Never create a
-    # duplicate folder there — the HTTP reader accepts either layout.
-    if all(_valid_pwa_file(root / name)
-           for name in ("live-status.html", "manifest.json")):
-        return "PWA_READY"
-
-    restored: list[str] = []
-    for name in ("live-status.html", "manifest.json"):
-        dest = root / PWA_SUBDIR / name
-        if _valid_pwa_file(dest):
-            continue
-        for source in (root.parent / name, root / name):
-            if source == dest or not _valid_pwa_file(source):
-                continue
-            try:
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                tmp = dest.with_name(dest.name + ".tmp")
-                tmp.write_bytes(source.read_bytes())
-                tmp.replace(dest)
-                restored.append(name)
-                break
-            except OSError:
-                continue
-    for name in restored:
-        print(f"KHATTRI_PWA_SELF_HEAL_RESTORED asset={name}", flush=True)
-    missing = [n for n in ("live-status.html", "manifest.json")
-               if not _valid_pwa_file(root / PWA_SUBDIR / n)]
-    return "PWA_READY" if not missing else "PWA_ASSET_MISSING_FALLBACK_VISIBLE"
+def _phone_asset_state(root: Path | None) -> str:
+    if _read_pwa_assets(root) is None:
+        return "PWA_ASSET_MISSING_FALLBACK_VISIBLE"
+    return "PWA_READY" if _PACKAGED_WORKER else "PWA_SOURCE_AVAILABLE"
 
 
-def _pwa_payload(root: Path | None, state_ref: dict[str, Any]) -> tuple[bytes, str]:
-    """Return the live-readiness bytes for the phone plus their source label."""
+def _current_pwa_report(state_ref: dict[str, Any]) -> dict[str, Any] | None:
+    """Use only the current worker cycle's fresh in-memory report."""
     live = state_ref.get("live_readiness")
-    if isinstance(live, dict):
-        return (json.dumps(live, sort_keys=True).encode("utf-8"), "worker_cycle")
-    raw = _read_pwa_asset(root, "live-readiness.json")
-    if raw is not None:
-        return (raw, "runtime_file")
+    cycle = state_ref.get("cycle")
+    if (not isinstance(live, dict) or live.get("schema") != "KHATTRI_LIVE_READINESS_V1"
+            or type(cycle) is not int or cycle < 1
+            or type(live.get("cycle")) is not int or live["cycle"] != cycle):
+        return None
+    stamp = live.get("generated_utc")
+    if not isinstance(stamp, str) or not _PWA_REPORT_UTC.fullmatch(stamp):
+        return None
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    age = (datetime.now(timezone.utc) - at).total_seconds()
+    return live if 0 <= age <= PWA_REPORT_MAX_AGE_SECONDS else None
+
+
+def _pwa_payload(state_ref: dict[str, Any]) -> bytes:
+    live = _current_pwa_report(state_ref)
+    if live is not None:
+        return json.dumps(live, sort_keys=True).encode("utf-8")
     unknown = {
         "schema": "KHATTRI_LIVE_READINESS_V1",
         "generated_utc": None,
         "health": "UNKNOWN",
-        "laptop_live": False,
+        "laptop_live": None,
+        "phone_bridge_ok": None,
         "cycle_ok": False,
         "publish_authorized": False,
         "auto_upload_enabled": False,
@@ -4493,24 +4316,7 @@ def _pwa_payload(root: Path | None, state_ref: dict[str, Any]) -> tuple[bytes, s
         "network_calls": 0,
         "uploads_performed": 0,
     }
-    return (json.dumps(unknown, sort_keys=True).encode("utf-8"), "fail_closed_unknown")
-
-
-def _pwa_manifest(root: Path | None) -> bytes:
-    raw = _read_pwa_asset(root, "manifest.json")
-    if raw is not None:
-        return raw
-    return json.dumps({
-        "name": "KHATTRI SOVEREIGN CORE v11.39",
-        "short_name": "Khatri Core",
-        "start_url": "/phone",
-        "scope": "/",
-        "display": "standalone",
-        "background_color": "#050609",
-        "theme_color": "#0a0b12",
-        "icons": [{"src": "/apple-touch-icon.png", "sizes": "180x180",
-                   "type": "image/png", "purpose": "any maskable"}],
-    }, sort_keys=True).encode("utf-8")
+    return json.dumps(unknown, sort_keys=True).encode("utf-8")
 
 
 def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: Lock,
@@ -4565,7 +4371,12 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
             if len(self.path) > MAX_HTTP_PATH_LEN or ".." in self.path:
                 self._send_hardened(404, "application/json", b"")
                 return
-            if self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
+            if self.path == "/manifest.json":
+                if _read_pwa_asset(pwa_dir, "manifest.json") is None:
+                    self._send_hardened(503, "application/json", b"")
+                else:
+                    self._send_hardened(200, "application/manifest+json", b"")
+            elif self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
                 self._send_hardened(200, "application/json", b"")
             else:
                 self._send_hardened(404, "application/json", b"")
@@ -4585,13 +4396,14 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 ctype = "text/html; charset=utf-8"
                 code = 200
             elif self.path == "/manifest.json":
-                body = _pwa_manifest(pwa_dir)
-                ctype = "application/manifest+json"
-                code = 200
+                raw = _read_pwa_asset(pwa_dir, "manifest.json")
+                if raw is not None:
+                    body, ctype, code = raw, "application/manifest+json", 200
+                else:
+                    body, code = b'{"error":"pwa_assets_unavailable"}\n', 503
             elif self.path == "/live-readiness.json":
-                body, source = _pwa_payload(pwa_dir, state_ref)
                 with lock:
-                    state_ref["phone_readiness_source"] = source
+                    body = _pwa_payload(state_ref)
                 ctype = "application/json"
                 code = 200
             elif self.path == "/apple-touch-icon.png":
@@ -4644,6 +4456,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 body = (json.dumps(def_snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if def_snap["ok"] else 503
             elif self.path == "/inspector":
+                phone_asset_state = _phone_asset_state(pwa_dir)
                 with lock:
                     snap = {
                         "schema_version": 11,
@@ -4693,12 +4506,11 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                             state_ref.get("bridge_contract_verified", False)),
                         "trinetra_vajra_verified": bool(
                             state_ref.get("trinetra_vajra_verified", False)),
-                        # Kit v11.39: phone bridge proof, never a fake green.
-                        "phone_pwa_state": str(
-                            state_ref.get("phone_pwa_state", "not_reported")),
+                        # Local asset consistency only, not live bridge proof.
+                        "phone_pwa_state": phone_asset_state,
                         "phone_pwa_url": "/phone",
-                        "phone_readiness_source": str(
-                            state_ref.get("phone_readiness_source", "not_requested")),
+                        "phone_readiness_source": ("worker_cycle" if _current_pwa_report(state_ref) is not None
+                                                   else "fail_closed_unknown"),
                         "blind_zero_content_read": bool(
                             state_ref.get("blind_zero_content_read", True)),
                         "blind_mode_enforced": bool(
@@ -4744,7 +4556,16 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                 code = 404
             self._send_hardened(code, ctype, body)
 
-    server = HTTPServer((host, port), Handler)
+    class ExclusiveWindowsHTTPServer(HTTPServer):
+        allow_reuse_address = False
+        allow_reuse_port = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+    server_class = ExclusiveWindowsHTTPServer if os.name == "nt" else HTTPServer
+    server = server_class((host, port), Handler)
     srv_thread = Thread(target=server.serve_forever, daemon=True)
     srv_thread.start()
     server._khattri_thread = srv_thread  # type: ignore[attr-defined]
@@ -5113,33 +4934,42 @@ def _well_formed_digest(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
 
 
+_SLOT_ISO_RE = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
+    r"(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
+
+
 def _parse_slot_datetime(slot: dict[str, Any]) -> datetime | None:
-    """Resolve a slot's approved publish moment, or None when it cannot be read.
-
-    Accepts an explicit ISO-8601 instant, or `publish_date` plus
-    `publish_time_utc` (the shape the schedule uses: `publish_time_utc` is
-    HH:MM in UTC). Returning None is not a pass -- the caller only uses it to
-    refuse a slot that is provably already in the past. An unparseable time is
-    reported separately so a plan can never look complete on a bad date.
-    """
-    iso = slot.get("publish_at") or slot.get("publish_time_iso")
-    if isinstance(iso, str) and iso.strip():
-        text = iso.strip().replace("Z", "+00:00")
-        try:
-            parsed = datetime.fromisoformat(text)
-        except ValueError:
+    """Normalize explicit instants to UTC; never infer a missing offset."""
+    instant = None
+    for field in ("publish_at", "publish_time_iso"):
+        if field not in slot:
+            continue
+        value = slot[field]
+        if (not isinstance(value, str) or not _SLOT_ISO_RE.fullmatch(value)
+                or value.endswith("-00:00")):
             return None
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-
-    day = slot.get("publish_date")
-    clock = slot.get("publish_time_utc")
-    if isinstance(day, str) and isinstance(clock, str):
         try:
-            combined = datetime.strptime(f"{day.strip()}T{clock.strip()}", "%Y-%m-%dT%H:%M")
-        except ValueError:
+            iso = value[:-1] + "+00:00" if value.endswith("Z") else value
+            utc = datetime.fromisoformat(iso).astimezone(timezone.utc)
+        except (ValueError, OverflowError):
             return None
-        return combined.replace(tzinfo=timezone.utc)
-    return None
+        if instant is not None and instant != utc:
+            return None
+        instant = utc
+
+    if "publish_date" not in slot and "publish_time_utc" not in slot:
+        return instant
+    day, clock = slot.get("publish_date"), slot.get("publish_time_utc")
+    if (not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day)
+            or not isinstance(clock, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", clock)):
+        return None
+    try:
+        utc = datetime.fromisoformat(f"{day}T{clock}+00:00")
+    except ValueError:
+        return None
+    return utc if instant is None or instant == utc else None
 
 
 # ---------------------------------------------------------------------------
@@ -5513,6 +5343,20 @@ def main(argv: list[str] | None = None) -> int:
         report = publisher_readiness_report()
         print(json.dumps({**report, "runtime_started": False}, sort_keys=True))
         return 0 if report["ok"] else 1
+    worker_file = Path(__file__).resolve()
+    parts = tuple(part.casefold() for part in worker_file.parts)
+    alias = parts[-3:] == ("app", "scripts", "laptop_24x7_worker.py")
+    managed_windows = os.name == "nt" and (alias or parts[-4:] == ("app", "deployment", "ch1_ch2_worker", "worker.py"))
+    if managed_windows:
+        scripts_dir = worker_file.parent if alias else worker_file.parents[2] / "scripts"
+        from runpy import run_path
+
+        try:
+            allowed = run_path(str(scripts_dir / "boot_preflight.py"))["in_owned_job"]("worker")
+        except (OSError, KeyError, RuntimeError, SyntaxError):
+            allowed = False
+        if not allowed:
+            return 2
     if not (MIN_INTERVAL_SECONDS <= args.interval <= MAX_INTERVAL_SECONDS):
         print(f"Interval must be between {MIN_INTERVAL_SECONDS} and {MAX_INTERVAL_SECONDS} seconds.", file=sys.stderr)
         return 1
@@ -5547,6 +5391,13 @@ def main(argv: list[str] | None = None) -> int:
         except ValueError as exc:
             print(f"Invalid --heartbeat-path: {exc}", file=sys.stderr)
             return 1
+
+    if managed_windows:
+        marker = _security_halt_marker_path(ledger_path)
+        if (ledger_path is None or kill_switch_active(root) or (marker is not None and os.path.lexists(marker))
+                or os.path.lexists(Path(ledger_path).with_name(ROLLBACK_REQUESTED_NAME))):
+            print("CH1_CH2_WORKER_STOPPED reason=owner_or_security_halt", flush=True)
+            return 2
 
     # Preflight the two runtime sinks BEFORE the loop starts. If either is not
     # writable (permission-denied, read-only drive, missing parent, invalid path),
@@ -5583,7 +5434,7 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
         return 2
-    if clear_security_halt_marker(ledger_path):
+    if not managed_windows and clear_security_halt_marker(ledger_path):
         # A stale marker from a previous halt was only cleared because the worker is
         # actually starting again; a fresh tamper rewrites it before exiting.
         print(
@@ -5610,13 +5461,14 @@ def main(argv: list[str] | None = None) -> int:
         write_update_health_confirmed(ledger_path, str((live_manifest or {}).get("version", "?")))
         print(f"CH1_CH2_WORKER_BOOT_PROBE_OK detail={boot_detail}", flush=True)
 
-    # Kit v11.15+: first boot on a new kit version refreshes the long-lived
-    # sidecar consoles (they would otherwise run the swapped-out code forever).
+    # Status only: the supervisor, not this worker, owns the process generation.
     try:
         sidecar_epoch = ensure_sidecar_epoch(ledger_path)
     except Exception:  # noqa: BLE001 - epoch must never break boot
         sidecar_epoch = {"schema": SIDECAR_EPOCH_SCHEMA, "state": "epoch_error",
                          "version": None, "written": False}
+    phone_kit_version = (sidecar_epoch.get("version") if _PACKAGED_WORKER and root == ROOT
+                         and _resolve_kit_root_from_ledger(ledger_path) == root.parent else None)
     print(f"CH1_CH2_WORKER_SIDECAR_EPOCH state={sidecar_epoch.get('state')} "
           f"version={sidecar_epoch.get('version')}", flush=True)
 
@@ -5643,9 +5495,6 @@ def main(argv: list[str] | None = None) -> int:
         "http_restarts": 0,
     }
     lock = Lock()
-    # Kit v11.39: bounded local self-heal of the phone assets before binding.
-    # A failure never blocks the read-only worker; it renders a visible fallback.
-    state_ref["phone_pwa_state"] = _ensure_pwa_assets(root)
     server: HTTPServer | None = None
     if args.health_port > 0:
         server = _start_health_server(args.health_host, args.health_port, state_ref, lock,
@@ -5683,11 +5532,10 @@ def main(argv: list[str] | None = None) -> int:
                 print("CH1_CH2_WORKER_STOPPED reason=dead_man_switch_or_kill_switch", flush=True)
                 return 2
 
-            # Bridge auto-updater restart hook (kit v11.7+): the updater swapped the
-            # kit code and dropped RESTART-FOR-UPDATE.flag next to the ledger. Clear
-            # it and exit cleanly (code 2, no STOP/PAUSE/SECURITY-HALT) so the START
-            # watchdog restarts this worker with the new code. Not a halt, not a pause.
-            if clear_update_restart_marker(ledger_path):
+            # The V1 owner drains the entire old generation. Only it may
+            # consume the restart signal after a checked boot.
+            if (os.path.lexists(Path(ledger_path).with_name(UPDATE_RESTART_MARKER_NAME))
+                    if managed_windows else clear_update_restart_marker(ledger_path)):
                 print("CH1_CH2_WORKER_RESTART_FOR_UPDATE reason=auto_updater_applied", flush=True)
                 return 2
 
@@ -5738,6 +5586,8 @@ def main(argv: list[str] | None = None) -> int:
                 print("CH1_CH2_WORKER_STOPPED reason=ledger_integrity_tamper_detected", flush=True)
                 return 2
             except (OSError, RuntimeError, ValueError) as exc:
+                with lock:
+                    state_ref.pop("live_readiness", None)
                 if args.once:
                     print(f"CH1_CH2_WORKER_ERROR reason={type(exc).__name__}", file=sys.stderr)
                     return 1
@@ -5925,7 +5775,7 @@ def main(argv: list[str] | None = None) -> int:
                             "sidecar_epoch": {
                                 "state": str((sidecar_epoch or {}).get("state", "unknown")),
                                 "version": (sidecar_epoch or {}).get("version"),
-                                "spawned": _epoch_spawned_summary(sidecar_epoch),
+                                "spawned": {},
                             },
                             "supervisor": {
                                 "state": str(supervisor_receipt.get("state", "unknown")),
@@ -5954,15 +5804,16 @@ def main(argv: list[str] | None = None) -> int:
                 try:
                     live_dir = _ensure_outside_repo(args.live_dir, root)
                     live_dir.mkdir(parents=True, exist_ok=True)
-                    readiness = _build_live_readiness(report, cycle, root)
+                    readiness = _build_live_readiness(report, cycle, root, kit_version=phone_kit_version)
                     tmp = live_dir / ".live-readiness.json.tmp"
                     tmp.write_text(json.dumps(readiness, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                     tmp.replace(live_dir / "live-readiness.json")
                     with lock:
                         state_ref["live_readiness"] = readiness
-                    _write_system_manifest(root, live_dir)
-                    # Kit v11.39: keep the phone HTML beside readiness so the
-                    # Drive mirror can carry a visible, provable PWA artifact.
+                    if not managed_windows:  # The owned scheduler writes this file.
+                        _write_system_manifest(root, live_dir)
+                    # The existing local runtime preview may copy the reviewed
+                    # HTML only. Neither this copy nor /phone proves delivery.
                     pwa_html = _read_pwa_asset(root, "live-status.html")
                     if pwa_html is not None:
                         html_tmp = live_dir / ".live-status.html.tmp"

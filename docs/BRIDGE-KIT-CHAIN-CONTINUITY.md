@@ -2,6 +2,12 @@
 
 Status: evidence-linked engineering record; **not** a claim of live device access, and not an install/run instruction.
 
+## Current resume distinctions and existing alternate path
+
+Owner explicitly reports Windows laptop ON,Wi-Fi ON,24/7available;do not repeatedly ask to power on or reinstall. This is Owner-attested availability,not a fresh authenticated session observation. Static contract flags and GitHub runner-list403cannot establish laptop outage or negate prior operation.
+
+An already implemented alternate observation surface is the existing worker's read-only phone PWA at `/phone` with `/live-readiness.json`,served over an existing reachable Wi-Fi/Tailscale connection. See `tests/test_phone_pwa_bridge_v1139.py` and `deployment/ch1_ch2_worker/worker.py`. This is not a new transport,GitHub-hosted workflow or remote repair shell;POST is refused and missing/stale status stays UNKNOWN. The sandbox has not established that device route and must not invent a hostname,probe arbitrary private networks or claim its fixture server is the Owner laptop. Existing mirror binding/capture and read-only PWA are distinct components to reconcile,not evidence that key-based remote execution already works. Focused PWA/bridge-contract/inventory-safety/resume/routing77PASS128subtests1.50s;these are synthetic/local tests,not live device observations. Preserve existing deployment and keys;no duplicate runner or public inbound listener needed for this observation surface.
+
 ## Owner report and previous-agent gap
 
 The owner says the laptop bridge and its key were already created and used for the earlier live/automatic workflow, while a separate agent produced the laptop kit. Record that as owner-provided history. The repo/provider evidence now available does not show those two paths connected: it shows bridge artifacts and kit artifacts side by side, but no authenticated key hand-off, no live bridge session, and no bridge agent launched by the kit's 24/7 start script. The earlier handoff confused “bridge code/key exists” with “bridge is connected to the current kit and proven live.”
@@ -61,6 +67,46 @@ At PR head `07e2382e23d5d7ada182e86da8a038de787197a0`, pull-request run `4521599
 ## Post-staging device/status cross-check
 After the clean v11.31 pair was staged in the Drive sync root, the Drive updater receipt still reported `current_version=11.30.0`, candidates only through 11.30, and `uploads_performed=0`, with its last update at 2026-11-23T14:00:50Z. The heartbeat entry reports runtime/supervisor version 11.23, supervisor `degraded`, executor `report_missing`, legal hook `BLOCKED_CONSENT`, publish authorization false, and runtime mirror proof missing; its Drive metadata modified time is 2026-11-22T14:30:48Z. The mirror receipt reports source v11.23 to destination v11.17, `secrets_copied=0`, last pass 2026-11-23T14:05:10Z. These provider timestamps are later than the trusted session date (2026-11-21), so freshness is not established; they do establish the status records disagree with each other and none verifies v11.31 installation. The laptop bridge contract gate still reports no remote access and live bridge readiness 0. Do not edit any status JSON to simulate an install; wait for an authentic device-generated receipt.
 
+## Owner-approved persistent Actions runner — installation pending
+
+Owner approved a persistent runner service with automatic restart and no routine
+registration prompts. Screenshot `IMG_5852.png` shows the repository Settings →
+Actions → Runners page saying **There are no runners configured**. This directly
+observes repository registration state; it does not invalidate the separately
+reported laptop bridge or establish that the laptop is offline.
+
+Deployment constraints for the existing CI, not a second bridge:
+
+- Preserve current hosted routing until Linux compatibility and isolated local
+  execution are verified. The control-plane uses Ubuntu and Bash; a Windows label
+  is not a compatible replacement. Prefer a dedicated Linux VM without personal
+  drive/shared-folder mounts, host credentials, or administrator access. WSL alone
+  must not be represented as isolation from the Windows owner files.
+- Registration uses a short-lived GitHub runner-registration token **locally**.
+  Never embed it in an Owner signature, ZIP, Drive file, workflow, log, or chat.
+  The subsequently registered runner keeps its own credentials locally under
+  restricted permissions. Neither the token nor those credentials prove Owner
+  publishing authorization.
+- Persistent service under a dedicated unprivileged account, automatic restart
+  and boot startup are the target. Registration/service installation has not
+  occurred in this session. Do not claim a Windows-native or Linux-VM service
+  exists merely because these instructions exist.
+- Before routing any work, pin the intended repository and runner labels, limit
+  workflow/token permissions, and verify trusted-job isolation. Do not send
+  arbitrary PR/fork code or `pull_request_target` checkouts to the Owner laptop.
+  Existing multiple event types mean a blanket `runs-on: self-hosted` replacement
+  is not an acceptable migration. A persistent personal-machine runner is not
+  safe for untrusted jobs merely because fork approval is enabled.
+- Verify one bounded trusted job, source identity, service restart, no publishing
+  authority, and log redaction before sustained observation. CI service health,
+  content automation, bridge health and actual 24-hour uptime are distinct.
+
+Current blockers are technical, not missing Owner consent: this integration's
+runner API returns403 and this session has no authenticated execution channel to
+the laptop. No credentials were requested, service installed, workflow rerouted,
+package auto-consumed, or PR merged by recording this approval. Do not ask the
+Owner to approve the same permanent-service design again on the next run.
+
 ## Owner-only one-time pairing tool (2026-11-30, branch `arena/3afb2d07-youtube-uploader`)
 
 **Why:** the Owner asked whether this session could run local commands on the Windows laptop and configure the one-time pairing there. It cannot: this session is a Linux sandbox with no device access. Per the Owner's fallback ("build it from the old bridge or Drive"), the pairing ceremony was built as a portable tool the Owner runs on the laptop.
@@ -72,7 +118,7 @@ After the clean v11.31 pair was staged in the Drive sync root, the Drive updater
 - `bridge/owner-pairing/README.md` — Owner steps; keep the folder OUTSIDE the installed kit (integrity guard treats unlisted in-kit files as planted) and point `--kit-root` at it.
 - `tests/test_owner_pairing.py` — 32 tests, real OpenSSL, throwaway Owner key patched in-process only (the tool has no trust-anchor switch by design). Covers happy path, replay, tampered signature, rewritten payload, other-device approval, wrong owner key, key-inside-state, kill switch, session hash/expiry, revoke, pins, no-network.
 
-**Trust anchor and contract binding:** the pinned Owner key is the already-approved public-only Drive `owner-pub.pem` (ID `1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3`), the same SPKI `scripts/ch1_launch_schedule_gate.py` pins (SHA-256 `ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94`). The approval is bound to `contract_sha256` `80bac951…f7e19` of `config/laptop-owner-approval-bridge-contract.json`, byte-identical to the kit mirror; drift refuses. The retired `BRIDGE-LAPTOP` code and its private key were not read, reused or revived; only the Ed25519 pattern carries forward.
+**Trust anchor and contract binding:** the pinned Owner key is the already-approved public-only Drive `owner-pub.pem` (ID `1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3`), the same SPKI `scripts/ch1_launch_schedule_gate.py` pins (SHA-256 `ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94`). The approval is bound to `contract_sha256` `20737f476cd2c9087e66ec4787887f0780d940f6198cbba4b2a3638d77599010` of `config/laptop-owner-approval-bridge-contract.json`, byte-identical to the kit mirror; drift refuses. The original main-branch pin was `80bac951…f7e19`; the PR218 base-sync updated it after verifying that the only contract difference was the explanatory `truth` text, with permissions and security requirements unchanged. The retired `BRIDGE-LAPTOP` code and its private key were not read, reused or revived; only the Ed25519 pattern carries forward.
 
 **Not done / not claimed:** no laptop run, no device observation, no transport or live session (`transport: NONE_PAIRING_ONLY`), no contract flag flipped, no Drive/Dropbox change, nothing from the protected vault read. A live bridge still needs a separately reviewed outbound relay that verifies the receipt and the three read-only verbs; the receipt alone reaches nothing. The new paths are not in `SCOPED_PATHS`, so the scoped PR lane cannot validate them without a bootstrap (control change) or an Owner-direct merge. CI remains billing-gated per earlier records; evidence here is local.
 

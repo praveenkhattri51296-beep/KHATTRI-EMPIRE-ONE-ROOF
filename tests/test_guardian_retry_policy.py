@@ -180,30 +180,38 @@ class GuardianRetryPolicyTests(unittest.TestCase):
             Plan(Action.RETRY_SUGGESTION, Reason.TRANSIENT_READ_ONLY, fake_secret)
 
     def test_exhaustive_fixture_matrix_never_suggests_write_or_unsafe_retries(self):
+        checked = 0
         for failure in Failure:
             cooldowns = (None, 0, 30, 86_400) if failure is Failure.RATE_LIMIT else (None,)
             for operation in Operation:
                 for isolated in (True, False):
                     for retries in range(4):
                         for cooldown in cooldowns:
-                            with self.subTest(failure=failure, operation=operation, isolated=isolated,
-                                              retries=retries, cooldown=cooldown):
-                                plan = self.plan(failure=failure, operation=operation,
-                                                 retries_completed=retries,
-                                                 assume_isolated_fixture=isolated,
-                                                 retry_after_seconds=cooldown)
-                                if failure in (Failure.STOP, Failure.MONITOR_MISSING, Failure.SHARED_SECURITY):
-                                    self.assertIs(plan.action, Action.HOLD_ALL)
-                                if plan.action is Action.RETRY_SUGGESTION:
-                                    self.assertTrue(isolated)
-                                    self.assertIs(operation, Operation.READ_ONLY_PROBE)
-                                    self.assertIn(failure, (Failure.TRANSIENT, Failure.RATE_LIMIT))
-                                    self.assertLess(retries, 3)
-                                    if failure is Failure.RATE_LIMIT:
-                                        self.assertIsNotNone(cooldown)
-                                        self.assertGreaterEqual(plan.delay_seconds, cooldown)
-                                else:
-                                    self.assertIsNone(plan.delay_seconds)
+                            for jitter in range(4):
+                                with self.subTest(failure=failure, operation=operation, isolated=isolated,
+                                                  retries=retries, cooldown=cooldown, jitter=jitter):
+                                    checked += 1
+                                    plan = self.plan(failure=failure, operation=operation,
+                                                     retries_completed=retries,
+                                                     assume_isolated_fixture=isolated,
+                                                     retry_after_seconds=cooldown, jitter_seconds=jitter)
+                                    if failure in (Failure.STOP, Failure.MONITOR_MISSING, Failure.SHARED_SECURITY):
+                                        self.assertIs(plan.action, Action.HOLD_ALL)
+                                    if plan.action is Action.RETRY_SUGGESTION:
+                                        self.assertTrue(isolated)
+                                        self.assertIs(operation, Operation.READ_ONLY_PROBE)
+                                        self.assertIn(failure, (Failure.TRANSIENT, Failure.RATE_LIMIT))
+                                        self.assertLess(retries, 3)
+                                        base = 5 * (2 ** retries)
+                                        if failure is Failure.RATE_LIMIT:
+                                            base = max(base, cooldown)
+                                        self.assertEqual(plan.delay_seconds, base + jitter)
+                                        if failure is Failure.RATE_LIMIT:
+                                            self.assertIsNotNone(cooldown)
+                                            self.assertGreaterEqual(plan.delay_seconds, cooldown)
+                                    else:
+                                        self.assertIsNone(plan.delay_seconds)
+        self.assertEqual(checked, 1056)
 
         invalid = (
             (Action.HOLD_ALL, Reason.TRANSIENT_READ_ONLY, None),

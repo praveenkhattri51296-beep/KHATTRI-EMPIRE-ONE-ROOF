@@ -15,6 +15,12 @@ def utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _validate_run_id(run_id: Any) -> None:
+    """Require a positive SQLite row ID, never its coercible lookalikes."""
+    if type(run_id) is not int or not 1 <= run_id <= 2**63 - 1:
+        raise ValueError('run_id must be a positive SQLite integer')
+
+
 class Memory:
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -74,17 +80,23 @@ class Memory:
 
     def remember(self, key: str, value: Any, *, source: str = "system", lock: bool = False,
                  owner_override: bool = False) -> bool:
-        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True)
+        # Truthy strings or integers must not unlock a protected rule. This
+        # validates flags only; caller authentication remains a separate gate.
+        if type(lock) is not bool or type(owner_override) is not bool:
+            raise ValueError("memory lock flags must be booleans")
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False)
         now = utcnow()
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             old = db.execute("SELECT locked FROM facts WHERE key=?", (key,)).fetchone()
             if old and old["locked"] and not owner_override:
                 return False
+            effective_lock = lock or bool(old and old['locked'])
             db.execute("""INSERT INTO facts(key,value,locked,source,updated_at) VALUES(?,?,?,?,?)
                 ON CONFLICT(key) DO UPDATE SET value=excluded.value, locked=excluded.locked,
                 source=excluded.source, updated_at=excluded.updated_at""",
-                (key, encoded, int(lock or bool(old and old["locked"])), source, now))
-        self.audit("memory.updated", {"key": key, "source": source, "locked": lock})
+                (key, encoded, int(effective_lock), source, now))
+            self._append_audit(db, "memory.updated", {"key": key, "source": source, "locked": effective_lock})
         return True
 
     def recall(self, key: str, default: Any = None) -> Any:
@@ -98,27 +110,34 @@ class Memory:
         return [{**dict(r), "value": json.loads(r["value"]), "locked": bool(r["locked"])} for r in rows]
 
     def audit(self, event: str, payload: dict[str, Any], *, writer_id: str = "system") -> str:
-        if not writer_id or len(writer_id) > 80 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in writer_id):
-            raise ValueError("writer_id must be 1-80 safe identifier characters")
-        body = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        now = utcnow()
         with self.db() as db:
-            # BEGIN IMMEDIATE makes read-head + append atomic across processes. Writers
-            # have independent logical chains even though SQLite serializes the commit.
             db.execute("BEGIN IMMEDIATE")
-            row = db.execute(
-                "SELECT writer_seq,hash FROM audit WHERE chain_version=2 AND writer_id=? ORDER BY writer_seq DESC LIMIT 1",
-                (writer_id,),
-            ).fetchone()
-            writer_seq = int(row["writer_seq"])+1 if row else 1
-            previous = row["hash"] if row else "0" * 64
-            digest = hashlib.sha256(
-                f"v2\n{writer_id}\n{writer_seq}\n{previous}\n{now}\n{event}\n{body}".encode()
-            ).hexdigest()
-            db.execute(
-                "INSERT INTO audit(created_at,event,payload,previous_hash,hash,writer_id,writer_seq,chain_version) VALUES(?,?,?,?,?,?,?,2)",
-                (now,event,body,previous,digest,writer_id,writer_seq),
-            )
+            return self._append_audit(db, event, payload, writer_id=writer_id)
+
+    def _append_audit(self, db: sqlite3.Connection, event: str, payload: dict[str, Any],
+                      *, writer_id: str = "system") -> str:
+        """Append within the caller's write transaction; never commit separately.
+
+        BEGIN IMMEDIATE serializes head selection with state changes. Hash
+        encoding and independent per-writer chains remain unchanged.
+        """
+        if not isinstance(writer_id, str) or not writer_id or len(writer_id) > 80 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in writer_id):
+            raise ValueError("writer_id must be 1-80 safe identifier characters")
+        body = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        now = utcnow()
+        row = db.execute(
+            "SELECT writer_seq,hash FROM audit WHERE chain_version=2 AND writer_id=? ORDER BY writer_seq DESC LIMIT 1",
+            (writer_id,),
+        ).fetchone()
+        writer_seq = int(row["writer_seq"])+1 if row else 1
+        previous = row["hash"] if row else "0" * 64
+        digest = hashlib.sha256(
+            f"v2\n{writer_id}\n{writer_seq}\n{previous}\n{now}\n{event}\n{body}".encode()
+        ).hexdigest()
+        db.execute(
+            "INSERT INTO audit(created_at,event,payload,previous_hash,hash,writer_id,writer_seq,chain_version) VALUES(?,?,?,?,?,?,?,2)",
+            (now,event,body,previous,digest,writer_id,writer_seq),
+        )
         return digest
 
     def verify_audit(self) -> bool:
@@ -151,21 +170,43 @@ class Memory:
 
     def start_run(self) -> int:
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
             cur = db.execute("INSERT INTO runs(started_at,status) VALUES(?,?)", (utcnow(), "running"))
             run_id = int(cur.lastrowid)
-        self.audit("run.started", {"run_id": run_id})
+            self._append_audit(db, "run.started", {"run_id": run_id})
         return run_id
 
     def add_result(self, run_id: int, agent: str, status: str, detail: dict[str, Any]) -> None:
+        _validate_run_id(run_id)
+        if not isinstance(detail, dict):
+            raise ValueError('agent result detail must be an object')
         with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            run = db.execute('SELECT status,finished_at FROM runs WHERE id=?', (run_id,)).fetchone()
+            if run is None or run['status'] != 'running' or run['finished_at'] is not None:
+                raise ValueError('results require an active run')
             db.execute("INSERT INTO agent_results(run_id,agent,status,detail,created_at) VALUES(?,?,?,?,?)",
-                       (run_id, agent, status, json.dumps(detail, sort_keys=True), utcnow()))
+                       (run_id, agent, status, json.dumps(detail, sort_keys=True, allow_nan=False), utcnow()))
 
     def finish_run(self, run_id: int, status: str, summary: dict[str, Any]) -> None:
+        _validate_run_id(run_id)
+        if not isinstance(summary, dict):
+            raise ValueError('run summary must be an object')
+        encoded = json.dumps(summary, sort_keys=True, allow_nan=False)
         with self.db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            run = db.execute('SELECT status,summary,finished_at FROM runs WHERE id=?', (run_id,)).fetchone()
+            if run is None:
+                raise ValueError('cannot finish a missing run')
+            if run['finished_at'] is not None:
+                if run['status'] == status and run['summary'] == encoded:
+                    return  # Exact replay preserves timestamps, results and audit.
+                raise ValueError('completed run conflicts with requested completion')
+            if run['status'] != 'running':
+                raise ValueError('completion requires an active run')
             db.execute("UPDATE runs SET finished_at=?,status=?,summary=? WHERE id=?",
-                       (utcnow(), status, json.dumps(summary, sort_keys=True), run_id))
-        self.audit("run.finished", {"run_id": run_id, "status": status})
+                       (utcnow(), status, encoded, run_id))
+            self._append_audit(db, "run.finished", {"run_id": run_id, "status": status})
 
     def snapshot(self) -> dict[str, Any]:
         with self.db() as db:

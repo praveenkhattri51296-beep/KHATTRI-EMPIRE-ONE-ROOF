@@ -91,11 +91,21 @@ def parse_capability_advertisement(raw: bytes) -> TransportCapabilities:
 
 def read_v2_advertisement(stream) -> bytes:
     """Read only a v2 capability stream, stopping before any v1 refs payload."""
+    consumed = 0
+
     def read_exact(length: int) -> bytes:
-        data = stream.read(length)
-        if not isinstance(data, bytes) or len(data) != length:
-            raise TransportError('Git capability metadata incomplete')
-        return data
+        nonlocal consumed
+        if consumed + length > MAX_CAPABILITY_BYTES:
+            raise TransportError('Git capability metadata over budget')
+        data = bytearray()
+        while len(data) < length:
+            remaining = length - len(data)
+            chunk = stream.read(remaining)
+            if not isinstance(chunk, bytes) or not chunk or len(chunk) > remaining:
+                raise TransportError('Git capability metadata incomplete')
+            data.extend(chunk)
+            consumed += len(chunk)
+        return bytes(data)
 
     def header_for(payload: bytes) -> bytes:
         return f'{len(payload) + 4:04x}'.encode('ascii')

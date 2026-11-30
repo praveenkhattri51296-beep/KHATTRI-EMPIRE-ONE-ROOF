@@ -7,28 +7,28 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 ROOT=Path(__file__).resolve().parents[1]
-def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
+try:
+ from scripts.rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+except ModuleNotFoundError:  # direct script execution
+ from rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+def load(path):return _load_evidence(Path(path))
 def parse_time(value):
  try:
   dt=datetime.fromisoformat(str(value).replace('Z','+00:00'));return dt if dt.tzinfo else None
  except (TypeError,ValueError):return None
 def forbidden_keys(value:Any,forbidden:set[str])->set[str]:
- out=set()
- if isinstance(value,dict):
-  for key,item in value.items():
-   if key in forbidden:out.add(key)
-   out|=forbidden_keys(item,forbidden)
- elif isinstance(value,list):
-  for item in value:out|=forbidden_keys(item,forbidden)
- return out
+ return _forbidden_keys(value,forbidden)
 def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  now=now or datetime.now(timezone.utc);contract=load(root/'toonbaazi/production/platform-policy-review-contract.json');selection=load(root/contract['candidate_source']);path=root/contract['receipt_path'];fail=[]
  base={'version':1,'generated_at':now.isoformat(),'episode':contract['episode'],'candidate_sha256':selection['active_script_sha256'],'current_official_policy_passed':False,'publish_authorized':False,'monetization_guaranteed':False}
- if not path.is_file():return {**base,'ok':True,'state':'PENDING_OFFICIAL_POLICY_REVIEW','present':False,'failures':[],'truth':'The policy intake process is ready, but no dated official-source receipt exists. Missing evidence remains pending, never passed.'},[]
+ try:path.lstat()
+ except FileNotFoundError:return {**base,'ok':True,'state':'PENDING_OFFICIAL_POLICY_REVIEW','present':False,'failures':[],'truth':'The policy intake process is ready, but no dated official-source receipt exists. Missing evidence remains pending, never passed.'},[]
+ except OSError:
+  fail.append('receipt presence is unconfirmed');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
  try:r=load(path)
  except (OSError,ValueError):
   fail.append('platform-policy receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
- if r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256']:fail.append('schema, episode or exact Revision 4 hash mismatch')
+ if type(r.get('schema')) is not int or r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256']:fail.append('schema, episode or exact Revision 4 hash mismatch')
  for field in contract['required_true']:
   if r.get(field) is not True:fail.append(f'required evidence is not true: {field}')
  sources=r.get('sources',[]);required=set(contract['required_source_topics']);topics=[]
@@ -47,6 +47,7 @@ def evaluate(root:Path=ROOT,now:datetime|None=None)->tuple[dict,list[str]]:
  if set(assessments)!=needed or any(assessments.get(key)!='PASS' for key in needed):fail.append('all required policy assessments must pass')
  conflicts=r.get('conflicts',[])
  if not isinstance(conflicts,list):fail.append('conflicts must be a list');conflicts=[]
+ if any(not isinstance(row,dict) for row in conflicts):fail.append('conflict entries must be objects')
  unresolved=[row for row in conflicts if isinstance(row,dict) and row.get('state')!='RESOLVED']
  if unresolved:fail.append('unresolved policy conflicts remain')
  if r.get('conclusion')!='PASS':fail.append('policy conclusion is not PASS')

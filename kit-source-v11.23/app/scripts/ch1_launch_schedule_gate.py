@@ -13,7 +13,8 @@ import stat
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,10 @@ SCHEDULE_REL = Path("config/ch1-youtube-launch-schedule.json")
 ASSETS_REL = Path("config/ch1-selected-assets.json")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 TIME_UTC_RE = re.compile(r"^(14:[0-5][0-9]|15:[0-5][0-9]|16:[0-3][0-9])$")
+CLOCK_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+SLOT_ID_RE = re.compile(r"[A-Z0-9][A-Z0-9_]{0,63}")
+IST_ZONE = "Asia/Kolkata"
+IST_OFFSET_MINUTES = 5 * 60 + 30
 YOU_HOOK_RE = re.compile(r"\byou(?:r|rs|'re|'ve|'ll|'d)?\b", re.IGNORECASE)
 # Owner's own banned-copy class: no diagnostic or fear-based claims in the
 # packaging a viewer reads. Only a NEGATIVE claim is refused; the same words are
@@ -98,6 +103,20 @@ def _deny_all_slot_consent(slot_id: str) -> bool:
     return False
 
 
+def _ist_clock(utc_clock: Any) -> str | None:
+    """Convert the declared UTC minute-of-day, not the host's local clock."""
+    if not isinstance(utc_clock, str) or not CLOCK_RE.fullmatch(utc_clock):
+        return None
+    hour, minute = map(int, utc_clock.split(":"))
+    hours, minutes = divmod((hour * 60 + minute + IST_OFFSET_MINUTES) % (24 * 60), 60)
+    return f"{hours:02d}:{minutes:02d}"
+
+
+def _matching_clocks(utc_clock: Any, ist_clock: Any) -> bool:
+    converted = _ist_clock(utc_clock)
+    return converted is not None and converted == ist_clock
+
+
 def validate_schedule(
     schedule: dict[str, Any],
     selected_assets: dict[str, Any],
@@ -131,10 +150,8 @@ def validate_schedule(
 
     guard = schedule.get("lifetime_guardrails")
     if not isinstance(guard, dict) or not (
-        # RULE 9/33 (FILE 04 Section E4): the static publish_authorized=false lock
-        # is deleted. Config now binds publish authority to this gate, and may never
-        # self-authorize: a truthy publish_authorized here, or a wrong authority
-        # marker, is still a hard failure.
+        # Project-wide declarations cannot authorize a slot. Exact per-slot
+        # consent and the existing execution locks remain separate requirements.
         guard.get("publish_authority") == "gate_derived_per_slot"
         and guard.get("publish_authorized") in (None, False)
         and guard.get("automated_direct_youtube_push_allowed") is False
@@ -203,15 +220,26 @@ def validate_schedule(
         or policy.get("shorts_cadence_hours") != 48
     ):
         failures.append("schedule policy delete/unlist/cadence safety drift")
+    if not isinstance(policy, dict) or policy.get("timezone_display") != IST_ZONE:
+        failures.append("schedule display timezone must be Asia/Kolkata")
 
-    assets_by_key = {
-        a["key"]: a for a in selected_assets.get("assets", []) if isinstance(a, dict) and "key" in a
-    }
+    # A last-row-wins asset map can conceal conflicting locked originals.
+    assets_by_key = {}
+    asset_rows = selected_assets.get("assets") if isinstance(selected_assets, dict) else None
+    if not isinstance(asset_rows, list):
+        failures.append("selected asset collection must be a list")
+        asset_rows = []
+    for asset in asset_rows:
+        key = asset.get("key") if isinstance(asset, dict) else None
+        if not isinstance(key, str) or not key.strip() or key in assets_by_key:
+            failures.append("ambiguous selected asset identity")
+            continue
+        assets_by_key[key] = asset
     slots = schedule.get("slots")
+    seen_ids: set[str] = set()
     if not isinstance(slots, list) or len(slots) < 5:
         failures.append("expected at least 5 scheduled slots")
     else:
-        seen_ids: set[str] = set()
         seen_titles: set[str] = set()
         seen_thumbnail_sha: dict[str, str] = {}
         prev_day = 0
@@ -219,19 +247,25 @@ def validate_schedule(
             if not isinstance(slot, dict):
                 failures.append("malformed slot entry")
                 continue
-            sid = str(slot.get("slot_id", ""))
-            if not sid or sid in seen_ids:
+            sid = slot.get("slot_id")
+            if not isinstance(sid, str) or not SLOT_ID_RE.fullmatch(sid):
+                failures.append("slot_id must be a canonical nonempty ID")
+                continue
+            if sid in seen_ids:
                 failures.append(f"duplicate or missing slot_id: {sid}")
+                continue
             seen_ids.add(sid)
             slot_flag = slot.get("publish_authorized")
             if type(slot_flag) is not bool:
                 failures.append(f"slot publish_authorized must be an explicit boolean: {sid}")
-            elif slot_flag and not verify(sid):
+            elif slot_flag and verify(sid) is not True:
                 failures.append(f"slot publish_authorized claims a green gate with no verified owner consent: {sid}")
             if slot.get("language") != "en-US" or slot.get("dubbing") is not False:
                 failures.append(f"slot violates english-only no-dubbing rule: {sid}")
             if not TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
                 failures.append(f"slot outside global prime-time UTC window: {sid}")
+            if not _matching_clocks(slot.get("publish_time_utc"), slot.get("publish_time_ist")):
+                failures.append(f"slot UTC and Asia/Kolkata times disagree: {sid}")
             day = slot.get("day_offset")
             if type(day) is not int or day <= prev_day:
                 failures.append(f"slot day_offset not strictly increasing: {sid}")
@@ -249,7 +283,7 @@ def validate_schedule(
             akey = slot.get("asset_key")
             status = str(slot.get("asset_status", ""))
             if akey is not None:
-                ref = assets_by_key.get(akey)
+                ref = assets_by_key.get(akey) if isinstance(akey, str) else None
                 if not ref or slot.get("sha256") != ref.get("sha256") or slot.get("filename") != ref.get("name"):
                     failures.append(f"locked asset hash/name mismatch for slot: {sid}")
             elif status.startswith("LOCKED_V4_"):
@@ -306,7 +340,7 @@ def validate_schedule(
     ):
         failures.append("schedule boundary overclaim detected")
 
-    failures.extend(_staging_failures(schedule.get("cross_platform_staging")))
+    failures.extend(_staging_failures(schedule.get("cross_platform_staging"), seen_ids))
     failures.extend(_queue_failures(schedule))
     return failures
 
@@ -332,11 +366,6 @@ STAGED_SAFETY_FALSE_KEYS = (
     "credential_shared_across_platforms",
 )
 STAGED_SAFETY_TRUE_KEYS = ("manual_review_required",)
-# Scheduled slots for non-CH1 platforms are validated with the general 24h
-# clock, not CH1's Global Crossover window, which is CH1-only.
-STAGED_TIME_UTC_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
-
-
 # ---------------------------------------------------------------------------
 # SEVEN-DAY QUEUE VALIDATION (all four pillars, RULE 15 Zero-Mix)
 #
@@ -355,8 +384,10 @@ WEEKDAY_DAYS = 7
 
 def _minutes(hhmm: Any) -> int | None:
     """'20:30' -> 1230. Returns None when the value is not a 24h clock time."""
+    if not isinstance(hhmm, str) or not CLOCK_RE.fullmatch(hhmm):
+        return None
     try:
-        hours, minutes = str(hhmm).split(":")
+        hours, minutes = hhmm.split(":")
         h, m = int(hours), int(minutes)
     except (ValueError, AttributeError):
         return None
@@ -423,14 +454,22 @@ def _queue_day_failures(pillar: str, day: Any, index: int,
         return [f"{where} is not an object"]
     failures: list[str] = []
 
-    if day.get("day") != index:
+    if not isinstance(day.get("claim"), str) or not day["claim"].strip():
+        failures.append(f"{pillar} queue day is missing its honest claim")
+    if type(day.get("day")) is not int or day.get("day") != index:
         failures.append(f"{where} has a non-sequential day number")
-    if not str(day.get("date", ""))[:4].isdigit():
+    raw_date = day.get("date")
+    try:
+        if not isinstance(raw_date, str) or date.fromisoformat(raw_date).isoformat() != raw_date:
+            raise ValueError("noncanonical date")
+    except ValueError:
         failures.append(f"{where} has no ISO date")
 
     # A day that claims no master cannot honestly carry a title, so RULE 16
     # packaging is demanded only where `locked` is true. A theme-only day must
     # declare that emptiness instead of leaving it to inference.
+    if pillar == "CH1" and type(day.get("locked")) is not bool:
+        failures.append(f"{where} requires an explicit boolean locked flag")
     if day.get("locked") is False and day.get("slot_id") is not None:
         failures.append(f"{where} is unlocked but still names a slot_id")
     if need_backup:
@@ -450,6 +489,9 @@ def _queue_day_failures(pillar: str, day: Any, index: int,
 
     # A published-time field must match the declared window, never drift outside
     # it. "no master" days still carry a time, because the calendar is the plan.
+    if ("publish_time_utc" in day or "publish_time_ist" in day) and not _matching_clocks(
+            day.get("publish_time_utc"), day.get("publish_time_ist")):
+        failures.append(f"{where} UTC and Asia/Kolkata times disagree")
     if "publish_time_ist" in day and not _in_window(
             day["publish_time_ist"],
             CH1_QUEUE_WINDOW_IST if pillar == "CH1" else CH2_QUEUE_WINDOW_IST):
@@ -483,13 +525,18 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     ch1 = schedule.get("seven_day_pre_staged_queue")
     if isinstance(ch1, dict):
         queues["CH1"] = ch1
+    elif "seven_day_pre_staged_queue" in schedule:
+        failures.append("CH1 queue must be an object")
 
-    platforms = (schedule.get("cross_platform_staging") or {}).get("platforms") or {}
+    staging = schedule.get("cross_platform_staging")
+    platforms = staging.get("platforms") if isinstance(staging, dict) else {}
     for name in ("CH2", "Instagram", "Facebook"):
         entry = platforms.get(name) if isinstance(platforms, dict) else None
         queue = entry.get("seven_day_queue") if isinstance(entry, dict) else None
         if isinstance(queue, dict):
             queues[name] = queue
+        elif isinstance(entry, dict) and "seven_day_queue" in entry:
+            failures.append(f"{name} queue must be an object")
 
     for pillar, queue in queues.items():
         days = queue.get("days")
@@ -517,14 +564,12 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
         dates = [str(d.get("date")) for d in days if isinstance(d, dict)]
         if len(set(dates)) != len(dates):
             failures.append(f"{pillar} queue repeats a date")
-        if any(not str(d.get("claim", "")).strip() for d in days if isinstance(d, dict)):
-            failures.append(f"{pillar} queue day is missing its honest claim")
 
         for index, day in enumerate(days, start=1):
             # `locked` exists only on the CH1 calendar; the social pillars have
             # no master concept yet, so every one of their days needs packaging.
             locked = day.get("locked") if isinstance(day, dict) else None
-            need_backup = True if locked is None else locked is True
+            need_backup = pillar != "CH1" or locked is None or locked is True
             failures.extend(
                 _queue_day_failures(pillar, day, index, need_backup=need_backup))
 
@@ -532,27 +577,32 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     # well-formed 64-hex string would pass -- 'f'*64 included -- and the queue
     # would claim a master that the manifest does not.
     slots = schedule.get("slots") if isinstance(schedule.get("slots"), list) else []
-    manifest = {s.get("slot_id"): s.get("sha256") for s in slots if isinstance(s, dict)}
-    for pillar, queue in queues.items():
-        if pillar != "CH1":
+    manifest = {row["slot_id"]: row for row in slots
+                if isinstance(row, dict) and isinstance(row.get("slot_id"), str)}
+    used_slots: set[str] = set()
+    ch1_days = queues.get("CH1", {}).get("days")
+    for day in ch1_days if isinstance(ch1_days, list) else []:
+        if not isinstance(day, dict) or day.get("locked") is not True:
             continue
-        for day in queue.get("days") or []:
-            if not isinstance(day, dict) or day.get("locked") is not True:
-                continue
-            slot_id, digest = day.get("slot_id"), day.get("sha256")
-            if slot_id not in manifest:
-                failures.append(
-                    f"CH1 queue names slot {slot_id!r} that the manifest does not hold")
-            elif manifest[slot_id] != digest:
-                failures.append(
-                    f"CH1 queue digest for {slot_id} disagrees with the slot manifest")
+        slot_id, digest = day.get("slot_id"), day.get("sha256")
+        if not isinstance(slot_id, str) or slot_id not in manifest:
+            failures.append("CH1 queue names a slot that the manifest does not hold")
+            continue
+        if slot_id in used_slots:
+            failures.append(f"CH1 queue repeats slot_id: {slot_id}")
+        used_slots.add(slot_id)
+        if manifest[slot_id].get("sha256") != digest:
+            failures.append(f"CH1 queue digest for {slot_id} disagrees with the slot manifest")
+        if manifest[slot_id].get("publish_time_utc") != day.get("publish_time_utc"):
+            failures.append(f"CH1 queue UTC time for {slot_id} disagrees with the slot manifest")
 
     # Cross-pillar leakage: the same master digest or the same title must never
     # appear in two pillars. This is RULE 15 checked against the data, not the prose.
     seen_digest: dict[str, str] = {}
     seen_title: dict[str, str] = {}
     for pillar, queue in queues.items():
-        for day in queue.get("days") or []:
+        days = queue.get("days")
+        for day in days if isinstance(days, list) else []:
             if not isinstance(day, dict):
                 continue
             digest = day.get("sha256")
@@ -576,7 +626,7 @@ def _queue_failures(schedule: dict[str, Any]) -> list[str]:
     return failures
 
 
-def _staging_failures(staging: Any) -> list[str]:
+def _staging_failures(staging: Any, ch1_ids: set[str]) -> list[str]:
     """Validate optional cross-platform staging without granting authority."""
     if staging is None:
         return []
@@ -603,6 +653,7 @@ def _staging_failures(staging: Any) -> list[str]:
         failures.append("cross-platform staging platforms block missing")
         return failures
 
+    slot_clocks: dict[str, str] = {}
     for name, expected in STAGED_PLATFORMS.items():
         entry = platforms.get(name)
         if not isinstance(entry, dict):
@@ -617,22 +668,45 @@ def _staging_failures(staging: Any) -> list[str]:
         slot = entry.get("time_slot")
         if not isinstance(slot, dict):
             failures.append(f"cross-platform staging missing time_slot: {name}")
-        elif slot.get("publish_authorized") is not False:
-            failures.append(f"cross-platform staging must not authorize slot publish: {name}")
+        else:
+            if slot.get("publish_authorized") is not False:
+                failures.append(f"cross-platform staging must not authorize slot publish: {name}")
+            clock = slot.get("publish_time_utc")
+            if slot.get("timezone") != IST_ZONE or _ist_clock(clock) is None:
+                failures.append(f"cross-platform staging has invalid UTC time or display zone: {name}")
+            else:
+                slot_clocks[name] = clock
 
     entry_slots = staging.get("aligned_time_slots")
     if entry_slots is not None:
         if not isinstance(entry_slots, list) or not entry_slots:
             failures.append("cross-platform staging aligned_time_slots invalid")
         else:
+            seen = set(ch1_ids)
+            seen_platforms: set[str] = set()
             for slot in entry_slots:
                 if not isinstance(slot, dict):
                     failures.append("cross-platform staging slot malformed")
                     continue
-                if slot.get("platform") not in platforms:
+                sid = slot.get("slot_id")
+                if not isinstance(sid, str) or not SLOT_ID_RE.fullmatch(sid) or sid in seen:
+                    failures.append("cross-platform staging slot_id is invalid or duplicate")
+                else:
+                    seen.add(sid)
+                platform = slot.get("platform")
+                utc = slot.get("publish_time_utc")
+                if not isinstance(platform, str) or platform not in STAGED_PLATFORMS or platform not in platforms:
                     failures.append("cross-platform staging slot names unknown platform")
-                if not STAGED_TIME_UTC_RE.fullmatch(str(slot.get("publish_time_utc", ""))):
+                else:
+                    if platform in seen_platforms:
+                        failures.append(f"cross-platform staging repeats aligned slot for: {platform}")
+                    seen_platforms.add(platform)
+                    if slot_clocks.get(platform) != utc:
+                        failures.append(f"aligned UTC time differs from the platform's slot: {platform}")
+                if _ist_clock(utc) is None:
                     failures.append("cross-platform staging slot has invalid UTC time")
+                elif slot.get("timezone") != IST_ZONE or not _matching_clocks(utc, slot.get("publish_time_ist")):
+                    failures.append("cross-platform staging slot UTC and Asia/Kolkata times disagree")
                 if slot.get("publish_authorized") is not False:
                     failures.append("cross-platform staging slot must not authorize publish")
     return failures
@@ -1176,13 +1250,428 @@ def verify_publish_consent(
     report["state"] = "CONSENT_VERIFIED_DRY_RUN"
     report["authorization_id"] = document.get("authorization_id")
     report["channel_id"] = channel_id
+    report["not_before_utc"] = document.get("not_before_utc")
     report["expires_at_utc"] = document.get("expires_at_utc")
+    report["max_uploads"] = max_uploads
+    report["signed_slot_asset_sha256"] = per_slot.get(slot_id)
+    report["signed_slot_thumbnail_sha256"] = per_thumb.get(slot_id)
     report["truth"] = (
         "Dry-run consent verification only. Reports whether an unexpired Ed25519-signed "
         "Owner authorization covers this slot and its exact asset hashes. Performs no "
         "upload, no deletion, no wipe and no network call. Phase 2+ executor not included."
     )
     return report
+
+
+# Both executable routes use the same sealed local lock and append a durable
+# witness before transport. It is not an approval or an alternate uploader.
+# Neither route creates bindings, rebases history or elects a different host.
+CROSS_DISPATCH_SCHEMA = "khattri-ch1-local-dispatch-binding-v2"
+CROSS_DISPATCH_LOCK = "legal-upload-reservation.lock"
+CH1_DISPATCH_HALT_MARKERS = (
+    "STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+    "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json", "RESTART-FOR-UPDATE.flag",
+)
+_CROSS_EXCLUDED = ("google drive", "googledrive", "my drive", "dropbox", "onedrive", "icloud", "box sync",
+                   "do not touch", "trading", "09-version-history", ".secure")
+
+
+class CrossDispatchHold(ValueError):
+    """Redacted fail-closed reason; never a new route or retry approval."""
+
+
+def _cross_plain(info: os.stat_result, kind) -> bool:
+    return (kind(info.st_mode) and info.st_ino > 0
+            and not getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _cross_local_id(path: Path) -> list[int]:
+    if (not path.is_absolute() or path.drive.startswith("\\\\") or ".." in path.parts
+            or any(part in str(path).casefold() for part in _CROSS_EXCLUDED)):
+        raise ValueError("unsafe route")
+    uid = getattr(os, "geteuid", lambda: None)()
+    for directory in (*reversed(path.parents), path):
+        info = directory.lstat()
+        if not _cross_plain(info, stat.S_ISDIR):
+            raise ValueError("linked route")
+        if uid is not None and info.st_mode & 0o022 and not (directory != path and info.st_mode & stat.S_ISVTX):
+            raise ValueError("writable route")
+    if uid is not None and info.st_uid != uid:
+        raise ValueError("route is not owned")
+    return [info.st_dev, info.st_ino]
+
+
+def _cross_stamp(info: os.stat_result, *, private: bool = False) -> tuple:
+    if (not _cross_plain(info, stat.S_ISREG) or info.st_nlink != 1 or
+            (hasattr(os, "geteuid") and (info.st_uid != os.geteuid() or info.st_mode & (0o077 if private else 0o022)))):
+        raise ValueError("unsafe state entry")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _cross_read(path: Path, limit: int, *, private: bool = False, offset: int = 0) -> bytes:
+    before = _cross_stamp(path.lstat(), private=private)
+    if not offset < before[2] <= limit:
+        raise ValueError("invalid state length")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    # Unbuffered so the lock seal read never touches the Windows byte-range lock at byte zero.
+    with os.fdopen(os.open(path, flags), "rb", buffering=0) as stream:
+        if _cross_stamp(os.fstat(stream.fileno()), private=private) != before:
+            raise ValueError("state open changed")
+        stream.seek(offset)
+        raw = stream.read(limit - offset + 1)
+        if (len(raw) != before[2] - offset or _cross_stamp(os.fstat(stream.fileno()), private=private) != before
+                or _cross_stamp(path.lstat(), private=private) != before):
+            raise ValueError("state read changed")
+    return raw
+
+
+_CROSS_STATE_BYTES = 256 * 1024
+_CROSS_RECORD_LIMIT = 256
+_CROSS_PIN_BYTES = 96 * 1024
+_CROSS_LOCK_BYTES = 40 * 1024
+_CROSS_HISTORY_BYTES = 4 * 1024 * 1024
+_CROSS_JOURNALS = {"root": ("ch1-dispatch-", "ch1-stock-ledger.json"),
+                   "kit": ("legal-upload-", "legal-uploads-ledger.jsonl")}
+_CROSS_WITNESS_ROW = re.compile(rb"(root|kit) ([A-Z0-9][A-Z0-9_]{0,63}) ([a-f0-9]{64})\n")
+
+
+def _cross_witnesses(tail: bytes) -> dict[str, tuple[str, str]]:
+    out: dict[str, tuple[str, str]] = {}
+    for line in tail.splitlines(keepends=True):
+        row = _CROSS_WITNESS_ROW.fullmatch(line)
+        if row is None or len(out) >= _CROSS_RECORD_LIMIT:
+            raise ValueError("unverified witness history")
+        lane, slot, digest = (value.decode("ascii") for value in row.groups())
+        if slot in out:
+            raise ValueError("ambiguous witness history")
+        out[slot] = (lane, digest)
+    return out
+
+
+def _cross_legacy(raw: bytes | None, lane: str, now: datetime) -> dict[str, str | None]:
+    if raw is None:
+        return {}
+    if lane == "root":
+        doc = parse_verified_consent_document(raw)
+        if (type(doc) is not dict or set(doc) != {"schema", "uploads"} or doc["schema"] != "khattri-ch1-stock-ledger-v1"
+                or type(doc["uploads"]) is not dict):
+            raise ValueError("invalid legacy history")
+        rows = ((slot, row, "recorded_at_utc") for slot, row in doc["uploads"].items())
+    else:
+        if not raw.endswith(b"\n"):
+            raise ValueError("incomplete legacy history")
+
+        def kit_rows():
+            for line in raw.splitlines():
+                row = parse_verified_consent_document(line)
+                if (type(row) is not dict or set(row) != {"slot_id", "video_id", "authorization_id", "privacy", "uploaded_utc"}
+                        or row["privacy"] != "private" or not isinstance(row["authorization_id"], str)
+                        or not row["authorization_id"].strip()):
+                    raise ValueError("invalid legacy history")
+                yield row["slot_id"], row, "uploaded_utc"
+        rows = kit_rows()
+    slots: dict[str, str | None] = {}
+    videos = set()
+    for slot, row, field in rows:
+        if (not isinstance(slot, str) or not SLOT_ID_RE.fullmatch(slot) or slot in slots
+                or type(row) is not dict or (lane == "root" and set(row) != {"video_id", field})
+                or not isinstance(row.get("video_id"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", row["video_id"])
+                or row["video_id"] in videos):
+            raise ValueError("invalid legacy history")
+        utc = row[field]
+        if lane == "kit" and isinstance(utc, str) and utc.endswith("+00:00"):
+            utc = utc[:-6] + "Z"
+        at = _parse_utc(utc)
+        if at is None or at > now or len(slots) >= _CROSS_RECORD_LIMIT:
+            raise ValueError("invalid legacy history time or size")
+        slots[slot] = row.get("authorization_id")
+        videos.add(row["video_id"])
+    return slots
+
+
+def _cross_journal(directory: Path, prefix: str) -> tuple[dict[str, Path], set[str]]:
+    claims: dict[str, Path] = {}
+    results: set[str] = set()
+    with os.scandir(directory) as entries:
+        for count, entry in enumerate(entries):
+            if count >= 4096:
+                raise ValueError("history directory too large")
+            name = entry.name
+            if not name.casefold().startswith(prefix):
+                continue
+            if name.casefold().endswith(".intent.json"):
+                slot = name[len(prefix):-len(".intent.json")]
+                if name != f"{prefix}{slot}.intent.json" or not SLOT_ID_RE.fullmatch(slot):
+                    raise ValueError("ambiguous claim")
+                claims[slot] = directory / name
+            elif name.casefold().endswith(".result.json"):
+                slot = name[len(prefix):-len(".result.json")]
+                if name != f"{prefix}{slot}.result.json" or not SLOT_ID_RE.fullmatch(slot):
+                    raise ValueError("ambiguous result")
+                results.add(slot)
+            if len(claims) + len(results) > _CROSS_RECORD_LIMIT:
+                raise ValueError("history too large")
+    return claims, results
+
+
+def _cross_kit_uses(claims: dict[str, Path], results: set[str], grant: str, now: datetime,
+                    pinned: dict[str, bytes]) -> int:
+    if results - claims.keys():
+        raise ValueError("orphan kit result")
+    uses = 0
+    fields = {"schema", "platform", "action", "channel_id", "slot_id", "grant_sha256", "asset_sha256",
+              "thumbnail_sha256", "claimed_at_utc"}
+    for slot, path in claims.items():
+        raw = pinned.get(path.name)
+        row = parse_verified_consent_document(raw if raw is not None else _cross_read(path, _CROSS_STATE_BYTES))
+        if (type(row) is not dict or set(row) != fields or row["schema"] != "khattri-kit-ch1-intent-v1"
+                or row["slot_id"] != slot or row["platform"] != "youtube" or row["action"] != "private_upload"
+                or row["channel_id"] != CH1_CONSENT_CHANNEL_ID
+                or any(not isinstance(row[key], str) or not SHA256_RE.fullmatch(row[key])
+                       for key in ("grant_sha256", "asset_sha256", "thumbnail_sha256"))):
+            raise ValueError("unbound kit claim")
+        at = _parse_utc(row["claimed_at_utc"])
+        if at is None or at > now:
+            raise ValueError("unknown kit claim time")
+        # An old or interrupted claim without a pinned digest is not proof
+        # of a different grant. Charge it conservatively rather than refund it.
+        uses += raw is None or row["grant_sha256"] == grant
+    return uses
+
+
+def _cross_baseline(value: Any) -> dict[str, dict[str, str]]:
+    if type(value) is not dict or value.keys() != _CROSS_JOURNALS.keys():
+        raise ValueError("history baseline required")
+    for lane, (prefix, ledger) in _CROSS_JOURNALS.items():
+        rows = value[lane]
+        record = re.compile(rf"{re.escape(prefix)}[A-Z0-9][A-Z0-9_]{{0,63}}\.(?:intent|result)\.json")
+        if (type(rows) is not dict or len(rows) > _CROSS_RECORD_LIMIT + 1
+                or any((name != ledger and record.fullmatch(name) is None)
+                       or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)
+                       for name, digest in rows.items())):
+            raise ValueError("invalid history baseline")
+    return value
+
+
+class CrossDispatchBinding:
+    """One reviewed owner-local context; witness writes are only under its lock."""
+
+    def __init__(self, vault: Path, runtime: Path | None = None):
+        try:
+            self.vault = vault.expanduser().absolute()
+            self.vault_id = _cross_local_id(self.vault)
+            folder = self.vault.parent
+            # The descriptor is not a vault write and has no credentials.
+            _cross_local_id(folder)
+            self.pin = folder / (self.vault.name + ".ch1-dispatch-binding.json")
+            self.raw = _cross_read(self.pin, _CROSS_PIN_BYTES, private=True)
+            doc = parse_verified_consent_document(self.raw)
+            if (type(doc) is not dict or set(doc) != {"schema", "vault_id", "kit_runtime", "kit_runtime_id", "lock_id", "history"}
+                    or doc["schema"] != CROSS_DISPATCH_SCHEMA
+                    or not isinstance(doc["kit_runtime"], str) or not 0 < len(doc["kit_runtime"]) <= 1024
+                    or any(type(doc[key]) is not list or len(doc[key]) != 2 or any(type(n) is not int for n in doc[key])
+                           for key in ("vault_id", "kit_runtime_id", "lock_id"))):
+                raise ValueError("invalid binding")
+            self.runtime = Path(doc["kit_runtime"])
+            if (self.runtime.name.casefold() != "runtime" or self.runtime.parent == self.vault
+                    or self.runtime.is_relative_to(self.vault) or self.vault.is_relative_to(self.runtime.parent)
+                    or (runtime is not None and runtime.expanduser().absolute() != self.runtime)):
+                raise ValueError("mismatched runtime")
+            self.runtime_id = doc["kit_runtime_id"]
+            self.lock_id = tuple(doc["lock_id"])
+            self.lock_seal = hashlib.sha256(self.raw).hexdigest().encode("ascii") + b"\n"
+            self.history = _cross_baseline(doc["history"])
+            if doc["vault_id"] != self.vault_id:
+                raise ValueError("mismatched vault")
+            self.require_current()
+        except (OSError, ValueError, RuntimeError, RecursionError):
+            raise CrossDispatchHold("cross_route_binding_unverified") from None
+
+    def require_current(self) -> bytes:
+        try:
+            lock = self.runtime / CROSS_DISPATCH_LOCK
+            if (_cross_local_id(self.vault) != self.vault_id or _cross_local_id(self.runtime) != self.runtime_id
+                    or _cross_stamp(lock.lstat(), private=True)[:2] != self.lock_id
+                    or _cross_read(self.pin, _CROSS_PIN_BYTES, private=True) != self.raw):
+                raise ValueError("binding changed")
+            raw = _cross_read(lock, _CROSS_LOCK_BYTES, private=True, offset=1)
+            if not raw.startswith(self.lock_seal) or _cross_stamp(lock.lstat(), private=True)[:2] != self.lock_id:
+                raise ValueError("lock seal changed")
+            return raw[len(self.lock_seal):]
+        except (OSError, ValueError, RuntimeError):
+            raise CrossDispatchHold("cross_route_binding_changed") from None
+
+    def _journal_dir(self, lane: str) -> Path:
+        return self.vault if lane == "root" else self.runtime
+
+    def _claim_path(self, lane: str, slot: str) -> Path:
+        return self._journal_dir(lane) / f"{_CROSS_JOURNALS[lane][0]}{slot}.intent.json"
+
+    def _verified_history(self, witnesses: dict[str, tuple[str, str]]) -> dict[str, dict[str, bytes]]:
+        # Read only fixed dispatch files. Reuse these exact bytes for quota;
+        # a second independent ledger read could turn a vanished file into zero.
+        expected = {lane: files.copy() for lane, files in self.history.items()}
+        for slot, (lane, digest) in witnesses.items():
+            name = self._claim_path(lane, slot).name
+            if name in expected[lane]:
+                raise ValueError("intent present in both baseline and witness")
+            expected[lane][name] = digest
+        checked: dict[str, dict[str, bytes]] = {lane: {} for lane in expected}
+        budget = _CROSS_HISTORY_BYTES
+        for lane, files in expected.items():
+            folder = self._journal_dir(lane)
+            ledger = _CROSS_JOURNALS[lane][1]
+            if ledger not in files:
+                try:
+                    (folder / ledger).lstat()
+                except FileNotFoundError:
+                    pass
+                else:
+                    raise ValueError("unexpected legacy ledger after binding")
+            for name, digest in files.items():
+                raw = _cross_read(folder / name, min(_CROSS_STATE_BYTES, budget))
+                budget -= len(raw)
+                if hashlib.sha256(raw).hexdigest() != digest:
+                    raise ValueError("bound history changed")
+                checked[lane][name] = raw
+        return checked
+
+    def require_witness(self, lane: str, slot: str, digest: str) -> None:
+        try:
+            tail = self.require_current()
+            witnesses = _cross_witnesses(tail)
+            if (witnesses.get(slot) != (lane, digest)
+                    or hashlib.sha256(_cross_read(self._claim_path(lane, slot), _CROSS_STATE_BYTES)).hexdigest() != digest):
+                raise ValueError("reservation witness is missing or changed")
+            # Reservation-time quota relied on both pinned histories. The
+            # caller's intact claim alone cannot prove those histories survived
+            # token/session I/O. Refuse further provider work on observed drift.
+            self._verified_history(witnesses)
+            if self.require_current() != tail:
+                raise ValueError("witness history changed during readback")
+        except (OSError, ValueError):
+            raise CrossDispatchHold("cross_route_history_unverified") from None
+
+    def require_unpaused(self) -> None:
+        self.require_current()
+        if os.environ.get("CONTROL_PLANE_STOP", "").strip().lower() in {"1", "true", "yes", "stop"}:
+            raise CrossDispatchHold("cross_route_halt_active")
+        try:
+            kit_app = self.runtime.parent / "app"
+            _cross_local_id(kit_app)
+            for folder in (self.vault, self.runtime.parent, kit_app, self.runtime):
+                for name in CH1_DISPATCH_HALT_MARKERS:
+                    try:
+                        (folder / name).lstat()
+                    except FileNotFoundError:
+                        continue
+                    raise CrossDispatchHold("cross_route_halt_active")
+        except CrossDispatchHold:
+            raise
+        except (OSError, ValueError):
+            raise CrossDispatchHold("cross_route_halt_unverified") from None
+
+    def require_available(self, lane: str, slot: str, now: datetime, authorization_id: str, maximum: int) -> None:
+        # Callers repeat this under the reservation lock immediately before
+        # their own durable claim. Merely reading both histories is not arbitration.
+        if (lane not in _CROSS_JOURNALS or not isinstance(slot, str) or not SLOT_ID_RE.fullmatch(slot)
+                or not isinstance(now, datetime) or now.utcoffset() is None
+                or not isinstance(authorization_id, str) or not authorization_id.strip()
+                or type(maximum) is not int or not 1 <= maximum <= 100):
+            raise CrossDispatchHold("cross_route_scope_unverified")
+        self.require_unpaused()
+        tail = self.require_current()
+        try:
+            pinned = self._verified_history(_cross_witnesses(tail))
+            root_prefix, root_ledger = _CROSS_JOURNALS["root"]
+            kit_prefix, kit_ledger = _CROSS_JOURNALS["kit"]
+            root_old = _cross_legacy(pinned["root"].get(root_ledger), "root", now)
+            kit_old = _cross_legacy(pinned["kit"].get(kit_ledger), "kit", now)
+            root_claims, root_results = _cross_journal(self.vault, root_prefix)
+            kit_claims, kit_results = _cross_journal(self.runtime, kit_prefix)
+            for side, prefix, ledger, claims, results in (
+                ("root", root_prefix, root_ledger, root_claims, root_results),
+                ("kit", kit_prefix, kit_ledger, kit_claims, kit_results),
+            ):
+                seen = {path.name for path in claims.values()} | {f"{prefix}{sid}.result.json" for sid in results}
+                if pinned[side].keys() - {ledger} - seen:
+                    raise ValueError("bound history disappeared from inventory")
+            root_used = root_claims.keys() | root_old.keys() | root_results
+            kit_used = kit_claims.keys() | kit_old.keys() | kit_results
+            if slot in (kit_used if lane == "root" else root_used):
+                raise CrossDispatchHold("cross_route_slot_requires_reconciliation")
+            grant = hashlib.sha256(authorization_id.encode("utf-8")).hexdigest()
+            # Root's old ledgers and V1 intents have no grant ID. They cannot
+            # be assumed free quota; charge a conservative floor until reviewed.
+            used = len(root_used) + sum(value == authorization_id for value in kit_old.values())
+            used += _cross_kit_uses(kit_claims, kit_results, grant, now, pinned["kit"])
+        except CrossDispatchHold:
+            raise
+        except (OSError, ValueError, RecursionError):
+            raise CrossDispatchHold("cross_route_history_unverified") from None
+        if used >= maximum:
+            raise CrossDispatchHold("cross_route_quota_unavailable")
+        if self.require_current() != tail:
+            raise CrossDispatchHold("cross_route_history_unverified")
+
+    @contextmanager
+    def lock(self):
+        """Hold the OS lock for the check, durable intent and durable witness."""
+        self.require_current()
+        path = self.runtime / CROSS_DISPATCH_LOCK
+        fd = None
+        try:
+            flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+            fd = os.open(path, flags)  # Missing/replaced authority never bootstraps an empty one.
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+            def require_lock():
+                try:
+                    self.require_current()
+                    if _cross_stamp(os.fstat(fd), private=True)[:2] != self.lock_id:
+                        raise ValueError("opened lock differs")
+                except (OSError, ValueError):
+                    raise CrossDispatchHold("cross_route_reservation_unverified_or_busy") from None
+
+            require_lock()
+        except (OSError, ValueError, ImportError):
+            if fd is not None:
+                os.close(fd)
+            raise CrossDispatchHold("cross_route_reservation_unverified_or_busy") from None
+
+        def append_witness(lane: str, slot: str, digest: str) -> None:
+            # Only after the lane's immutable intent is flushed. Never repair,
+            # remove or truncate the witness or its sibling intent on failure.
+            require_lock()
+            try:
+                line = f"{lane} {slot} {digest}\n".encode("ascii")
+                if _CROSS_WITNESS_ROW.fullmatch(line) is None:
+                    raise ValueError("invalid witness")
+                tail = self.require_current()
+                witnesses = _cross_witnesses(tail)
+                if (slot in witnesses or len(witnesses) >= _CROSS_RECORD_LIMIT
+                        or 1 + len(self.lock_seal) + len(tail) + len(line) > _CROSS_LOCK_BYTES):
+                    raise ValueError("witness already present or full")
+                self._verified_history(witnesses | {slot: (lane, digest)})
+                if (self.require_current() != tail
+                        or os.lseek(fd, 0, os.SEEK_END) != 1 + len(self.lock_seal) + len(tail)
+                        or os.write(fd, line) != len(line)):
+                    raise OSError("witness append not verified")
+                os.fsync(fd)
+                if self.require_current() != tail + line:
+                    raise OSError("witness readback not verified")
+            except (OSError, ValueError):
+                raise CrossDispatchHold("cross_route_witness_not_verified") from None
+
+        try:
+            yield require_lock, append_witness
+        finally:
+            os.close(fd)
 
 
 def format_consent_line(report: dict[str, Any]) -> str:
@@ -1612,7 +2101,8 @@ def queue_rows(schedule: dict[str, Any]) -> list[dict[str, Any]]:
     ch1 = schedule.get("seven_day_pre_staged_queue")
     if isinstance(ch1, dict):
         queues.append(("CH1", ch1))
-    platforms = (schedule.get("cross_platform_staging") or {}).get("platforms") or {}
+    staging = schedule.get("cross_platform_staging")
+    platforms = staging.get("platforms") if isinstance(staging, dict) else {}
     for name in ("CH2", "Instagram", "Facebook"):
         entry = platforms.get(name) if isinstance(platforms, dict) else None
         queue = entry.get("seven_day_queue") if isinstance(entry, dict) else None
@@ -1621,7 +2111,10 @@ def queue_rows(schedule: dict[str, Any]) -> list[dict[str, Any]]:
 
     for pillar, queue in queues:
         language = queue.get("language")
-        for day in queue.get("days") or []:
+        days = queue.get("days")
+        if not isinstance(days, list):
+            continue  # The schedule gate reports malformed containers; invent no rows.
+        for index, day in enumerate(days, start=1):
             if not isinstance(day, dict):
                 continue
             locked = day.get("locked")
@@ -1637,7 +2130,7 @@ def queue_rows(schedule: dict[str, Any]) -> list[dict[str, Any]]:
                 defects.append("no backup title (RULE 16)")
             if not isinstance(hook, str) or not hook.strip():
                 defects.append("no backup thumbnail hook")
-            if not _minutes(ist):
+            if _minutes(ist) is None:
                 defects.append("no IST time")
 
             # A pillar that declares no asset hash state is still in production:
@@ -1646,7 +2139,12 @@ def queue_rows(schedule: dict[str, Any]) -> list[dict[str, Any]]:
             producing = queue.get("asset_hash_state") == "NOT_DECLARED_IN_REPO"
             has_master = _well_formed_sha256(day.get("sha256"))
 
-            if locked is False:
+            # Share the existing validator rather than presenting invalid dates,
+            # cloned backups or inconsistent UTC/IST clocks as READY.
+            defects.extend(_queue_day_failures(
+                pillar, day, index,
+                need_backup=pillar != "CH1" or locked is not False))
+            if pillar == "CH1" and locked is False:
                 state = "THEME_ONLY"
             elif defects:
                 state = "PENDING"

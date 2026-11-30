@@ -354,3 +354,42 @@ Instagram 40/100, Facebook 40/100.** CH1 stays 83/100, CH2 stays 36/100 —
 neither was touched. Next milestone for all three in parallel: the
 decision/content-pipeline engine itself (research → draft asset), which is
 what the quality gates above will start actually being run against.
+
+## 10. Decision/content-pipeline engine built for all three, in parallel (2026-11-30)
+
+`scripts/ch3_decision_engine.py`, `scripts/instagram_content_pipeline.py` and
+`scripts/facebook_content_pipeline.py` now exist. Each turns its channel's
+already-decided strategy into one concrete draft, reading real evidence
+instead of assuming it, then immediately self-audits the draft with that
+channel's own quality gate (section 9) before writing anything to disk:
+
+- **CH3** reads the real `voice-casting-lock.json` for which voices are
+  actually owner-confirmed-locked (only ROCKY/KHATTRI qualify today, GOLU is
+  excluded) and reads CH2's real `review-status.json` for whether source
+  assets are actually rights-cleared (`asset_rights` is still
+  `waiting-evidence`, so the draft is honestly marked not rights-cleared).
+  Result: `ch3/production/drafts/CH3-DRAFT-001.json` was produced, and its
+  own quality gate correctly **rejected** it for missing rights clearance —
+  exactly the right behavior, not a bug.
+- **Instagram** builds a caption that mechanically includes the AI/animated
+  disclosure text (not just a flag) per its own persona decision. Result:
+  `instagram/production/drafts/IG-DRAFT-001.json` was produced and **passed**
+  its own quality gate, since Instagram's content here is original, not
+  cross-posted, so it has no outstanding CH2 rights dependency.
+- **Facebook** reads the same real CH2 `review-status.json` for its
+  cross-post source. Result: `facebook/production/drafts/FB-DRAFT-001.json`
+  was produced and its own quality gate correctly **rejected** it (CH2 source
+  not rights-cleared yet, not fully QC-passed yet).
+
+This is the intended behavior, not a shortfall: the pipelines run end-to-end
+and the gates correctly hold the line until CH2's real rights/QC work closes
+(tracked separately; unchanged by this work).
+
+**Live score after this (same moment, all three, parallel): CH3 60/100,
+Instagram 60/100, Facebook 60/100.** CH1 stays 83/100, CH2 stays 36/100.
+Remaining milestones per channel: CH3's trend-research engine; Instagram's
+posting-automation engine; Facebook's dedicated cross-post integration
+engine; and, for all three, promoting a passing draft to the channel's
+`first-*-manifest.json` once one genuinely passes its own quality gate
+(which, honestly, cannot happen for CH3/Facebook until CH2's rights/QC gate
+closes, since both depend on it).

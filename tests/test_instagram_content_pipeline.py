@@ -1,0 +1,60 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import instagram_content_pipeline as engine  # noqa: E402
+
+
+class TestInstagramContentPipeline(unittest.TestCase):
+    def test_refuses_to_build_without_an_existing_persona_strategy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIsNone(engine.build_draft(root))
+
+    def test_disclosed_persona_produces_a_caption_with_a_disclosure_marker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                json.dumps({"persona_type": "x", "disclosed_as_ai": True})
+            )
+            decision = engine.build_draft(root)
+            self.assertTrue(decision["asset"]["disclosed_as_ai"])
+            self.assertIn("ai", decision["asset"]["caption"].casefold())
+            self.assertTrue(decision["qc"]["ok"], decision["qc"]["failures"])
+
+    def test_undisclosed_persona_strategy_produces_a_caption_that_fails_qc(self):
+        # The engine does not quietly fix an unsafe persona decision for the
+        # caller; it reflects it honestly and lets the quality gate reject it.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                json.dumps({"persona_type": "x", "disclosed_as_ai": False})
+            )
+            decision = engine.build_draft(root)
+            self.assertFalse(decision["asset"]["disclosed_as_ai"])
+            self.assertFalse(decision["qc"]["ok"])
+
+    def test_run_writes_draft_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                json.dumps({"persona_type": "x", "disclosed_as_ai": True})
+            )
+            exit_code = engine.run(root, "IG-DRAFT-001")
+            self.assertEqual(exit_code, 0)
+            self.assertTrue((root / "instagram" / "production" / "drafts" / "IG-DRAFT-001.json").is_file())
+
+    def test_run_returns_nonzero_when_no_strategy_decided(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(engine.run(root), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

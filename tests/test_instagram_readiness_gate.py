@@ -12,17 +12,19 @@ class TestInstagramReadinessGate(unittest.TestCase):
     def test_current_repo_state_reflects_the_real_milestones_met_so_far(self):
         # As of 2026-11-30 the system autonomously decided Instagram's persona
         # strategy (config/instagram-persona-strategy.json) and built its
-        # automated quality gate (scripts/instagram_quality_gate.py), but has
-        # not yet built the content/posting engine or produced a first post.
+        # automated quality gate (scripts/instagram_quality_gate.py) and its
+        # content pipeline (scripts/instagram_content_pipeline.py), but has
+        # not yet built posting automation or promoted a draft to the
+        # first-post manifest.
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "Instagram")
         self.assertEqual(report["possible"], 100)
-        self.assertEqual(report["earned"], 40)
+        self.assertEqual(report["earned"], 60)
         self.assertEqual(report["state"], "IN_PROGRESS")
         self.assertEqual(len(report["score_lines"]), 5)
         passed = {line["name"]: line["earned"] for line in report["score_lines"]}
         self.assertEqual(passed["Instagram persona_strategy_decided"], 20)
-        self.assertEqual(passed["Instagram content_pipeline_engine"], 0)
+        self.assertEqual(passed["Instagram content_pipeline_engine"], 20)
         self.assertEqual(passed["Instagram posting_automation_engine"], 0)
         self.assertEqual(passed["Instagram quality_gate"], 20)
         self.assertEqual(passed["Instagram first_post_ready"], 0)

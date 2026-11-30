@@ -976,3 +976,25 @@ class ConsolidatedStatusViewTests(unittest.TestCase):
             current=module.build_manifest(root,runtime,now=now)['consolidated_status']
             self.assertEqual(current['laptop_worker']['health'],'reported_ok')
             self.assertFalse(current['laptop_verified'])
+
+
+class UpdaterProducerTimestampTests(unittest.TestCase):
+    def test_real_updater_timestamp_and_legacy_alias_do_not_mask_bad_canonical(self):
+        from datetime import datetime, timezone, timedelta
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            path=runtime/'auto-updater-status.json'
+            stamp=now.isoformat()
+            cases=[({'updated_utc':stamp},'current'),
+                   ({'generated_utc':stamp},'current'),
+                   ({'updated_utc':None,'generated_utc':stamp},'missing'),
+                   ({'updated_utc':(now-timedelta(seconds=601)).isoformat(),'generated_utc':stamp},'stale'),
+                   ({'updated_utc':(now+timedelta(seconds=1)).isoformat()},'future')]
+            for fields,state in cases:
+                with self.subTest(state=state,fields=fields):
+                    path.write_text(json.dumps(dict(current_version='11.38.0',**fields)))
+                    snapshot=module.build_manifest(root,runtime,now=now)
+                    self.assertEqual(snapshot['source_observations']['updater']['state'],state)
+                    self.assertEqual(snapshot['consolidated_status']['updater']['state'],state)
+            self.assertEqual(len(list(runtime.iterdir())),1)

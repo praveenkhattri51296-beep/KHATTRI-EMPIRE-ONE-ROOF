@@ -584,7 +584,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
             "worker": source_observation(heartbeat.get('updated_at_utc') if 'updated_at_utc' in heartbeat else heartbeat.get('utc'), now=now, max_age_seconds=180),
             "scheduler": source_observation(scheduler.get('tick_utc'), now=now, max_age_seconds=180),
             "nightly": source_observation(nightly.get('generated_utc'), now=now, max_age_seconds=180),
-            "updater": source_observation(updater.get('generated_utc'), now=now, max_age_seconds=600),
+            "updater": source_observation(updater.get('updated_utc') if 'updated_utc' in updater else updater.get('generated_utc'), now=now, max_age_seconds=600),
         },
         "git_provenance": {
             "scope": "packaged_manifest_only_not_current_checkout",

@@ -1,0 +1,4 @@
+# Test-running only, not needed at runtime. Kept separate from
+# requirements-render.txt so "what does the live loop actually need" stays
+# a short, auditable list.
+pytest==9.2.0

@@ -1,0 +1,46 @@
+{
+  "slot_id": "CH3-DRAFT-001",
+  "generated_by": "ch3_decision_engine_v1",
+  "draft_placeholder": true,
+  "hook": "You won't believe what happens next in this Toonbaazi Shorts — vertical short-form (45-90s) spin-off clips from the same Khattri/Rocky/Golu IP universe as CH2 short",
+  "logline": "A fast-cut, loop-friendly, on-screen text, reuses CH2's already-locked ROCKY and KHATTRI voices once CH2 assets clear rights CH3 short built from the Toonbaazi IP, structured as a cold-open-to-payoff arc.",
+  "shots": [
+    {
+      "shot_id": 1,
+      "beat": "cold open hook"
+    },
+    {
+      "shot_id": 2,
+      "beat": "setup"
+    },
+    {
+      "shot_id": 3,
+      "beat": "escalation 1"
+    },
+    {
+      "shot_id": 4,
+      "beat": "escalation 2"
+    },
+    {
+      "shot_id": 5,
+      "beat": "escalation 3"
+    },
+    {
+      "shot_id": 6,
+      "beat": "turn"
+    },
+    {
+      "shot_id": 7,
+      "beat": "payoff"
+    },
+    {
+      "shot_id": 8,
+      "beat": "button/CTA"
+    }
+  ],
+  "voice_roles": [
+    "KHATTRI",
+    "ROCKY"
+  ],
+  "rights_cleared": false
+}

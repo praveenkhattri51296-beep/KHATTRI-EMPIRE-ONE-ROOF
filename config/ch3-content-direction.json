@@ -1,0 +1,15 @@
+{
+  "schema": "CH3_CONTENT_DIRECTION_V1",
+  "channel": "CH3",
+  "niche": "Toonbaazi Shorts — vertical short-form (45-90s) spin-off clips from the same Khattri/Rocky/Golu IP universe as CH2",
+  "style": "fast-cut, loop-friendly, on-screen text, reuses CH2's already-locked ROCKY and KHATTRI voices once CH2 assets clear rights",
+  "decided_by": "system_autonomous",
+  "decided_at": "2026-11-30T00:00:00Z",
+  "rationale": [
+    "Short-form has structurally higher discovery/experimentation velocity than long-form, so it is a lower-cost way to test hooks/retention before committing full production to a CH2 long-form episode.",
+    "Reusing the already-vetted CH2 IP and already-locked voices (ROCKY, KHATTRI) avoids creating a brand-new unproven world and keeps cross-channel asset/rights risk low — no new characters, no new voice consent needed.",
+    "This keeps CH3 structurally dependent on CH2's rights/QC gate rather than bypassing it: a CH3 clip cannot ship before the underlying CH2 asset is rights-cleared."
+  ],
+  "honesty_caveat": "This sandbox cannot browse live YouTube/Instagram Shorts trend data, so this is a reasoned starting direction, not a live-trend-backed one. It is explicitly revisable once scripts/ch3_trend_research.py exists and runs on the owner's own always-on machine with real platform access.",
+  "owner_involvement": "none — this decision was made without asking the owner, per standing instruction."
+}

@@ -2,29 +2,40 @@
   "version": 1,
   "episode": "tb-s01e01",
   "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
-  "status": "FULL_CAST_IDENTITY_LOCK",
+  "status": "PARTIAL_CAST_LOCK_ROCKY_AND_KHATTRI",
   "cast": {
     "GOLU": {
-      "voice_id": "voice-46",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
+      "voice_id": "NONE_FOUND_NEEDS_FRESH_RECORDING",
+      "identity_state": "NO_USABLE_SAMPLE_IN_DRIVE",
+      "approval_scope": "owner rejected voice-46, voice-22, the EP01 scene draft, and the trio preview video (said it sounds like 'radio' quality / not the real Golu voice) on 2026-11-30. All known Drive candidates are now exhausted.",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "shortlist_alt": "voice-22"
+      "rejected_candidates": ["voice-46", "voice-22", "EP01_GOLU_SCENE01_DRAFT.mp3", "TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4"],
+      "note": "Conclusion: Golu's correct voice does not exist anywhere in Drive/Dropbox as searched. Same situation as PROFESSOR -- needs a brand new recording/audition from scratch, owner's call on when."
     },
     "KHATTRI": {
-      "voice_id": "voice-54",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
-      "exact_performance_take_locked": false,
+      "voice_id": "voice-25",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
+      "approval_scope": "owner confirmed this exact file as correct Khattri voice on 2026-11-30, after voice-54 was rejected and the Drive Rocky/Khattri filename mislabel was uncovered",
+      "exact_performance_take_locked": true,
+      "locked_file": {
+        "name": "05-ROCKY-VOICE25-SMOOTH-BOSS.mp3 (filename says ROCKY -- that label is wrong/stale; owner confirmed by ear this is KHATTRI)",
+        "drive_id": "1er4UxCWcquzk7PruYvJGlEgszg9gupAe",
+        "drive_link": "https://drive.google.com/file/d/1er4UxCWcquzk7PruYvJGlEgszg9gupAe/view"
+      },
       "final_voice_rights_verified": false,
-      "shortlist_alts": ["voice-47", "voice-48"]
+      "rejected_candidates": ["voice-54"]
     },
     "ROCKY": {
       "voice_id": "voice-55",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
-      "approval_scope": "speaker identity only",
-      "exact_performance_take_locked": false,
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
+      "approval_scope": "owner confirmed this exact file as correct Rocky voice on 2026-11-30",
+      "exact_performance_take_locked": true,
+      "locked_file": {
+        "name": "02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3",
+        "drive_id": "1esnc8L72jtL7Zzp56t9qOUFAfFwoEQgZ",
+        "drive_link": "https://drive.google.com/file/d/1esnc8L72jtL7Zzp56t9qOUFAfFwoEQgZ/view"
+      },
       "final_voice_rights_verified": false,
       "shortlist_alts": ["voice-58", "voice-50", "voice-25"]
     },
@@ -38,12 +49,14 @@
   },
   "workflow_rule": "After identity selection, generate a canonical character line, preserve its exact file and hash, and obtain owner take approval before calling delivery locked.",
   "boundaries": {
-    "claims_full_cast_locked": true,
+    "claims_full_cast_locked": false,
+    "claims_rocky_performance_take_locked": true,
+    "claims_khattri_performance_take_locked": true,
     "claims_golu_performance_take_locked": false,
     "claims_table_read_passed": false,
     "claims_final_voice_rights": false,
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "Full cast identity locked: GOLU voice-46, KHATTRI voice-54, ROCKY voice-55, PROFESSOR voice-59 (audition pending). Exact takes and final voice rights pending owner approval."
+  "truth": "ROCKY (voice-55) and KHATTRI (voice-25) are owner-confirmed locked as of 2026-11-30 -- note both real identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU has NO usable sample anywhere in Drive -- owner rejected every candidate found (voice-46, voice-22, scene draft, trio preview video) as of 2026-11-30; needs a brand new recording. PROFESSOR (voice-59) also has no recorded sample at all; audition still pending. Final voice rights not verified for anyone."
 }

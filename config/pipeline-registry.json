@@ -27,6 +27,12 @@
       "dry_run_only": true,
       "external_publish": false,
       "destructive_actions": false
+    },
+    "channel-readiness-notify.yml": {
+      "purpose": "read-only 5-channel (CH1/CH2/CH3/Instagram/Facebook) score report sent to the owner's own Telegram chat via channel_readiness_notifier.py; no repo writes, no publish-capable secret, owner-opt-in gated via the CHANNEL_READINESS_NOTIFY_ENABLED repo variable (schedule trigger is a no-op until the owner sets it; manual workflow_dispatch is always allowed as its own explicit owner action)",
+      "schedule": "*/15 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
     }
   },
   "retired_workflows": [

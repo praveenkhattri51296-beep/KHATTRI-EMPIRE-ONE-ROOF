@@ -12,9 +12,17 @@ Source of truth file: `toonbaazi/production/episodes/tb-s01e01/voice-casting-loc
 | Character | Status as of 2026-11-30 | Locked file | Notes |
 | --- | --- | --- | --- |
 | ROCKY | **OWNER_CONFIRMED_LOCKED** | `02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3` (voice-55) | Owner listened and confirmed this exact file by ear. Treat as final identity; performance-take still not table-read/rights-verified. |
-| GOLU | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected BOTH voice-46 and voice-22 outright ("bilkul bhi nahi"). Those are now exhausted. New things to try: `EP01_GOLU_SCENE01_DRAFT.mp3` (an actual in-scene draft take, not a standalone audition) and `TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4` (video with Golu in context). If owner rejects these too, Golu's correct take was likely never saved to Drive — same situation as Professor, needs a fresh recording. |
-| KHATTRI | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected voice-54. **Found a real data problem while digging further**: Drive itself has self-contradicting labels. `CH2-TRIO-ALL-OWNER-SELECTED-VOICES.zip` puts voice-55 and voice-58 inside a folder named `KHATTRI/owner-pick`, while separate standalone files label voice-54/47/48 as Khattri and voice-55/58 as Rocky. Since the owner already confirmed voice-55 by ear as Rocky, the zip's "Khattri" label on voice-55 is a past mislabeling mistake, not new truth. **Conclusion: file names in this project can't be trusted blindly — only the owner's ear can confirm identity now.** New candidates to try: `EP01_KHATTRI_SCENE01_DRAFT.mp3` (in-scene draft), plus remaining untried pool `voice-47`, `voice-48`, `voice-50`, `voice-10`, `voice-25`. |
+| KHATTRI | **OWNER_CONFIRMED_LOCKED** | `05-ROCKY-VOICE25-SMOOTH-BOSS.mp3` (**voice-25** — filename says "ROCKY", that label is stale/wrong; owner confirmed by ear this is Khattri) | Resolved only after voice-54 was rejected and the Drive filename mislabel between Rocky/Khattri was uncovered (see below). Performance-take not yet table-read/rights-verified. |
+| GOLU | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected BOTH voice-46 and voice-22 outright ("bilkul bhi nahi"). Those are now exhausted. Still to try: `EP01_GOLU_SCENE01_DRAFT.mp3` (an actual in-scene draft take, not a standalone audition) and `TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4` (video with Golu in context). If owner rejects these too, Golu's correct take was likely never saved to Drive — same situation as Professor, needs a fresh recording. |
 | PROFESSOR | **NO SAMPLE EXISTS** | none | Searched Drive and Dropbox fully (including a direct "professor"/"voice-59" name search) — zero audio files found anywhere. This voice has never actually been recorded, despite earlier assumption that it was done. Needs a fresh audition from scratch, and owner must say so explicitly when ready. |
+
+**Data integrity note (resolved but keep in mind):** Drive had self-contradicting
+labels — `CH2-TRIO-ALL-OWNER-SELECTED-VOICES.zip` put voice-55/voice-58 inside a
+folder named `KHATTRI/owner-pick`, while separate standalone files labeled
+voice-54/47/48 as Khattri and voice-55/58 as Rocky. The owner's ear broke the
+tie: voice-55 = Rocky, voice-25 = Khattri, regardless of what any filename says.
+**File names in this project cannot be trusted blindly — only the owner's live
+listen-and-confirm counts as ground truth.**
 
 **Rule going forward:** never present a freshly-synthesized TTS clip as an
 existing character's "locked" voice. Only reference a real stored file from
@@ -90,8 +98,8 @@ Instagram/Facebook so the two tracks don't get mixed up.
 
 ## Bottom line
 
-Only ROCKY's voice is actually locked today. Golu, Khattri, and Professor are
-open items with concrete next actions above. Instagram and Facebook have no
-real content yet — only time slots. The "system decides everything
+ROCKY (voice-55) and KHATTRI (voice-25) are locked today. Golu and Professor
+remain open items with concrete next actions above. Instagram and Facebook
+have no real content yet — only time slots. The "system decides everything
 automatically" idea for CH2/CH3/Instagram/Facebook is a direction to build,
 not something already running.

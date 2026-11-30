@@ -302,3 +302,26 @@ for CH3/Instagram/Facebook on all three in parallel: build each channel's own
 research/decision engine script (the next 20 points), reusing free/open-source
 GitHub tooling per the owner's quality-bar requirement (section 0) — not yet
 started.
+
+## 8. Viral-quality tooling research (2026-11-30) — lip-sync / animation, for the "not desi-cheap" bar
+
+Full findings: `docs/CH3-IG-FB-VIRAL-QUALITY-TOOLING-RESEARCH.md`. Same
+evidence-honest approach as the CH2 voice-tool audit in
+`dashboard/voice-lab.html`. Headline findings:
+
+- The reel's "Open Higgsfield" tip turned out to be an open-source **UI
+  only** — the actual generation still runs on a paid API gateway (Muapi.ai)
+  behind it. Flagged honestly; it does not satisfy a "free forever" need by
+  itself.
+- `mrbizarro/Phosphene` is a genuinely free, local, offline Mac app (LTX-2.5 +
+  MiniMax H3) with lip-sync — a real local candidate, unverified in this
+  sandbox (no Mac/GPU here).
+- For lip-sync specifically: `TMElyralab/MuseTalk` (real-time, strong fit for
+  realistic clips) and `DanielSWolf/rhubarb-lip-sync` (2D mouth-shape CLI,
+  MIT, no commercial restriction — best fit for Toonbaazi's 2D style) are the
+  two leading candidates. Wav2Lip is explicitly ruled out: non-commercial
+  license, same class of rejection as F5-TTS was for CH2 voice.
+- None of this is installed or wired into any pipeline yet — it only narrows
+  the search for the `content_pipeline_engine`/`quality_gate` milestones on
+  the CH3/Instagram/Facebook readiness gates (section 7). Those gates still
+  score 0 for those milestones until a real script exists on disk.

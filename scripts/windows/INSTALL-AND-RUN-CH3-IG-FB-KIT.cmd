@@ -56,10 +56,18 @@ echo === 3/5: Installing render + test dependencies ===
 echo     (numpy, pillow, imageio-ffmpeg, edge-tts, pytest -- plain PyPI
 echo     wheels, no GPU, no paid API key)
 ".venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-".venv\Scripts\python.exe" -m pip install --quiet -r requirements-render.txt -r requirements-dev.txt
+rem --only-binary=:all: is deliberate: if a future pin ever has no prebuilt
+rem wheel for this machine's Python, fail fast with a clear "no matching
+rem distribution" error instead of silently trying to compile from source,
+rem which needs a C/Fortran compiler most Windows laptops do not have (the
+rem exact failure that broke this install before numpy/pillow were switched
+rem to a version range in requirements-render.txt).
+".venv\Scripts\python.exe" -m pip install --quiet --only-binary=:all: -r requirements-render.txt -r requirements-dev.txt
 if errorlevel 1 (
-    echo BLOCKED: dependency install failed. Check your internet connection
-    echo and try again. Nothing further was run.
+    echo BLOCKED: dependency install failed -- this almost always means no
+    echo matching pre-built package exists for your exact Python version.
+    echo Try installing Python 3.11, 3.12 or 3.13 from python.org instead,
+    echo then double-click this file again. Nothing further was run.
     pause
     exit /b 1
 )

@@ -9,16 +9,19 @@ edge-tts==7.3.1
 # allowlist). See docs/CH3-IG-FB-VIRAL-QUALITY-TOOLING-RESEARCH.md section
 # "CPU-only fallback" for why MuseTalk/rhubarb remain a later upgrade path
 # for whichever machine actually runs this kit, not a hard requirement.
-# Pinned to the newest releases that still publish a prebuilt Windows/macOS/
-# Linux wheel for Python 3.10 (this kit's own stated minimum, checked by
-# scripts/deploy_all_channels.sh and scripts/windows/*.cmd before installing
-# anything). numpy>=2.3 and pillow>=12 both require Python>=3.11 and have NO
-# 3.10 wheel, so pip falls back to a from-source build requiring a C/Fortran
-# compiler -- which a plain end-user Windows laptop does not have installed,
-# and the install fails with a meson/"WinError 2" compiler-not-found error.
-# Verified directly against PyPI's release metadata (requires_python/wheel
-# tags) before pinning these: numpy==2.2.6 and pillow==11.3.0 both ship
-# cp310-cp313 wheels for win_amd64/win32/win_arm64.
-numpy==2.2.6
-pillow==11.3.0
+# numpy/pillow are deliberately a RANGE, not an exact pin. An exact pin
+# chosen for one Python version breaks on the next: numpy==2.4.6 has no
+# wheel for Python 3.10 (needs >=3.11), and numpy==2.2.6 has no wheel for
+# Python 3.14 (needs <=3.13) -- either exact pin makes pip fall back to a
+# from-source build requiring a C/Fortran compiler, which a plain end-user
+# Windows laptop does not have, and the install fails with a meson/
+# "WinError 2" compiler-not-found error. This exact failure was reproduced
+# twice on the owner's real laptop (once per exact pin) before switching to
+# a range. A floor-only range lets pip's own resolver pick whichever
+# released version actually ships a matching wheel for the installed
+# Python -- verified here across Python 3.10/3.11/3.12/3.13/3.14 (win_amd64)
+# via `pip download --only-binary=:all: --python-version <ver>`: every one
+# of them resolves to a real prebuilt wheel, never a source build.
+numpy>=2.0
+pillow>=10.0
 imageio-ffmpeg==0.8.2

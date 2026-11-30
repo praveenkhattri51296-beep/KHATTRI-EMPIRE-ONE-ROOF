@@ -32,7 +32,13 @@ echo "=== 2/5: Installing render + test dependencies ==="
 echo "    (numpy, pillow, imageio-ffmpeg, edge-tts, pytest -- all plain PyPI"
 echo "    wheels, no GPU, no system package manager, no paid API key)."
 pip install --quiet --upgrade pip
-pip install --quiet -r requirements-render.txt -r requirements-dev.txt
+# --only-binary=:all: is deliberate: if a future pin ever has no prebuilt
+# wheel for this machine's Python, fail fast with a clear "no matching
+# distribution" error instead of silently falling back to a from-source
+# build that needs a C/Fortran compiler most machines do not have (the
+# exact failure mode that broke this install twice before numpy/pillow
+# were switched to a version range in requirements-render.txt).
+pip install --quiet --only-binary=:all: -r requirements-render.txt -r requirements-dev.txt
 echo "done."
 
 echo

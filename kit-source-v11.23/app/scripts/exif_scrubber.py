@@ -38,6 +38,8 @@ import argparse
 import hashlib
 import json
 import os
+import stat
+import tempfile
 import struct
 import sys
 import zlib
@@ -55,9 +57,11 @@ REFUSED_SUFFIXES = (".pem", ".key", ".kdbx", ".pfx", ".p12")
 # after it (the entropy-coded scan) is preserved byte-for-byte.
 _JPEG_DROP_MARKERS = frozenset({0xE1, 0xE0, 0xED, 0xEE, 0xFE})  # APP1, APP0, APP13, APP14, COM
 # PNG ancillary chunks dropped (text/metadata); critical chunks are kept.
+# tRNS is ancillary in PNG syntax but encodes pixel transparency, not identity
+# metadata. Preserve it with PLTE/IDAT or transparent pixels become opaque.
 _PNG_DROP_CHUNKS = frozenset({
     b"tEXt", b"iTXt", b"zTXt", b"eXIf", b"tIME", b"pHYs", b"gAMA",
-    b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"bKGD", b"hIST", b"tRNS",
+    b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"bKGD", b"hIST",
     b"sPLT", b"oFFs", b"pCAL", b"sCAL", b"gIFg", b"gIFt", b"gIFx",
     b"fRAc", b"acTL", b"fcTL", b"fdAT", b"prVt", b"sTER", b"dSIG",
     b"eXIf",
@@ -164,6 +168,26 @@ def scrub_bytes(data: bytes, suffix: str) -> bytes | None:
     return None
 
 
+def _matching_output(path: Path, expected: bytes) -> bool:
+    """Read back only a stable, unlinked regular output; never follow aliases."""
+    before = path.lstat()
+    if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+            or getattr(before, "st_file_attributes", 0) & 0x400
+            or before.st_size != len(expected)):
+        return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not os.path.samestat(before, opened):
+            return False
+        raw = stream.read(len(expected) + 1)
+        after = os.fstat(stream.fileno())
+    current = path.lstat()
+    fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_nlink")
+    return (raw == expected and all(getattr(before, key) == getattr(after, key)
+            == getattr(current, key) for key in fields))
+
+
 def scrub_file(source: Path, out_dir: Path) -> dict:
     """Scrub one file and write a counter-proof receipt. Never raises."""
     record: dict = {"source": str(source), "state": "unknown"}
@@ -196,11 +220,32 @@ def scrub_file(source: Path, out_dir: Path) -> dict:
     out_path = out_dir / f"{source.stem}.scrubbed{source.suffix.lower()}"
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
-        tmp = out_dir / f".{out_path.name}.tmp"
-        tmp.write_bytes(scrubbed)
-        os.replace(tmp, out_path)
-        # Re-verify what actually landed on disk before issuing a receipt.
-        landed = out_path.read_bytes()
+        if not os.path.lexists(out_path):
+            fd, temporary = tempfile.mkstemp(prefix=f".{out_path.name}-", suffix=".tmp", dir=out_dir)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(scrubbed)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                try:
+                    if os.name == "nt":
+                        os.rename(temporary, out_path)  # Windows: refuse existing target.
+                    else:
+                        os.link(temporary, out_path, follow_symlinks=False)  # Atomic no-clobber.
+                except FileExistsError:
+                    pass  # Concurrent output must independently match below.
+            finally:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
+        # Reuse matching output without replacing it. Conflicts/aliases never
+        # earn a receipt and are never overwritten or removed.
+        if not _matching_output(out_path, scrubbed):
+            record["state"] = "failed"
+            record["reason"] = "scrubbed_output_conflict_or_unconfirmed"
+            return record
+        landed = scrubbed
     except OSError as exc:
         record["state"] = "failed"
         record["reason"] = f"write_failed:{type(exc).__name__}"

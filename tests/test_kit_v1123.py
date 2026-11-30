@@ -8,13 +8,12 @@ import sys
 
 sys.dont_write_bytecode = True
 
-import gzip
+from contextlib import ExitStack, contextmanager
 import hashlib
 import importlib.util
 import json
 import os
 import re
-import secrets
 import shutil
 import subprocess
 import tempfile
@@ -29,6 +28,7 @@ sys.path.insert(0, str(REPO_ROOT))
 KIT_SOURCE = REPO_ROOT / "kit-source-v11.23"
 SCRIPTS = KIT_SOURCE / "app" / "scripts"
 
+from test_ch1_launch_schedule_gate import bind_dispatch_fixture  # noqa: E402
 from deployment.ch1_ch2_worker import worker as W  # noqa: E402
 
 
@@ -50,13 +50,11 @@ class V1123PoolTests(unittest.TestCase):
     def setUpClass(cls):
         cls.pool = load_kit_module("storage_pool.py")
 
-    def test_parse_wmic_logicaldisk_canned(self):
-        canned = ("DeviceID=C:\r\nFreeSpace=1000000000\r\nSize=5000000000\r\n\r\n"
-                  "DeviceID=G:\r\nFreeSpace=9000000000\r\nSize=10000000000\r\n\r\n"
-                  "DeviceID=X:\r\nFreeSpace=1\r\nSize=0\r\n\r\n")
-        rows = self.pool.parse_wmic_logicaldisk(canned)
-        self.assertEqual([(r["device"], r["free_bytes"]) for r in rows],
-                         [("C:", 1000000000), ("G:", 9000000000)])
+    def test_device_probe_only_uses_known_fixed_drive_roots(self):
+        types = {"C:\\": 3, "D:\\": 3, "E:\\": 4, "F:\\": 2, "G:\\": 1}
+        get_type = mock.Mock(side_effect=types.__getitem__)
+        self.assertEqual(self.pool._fixed_windows_roots(get_type), ["C:\\", "D:\\"])
+        self.assertEqual([call.args[0] for call in get_type.call_args_list], list(types))
 
     def test_pick_freest(self):
         drives = [{"device": "C:", "free_bytes": 5},
@@ -68,132 +66,77 @@ class V1123PoolTests(unittest.TestCase):
         self.assertIsNone(self.pool.pick_freest([{"device": "C:", "free_bytes": 5}], "C:"))
         self.assertIsNone(self.pool.pick_freest([{"device": "Z:", "free_bytes": 99}], "C:"))
 
-    def _runtime(self, tmp):
-        runtime = Path(tmp) / "runtime"
-        runtime.mkdir(parents=True, exist_ok=True)
-        (runtime / "khattri_v11_ledger.jsonl").write_text("{}\n")
-        return runtime
-
-    def test_compress_old_log_roundtrip(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-gz-") as tmp:
-            runtime = self._runtime(tmp)
-            body = ("the quick brown fox jumps over the lazy dog " * 200).encode()
-            old = runtime / "watchdog-errors.log"
-            old.write_bytes(body)
-            backdate(old, 8)
-            fresh = runtime / "scheduler-crash.log"
-            fresh.write_bytes(b"fresh\n")
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime)])
-            self.assertEqual(rc, 0)
-            self.assertFalse(old.exists())
-            gz = runtime / "watchdog-errors.log.gz"
-            self.assertTrue(gz.is_file())
-            with gzip.open(gz, "rb") as fh:
-                self.assertEqual(fh.read(), body)
-            self.assertTrue(fresh.is_file())
-            report = json.loads((runtime / "storage-pool.json").read_text())
-            self.assertEqual(report["retention"]["compressed"], 1)
-
-    def test_live_state_and_secrets_untouched(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-safe-") as tmp:
-            runtime = self._runtime(tmp)
-            victims = {
-                "heartbeat.json": b'{"cycle":1}',
-                "khattri_v11_ledger.jsonl": b'{"live":true}',
-                "RESTART-FOR-UPDATE.flag": b"x",
-                "token.local.json": b'{"x":1}',
-                "owner-priv.pem": b"private",
+    def test_storage_pass_preserves_old_logs_archives_versions_and_vaults(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-preserve-") as tmp:
+            kit = Path(tmp).resolve()
+            runtime = kit / "runtime"
+            old = {
+                "watchdog-errors.log": b"same old log bytes\n",
+                "duplicate.log": b"same old log bytes\n",
+                "old.log.gz": b"prior gzip payload",
+                "ledger_archive/khattri-archived-20261101-10.jsonl": b"prior ledger",
+                "archive/V1.39-Laptop-Kit.zip": b"prior release",
+                "backup-old/app/x.log": b"backup log bytes",
+                "sealed-vault/opaque.payload": b"synthetic vault marker",
+                "khattri_v11_ledger.jsonl": b"current ledger",
             }
-            for name, content in victims.items():
-                target = runtime / name
-                target.write_bytes(content)
-                backdate(target, 30)
-            backup = runtime / "backup-old" / "app" / "x.log"
-            backup.parent.mkdir(parents=True)
-            backup.write_bytes(b"old backup log")
-            backdate(backup, 30)
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime)])
-            self.assertEqual(rc, 0)
-            for name, content in victims.items():
-                self.assertEqual((runtime / name).read_bytes(), content, name)
-            self.assertTrue(backup.is_file())
-            report = json.loads((runtime / "storage-pool.json").read_text())
+            for name, body in old.items():
+                item = runtime / name
+                item.parent.mkdir(parents=True, exist_ok=True)
+                item.write_bytes(body)
+                backdate(item, 30)
+            stamps = {name: (runtime / name).stat().st_mtime_ns for name in old}
+            for _ in range(2):
+                self.assertEqual(self.pool.main(["--kit-root", str(kit)]), 0)
+            self.assertEqual({p.relative_to(runtime).as_posix() for p in runtime.rglob("*") if p.is_file()},
+                             set(old) | {self.pool.REPORT_NAME})
+            for name, body in old.items():
+                item = runtime / name
+                self.assertEqual(item.read_bytes(), body)
+                self.assertEqual(item.stat().st_mtime_ns, stamps[name])
+            report = json.loads((runtime / self.pool.REPORT_NAME).read_text())
+            self.assertEqual(report["mode"], "capacity_only")
             self.assertEqual(report["retention"]["compressed"], 0)
             self.assertEqual(report["retention"]["deduped"], 0)
-
-    def test_firewall_blocked_log_skipped(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-fw-") as tmp:
-            runtime = self._runtime(tmp)
-            evil = runtime / "suspicious.log"
-            evil.write_text("note key=" + secrets.token_urlsafe(30) + "\n")
-            backdate(evil, 30)
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime)])
-            self.assertEqual(rc, 0)
-            self.assertTrue(evil.is_file())
-            self.assertFalse((runtime / "suspicious.log.gz").exists())
-            report = json.loads((runtime / "storage-pool.json").read_text())
-            reasons = report["retention"]["skip_reasons"]
-            self.assertTrue(any(r.startswith("firewall_blocked") for r in reasons), reasons)
-
-    def test_dedupe_keeps_newest(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-dd-") as tmp:
-            runtime = self._runtime(tmp)
-            body = ("plain prose log line here " * 100).encode()
-            first = runtime / "a.log"
-            second = runtime / "b.log"
-            first.write_bytes(body)
-            second.write_bytes(body)
-            backdate(first, 9)
-            backdate(second, 8)
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime)])
-            self.assertEqual(rc, 0)
-            survivors = sorted(p.name for p in runtime.glob("*.gz"))
-            self.assertEqual(len(survivors), 1)
-            with gzip.open(runtime / survivors[0], "rb") as fh:
-                self.assertEqual(fh.read(), body)
-            report = json.loads((runtime / "storage-pool.json").read_text())
-            self.assertEqual(report["retention"]["deduped"], 1)
-
-    def test_routing_moves_cold_archive_with_receipt(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-route-") as tmp:
-            runtime = self._runtime(tmp)
-            archive = runtime / "ledger_archive"
-            archive.mkdir()
-            cold = archive / "khattri-archived-20261101-10.jsonl"
-            cold.write_bytes(b'{"cold":true}\n')
-            backdate(cold, 10)
-            fresh = archive / "khattri-archived-20261120-10.jsonl"
-            fresh.write_bytes(b'{"fresh":true}\n')
-            cold_target = Path(tmp) / "colddrive" / "KHATTRI-COLD"
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime),
-                                 "--cold-target", str(cold_target)])
-            self.assertEqual(rc, 0)
-            self.assertFalse(cold.exists())
-            dest = cold_target / "ledger_archive" / cold.name
-            self.assertEqual(dest.read_bytes(), b'{"cold":true}\n')
-            self.assertTrue(fresh.is_file())
-            manifest = (runtime / "cold-route-manifest.jsonl").read_text().strip().splitlines()
-            self.assertEqual(len(manifest), 1)
-            receipt = json.loads(manifest[0])
-            self.assertEqual(receipt["name"], cold.name)
-            report = json.loads((runtime / "storage-pool.json").read_text())
-            self.assertEqual(report["routing"]["moved"], 1)
-
-    def test_routing_skips_without_cold_target(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-noroute-") as tmp:
-            runtime = self._runtime(tmp)
-            archive = runtime / "ledger_archive"
-            archive.mkdir()
-            cold = archive / "khattri-archived-20261101-10.jsonl"
-            cold.write_bytes(b'{"cold":true}\n')
-            backdate(cold, 10)
-            rc = self.pool.main(["--kit-root", str(KIT_SOURCE), "--runtime", str(runtime),
-                                 "--roots", str(runtime)])
-            self.assertEqual(rc, 0)
-            self.assertTrue(cold.is_file())
-            report = json.loads((runtime / "storage-pool.json").read_text())
             self.assertEqual(report["routing"]["moved"], 0)
-            self.assertIn("no_cold_target", report["routing"]["skip_reasons"])
+            self.assertIsNone(report["cold_target"])
+            self.assertIs(report["publish_authorized"], False)
+            self.assertTrue(report["generated_utc"].endswith("+00:00"))
+
+    def test_missing_capacity_is_a_fresh_nonzero_hold(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(self.pool, "scan_drives", return_value=[]):
+            kit = Path(tmp).resolve()
+            self.assertEqual(self.pool.main(["--kit-root", str(kit)]), 2)
+            report = json.loads((kit / "runtime" / self.pool.REPORT_NAME).read_text())
+            self.assertEqual(report["state"], "capacity_unavailable")
+            self.assertEqual(report["drives"], [])
+            self.assertIsNone(report["freest_pool_drive"])
+
+    def test_old_mutating_route_argument_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kit = Path(tmp).resolve()
+            with self.assertRaises(SystemExit) as ctx:
+                self.pool.main(["--kit-root", str(kit), "--cold-target", str(kit / "cold")])
+            self.assertEqual(ctx.exception.code, 2)
+            self.assertEqual(list(kit.iterdir()), [])
+
+    def test_out_of_kit_runtime_and_linked_receipt_are_not_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp).resolve()
+            kit = fixture / "kit"
+            kit.mkdir()
+            outside = fixture / "runtime"
+            outside.mkdir()
+            self.assertEqual(self.pool.main(["--kit-root", str(kit), "--runtime", str(outside)]), 2)
+            self.assertEqual(list(outside.iterdir()), [])
+            runtime = kit / "runtime"
+            runtime.mkdir()
+            original = outside / self.pool.REPORT_NAME
+            original.write_text("preserve original")
+            os.link(original, runtime / self.pool.REPORT_NAME)
+            self.assertEqual(self.pool.main(["--kit-root", str(kit)]), 2)
+            self.assertEqual(original.read_text(), "preserve original")
+            self.assertEqual((runtime / self.pool.REPORT_NAME).read_text(), "preserve original")
 
 
 class V1123PagefileTests(unittest.TestCase):
@@ -222,6 +165,28 @@ class V1123PagefileTests(unittest.TestCase):
             self.assertIn("pagefile", report["sample"])
             self.assertIn("pagefile_note", report)
 
+    def test_thermal_pass_does_not_inspect_or_prune_old_scratch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp)
+            scratch = runtime / "scratch"
+            scratch.mkdir()
+            old = scratch / "kept.log.gz"
+            with old.open("wb") as stream:
+                stream.write(b"old-log-header")
+                stream.truncate(1025)
+            reading = {"cpu_percent": 5, "mem_percent": 5, "disk_percent": 5, "temp_c": None}
+            with mock.patch.object(self.tg, "sample", return_value=reading), \
+                 mock.patch.object(self.tg, "top_processes_by_memory", return_value=[]), \
+                 mock.patch.object(self.tg, "HYGIENE_CAP_BYTES", 1024):
+                report = self.tg.build_report(runtime, SCRIPTS)
+            self.assertEqual(report["state"], "normal")
+            self.assertEqual(report["hygiene"]["state"], "not_scanned_no_eviction")
+            self.assertIsNone(report["hygiene"]["files_seen"])
+            self.assertEqual(report["hygiene"]["removed_files"], 0)
+            self.assertEqual(old.stat().st_size, 1025)
+            with old.open("rb") as stream:
+                self.assertEqual(stream.read(14), b"old-log-header")
+
     def test_note_when_low_ram_and_no_pagefile(self):
         with tempfile.TemporaryDirectory(prefix="t1123-note-") as tmp:
             runtime = Path(tmp) / "runtime"
@@ -237,10 +202,289 @@ class V1123PagefileTests(unittest.TestCase):
             self.assertEqual(report["instant_level"], level)
 
 
+class PngScrubTransparencyTests(unittest.TestCase):
+    @staticmethod
+    def image():
+        import struct
+        import zlib
+        def chunk(kind, data):
+            return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+        return (b'\x89PNG\r\n\x1a\n'
+                +chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,3,0,0,0))
+                +chunk(b'PLTE',b'\xff\x00\x00')+chunk(b'tRNS',b'\x00')
+                +chunk(b'tEXt',b'Author\x00synthetic-private-fixture')
+                +chunk(b'IDAT',zlib.compress(b'\x00\x00'))+chunk(b'IEND',b''))
+
+    def test_scrub_preserves_palette_transparency_while_removing_identity_text(self):
+        scrubber = load_kit_module('exif_scrubber.py',tag='png_transparency')
+        original = self.image()
+        output = scrubber.scrub_png(original)
+        self.assertIsNotNone(output)
+        self.assertIn(b'tRNS\x00',output)
+        self.assertIn(b'PLTE\xff\x00\x00',output)
+        self.assertNotIn(b'synthetic-private-fixture',output)
+        self.assertEqual(scrubber.scrub_png(output),output)
+
+    def test_copy_only_receipt_binds_transparent_output_and_original(self):
+        scrubber = load_kit_module('exif_scrubber.py',tag='png_copy_transparency')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';original=self.image();source.write_bytes(original)
+            receipt=scrubber.scrub_file(source,root/'output')
+            self.assertEqual(receipt['state'],'scrubbed')
+            output=Path(receipt['scrubbed_path']).read_bytes()
+            self.assertIn(b'tRNS\x00',output)
+            self.assertEqual(source.read_bytes(),original)
+            self.assertEqual(receipt['original_sha256'],hashlib.sha256(original).hexdigest())
+            self.assertEqual(receipt['scrubbed_sha256'],hashlib.sha256(output).hexdigest())
+
+
+class ScrubOutputRecoveryTests(unittest.TestCase):
+    def test_conflicting_output_is_preserved(self):
+        scrubber=load_kit_module('exif_scrubber.py',tag='scrub_conflict')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';source.write_bytes(PngScrubTransparencyTests.image())
+            output=root/'output';output.mkdir();target=output/'fixture.scrubbed.png'
+            target.write_bytes(b'existing independent work')
+            result=scrubber.scrub_file(source,output)
+            self.assertNotEqual(result['state'],'scrubbed')
+            self.assertEqual(target.read_bytes(),b'existing independent work')
+            self.assertNotIn('scrubbed_sha256',result)
+
+    def test_concurrent_output_appearance_is_not_clobbered(self):
+        scrubber=load_kit_module('exif_scrubber.py',tag='scrub_output_race')
+        if os.name=='nt':
+            self.skipTest('POSIX publication branch; native Windows rename requires separate acceptance')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';source.write_bytes(PngScrubTransparencyTests.image())
+            output=root/'output';target=output/'fixture.scrubbed.png'
+            def appeared(_temporary,destination,**_kwargs):
+                Path(destination).write_bytes(b'concurrent independent work')
+                raise FileExistsError('synthetic race')
+            with mock.patch.object(scrubber.os,'link',side_effect=appeared):
+                result=scrubber.scrub_file(source,output)
+            self.assertEqual(result['state'],'failed')
+            self.assertEqual(target.read_bytes(),b'concurrent independent work')
+            self.assertEqual(list(output.iterdir()),[target])
+
+    def test_matching_linked_output_does_not_earn_receipt(self):
+        scrubber=load_kit_module('exif_scrubber.py',tag='scrub_linked_output')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';source.write_bytes(PngScrubTransparencyTests.image())
+            output=root/'output';output.mkdir();target=output/'fixture.scrubbed.png'
+            retained=root/'retained.png';raw=scrubber.scrub_png(source.read_bytes());retained.write_bytes(raw)
+            try:target.symlink_to(retained)
+            except (OSError,NotImplementedError):self.skipTest('symlink unavailable')
+            result=scrubber.scrub_file(source,output)
+            self.assertEqual(result['state'],'failed')
+            self.assertNotIn('scrubbed_sha256',result)
+            self.assertTrue(target.is_symlink())
+            self.assertEqual(retained.read_bytes(),raw)
+
+    def test_matching_output_reused_without_replacement(self):
+        scrubber=load_kit_module('exif_scrubber.py',tag='scrub_reuse')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';source.write_bytes(PngScrubTransparencyTests.image())
+            first=scrubber.scrub_file(source,root/'output');target=Path(first['scrubbed_path']);identity=target.stat()
+            second=scrubber.scrub_file(source,root/'output')
+            self.assertEqual(second['state'],'scrubbed')
+            self.assertTrue(os.path.samestat(identity,target.stat()))
+            self.assertEqual(first['scrubbed_sha256'],second['scrubbed_sha256'])
+
+    def test_predictable_leftover_temp_link_is_untouched(self):
+        scrubber=load_kit_module('exif_scrubber.py',tag='scrub_temp_link')
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);source=root/'fixture.png';source.write_bytes(PngScrubTransparencyTests.image())
+            output=root/'output';output.mkdir();retained=root/'retained';retained.write_bytes(b'retained')
+            stale=output/'.fixture.scrubbed.png.tmp'
+            try:stale.symlink_to(retained)
+            except (OSError,NotImplementedError):self.skipTest('symlink unavailable')
+            result=scrubber.scrub_file(source,output)
+            self.assertEqual(result['state'],'scrubbed')
+            self.assertEqual(retained.read_bytes(),b'retained')
+            self.assertTrue(stale.is_symlink())
+
+
+class Stage1ModuleIsolationTests(unittest.TestCase):
+    def test_each_local_failure_is_reported_without_skipping_independent_modules(self):
+        suite = load_kit_module('stage1_suite.py', tag='module_fault_isolation')
+        runners = {'ctr_doctor': '_run_ctr', 'igfb_prep': '_run_igfb', 'exif_scrubber': '_run_exif',
+                   'pillar_package': '_run_pillar', 'tax_reserve': '_run_tax', 'ch2_prep': '_run_ch2'}
+        ram = {'low_ram_mode': False, 'deferred': []}
+        for failed in runners:
+            for mode in ('exception', 'bad_result'):
+                with self.subTest(failed=failed, mode=mode), ExitStack() as stack:
+                    stack.enter_context(mock.patch.object(suite, '_decide_ram_mode', return_value=ram))
+                    stack.enter_context(mock.patch.object(suite.time, 'sleep'))
+                    mocks = {}
+                    for name, attr in runners.items():
+                        options = {'return_value': {'module': name, 'state': 'ok'}}
+                        if name == failed:
+                            options = ({'side_effect': RuntimeError('private-fixture-detail')} if mode == 'exception'
+                                       else {'return_value': {'state': 'unexpected-private-state'}})
+                        mocks[name] = stack.enter_context(mock.patch.object(suite, attr, **options))
+                    result = suite.build_summary(Path('unused'), Path('unused'))
+                    self.assertEqual(result['modules'][failed]['state'], 'error')
+                    self.assertEqual(result['state'], 'partial')
+                    for name in runners:
+                        self.assertEqual(mocks[name].call_count, 1)
+                        if name != failed:
+                            self.assertEqual(result['modules'][name]['state'], 'ok')
+                    self.assertNotIn('private-', json.dumps(result))
+                    self.assertFalse(result['publish_authorized'])
+
+    def test_interrupt_still_propagates_without_starting_later_prep(self):
+        suite = load_kit_module('stage1_suite.py', tag='module_interrupt')
+        with mock.patch.object(suite, '_decide_ram_mode', return_value={'low_ram_mode': False, 'deferred': []}), \
+             mock.patch.object(suite, '_run_ctr', side_effect=KeyboardInterrupt), \
+             mock.patch.object(suite, '_run_igfb') as later:
+            with self.assertRaises(KeyboardInterrupt):
+                suite.build_summary(Path('unused'), Path('unused'))
+        later.assert_not_called()
+
+
+class Stage1ChildOutputSafetyTests(unittest.TestCase):
+    def test_child_noise_invalid_encoding_and_exit_status_are_handled_without_capture(self):
+        suite = load_kit_module('stage1_suite.py', tag='child_output_safety')
+        original = subprocess.run
+        with tempfile.TemporaryDirectory() as td:
+            scripts = Path(td); child = scripts / 'fixture.py'
+            child.write_text('import os,sys\nassert sys.stdin.read() == ""\nos.write(1,b"private-fixture"+bytes([255])*1000000)\nos.write(2,b"private-fixture-error")\nsys.exit(7)\n')
+            with mock.patch.object(subprocess, 'run', wraps=original) as run:
+                rc, tail = suite._run_module(scripts, 'fixture.py', [])
+            self.assertEqual(rc, 7)
+            self.assertEqual(tail, 'output withheld')
+            kwargs = run.call_args.kwargs
+            for stream in ('stdin', 'stdout', 'stderr'):
+                self.assertEqual(kwargs[stream], subprocess.DEVNULL)
+            self.assertNotIn('capture_output', kwargs)
+            self.assertNotIn('text', kwargs)
+            self.assertEqual(kwargs['timeout'], 300)
+
+    def test_timeout_reports_only_exception_type_and_missing_child_never_spawns(self):
+        suite = load_kit_module('stage1_suite.py', tag='child_launch_refusal')
+        with tempfile.TemporaryDirectory() as td:
+            scripts = Path(td); (scripts / 'fixture.py').write_text('pass\n')
+            with mock.patch.object(subprocess, 'run', side_effect=subprocess.TimeoutExpired('private-command', 300, output=b'private-output')):
+                self.assertEqual(suite._run_module(scripts, 'fixture.py', []), (126, 'module_launch_failed:TimeoutExpired'))
+            with mock.patch.object(subprocess, 'run') as run:
+                self.assertEqual(suite._run_module(scripts, 'missing.py', []), (127, 'module_missing_in_kit'))
+                run.assert_not_called()
+
+
+class ExistingPrepConsolidationTests(unittest.TestCase):
+    @staticmethod
+    def root_module(filename):
+        spec = importlib.util.spec_from_file_location('root_prep_' + filename[:-3], REPO_ROOT / 'app/scripts' / filename)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        return module
+
+    def test_existing_root_and_kit_prep_safety_implementations_match(self):
+        for filename in ('ch2_prep.py', 'exif_scrubber.py'):
+            with self.subTest(filename=filename):
+                self.assertEqual((REPO_ROOT / 'app/scripts' / filename).read_bytes(),
+                                 (SCRIPTS / filename).read_bytes())
+
+    def test_prep_recipes_refuse_nontext_and_oversized_inputs(self):
+        for filename, function in (('igfb_prep.py', 'build_spec'), ('pillar_package.py', 'build_package')):
+            root = self.root_module(filename)
+            kit = load_kit_module(filename, tag='bounded_recipe')
+            self.assertEqual((REPO_ROOT / 'app/scripts' / filename).read_bytes(),
+                             (SCRIPTS / filename).read_bytes())
+            for module in (root, kit):
+                for value in (None, True, 12, [], {}, 'a' * 1000 + ' b c', ' ' * 1000 + 'safe local idea'):
+                    with self.subTest(filename=filename, kind=type(value).__name__):
+                        result, reason = getattr(module, function)(value)
+                        self.assertIsNone(result)
+                        self.assertIn(reason, ('input_not_text', 'input_too_long'))
+                result, reason = getattr(module, function)('safe local idea')
+                self.assertIsNotNone(result)
+                self.assertEqual(reason, 'ok')
+                self.assertIs(result['publish_authorized'], False)
+
+    def test_root_checklist_refuses_bad_hash_and_handles_nonobject_rights(self):
+        prep = self.root_module('ch2_prep.py')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / 'active-selection.json').write_text(json.dumps({'active_script_sha256': 'z' * 64}))
+            (root / 'rights-evidence-intake-board.json').write_text(json.dumps({'boundaries': ['malformed']}))
+            items = {item['name']: item['state'] for item in prep.build_checklist(root)['items']}
+            self.assertEqual(items['selection_locked'], 'unknown')
+            self.assertNotEqual(items['rights_cleared'], 'ready')
+
+    def test_root_scrubber_keeps_transparency_and_never_replaces_conflicting_output(self):
+        scrubber = self.root_module('exif_scrubber.py')
+        original = PngScrubTransparencyTests.image()
+        self.assertIn(b'tRNS', scrubber.scrub_png(original))
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td); source = root / 'fixture.png'; source.write_bytes(original)
+            out = root / 'output'; out.mkdir(); target = out / 'fixture.scrubbed.png'
+            target.write_bytes(b'existing work')
+            result = scrubber.scrub_file(source, out)
+            self.assertNotEqual(result['state'], 'scrubbed')
+            self.assertEqual(target.read_bytes(), b'existing work')
+            self.assertEqual(source.read_bytes(), original)
+
+
+class Ch2ChecklistShapeTests(unittest.TestCase):
+    def test_invalid_64_character_script_hash_is_not_ready(self):
+        prep = load_kit_module('ch2_prep.py', tag='ch2_hash_shape')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for value in ('z'*64, ' '*64, 'a'*63+'!'):
+                with self.subTest(value=value):
+                    (root/'active-selection.json').write_text(json.dumps({'active_script_sha256':value}))
+                    result = prep.build_checklist(root)
+                    item = next(i for i in result['items'] if i['name']=='selection_locked')
+                    self.assertEqual(item['state'],'unknown')
+
+    def test_malformed_rights_boundaries_do_not_crash_or_claim_clearance(self):
+        prep = load_kit_module('ch2_prep.py', tag='ch2_rights_shape')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for value in (['claims_rights_cleared'], 'claims_rights_cleared', 1):
+                with self.subTest(value=value):
+                    (root/'rights-evidence-intake-board.json').write_text(json.dumps({
+                        'process_state':'GREEN_ROUTED','boundaries':value}))
+                    result = prep.build_checklist(root)
+                    item = next(i for i in result['items'] if i['name']=='rights_cleared')
+                    self.assertNotEqual(item['state'],'ready')
+                    self.assertNotEqual(result['state'],'prepared')
+
+    def test_valid_script_hash_and_explicit_false_rights_remain_supported(self):
+        prep = load_kit_module('ch2_prep.py', tag='ch2_valid_shapes')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root/'active-selection.json').write_text(json.dumps({'active_script_sha256':'a'*64}))
+            (root/'rights-evidence-intake-board.json').write_text(json.dumps({
+                'process_state':'GREEN_ROUTED','boundaries':{'claims_rights_cleared':False}}))
+            items = {i['name']:i['state'] for i in prep.build_checklist(root)['items']}
+            self.assertEqual(items['selection_locked'],'ready')
+            self.assertEqual(items['rights_cleared'],'pending')
+
+
 class V1123StaggerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.s1 = load_kit_module("stage1_suite.py")
+
+    def test_failed_child_cannot_reuse_old_ctr_or_exif_success(self):
+        with tempfile.TemporaryDirectory() as td:
+            runtime = Path(td)
+            (runtime / 'analytics.json').write_text('{}')
+            (runtime / 'ctr-rescue-plan.json').write_text('{"videos_evaluated":9}')
+            images = runtime / self.s1.IMAGES_DIR_NAME
+            images.mkdir()
+            (images / 'fixture.png').write_bytes(b'synthetic image input')
+            (runtime / 'counter-proof-receipts.json').write_text('{"receipts":[{}]}')
+            before = {p:p.read_bytes() for p in runtime.rglob('*') if p.is_file()}
+            for code in (1, 126, 127, -9):
+                with self.subTest(code=code), mock.patch.object(self.s1, '_run_module', return_value=(code,'')):
+                    for run in (self.s1._run_ctr, self.s1._run_exif):
+                        with self.subTest(module=run.__name__):
+                            verdict = run(SCRIPTS,runtime)
+                            self.assertEqual(verdict['state'],'error',verdict)
+                            self.assertEqual(verdict['exit_code'],code)
+            self.assertEqual({p:p.read_bytes() for p in before},before)
 
     def test_ram_gate_defers_heavy_keeps_ch2(self):
         with tempfile.TemporaryDirectory(prefix="t1123-ram-") as tmp:
@@ -255,7 +499,10 @@ class V1123StaggerTests(unittest.TestCase):
             self.assertIn("igfb_prep", summary["ram"]["deferred"])
             igfb = summary["modules"]["igfb_prep"]
             self.assertEqual((igfb["state"], igfb["reason"]), ("pending", "ram_deferred"))
-            self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
+            # The evaluator executed successfully; incomplete boards are not ready.
+            self.assertEqual(summary["modules"]["ch2_prep"]["state"], "partial")
+            self.assertEqual(summary["modules"]["ch2_prep"]["checklist_state"], "partial")
+            self.assertEqual(summary["modules"]["ch2_prep"]["exit_code"], 0)
 
     def test_no_inputs_no_deferral_labels(self):
         with tempfile.TemporaryDirectory(prefix="t1123-noinp-") as tmp:
@@ -267,7 +514,10 @@ class V1123StaggerTests(unittest.TestCase):
             self.assertTrue(summary["ram"]["low_ram_mode"])
             self.assertEqual(summary["ram"]["deferred"], [])
             self.assertEqual(summary["modules"]["igfb_prep"]["reason"], "topics_missing")
-            self.assertEqual(summary["modules"]["ch2_prep"]["state"], "ok")
+            # The evaluator executed successfully; incomplete boards are not ready.
+            self.assertEqual(summary["modules"]["ch2_prep"]["state"], "partial")
+            self.assertEqual(summary["modules"]["ch2_prep"]["checklist_state"], "partial")
+            self.assertEqual(summary["modules"]["ch2_prep"]["exit_code"], 0)
 
     def test_healthy_ram_runs_normally(self):
         with tempfile.TemporaryDirectory(prefix="t1123-ok-") as tmp:
@@ -284,16 +534,12 @@ class V1123StaggerTests(unittest.TestCase):
 
 
 class V1123EpochRegressionTests(unittest.TestCase):
-    def test_sidecar_table_still_pins_1_start(self):
-        text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
-        rows = re.findall(r'^start "([^"]+)" /min python -I -B "([^"]+)"(.*)$', text, flags=re.M)
-        self.assertEqual([r[0] for r in rows],
-                         ["KHATTRI-KEEP-AWAKE", "KHATTRI-DRIVE-MIRROR",
-                          "KHATTRI-NIGHTLY-STATUS", "KHATTRI-AUTO-UPDATER",
-                          "KHATTRI-CORE-SUPERVISOR", "KHATTRI-SCHEDULER"])
-        table_titles = {t for t, _r, _a in W.SIDECAR_TABLE}
-        self.assertEqual({r[0] for r in rows} - {"KHATTRI-CORE-SUPERVISOR"},
-                         table_titles)
+    def test_sidecar_table_matches_owned_role_roster(self):
+        preflight = load_kit_module("boot_preflight.py")
+        for table in (W.SIDECAR_TABLE, W.FAST_SIDECAR_TABLE):
+            self.assertEqual(len(table), 5)
+            self.assertEqual({role for role, _rel, _args in table},
+                             {role for role in preflight.ROLE_NAMES if role.startswith("KHATTRI-")})
 
     def test_epoch_code_carried(self):
         from tools import build_laptop_kit
@@ -304,15 +550,13 @@ class V1123EpochRegressionTests(unittest.TestCase):
         self.assertIn(Path("app/scripts/laptop_24x7_worker.py"),
                       build_laptop_kit.WORKER_KIT_TARGETS)
 
-    def test_start_banner_v1121_preflight_intact(self):
-        raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
-        text = raw.decode("utf-8")
-        self.assertIn("v11.26", text)
-        self.assertIn("smart preflight", text)
-        self.assertIn("boot_preflight.py", text)
-        self.assertGreater(raw.count(b"\r\n"), 100)
-        self.assertIn("SIG_CARRIED", text)
-        self.assertIn("carry over", text.lower())
+    def test_start_has_one_foreground_owner_and_no_carryover(self):
+        text = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_text(encoding="utf-8")
+        command = [line for line in text.splitlines() if line.startswith("%V1_PY% -I -B ")]
+        self.assertEqual(len(command), 1)
+        self.assertIn('core_supervisor.py" --watch', command[0])
+        self.assertNotIn("copy ", text.casefold())
+        self.assertNotIn("start \"", text.casefold())
 
     def test_shipped_cmd_files_use_crlf_only(self):
         """Mixed LF lines break caret continuations in cmd.exe at runtime."""
@@ -412,6 +656,7 @@ class V1123SignatureArchiveTests(unittest.TestCase):
             self.assertTrue(any("unrestorable" in n for n in notes))
             self.assertNotIn("owner-attestation.sig", post)
 
+    @unittest.skipUnless(os.name == "posix", "legacy swap rehearsal is POSIX-only")
     def test_apply_update_preserves_signature_and_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
@@ -595,10 +840,14 @@ class V1123CloudVsLaptopTests(unittest.TestCase):
             a = self.nightly.cloud_vs_laptop_24x7(
                 runtime, liveness="fresh", heartbeat_age_s=20)["verdict"]
             (runtime / "storage-pool.json").write_text(json.dumps(
-                {"generated_utc": self._stamp(90000), "drives": []}))
-            b = self.nightly.cloud_vs_laptop_24x7(
-                runtime, liveness="fresh", heartbeat_age_s=20)["verdict"]
-            self.assertEqual((a, b), ("laptop_live_cloud_mirrored",) * 2)
+                {"generated_utc": self._stamp(10), "drives": [],
+                 "mode": "capacity_only", "state": "capacity_unavailable"}))
+            b = self.nightly.cloud_vs_laptop_24x7(runtime, liveness="fresh", heartbeat_age_s=20)
+            self.assertEqual((a, b["verdict"]), ("laptop_live_cloud_mirrored",) * 2)
+            pool = b["private_cloud_pool"]
+            self.assertEqual(pool["report_state"], "ok")
+            self.assertEqual(pool["mode"], "capacity_only")
+            self.assertEqual(pool["capacity_state"], "capacity_unavailable")
 
     def test_future_heartbeat_and_mirror_timestamps_are_not_fresh(self):
         from datetime import datetime, timezone, timedelta
@@ -638,11 +887,303 @@ class V1123CloudVsLaptopTests(unittest.TestCase):
             self.assertNotIn(banned, src)
 
 
+class WorkerSecurityHaltEntrySafetyTests(unittest.TestCase):
+    def test_directory_and_special_halt_entries_block_boot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / 'ledger.jsonl'
+            marker = ledger.with_name(W.SECURITY_HALT_MARKER_NAME)
+            marker.mkdir()
+            self.assertTrue(W.should_honor_halt_at_boot(ledger))
+            self.assertTrue(marker.is_dir())
+        if hasattr(os, 'mkfifo'):
+            with tempfile.TemporaryDirectory() as directory:
+                ledger = Path(directory) / 'ledger.jsonl'
+                marker = ledger.with_name(W.SECURITY_HALT_MARKER_NAME)
+                os.mkfifo(marker)
+                self.assertTrue(W.should_honor_halt_at_boot(ledger))
+
+    def test_uninspectable_marker_blocks_instead_of_claiming_absence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / 'ledger.jsonl'
+            with mock.patch.object(W.Path, 'lstat', side_effect=PermissionError('fixture')):
+                self.assertTrue(W.should_honor_halt_at_boot(ledger))
+
+    def test_absence_and_own_valid_reasons_keep_existing_semantics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / 'ledger.jsonl'
+            self.assertFalse(W.should_honor_halt_at_boot(ledger))
+            marker = ledger.with_name(W.SECURITY_HALT_MARKER_NAME)
+            for reason in W._OWN_HALT_REASONS:
+                marker.write_text(json.dumps({'reason': reason}))
+                self.assertFalse(W.should_honor_halt_at_boot(ledger))
+                self.assertTrue(marker.is_file())
+
+
+class WorkerDockerContextPolicyTests(unittest.TestCase):
+    def test_selected_dockerfile_has_one_exact_context_allowlist(self):
+        dockerfile = REPO_ROOT / 'deployment/ch1_ch2_worker/Dockerfile'
+        # Docker selects <Dockerfile>.dockerignore ahead of root .dockerignore;
+        # a plain .dockerignore beside a nested Dockerfile is NOT selected.
+        policy = dockerfile.with_name(dockerfile.name + '.dockerignore')
+        self.assertTrue(policy.is_file(), 'worker Dockerfile needs its effective context policy')
+        self.assertFalse(policy.is_symlink(), 'policy must survive Windows checkouts without symlink support')
+        lines = [line.strip() for line in policy.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+        self.assertEqual(lines[0], '*')
+        allowed = [line[1:] for line in lines[1:]]
+        self.assertTrue(all(line.startswith('!') for line in lines[1:]))
+        self.assertEqual(len(allowed), len(set(allowed)))
+        copied = set()
+        for line in dockerfile.read_text().splitlines():
+            if line.startswith('COPY '):
+                copied.update(token for token in line.split()[1:-1] if not token.startswith('--'))
+        self.assertEqual(set(allowed), copied)
+        for name in allowed:
+            self.assertNotIn('..', Path(name).parts)
+            self.assertFalse(Path(name).is_absolute())
+            self.assertNotRegex(name, r'[*?\[\\]')
+            self.assertTrue((REPO_ROOT / name).is_file())
+        legacy = dockerfile.with_name('.dockerignore')
+        legacy_rules = [line.strip() for line in legacy.read_text().splitlines()
+                        if line.strip() and not line.lstrip().startswith('#')]
+        self.assertEqual(legacy_rules, ['*'], 'old nested-context path must fail closed, not duplicate the allowlist')
+
+
+class WorkerSidecarReadSafetyTests(unittest.TestCase):
+    def test_both_readers_refuse_deep_and_ambiguous_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sidecar.json'
+            for raw in (b'{"state":"ready","state":"failed"}',
+                        b'{"state":NaN}', b'{"state":1e9999}', b'{"state":-1e9999}',
+                        b'{"state":' + b'[' * 1500 + b'0' + b']' * 1500 + b'}'):
+                path.write_bytes(raw)
+                for reader in (lambda: W._read_bounded_json(path, 20000),
+                               lambda: W._read_ops_sidecar(path.with_name('ledger.json'), path.name)):
+                    with self.subTest(raw_size=len(raw)):
+                        self.assertIsNone(reader())
+
+    def test_shared_reader_bounds_bytes_and_preserves_valid_objects(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'sidecar.json'
+            path.write_bytes(b'{"state":"pending"}')
+            self.assertEqual(W._read_bounded_json(path), {'state': 'pending'})
+            self.assertIsNone(W._read_bounded_json(path, 4))
+            for raw in (b'[]', b'null', b'\xff'):
+                path.write_bytes(raw)
+                self.assertIsNone(W._read_bounded_json(path))
+
+
+class CtrPublishTimeTruthTests(unittest.TestCase):
+    def test_naive_and_future_publish_times_are_unknown_in_both_existing_copies(self):
+        now = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
+        for relative in ('app/scripts/ctr_doctor.py', 'kit-source-v11.23/app/scripts/ctr_doctor.py'):
+            spec = importlib.util.spec_from_file_location('ctr_time_truth', REPO_ROOT / relative)
+            module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+            for stamp in ('2026-11-25T08:00:00', '2026-11-25', '2026-11-25T12:00:01Z'):
+                with self.subTest(copy=relative, stamp=stamp):
+                    result = module.rescue_plan_for({'video_id': 'fixture', 'title': 'Why rain matters',
+                                                     'published_at': stamp, 'ctr': 2}, now)
+                    self.assertEqual(result['state'], 'unknown')
+                    self.assertNotIn('title_b', result)
+
+    def test_negative_zero_unknown_publish_offsets_never_trigger_rescue(self):
+        now = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
+        for relative in ('app/scripts/ctr_doctor.py', 'kit-source-v11.23/app/scripts/ctr_doctor.py'):
+            spec = importlib.util.spec_from_file_location('ctr_unknown_offset', REPO_ROOT / relative)
+            module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+            for offset in ('-00:00', '-0000', '-00', '-00:00:00', '-000000', '-00:00:00.000'):
+                stamp = '2026-11-25T08:00:00' + offset
+                with self.subTest(copy=relative, offset=offset):
+                    result = module.rescue_plan_for({'video_id': 'fixture', 'title': 'Why rain matters',
+                                                     'published_at': stamp, 'ctr': 2}, now)
+                    self.assertEqual(result['state'], 'unknown')
+                    self.assertNotIn('title_b', result)
+            for offset in ('Z', '+00:00', '+05:30', '-01:00'):
+                with self.subTest(copy=relative, valid_offset=offset):
+                    self.assertIsNotNone(module._parse_time('2026-11-25T08:00:00' + offset))
+
+    def test_explicit_offsets_and_exact_three_hour_boundary_still_work(self):
+        module = load_kit_module('ctr_doctor.py', tag='ctr_explicit_time')
+        now = datetime(2026, 11, 25, 12, tzinfo=timezone.utc)
+        for stamp, expected in (('2026-11-25T09:00:00Z', 'rescue'),
+                                ('2026-11-25T14:30:00+05:30', 'rescue'),
+                                ('2026-11-25T09:00:01Z', 'watching')):
+            with self.subTest(stamp=stamp):
+                result = module.rescue_plan_for({'video_id': 'fixture', 'title': 'Why rain matters',
+                                                 'published_at': stamp, 'ctr': 2}, now)
+                self.assertEqual(result['state'], expected)
+
+
+class CtrNumericInputTests(unittest.TestCase):
+    def test_invalid_percentages_are_unknown_in_both_copies(self):
+        now=datetime(2026,11,25,12,tzinfo=timezone.utc)
+        for relative in ('app/scripts/ctr_doctor.py','kit-source-v11.23/app/scripts/ctr_doctor.py'):
+            spec=importlib.util.spec_from_file_location('ctr_numbers',REPO_ROOT/relative)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            for ctr in (True,False,float('inf'),float('-inf'),-1,101,'Infinity',10**1000):
+                with self.subTest(copy=relative,kind=type(ctr).__name__):
+                    result=module.rescue_plan_for({'video_id':'fixture','title':'Why tests matter',
+                        'ctr':ctr,'published_at':'2026-11-25T08:00:00Z'},now)
+                    self.assertEqual(result['state'],'unknown')
+                    json.dumps(result,allow_nan=False)
+
+    def test_bad_row_does_not_prevent_valid_rescue_and_boundaries(self):
+        module=load_kit_module('ctr_doctor.py',tag='ctr_mixed_rows')
+        now=datetime(2026,11,25,12,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'analytics.json'
+            rows=[{'video_id':str(i),'title':'Why tests matter','ctr':ctr,
+                   'published_at':'2026-11-25T08:00:00Z'} for i,ctr in enumerate((-1,2,0,100,'3.5'))]
+            path.write_text(json.dumps({'videos':rows}))
+            report=module.build_plan(path,now)
+            self.assertEqual([p['state'] for p in report['plans']],['unknown','rescue','rescue','healthy','rescue'])
+            self.assertEqual(report['rescues_needed'],3)
+            self.assertFalse(report['publish_authorized'])
+            self.assertEqual(report['network_calls'],0)
+            json.dumps(report,allow_nan=False)
+        self.assertEqual((REPO_ROOT/'app/scripts/ctr_doctor.py').read_bytes(),
+                         (KIT_SOURCE/'app/scripts/ctr_doctor.py').read_bytes())
+
+
+class AlertInputShapeTests(unittest.TestCase):
+    def test_cli_nonobject_sidecar_inputs_do_not_crash_or_send(self):
+        for relative in ('app/scripts/alert_hook.py', 'kit-source-v11.23/app/scripts/alert_hook.py'):
+            spec = importlib.util.spec_from_file_location('shape_safe_alert', REPO_ROOT / relative)
+            module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+            for value in (['dead'], 'dead', 3, True):
+                for source in ('argument', 'heartbeat'):
+                    with self.subTest(copy=relative, value=value, source=source), tempfile.TemporaryDirectory() as td:
+                        runtime = Path(td)
+                        args = ['--runtime', td]
+                        if source == 'argument':
+                            args += ['--sidecar-proofs', json.dumps(value)]
+                        else:
+                            (runtime / 'heartbeat.json').write_text(json.dumps({'sidecar_epoch': value}))
+                        with mock.patch('builtins.print'):
+                            self.assertEqual(module.main(args), 2)
+                        report = json.loads((runtime / 'alert-report.json').read_text())
+                        self.assertTrue(any(row.get('reason') == 'heartbeat_missing' for row in report['alerts']))
+                        self.assertEqual(report['network_calls'], 0)
+                        self.assertFalse(report['publish_authorized'])
+
+
+class AlertNegativeProofTests(unittest.TestCase):
+    def test_negative_legacy_proof_never_suppresses_sidecar_alert(self):
+        for relative in ('app/scripts/alert_hook.py', 'kit-source-v11.23/app/scripts/alert_hook.py'):
+            spec = importlib.util.spec_from_file_location('negative_proof_alert', REPO_ROOT / relative)
+            module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+            for detail in ('not_verified', 'not_launched', 'unverified',
+                           'verified_then_dead', 'launched_but_missing'):
+                with self.subTest(copy=relative, detail=detail), tempfile.TemporaryDirectory() as directory:
+                    runtime = Path(directory)
+                    (runtime / 'heartbeat.json').write_text(json.dumps({
+                        'sidecar_epoch': {'spawned': {'fixture-sidecar': detail}}}))
+                    with mock.patch('builtins.print'):
+                        self.assertEqual(module.main(['--runtime', directory, '--heartbeat-age-seconds', '0']), 2)
+                    report = json.loads((runtime / 'alert-report.json').read_text())
+                    self.assertTrue(any(row['event'] == 'sidecar_death' for row in report['alerts']))
+                    self.assertEqual(report['network_calls'], 0)
+                    self.assertFalse(report['publish_authorized'])
+
+
+class AlertAgeValidationTests(unittest.TestCase):
+    def test_invalid_heartbeat_age_is_unconfirmed_in_both_copies(self):
+        for relative in ('app/scripts/alert_hook.py','kit-source-v11.23/app/scripts/alert_hook.py'):
+            spec=importlib.util.spec_from_file_location('invalid_age_alert',REPO_ROOT/relative)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            for age in (float('nan'),float('inf'),float('-inf'),True,False,'0',{},10**1000):
+                with self.subTest(copy=relative,age_type=type(age).__name__):
+                    report=module.evaluate_alerts(Path('unused'),age,{},False,False,False,False)
+                    self.assertTrue(any(row.get('reason')=='heartbeat_age_unconfirmed' for row in report['alerts']))
+                    self.assertEqual(report['network_calls'],0)
+                    json.dumps(report,allow_nan=False)
+
+    def test_finite_age_boundary_and_copy_parity(self):
+        root=REPO_ROOT/'app/scripts/alert_hook.py'
+        self.assertEqual(root.read_bytes(),(KIT_SOURCE/'app/scripts/alert_hook.py').read_bytes())
+        module=load_kit_module('alert_hook.py',tag='valid_age_boundary')
+        for age,expected in ((0,0),(900.0,0),(901,1),(-1,1)):
+            report=module.evaluate_alerts(Path('unused'),age,{},False,False,False,False)
+            self.assertEqual(report['alert_count'],expected)
+
+
 class V1123FutureTimestampTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.health = load_kit_module("health_doctor.py", tag="future_health")
         cls.alert = load_kit_module("alert_hook.py", tag="future_alert")
+
+    def test_health_reader_refuses_ambiguous_nonfinite_and_deep_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'report.json'
+            for raw in (b'{"state":"critical","state":"normal"}',
+                        b'{"nested":{"x":0,"x":1}}', b'{"x":NaN}',
+                        b'{"x":1e9999}', b'{"x":' + b'[' * 2000 + b'0' + b']' * 2000 + b'}'):
+                with self.subTest(size=len(raw)):
+                    path.write_bytes(raw)
+                    doc, state = self.health._read_json(path)
+                    self.assertIsNone(doc)
+                    self.assertNotEqual(state, 'ok')
+                    self.assertEqual(path.read_bytes(), raw)
+            path.write_bytes(b'{"state":"normal","value":1.25,"extension":{"x":null}}')
+            self.assertEqual(self.health._read_json(path),
+                             ({'state': 'normal', 'value': 1.25, 'extension': {'x': None}}, 'ok'))
+
+    def test_health_reader_bounds_actual_bytes_and_refuses_linked_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); path = root / 'report.json'
+            path.write_bytes(b'{}' + b' ' * (1024 * 1024))
+            self.assertEqual(self.health._read_json(path), (None, 'oversized'))
+            path.write_bytes(b'{"state":"normal"}')
+            alias = root / 'alias.json'
+            os.link(path, alias)
+            self.assertNotEqual(self.health._read_json(alias)[1], 'ok')
+            alias.unlink()
+            try:
+                alias.symlink_to(path)
+            except (OSError, NotImplementedError):
+                return
+            self.assertNotEqual(self.health._read_json(alias)[1], 'ok')
+            self.assertEqual(path.read_bytes(), b'{"state":"normal"}')
+
+    def test_health_reader_rechecks_growth_and_identity_without_rewriting_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'report.json'; path.write_bytes(b'{}')
+            original_open = self.health.os.open
+            def grow_then_open(*args, **kwargs):
+                path.write_bytes(b'{}' + b' ' * (1024 * 1024))
+                return original_open(*args, **kwargs)
+            with mock.patch.object(self.health.os, 'open', side_effect=grow_then_open):
+                self.assertEqual(self.health._read_json(path), (None, 'oversized'))
+            self.assertEqual(path.stat().st_size, 1024 * 1024 + 2)
+            path.write_bytes(b'{}')
+            def replace_then_open(*args, **kwargs):
+                replacement = Path(tmp) / 'replacement.json'
+                replacement.write_bytes(b'{"state":"normal"}')
+                replacement.replace(path)
+                return original_open(*args, **kwargs)
+            with mock.patch.object(self.health.os, 'open', side_effect=replace_then_open):
+                self.assertEqual(self.health._read_json(path), (None, 'unreadable'))
+            self.assertEqual(path.read_bytes(), b'{"state":"normal"}')
+            for raw, expected in ((b'[]', 'not_object'), (b'\xff', 'unreadable')):
+                path.write_bytes(raw)
+                self.assertEqual(self.health._read_json(path), (None, expected))
+
+    def test_health_audit_child_does_not_buffer_unused_output(self):
+        with tempfile.TemporaryDirectory(prefix='t1123-health-output-') as tmp:
+            scripts = Path(tmp); (scripts / 'audit_receipts.py').write_text('# synthetic target')
+            for code in (0, 1, 2):
+                with self.subTest(code=code), mock.patch.object(
+                        self.health.subprocess, 'run', return_value=subprocess.CompletedProcess([], code)) as run:
+                    actual, diagnostic = self.health._run_module(scripts, 'audit_receipts.py', ['--verify'])
+                    self.assertEqual(actual, code)
+                    self.assertEqual(diagnostic, 'output withheld')
+                    self.assertIs(run.call_args.kwargs['stdin'], subprocess.DEVNULL)
+                    self.assertIs(run.call_args.kwargs['stdout'], subprocess.DEVNULL)
+                    self.assertIs(run.call_args.kwargs['stderr'], subprocess.DEVNULL)
+                    self.assertNotIn('capture_output', run.call_args.kwargs)
+                    self.assertEqual(run.call_args.kwargs['timeout'], 120)
+                    self.assertEqual(run.call_args.args[0][1:3], ['-I', '-B'])
 
     def test_health_doctor_does_not_call_future_heartbeat_healthy(self):
         with tempfile.TemporaryDirectory(prefix="t1123-future-") as tmp:
@@ -653,6 +1194,73 @@ class V1123FutureTimestampTests(unittest.TestCase):
             self.assertEqual(self.health._check_liveness(runtime), {
                 "state": "attention", "detail": "heartbeat_timestamp_in_future"})
 
+    def test_health_heartbeat_requires_known_explicit_timezone(self):
+        now = datetime.now(timezone.utc) - timedelta(seconds=10)
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp); path = runtime / 'heartbeat.json'
+            for stamp in (now.replace(tzinfo=None).isoformat(),
+                          *(now.isoformat().replace('+00:00', offset)
+                            for offset in ('-00:00', '-0000', '-00'))):
+                with self.subTest(stamp=stamp):
+                    raw = json.dumps({'updated_at_utc': stamp, 'cycle': 7})
+                    path.write_text(raw)
+                    result = self.health._check_liveness(runtime)
+                    self.assertEqual(result['state'], 'attention')
+                    self.assertEqual(result['detail'], 'heartbeat_timestamp_unparseable')
+                    self.assertEqual(path.read_text(), raw)
+            for stamp in (now.isoformat(), now.isoformat().replace('+00:00', 'Z'),
+                          now.isoformat().replace('+00:00', '+0000'),
+                          now.isoformat().replace('+00:00', '+00'),
+                          now.astimezone(timezone(timedelta(hours=5, minutes=30))).isoformat()):
+                with self.subTest(stamp=stamp):
+                    path.write_text(json.dumps({'updated_at_utc': stamp, 'cycle': 7}))
+                    result = self.health._check_liveness(runtime)
+                    self.assertEqual(result['state'], 'healthy')
+                    self.assertEqual(result['cycle'], 7)
+                    self.assertGreaterEqual(result['age_seconds'], 10)
+
+    def test_health_does_not_normalize_malformed_offset_components(self):
+        # Each malformed offset normalizes to a real fresh instant in Python.
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = Path(tmp); path = runtime / 'heartbeat.json'
+            for valid_hours, valid_minutes, valid, invalid in (
+                    (5, 30, '+05:30', '+04:90'), (5, 30, '+05:30', '+0490'),
+                    (-5, -30, '-05:30', '-04:90'), (1, 0, '+01:00', '+00:60'),
+                    (5, 30, '+05:30', '+05:29:60')):
+                now = datetime.now(timezone.utc) - timedelta(seconds=10)
+                stamp = now.astimezone(timezone(timedelta(hours=valid_hours, minutes=valid_minutes))).isoformat()
+                raw = json.dumps({'updated_at_utc': stamp.replace(valid, invalid), 'cycle': 1})
+                path.write_text(raw)
+                with self.subTest(offset=invalid):
+                    self.assertEqual(self.health._check_liveness(runtime), {
+                        'state': 'attention', 'detail': 'heartbeat_timestamp_unparseable'})
+                    self.assertEqual(path.read_text(), raw)
+
+    def test_health_ledger_clock_rollback_is_not_healthy(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-ledger-clock-") as tmp:
+            runtime = Path(tmp)
+            ledger = runtime / "khattri_v11_ledger.jsonl"
+            ledger.write_text('{}\n', encoding='utf-8')
+            future = (datetime.now(timezone.utc) + timedelta(days=1)).timestamp()
+            os.utime(ledger, (future, future))
+            self.assertEqual(self.health._check_ledger(runtime), {
+                'state': 'attention', 'detail': 'ledger_timestamp_in_future'})
+
+    def test_health_ledger_fresh_stale_empty_missing_states(self):
+        with tempfile.TemporaryDirectory(prefix="t1123-ledger-states-") as tmp:
+            runtime = Path(tmp)
+            ledger = runtime / "khattri_v11_ledger.jsonl"
+            self.assertEqual(self.health._check_ledger(runtime)['detail'], 'ledger_missing')
+            ledger.touch()
+            self.assertEqual(self.health._check_ledger(runtime)['detail'], 'ledger_empty')
+            ledger.write_text('{}\n', encoding='utf-8')
+            for age, expected in ((10, 'healthy'), (3700, 'attention')):
+                stamp = datetime.now(timezone.utc).timestamp() - age
+                os.utime(ledger, (stamp, stamp))
+                result = self.health._check_ledger(runtime)
+                self.assertEqual(result['state'], expected)
+                self.assertGreaterEqual(result['age_seconds'], age)
+
     def test_alert_hook_marks_future_heartbeat_critical(self):
         with tempfile.TemporaryDirectory(prefix="t1123-future-") as tmp:
             report = self.alert.evaluate_alerts(
@@ -660,6 +1268,801 @@ class V1123FutureTimestampTests(unittest.TestCase):
             first = report["alerts"][0]
             self.assertEqual(first["reason"], "heartbeat_timestamp_in_future")
             self.assertEqual(first["severity"], "critical")
+
+
+class V1123DispatchTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory(prefix="kit-dispatch-fixture-")
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name).resolve()
+        self.kit = self.root / "kit"
+        self.runtime = self.kit / "runtime"
+        self.runtime.mkdir(parents=True)
+        self.vault = self.root / "synthetic-private-vault"
+        self.vault.mkdir()
+        self.dispatch_pin = None
+        self.executor = load_kit_module("legal_uploader_executor.py")
+        self.hook = load_kit_module("legal_uploader_hook.py")
+        self.verifier = load_kit_module("ch1_launch_schedule_gate.py")
+        self.schedule = self.kit / "app/config/ch1-youtube-launch-schedule.json"
+        self.schedule.parent.mkdir(parents=True, exist_ok=True)
+        plan = json.loads((KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json").read_bytes())
+        self.slots = [row["slot_id"] for row in plan["slots"][:2]]
+        self.scope = "OFFLINE-ONLY"
+        now = datetime.now(timezone.utc)
+        self.effective = (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.expiry = (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.maximum = 2
+        self.assets = {}
+        for row in plan["slots"][:2]:
+            slot = row["slot_id"]
+            video, thumb = self.root / f"{slot}.mp4", self.root / f"{slot}.png"
+            video.write_text(f"synthetic video {slot}", encoding="ascii")
+            thumb.write_text(f"synthetic thumbnail {slot}", encoding="ascii")
+            row["sha256"] = hashlib.sha256(video.read_bytes()).hexdigest()
+            row["v3_thumbnail"]["sha256"] = hashlib.sha256(thumb.read_bytes()).hexdigest()
+            self.assets[slot] = video, thumb, row
+        self.schedule.write_text(json.dumps(plan), encoding="utf-8")
+        self.schedule_sha = hashlib.sha256(self.schedule.read_bytes()).hexdigest()
+        self.legacy = self.runtime / self.executor.UPLOADS_LEDGER_NAME
+
+    def execute(self, slot=None, runtime=None):
+        slot = slot or self.slots[0]
+        video, thumb, _ = self.assets[slot]
+        return self.executor.execute_upload(
+            self.kit, runtime or self.runtime, slot_id=slot, consent_path=self.root / "fixture.json",
+            consent_signature_path=self.root / "fixture.sig", asset_path=video, thumbnail_path=thumb,
+            schedule_path=self.schedule, vault_path=self.vault,
+        )
+
+    @contextmanager
+    def fake_provider(self, *, stream=None, on_binding=None, real_gate=False):
+        if self.dispatch_pin is None:
+            self.dispatch_pin = bind_dispatch_fixture(self.vault, self.runtime)
+
+        def gate(*_args, slot_id, **_kwargs):
+            _, _, row = self.assets[slot_id]
+            return {"upload_authorized": True, "slot_id": slot_id, "schedule_sha256": self.schedule_sha,
+                    "signed_channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID,
+                    "authorization_id": self.scope, "max_uploads": self.maximum,
+                    "not_before_utc": self.effective, "expires_at_utc": self.expiry,
+                    "asset_sha256": row["sha256"], "thumbnail_sha256": row["v3_thumbnail"]["sha256"]}
+        executor = self.executor
+        with (mock.patch.object(executor, "engine_guard"),
+              mock.patch.object(executor, "_load_hook", return_value=self.hook),
+              mock.patch.object(self.hook, "_load_signed_consent_gate", return_value=self.verifier),
+              mock.patch.object(self.hook, "build_hook_report", side_effect=self.hook.build_hook_report if real_gate else gate),
+              mock.patch.object(executor, "load_vault_session", return_value={}) as vault,
+              mock.patch.object(executor, "exchange_refresh_token", return_value="synthetic-token"),
+              mock.patch.object(executor, "_verify_oauth_channel", side_effect=on_binding) as binding,
+              mock.patch.object(executor, "_youtube_open", side_effect=AssertionError("unexpected transport")) as transport,
+              mock.patch.object(executor, "start_resumable_session", return_value="fake-location") as start,
+              mock.patch.object(executor, "stream_video", side_effect=stream,
+                                return_value={"video_id": "fixtureID01", "status": {"privacyStatus": "private"}}),
+              mock.patch.object(executor, "set_thumbnail", return_value=True)):
+            yield vault, binding, start
+        transport.assert_not_called()
+
+    @contextmanager
+    def cross_routes(self, *, lose=False, on_binding=None, separate_slots=False):
+        import main as repository
+
+        instant = datetime(2026, 11, 27, 15, 1, tzinfo=timezone.utc)
+        self.effective, self.expiry = "2026-11-27T14:30:00Z", "2026-11-27T16:30:00Z"
+        slot = "S04_NEW"
+        schedule = json.loads(self.schedule.read_bytes())
+        row = next(item for item in schedule["slots"] if item["slot_id"] == slot)
+        asset, thumb, source = self.assets[self.slots[0]]
+        row["sha256"], row["v3_thumbnail"]["sha256"] = source["sha256"], source["v3_thumbnail"]["sha256"]
+        self.assets[slot] = (asset, thumb, row)
+        raw = json.dumps(schedule).encode("utf-8")
+        self.schedule.write_bytes(raw)
+        self.schedule_sha = hashlib.sha256(raw).hexdigest()
+        checkout = self.root / "root-worktree"
+        root_schedule = checkout / repository.CH1_LAUNCH_SCHEDULE_REL
+        root_schedule.parent.mkdir(parents=True)
+        root_schedule.write_bytes(raw)
+        preflight = {"upload_authorized": True, "slot_id": slot, "authorization_id": self.scope,
+                     "max_uploads": self.maximum, "signed_channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID,
+                     "asset_sha256": row["sha256"], "thumbnail_sha256": row["v3_thumbnail"]["sha256"],
+                     "consent_not_before_utc": self.effective, "consent_expires_at_utc": self.expiry}
+
+        def lost(*_args):
+            raise OSError("synthetic response disappeared after handoff")
+
+        with ExitStack() as stack:
+            stack.enter_context(mock.patch.dict(os.environ, {"KHATTRI_ENGINE_ALLOW": "YES_I_AM_THE_OWNER", "GITHUB_ACTIONS": "false"}))
+            stack.enter_context(mock.patch.object(repository.sys, "stdin", mock.Mock(isatty=lambda: True)))
+            stack.enter_context(mock.patch.object(repository, "_dispatch_now", return_value=instant))
+            stack.enter_context(mock.patch.object(repository, "build_upload_execution_gate", return_value=preflight))
+            root_vault = stack.enter_context(mock.patch.object(repository, "load_oauth_session", return_value={}))
+            stack.enter_context(mock.patch.object(repository, "exchange_refresh_token", return_value={"access_token": "synthetic"}))
+            stack.enter_context(mock.patch.object(repository, "_verify_oauth_channel", side_effect=on_binding))
+            transport = stack.enter_context(mock.patch.object(repository, "_youtube_open", side_effect=AssertionError("unexpected transport")))
+            root_start = stack.enter_context(mock.patch.object(repository, "_start_resumable_session", return_value="fake-location"))
+            stack.enter_context(mock.patch.object(repository, "_stream_video", side_effect=lost if lose else None,
+                                                  return_value={"video_id": "fixtureRT01", "status": {"privacyStatus": "private"}}))
+            stack.enter_context(mock.patch.object(repository, "_set_thumbnail", return_value=True))
+            stack.enter_context(mock.patch.object(self.executor, "_now", return_value=instant))
+            kit_vault, _, kit_start = stack.enter_context(self.fake_provider(stream=lost if lose else None, on_binding=on_binding))
+
+            def root_run(**options):
+                params = dict(vault=self.vault, slot_id=slot, asset_path=asset, thumbnail_path=thumb,
+                              consent_path=self.root / "fixture.json", consent_signature_path=self.root / "fixture.sig")
+                return repository.execute_ch1_upload(checkout, **(params | options))
+
+            kit_slot = self.slots[1] if separate_slots else slot
+            yield slot, {
+                "root": (root_run, root_vault, root_start, repository.UploadRefused, self.vault, "ch1-dispatch-"),
+                "kit": (lambda: self.execute(kit_slot), kit_vault, kit_start, self.executor.UploadRefused, self.runtime, "legal-upload-"),
+            }
+            transport.assert_not_called()
+
+    def assert_cross_route_handoff(self, first, *, lost):
+        with self.cross_routes(lose=lost) as (slot, routes):
+            run, vault, start, refuse, folder, prefix = routes[first]
+            if lost:
+                with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                    run()
+            else:
+                self.assertTrue(run()["ok"])
+            intent = folder / f"{prefix}{slot}.intent.json"
+            result = folder / f"{prefix}{slot}.result.json"
+            saved = intent.read_bytes()
+            receipt = None if lost else result.read_bytes()
+            peer_run, peer_vault, peer_start, peer_refuse, peer_folder, peer_prefix = routes["root" if first == "kit" else "kit"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertFalse((peer_folder / f"{peer_prefix}{slot}.intent.json").exists())
+            self.assertEqual(intent.read_bytes(), saved)
+            if lost:
+                self.assertFalse(result.exists())
+            else:
+                self.assertEqual(result.read_bytes(), receipt)
+            vault.assert_called_once()
+            start.assert_called_once()
+
+    def test_root_then_kit_holds_completed_slot(self):
+        self.assert_cross_route_handoff("root", lost=False)
+
+    def test_kit_then_root_holds_completed_slot(self):
+        self.assert_cross_route_handoff("kit", lost=False)
+
+    def test_root_then_kit_preserves_pending_slot(self):
+        self.assert_cross_route_handoff("root", lost=True)
+
+    def test_kit_then_root_preserves_pending_slot(self):
+        self.assert_cross_route_handoff("kit", lost=True)
+
+    def assert_missing_cross_route_claim_holds(self, first):
+        with self.cross_routes(lose=True) as (slot, routes):
+            run, _, start, refuse, folder, prefix = routes[first]
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            claim = folder / f"{prefix}{slot}.intent.json"
+            raw = claim.read_bytes()
+            parked = self.root / "synthetic-recovered-intent.json"
+            claim.rename(parked)  # Simulate a missing file; leave the shared lock in place.
+            other = "kit" if first == "root" else "root"
+            peer_run, peer_vault, peer_start, peer_refuse, _, _ = routes[other]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertFalse(claim.exists())
+            self.assertEqual(parked.read_bytes(), raw)
+            parked.rename(claim)
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            start.assert_called_once()
+            peer_start.assert_not_called()
+
+    def test_kit_cannot_replay_after_a_root_intent_goes_missing(self):
+        self.assert_missing_cross_route_claim_holds("root")
+
+    def test_root_cannot_replay_after_a_kit_intent_goes_missing(self):
+        self.assert_missing_cross_route_claim_holds("kit")
+
+    def test_cross_route_concurrency_uses_one_reservation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        rendezvous = Barrier(2, timeout=8)
+        with (self.cross_routes(on_binding=lambda *_: rendezvous.wait()) as (_, routes), ThreadPoolExecutor(2) as pool):
+            def attempt(route):
+                run, _, _, refuse, _, _ = route
+                try:
+                    return run()["ok"]
+                except refuse as exc:
+                    self.assertIn(str(exc), {"cross_route_reservation_unverified_or_busy",
+                                              "cross_route_slot_requires_reconciliation", "cross_route_binding_changed"})
+                    return False
+            jobs = [pool.submit(attempt, route) for route in routes.values()]
+            self.assertEqual(sum(job.result(timeout=12) for job in jobs), 1)
+            self.assertEqual(sum(route[2].call_count for route in routes.values()), 1)
+            self.assertEqual(sum(route[1].call_count for route in routes.values()), 2)
+
+    def test_two_distinct_slots_share_the_last_upload_under_contention(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.maximum = 1
+        rendezvous = Barrier(2, timeout=8)
+        with (self.cross_routes(separate_slots=True, on_binding=lambda *_: rendezvous.wait()) as (slot, routes),
+              ThreadPoolExecutor(2) as pool):
+            self.assertNotEqual(slot, self.slots[1])
+
+            def attempt(lane):
+                run, _, _, refuse, _, _ = routes[lane]
+                try:
+                    return run()["ok"] is True
+                except refuse as exc:
+                    self.assertIn(str(exc), {"cross_route_reservation_unverified_or_busy",
+                                              "cross_route_quota_unavailable", "cross_route_binding_changed"})
+                    return False
+
+            jobs = {lane: pool.submit(attempt, lane) for lane in routes}
+            outcomes = {lane: job.result(timeout=12) for lane, job in jobs.items()}
+            self.assertEqual(sum(outcomes.values()), 1)
+            loser = next(lane for lane, ok in outcomes.items() if not ok)
+            run, vault, start, refuse, folder, prefix = routes[loser]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            self.assertEqual(sum(route[2].call_count for route in routes.values()), 1)
+            self.assertEqual(sum(route[1].call_count for route in routes.values()), 2)
+            self.assertFalse(list(folder.glob(f"{prefix}*.intent.json")))
+            vault.assert_called_once()
+            start.assert_not_called()
+
+    def test_edited_kit_grant_cannot_refund_a_witnessed_claim(self):
+        self.maximum = 1
+        with self.cross_routes(lose=True, separate_slots=True) as (_, routes):
+            run, _, start, refuse, folder, prefix = routes["kit"]
+            with self.assertRaisesRegex(refuse, "dispatch_provider_reconciliation_required"):
+                run()
+            intent = folder / f"{prefix}{self.slots[1]}.intent.json"
+            saved = intent.read_bytes()
+            rewritten = saved.replace(hashlib.sha256(self.scope.encode()).hexdigest().encode(), b"f" * 64)
+            self.assertNotEqual(rewritten, saved)
+            intent.write_bytes(rewritten)
+            peer_run, vault, peer_start, peer_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            self.assertEqual(intent.read_bytes(), rewritten)
+            vault.assert_not_called()
+            start.assert_called_once()
+            peer_start.assert_not_called()
+
+    def assert_peer_history_drift_before_stream_is_held(self, first):
+        import main as repository
+        self.maximum = 3
+        with self.cross_routes(lose=True, separate_slots=True) as (slot, routes):
+            run, _, _, refuse, folder, prefix = routes[first]
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            first_slot = slot if first == "root" else self.slots[1]
+            intent = folder / f"{prefix}{first_slot}.intent.json"
+            saved = intent.read_bytes()
+            peer = "kit" if first == "root" else "root"
+            peer_run, _, peer_start, peer_refuse, peer_folder, peer_prefix = routes[peer]
+            def session_then_drift(*_args):
+                intent.write_bytes(saved + b"\n")  # Synthetic changed peer intent, not live history.
+                return "fake-location"
+            peer_start.side_effect = session_then_drift
+            module, method = ((repository, "_stream_video") if peer == "root" else
+                              (self.executor, "stream_video"))
+            with mock.patch.object(module, method) as stream:
+                with self.assertRaisesRegex(peer_refuse, "(?i)reconciliation"):
+                    peer_run()
+                stream.assert_not_called()
+            self.assertEqual(intent.read_bytes(), saved + b"\n")
+            peer_slot = slot if peer == "root" else self.slots[1]
+            self.assertTrue((peer_folder / f"{peer_prefix}{peer_slot}.intent.json").is_file())
+            self.assertFalse((peer_folder / f"{peer_prefix}{peer_slot}.result.json").exists())
+
+    def test_root_rechecks_peer_witness_history_before_stream(self):
+        self.assert_peer_history_drift_before_stream_is_held("kit")
+
+    def test_kit_rechecks_peer_witness_history_before_stream(self):
+        self.assert_peer_history_drift_before_stream_is_held("root")
+
+    def test_torn_witness_blocks_dispatch_without_rewriting_either_record(self):
+        with self.cross_routes(separate_slots=True) as (_, routes):
+            run, _, start, refuse, folder, prefix = routes["kit"]
+            lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+            seal = lock.read_bytes()
+            write = os.write
+
+            def short_witness(fd, data):
+                return write(fd, data[:-1] if data.startswith(b"kit ") else data)
+
+            with (mock.patch.object(os, "write", side_effect=short_witness),
+                  self.assertRaisesRegex(refuse, "cross_route_witness_not_verified")):
+                run()
+            intent = folder / f"{prefix}{self.slots[1]}.intent.json"
+            saved, torn = intent.read_bytes(), lock.read_bytes()
+            self.assertEqual(torn, seal + f"kit {self.slots[1]} {hashlib.sha256(saved).hexdigest()}".encode())
+            peer_run, vault, peer_start, peer_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_history_unverified"):
+                peer_run()
+            self.assertEqual((intent.read_bytes(), lock.read_bytes()), (saved, torn))
+            vault.assert_not_called()
+            start.assert_not_called()
+            peer_start.assert_not_called()
+
+    def test_cross_route_missing_binding_or_copied_vault_holds_before_token_exchange(self):
+        with self.cross_routes() as (_, routes):
+            copied = self.root / "copied-vault"
+            copied.mkdir()
+            copied_pin = copied.with_name("copied-vault.ch1-dispatch-binding.json")
+            shutil.copy2(self.dispatch_pin, copied_pin)
+            root_run, _, _, root_refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(root_refuse, "cross_route_binding_unverified"):
+                root_run(vault=copied)
+            # Even a different descriptor with the right inode cannot claim an
+            # already-bound runtime simply by referencing its existing lock.
+            doc = json.loads(copied_pin.read_bytes())
+            info = copied.lstat()
+            doc["vault_id"] = [info.st_dev, info.st_ino]
+            copied_pin.write_text(json.dumps(doc), encoding="utf-8")
+            with self.assertRaisesRegex(root_refuse, "cross_route_binding_unverified"):
+                root_run(vault=copied)
+            self.dispatch_pin.rename(self.dispatch_pin.with_suffix(".parked"))
+            for run, vault, start, refuse, _, _ in routes.values():
+                with self.assertRaisesRegex(refuse, "cross_route_binding_unverified"):
+                    run()
+                vault.assert_not_called()
+                start.assert_not_called()
+            self.assertFalse(list(copied.iterdir()))
+
+    def test_legacy_kit_quota_is_not_fresh_on_root(self):
+        self.maximum = 1
+        raw = json.dumps({"slot_id": self.slots[1], "authorization_id": self.scope, "video_id": "legacyVID01",
+                          "privacy": "private", "uploaded_utc": "2020-01-02T15:00:00+00:00"}).encode() + b"\r\n"
+        self.legacy.write_bytes(raw)
+        with self.cross_routes() as (_, routes):
+            run, vault, start, refuse, _, _ = routes["root"]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            parked = self.legacy.rename(self.root / "staged-kit-ledger")
+            with self.assertRaisesRegex(refuse, "cross_route_history_unverified"):
+                run()
+            parked.rename(self.legacy)
+            vault.assert_not_called()
+            start.assert_not_called()
+        self.assertEqual(self.legacy.read_bytes(), raw)
+
+    def test_legacy_root_quota_is_not_fresh_on_kit(self):
+        self.maximum = 1
+        from main import STOCK_LEDGER_FILENAME
+        ledger = self.vault / STOCK_LEDGER_FILENAME
+        raw = json.dumps({"schema": "khattri-ch1-stock-ledger-v1", "uploads": {self.slots[1]: {
+            "video_id": "legacyVID01", "recorded_at_utc": "2020-01-02T15:00:00Z"}}}).encode()
+        ledger.write_bytes(raw)
+        with self.cross_routes() as (_, routes):
+            run, vault, start, refuse, _, _ = routes["kit"]
+            with self.assertRaisesRegex(refuse, "cross_route_quota_unavailable"):
+                run()
+            parked = ledger.rename(self.root / "staged-root-ledger")
+            with self.assertRaisesRegex(refuse, "cross_route_history_unverified"):
+                run()
+            parked.rename(ledger)
+            vault.assert_not_called()
+            start.assert_not_called()
+        self.assertEqual(ledger.read_bytes(), raw)
+
+    def test_cross_route_halts_cover_the_other_surface(self):
+        with self.cross_routes() as (_, routes):
+            original_lock = (self.runtime / self.verifier.CROSS_DISPATCH_LOCK).read_bytes()
+            for lane, folder in (("root", self.runtime), ("kit", self.vault)):
+                run, vault, start, refuse, _, _ = routes[lane]
+                for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                             "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                             "RESTART-FOR-UPDATE.flag"):
+                    with self.subTest(lane=lane, marker=name):
+                        marker = folder / name
+                        marker.mkdir()  # Existence, not file type or contents, is the stop.
+                        try:
+                            with self.assertRaisesRegex(refuse, "cross_route_halt_active"):
+                                run()
+                            vault.assert_not_called()
+                            start.assert_not_called()
+                            self.assertTrue(marker.is_dir())
+                        finally:
+                            marker.rmdir()  # Synthetic fixture only.
+            self.assertEqual((self.runtime / self.verifier.CROSS_DISPATCH_LOCK).read_bytes(), original_lock)
+
+    def test_kit_stop_markers_hold_before_loading_the_hook(self):
+        with mock.patch.object(self.executor, "_load_hook", side_effect=AssertionError("stop before hook")):
+            for folder in (self.kit, self.kit / "app", self.runtime):
+                for name in ("STOP", "PAUSE", "PAUSE.flag", "SECURITY-HALT", "SECURITY-HALT.flag",
+                             "ROLLBACK-REQUESTED", "ROLLBACK-REQUESTED.flag", "UPDATE-HEALTH-REQUIRED.json",
+                             "RESTART-FOR-UPDATE.flag"):
+                    with self.subTest(folder=folder.name, marker=name):
+                        marker = folder / name
+                        marker.write_bytes(b"hard stop")
+                        try:
+                            with self.assertRaisesRegex(self.executor.UploadRefused, "owner_(pause|security_halt)_active"):
+                                self.execute()
+                            self.assertEqual(marker.read_bytes(), b"hard stop")
+                        finally:
+                            marker.unlink()  # Synthetic fixture only.
+
+    def assert_stop_at_lock_exit_prevents_first_write(self, lane):
+        from scripts import ch1_launch_schedule_gate as root_verifier
+
+        verifier = root_verifier if lane == "root" else self.verifier
+        real_lock = verifier.CrossDispatchBinding.lock
+        marker = (self.runtime if lane == "root" else self.vault) / "STOP"
+
+        @contextmanager
+        def lock_then_stop(binding):
+            with real_lock(binding) as reservation:
+                yield reservation
+            marker.write_bytes(b"stop crossed lock release")
+
+        with (self.cross_routes() as (slot, routes),
+              mock.patch.object(verifier.CrossDispatchBinding, "lock", lock_then_stop)):
+            run, _, start, refuse, folder, prefix = routes[lane]
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            start.assert_not_called()
+            self.assertEqual(marker.read_bytes(), b"stop crossed lock release")
+            intent = folder / f"{prefix}{slot}.intent.json"
+            lock = self.runtime / verifier.CROSS_DISPATCH_LOCK
+            saved, sealed = intent.read_bytes(), lock.read_bytes()
+            self.assertIn(f"{lane} {slot} {hashlib.sha256(saved).hexdigest()}\n".encode(), sealed)
+            self.assertFalse((folder / f"{prefix}{slot}.result.json").exists())
+            marker.unlink()  # Fixture only. Removing a stop does not refund the claim.
+            peer_run, peer_vault, peer_start, peer_refuse, _, _ = routes["root" if lane == "kit" else "kit"]
+            with self.assertRaisesRegex(peer_refuse, "cross_route_slot_requires_reconciliation"):
+                peer_run()
+            peer_vault.assert_not_called()
+            peer_start.assert_not_called()
+            self.assertEqual((intent.read_bytes(), lock.read_bytes()), (saved, sealed))
+
+    def test_root_stop_at_lock_exit_prevents_first_write(self):
+        self.assert_stop_at_lock_exit_prevents_first_write("root")
+
+    def test_kit_stop_at_lock_exit_prevents_first_write(self):
+        self.assert_stop_at_lock_exit_prevents_first_write("kit")
+
+    def assert_peer_stop_after_session_prevents_stream(self, lane):
+        import main as repository
+
+        with self.cross_routes() as (slot, routes):
+            run, _, start, refuse, folder, prefix = routes[lane]
+            marker = (self.runtime if lane == "root" else self.vault) / "STOP"
+
+            def halt(*_args):
+                marker.touch()
+                return "fake-location"
+
+            start.side_effect = halt
+            with self.assertRaisesRegex(refuse, "(?i)reconciliation"):
+                run()
+            stream = repository._stream_video if lane == "root" else self.executor.stream_video
+            stream.assert_not_called()
+            start.assert_called_once()
+            self.assertTrue(marker.is_file())
+            intent = folder / f"{prefix}{slot}.intent.json"
+            lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+            self.assertIn(f"{lane} {slot} {hashlib.sha256(intent.read_bytes()).hexdigest()}\n".encode(), lock.read_bytes())
+            self.assertFalse((folder / f"{prefix}{slot}.result.json").exists())
+
+    def test_root_rechecks_peer_stop_before_stream(self):
+        self.assert_peer_stop_after_session_prevents_stream("root")
+
+    def test_kit_rechecks_peer_stop_before_stream(self):
+        self.assert_peer_stop_after_session_prevents_stream("kit")
+
+    def test_lost_response_leaves_a_claim_and_never_sends_again_on_restart(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        handoff_records = []
+
+        def lose(*_args):
+            handoff_records.append(intent.read_bytes() if intent.exists() else b"")
+            raise self.executor.UploadRefused("fixture_lost_provider_response")
+
+        with self.fake_provider(stream=lose) as (vault, binding, start):
+            for _ in range(2):
+                with self.assertRaises(self.executor.UploadRefused):
+                    self.execute()
+            start.assert_called_once()
+            binding.assert_called_once()
+            vault.assert_called_once()
+        raw = intent.read_bytes()
+        self.assertEqual(handoff_records, [raw])
+        signed = json.loads(raw)
+        self.assertEqual(signed["slot_id"], self.slots[0])
+        self.assertEqual(signed["channel_id"], self.verifier.CH1_CONSENT_CHANNEL_ID)
+        self.assertEqual(signed["asset_sha256"], self.assets[self.slots[0]][2]["sha256"])
+        self.assertNotIn(b"synthetic-token", raw)
+        self.assertFalse(self.legacy.exists())
+
+    def test_torn_or_ambiguous_legacy_history_holds_before_provider(self):
+        for raw in (b"", b'{"slot_id":"S01_A"', b'{"slot_id":"S02_B","slot\\u005fid":"S01_A"}\n'):
+            with self.subTest(raw=raw), self.fake_provider() as (vault, binding, start):
+                self.legacy.write_bytes(raw)
+                with self.assertRaisesRegex(self.executor.UploadRefused, "uploads_ledger_unverified"):
+                    self.execute()
+                vault.assert_not_called()
+                binding.assert_not_called()
+                start.assert_not_called()
+                self.assertEqual(self.legacy.read_bytes(), raw)
+
+    def test_a_new_scope_does_not_make_the_same_completed_slot_available(self):
+        prior = json.dumps({"authorization_id": "OLDER-SCOPE", "slot_id": self.slots[1],
+                            "video_id": "legacyVID01", "privacy": "private", "uploaded_utc": "2020-01-02T15:00:00+00:00"}).encode() + b"\r\n"
+        self.legacy.write_bytes(prior)
+        path = self.runtime / f"legal-upload-{self.slots[0]}.result.json"
+        with self.fake_provider() as (vault, _, start):
+            self.assertTrue(self.execute()["ok"])
+            self.scope = "NEW-VALID-SCOPE"
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_slot_already_uploaded"):
+                self.execute()
+            start.assert_called_once()
+            vault.assert_called_once()
+        self.assertEqual(self.legacy.read_bytes(), prior)
+        self.assertEqual(json.loads(path.read_bytes())["video_id"], "fixtureID01")
+
+    def test_override_runtime_does_not_get_a_fresh_upload_history(self):
+        alternate = self.root / "unbound-runtime"
+        alternate.mkdir()
+        with self.fake_provider() as (vault, _, start):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_runtime_unverified"):
+                self.execute(runtime=alternate)
+        self.assertEqual(list(alternate.iterdir()), [])
+        vault.assert_not_called()
+        start.assert_not_called()
+
+    def test_torn_intent_or_orphan_result_is_not_absent_history(self):
+        raw = b'{"partial":'
+        with self.fake_provider() as (vault, _, start):
+            for suffix in ("intent", "result"):
+                path = self.runtime / f"legal-upload-{self.slots[0]}.{suffix}.json"
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_history_requires_reconciliation"):
+                    self.execute()
+                self.assertEqual(path.read_bytes(), raw)
+                path.unlink()  # Only the disposable test fixture.
+        start.assert_not_called()
+        vault.assert_not_called()
+
+    def test_expiry_during_account_readback_cannot_create_a_claim(self):
+        deadline = self.hook._parse_utc(self.expiry)
+        with mock.patch.object(self.executor, "_now", return_value=deadline - timedelta(seconds=1)) as clock:
+            def expire(*_args):
+                clock.return_value = deadline
+
+            with self.fake_provider(on_binding=expire) as (_, binding, start):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_consent_expired_or_unverified"):
+                    self.execute()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+        binding.assert_called_once()
+        start.assert_not_called()
+
+    def test_clock_before_signed_effective_time_after_readback_cannot_claim(self):
+        effective = self.hook._parse_utc(self.effective)
+        with mock.patch.object(self.executor, "_now", return_value=effective) as clock:
+            def rewind(*_args):
+                clock.return_value = effective - timedelta(seconds=1)
+
+            with self.fake_provider(on_binding=rewind) as (_, binding, start):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_consent_not_yet_effective"):
+                    self.execute()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+        binding.assert_called_once()
+        start.assert_not_called()
+
+    def test_schedule_or_asset_change_during_readback_holds_before_claim(self):
+        asset = self.assets[self.slots[0]][0]
+        for path, reason in ((self.schedule, "dispatch_schedule_changed"), (asset, "dispatch_assets_changed")):
+            with self.subTest(path=path.name):
+                raw = path.read_bytes()
+                with self.fake_provider(on_binding=lambda *_: path.write_bytes(raw + b"\n")) as (_, binding, start):
+                    with self.assertRaisesRegex(self.executor.UploadRefused, reason):
+                        self.execute()
+                path.write_bytes(raw)
+                binding.assert_called_once()
+                start.assert_not_called()
+        self.assertEqual({p.name for p in self.runtime.iterdir()}, {self.verifier.CROSS_DISPATCH_LOCK})
+
+    def test_partial_flush_blocks_provider_and_replay_preserves_intent(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        with self.fake_provider() as (vault, _, start):
+            with mock.patch.object(self.executor.os, "fsync", side_effect=OSError("fixture sync failure")):
+                with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_reservation_unverified_or_busy"):
+                    self.execute()
+            raw = intent.read_bytes()
+            with self.assertRaises(self.executor.DispatchUnverified):
+                self.execute()
+        start.assert_not_called()
+        vault.assert_called_once()
+        self.assertEqual(intent.read_bytes(), raw)
+
+    def test_lock_readback_cannot_accept_a_different_file_after_reservation(self):
+        lock = self.runtime / self.verifier.CROSS_DISPATCH_LOCK
+        other = self.root / "unexpected-lock"
+        other.touch()
+        real_lstat = Path.lstat
+        writer = self.executor._write_record
+        moved = False
+
+        def write(*args):
+            nonlocal moved
+            result = writer(*args)
+            moved = True
+            return result
+
+        def fake_lstat(path):
+            return real_lstat(other if moved and path == lock else path)
+
+        with (self.fake_provider() as (_, _, start),
+              mock.patch.object(self.executor, "_write_record", side_effect=write),
+              mock.patch.object(Path, "lstat", fake_lstat)):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "cross_route_binding_changed"):
+                self.execute()
+        self.assertTrue((self.runtime / f"legal-upload-{self.slots[0]}.intent.json").is_file())
+        start.assert_not_called()
+
+    def test_halt_after_claim_flush_stops_provider_without_cleaning_claim(self):
+        intent = self.runtime / f"legal-upload-{self.slots[0]}.intent.json"
+        writer = self.executor._write_record
+
+        def request_stop(*args):
+            result = writer(*args)
+            (self.runtime / "ROLLBACK-REQUESTED.flag").mkdir()
+            return result
+
+        with (self.fake_provider() as (_, _, start),
+              mock.patch.object(self.executor, "_write_record", side_effect=request_stop)):
+            with self.assertRaisesRegex(self.executor.UploadRefused, "owner_security_halt_active"):
+                self.execute()
+        start.assert_not_called()
+        self.assertTrue(intent.is_file())
+        self.assertTrue((self.runtime / "ROLLBACK-REQUESTED.flag").is_dir())
+
+    def test_known_video_without_persisted_completion_does_not_allow_retry(self):
+        writer = self.executor._write_record
+
+        def bad_result(path, record):
+            if path.name.endswith(".result.json"):
+                raise OSError("fixture result failure")
+            return writer(path, record)
+
+        with self.fake_provider() as (vault, _, start):
+            with mock.patch.object(self.executor, "_write_record", side_effect=bad_result):
+                with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_result_unverified"):
+                    self.execute()
+            self.executor.set_thumbnail.assert_not_called()
+            with self.assertRaisesRegex(self.executor.DispatchUnverified, "dispatch_history_requires_reconciliation"):
+                self.execute()
+        vault.assert_called_once()
+        start.assert_called_once()
+
+    def test_thumbnail_failure_cannot_restart_a_completed_upload(self):
+        path = self.runtime / f"legal-upload-{self.slots[0]}.result.json"
+        with self.fake_provider() as (_, __, start):
+            def fail_thumbnail(*_args):
+                self.assertEqual(json.loads(path.read_bytes())["video_id"], "fixtureID01")
+                raise self.executor.UploadRefused("fixture_thumbnail_failure")
+
+            self.executor.set_thumbnail.side_effect = fail_thumbnail
+            report = self.execute()
+            self.assertTrue(report["ok"])
+            self.assertFalse(report["thumbnail_set"])
+            with self.assertRaisesRegex(self.executor.UploadRefused, "dispatch_slot_already_uploaded"):
+                self.execute()
+        start.assert_called_once()
+
+    def test_ambiguous_slot_does_not_hold_a_different_slot_with_available_quota(self):
+        def lost(*_args):
+            raise self.executor.UploadRefused("fixture_missing_response")
+
+        with self.fake_provider(stream=lost) as (_, __, first):
+            with self.assertRaises(self.executor.DispatchUnverified):
+                self.execute()
+        first.assert_called_once()
+        with self.fake_provider() as (_, __, second):
+            self.assertTrue(self.execute(self.slots[1])["ok"])
+        second.assert_called_once()
+
+    @unittest.skipUnless(shutil.which("openssl"), "OpenSSL required for synthetic Ed25519 binding")
+    def test_dispatch_binds_to_the_real_hook_and_synthetic_signed_bytes(self):
+        slot = self.slots[0]
+        _, _, row = self.assets[slot]
+        key, proof, sig = (self.root / name for name in ("fixture.pem", "fixture.json", "fixture.sig"))
+        subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", str(key)],
+                       check=True, capture_output=True, timeout=10)
+        trusted_fixture = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout", "-outform", "DER"],
+                                         check=True, capture_output=True, timeout=10).stdout
+        proof.write_text(json.dumps({
+            "authorization_id": self.scope, "owner_id": "FIXTURE-ONLY",
+            "channel_id": self.verifier.CH1_CONSENT_CHANNEL_ID, "slot_ids": [slot], "max_uploads": self.maximum,
+            "not_before_utc": (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "expires_at_utc": self.expiry, "per_slot_sha256": {slot: row["sha256"]},
+            "per_slot_thumbnail_sha256": {slot: row["v3_thumbnail"]["sha256"]},
+            "trading_finance_access": False, "delete_authorized": False,
+            "wipe_authorized": False, "cross_pillar_assets": False,
+        }), encoding="utf-8")
+        subprocess.run(["openssl", "pkeyutl", "-sign", "-inkey", str(key), "-rawin", "-in", str(proof), "-out", str(sig)],
+                       check=True, capture_output=True, timeout=10)
+        vault = self.vault
+        (vault / self.hook.OAUTH_TOKEN_FILENAME).write_text(json.dumps({
+            "client_id": "fixture", "client_secret": "fixture", "refresh_token": "fixture",
+            "scope": sorted(self.hook.YT_ALLOWED_SCOPES),
+        }), encoding="utf-8")
+        with (self.fake_provider(real_gate=True) as (_, __, start),
+              mock.patch.object(self.verifier, "TRUSTED_OWNER_ED25519_SPKI", trusted_fixture)):
+            self.assertTrue(self.execute()["ok"])
+        start.assert_called_once()
+        attempt = json.loads((self.runtime / f"legal-upload-{slot}.intent.json").read_bytes())
+        self.assertEqual(attempt["asset_sha256"], row["sha256"])
+        self.assertEqual(attempt["thumbnail_sha256"], row["v3_thumbnail"]["sha256"])
+
+    def test_cli_never_uses_a_receipt_file_as_the_latest_status_output(self):
+        slot = self.slots[0]
+        path = self.runtime / f"legal-upload-{slot}.intent.json"
+        raw = b"preserve original intent"
+        path.write_bytes(raw)
+        args = ["--kit-root", str(self.kit), "--slot", slot, "--vault", str(self.root / "unused-vault"),
+                "--consent", str(self.root / "unused.json"), "--consent-signature", str(self.root / "unused.sig"),
+                "--asset", str(self.assets[slot][0]), "--thumbnail", str(self.assets[slot][1]), "--out", str(path)]
+        with mock.patch.object(self.executor, "execute_upload") as execute:
+            self.assertEqual(self.executor.main(args), 3)
+        execute.assert_not_called()
+        self.assertEqual(path.read_bytes(), raw)
+
+    def test_overlapping_different_slots_cannot_spend_the_same_quota(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        self.maximum = 1
+        same_preflight = Barrier(2, timeout=8)
+
+        def run(slot):
+            try:
+                return self.execute(slot)["ok"]
+            except self.executor.UploadRefused:
+                return False
+
+        with (self.fake_provider(on_binding=lambda *_: same_preflight.wait()) as (_, binding, start),
+              ThreadPoolExecutor(2) as pool):
+            work = [pool.submit(run, slot) for slot in self.slots]
+            self.assertEqual(sum(task.result(timeout=10) for task in work), 1)
+        self.assertEqual(binding.call_count, 2)
+        start.assert_called_once()
+
+
+class BackupFreshnessClockTests(unittest.TestCase):
+    def test_future_mtime_cannot_count_as_fresh_local_mirror(self):
+        backup = load_kit_module('backup_verify.py', tag='backup_clock')
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            future = time.time() + 86400
+            for name in ('heartbeat.json', 'khattri_v11_ledger.jsonl'):
+                path = root / name
+                path.write_bytes(b'fixture')
+                os.utime(path, (future, future))
+            result = backup._check_mirror_freshness(root)
+            self.assertNotEqual(result['state'], 'ok')
+            for name in ('heartbeat.json', 'khattri_v11_ledger.jsonl'):
+                self.assertNotEqual(result[name]['state'], 'fresh')
+
+    def test_current_and_stale_file_ages_remain_distinct(self):
+        backup = load_kit_module('backup_verify.py', tag='backup_clock_bounds')
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'heartbeat.json'
+            path.write_bytes(b'fixture')
+            past = time.time() - 60
+            os.utime(path, (past, past))
+            self.assertAlmostEqual(backup._file_age_s(path), 60, delta=2)
+            past = time.time() - backup.FRESH_SECONDS - 60
+            os.utime(path, (past, past))
+            self.assertGreater(backup._file_age_s(path), backup.FRESH_SECONDS)
 
 
 class V1123KeepaliveTests(unittest.TestCase):
@@ -748,16 +2151,26 @@ class V1123KeepaliveTests(unittest.TestCase):
         hook = load_kit_module("legal_uploader_hook.py")
         verifier = load_kit_module("ch1_launch_schedule_gate.py")
         target = verifier.CH1_CONSENT_CHANNEL_ID
-        gate = {"upload_authorized": True, "signed_channel_id": target,
-                "authorization_id": "QA-ONLY", "max_uploads": 1}
         schedule = KIT_SOURCE / "app/config/ch1-youtube-launch-schedule.json"
-        sid = json.loads(schedule.read_text())["slots"][0]["slot_id"]
+        raw = schedule.read_bytes()
+        row = json.loads(raw)["slots"][0]
+        sid = row["slot_id"]
+        gate = {"upload_authorized": True, "slot_id": sid, "signed_channel_id": target,
+                "authorization_id": "QA-ONLY", "max_uploads": 1,
+                "not_before_utc": (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "expires_at_utc": (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "schedule_sha256": hashlib.sha256(raw).hexdigest(), "asset_sha256": row["sha256"],
+                "thumbnail_sha256": row["v3_thumbnail"]["sha256"]}
         with tempfile.TemporaryDirectory() as scratch:
-            tmp = Path(scratch)
-            asset = tmp / "example.mp4"
+            tmp = Path(scratch).resolve()
+            kit, runtime = tmp / "kit", tmp / "kit/runtime"
+            vault = tmp / "unused-vault"
+            bind_dispatch_fixture(vault, runtime)
+            asset, thumbnail = tmp / "example.mp4", tmp / "thumb.png"
             asset.write_bytes(b"synthetic asset")
+            thumbnail.write_bytes(b"synthetic thumbnail")
             for provider_id, reason in (("UC" + "x" * 22, "oauth_channel_readback_target_mismatch"),
-                                        (target, "fixture_stops_before_write")):
+                                        (target, "dispatch_provider_reconciliation_required")):
                 with self.subTest(provider_matches=provider_id == target):
                     token = mock.MagicMock()
                     token.__enter__.return_value.read.return_value = json.dumps({
@@ -778,37 +2191,32 @@ class V1123KeepaliveTests(unittest.TestCase):
                          mock.patch.object(executor, "start_resumable_session", side_effect=
                                            executor.UploadRefused("fixture_stops_before_write")) as first_write:
                         with self.assertRaisesRegex(executor.UploadRefused, reason):
-                            executor.execute_upload(KIT_SOURCE, tmp, slot_id=sid, consent_path=tmp / "fixture.json",
+                            executor.execute_upload(kit, runtime, slot_id=sid, consent_path=tmp / "fixture.json",
                                                     consent_signature_path=tmp / "fixture.sig", asset_path=asset,
-                                                    thumbnail_path=tmp / "thumb.png", schedule_path=schedule,
-                                                    vault_path=tmp / "unused-vault")
+                                                    thumbnail_path=thumbnail, schedule_path=schedule,
+                                                    vault_path=vault)
                     self.assertEqual([c.args[0].method for c in http.call_args_list], ["POST", "GET"])
                     self.assertEqual(http.call_args.args[0].full_url, executor.YOUTUBE_CHANNEL_READBACK_URL)
                     self.assertEqual(http.call_args.args[0].get_header("Authorization"), "Bearer fixture-access")
+                    intent = runtime / f"legal-upload-{sid}.intent.json"
                     if provider_id == target:
                         first_write.assert_called_once()
                         self.assertEqual(first_write.call_args.args[0], "fixture-access")
+                        self.assertTrue(intent.is_file())
                     else:
                         first_write.assert_not_called()
-            self.assertFalse((tmp / executor.UPLOADS_LEDGER_NAME).exists())
+                        self.assertFalse(intent.exists())
+            self.assertFalse((runtime / executor.UPLOADS_LEDGER_NAME).exists())
 
     def _read_cmd(self, name):
         raw = (KIT_SOURCE / name).read_bytes()
         return raw, raw.decode("utf-8")
 
-    def test_keepalive_guards_before_launch(self):
-        raw, text = self._read_cmd("10-KEEPALIVE.cmd")
-        for marker in ("STOP", "PAUSE.flag", "SECURITY-HALT.flag",
-                       ":8090 .*LISTENING", "1-START-LIVE-24X7-CORE-V11.cmd"):
-            self.assertIn(marker, text)
-        stop_at = text.index("STOP")
-        halt_at = text.index("SECURITY-HALT.flag")
-        port_at = text.index(":8090")
-        launch_at = text.index("start \"KHATTRI-1-START\"")
-        self.assertLess(stop_at, launch_at)
-        self.assertLess(halt_at, launch_at)
-        self.assertLess(port_at, launch_at)
-        self.assertGreater(raw.count(b"\r\n"), 10)
+    def test_keepalive_enters_same_foreground_owner_as_manual_start(self):
+        for name in ("10-KEEPALIVE.cmd", "1-START-LIVE-24X7-CORE-V11.cmd"):
+            _, text = self._read_cmd(name)
+            commands = [line for line in text.splitlines() if line.startswith("%V1_PY% ")]
+            self.assertEqual(commands, [r'%V1_PY% -I -B "%~dp0app\scripts\core_supervisor.py" --watch'])
 
     def test_keepalive_never_kills_or_deletes(self):
         _, text = self._read_cmd("10-KEEPALIVE.cmd")
@@ -820,20 +2228,43 @@ class V1123KeepaliveTests(unittest.TestCase):
             first = line.strip().split(" ")[0].rstrip(":")
             self.assertNotIn(first, ("del", "erase", "rmdir", "rd", "move", "ren"))
 
-    def test_keepalive_logs_launches_only(self):
+    def test_keepalive_never_rewrites_pinned_launcher_or_uses_heartbeat_for_takeover(self):
         _, text = self._read_cmd("10-KEEPALIVE.cmd")
-        self.assertIn("keepalive.log", text)
-        self.assertEqual(text.count("keepalive.log"), 1)
+        # Only bounded interpreter version probes discard their stdout/stderr.
+        text = '\n'.join(line for line in text.splitlines() if ' -I -c ' not in line)
+        for unused in ("keepalive.log", "netstat", "STALE_HB", "replace(", "start \"", ">"):
+            self.assertNotIn(unused, text)
 
-    def test_install_registers_both_tasks_limited(self):
+    def test_windows_entries_check_python_and_preserve_single_guarded_action(self):
+        modes = {'0-ONE-TAP-V1.cmd':'--one-tap-resume', '3-INSTALL-WINDOWS-AUTOSTART.cmd':'--setup-and-watch', '1-START-LIVE-24X7-CORE-V11.cmd':'--watch', '10-KEEPALIVE.cmd':'--watch'}
+        for name, mode in modes.items():
+            with self.subTest(name=name):
+                raw, text = self._read_cmd(name)
+                self.assertNotIn(b'\n', raw.replace(b'\r\n', b''))
+                self.assertIn('set "NoDefaultCurrentDirectoryInExePath=1"', text)
+                self.assertIn('py -3 -I -c "import sys;sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1', text)
+                self.assertIn('python -I -c "import sys;sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1', text)
+                self.assertLess(text.index('py -3 -I -c'), text.index('python -I -c'))
+                self.assertLess(text.index('exit /b 2'), text.index(':v1_run'))
+                action = [line for line in text.splitlines() if line.startswith('%V1_PY% -I -B ')]
+                self.assertEqual(len(action), 2 if name == '0-ONE-TAP-V1.cmd' else 1)
+                self.assertTrue(action[0].endswith(mode))
+                if name == '0-ONE-TAP-V1.cmd':
+                    self.assertTrue(action[1].endswith('--safe-prep-check'))
+                    default, proof = text.split(':v1_proof', 1)
+                    self.assertIn('exit /b %V1_RC%', default)
+                    self.assertNotIn('--one-tap-resume', proof)
+                    self.assertIn('if /I "%~1"=="--proof-only" goto v1_proof', default)
+                self.assertIn('echo V1_LAUNCH_START entry='+name, text)
+                self.assertIn('echo V1_LAUNCH_EXIT code=%V1_RC%', text)
+                self.assertIn('exit /b %V1_RC%', text)
+                for forbidden in ('goto v1_run\r\ngoto', 'taskkill', 'pip install', 'powershell', 'schtasks'):
+                    self.assertNotIn(forbidden, text.lower())
+
+    def test_install_delegates_setup_and_start_to_same_guarded_owner(self):
         _, text = self._read_cmd("3-INSTALL-WINDOWS-AUTOSTART.cmd")
-        self.assertIn('/TN "KhattriSovereignCoreV11"', text)
-        self.assertIn('/TN "KhattriSovereignCoreV11-KeepAlive"', text)
-        self.assertIn("/SC ONLOGON", text)
-        self.assertIn("/SC MINUTE /MO 5", text)
-        self.assertEqual(text.count("/RL LIMITED"), 2)
-        self.assertEqual(text.count("schtasks /Create"), 2)
-        self.assertIn("10-KEEPALIVE.cmd", text)
+        self.assertIn('core_supervisor.py" --setup-and-watch', text)
+        self.assertNotIn(' /Run', text)
 
     def test_remove_deletes_both_tasks(self):
         _, text = self._read_cmd("4-REMOVE-WINDOWS-AUTOSTART.cmd")
@@ -843,32 +2274,99 @@ class V1123KeepaliveTests(unittest.TestCase):
 
     def test_app_files_include_keepalive_and_pinned_consent_gate(self):
         kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 43)
+        self.assertEqual(len(kit_version.APP_FILES), 47)
         self.assertIn("10-KEEPALIVE.cmd", kit_version.APP_FILES)
         self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
+
+    # Pin reviewed kit observers, local checks, prep and process ownership changes.
+    # Exact source regression pins only: not release or approval hashes.
+    _REVIEWED_DRIFT = {
+        # Social queues always require packaging, even with a stray locked=false.
+        # Prior regression pin: 33aab0d108244d1b0507145aa8c7fe4e5484910b816741c45ee6d6241951e7af.
+        # Queue claims require nonempty text, not stringified null/bool/container.
+        # Prior packaging-fix pin: 3aa416ee8cf3ddb096e150b89a62209e744f2eb672f59212fb0f2be29d4bf3ce.
+        # Scorecard reuses day validation; theme-only exception stays CH1-only.
+        # Prior claim-fix pin: f089c4f34c14931e257277051ce40785e582734b8fc60cd838c4e9d739712da6.
+        # Scorecard guards malformed staging/day containers without invented rows.
+        # Prior day-validation pin: 3e1595ac9d24d9f722fbb31444b3cfd9b6f55606ffcdc98a7a9d40a6d4d6f7ea.
+        # Window parsing reuses canonical HH:MM syntax from the UTC parser.
+        # Prior container-guard pin: 36e9c89cad64b092545599ed7ba4108ebeb0b2a5ac76b8b672f7bcc6f0ee564a.
+        # Claim validation shared by schedule and scorecard day readers.
+        # Prior canonical-clock pin: 0a1d96047e4cd62fbb83c3f2de365bb6f16b05a96243ad7facc03353967f2a09.
+        # Midnight parses to zero minutes, not a missing clock; windows still hold.
+        # Prior shared-claim pin: 05e69418bc33f100f3f2b540b80bfde4dbe56e363965ca68d0a8cb72f6b2a7f2.
+        "app/scripts/ch1_launch_schedule_gate.py": "ad981a7ad1731526ad42d7c4c8f7551a7b3a38078a2d2f8e5ee97f761d417b45",
+        "app/scripts/legal_uploader_executor.py": "4f1fb1394657c6bb1f61b7face0c129cba024847e0ca58e4d2c1b56b54f706d4",
+        "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
+        "app/scripts/thermal_guard.py": "376133595ce23ae5114b8abe6486f31550813f4bf600b2f4ff102ad28d958c7f",
+        # Reviewed bridge publication/ancestor/strict JSON guards through dab9dc4.
+        # Prior source pin: afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2.
+        "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
+        # Scheduler manifest: ancestor checks, owned staging and CLI safe HOLD.
+        "app/scripts/system_manifest.py": "162cde191f889c0571aad2bf809aaab5bd98635f5940f55927804b5f9b246b4a",
+        "app/scripts/ch2_prep.py": "8d105db3debe1d0a53b954f41309673e4e6f9bc78fda02c68a39a6f038d3c298",
+        "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
+        "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",
+        "app/scripts/stage1_suite.py": "8fdba953520c3fe08fa9878cde5fd225c924e765ca69029aabeb9eff63577cd7",
+        "app/scripts/sovereign_scheduler.py": "93b4b239e2620fa31093cb1cf401d14d8c14bcdcad8d4e118dd5b66eece85aaa",
+        "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
+        # Same owned observer: cutover marker hold and stable SHA-index reader.
+        # Prior source pin: 897b784372891f1d48a4a3d48eaadf96eaca96a2c5f98639fb957a4d4dbb1c68.
+        "app/scripts/auto_updater.py": "e7813aa4890dedffc25430471304ed95b8cc197b0ef3e6eb7565eef721933b86",
+        # Owned unique status staging; linked runtime/output routes fail closed.
+        # Prior source pin: 28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802.
+        # Display-only paper quote: bounded stable reads and strict JSON.
+        "app/scripts/nightly_status.py": "8a76192a72c4b1524aae65b09a9a57a963a4d0044d9d395e6aec948c43c349f8",
+        "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
+        # Explicit setup-and-watch shares the existing lease, preflight, tasks
+        # and watch path; stable manifest/progress reads cannot accept malformed
+        # JSON or linked/replaced observations as permission to start sidecars.
+        # Prior source pin: f206465783ad49046ba1fdfae2b60207856b06b93267ee3ef9b19347d4e809a2.
+        # Final halt/generation rechecks after argv preparation; instant integrity
+        # success cannot bypass a halt. Existing Job drain remains mandatory.
+        # Worker selection compiles verified byte buffers, never a later path reopen.
+        # Receipt staging owns its inode and checks routes/concurrent target.
+        # Reject digest-consistent malformed Python before module creation.
+        "app/scripts/core_supervisor.py": "873c46012fcc59a3146527c2a54e5de0ea15ee6c54c71b986fb7ac027b6dc9c7",
+        "app/scripts/health_doctor.py": "84deb0269f0968e5586001134f20c6ced60de73f003765adb18d85dd350d181e",
+        # Header truth correction only; executable AST matches the prior kit.
+        "app/scripts/alert_hook.py": "1e955ac07f6551ecb35b6576f18a0e9218ca4c27f74316a37173cb1456b342ba",
+        "app/scripts/backup_verify.py": "ccb018179b246f820b33edc1a8be11f7327ce0dae799df6801db17a19124aef9",
+        "app/scripts/kit_version.py": "a3d49af39f563f142047dc75e3672bd022ae45f9e2541c38a7ccb8e114ecff70",
+        "app/scripts/system_suite.py": "05bb45cc30d632d47b05401a3b08325ca419e9df3da9eb9ddc353a72d62945fc",
+        "app/scripts/integrity_guard.py": "b0125b3fdb157a448b61e29796ef529c8b0c44d5f602be7517dd5c5cb5e74607",
+    }
+
+    def test_thermal_previous_report_requires_known_timezone_offset(self):
+        guard = load_kit_module('thermal_guard.py', tag='known_zone')
+        now = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
+        with mock.patch.object(guard, 'datetime') as clock:
+            clock.now.return_value = now
+            clock.fromisoformat.side_effect = datetime.fromisoformat
+            for suffix in ('-00:00', '-0000', '-00'):
+                with self.subTest(suffix=suffix):
+                    self.assertFalse(guard._prev_fresh({'sampled_utc': '2026-11-25T12:00:00' + suffix}))
+            for stamp in ('2026-11-25T12:00:00Z', '2026-11-25T12:00:00+00:00',
+                          '2026-11-25T17:30:00+05:30'):
+                self.assertTrue(guard._prev_fresh({'sampled_utc': stamp}))
+
+    def test_current_kit_scripts_match_reviewed_pins(self):
+        # Current bytes can be verified offline even when history is absent.
+        for rel, digest in self._REVIEWED_DRIFT.items():
+            with self.subTest(path=rel):
+                self.assertEqual(hashlib.sha256((KIT_SOURCE / rel).read_bytes()).hexdigest(), digest)
 
     def test_scripts_match_v1121_baseline_or_explicitly_pinned_drift(self):
         # v11.22 is not a current-tree path. Use the immutable v11.21 source commit.
         # Intentional differences are explicit: later owner commits, E4D import
         # repair, future-dated evidence rejection, and the V1 single-file status link.
-        # Pin the exact mirror source after the Windows observer readback and
-        # provider digest changes. This is not a release or installed-kit hash.
         import subprocess
         baseline = "75e9b8aaeea3b0383ab1bb6c78d870cc0b79ef37"
         available = subprocess.run(["git", "cat-file", "-e", f"{baseline}^{{commit}}"],
                                    capture_output=True, cwd=REPO_ROOT, timeout=30)
         if available.returncode != 0:
             self.skipTest("immutable v11.21 baseline commit is not present in this checkout")
-        reviewed_drift = {
-            "app/scripts/laptop_runtime_mirror.py": "0cb23baec5de9620f2471648517d373d17ed752f2b8538c51e684ef96b10a970",
-            "app/scripts/sovereign_scheduler.py": "01dea99e17b69c92e0788fa3039b0d06d9d879f302b7729dedc40fc3ce30c5ab",
-            "app/scripts/e4d_probe.py": "0707bf266069c8d3a0e457fe427c54a62049c938f519fdc9596a2cc935e46217",
-            "app/scripts/auto_updater.py": "05c44d6315d3caa3375fcb0a3b1c3fafeaf1dc53a4243e41ff65ef31c7489a8c",
-            "app/scripts/nightly_status.py": "2fec991facae4b8b2c28eb7ed4f142057dc0df12cdb8d6e73215d32271f4d8bc",
-            "app/scripts/boot_preflight.py": "f4a4dc6fe99f1c2b382cfa8d6e3a8a3f2686d833d1796590126399035916f339",
-            "app/scripts/health_doctor.py": "01483c49d2380137a33d57b839503a8ff67e692272f61787789350a8ec4da67f",
-            "app/scripts/alert_hook.py": "3bbdf82b670545ae786f1303f2df6bbd281e7f520bede23d07b28dfde0b54cee",
-        }
+        reviewed_drift = self._REVIEWED_DRIFT
         for rel in ("app/scripts/sovereign_scheduler.py",
                     "app/scripts/laptop_runtime_mirror.py",
                     "app/scripts/storage_pool.py",
@@ -929,255 +2427,69 @@ def make_supervised_kit(base, now, ages, version="11.23.0"):
     return kit, ledger
 
 
-class SuperviseRunner:
-    def __init__(self):
-        self.calls = []
-        self.argv = {}
-
-    def __call__(self, op, payload):
-        if op == "kill":
-            self.calls.append(("kill", payload))
-            return True, "mock-killed"
-        title, argv = payload
-        self.calls.append(("spawn", title))
-        self.argv[title] = list(argv)
-        return True, "mock-launched"
-
-
 class V1123SupervisorTests(unittest.TestCase):
-    NOW = datetime(2026, 11, 21, 14, 0, 0, tzinfo=timezone.utc)
-    FRESH = {"KHATTRI-DRIVE-MIRROR": 30,
-             "KHATTRI-NIGHTLY-STATUS": 30,
-             "KHATTRI-SCHEDULER": 60,
-             "KHATTRI-AUTO-UPDATER": 120}
+    NOW = datetime(2026, 11, 21, 14, 0, tzinfo=timezone.utc)
+    FRESH = {"KHATTRI-DRIVE-MIRROR": 30, "KHATTRI-NIGHTLY-STATUS": 30,
+             "KHATTRI-SCHEDULER": 60, "KHATTRI-AUTO-UPDATER": 120}
 
-    def _run(self, ledger, runner, ages_boot=True, **kw):
-        kw.setdefault("_runner", runner)
-        kw.setdefault("_platform", "nt")
-        kw.setdefault("_now", self.NOW)
-        if ages_boot:
-            kw.setdefault("boot_utc", self.NOW - timedelta(seconds=3600))
-        return W.supervise_sidecars(ledger, **kw)
+    def _read(self, ledger, **kwargs):
+        return W.supervise_sidecars(ledger, _now=self.NOW, **{"_platform": "nt", **kwargs})
 
-    def test_all_fresh_green_zero_calls(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            self.assertEqual(receipt["state"], "green")
-            self.assertEqual(receipt["respawns_total"], 0)
-            self.assertEqual(runner.calls, [])
-            for entry in receipt["sidecars"].values():
-                self.assertEqual(entry["proof"], "fresh")
-                self.assertEqual(entry["action"], "none")
+    def test_proof_health_is_not_process_ownership(self):
+        for age, expected in ((300, "fresh"), (301, "stale"), (None, "missing"),
+                              ("garbage", "invalid"), ("future", "invalid")):
+            with self.subTest(age=age), tempfile.TemporaryDirectory() as tmp:
+                _kit, ledger = make_supervised_kit(tmp, self.NOW,
+                                                dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": age}))
+                sentinel = ledger.with_name(".supervisor-state.json")
+                sentinel.write_bytes(b"old local history")
+                with mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
+                    receipt = self._read(ledger)
+                row = receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]
+                self.assertEqual((row["proof"], row["action"]), (expected, "none"))
+                self.assertEqual(receipt["state"], "green" if expected == "fresh" else "degraded")
+                self.assertEqual(receipt["respawns_total"], 0)
+                self.assertNotIn("KHATTRI-KEEP-AWAKE", receipt["sidecars"])
+                run.assert_not_called()
+                popen.assert_not_called()
+                self.assertEqual(sentinel.read_bytes(), b"old local history")
 
-    def test_bridge_retry_loop_is_alive_without_a_cloud_success_claim(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
-            proof = ledger.parent / ".mirror-status.json"
-            proof.write_text(json.dumps({
-                "schema": "KHATTRI_V1_BRIDGE_WATCH_V1",
-                "watcher_utc": self.NOW.isoformat(),
-                "state": "v1_home_missing",
-                "local_handoff_utc": None,
-                "provider_delivery_verified": False,
-            }), encoding="utf-8")
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            self.assertEqual(receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["proof"], "fresh")
-            self.assertEqual(runner.calls, [])
+    def test_bridge_retry_receipt_is_not_cloud_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _kit, ledger = make_supervised_kit(tmp, self.NOW, self.FRESH)
+            ledger.with_name(".mirror-status.json").write_text(json.dumps({
+                "schema": "KHATTRI_V1_BRIDGE_WATCH_V1", "watcher_utc": self.NOW.isoformat(),
+                "state": "v1_home_missing", "local_handoff_utc": None, "provider_delivery_verified": False,
+            }))
+            proof = self._read(ledger)["sidecars"]["KHATTRI-DRIVE-MIRROR"]
+            self.assertEqual(proof["proof"], "fresh")
             nightly = load_kit_module("nightly_status.py")
             status = nightly.cloud_vs_laptop_24x7(ledger.parent, liveness="fresh", heartbeat_age_s=0)
             self.assertIsNone(status["cloud_mirror"]["last_pass_utc"])
             self.assertIn("cloud_unknown", status["verdict"])
 
-    def test_stale_boundary_exact(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 300})
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            receipt = self._run(ledger, SuperviseRunner())
-            self.assertEqual(
-                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["proof"], "fresh")
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 301})
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            receipt = self._run(ledger, SuperviseRunner())
-            self.assertEqual(
-                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["proof"], "stale")
-            self.assertEqual(
-                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
-
-    def test_stale_mirror_kill_then_spawn_exact_argv(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
-            kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            self.assertEqual(receipt["state"], "degraded")
-            self.assertEqual(receipt["respawns_total"], 1)
-            self.assertEqual(runner.calls,
-                             [("kill", "KHATTRI-DRIVE-MIRROR"),
-                              ("spawn", "KHATTRI-DRIVE-MIRROR")])
-            argv = runner.argv["KHATTRI-DRIVE-MIRROR"]
-            self.assertEqual(argv[1:4],
-                             ["-I", "-B", str(kit / "app/scripts/laptop_runtime_mirror.py")])
-            self.assertIn("--source-dir", argv)
-            self.assertIn(str(kit / "runtime"), argv)
-            self.assertNotIn("{kit}", " ".join(argv))
-            self.assertNotIn("{runtime}", " ".join(argv))
-
-    def test_missing_proof_respawns(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-NIGHTLY-STATUS": None})
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            entry = receipt["sidecars"]["KHATTRI-NIGHTLY-STATUS"]
-            self.assertEqual((entry["proof"], entry["action"]),
-                             ("missing", "respawned"))
-            self.assertIn(("spawn", "KHATTRI-NIGHTLY-STATUS"), runner.calls)
-
-    def test_garbage_and_future_timestamps_never_fresh(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-AUTO-UPDATER": "garbage",
-                                       "KHATTRI-SCHEDULER": "future"})
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            for title in ("KHATTRI-AUTO-UPDATER", "KHATTRI-SCHEDULER"):
-                entry = receipt["sidecars"][title]
-                self.assertEqual(entry["proof"], "invalid")
-                self.assertEqual(entry["action"], "respawned")
-            self.assertEqual(receipt["respawns_total"], 2)
-
-    def test_cooldown_forbids_respawn_storm(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
-            kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
-                {"KHATTRI-DRIVE-MIRROR": {
-                    "last_spawn_utc": (self.NOW - timedelta(seconds=60)).isoformat()}}))
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            self.assertEqual(
-                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"],
-                "cooldown_wait")
-            self.assertEqual(runner.calls, [])
-            # Cooldown state round-trips through the real persisted file.
-            (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
-                {"KHATTRI-DRIVE-MIRROR": {
-                    "last_spawn_utc": (self.NOW - timedelta(seconds=3600)).isoformat()}}))
-            receipt2 = self._run(ledger, runner)
-            self.assertEqual(
-                receipt2["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
-
-    def test_future_cooldown_timestamp_cannot_suppress_recovery(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
-            kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            (kit / "runtime" / W.SUPERVISE_STATE_NAME).write_text(json.dumps(
-                {"KHATTRI-DRIVE-MIRROR": {
-                    "last_spawn_utc": (self.NOW + timedelta(days=1)).isoformat()}}))
-            runner = SuperviseRunner()
-            receipt = self._run(ledger, runner)
-            self.assertEqual(
-                receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"], "respawned")
-            self.assertEqual(runner.calls,
-                             [("kill", "KHATTRI-DRIVE-MIRROR"),
-                              ("spawn", "KHATTRI-DRIVE-MIRROR")])
-
-    def test_halt_guards_forbid_respawn(self):
-        for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
-                            ("SECURITY-HALT.flag", "runtime")):
-            with self.subTest(flag=flag), \
-                    tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-                ages = dict(self.FRESH, **{"KHATTRI-DRIVE-MIRROR": 900})
-                kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-                (kit / where / flag).write_text("halt\n")
-                runner = SuperviseRunner()
-                receipt = self._run(ledger, runner)
+    def test_boot_grace_and_halts_are_observations_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            kit, ledger = make_supervised_kit(tmp, self.NOW, self.FRESH)
+            boot = self.NOW - timedelta(seconds=10)
+            self.assertEqual(self._read(ledger, boot_utc=boot)["state"], "boot_grace")
+            for name, folder in (("STOP", "app"), ("PAUSE.flag", "app"),
+                                 ("SECURITY-HALT.flag", "runtime"), ("ROLLBACK-REQUESTED.flag", "runtime")):
+                flag = kit / folder / name
+                flag.write_text("do not clear")
+                receipt = self._read(ledger, boot_utc=boot)
                 self.assertEqual(receipt["state"], "halted")
-                self.assertEqual(
-                    receipt["sidecars"]["KHATTRI-DRIVE-MIRROR"]["action"],
-                    "halted_owner_or_security")
-                self.assertEqual(runner.calls, [])
-
-    def test_boot_grace_skips_supervision(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ages = {"KHATTRI-DRIVE-MIRROR": 9999,
-                    "KHATTRI-NIGHTLY-STATUS": None,
-                    "KHATTRI-SCHEDULER": "garbage",
-                    "KHATTRI-AUTO-UPDATER": 9999}
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, ages)
-            runner = SuperviseRunner()
-            receipt = self._run(
-                ledger, runner,
-                boot_utc=self.NOW - timedelta(seconds=10))
-            self.assertEqual(receipt["state"], "boot_grace")
-            self.assertEqual(runner.calls, [])
-
-    def test_skipped_non_windows_and_non_kit(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
-            runner = SuperviseRunner()
-            receipt = W.supervise_sidecars(
-                ledger, boot_utc=self.NOW - timedelta(seconds=3600),
-                _runner=runner, _platform="posix", _now=self.NOW)
-            self.assertEqual(receipt["state"], "skipped_non_windows")
-            self.assertEqual(runner.calls, [])
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            ledger = Path(tmp) / "runtime" / "khattri_v11_ledger.jsonl"
-            ledger.parent.mkdir(parents=True)
-            ledger.write_text("{}\n")
-            runner = SuperviseRunner()
-            receipt = W.supervise_sidecars(
-                ledger, boot_utc=self.NOW - timedelta(seconds=3600),
-                _runner=runner, _platform="nt", _now=self.NOW)
-            self.assertEqual(receipt["state"], "skipped_not_a_kit_layout")
-            self.assertEqual(runner.calls, [])
-
-    def test_keep_awake_unsupervised_by_design(self):
-        titles = [t for t, _p, _k, _s, _c in W.SUPERVISE_TABLE]
-        self.assertEqual(len(titles), 4)
-        self.assertNotIn("KHATTRI-KEEP-AWAKE", titles)
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            _kit, ledger = make_supervised_kit(tmp, self.NOW, dict(self.FRESH))
-            receipt = self._run(ledger, SuperviseRunner())
-            self.assertNotIn("KHATTRI-KEEP-AWAKE", receipt["sidecars"])
-
-    def test_epoch_refactor_behavior_identical(self):
-        runner = SuperviseRunner()
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = Path(tmp) / "kit"
-            (kit / "runtime").mkdir(parents=True)
-            (kit / "app" / "scripts").mkdir(parents=True)
-            (kit / "VERSION.json").write_text(json.dumps({"version": "11.23.0"}))
-            (kit / "app" / "scripts" / "kit_version.py").write_text("# checker\n")
-            for _title, rel, _tail in W.SIDECAR_TABLE:
-                dest = kit / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_text("# sidecar\n")
-            ledger = kit / "runtime" / "khattri_v11_ledger.jsonl"
-            ledger.write_text("{}\n")
-            receipt = W.ensure_sidecar_epoch(
-                ledger, _runner=runner, _platform="nt")
-            self.assertEqual(receipt["state"], "refreshed")
-            sched = runner.argv["KHATTRI-SCHEDULER"]
-            self.assertEqual(sched[1:4],
-                             ["-I", "-B", str(kit / "app/scripts/sovereign_scheduler.py")])
-            self.assertIn("--watch", sched)
-            self.assertNotIn("{kit}", " ".join(sched))
-            receipt2 = W.ensure_sidecar_epoch(
-                ledger, _runner=runner, _platform="nt")
-            self.assertEqual(receipt2["state"], "already_current")
+                self.assertEqual(receipt["respawns_total"], 0)
+                self.assertEqual(flag.read_text(), "do not clear")
+                flag.unlink()
+            self.assertEqual(self._read(ledger, _platform="posix")["state"], "skipped_non_windows")
+            self.assertEqual(self._read(Path(tmp) / "not-a-kit" / "ledger")["state"], "skipped_not_a_kit_layout")
 
     def test_worker_overlay_targets_are_explicit(self):
         from tools import build_laptop_kit
-        self.assertEqual(build_laptop_kit.WORKER_REPO_REL,
-                         Path("deployment/ch1_ch2_worker/worker.py"))
+        self.assertEqual(build_laptop_kit.WORKER_REPO_REL, Path("deployment/ch1_ch2_worker/worker.py"))
         self.assertEqual(set(build_laptop_kit.WORKER_KIT_TARGETS), {
-            Path("app/deployment/ch1_ch2_worker/worker.py"),
-            Path("app/scripts/laptop_24x7_worker.py"),
+            Path("app/deployment/ch1_ch2_worker/worker.py"), Path("app/scripts/laptop_24x7_worker.py"),
         })
 
 
@@ -1347,374 +2659,20 @@ class V1123TradingPaperTests(unittest.TestCase):
         self.assertNotIn('"trading_finance_access": True', worker_src)
 
 
-def netstat_held(pid, port=8090):
-    return ("  TCP    127.0.0.1:%d         0.0.0.0:0              LISTENING       %d\r\n"
-            "  TCP    127.0.0.1:8080         0.0.0.0:0              LISTENING       9999\r\n"
-            "  UDP    0.0.0.0:8090           *:*                                    5555\r\n"
-            % (port, pid))
+class V1123BootSafetyTests(unittest.TestCase):
+    def test_retired_preflight_cannot_approve_boot_on_its_own(self):
+        proc = subprocess.run([sys.executable, "-I", "-B", str(SCRIPTS / "boot_preflight.py")],
+                              capture_output=True, text=True, timeout=10)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("run_inside_existing_supervisor", proc.stdout)
 
-
-class FakePreflightRunner:
-    def __init__(self, netstat_replies, images=None, sticky_port=False):
-        self.netstat_replies = list(netstat_replies)
-        self.images = dict(images or {})
-        self.sticky_port = sticky_port
-        self.calls = []
-
-    def _netstat(self):
-        if len(self.netstat_replies) > 1:
-            return self.netstat_replies.pop(0)
-        return self.netstat_replies[0] if self.netstat_replies else ""
-
-    def __call__(self, op, payload):
-        self.calls.append((op, payload))
-        if op == "netstat":
-            return True, self._netstat()
-        if op == "tasklist":
-            img = self.images.get(payload)
-            if img is None:
-                return True, "INFO: No tasks are running which match the criteria."
-            return True, ("Image Name                     PID Session\n"
-                          f"{img}  {payload} Console  1  10,000 K")
-        if op in ("taskkill", "taskkill_force"):
-            if not self.sticky_port:
-                self.netstat_replies = [""]
-            return True, "mock-killed"
-        if op == "kill_title":
-            return True, "mock-title-killed"
-        return False, f"unknown_op:{op}"
-
-
-class FakeClock:
-    def __init__(self):
-        self.t = 1000.0
-
-    def __call__(self):
-        return self.t
-
-    def sleep(self, s):
-        self.t += s
-
-
-class V1123PreflightTests(unittest.TestCase):
-    NOW = datetime(2026, 11, 21, 15, 0, 0, tzinfo=timezone.utc)
-
-    @classmethod
-    def setUpClass(cls):
-        cls.pre = load_kit_module("boot_preflight.py")
-
-    def _kit(self, base, pid=1111, age_s=30, live="11.23.0",
-             running="11.23.0", heartbeat=True, version=True):
-        kit = Path(base) / "kit"
-        (kit / "runtime").mkdir(parents=True)
-        (kit / "app" / "scripts").mkdir(parents=True)
-        if version == "GARBAGE":
-            (kit / "VERSION.json").write_text("{oops", encoding="utf-8")
-        elif version:
-            (kit / "VERSION.json").write_text(json.dumps({"version": live}))
-        if heartbeat:
-            doc = {"pid": pid,
-                   "updated_at_utc": (self.NOW - timedelta(seconds=age_s)).isoformat()}
-            if running != "MISSING":
-                doc["sidecar_epoch"] = {"state": "already_current",
-                                        "version": running}
-            (kit / "runtime" / "heartbeat.json").write_text(json.dumps(doc))
-        return kit
-
-    def _run(self, kit, runner, **kw):
-        clock = FakeClock()
-        kw.setdefault("_platform", "nt")
-        kw.setdefault("_now", self.NOW)
-        kw.setdefault("_monotonic", clock)
-        kw.setdefault("_sleep", clock.sleep)
-        return self.pre.preflight(kit, kit / "runtime", 8090,
-                                  _runner=runner, **kw)
-
-    def _kills(self, runner):
-        return [c for c in runner.calls
-                if c[0] in ("taskkill", "taskkill_force", "kill_title")]
-
-    def test_port_free_proceeds_no_kills(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp)
-            runner = FakePreflightRunner([""])
-            receipt = self._run(kit, runner)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("proceed", 0))
-            self.assertEqual(receipt["reason"], "port_free")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_future_heartbeat_refuses_without_killing_process(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=-300)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual(receipt["decision"], "refused")
-            self.assertEqual(receipt["reason"], "heartbeat_timestamp_in_future")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_same_version_healthy_already_live(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("already_live", 2))
-            self.assertEqual(self._kills(runner), [])
-
-    def test_stale_same_version_replaced_graceful_first(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("proceed", 0))
-            self.assertEqual(receipt["reason"], "replaced_graceful")
-            kills = self._kills(runner)
-            self.assertEqual(kills[0], ("taskkill", 1111))
-            self.assertNotIn(("taskkill_force", 1111), kills)
-            titles = [p for op, p in kills if op == "kill_title"]
-            self.assertEqual(titles, list(self.pre.SIDECAR_TITLES))
-
-    def test_older_version_fresh_replaced(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=30, live="11.23.0", running="11.20.0")
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "pythonw.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("proceed", 0))
-            self.assertIn(("taskkill", 1111), self._kills(runner))
-
-    def test_pid_mismatch_other_kit_refused_zero_kills(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, pid=1111, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(2222)],
-                                         images={2222: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("refused", 3))
-            self.assertEqual(receipt["reason"], "other_kit_owns_port")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_missing_heartbeat_port_held_refused(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, heartbeat=False)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual(receipt["reason"], "heartbeat_missing_port_held")
-            self.assertEqual(receipt["exit_code"], 3)
-            self.assertEqual(self._kills(runner), [])
-
-    def test_squatter_non_python_refused(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "chrome.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual(receipt["reason"], "squatter_not_python")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_version_unverifiable_fresh_refused_fail_closed(self):
-        for kw in ({"version": "GARBAGE"}, {"version": False},
-                   {"running": "MISSING"}):
-            with self.subTest(kw=kw), \
-                    tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-                kit = self._kit(tmp, age_s=30, **kw)
-                runner = FakePreflightRunner([netstat_held(1111)],
-                                             images={1111: "python.exe"})
-                receipt = self._run(kit, runner)
-                self.assertEqual(receipt["reason"],
-                                 "version_unverifiable_worker_alive")
-                self.assertEqual(self._kills(runner), [])
-
-    def test_halt_flags_forbid_any_kill(self):
-        for flag, where in (("STOP", "app"), ("PAUSE.flag", "app"),
-                            ("SECURITY-HALT.flag", "runtime")):
-            with self.subTest(flag=flag), \
-                    tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-                kit = self._kit(tmp, age_s=9999, live="11.23.0",
-                                running="11.18.0")
-                (kit / where / flag).write_text("halt\n")
-                runner = FakePreflightRunner([netstat_held(1111)],
-                                             images={1111: "python.exe"})
-                receipt = self._run(kit, runner)
-                self.assertEqual(receipt["reason"], "owner_halted_no_touch")
-                self.assertEqual(receipt["exit_code"], 3)
-                self.assertEqual(self._kills(runner), [])
-
-    def test_port_never_freed_fails_loud_after_force(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"},
-                                         sticky_port=True)
-            receipt = self._run(kit, runner, grace=3, timeout=5)
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("failed", 1))
-            self.assertEqual(receipt["reason"], "port_never_freed")
-            kills = self._kills(runner)
-            self.assertIn(("taskkill", 1111), kills)
-            self.assertIn(("taskkill_force", 1111), kills)
-            self.assertNotIn("sidecars", receipt["killed"])
-
-    def test_port_owner_race_change_aborts_kill(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(1111), netstat_held(2222)],
-                                         images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual(receipt["reason"], "port_owner_changed")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_multi_pid_refused(self):
-        held = netstat_held(1111) + netstat_held(2222)
-        self.assertEqual(self.pre.parse_listening_pids(held, 8090), [1111, 2222])
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([held], images={1111: "python.exe"})
-            receipt = self._run(kit, runner)
-            self.assertEqual(receipt["reason"], "ambiguous_pids")
-            self.assertEqual(self._kills(runner), [])
-
-    def test_non_windows_proceeds(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp, age_s=3600)
-            runner = FakePreflightRunner([netstat_held(1111)])
-            receipt = self._run(kit, runner, _platform="posix")
-            self.assertEqual((receipt["decision"], receipt["exit_code"]),
-                             ("proceed", 0))
-            self.assertEqual(runner.calls, [])
-
-    def test_titles_pin_worker_sidecar_table_order_sensitive(self):
-        self.assertEqual(list(self.pre.SIDECAR_TITLES),
-                         [t for t, _r, _a in W.SIDECAR_TABLE])
-
-    def test_cli_already_live_exit_code(self):
-        with tempfile.TemporaryDirectory(prefix="t1123-") as tmp:
-            kit = self._kit(tmp)
-            runner = FakePreflightRunner([netstat_held(1111)],
-                                         images={1111: "python.exe"})
-            clock = FakeClock()
-            rc = self.pre.main(
-                ["--kit-root", str(kit), "--runtime", str(kit / "runtime"),
-                 "--port", "8090"], _runner=runner, _platform="nt",
-                _now=self.NOW, _monotonic=clock, _sleep=clock.sleep)
-            self.assertEqual(rc, 2)
-
-    def test_1start_invokes_preflight_with_rc_handling(self):
-        raw = (KIT_SOURCE / "1-START-LIVE-24X7-CORE-V11.cmd").read_bytes()
-        text = raw.decode("utf-8")
-        self.assertIn("boot_preflight.py", text)
-        self.assertIn('--kit-root "%KIT_DIR%." --runtime "%RUNTIME_DIR%" --port 8090',
-                      text)
-        self.assertIn('set "PREFLIGHT_RC=%ERRORLEVEL%"', text)
-        self.assertIn('if "%PREFLIGHT_RC%"=="2"', text)
-        self.assertIn('if not "%PREFLIGHT_RC%"=="0"', text)
-        self.assertIn("Second window refused", text)
-        self.assertIn("preflight.log", text)
-        self.assertGreater(raw.count(b"\r\n"), 100)
-
-    def test_app_files_40_includes_preflight(self):
-        kit_version = load_kit_module("kit_version.py")
-        self.assertEqual(len(kit_version.APP_FILES), 43)
-        self.assertIn("app/scripts/boot_preflight.py", kit_version.APP_FILES)
-        self.assertIn("app/scripts/ch1_launch_schedule_gate.py", kit_version.APP_FILES)
-
-    def test_no_network_surface_in_preflight(self):
-        src = (SCRIPTS / "boot_preflight.py").read_text(encoding="utf-8")
-        for banned in ("urllib", "requests", "http.client", "socket.",
-                       "urlopen", "place_order", "buy(", "sell("):
-            self.assertNotIn(banned, src)
-
-
-class V1123SpawnTests(unittest.TestCase):
-    def test_start_cmd_exact_verbatim_string(self):
-        # ONE string, byte-shape-identical to 1-START's live-proven launch
-        # line. A list arg would let list2cmdline mangle the title quotes
-        # (the live v11.22 bug: start \"TITLE\" -> same popup again).
-        self.assertEqual(
-            W._sidecar_start_cmd("KHATTRI-AUTO-UPDATER", ["-I", "x.py"]),
-            'cmd /c start "KHATTRI-AUTO-UPDATER" /min -I x.py')
-        self.assertEqual(
-            W._sidecar_start_cmd(
-                "KHATTRI-X", ["C:\\Python311\\python.exe", "-I", "-B",
-                             "D:\\my dir\\s.py", "--runtime", "D:\\r"]),
-            'cmd /c start "KHATTRI-X" /min C:\\Python311\\python.exe -I -B '
-            '"D:\\my dir\\s.py" --runtime D:\\r')
-        for title, _rel, _tail in W.SIDECAR_TABLE:
-            cmd = W._sidecar_start_cmd(title, ["x"])
-            self.assertIsInstance(cmd, str)
-            self.assertTrue(cmd.startswith(f'cmd /c start "{title}" /min '))
-            self.assertNotIn('"', title)
-            self.assertNotIn(" ", title)
-            self.assertNotIn('\\"', cmd)
-
-    def test_epoch_spawned_summary(self):
-        receipt = {"spawned": {"A": {"ok": True, "detail": "launched_verified"},
-                               "B": {"ok": False, "detail": "x" * 100}}}
-        summary = W._epoch_spawned_summary(receipt)
-        self.assertEqual(summary,
-                         {"A": "launched_verified", "B": "x" * 64})
-        for garbage in (None, [], {}, {"spawned": None}, {"spawned": [1]},
-                        {"spawned": {"": {"detail": "z"}}}, "nope"):
-            self.assertEqual(W._epoch_spawned_summary(garbage), {})
-
-    def test_default_runner_spawn_verified(self):
-        seen = {}
-
-        def fake_run(argv, **kw):
-            seen["argv"] = argv
-            m = mock.Mock()
-            m.returncode = 0
-            m.stdout = ("Image Name  PID\n"
-                        "cmd.exe  7777 Console  KHATTRI-AUTO-UPDATER\n")
-            return m
-
-        with mock.patch("subprocess.Popen") as pop, \
-                mock.patch("subprocess.run", side_effect=fake_run), \
-                mock.patch("time.sleep", return_value=None):
-            ok, detail = W._default_sidecar_runner(
-                "spawn", ("KHATTRI-AUTO-UPDATER", ["-I", "x.py"]))
-        self.assertEqual((ok, detail), (True, "launched_verified"))
-        pop.assert_called_once()
-        self.assertEqual(pop.call_args[0][0],
-                         W._sidecar_start_cmd("KHATTRI-AUTO-UPDATER",
-                                              ["-I", "x.py"]))
-        self.assertEqual(seen["argv"][:2], ["tasklist", "/FI"])
-
-    def test_default_runner_spawn_unverified_never_claims(self):
-        def fake_run(argv, **kw):
-            m = mock.Mock()
-            m.returncode = 0
-            m.stdout = "INFO: No tasks are running which match the criteria."
-            return m
-
-        with mock.patch("subprocess.Popen"), \
-                mock.patch("subprocess.run", side_effect=fake_run), \
-                mock.patch("time.sleep", return_value=None):
-            ok, detail = W._default_sidecar_runner(
-                "spawn", ("KHATTRI-X", ["x"]))
-        self.assertEqual((ok, detail), (True, "launched_unverified"))
-
-    def test_default_runner_spawn_popen_crash_reports(self):
-        with mock.patch("subprocess.Popen",
-                        side_effect=OSError("noexec")), \
-                mock.patch("time.sleep", return_value=None):
-            ok, detail = W._default_sidecar_runner("spawn", ("T", ["x"]))
-        self.assertEqual((ok, detail), (False, "spawn_failed:OSError"))
-
-    def test_window_present_edges(self):
-        self.assertTrue(W._window_present("cmd.exe 1 KHATTRI-X", "KHATTRI-X"))
-        self.assertFalse(W._window_present(
-            "INFO: No tasks KHATTRI-X", "KHATTRI-X"))
-        self.assertFalse(W._window_present("", "KHATTRI-X"))
-        self.assertFalse(W._window_present(None, "KHATTRI-X"))
-        self.assertFalse(W._window_present("cmd.exe 1 OTHER", "KHATTRI-X"))
+    def test_owned_launch_paths_contain_no_legacy_process_kill(self):
+        for path in (SCRIPTS / "boot_preflight.py", SCRIPTS / "core_supervisor.py",
+                     REPO_ROOT / "deployment/ch1_ch2_worker/worker.py",
+                     SCRIPTS / "laptop_24x7_worker.py", KIT_SOURCE / "app/deployment/ch1_ch2_worker/worker.py"):
+            text = path.read_text(encoding="utf-8").casefold()
+            for forbidden in ("taskkill", "windowtitle eq", "cmd /c start", '"pm2"'):
+                self.assertNotIn(forbidden, text, path)
 
 
 class V1123VoiceIdentityParityTests(unittest.TestCase):
@@ -1733,5 +2691,122 @@ class V1123VoiceIdentityParityTests(unittest.TestCase):
         self.assertFalse(cast["cast"]["GOLU"]["final_voice_rights_verified"])
 
 
+class OfflineMonitorBundleTests(unittest.TestCase):
+    def test_portable_bundle_runs_existing_worker_without_installed_kit(self):
+        import zipfile
+        from tools.build_laptop_kit import build_offline_demo
+        with tempfile.TemporaryDirectory() as temporary, tempfile.TemporaryDirectory() as runtime:
+            base = Path(temporary)
+            result = build_offline_demo(kit_source=KIT_SOURCE, version='11.44.0', out_dir=base/'out')
+            archive = Path(result['zip'])
+            self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), result['sha256'])
+            with zipfile.ZipFile(archive) as z:
+                names = z.namelist()
+                self.assertFalse(any('auto_updater.py' in name or 'core_supervisor.py' in name or name.endswith('VERSION.json') for name in names))
+                z.extractall(base/'unpacked')
+            root = base/'unpacked/KHATTRI-V1-OFFLINE-MONITOR'
+            for line in (root/'SHA256.txt').read_text().splitlines():
+                digest, rel = line.split('  ', 1)
+                self.assertEqual(hashlib.sha256((root/rel).read_bytes()).hexdigest(), digest)
+            self.assertEqual((root/'deployment/ch1_ch2_worker/worker.py').read_bytes(), (REPO_ROOT/'deployment/ch1_ch2_worker/worker.py').read_bytes())
+            launcher = (root/'0-ONE-TAP-V1.cmd').read_text()
+            self.assertIn('--health-host 127.0.0.1', launcher)
+            self.assertIn('if not defined LOCALAPPDATA goto missing_runtime', launcher)
+            self.assertIn('py -3 -I -c', launcher)
+            self.assertIn('sys.version_info >= (3,10)', launcher)
+            self.assertIn('python -I -c', launcher)
+            self.assertIn('%DEMO_PY% -I -B', launcher)
+            self.assertLess(launcher.index('py -3 -I -c'), launcher.index('python -I -c'))
+            self.assertNotIn('schtasks', launcher.lower())
+            self.assertNotIn('pip install', launcher.lower())
+            run = subprocess.run([sys.executable, '-I', '-B', str(root/'deployment/ch1_ch2_worker/worker.py'), '--root', str(root), '--runtime-dir', runtime, '--once', '--summary-only'], capture_output=True, text=True, timeout=30)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn('CH1_CH2_WORKER_OK cycle=1', run.stdout)
+            self.assertIn('air_gapped=true publish_authorized=false auto_upload=false', run.stdout)
+            with self.assertRaises(FileExistsError):
+                build_offline_demo(kit_source=KIT_SOURCE, version='11.44.0', out_dir=base/'out')
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class TradingPaperReaderConsolidationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):cls.nightly=load_kit_module('nightly_status.py',tag='paper_guard')
+
+    def readers(self):
+        return (lambda p:W.read_trading_paper_status(_path=p),self.nightly.read_trading_paper_status)
+
+    def test_ambiguous_or_nonfinite_status_cannot_claim_paper_only(self):
+        variants=[b'{"mode":"live","mode":"paper"}',b'{"mode":"paper","extra":{"x":1,"x":2}}',
+                  b'{"mode":"paper","pnl":NaN}',b'{"mode":"paper","pnl":Infinity}',
+                  b'{"mode":"paper","pnl":1e9999}', '{"mode":"paper"}'.encode('utf-16')]
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json'
+            for raw in variants:
+                path.write_bytes(raw)
+                for read in self.readers():
+                    with self.subTest(size=len(raw),read=read):
+                        result=read(path);self.assertEqual(result['state'],'report_invalid')
+                        self.assertFalse(result['reported']);self.assertFalse(result['paper_only'])
+                        self.assertEqual(path.read_bytes(),raw)
+
+    def test_hardlink_and_linked_ancestor_refused_before_open(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);folder=root/'real';folder.mkdir();path=folder/'fixture.json';path.write_bytes(b'{"mode":"paper"}')
+            hard=root/'hard.json';os.link(path,hard);alias=root/'alias';alias.symlink_to(folder,target_is_directory=True)
+            for candidate in (hard,alias/path.name):
+                for read in self.readers():
+                    with mock.patch.object(os,'open',side_effect=AssertionError('no unsafe read')):
+                        self.assertEqual(read(candidate)['state'],'report_invalid')
+            self.assertEqual(path.read_bytes(),b'{"mode":"paper"}')
+
+    def test_growing_or_replaced_report_is_not_paper_readiness(self):
+        for read in self.readers():
+            with tempfile.TemporaryDirectory() as td:
+                path=Path(td)/'fixture.json';path.write_bytes(b'{"mode":"paper"}');real=os.open
+                def swap(name,flags,*args,**kwargs):
+                    if Path(name)==path:
+                        path.rename(path.with_suffix('.parked'));path.write_bytes(b'{"mode":"paper"}')
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(os,'open',side_effect=swap):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+                self.assertEqual(path.read_bytes(),b'{"mode":"paper"}')
+
+    def test_bounded_read_never_uses_whole_file_read_bytes_and_preserves_valid_contract(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json';path.write_text('{"mode":"paper","paper_pnl":1.25,"positions":2}')
+            results=[]
+            with mock.patch.object(Path,'read_bytes',side_effect=AssertionError('must use bounded descriptor read')):
+                for read in self.readers():results.append(read(path))
+            self.assertEqual(results[0],results[1]);self.assertTrue(results[0]['paper_only'])
+            self.assertEqual(results[0]['fields']['paper_pnl'],1.25)
+            path.write_bytes(b'x'*65537)
+            for read in self.readers():
+                with mock.patch.object(os,'open',side_effect=AssertionError('oversize before open')):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+
+    @unittest.skipUnless(hasattr(os,'mkfifo'),'requires FIFO')
+    def test_fifo_substitution_does_not_block_status_loop(self):
+        for read in self.readers():
+            with tempfile.TemporaryDirectory() as td:
+                path=Path(td)/'fixture.json';path.write_bytes(b'{"mode":"paper"}');real=os.open
+                def swap(name,flags,*args,**kwargs):
+                    if Path(name)==path:
+                        self.assertTrue(flags & os.O_NONBLOCK)
+                        path.rename(path.with_suffix('.parked'));os.mkfifo(path)
+                    return real(name,flags,*args,**kwargs)
+                with mock.patch.object(os,'open',side_effect=swap):
+                    self.assertEqual(read(path)['state'],'report_invalid')
+
+
+    def test_normalized_display_key_collision_cannot_overwrite_live_mode_with_paper(self):
+        variants=[{'mode':'live','mode ':'paper'}, {'a'*64+'x':1,'a'*64+'y':2}]
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'fixture.json'
+            for doc in variants:
+                path.write_text(json.dumps(doc))
+                for read in self.readers():
+                    result=read(path)
+                    self.assertEqual(result['state'],'report_invalid');self.assertFalse(result['paper_only'])

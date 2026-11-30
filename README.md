@@ -4,14 +4,13 @@ A secure, local-first automation layer around the existing content bank and publ
 
 ## KHATTRI SUPREME V1 — start here
 
-Read the [Owner Chat Log](toonbaazi/UNIFIED-CH1-CH2-MASTER/OWNER-CHAT-LOG.md) first,
-then use [FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view)
-in the [one FILE 04 folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi).
-It is the active Owner-rules file, not a second copy of this repository. The
-Archive in that folder preserves the old FILE 04 sources; do not run or sync
-from an archive. This repository's `main` is the code source. The
-[V1 project and laptop kit map](docs/OWNER-VAULT-AND-PROJECTS.md#master-ecosystem-index--canonical-vault-owner_scoped_pr_validation_v1)
-links to the existing kit/evidence without moving data or declaring any of it live.
+[1‑Tap Start Here](kit-source-v11.23/1-TAP-START-HERE.md) is the common map for the current kit, Windows startup, proof and separate archives. The branch launcher reuses existing pending prep after a pinned native check; it does not install, start tasks or publish. Native cutover has not been verified.
+
+The sole V1 target rule reference is the [V1 Master](https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit), verified by exact object, parent and raw text export pin in `config/operator-command-contract.json`. The [prior consolidated FILE-04](https://drive.google.com/file/d/1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr/view), [original FILE 04](https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view), its [retired folder](https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi) and older copies are history only; no fallback. See the [read-only Section 17 audit](docs/REPOSITORY-HYGIENE.md#v1-master-section-17) for the cleanup boundary.
+
+Agents own routine checks and unchanged HOLDs without repeat Owner prompts. The Owner's unattended publishing design GO is recorded once. Per-run prompting may be removed only inside a later reviewed, active signed scope; this pin does not turn on auto-upload, publish or One-Tap.
+The [V1 project and laptop kit map](docs/OWNER-VAULT-AND-PROJECTS.md#master-ecosystem-index--canonical-vault-owner_scoped_pr_validation_v1)
+is navigation. Neither code nor a linked document proves activation.
 
 ## Selected source capabilities — not deployment proof
 

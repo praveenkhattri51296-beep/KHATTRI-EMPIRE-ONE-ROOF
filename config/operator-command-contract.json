@@ -55,34 +55,75 @@
     "name": "MASTER ECOSYSTEM INDEX & CANONICAL VAULT",
     "owner": "KHATTRI",
     "authority": "Owner KHATTRI Supreme V1",
-    "index_revision": 2,
+    "index_revision": 3,
     "written_utc": "2026-11-19T11:30:22Z",
     "drive_verified_utc": "2026-11-19T11:30:22Z",
     "canonical_source_of_truth": {
       "owner_rules_document": {
+        "name": "KHATTRI SUPREME V1 – Consolidated 24/7 Online Offline Auto Live One Tap Double Click Master V1",
+        "drive_file_id": "1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY",
+        "drive_parent_id": "1Vh4Yv-C5yf-T55MTUvfV_4hZotwdsXz4",
+        "mime_type": "application/vnd.google-apps.document",
+        "observed_drive_version": "18",
+        "export_mime_type": "text/plain",
+        "export_size_bytes": 19725,
+        "export_sha256": "e8aec743a6970708d85f948a394a3428c83e1e22c70aae03668ca3797a0d7b96",
+        "state": "PINNED_TARGET_RULES_ONLY",
+        "lookup": "Recheck the exact non-trashed object, its parent and the raw text/plain export size and SHA-256 before using the rules. The observed Drive version is metadata, not a content digest. No title, recency, legacy FILE-04, alternate provider or same-title fallback. Missing or changed content affects rules-dependent work only. Do not infer live authority from this document.",
+        "authorizes_actions": false
+      },
+      "repository": "praveenkhattri51296-beep/youtube-uploader",
+      "branch": "main",
+      "note": "One pinned V1 Master for target rules. This is not an execution grant, device check or verified installation. GitHub main remains the code source. The new-session reference check is read-only and does not change release, publish or cloud-write locks."
+    },
+    "owner_rules_references": {
+      "previous_double_click_master": {
+        "name": "KHATTRI SUPREME V1 – Consolidated 24/7 Online Offline Auto Live One Tap Double Click Master V1",
+        "drive_file_id": "1e97nq0sG1UDQcSEJdZhFFC8m0rsYHG38HbkYGK_3ut4",
+        "drive_parent_id": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
+        "mime_type": "application/vnd.google-apps.document",
+        "observed_drive_version": "8",
+        "export_mime_type": "text/plain",
+        "export_size_bytes": 12120,
+        "export_sha256": "4fd8e8e4978b9a6a902bf5304e1d771777392559801903d9d0c1f045eb38397b",
+        "state": "HISTORICAL_REFERENCE_ONLY",
+        "lookup": "Previous V1 Master by distinct Drive ID; historical observation only, never a same-title fallback.",
+        "authorizes_actions": false
+      },
+      "file_04_consolidated_baseline": {
+        "name": "KHATTRI SUPREME V1 — Consolidated 24/7 Online-Offline Auto-Live & One-Tap Master (V1)",
+        "drive_file_id": "1TX9rfq_lBSsQ8CF6-EMjAhBrVzPElUyr",
+        "drive_folder_id": "1F00jQpDxFatbN6v_AeOGa20UIQaSjuOy",
+        "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "head_revision_id": "0Bym4InNHDVQyWkE4R0F5VlBnNTA5dFFlSFYrUkxoYUN3dGZVPQ",
+        "size_bytes": 268913,
+        "sha256": "903b1d64ac183d4de0471c6ac50617981fbad969c22b5a6bfe61f58b31167534",
+        "state": "HISTORICAL_REFERENCE_ONLY",
+        "current_section": "S001",
+        "lookup": "Original FILE-04 .docx baseline, including S001, preserved in place. It is not a current rule-set or fallback.",
+        "authorizes_actions": false
+      },
+      "file_04_history": {
         "drive_file_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "name": "FILE 04 — OWNER RULES (KHATTRI SUPREME V1)",
         "drive_folder_id": "1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi",
         "archive_folder_id": "19R7y97qIM6GPJsWC6I9eDfj7VcPdnGuy",
         "home_vault_row": "A1",
-        "role": "The single active Owner-rules original. Its existing FILE 04 folder is inside A1. Edit in place only. The Archive preserves inactive historical sources, not another rules authority."
+        "role": "Preserved original and inactive archive locations. Historical reference only; not the V1 rules lookup or an action grant.",
+        "state": "HISTORICAL_REFERENCE_ONLY",
+        "authorizes_actions": false
       },
-      "repository": "praveenkhattri51296-beep/youtube-uploader",
-      "branch": "main",
-      "note": "Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Old Dropbox copies are superseded and must never be written to."
-    },
-    "owner_rules_references": {
       "unified_guardrails": {
         "name": "KHATTRI SUPREME V1 — Unified Rules & Auto-Safety Guardrails",
         "drive_file_id": "1M4bAKZOnq6TSz3wah0e34iZD9sWbd18GMyABtz5WclE",
-        "lookup": "Use the original in the same FILE 04 folder by the exact ID in the active FILE 04 description. No title-based fallback or copied body.",
+        "lookup": "Original by exact historical ID, not an active rules lookup, title-based fallback or copied body.",
         "state": "REFERENCE_ONLY_REVIEW_HOLD",
         "observed_utc_date": "2026-11-25",
         "observed_drive_version": "20",
         "observed_text_export_sha256": "ca5f9994e57d713e6e63074600b7241df1363eda32cb87d8ac7ca1c5b27c3440",
         "review_blockers": [
           "The visible text ends at an empty Rule 7; do not infer missing rules.",
-          "The one-time auth/auto-publish wording does not supersede FILE 04 or the runtime Owner Go-Live gate."
+          "The one-time auth/auto-publish wording does not change the runtime Owner Go-Live gate."
         ],
         "authorizes_actions": false
       }
@@ -91,13 +132,13 @@
       "drive_file_04": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
       "repo_config": "config/operator-command-contract.json",
       "repo_doc": "docs/OWNER-VAULT-AND-PROJECTS.md",
-      "precedence": "FILE 04 is authoritative for Owner rules; GitHub main is authoritative for code. Repo and kit entrypoints link to FILE 04 instead of copying the rules. A link is not sync or live proof.",
-      "verification": "Drive IDs resolved live through the Drive API on 2026-11-19 before this record was written; each verified entry carries the returned name and timestamp."
+      "precedence": "The exact pinned V1 Master is the only target rule document. The legacy FILE-04 baseline and shorter same-title document are not fallbacks. GitHub main is the code source. This map is not live proof.",
+      "verification": "The Master pin covers exact provider identity and raw text/plain export bytes. Root and kit copies of this contract must match. The dated historical rows below retain their original observations; metadata edits, source alignment and this review do not attest deployment."
     },
     "hard_rules": [
       "I1. This index is a READ-ONLY map. A row existing here grants NO publishing, trading, deletion or wipe authority (CANON-DRIVE, CANON-ACTIONS).",
       "I2. Never create a second FILE 04 and never create a second index. Update in place only; a duplicate is exactly the drift this record prevents.",
-      "I3. Drive FILE 04 alone governs Owner rules; GitHub main is the source for code. Any old Dropbox copy is superseded and must not be written to.",
+      "I3. Only the pinned V1 Master is the target rules reference. Do not copy rules, select by title alone or write to an old copy. GitHub main is the code source.",
       "I4. Trading/finance access is LOCKED for every agent on every row below, including the Trading Bot Vault row itself (RULE 15, CANON-FINANCE)."
     ],
     "vaults": [
@@ -290,10 +331,10 @@
         "resolved_utc": "2026-11-25",
         "drive_id": "153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ",
         "resolves": true,
-        "observed": "One active text file directly under the FILE 04 folder; old same-named objects are preserved below its inactive Archive.",
-        "status": "THE_SINGLE_AUTHORITATIVE_FILE_04",
-        "action": "Read the exact active ID within its known parent; a name search includes archives. Edit in place only; never create a second active FILE 04.",
-        "no_hash_pinned_here": "FILE 04 is rewritten in place, so no sha256 is pinned in this repo mirror. Read the live value from Drive instead of trusting a stored hash.",
+        "observed": "One then-current text file directly under the FILE 04 folder; old same-named objects are preserved below its inactive Archive.",
+        "status": "HISTORICAL_FILE_04_ORIGINAL",
+        "action": "Preserve the exact known file in its current parent. Not a current V1 lookup or permission to write.",
+        "no_hash_pinned_here": "The earlier observation is not proof of current content. Do not use this row instead of confirming the exact Master.",
         "retired_ids": [
           {
             "id": "1Oy3l5KJ-3J5jN7uRI7pgxTrxu8D5uBF8",
@@ -369,6 +410,22 @@
       "second_file_04_forbidden": true,
       "dropbox_write_forbidden": true
     },
+    "owner_offline_publish_policy": {
+      "state": "TARGET_ONLY_ACTIVATION_HOLD",
+      "intent": "The pinned V1 Master targets one activation after verified readiness and continuous CH1 auto-publish within reviewed active scope, with proactive staging, scoped recovery and visibility-only Telegram. No per-run approvals or repeat of the recorded design GO.",
+      "authorizes_actions": false,
+      "allowed_today": "Only already-approved prep and monitoring within the existing gates. The current uploader still requires a real interactive Owner terminal. CH1 public Go-Live is manual; CH2, Instagram and Facebook are prep-only. CH3 is standby.",
+      "signed_scope_required": [
+        "provider, exact account and channel, allowed action and visibility",
+        "specific approved slot IDs and asset SHA-256, rights and QC evidence",
+        "effective and expiry instants in UTC, rate and volume caps, revocation",
+        "independently reviewed release, credential custody and bound running host"
+      ],
+      "no_nag": "Within a valid, reviewed active scope, no per-run approval or popup. A missing, revoked, expired or ambiguous grant, receipt or gate holds only the affected lane unless a global stop applies. Dedupe by durable scope and decision identity across sessions, keep unchanged holds internal, and surface one genuinely new actionable owner-reserved decision only when appropriate. Never make the Owner run routine tests or rechecks.",
+      "clock_and_sessions": "Persist explicit UTC instants, check actual date and convert to Asia/Kolkata (+05:30) for display and window checks. Reject unknown/naive offsets, conflicts, stale or future receipts. Never force clock changes, retimestamp, revive an expired window or shift a slot to tomorrow. After restart or reconnect recheck exact Master pin, same reviewed release, one verified runner and durable platform/account/slot/asset claim and result. Reconcile ambiguous provider results before any retry. No grant or decision is reset by a new chat or new process.",
+      "one_tap": "Current verified-use design resumes approved Stage-1 prep only, never boots, installs, reconfigures, signs a grant or publishes. Cutover remains on HOLD. Any future unattended publisher needs separately reviewed fail-closed implementation and native/provider proof, never a second launcher or a hidden override.",
+      "limits": "Owner asleep is not device asleep, a network outage, or new consent. Network-independent work only during outage; a powered-off/asleep host cannot run. STOP, PAUSE, SECURITY-HALT, ROLLBACK-REQUESTED, account isolation, no-delete and sealed-vault/trading locks always win."
+    },
     "ch1_live_auto_reality": {
       "flag_is_not_the_publisher": true,
       "repository_contains_publish_call": true,
@@ -376,22 +433,22 @@
       "worker_mode": "MONITORING_READY_PUBLISH_LOCKED",
       "only_scheduled_workflow": "control-plane.yml cron 17 */6 * * * (read-only audit)",
       "what_automated_continuously": "On a verified running host, agents and system own approved preparation, monitoring, quality, rights, policy and isolation checks while the Owner is offline. Source and 24/7 scheduling intent are not proof of current device uptime.",
-      "owner_interruption_policy": "Keep routine mismatches and unavailable evidence in internal HOLD status with bounded rechecks of the same approved inputs; continue unaffected safe work. The Owner is not asked to run checks or repeatedly confirm a HOLD. Surface only an actionable reserved decision once, such as exact consent, rights, or approved device access; never bypass a halt, choose a different account or feed, or treat Owner absence as consent.",
+      "owner_interruption_policy": "Recheck routine mismatches with bounded same-input recovery; only the affected item waits. A current matching check supersedes old advisory wait state. Continue unaffected safe work; never clear executable halt flags or treat cached status as authority. The Owner is not asked to run checks or repeatedly confirm a HOLD. Surface only an actionable reserved decision once, such as exact consent, rights, or approved device access; never bypass a halt, choose a different account or feed, or treat Owner absence as consent.",
       "owner_key_gate": "SOURCE_TRUSTED_PUBLIC_KEY_PRESENT_NO_LIVE_CONSENT",
-      "what_remains_manual": "External publishing remains DISABLED. Reviewed FILE 04 v19 lines 24/25 select the current HOLD: historical RULE 9/33 green-gate or unapproved-item wording is not a GO. CH1 requires Owner Go-Live and the required checks; line 32 keeps CH2, Instagram and Facebook in prep-only until named GO one platform at a time. The config, schedule and worker/direct-push locks remain false. Repository and packaged CH1 gates verify the detached signature with the same previously approved Ed25519 public key. Neither fingerprint input nor a caller-selected key is used. The embedded public key is not signed consent for a live slot, a device trust anchor, or an approved unattended publisher.",
+      "what_remains_manual": "External publishing remains DISABLED. The policy conflict with the V1 Master’s unattended target does not change current execution gates. Historical FILE 04 v19 lines 24/25 recorded the same HOLD; a verified Master identity, the new target policy and historical RULE 9/33 green-gate or unapproved-item wording are not a live GO. CH1 requires Owner Go-Live and the required checks; line 32 keeps CH2, Instagram and Facebook in prep-only until named GO one platform at a time. The config, schedule and worker/direct-push locks remain false. Repository and packaged CH1 gates verify the detached signature with the same previously approved Ed25519 public key. Neither fingerprint input nor a caller-selected key is used. The embedded public key is not signed consent for a live slot, a device trust anchor, or an approved unattended publisher.",
       "owner_go_requires_all_of": [
-        "apply FILE 04 v19 current HOLD; for a different unattended policy, require a separately reviewed change and a valid bounded signed grant before the Owner goes offline, not self-approval by agents",
+        "keep current publishing locked until the exact Master policy and separately reviewed execution path agree; continued approved prep is not a new live grant",
         "exact Owner authorization for the selected model and named platform/channel, with independently verified per-slot consent, asset hashes, time window and limits",
         "a reviewed implementation plan and matching independent tests before any runtime-control change",
         "if a future approved publisher needs a host/credential, separately verify host, credential custody, recovery and threat model on the Owner device"
       ],
       "honest_status_until_then": "CH1 main.py contains a network-capable resumable upload executor behind offline gates and an interactive Owner-terminal guard; source presence is not execution evidence. The current executor does not meet the Owner-offline requirement. Live channel, laptop host/runtime, credential custody, valid slot consent and any upload remain unverified. Committed publish_authorized=false, auto_upload_enabled=false, scheduler_active=false. Do not run or schedule publishing during this hold.",
-      "never_report": "Do not describe CH1 as auto-uploading. Current FILE 04 v19 precedence is HOLD, not approval to change it. Do not report unattended readiness until applicable signed scope, reviewed implementation, provider binding and the live host are verified.",
+      "never_report": "Do not describe CH1 as auto-uploading. The Master identity pin and a target policy are not activation; execution is HOLD. Do not report unattended readiness until applicable signed scope, reviewed implementation, provider binding and the live host are verified.",
       "owner_order_2026_11_20": "HISTORICAL ATTRIBUTED CLAIM ONLY: prior record says RULE 9/33 made green-pass gate the authorization. This conflicts with current platform_authority false, boundaries.authorizes_publish false, strict progression boundaries.publish=false, and worker/gate rejection of true flags. FILE 04 v19 line 24 records this as history, not executable authority.",
       "owner_order_claim_effective_for_runtime": false,
       "build_blockers_remaining": [
         "FILE 04 v19 lines 24/25 retain Owner Go-Live and reviewed activation; a historical green-pass claim cannot replace the signed scope or remove the current manual gate",
-        "no schedule flag, gate, worker, token, uploader or host change for live activation until the Owner has explicitly selected the policy model and an independent review approves a concrete plan",
+        "the target model is selected; no live activation until independent review of the implementation and exact active authority, host and account evidence",
         "any future approved publisher requires separate device-side verification of host, credential storage, recovery and threat model"
       ],
       "true_flag_treated_as_legacy": "FAILURE by current ch1_launch_schedule_gate.py, red-team attack #1, deployment/ch1_ch2_worker/worker.py, and hygiene gate",
@@ -408,6 +465,6 @@
       "accepts_owner_consent": false,
       "claims_live_drive_reads_beyond_verified_utc": false
     },
-    "truth": "Read-only ecosystem map. Every drive_id marked verified was resolved live on 2026-11-19. This record flips no flag and grants no authority; it does not prove Owner consent, laptop connectivity, rights clearance, publication or audience outcome."
+    "truth": "Read-only ecosystem map with one verified V1 Master export pin and dated FILE-04 history. This record flips no flag and grants no authority; it does not prove signed consent, laptop connectivity, rights clearance, publication or audience outcome."
   }
 }

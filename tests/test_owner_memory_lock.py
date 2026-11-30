@@ -23,6 +23,83 @@ class OwnerMemoryLockTests(unittest.TestCase):
         self.assertEqual(report["pending_items"], 8)
         self.assertFalse(report["release_ready"])
 
+    def test_permanent_lock_states_and_duplicate_identities_fail_closed(self):
+        import copy
+        from unittest.mock import patch
+        from scripts import owner_memory_lock as gate
+        original = json.loads(gate.PATH.read_text())
+        for index in range(len(original['permanent_locks'])):
+            for mutation in ('unlocked', 'duplicate'):
+                with self.subTest(index=index, mutation=mutation):
+                    changed = copy.deepcopy(original)
+                    if mutation == 'unlocked': changed['permanent_locks'][index]['state'] = 'UNLOCKED'
+                    else: changed['permanent_locks'].append(copy.deepcopy(changed['permanent_locks'][index]))
+                    with patch.object(gate.json, 'loads', return_value=changed):
+                        report = gate.verify()
+                    self.assertFalse(report['ok'])
+                    self.assertTrue(any('permanent lock' in item for item in report['failures']))
+                    self.assertIs(report['release_ready'], False)
+
+    def test_dangerous_action_labels_cannot_be_replaced_by_count_equivalents(self):
+        import copy
+        from unittest.mock import patch
+        from scripts import owner_memory_lock as gate
+        original = json.loads(gate.PATH.read_text())
+        for index in range(len(original['dangerous_action_lock']['actions'])):
+            with self.subTest(index=index):
+                changed = copy.deepcopy(original)
+                changed['dangerous_action_lock']['actions'][index] = 'unrelated placeholder'
+                with patch.object(gate.json, 'loads', return_value=changed):
+                    report = gate.verify()
+                self.assertFalse(report['ok'])
+                self.assertIn('dangerous action coverage incomplete', report['failures'])
+                self.assertIs(report['release_ready'], False)
+
+    def test_malformed_lock_and_action_collections_fail_closed(self):
+        import copy
+        from unittest.mock import patch
+        from scripts import owner_memory_lock as gate
+        original = json.loads(gate.PATH.read_text())
+        for field, invalids in (('permanent_locks', (None, {}, [None], [{'id': [], 'state': 'LOCKED'}])),
+                               ('actions', (None, {}, [[]], ['external publishing'] * 9))):
+            for invalid in invalids:
+                with self.subTest(field=field, invalid=invalid):
+                    changed = copy.deepcopy(original)
+                    if field == 'actions': changed['dangerous_action_lock']['actions'] = invalid
+                    else: changed[field] = invalid
+                    with patch.object(gate.json, 'loads', return_value=changed): report = gate.verify()
+                    self.assertFalse(report['ok'])
+                    self.assertIs(report['release_ready'], False)
+
+    def test_invalid_memory_input_returns_sanitized_hold(self):
+        import tempfile
+        from unittest.mock import patch
+        from scripts import owner_memory_lock as gate
+        original = json.loads(gate.PATH.read_text())
+        documents = ['[]', '{', '{"name":1,"name":2}', '{"name":NaN}',
+                     '{"name":1e999}', ' ' * (256 * 1024 + 1)]
+        for key in ('dangerous_action_lock', 'completion_lock_protocol', 'response_protocol',
+                    'chat_ui_boundary', 'chat_presentation_template', 'recall_triggers',
+                    'cloud_vault_request', 'current_state'):
+            documents.append(json.dumps(dict(original, **{key: None})))
+        documents.extend(json.dumps(dict(original, numbered_pending=value))
+                         for value in (None, {}, [None], [{'number': True}]))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'memory.json'
+            for text in documents:
+                with self.subTest(sample=text[:50]):
+                    path.write_text(text)
+                    with patch.object(gate, 'PATH', path): report = gate.verify()
+                    self.assertFalse(report['ok'])
+                    self.assertIs(report['release_ready'], False)
+                    self.assertTrue(report['failures'])
+                    self.assertNotIn(directory, json.dumps(report))
+            path.write_text(json.dumps(original))
+            link = Path(directory) / 'linked.json'
+            link.symlink_to(path)
+            with patch.object(gate, 'PATH', link):
+                self.assertFalse(gate.verify()['ok'])
+
     def test_dashboard_keeps_owner_lock_and_pending_list_visible(self):
         page = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
         self.assertIn("🔒✅ PERMANENT OWNER LOCK", page)

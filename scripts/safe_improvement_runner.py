@@ -9,6 +9,10 @@ try:
 except ModuleNotFoundError:
  from snapshot_budget_gate import evaluate as snapshot_evaluate
 ROOT=Path(__file__).resolve().parents[1];CONFIG=ROOT/'config/safe-improvement-queue.json';REPORT=ROOT/'reports/safe-improvement-queue.json'
+if __package__ in (None, ''):
+ sys.path.insert(0, str(ROOT))
+from autopilot.safety import stop_requested
+from autopilot.operations import atomic_json
 # Review and update this independently maintained pin whenever the queue contract changes.
 # It detects configuration drift, not malicious changes to the runner itself or task contents.
 QUEUE_CONFIG_SHA256='23187cf116b7deba66903e73d03589015f9e7bd297e1df4e385e12ef2cda141d'
@@ -18,9 +22,14 @@ def unique_object(pairs):
   if key in out:raise ValueError('duplicate JSON object member')
   out[key]=value
  return out
+MAX_QUEUE_BYTES=256*1024
+
 def load_queue():
  if CONFIG.is_symlink() or not CONFIG.is_file():raise ValueError('queue contract missing or unsafe')
- data=CONFIG.read_bytes();digest=hashlib.sha256(data).hexdigest()
+ if CONFIG.stat().st_size>MAX_QUEUE_BYTES:raise ValueError('queue contract size limit')
+ with CONFIG.open('rb') as stream:data=stream.read(MAX_QUEUE_BYTES+1)
+ if len(data)>MAX_QUEUE_BYTES:raise ValueError('queue contract size limit')
+ digest=hashlib.sha256(data).hexdigest()
  # Parse before checking the digest so duplicate members are always rejected.
  q=json.loads(data,object_pairs_hook=unique_object)
  if digest!=QUEUE_CONFIG_SHA256:raise ValueError('queue contract checksum differs from reviewed pin')
@@ -70,7 +79,7 @@ def main():
   return 1
  ap=argparse.ArgumentParser();ap.add_argument('--dry-run',action='store_true');a=ap.parse_args();fail=[]
  try:q,config_digest=load_queue();tasks=q['tasks'];lim=q['limits']
- except (OSError,ValueError,KeyError,TypeError):
+ except (OSError,ValueError,KeyError,TypeError,RecursionError):
   print(json.dumps({'ok':False,'failures':['queue contract is missing, invalid, ambiguous, unsafe or differs from reviewed pin']},indent=2));return 1
  if not isinstance(tasks,list) or not tasks or not isinstance(lim,dict) or not isinstance(q.get('boundaries'),dict):
   print(json.dumps({'ok':False,'failures':['queue contract has invalid structure']},indent=2));return 1
@@ -94,25 +103,61 @@ def main():
   print(json.dumps({'ok':True,'dry_run':True,'tasks':len(tasks),'maximum_total_seconds':lim['maximum_total_seconds'],'retries':0,'commands':[' '.join(x['command']) for x in tasks]},indent=2));return 0
  start=time.monotonic();rows=[]
  for task in tasks:
-  if os.environ.get('CONTROL_PLANE_STOP','').strip().lower() in ('1','true','yes','stop') or os.path.lexists(ROOT/'STOP'):
+  if stop_requested(ROOT)[0]:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'STOPPED','exit_code':None,'seconds':0,'output_tail':'control plane stopped'});break
-  elapsed=time.monotonic()-start
   _,budget_fail=snapshot_evaluate(ROOT,os.environ.get('SNAPSHOT_BASE') or None)
   if budget_fail:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'snapshot budget exceeded; task not started'});continue
+  if stop_requested(ROOT)[0]:
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'STOPPED','exit_code':None,'seconds':0,'output_tail':'control plane stopped'});break
+  # Authorization is a continuing prerequisite, not a start-only permit.
+  if _checkout_authorized() is not True:
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'AUTHORIZATION_CHANGED','exit_code':None,'seconds':0,'output_tail':'checkout authorization changed; task not started'});break
+  # The snapshot preflight may itself consume time. Use its completion time,
+  # not a stale preflight-start value, when deciding whether a task may start.
+  elapsed=time.monotonic()-start
   if elapsed>=lim['maximum_total_seconds']:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'BUDGET_BLOCKED','exit_code':None,'seconds':0,'output_tail':'total run budget reached'});continue
   t=time.monotonic()
   try:
-   r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,text=True,capture_output=True,env=_task_environment(),timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
+   # Only exit status is used. Do not buffer unbounded or private task output
+   # in memory, and do not allow unattended tasks to wait on inherited stdin.
+   r=subprocess.run([sys.executable,*task['command'][1:]],cwd=ROOT,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=_task_environment(),timeout=min(lim['maximum_seconds_per_task'],lim['maximum_total_seconds']-elapsed))
    state='PASS' if r.returncode==0 else 'QUARANTINED_FAILED_THIS_RUN'
+   # A STOP arriving in the final task must withdraw credit too: there may be
+   # no next iteration to observe it. This is not mid-task cancellation.
+   stopped=(stop_requested(ROOT)[0])
+   authorized=_checkout_authorized() is True
+   if not authorized:state='AUTHORIZATION_CHANGED'
+   if stopped:state='STOPPED'
    # Task output can contain protected information. Never persist or publish it.
-   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':'output withheld'})
+   rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':state,'exit_code':r.returncode,'seconds':round(time.monotonic()-t,3),'output_tail':'control plane stopped' if stopped else 'output withheld'})
+   if stopped or not authorized:break
   except subprocess.TimeoutExpired:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_TIMEOUT_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':'task exceeded its time budget'})
   except OSError:
    rows.append({'order':task['order'],'id':task['id'],'lane':task['lane'],'state':'QUARANTINED_FAILED_THIS_RUN','exit_code':None,'seconds':round(time.monotonic()-t,3),'output_tail':'task could not be started'})
+ # Withdraw all success credit if authorization disappeared at any boundary,
+ # even if a later observation would otherwise appear eligible again.
+ authorization_lost=any(x['state']=='AUTHORIZATION_CHANGED' for x in rows)
+ if _checkout_authorized() is not True:authorization_lost=True
+ if authorization_lost:
+  for row in rows:
+   if row['state']=='PASS':
+    row['state']='AUTHORIZATION_CHANGED';row['output_tail']='checkout authorization changed; success credit withdrawn'
+ # STOP is sticky within a run, including an inspection failure or a signal
+ # first observed after earlier tasks passed. Do not retain stale success credit.
+ stopped_run=any(x['state']=='STOPPED' for x in rows) or stop_requested(ROOT)[0]
+ if stopped_run:
+  for row in rows:
+   if row['state']=='PASS':
+    row['state']='STOPPED';row['output_tail']='control plane stopped; success credit withdrawn'
  passed=sum(x['state']=='PASS' for x in rows);run_score=round(100*passed/len(tasks));ok=passed==len(tasks)
  report={'version':1,'generated_at_utc':datetime.now(timezone.utc).isoformat(),'config_sha256':config_digest,'score_name':q['score_name'],'score_scope':q['score_scope'],'run_score':run_score,'maximum':100,'tasks_configured':len(tasks),'tasks_passed':passed,'seconds':round(time.monotonic()-start,3),'ok':ok,'results':rows,'boundaries':q['boundaries'],'truth':q['truth']}
- REPORT.write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n');print(json.dumps({'ok':ok,'score_name':report['score_name'],'run_score':run_score,'tasks_passed':passed,'tasks_configured':len(tasks),'seconds':report['seconds'],'report':str(REPORT.relative_to(ROOT))},indent=2));return 0 if ok else 1
+ try:
+  atomic_json(REPORT,report)
+ except (OSError,ValueError,TypeError,RecursionError):
+  print(json.dumps({'ok':False,'failure':'REPORT_WRITE_FAILED','report_updated':False},sort_keys=True))
+  return 1
+ print(json.dumps({'ok':ok,'score_name':report['score_name'],'run_score':run_score,'tasks_passed':passed,'tasks_configured':len(tasks),'seconds':report['seconds'],'report':str(REPORT.relative_to(ROOT))},indent=2));return 0 if ok else 1
 if __name__=='__main__':sys.exit(main())

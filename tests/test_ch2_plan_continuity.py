@@ -52,6 +52,13 @@ OUTPUTS = (
     )),
 )
 
+# Read-only assertions use these in addition to the rebuild inputs/outputs.
+# Keep this explicit so release receipts bind every public planning dependency.
+READ_ONLY_SOURCES = (
+    EP_REL / 'review-status.json',
+    Path('docs/TOONBAAZI-SERIES-CANON.md'),
+)
+
 
 def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding='utf-8'))
@@ -81,7 +88,7 @@ class CH2PlanContinuityTests(unittest.TestCase):
         cues = load(EP / 'active-dialogue-cues.json')
         subs = load(EP / 'active-subtitles.json')
         board = load(EP / 'active-asset-board.json')
-        review = load(EP / 'review-status.json')
+        review = load(ROOT / READ_ONLY_SOURCES[0])
         self.assertEqual((cues['cue_count'], len(cues['cues'])), (47, 47))
         self.assertEqual((subs['event_count'], len(subs['events'])), (49, 49))
         self.assertEqual(len(board['assets']), 63)
@@ -90,7 +97,7 @@ class CH2PlanContinuityTests(unittest.TestCase):
         self.assertTrue(all(item['creation_state'] == 'not_created' and
                             item['rights_state'] == 'unverified' for item in board['assets']))
         self.assertIs(review['release_ready'], False)
-        canon = (ROOT / 'docs/TOONBAAZI-SERIES-CANON.md').read_text(encoding='utf-8')
+        canon = (ROOT / READ_ONLY_SOURCES[1]).read_text(encoding='utf-8')
         self.assertIn('47 cues, 49 scratch subtitle events and 63 uncreated asset requirements', canon)
 
     def test_explicit_source_hash_links_match(self):

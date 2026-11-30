@@ -6,24 +6,24 @@ from datetime import datetime,timezone
 from pathlib import Path
 from typing import Any
 ROOT=Path(__file__).resolve().parents[1];SHA=re.compile(r'^[a-f0-9]{64}$')
-def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
+try:
+ from scripts.rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+except ModuleNotFoundError:  # direct script execution
+ from rights_clearance_gate import load as _load_evidence, forbidden_keys as _forbidden_keys
+def load(path):return _load_evidence(Path(path))
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def forbidden(value:Any,names:set[str])->set[str]:
- out=set()
- if isinstance(value,dict):
-  for key,item in value.items():
-   if key in names:out.add(key)
-   out|=forbidden(item,names)
- elif isinstance(value,list):
-  for item in value:out|=forbidden(item,names)
- return out
+ return _forbidden_keys(value,names)
 def evaluate(root:Path=ROOT)->tuple[dict,list[str]]:
  contract=load(root/'toonbaazi/production/table-read-review-contract.json');selection=load(root/contract['candidate_source']);packet_path=root/contract['packet_path'];packet=load(packet_path);path=root/contract['receipt_path'];fail=[];base={'version':1,'generated_at':datetime.now(timezone.utc).isoformat(),'episode':contract['episode'],'candidate_sha256':selection['active_script_sha256'],'table_read_passed':False,'publish_authorized':False,'final_voice_quality_proven':False}
- if not path.is_file():return {**base,'ok':True,'state':'PENDING_RECORDED_HUMAN_TABLE_READ','present':False,'failures':[],'truth':'The exact-candidate table-read intake is ready, but no consented recording and human-listened receipt exists. Missing evidence remains pending.'},[]
+ try:path.lstat()
+ except FileNotFoundError:return {**base,'ok':True,'state':'PENDING_RECORDED_HUMAN_TABLE_READ','present':False,'failures':[],'truth':'The exact-candidate table-read intake is ready, but no consented recording and human-listened receipt exists. Missing evidence remains pending.'},[]
+ except OSError:
+  fail.append('receipt presence is unconfirmed');return {**base,'ok':False,'state':'BLOCKED','present':None,'failures':fail},fail
  try:r=load(path)
  except (OSError,ValueError):
   fail.append('table-read receipt is invalid JSON');return {**base,'ok':False,'state':'BLOCKED','present':True,'failures':fail},fail
- if r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256'] or r.get('production_revision')!=selection['production_revision']:fail.append('schema, episode or exact Revision 4 binding mismatch')
+ if type(r.get('schema')) is not int or r.get('schema')!=1 or r.get('episode')!=contract['episode'] or r.get('candidate_sha256')!=selection['active_script_sha256'] or r.get('production_revision')!=selection['production_revision']:fail.append('schema, episode or exact Revision 4 binding mismatch')
  if r.get('packet_sha256')!=digest(packet_path) or packet.get('cue_count')!=contract['required_cue_count']:fail.append('exact table-read packet hash or cue count mismatch')
  for field in contract['required_true']:
   if r.get(field) is not True:fail.append(f'required table-read evidence is not true: {field}')

@@ -2,10 +2,12 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
+import stat
 from collections import Counter
 from pathlib import Path
 from typing import Any
-from .creative_engine import validate_battle
+from .creative_engine import _load as load, validate_battle
 
 REQUIRED_BEATS = {
     "cold_open_contradiction", "character_desire", "inciting_mistake",
@@ -15,33 +17,111 @@ REQUIRED_BEATS = {
 CORE = {"Khattri", "Rocky", "Golu"}
 
 
-def load(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+
+MAX_TREE_FILES = 256
+MAX_TREE_DIRS = 256
+MAX_TREE_BYTES = 12_000_000
 
 
 def tree_digest(path: Path) -> str:
+    from scripts.v1_release_evidence import MAX_FILE, _plain_dirs, _read, _stamp, _recheck_file_stamps
+    path = path.absolute()
+    _plain_dirs(path)
+    # Root consumes one directory unit even when it is empty. Refuse before
+    # scanning if it cannot fit; children consume a unit before enqueueing.
+    if MAX_TREE_DIRS < 1:
+        raise ValueError('episode directory limit exceeded')
+    pending = [path]
+    directories = []
+    files = []
+    while pending:
+        directory = pending.pop()
+        directories.append((directory, _stamp(directory.lstat(), stat.S_ISDIR)))
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                item = Path(entry.path)
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISDIR(info.st_mode):
+                    _stamp(info, stat.S_ISDIR)
+                    if len(directories) + len(pending) >= MAX_TREE_DIRS:
+                        raise ValueError('episode directory limit exceeded')
+                    pending.append(item)
+                else:
+                    _stamp(info, stat.S_ISREG)
+                    if len(files) >= MAX_TREE_FILES:
+                        raise ValueError('episode file limit exceeded')
+                    files.append(item)
     digest = hashlib.sha256()
-    for item in sorted(p for p in path.rglob("*") if p.is_file()):
+    total = 0
+    reads = []
+    for item in sorted(files):
+        raw, stamp = _read(item, min(MAX_FILE, MAX_TREE_BYTES - total))
+        reads.append((item, stamp))
+        total += len(raw)
         digest.update(str(item.relative_to(path)).encode())
         digest.update(b"\0")
-        digest.update(item.read_bytes())
+        digest.update(raw)
         digest.update(b"\0")
+    # A stable individual read does not make the whole tree stable. In-place
+    # writes/link changes to an earlier file need not alter its directory stamp.
+    _recheck_file_stamps(reads)
+    for directory, before in directories:
+        if _stamp(directory.lstat(), stat.S_ISDIR) != before:
+            raise ValueError('episode directory changed during hashing')
     return digest.hexdigest()
 
 
 def validate_drive_manifest(manifest: dict[str, Any]) -> list[str]:
     errors: list[str] = []
-    roles = {s.get("role") for s in manifest.get("sources", [])}
+    if not isinstance(manifest, dict):
+        return ['invalid drive manifest']
+    sources = manifest.get('sources')
+    if not isinstance(sources, list) or len(sources) > 256:
+        return ['invalid drive source list']
+    roles = set()
+    for source in sources:
+        if not isinstance(source, dict):
+            errors.append('invalid drive source row')
+            continue
+        role = source.get('role')
+        if not isinstance(role, str) or not role.strip() or len(role) > 128:
+            errors.append('invalid drive source role')
+        elif role in roles:
+            errors.append('duplicate drive source role')
+        else:
+            roles.add(role)
+        if source.get('locked') is not True:
+            errors.append('drive source not locked')
+        sha = source.get('sha256')
+        if not isinstance(sha, str) or len(sha) != 64 or any(c not in '0123456789abcdefABCDEF' for c in sha):
+            errors.append('bad source sha256')
+        identity = source.get('drive_id')
+        if not isinstance(identity, str) or not identity.strip():
+            errors.append('drive id missing or invalid')
     for role in ("hybrid_dna_v1", "long_form_master", "latest_handoff", "god_tier_json"):
         if role not in roles: errors.append(f"drive source missing: {role}")
-    for source in manifest.get("sources", []):
-        if not source.get("locked"): errors.append(f"drive source not locked: {source.get('role')}")
-        if len(source.get("sha256", "")) != 64: errors.append(f"bad source sha256: {source.get('role')}")
-        if not source.get("drive_id"): errors.append(f"drive id missing: {source.get('role')}")
     return errors
 
 
 def validate_named_canon(dna: dict[str, Any]) -> list[str]:
+    # Reject malformed containers before membership/set/get operations. Never
+    # repair source canon or let malformed input abort the remaining audit.
+    if not isinstance(dna, dict):
+        return ['invalid named canon object']
+    for name in ('canon_basis', 'originality_lock', 'format', 'story_engine',
+                 'voice_dna', 'ensemble_lock'):
+        if not isinstance(dna.get(name), dict):
+            return ['invalid named canon section: ' + name]
+    sequences = (dna.get('inherits'), dna['originality_lock'].get('author_from_zero'),
+                 dna['originality_lock'].get('forbidden'),
+                 dna['story_engine'].get('required_beats'))
+    if any(not isinstance(values, list) or any(not isinstance(value, str) for value in values)
+           for values in sequences):
+        return ['invalid named canon rule list']
+    if (any(not isinstance(dna['canon_basis'].get(name), str)
+            for name in ('legacy_hybrid_status', 'identity_rule'))
+            or not isinstance(dna['format'].get('runtime_seconds'), dict)):
+        return ['invalid named canon boundary or runtime object']
     errors: list[str] = []
     exact_name = "TOONBAAZI ULTIMATE EXTREME GOD TIER"
     if dna.get("system_name") != exact_name or dna.get("public_brand_name") != "Toonbaazi":
@@ -67,16 +147,31 @@ def validate_named_canon(dna: dict[str, Any]) -> list[str]:
     runtime = fmt.get("runtime_seconds", {})
     if runtime.get("minimum") != 300 or runtime.get("maximum") != 600:
         errors.append("runtime lock must be exactly 300..600 seconds")
-    if fmt.get("fps") != 30: errors.append("fps must be 30")
-    if fmt.get("audio_hz") != 44100: errors.append("audio must be 44.1 kHz")
+    if type(fmt.get("fps")) is not int or fmt.get("fps") != 30:
+        errors.append("fps must be 30")
+    if type(fmt.get("audio_hz")) is not int or fmt.get("audio_hz") != 44100:
+        errors.append("audio must be 44.1 kHz")
+    if type(fmt.get('minimum_audio_kbps')) is not int or fmt.get('minimum_audio_kbps') != 64:
+        errors.append('minimum audio bitrate lock must be 64 kbps')
     if fmt.get("shorts") != "derived_only_after_finished_episode":
         errors.append("shorts must be derived only")
     if set(dna.get("story_engine", {}).get("required_beats", [])) != REQUIRED_BEATS:
         errors.append("story beat lock incomplete")
     voices = dna.get("voice_dna", {})
-    for name, hz in (("Khattri", 112.1), ("Rocky", 109.1), ("Golu", 121.0)):
-        if abs(float(voices.get(name, {}).get("pitch_hz", 0)) - hz) > 0.05:
+    # Preserve the four existing measured observations, not a command to
+    # flatten acting or a replacement for consent, listening and media QC.
+    for name, hz, sd in (("Khattri", 112.1, 3.4), ("Rocky", 109.1, 10.9),
+                         ("Golu", 121.0, 17.4), ("Staff", 140.1, 18.4)):
+        voice = voices.get(name)
+        pitch = voice.get('pitch_hz') if isinstance(voice, dict) else None
+        if type(pitch) not in (int, float) or not hz - 0.05 <= pitch <= hz + 0.05:
             errors.append(f"voice DNA drift: {name}")
+        variation = voice.get('pitch_sd') if isinstance(voice, dict) else None
+        tolerance = voice.get('tolerance_hz') if isinstance(voice, dict) else None
+        if type(variation) not in (int, float) or not sd - 0.05 <= variation <= sd + 0.05:
+            errors.append(f'voice variation drift: {name}')
+        if type(tolerance) not in (int, float) or tolerance != 8:
+            errors.append(f'voice tolerance drift: {name}')
     if dna.get("ensemble_lock", {}).get("Khattri") is None:
         errors.append("Khattri balance lock missing")
     return errors
@@ -84,25 +179,49 @@ def validate_named_canon(dna: dict[str, Any]) -> list[str]:
 
 def validate_episode(job: dict[str, Any]) -> list[str]:
     errors: list[str] = []
+    if not isinstance(job, dict):
+        return ['invalid episode object']
     slug = job.get("slug", "?")
+    if not isinstance(job.get('slug'), str) or not job['slug'].strip():
+        errors.append('invalid episode slug')
+    episode = job.get('episode')
+    if type(episode) is not int or episode < 1:
+        errors.append(f'{slug}: invalid episode number')
     runtime = job.get("runtime_target_sec")
     if type(runtime) is not int or not 300 <= runtime <= 600:
         errors.append(f"{slug}: runtime outside 300..600")
     if job.get("kind") != "long": errors.append(f"{slug}: main bank item must be long")
-    if job.get("fps") != 30: errors.append(f"{slug}: fps must be 30")
-    if job.get("audio_hz") != 44100: errors.append(f"{slug}: audio must be 44100 Hz")
-    if not CORE.issubset(set(job.get("cast", []))) and job.get("episode", 99) < 12:
+    if type(job.get('fps')) is not int or job.get("fps") != 30: errors.append(f"{slug}: fps must be 30")
+    if type(job.get('audio_hz')) is not int or job.get("audio_hz") != 44100: errors.append(f"{slug}: audio must be 44100 Hz")
+    cast = job.get('cast')
+    if not isinstance(cast, list) or any(not isinstance(name, str) or not name.strip() for name in cast):
+        errors.append(f'{slug}: invalid cast')
+        cast = []
+    if type(episode) is int and episode < 12 and not CORE.issubset(set(cast)):
         errors.append(f"{slug}: core trio missing")
-    missing = REQUIRED_BEATS - set(job.get("story_beats", []))
+    beats = job.get('story_beats')
+    if not isinstance(beats, list) or any(not isinstance(beat, str) for beat in beats):
+        errors.append(f'{slug}: invalid story beats')
+        beats = []
+    missing = REQUIRED_BEATS - set(beats)
     if missing: errors.append(f"{slug}: missing beats {','.join(sorted(missing))}")
     acts = job.get("acts", [])
-    ratios = [a.get("end_ratio") for a in acts]
-    if len(acts) < 3 or ratios != sorted(ratios) or ratios[-1:] != [1.0]:
+    ratios = ([a.get('end_ratio') if isinstance(a, dict) else None for a in acts]
+              if isinstance(acts, list) else [])
+    if (len(ratios) < 3
+            or any(type(value) not in (int, float) or not 0 < value <= 1 for value in ratios)
+            or any(left >= right for left, right in zip(ratios, ratios[1:]))
+            or ratios[-1:] != [1.0]):
         errors.append(f"{slug}: invalid act progression")
     packaging = job.get("packaging", {})
+    if not isinstance(packaging, dict):
+        errors.append(f'{slug}: invalid packaging')
+        packaging = {}
     for field in ("title_hypothesis", "curiosity_gap", "thumbnail_lead", "thumbnail_conflict"):
-        if not packaging.get(field): errors.append(f"{slug}: packaging {field} missing")
-    if not isinstance(packaging.get("focal_elements"), int) or not 1 <= packaging["focal_elements"] <= 3:
+        value = packaging.get(field)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{slug}: packaging {field} missing")
+    if type(packaging.get("focal_elements")) is not int or not 1 <= packaging["focal_elements"] <= 3:
         errors.append(f"{slug}: thumbnail must have 1-3 focal elements")
     if job.get("approval") not in ("not_approved", "approved"):
         errors.append(f"{slug}: explicit approval state required")
@@ -111,10 +230,23 @@ def validate_episode(job: dict[str, Any]) -> list[str]:
 
 def validate_season(jobs: list[dict[str, Any]], window: int = 3) -> list[str]:
     errors: list[str] = []
-    episodes = [j.get("episode") for j in jobs]
+    if not isinstance(jobs, list) or not jobs or any(not isinstance(job, dict) for job in jobs):
+        return ['invalid season episode list']
+    if type(window) is not int or window < 1:
+        return ['invalid season balance window']
+    # Reuse episode checks before sorting/hashing nested caller-provided values.
+    for job in jobs:
+        errors.extend(validate_episode(job))
+        owner = job.get('payoff_owner')
+        if not isinstance(owner, str) or not owner.strip():
+            errors.append('invalid payoff owner')
+    if errors:
+        return errors
+    slugs = [j['slug'] for j in jobs]
+    if len(slugs) != len(set(slugs)): errors.append("duplicate episode slug")
+    episodes = [j['episode'] for j in jobs]
     if len(episodes) != len(set(episodes)): errors.append("duplicate episode number")
     if episodes != sorted(episodes): errors.append("episodes not sorted")
-    for job in jobs: errors.extend(validate_episode(job))
     for start in range(max(0, len(jobs) - window + 1)):
         group = jobs[start:start + window]
         owners = Counter(j.get("payoff_owner") for j in group)
@@ -129,11 +261,22 @@ def validate_season(jobs: list[dict[str, Any]], window: int = 3) -> list[str]:
 def validate_characters(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     required = {"silhouette", "motive", "flaw", "dialogue_rhythm", "comedic_engine", "relationships", "season_arc", "competence", "vulnerability", "performance_modes", "costume_identity"}
-    chars = data.get("characters", {})
+    chars = data.get('characters') if isinstance(data, dict) else None
+    if not isinstance(chars, dict):
+        return ['invalid character registry']
+    silhouettes = []
     for name in ("Khattri", "Rocky", "Golu", "Rahul", "Simran", "Bunty", "Staff"):
-        missing = required - set(chars.get(name, {}))
+        character = chars.get(name)
+        if not isinstance(character, dict):
+            errors.append(f'{name}: invalid character record')
+            continue
+        missing = required - set(character)
         if missing: errors.append(f"{name}: character fields missing {','.join(sorted(missing))}")
-    silhouettes = [chars.get(n, {}).get("silhouette") for n in ("Khattri", "Rocky", "Golu")]
+        silhouette = character.get('silhouette')
+        if not isinstance(silhouette, str) or not silhouette.strip():
+            errors.append(f'{name}: invalid silhouette')
+        elif name in CORE:
+            silhouettes.append(silhouette)
     if len(set(silhouettes)) != 3: errors.append("core silhouettes must be distinct")
     return errors
 
@@ -141,13 +284,27 @@ def validate_characters(data: dict[str, Any]) -> list[str]:
 def validate_continuity(data: dict[str, Any], episodes: set[int]) -> list[str]:
     errors: list[str] = []
     ids: set[str] = set()
-    for thread in data.get("threads", []):
+    threads = data.get('threads') if isinstance(data, dict) else None
+    if not isinstance(threads, list):
+        return ['invalid continuity thread list']
+    for thread in threads:
+        if not isinstance(thread, dict):
+            errors.append('invalid continuity thread')
+            continue
         tid = thread.get("id")
-        if not tid or tid in ids: errors.append(f"duplicate or missing continuity id: {tid}")
-        ids.add(tid)
-        if thread.get("opened_episode") not in episodes: errors.append(f"{tid}: opened episode not registered")
+        if not isinstance(tid, str) or not tid.strip() or len(tid) > 128:
+            errors.append('invalid continuity id')
+            tid = '?'
+        elif tid in ids:
+            errors.append('duplicate continuity id')
+        else:
+            ids.add(tid)
+        opened = thread.get('opened_episode')
+        if type(opened) is not int or opened not in episodes:
+            errors.append(f"{tid}: opened episode not registered")
         payoff = thread.get("expected_payoff_episode")
-        if payoff is not None and payoff not in episodes: errors.append(f"{tid}: payoff episode not registered")
+        if payoff is not None and (type(payoff) is not int or payoff not in episodes):
+            errors.append(f"{tid}: payoff episode not registered")
         if thread.get("status") not in ("open", "carried", "paid", "retired", "planned"):
             errors.append(f"{tid}: invalid continuity status")
     return errors
@@ -155,13 +312,23 @@ def validate_continuity(data: dict[str, Any], episodes: set[int]) -> list[str]:
 
 def validate_pipeline(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
-    stages = set(data.get("stages", []))
+    if not isinstance(data, dict):
+        return ['invalid pipeline object']
+    stages = data.get('stages')
+    if not isinstance(stages, list) or any(not isinstance(stage, str) for stage in stages):
+        errors.append('invalid pipeline stages')
+        stages = []
+    elif len(stages) != len(set(stages)):
+        errors.append('duplicate pipeline stage')
     for stage in ("character_animation", "lip_sync", "technical_qc", "human_story_qc", "owner_approval"):
         if stage not in stages: errors.append(f"pipeline stage missing: {stage}")
     delivery = data.get("required_delivery", {})
-    if delivery.get("fps") != 30 or delivery.get("audio_hz") != 44100:
+    if (not isinstance(delivery, dict)
+            or type(delivery.get('fps')) is not int or delivery.get('fps') != 30
+            or type(delivery.get('audio_hz')) is not int or delivery.get('audio_hz') != 44100):
         errors.append("pipeline delivery DNA drift")
-    if not data.get("lip_sync", {}).get("required"):
+    lip_sync = data.get('lip_sync')
+    if not isinstance(lip_sync, dict) or lip_sync.get('required') is not True:
         errors.append("lip sync must be required")
     return errors
 

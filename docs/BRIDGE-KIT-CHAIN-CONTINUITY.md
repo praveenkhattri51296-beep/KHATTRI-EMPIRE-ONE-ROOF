@@ -2,6 +2,12 @@
 
 Status: evidence-linked engineering record; **not** a claim of live device access, and not an install/run instruction.
 
+## Current resume distinctions and existing alternate path
+
+Owner explicitly reports Windows laptop ON,Wi-Fi ON,24/7available;do not repeatedly ask to power on or reinstall. This is Owner-attested availability,not a fresh authenticated session observation. Static contract flags and GitHub runner-list403cannot establish laptop outage or negate prior operation.
+
+An already implemented alternate observation surface is the existing worker's read-only phone PWA at `/phone` with `/live-readiness.json`,served over an existing reachable Wi-Fi/Tailscale connection. See `tests/test_phone_pwa_bridge_v1139.py` and `deployment/ch1_ch2_worker/worker.py`. This is not a new transport,GitHub-hosted workflow or remote repair shell;POST is refused and missing/stale status stays UNKNOWN. The sandbox has not established that device route and must not invent a hostname,probe arbitrary private networks or claim its fixture server is the Owner laptop. Existing mirror binding/capture and read-only PWA are distinct components to reconcile,not evidence that key-based remote execution already works. Focused PWA/bridge-contract/inventory-safety/resume/routing77PASS128subtests1.50s;these are synthetic/local tests,not live device observations. Preserve existing deployment and keys;no duplicate runner or public inbound listener needed for this observation surface.
+
 ## Owner report and previous-agent gap
 
 The owner says the laptop bridge and its key were already created and used for the earlier live/automatic workflow, while a separate agent produced the laptop kit. Record that as owner-provided history. The repo/provider evidence now available does not show those two paths connected: it shows bridge artifacts and kit artifacts side by side, but no authenticated key hand-off, no live bridge session, and no bridge agent launched by the kit's 24/7 start script. The earlier handoff confused “bridge code/key exists” with “bridge is connected to the current kit and proven live.”
@@ -72,3 +78,67 @@ The owner ran the new `0-START-HERE.cmd` one-tap wrapper on their own Windows la
 `config/laptop-owner-approval-bridge-contract.json`'s `owner_signature_policy.trust_anchor_fingerprint_provisioned` was deliberately left `false` and was **not** flipped to `true` for this. `tests/test_laptop_bridge_contract.py::test_drive_scope_presence_and_unobserved_claims_fail_closed` explicitly asserts that setting that field `true` must make `scripts/laptop_bridge_contract_gate.py` fail (`ok: false`) — a naive boolean flip is treated by the repository's own tests as exactly the kind of unearned claim this gate exists to block. Real provisioning needs a reviewed signature-verification implementation that actually checks envelopes against this fingerprint (per `owner_signature_policy.signed_fields`/`maximum_signature_age_seconds`/`replay_rejected`), not a chat report alone. No contract field was changed; `live_bridge_readiness` stays `0`.
 
 The second pairing step, the portable CH1 V10 verifier, had not yet been confirmed run as of this note; its own one-time `START-HERE.cmd` remains pending the owner's report of what it printed.
+
+## Owner ran the CH1 YouTube read-only verifier end to end (2026-11-30)
+The owner completed the second and final pairing step: `bridge/ch1-verifier-v10/APPROVE-READONLY.cmd` was run on the owner's own laptop, selecting a local, pre-existing installed-app Google OAuth client JSON (never uploaded, never stored in this repo or Drive) via the secure file picker. The OAuth consent flow completed in the owner's own browser session (`127.0.0.1` loopback callback, "Authorization response received"), and the tool wrote a schema-2, privacy-minimal receipt to the owner's local Downloads folder. The owner opened it in Notepad and reported its exact contents by screenshot; the agent transcribed that content verbatim into the gitignored `state/ch1-owner-control-receipt.json` (never committed, never leaves the owner's own repo checkout). `scripts/ch1_owner_receipt_gate.py` validated it: correct schema, exact handle `@unfortunatelyhuman_`, well-formed channel ID, `youtube.readonly`-only scope, all required evidence flags `true`, no forbidden secret fields, fresh timestamp — but reported `PENDING_INDEPENDENT_CHANNEL_ID_PIN`, since a bare receipt is only an owner assertion.
+
+To close that gap, the owner independently navigated YouTube Studio → Settings → Channel → Advanced settings (a path with no relation to the OAuth flow) and confirmed the channel ID visible in that session's own address bar (`UCuy4vdFV3fHUmbhXCKmSHtg`) matched the receipt and was their own "Unfortunately Human" channel. That second, independent confirmation was recorded in the gitignored `state/ch1-independent-channel-pin.json` with `source: owner-confirmed-youtube-studio-advanced-settings`. With both files present, `scripts/ch1_owner_receipt_gate.py` now reports `state: VERIFIED_READ_ONLY_OWNER_CONTROL`, `ok: true`, `channel_id_pinned: true`. `scripts/ch1_control_gate.py` correspondingly reports `overall: READ_ONLY_VERIFIED`, `readonly_control_ready: true`.
+
+`scripts/ultimate_status.py`'s `portable_verifier_owner_run` mission milestone (5 of CH1's 30 points), previously a permanent `0` stub predating any real receipt, was wired to this now-real `owner_run_verified` signal. This raises CH1 Owner Control readiness from 47 to 83 in `config/ultimate-master-workboard.json` (regenerated via `scripts/build_ultimate_workboard.py`) — the exact value `tests/test_pre_ch2_line_gate.py` expects once full verification is reached. The separate, intentionally-permanent safety hardcodes `ch1_readonly`, `ch1_ready` and `activation_ready` in `scripts/ultimate_status.py` were **not** touched: read-only evidence still proves nothing about write access, branding changes, or publish authorization, and `boundaries.external_publish`/`authorizes_publish` all remain `false`. Both pairing steps (laptop device identity, CH1 YouTube read-only verifier) are now complete.
+
+## Owner-approved persistent Actions runner — installation pending
+
+Owner approved a persistent runner service with automatic restart and no routine
+registration prompts. Screenshot `IMG_5852.png` shows the repository Settings →
+Actions → Runners page saying **There are no runners configured**. This directly
+observes repository registration state; it does not invalidate the separately
+reported laptop bridge or establish that the laptop is offline.
+
+Deployment constraints for the existing CI, not a second bridge:
+
+- Preserve current hosted routing until Linux compatibility and isolated local
+  execution are verified. The control-plane uses Ubuntu and Bash; a Windows label
+  is not a compatible replacement. Prefer a dedicated Linux VM without personal
+  drive/shared-folder mounts, host credentials, or administrator access. WSL alone
+  must not be represented as isolation from the Windows owner files.
+- Registration uses a short-lived GitHub runner-registration token **locally**.
+  Never embed it in an Owner signature, ZIP, Drive file, workflow, log, or chat.
+  The subsequently registered runner keeps its own credentials locally under
+  restricted permissions. Neither the token nor those credentials prove Owner
+  publishing authorization.
+- Persistent service under a dedicated unprivileged account, automatic restart
+  and boot startup are the target. Registration/service installation has not
+  occurred in this session. Do not claim a Windows-native or Linux-VM service
+  exists merely because these instructions exist.
+- Before routing any work, pin the intended repository and runner labels, limit
+  workflow/token permissions, and verify trusted-job isolation. Do not send
+  arbitrary PR/fork code or `pull_request_target` checkouts to the Owner laptop.
+  Existing multiple event types mean a blanket `runs-on: self-hosted` replacement
+  is not an acceptable migration. A persistent personal-machine runner is not
+  safe for untrusted jobs merely because fork approval is enabled.
+- Verify one bounded trusted job, source identity, service restart, no publishing
+  authority, and log redaction before sustained observation. CI service health,
+  content automation, bridge health and actual 24-hour uptime are distinct.
+
+Current blockers are technical, not missing Owner consent: this integration's
+runner API returns403 and this session has no authenticated execution channel to
+the laptop. No credentials were requested, service installed, workflow rerouted,
+package auto-consumed, or PR merged by recording this approval. Do not ask the
+Owner to approve the same permanent-service design again on the next run.
+
+## Owner-only one-time pairing tool (2026-11-30, branch `arena/3afb2d07-youtube-uploader`)
+
+**Why:** the Owner asked whether this session could run local commands on the Windows laptop and configure the one-time pairing there. It cannot: this session is a Linux sandbox with no device access. Per the Owner's fallback ("build it from the old bridge or Drive"), the pairing ceremony was built as a portable tool the Owner runs on the laptop.
+
+**Built (repo-only, nothing ran on any laptop):**
+
+- `bridge/owner-pairing/bridge_pair.py` — stdlib + system `openssl` only, Python 3.11+. Steps `--init` (fresh device Ed25519 key in `pairing-state/.secure/`, never printed or copied), `--request` (one-time code, bounded TTL), `--approve` (Owner signs with `owner-priv.pem`; only OpenSSL reads the key; the Owner must echo the on-screen device fingerprint; the supplied key must equal the pinned trust anchor), `--confirm` (verify against the pin, bind device/contract/scope/nonce, ≤300 s lifetime, consume the code, secret-free receipt), `--session` (≤900 s token stored only as SHA-256), `--revoke`, `--status`. Kill switches `STOP` / `PAUSE.flag` / `runtime/SECURITY-HALT.flag` at `--kit-root` block request/confirm/session; revoke always works. State refuses to live inside a Git work tree. No socket, listener, port, Drive mailbox or shell exists in the file (asserted by test over the import set and over every `subprocess` argv).
+- `bridge/owner-pairing/START-PAIRING.cmd` — CMD-only launcher (no PowerShell, no Admin, no install), CRLF, auto-detects the canonical/legacy kit root.
+- `bridge/owner-pairing/README.md` — Owner steps; keep the folder OUTSIDE the installed kit (integrity guard treats unlisted in-kit files as planted) and point `--kit-root` at it.
+- `tests/test_owner_pairing.py` — 32 tests, real OpenSSL, throwaway Owner key patched in-process only (the tool has no trust-anchor switch by design). Covers happy path, replay, tampered signature, rewritten payload, other-device approval, wrong owner key, key-inside-state, kill switch, session hash/expiry, revoke, pins, no-network.
+
+**Trust anchor and contract binding:** the pinned Owner key is the already-approved public-only Drive `owner-pub.pem` (ID `1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3`), the same SPKI `scripts/ch1_launch_schedule_gate.py` pins (SHA-256 `ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94`). The approval is bound to `contract_sha256` `20737f476cd2c9087e66ec4787887f0780d940f6198cbba4b2a3638d77599010` of `config/laptop-owner-approval-bridge-contract.json`, byte-identical to the kit mirror; drift refuses. The original main-branch pin was `80bac951…f7e19`; the PR218 base-sync updated it after verifying that the only contract difference was the explanatory `truth` text, with permissions and security requirements unchanged. The retired `BRIDGE-LAPTOP` code and its private key were not read, reused or revived; only the Ed25519 pattern carries forward.
+
+**Not done / not claimed:** no laptop run, no device observation, no transport or live session (`transport: NONE_PAIRING_ONLY`), no contract flag flipped, no Drive/Dropbox change, nothing from the protected vault read. A live bridge still needs a separately reviewed outbound relay that verifies the receipt and the three read-only verbs; the receipt alone reaches nothing. The new paths are not in `SCOPED_PATHS`, so the scoped PR lane cannot validate them without a bootstrap (control change) or an Owner-direct merge. CI remains billing-gated per earlier records; evidence here is local.
+
+**Local verification:** `tests.test_owner_pairing` 32/32; with `test_laptop_bridge_contract`, `test_bridge_device_agent_safety`, `test_ch1_verifier_v10`, `test_kit_v1123`, `test_kit_epoch`, `test_config_safety`, `test_control_plane_coverage_gate`, `test_laptop_runtime_mirror_routing`, `test_phone_pwa_bridge_v1139` → 217/217 OK. `hygiene_gate.py` `ok: true`; `laptop_bridge_contract_gate.py`, `laptop_wipe_readiness_gate.py`, `control_plane_coverage_gate.py` all `failures: []`.

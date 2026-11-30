@@ -335,6 +335,25 @@ class HeartbeatTests(unittest.TestCase):
         event["observed_at"] = "2026-11-13T12:00:00"
         self.assertEqual(self.state(event)["state"], "INVALID")
 
+    def test_unknown_or_noncanonical_offsets_and_future_instants_never_match(self):
+        for stamp in ('2026-11-13T12:00:00-00:00', '2026-11-13T12:00:00-0000',
+                      '20261113T120000Z', '2026-11-13 12:00:00Z',
+                      '2026-11-13T12:00:00+00:00:00'):
+            event = self.event(); event['observed_at'] = stamp
+            with self.subTest(stamp=stamp):
+                self.assertEqual(self.state(event)['state'], 'INVALID')
+        for delta in (timedelta(microseconds=1), timedelta(seconds=1), timedelta(seconds=30)):
+            with self.subTest(future=delta):
+                self.assertEqual(self.state(self.event(), NOW - delta)['state'], 'FUTURE')
+        for stamp in ('2026-11-13T12:00:00Z', '2026-11-13T12:00:00+00:00',
+                      '2026-11-13T17:30:00+05:30', '2026-11-13T07:00:00-05:00'):
+            event = self.event(); event['observed_at'] = stamp
+            with self.subTest(valid=stamp):
+                self.assertEqual(self.state(event)['state'], 'FRESH_LOCAL_MATCH')
+        for reference in (1, 'now', True):
+            with self.subTest(reference=reference):
+                self.assertEqual(self.state(self.event(), reference)['state'], 'INVALID')
+
     def test_failure_cannot_be_disguised_as_match(self):
         event = self.event()
         event["assets"]["C_voice"] = "DRIFT"

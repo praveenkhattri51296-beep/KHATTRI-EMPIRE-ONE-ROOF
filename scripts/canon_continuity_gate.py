@@ -6,9 +6,14 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ''):
+    sys.path.insert(0, str(ROOT))
+from scripts.v1_release_evidence import _read as _read_bounded, _object as _strict_object
 REGISTRY = ROOT / 'config/canon-continuity-registry.json'
 BASELINE_COUNT = 14
 BASELINE_SHA256 = '4641cdafade9c99bc316fea6aef3cab4059ffab2cb6108b73ecb10dda616cc25'
@@ -30,27 +35,40 @@ def unique(pairs):
 
 
 def read_json(path):
-    if path.is_symlink() or path.parent.is_symlink() or path.stat().st_size > MAX_BYTES:
-        raise ValueError('unsafe or oversized input')
-    return json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    # Reuse existing bounded descriptor/ancestor/identity checks rather than
+    # following linked idea inputs or reading unbounded growth after stat.
+    raw, _ = _read_bounded(path.absolute(), MAX_BYTES)
+    return _strict_object(raw)
 
 
 def check_history(root, current):
     """All committed versions must be prefixes of current intake, including merged branches."""
+    from scripts.safe_improvement_runner import _task_environment
+    deadline = time.monotonic() + 10
+    env = _task_environment()
+
+    def git(*args):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ValueError('canon history time budget exhausted')
+        return subprocess.run(['git', *args], cwd=root, stdin=subprocess.DEVNULL,
+                              capture_output=True, check=True, env=env,
+                              timeout=min(10, remaining)).stdout
+
     rel = 'config/canon-continuity-registry.json'
-    shallow = subprocess.run(['git', 'rev-parse', '--is-shallow-repository'], cwd=root, capture_output=True, check=True, timeout=10).stdout.strip()
+    shallow = git('rev-parse', '--is-shallow-repository').strip()
     if shallow != b'false':
         raise ValueError('complete history required')
-    commits = subprocess.run(['git', 'log', '--full-history', '--format=%H', '--max-count=101', 'HEAD', '--', rel], cwd=root,
-                             capture_output=True, check=True, timeout=15).stdout.decode('ascii').splitlines()
+    commits = git('log', '--full-history', '--format=%H', '--max-count=101',
+                  'HEAD', '--', rel).decode('ascii').splitlines()
     if len(commits) > 100:
         raise ValueError('history review limit reached')
     for commit in commits:
         obj = commit + ':' + rel
-        size = int(subprocess.run(['git', 'cat-file', '-s', obj], cwd=root, capture_output=True, check=True, timeout=10).stdout)
+        size = int(git('cat-file', '-s', obj))
         if size > MAX_BYTES:
             raise ValueError('historical registry oversized')
-        raw = subprocess.run(['git', 'show', obj], cwd=root, capture_output=True, check=True, timeout=10).stdout
+        raw = git('show', obj)
         historical = json.loads(raw, object_pairs_hook=unique)
         previous = historical.get('future_intake')
         if not isinstance(previous, list) or len(previous) > len(current) or current[:len(previous)] != previous:
@@ -115,7 +133,7 @@ def evaluate(root: Path = ROOT):
         for row in entries:
             if not (root / row['source']).is_file():
                 raise ValueError('baseline source missing')
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, subprocess.SubprocessError):
         failures.append('canon registry invalid, ambiguous, overwritten, unsafe or inconsistent with existing contracts')
     return {'ok': not failures, 'baseline_count': BASELINE_COUNT if not failures else None,
             'baseline_sha256': BASELINE_SHA256 if not failures else None,

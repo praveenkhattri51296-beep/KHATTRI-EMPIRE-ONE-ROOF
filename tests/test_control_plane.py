@@ -49,6 +49,109 @@ class MemoryTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_nonfinite_new_memory_payloads_preserve_existing_database(self):
+        self.memory.remember('idea.fixture', {'text': 'Original …', 'optional': None})
+        run_id = self.memory.start_run()
+        self.memory.add_result(run_id, 'fixture', 'ok', {'value': 1.25})
+        def dump():
+            with self.memory.db() as db:
+                return list(db.iterdump())
+        before = dump()
+        for value in (float('nan'), float('inf'), float('-inf')):
+            payload = {'nested': [value]}
+            operations = (
+                lambda: self.memory.remember('idea.fixture', payload),
+                lambda: self.memory.audit('fixture', payload),
+                lambda: self.memory.add_result(run_id, 'fixture', 'ok', payload),
+                lambda: self.memory.finish_run(run_id, 'ok', payload),
+            )
+            for operation in operations:
+                with self.subTest(value=str(value), operation=operations.index(operation)):
+                    with self.assertRaises(ValueError): operation()
+                    self.assertEqual(dump(), before)
+                    self.assertTrue(self.memory.verify_audit())
+
+    def test_audit_insert_failure_rolls_back_fact_and_run_changes(self):
+        self.memory.remember('idea.fixture', {'text': 'previous'})
+        run_id = self.memory.start_run()
+        with self.memory.db() as db:
+            db.execute("CREATE TRIGGER fixture_audit_failure BEFORE INSERT ON audit "
+                       "BEGIN SELECT RAISE(ABORT, 'fixture audit failure'); END")
+        def dump():
+            with self.memory.db() as db:
+                return list(db.iterdump())
+        before = dump()
+        operations = (
+            lambda: self.memory.remember('idea.fixture', {'text': 'replacement'}),
+            lambda: self.memory.start_run(),
+            lambda: self.memory.finish_run(run_id, 'ok', {'complete': True}),
+        )
+        for index, operation in enumerate(operations):
+            with self.subTest(operation=index):
+                with self.assertRaises(sqlite3.IntegrityError): operation()
+                self.assertEqual(dump(), before)
+                self.assertTrue(self.memory.verify_audit())
+
+    def test_memory_lock_flags_require_booleans_without_mutating_locked_rules(self):
+        self.memory.remember('owner.rule', {'text': 'keep'}, lock=True)
+        def dump():
+            with self.memory.db() as db:
+                return list(db.iterdump())
+        before = dump()
+        for flag in ('lock', 'owner_override'):
+            for value in ('false', 'true', 0, 1, None, [], {}):
+                with self.subTest(flag=flag, value=value):
+                    with self.assertRaises(ValueError):
+                        self.memory.remember('owner.rule', {'text': 'replace'}, **{flag: value})
+                    self.assertEqual(dump(), before)
+        self.assertFalse(self.memory.remember('owner.rule', {'text': 'replace'}, owner_override=False))
+        self.assertEqual(dump(), before)
+        self.assertTrue(self.memory.remember('owner.rule', {'text': 'explicit'}, owner_override=True))
+        self.assertEqual(self.memory.recall('owner.rule'), {'text': 'explicit'})
+        self.assertTrue(self.memory.facts()[0]['locked'])
+        self.assertTrue(self.memory.verify_audit())
+
+    def test_concurrent_locked_rule_creation_has_one_winner_and_one_audit(self):
+        from threading import Barrier
+        for round_number in range(3):
+            barrier = Barrier(8, timeout=5)
+            key = f'owner.concurrent-fixture-{round_number}'
+            def remember(number):
+                barrier.wait()
+                return number, self.memory.remember(key, {'candidate': number}, lock=True)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                outcomes = list(pool.map(remember, range(8)))
+            winners = [number for number, accepted in outcomes if accepted]
+            self.assertEqual(len(winners), 1)
+            self.assertEqual(self.memory.recall(key), {'candidate': winners[0]})
+            self.assertFalse(self.memory.remember(key, {'candidate': 'later'}))
+            with self.memory.db() as db:
+                payloads = [json.loads(row['payload']) for row in db.execute(
+                    "SELECT payload FROM audit WHERE event='memory.updated'")]
+            self.assertEqual(sum(payload['key'] == key for payload in payloads), 1)
+            self.assertTrue(self.memory.verify_audit())
+
+    def test_memory_audit_records_effective_lock_after_explicit_override(self):
+        self.memory.remember('owner.rule', 'original', lock=True)
+        self.assertTrue(self.memory.remember('owner.rule', 'updated', owner_override=True))
+        self.assertTrue(self.memory.facts()[0]['locked'])
+        with self.memory.db() as db:
+            row = db.execute("SELECT payload FROM audit WHERE event='memory.updated' ORDER BY seq DESC LIMIT 1").fetchone()
+        self.assertIs(json.loads(row['payload'])['locked'], True)
+        self.assertFalse(self.memory.remember('owner.rule', 'silent replacement'))
+        self.assertTrue(self.memory.verify_audit())
+
+    def test_invalid_audit_writer_identifiers_fail_with_stable_validation_error(self):
+        self.memory.audit('fixture', {'keep': True})
+        with self.memory.db() as db:
+            before = list(db.iterdump())
+        for writer in (None, True, 1, [], {}, b'writer', '', 'bad writer', 'x' * 81):
+            with self.subTest(writer=writer):
+                with self.assertRaises(ValueError): self.memory.audit('fixture', {}, writer_id=writer)
+                with self.memory.db() as db:
+                    self.assertEqual(list(db.iterdump()), before)
+        self.assertTrue(self.memory.verify_audit())
+
     def test_locked_fact_rejects_silent_overwrite(self):
         self.assertTrue(self.memory.remember("owner.rule", "keep", lock=True))
         self.assertFalse(self.memory.remember("owner.rule", "replace"))
@@ -74,6 +177,18 @@ class MemoryTests(unittest.TestCase):
         self.assertTrue(migrated.verify_audit())
         migrated.audit("v2",{"ok":True},writer_id="new-writer")
         self.assertTrue(migrated.verify_audit())
+        original_fields = (1, created, event, payload, previous, digest)
+        for _ in range(3):
+            reopened = Memory(old_path)
+            with reopened.db() as db:
+                legacy = db.execute('SELECT seq,created_at,event,payload,previous_hash,hash '
+                                    'FROM audit WHERE chain_version=1').fetchall()
+                extensions = db.execute('SELECT writer_id,writer_seq FROM audit '
+                                        'WHERE chain_version=1').fetchall()
+                self.assertEqual([tuple(row) for row in legacy], [original_fields])
+                self.assertEqual([tuple(row) for row in extensions], [('legacy', 1)])
+                self.assertEqual(db.execute('SELECT COUNT(*) FROM audit').fetchone()[0], 2)
+            self.assertTrue(reopened.verify_audit())
 
     def test_multi_writer_v2_concurrent_appends_do_not_corrupt(self):
         def append(writer: str, number: int) -> str:
@@ -88,6 +203,72 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual({row["writer_id"]:(row["n"],row["lo"],row["hi"]) for row in rows},
                          {f"writer-{writer}":(20,1,20) for writer in range(3)})
 
+    def test_completed_run_replay_preserves_history_and_conflicts_refuse(self):
+        run_id = self.memory.start_run()
+        summary = {'counts': {'ok': 1}, 'extension': {'keep': None}}
+        self.memory.finish_run(run_id, 'ok', summary)
+        def dump():
+            with self.memory.db() as db: return list(db.iterdump())
+        before = dump()
+        self.memory.finish_run(run_id, 'ok', summary)
+        self.assertEqual(dump(), before)
+        for status, changed in (('error', summary), ('ok', {'different': True})):
+            with self.subTest(status=status, summary=changed):
+                with self.assertRaises(ValueError): self.memory.finish_run(run_id, status, changed)
+                self.assertEqual(dump(), before)
+        with self.assertRaises(ValueError):
+            self.memory.add_result(run_id, 'late-fixture', 'ok', {'late': True})
+        self.assertEqual(dump(), before)
+        self.assertTrue(self.memory.verify_audit())
+
+    def test_nonexistent_run_cannot_create_completion_audit(self):
+        with self.memory.db() as db: before = list(db.iterdump())
+        with self.assertRaises(ValueError): self.memory.finish_run(99999, 'ok', {})
+        with self.memory.db() as db: self.assertEqual(list(db.iterdump()), before)
+
+    def test_simultaneous_identical_completions_append_one_finish_audit(self):
+        from threading import Barrier
+        run_id = self.memory.start_run(); barrier = Barrier(8, timeout=5)
+        def finish(_index):
+            barrier.wait()
+            self.memory.finish_run(run_id, 'ok', {'fixture': True})
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(finish, range(8)))
+        with self.memory.db() as db:
+            rows = db.execute("SELECT payload FROM audit WHERE event='run.finished'").fetchall()
+        self.assertEqual([json.loads(row['payload']) for row in rows], [{'run_id': run_id, 'status': 'ok'}])
+        self.assertTrue(self.memory.verify_audit())
+
+    def test_run_writers_reject_sqlite_identifier_coercion_before_database_access(self):
+        self.memory.start_run()
+        with self.memory.db() as db: before = list(db.iterdump())
+        for run_id in (True, False, 1.0, '1', None, 0, -1, 2**63, [], {}):
+            for operation in ('add_result', 'finish_run'):
+                with self.subTest(run_id=run_id, operation=operation), \
+                     patch.object(self.memory, 'connect', side_effect=AssertionError('invalid ID reached DB')):
+                    with self.assertRaises(ValueError):
+                        if operation == 'add_result':
+                            self.memory.add_result(run_id, 'fixture', 'ok', {})
+                        else:
+                            self.memory.finish_run(run_id, 'ok', {})
+        with self.memory.db() as db: self.assertEqual(list(db.iterdump()), before)
+        self.assertTrue(self.memory.verify_audit())
+
+    def test_run_writers_require_object_payloads_before_database_access(self):
+        run_id = self.memory.start_run()
+        for payload in (None, [], 'fixture', False, 0, 1.5):
+            for operation in ('add_result', 'finish_run'):
+                with self.subTest(payload=payload, operation=operation), \
+                     patch.object(self.memory, 'connect', side_effect=AssertionError('invalid shape reached DB')):
+                    with self.assertRaises(ValueError):
+                        if operation == 'add_result':
+                            self.memory.add_result(run_id, 'fixture', 'ok', payload)
+                        else:
+                            self.memory.finish_run(run_id, 'ok', payload)
+        self.assertEqual(self.memory.snapshot()['run']['status'], 'running')
+        self.assertEqual(self.memory.snapshot()['agents'], [])
+        self.assertTrue(self.memory.verify_audit())
+
     def test_run_lifecycle_snapshot(self):
         run_id = self.memory.start_run()
         self.memory.add_result(run_id, "unit", "ok", {"proof": 1})
@@ -99,6 +280,283 @@ class MemoryTests(unittest.TestCase):
 
 
 class SafetyAgentTests(unittest.TestCase):
+    def test_integrity_syntax_checks_are_read_only_and_do_not_echo_source(self):
+        from autopilot.agents import integrity_agent
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / 'autopilot').mkdir()
+            for relative in ('main.py', 'toonbaazi/episodes.json', 'toonbaazi/series-canon.json',
+                             'toonbaazi/dna/drive-source-manifest.json', '.github/workflows/control-plane.yml'):
+                path = root / relative; path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('pass' if relative.endswith('.py') else '{}')
+            source = root / 'autopilot/fixture.py'
+            for raw, expected in ((b'raise RuntimeError("must not execute")', 'ok'),
+                                  (b'fixture_sensitive_marker = (', 'error'),
+                                  (b'\xff\xfe\xff', 'error')):
+                source.write_bytes(raw)
+                before = sorted(str(path.relative_to(root)) for path in root.rglob('*'))
+                with self.subTest(raw=raw):
+                    result = integrity_agent(root, {})
+                    self.assertEqual(result.status, expected)
+                    self.assertEqual(source.read_bytes(), raw)
+                    self.assertEqual(sorted(str(path.relative_to(root)) for path in root.rglob('*')), before)
+                    self.assertNotIn('fixture_sensitive_marker', json.dumps(result.detail))
+
+    def test_integrity_source_budget_blocks_reads_before_compilation(self):
+        from autopilot.agents import integrity_agent
+        from scripts import ci_artifact_secret_gate
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            candidates = [root / f'autopilot/fixture-{i}.py' for i in range(257)]
+            with patch.object(Path, 'glob', return_value=iter(candidates)), \
+                 patch.object(ci_artifact_secret_gate, 'read_regular') as reader:
+                result = integrity_agent(root, {})
+            self.assertEqual(result.status, 'error')
+            self.assertIn('budget', result.detail['syntax_errors'][0])
+            reader.assert_not_called()
+
+    def test_content_observer_validates_all_channels_before_one_bank_read(self):
+        from autopilot import agents
+        channel = {'id': 'fixture', 'bank': 'toonbaazi/episodes.json', 'primary': True}
+        invalid = (None, {}, {'channels': None}, {'channels': [None]},
+                   {'channels': [dict(channel, paused='false')]},
+                   {'channels': [channel, dict(channel)]},
+                   {'channels': [dict(channel, id=None)]},
+                   {'channels': [channel, dict(channel, primary=False, bank='../outside.json')]})
+        for config in invalid:
+            with self.subTest(config=config), patch.object(agents, 'read_current_bank_jobs') as reader:
+                self.assertEqual(agents.content_agent(Path('/synthetic-not-read'), config).status, 'error')
+                reader.assert_not_called()
+        jobs = [{'slug': 'fixture', 'kind': 'long', 'runtime_target_sec': 480,
+                 'approval': 'approved', 'rights_status': 'approved', 'render_status': 'qc_passed'}]
+        config = {'channels': [channel, dict(channel, id='paused-fixture', paused=True)]}
+        original = json.dumps(config, sort_keys=True)
+        with patch.object(agents, 'read_current_bank_jobs', return_value=jobs) as reader:
+            result = agents.content_agent(Path('/synthetic-not-read'), config)
+        reader.assert_called_once()
+        self.assertEqual(result.status, 'warning')
+        self.assertEqual([row['claimed_ready'] for row in result.detail['channels']], [1, 1])
+        self.assertEqual([row['production_ready'] for row in result.detail['channels']], [0, 0])
+        self.assertEqual(json.dumps(config, sort_keys=True), original)
+
+    def test_media_observer_counts_only_bounded_local_regular_metadata(self):
+        from autopilot.agents import media_agent
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); assets = root / 'toonbaazi/assets'; output = root / 'toonbaazi/output'
+            assets.mkdir(parents=True); output.mkdir()
+            (assets / 'nested').mkdir()
+            image = assets / 'nested/fixture.png'; image.write_bytes(b'not-decoded')
+            video = output / 'fixture.mp4'; video.write_bytes(b'not-decoded')
+            result = media_agent(root, {})
+            self.assertEqual((result.detail['source_assets'], result.detail['rendered_videos'],
+                              result.detail['production_ready']), (1, 1, 0))
+            self.assertEqual(video.read_bytes(), b'not-decoded')
+            link = output / 'linked.mp4'; link.symlink_to(video)
+            self.assertEqual(media_agent(root, {}).status, 'error')
+            self.assertTrue(link.is_symlink())
+            link.unlink()
+            os.link(video, link)
+            self.assertEqual(media_agent(root, {}).status, 'error')
+            self.assertEqual(video.read_bytes(), b'not-decoded')
+
+    def test_media_observer_entry_budget_stops_metadata_enumeration(self):
+        from autopilot.agents import media_agent
+        from contextlib import contextmanager
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); output = root / 'toonbaazi/output'; output.mkdir(parents=True)
+            source = output / 'fixture.mp4'; source.write_bytes(b'fixture')
+            metadata = source.stat(); seen = []
+            def entries():
+                for index in range(3000):
+                    seen.append(index)
+                    yield SimpleNamespace(name='fixture.mp4', stat=lambda **kwargs: metadata)
+            @contextmanager
+            def listing(_path):
+                yield entries()
+            with patch('autopilot.agents.os.scandir', side_effect=listing):
+                result = media_agent(root, {})
+            self.assertEqual(result.status, 'error')
+            self.assertEqual(len(seen), 2049)
+            self.assertEqual(result.detail['production_ready'], 0)
+            self.assertEqual(source.read_bytes(), b'fixture')
+
+    def test_creative_and_canon_failure_reports_do_not_echo_exception_contents(self):
+        from autopilot import agents
+        marker = 'fixture-sensitive-path-and-untrusted-source'
+        for operation, target in ((agents.toonbaazi_agent, 'toonbaazi_audit'),
+                                  (agents.creative_room_agent, 'generate_battle')):
+            for kind in (OSError, ValueError, KeyError):
+                with self.subTest(operation=operation.__name__, kind=kind.__name__), \
+                     patch.object(agents, target, side_effect=kind(marker)):
+                    result = operation(Path('/synthetic-not-read'), {})
+                    self.assertEqual(result.status, 'error')
+                    self.assertNotIn(marker, json.dumps(result.detail))
+                    self.assertTrue(result.detail['error'])
+
+    def test_integrity_total_byte_budget_stops_further_compilation(self):
+        from autopilot.agents import integrity_agent
+        from scripts import ci_artifact_secret_gate
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            candidates = [root / f'autopilot/fixture-{i}.py' for i in range(10)]
+            raw = b'#' + b' ' * 1_999_999
+            with patch.object(Path, 'glob', return_value=iter(candidates)), \
+                 patch.object(ci_artifact_secret_gate, 'read_regular', return_value=raw) as reader, \
+                 patch('autopilot.agents.compile', create=True) as compiler:
+                result = integrity_agent(root, {})
+            self.assertEqual(result.status, 'error')
+            self.assertIn('budget', result.detail['syntax_errors'][-1])
+            self.assertEqual(reader.call_count, 7)
+            self.assertEqual(compiler.call_count, 6)
+
+    def test_remaining_status_readers_fail_closed_without_changing_sources(self):
+        from autopilot.agents import integrations_agent, rights_agent, monetization_agent
+        cases = ((integrations_agent, 'config/integrations.json', b'{"fixture":{},"fixture":{}}', 'warning'),
+                 (rights_agent, 'state/rights-manifest.json', b'{"items":{},"items":{}}', 'blocked'),
+                 (monetization_agent, 'state/monetization.json', b'{"studio_status":null,"studio_status":"fixture"}', 'waiting-data'))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for operation, relative, duplicate, missing_status in cases:
+                path = root / relative; path.parent.mkdir(exist_ok=True)
+                self.assertEqual(operation(root, {}).status, missing_status)
+                self.assertFalse(path.exists())
+                for raw in (b'{', b'[]', duplicate):
+                    path.write_bytes(raw)
+                    with self.subTest(operation=operation.__name__, raw=raw):
+                        self.assertEqual(operation(root, {}).status, 'error')
+                        self.assertEqual(path.read_bytes(), raw)
+
+    def test_integration_flags_and_required_names_validate_before_environment_lookup(self):
+        from autopilot.agents import integrations_agent
+        rows = [{'enabled': value, 'required': []} for value in ('false', 0, 1, None, [])]
+        rows += [{'enabled': True, 'required': value} for value in
+                 ('TOKEN', None, [None], [1], [''], ['A=B'], ['A\x00B'], ['TOKEN', 'TOKEN'])]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / 'config').mkdir()
+            path = root / 'config/integrations.json'
+            for row in rows:
+                raw = json.dumps({'fixture': row}).encode(); path.write_bytes(raw)
+                with self.subTest(row=row), patch('autopilot.agents.os.environ.get',
+                                                  side_effect=AssertionError('invalid input reached environment')):
+                    self.assertEqual(integrations_agent(root, {}).status, 'error')
+                    self.assertEqual(path.read_bytes(), raw)
+            path.write_text(json.dumps({'fixture': {'enabled': True, 'required': ['FIXTURE_TOKEN']}}))
+            with patch('autopilot.agents.os.environ.get', return_value='fixture-present'):
+                result = integrations_agent(root, {})
+            self.assertEqual(result.detail['active'], 1)
+            self.assertNotIn('fixture-present', json.dumps(result.detail))
+
+    def test_monetization_observations_require_valid_types_without_inventing_eligibility(self):
+        from autopilot.agents import monetization_agent
+        baseline = {'studio_status': 'fixture-observation', 'subscribers': 0,
+                    'public_watch_hours_365d': 1.25, 'public_shorts_views_90d': 0}
+        invalid = {'studio_status': ('', '  ', False, [], {}),
+                   'subscribers': (-1, True, 1.5, '100'),
+                   'public_watch_hours_365d': (-0.5, True, '100', []),
+                   'public_shorts_views_90d': (-1, False, 1.5, {})}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / 'state').mkdir()
+            path = root / 'state/monetization.json'
+            for field, values in invalid.items():
+                for value in values:
+                    raw = json.dumps({**baseline, field: value}).encode(); path.write_bytes(raw)
+                    with self.subTest(field=field, value=value):
+                        self.assertEqual(monetization_agent(root, {}).status, 'error')
+                        self.assertEqual(path.read_bytes(), raw)
+            for field in baseline:
+                path.write_text(json.dumps({**baseline, field: None}))
+                self.assertEqual(monetization_agent(root, {}).status, 'waiting-data')
+            raw = json.dumps(baseline).encode(); path.write_bytes(raw)
+            result = monetization_agent(root, {})
+            self.assertEqual(result.status, 'ok')
+            self.assertNotIn('eligible', result.detail)
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_status_reader_valid_extension_metadata_is_read_only(self):
+        from autopilot.agents import integrations_agent, rights_agent, monetization_agent
+        extension = {'idea': 'Keep …', 'optional': None, 'empty': []}
+        cases = (
+            (integrations_agent, 'config/integrations.json',
+             {'fixture': {'enabled': False, 'required': [], 'extension': extension}}, 'warning'),
+            (rights_agent, 'state/rights-manifest.json',
+             {'items': {'fixture': {'approved': True, 'extension': extension}}}, 'waiting-data'),
+            (monetization_agent, 'state/monetization.json',
+             {'studio_status': 'fixture', 'subscribers': 0, 'public_watch_hours_365d': 0,
+              'public_shorts_views_90d': 0, 'extension': extension}, 'ok'),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for operation, relative, data, status in cases:
+                path = root / relative; path.parent.mkdir(exist_ok=True)
+                raw = json.dumps(data, ensure_ascii=False).encode()
+                path.write_bytes(raw)
+                with self.subTest(operation=operation.__name__):
+                    self.assertEqual(operation(root, {}).status, status)
+                    self.assertEqual(path.read_bytes(), raw)
+
+    def test_policy_observer_rejects_ambiguous_or_empty_rule_definitions(self):
+        config = {'autonomy': {'external_publish': False, 'destructive_actions': False}}
+        names = ('original_or_licensed', 'human_review_for_publish',
+                 'no_engagement_manipulation', 'no_credential_bypass')
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / 'policy').mkdir()
+            path = root / 'policy/youtube-policy.json'
+            valid = json.dumps({'rules': {name: 'fixture rule' for name in names}}).encode()
+            cases = [b'{', b'[]', b'{"rules":null}', b'{"rules":[]}',
+                     b'{"rules":{},' + valid[1:]]
+            for value in ('', '   ', None, False, [], {}):
+                cases.append(json.dumps({'rules': {name: value for name in names}}).encode())
+            for raw in cases:
+                path.write_bytes(raw)
+                with self.subTest(raw=raw):
+                    self.assertEqual(policy_agent(root, config).status, 'error')
+                    self.assertEqual(path.read_bytes(), raw)
+            path.write_bytes(valid)
+            self.assertEqual(policy_agent(root, config).status, 'ok')
+            self.assertEqual(path.read_bytes(), valid)
+
+    def test_queue_observer_defers_ambiguous_timestamps_and_preserves_queue_bytes(self):
+        from autopilot.agents import queue_agent
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); (root / 'state').mkdir()
+            path = root / 'state/publish-queue.json'
+            for slot in (None, 'bad', '2099-01-01T00:00:00',
+                         '2099-01-01T00:00:00-00:00', '2099-01-01T00:00:00+04:90'):
+                row = {'state': 'queued', 'slug': 'fixture'}
+                if slot is not None: row['slot'] = slot
+                raw = json.dumps({'items': [row]}).encode()
+                path.write_bytes(raw)
+                with self.subTest(slot=slot):
+                    result = queue_agent(root, {})
+                    self.assertEqual(result.status, 'warning')
+                    self.assertEqual(result.detail['invalid_slots'], 1)
+                    self.assertEqual(result.detail['overdue'], 0)
+                    self.assertEqual(path.read_bytes(), raw)
+            path.write_text(json.dumps({'items': [
+                {'state': 'queued', 'slot': '2000-01-01T00:00:00Z'},
+                {'state': 'queued', 'slot': '2099-01-01T05:30+05:30'},
+                {'state': 'published', 'slot': 'legacy-unspecified'}]}))
+            result = queue_agent(root, {})
+            self.assertEqual(result.detail, {'counts': {'queued': 2, 'published': 1},
+                                             'overdue': 1, 'invalid_slots': 0})
+
+    def test_queue_agent_rejects_ambiguous_or_malformed_input_without_repair(self):
+        from autopilot.agents import queue_agent
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'state').mkdir()
+            path = root / 'state/publish-queue.json'
+            for raw in (b'{', b'[]', b'{}', b'{"items":{}}', b'{"items":[null]}',
+                        b'{"items":[],"items":[]}', b'{"items":[{"state":[]}]}'):
+                path.write_bytes(raw)
+                with self.subTest(raw=raw):
+                    result = queue_agent(root, {})
+                    self.assertEqual(result.status, 'error')
+                    self.assertEqual(path.read_bytes(), raw)
+            path.unlink()
+            self.assertEqual(queue_agent(root, {}).status, 'ok')
+            self.assertFalse(path.exists())
+
     def test_credentials_report_presence_not_values(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = credentials_agent(Path(tmp), {})

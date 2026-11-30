@@ -118,6 +118,51 @@ class OwnerAbsentAgentReviewTests(unittest.TestCase):
             self.assertEqual(report["steps_passed"], 0)
             self.assertEqual(len(report["not_wired_steps"]), 10)
 
+    def test_roster_text_cannot_impersonate_a_real_unambiguous_assignment(self):
+        fake = 'AGENTS: tuple = (fixture_agent,)'
+        cases = ('"""\n' + fake + '\n"""\n',
+                 'def fixture_agent(): pass\nAGENTS: tuple = (fixture_agent, fixture_agent)\n',
+                 fake + '\n',
+                 'def fixture_agent(): pass\nAGENTS: tuple = (fixture_agent, unknown())\n',
+                 'def fixture_agent(): pass\n' + fake + '\nAGENTS = ()\n',
+                 'def fixture_agent(: pass\n' + fake)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); (root / 'autopilot').mkdir()
+            path = root / 'autopilot/agents.py'
+            for source in cases:
+                with self.subTest(source=source):
+                    path.write_text(source)
+                    names, error = unattended_safety_gate._load_runtime_agents(root)
+                    self.assertEqual(names, set())
+                    self.assertTrue(error)
+            path.write_text('def fixture_agent(): pass\n' + fake + '\n')
+            self.assertEqual(unattended_safety_gate._load_runtime_agents(root), ({'fixture_agent'}, ''))
+
+    def test_runtime_roster_refuses_linked_or_oversized_sources(self):
+        import os
+        source = 'def fixture_agent(): pass\nAGENTS: tuple = (fixture_agent,)\n'
+        for mode in ('file_symlink', 'directory_symlink', 'hardlink', 'oversized'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                outside = root / 'fixture'; outside.mkdir()
+                target = outside / 'agents.py'; target.write_text(source)
+                parent = root / 'autopilot'
+                if mode == 'directory_symlink':
+                    parent.symlink_to(outside, target_is_directory=True)
+                else:
+                    parent.mkdir()
+                    path = parent / 'agents.py'
+                    if mode == 'file_symlink':
+                        path.symlink_to(target)
+                    elif mode == 'hardlink':
+                        os.link(target, path)
+                    else:
+                        path.write_text(source + '#' * unattended_safety_gate.ci_artifact_secret_gate.MAX_FILE)
+                names, error = unattended_safety_gate._load_runtime_agents(root)
+                self.assertEqual(names, set())
+                self.assertTrue(error)
+                self.assertEqual(target.read_text(), source)
+
     def test_absent_agent_module_is_not_a_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

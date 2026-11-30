@@ -5,6 +5,15 @@ ROOT=Path(__file__).resolve().parents[1]
 class OriginalityReviewGateTests(unittest.TestCase):
  def test_missing_review_is_pending_not_pass(self):
   report,fail=evaluate(ROOT);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_INDEPENDENT_REVIEW');self.assertFalse(report['independent_originality_passed']);self.assertFalse(report['publish_authorized'])
+ def test_receipt_schema_requires_exact_integer_version(self):
+  for version in (True, 1.0, '1', None, 0, 2):
+   with self.subTest(version=version), tempfile.TemporaryDirectory() as temp:
+    root,path,receipt=self.fixture(temp)
+    receipt['schema']=version;path.write_text(json.dumps(receipt))
+    report,fail=evaluate(root)
+    self.assertTrue(any('schema' in item for item in fail))
+    self.assertEqual(report['state'],'BLOCKED')
+    self.assertFalse(report['publish_authorized'])
  def fixture(self,temp):
   root=Path(temp)
   for rel in ('toonbaazi/production/originality-review-contract.json','toonbaazi/production/episodes/tb-s01e01/active-selection.json'):
@@ -19,6 +28,11 @@ class OriginalityReviewGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root,p,r=self.fixture(temp);r['reviewer']['human_independent']=False;r['reviewer']['is_author']=True;r['findings']=[{'id':'F1','severity':'HIGH','state':'OPEN','evidence_reference':'phrase-search-ref'}];p.write_text(json.dumps(r));report,fail=evaluate(root)
   self.assertTrue(any('independence' in x for x in fail));self.assertTrue(any('unresolved high/critical' in x for x in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_invalid_open_finding_ids_block_without_crashing(self):
+  for finding_id in (None, 3, False, [], {}):
+   with self.subTest(finding_id=finding_id), tempfile.TemporaryDirectory() as temp:
+    root,p,r=self.fixture(temp);r['findings']=[{'id':finding_id,'severity':'HIGH','state':'OPEN','evidence_reference':'synthetic-ref'}];p.write_text(json.dumps(r));report,fail=evaluate(root)
+    self.assertTrue(any('id missing' in item for item in fail));self.assertEqual(report['state'],'BLOCKED');self.assertEqual(report['unresolved_high_critical'],1);self.assertFalse(report['publish_authorized'])
  def test_private_reviewer_fields_are_rejected(self):
   with tempfile.TemporaryDirectory() as temp:
    root,p,r=self.fixture(temp);r['reviewer_email']='private@example.test';p.write_text(json.dumps(r));report,fail=evaluate(root)

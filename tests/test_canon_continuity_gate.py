@@ -84,6 +84,72 @@ class CanonContinuityTests(unittest.TestCase):
         amendment = {**self.future, 'id': 'FUTURE-IDEA-2', 'status': 'SUPERSEDED', 'supersession_history': ['FUTURE-IDEA-1']}
         self.data['future_intake'] = [self.future, amendment]; self.save(); self.assertFalse(gate.evaluate(self.root)[1])
 
+    def test_linked_and_special_canon_inputs_are_refused_before_content_read(self):
+        import os
+        from unittest.mock import patch
+        link = self.root / 'linked-registry.json'
+        os.link(self.path, link)
+        with self.assertRaises(ValueError):
+            gate.read_json(link)
+        alias = self.root / 'ancestor-alias'
+        alias.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            gate.read_json(alias / 'config/canon-continuity-registry.json')
+        if hasattr(os, 'mkfifo'):
+            fifo = self.root / 'input.fifo'; os.mkfifo(fifo)
+            with patch.object(Path, 'read_text', side_effect=AssertionError('FIFO read')):
+                with self.assertRaises(ValueError):
+                    gate.read_json(fifo)
+
+    def test_nonfinite_canon_json_is_refused_without_changing_source(self):
+        for token in ('NaN', 'Infinity', '-Infinity', '1e9999'):
+            with self.subTest(token=token):
+                raw = ('{"extension":' + token + '}').encode()
+                self.path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    gate.read_json(self.path)
+                self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_deep_json_fails_closed_without_traceback(self):
+        raw = b'{"extension":' + b'[' * 5000 + b'0' + b']' * 5000 + b'}'
+        self.path.write_bytes(raw)
+        report, failures = gate.evaluate(self.root)
+        self.assertTrue(failures)
+        self.assertFalse(report['ok'])
+        self.assertIs(report['future_activation_authorized'], False)
+        self.assertEqual(self.path.read_bytes(), raw)
+
+    def test_history_probes_have_one_budget_closed_stdin_and_filtered_environment(self):
+        from unittest.mock import patch
+        replies = [b'false', b'a' * 40 + b'\n', b'20', b'{"future_intake":[]}']
+        calls = []
+        def run(command, **kwargs):
+            calls.append(kwargs)
+            return subprocess.CompletedProcess(command, 0, replies[len(calls) - 1], b'')
+        with patch.object(gate.subprocess, 'run', side_effect=run), \
+             patch.dict('os.environ', {'CANON_PRIVATE_FIXTURE': 'do-not-inherit'}):
+            gate.check_history(self.root, [])
+        self.assertEqual(len(calls), 4)
+        for call in calls:
+            self.assertEqual(call.get('stdin'), subprocess.DEVNULL)
+            self.assertNotIn('CANON_PRIVATE_FIXTURE', call.get('env', {}))
+            self.assertEqual(call.get('env', {}).get('GIT_NO_REPLACE_OBJECTS'), '1')
+            self.assertEqual(call.get('env', {}).get('GIT_NO_LAZY_FETCH'), '1')
+            self.assertLessEqual(call['timeout'], 10)
+
+    def test_history_budget_exhaustion_stops_before_next_git_probe(self):
+        from unittest.mock import patch
+        import time
+        calls = []
+        def run(command, **kwargs):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0, b'false', b'')
+        with patch.object(time, 'monotonic', side_effect=[0.0, 0.0, 11.0]), \
+             patch.object(gate.subprocess, 'run', side_effect=run):
+            with self.assertRaises(ValueError):
+                gate.check_history(self.root, [])
+        self.assertEqual(len(calls), 1)
+
     def test_duplicate_json_member_and_oversize_are_rejected(self):
         self.path.write_text('{"schema_version":1,"schema_version":1}')
         self.assertTrue(gate.evaluate(self.root)[1])

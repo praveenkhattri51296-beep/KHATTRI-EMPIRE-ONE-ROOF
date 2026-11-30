@@ -1,11 +1,37 @@
 KHATTRI SUPREME V1 — LAPTOP KIT / READ FIRST
 
-Owner rules: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
-FILE 04 folder and inactive Archive inside V1: https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
-These links point to the existing originals. Use FILE 04 for Owner rules;
-its description links the original Unified Guardrails Doc as reference only.
+Sole V1 target rules reference (V1 Master):
+  https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit
+Check the exact non-trashed Drive ID, parent and text/plain export size and
+SHA-256 in app/config/operator-command-contract.json. The old FILE-04
+baseline and shorter same-title Doc are history, not fallbacks. Drift only
+defers dependent work; running safety gates and live authorizations remain.
+Historical references, not startup targets:
+  FILE 04: https://drive.google.com/file/d/153apZwoAoIuR6vneJrMHz2_BAAUuNLpJ/view
+  Its retired folder (not the current FILE-04): https://drive.google.com/drive/folders/1SCcQWx6k9uZIrPVEyidW3YrTnLbwbByi
 GitHub main is the code source. Bundled config describes this build, not a
 new rules authority; VERSION.json identifies the build, not the live laptop.
+
+1-TAP START HERE (pending prep, not a new setup)
+  1-TAP-START-HERE.md is navigation only. The installed 0-ONE-TAP-V1.cmd
+  runs existing pending Stage-1 topic/idea prep only after exact installed
+  bytes, the saved V1 release/route, the logon definition and fresh native
+  observer evidence match. The current worker, scheduler, updater and mirror
+  must also still be running in their expected Windows Jobs. These are local
+  read-only checks before prep and each output, not remote uptime proof.
+  The launcher never starts a task, updater or second watcher.
+  The existing canonical Windows junction is accepted only if its target is
+  the known physical CORE-LIVE legacy directory. The mirror and Stage-1 use
+  that same install, without creating, following or repairing any other link.
+  It uses the same inputs and result names as the running scheduler. Matching
+  outputs are reused; collisions stay in place; only this run's temp is removed.
+  STOP (including CONTROL_PLANE_STOP), PAUSE, security halt and rollback
+  markers still win. Nothing is published.
+  Paper trading freshness comes only from the existing redacted nightly quote
+  and its source time. Stale/missing is unverified, not offline; no trading
+  system, orders, account or lock is read or changed by 1-Tap.
+  A matching task configuration is not an observed sign-in. No archive or test
+  build may be used as the click target. Native cutover remains separately held.
 
 OWNER OFFLINE: APPROVED PREP AND MONITORING ONLY
   Agents and system own checks, mismatch diagnosis, and bounded rechecks of
@@ -14,11 +40,21 @@ OWNER OFFLINE: APPROVED PREP AND MONITORING ONLY
   running host; never bypass STOP, PAUSE, rollback, or security halt. Only
   surface a specific reserved decision once its prerequisites are ready.
   Owner absence, a GO flag, or a green check is not publish authorization.
-  FILE 04 v19 keeps CH1 public Go-Live manual and CH2/IG/FB prep-only.
+  Current execution locks keep CH1 public Go-Live manual, CH2/IG/FB prep-only
+  and trading/finance locked. The Master pin does not change them.
+  Storage is capacity-report-only. V1 Master Section 17 is mirrored in
+  app/config/retention-policy.json for metadata review only; no move/purge.
+  Scheduled storage/thermal work does not compress, dedupe, erase or
+  cold-route old files, and the owner does not start
+  the worker scratch sweeper. Existing logs, releases and backups stay put.
   The pinned CH1 verifier checks signed scope; it does not attest a running
   publisher or grant unattended access. Actual Owner-offline publishing would
-  require a separately approved execution path with verified advance consent,
-  asset, account, host, time-window and limit bindings. Keep RULE 15 isolation.
+  require a separately reviewed execution path with verified advance signed
+  consent, exact asset/slot/account/host and explicit UTC window/limits. The
+  design GO is recorded; no repeat or per-run prompt inside an active scope,
+  but do not activate from this guide. Across restarts, reconcile prior
+  results and use explicit UTC with IST +05:30 display; never clock-force,
+  rollover, or replay expired scope. Keep RULE 15 isolation.
   No 24/7 uptime or publish claim until there is fresh device/provider proof.
   Version-change notes below describe old source and observations, not
   instructions to reactivate historical updaters, folders, or GO routes.
@@ -39,10 +75,19 @@ ONE-TIME UPDATE REVIEW (read-only)
   holds review. This command never searches history/tests, moves files or
   verifies installed bytes. It does not run or reconfigure the updater, write
   status, install the kit or prove a live bridge. Never point an updater at
-  history or Dropbox copies. The existing updater's watch and manual apply
-  paths do not use this preflight. A status HOLD does not pause those paths.
-  Before an approved cutover, verify the real updater route, the one exact
-  release, backup and rollback; require fresh matching device and Drive
+  history or Dropbox copies. On this candidate's existing CORE-LIVE install,
+  the updater watch checks only the saved pinned 01-CORE-KIT feed against
+  installed bytes and reports status. The scheduler, backup and health reuse
+  that bound comparison instead of discovering a legacy ZIP folder or running
+  an updater dry-run. A split feed, linked or replaced input, or missing pin
+  leaves the feed unverified. A local match is not offsite delivery.
+  Scheduled backup checks compare fixed files with the newest recognized
+  backup's manifest, without copying the whole backup or executing its code.
+  This does not verify a full restore or the 3-2-1-1-0 standard.
+  Watch mode never installs, scans history or falls back to a legacy feed.
+  Manual apply is a separate, reviewed action; this
+  status is not approval for it. Before an approved cutover, verify the real
+  route, exact release, backup and rollback; require fresh device and Drive
   evidence before reporting deployment. No archive or test authorizes publish.
 
 READ-ONLY INSTALLED FILE CHECK (after an approved install)
@@ -51,8 +96,9 @@ READ-ONLY INSTALLED FILE CHECK (after an approved install)
   CORE-LIVE kit path, not a Drive folder, junction or shortcut. A copied
   VERSION.json alone cannot pass: this compares the fixed kit-file set with
   the pinned release, including the updater, guards, both worker paths and
-  five shipped policy files (schedule, operator, device bridge, intervention
-  budget, and charter). Missing or changed policy bytes hold the readback.
+  six shipped policy files (schedule, operator, device bridge, intervention
+  budget, charter, and retention/Section 17). Missing or changed policy bytes
+  hold the readback.
   It does not enumerate the install, read keys or other local settings,
   start a process, or upload proof.
   A local timestamped match is not fresh device/Drive proof or Go-Live.
@@ -86,33 +132,31 @@ OPTIONAL INSTALLED BYTE READBACK IN THE SAME STATUS FILE
   never applies a repair or copies another kit. Restored matching inputs are
   rechecked on the next pass. No vault, settings, keys or raw reports sync.
 
-  For provider readback, list the reviewed Drive proof folder. Download its
-  one exact SYSTEM-MANIFEST.json only if there is no conflict copy. Use the
-  SHA-256 and modified time from that same live provider object, not values
-  inside the file. Review from a trusted staged copy of the script:
-  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC>
-
-  Native Windows receipt (read-only): an already-bound, pinned Windows
+  Native Windows receipt (read-only): the already-bound, pinned Windows
   watcher adds a per-process windows_observer_run_id to matching readback.
-  Worker, scheduler and updater must each report publishing OFF. Run from
-  the reviewed physical CORE-LIVE kit without starting/rebinding anything:
+  Native proof writes require the existing supervisor Job. Worker, scheduler
+  and updater must each report publishing OFF. From the approved install:
   python -I -B app\scripts\laptop_runtime_mirror.py --capture-windows-receipt --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256>
   This prints one redacted JSON document, or a hold with a null run ID. It
   does not write, enroll the device, start tasks or manufacture proof from
   Linux or stale data. The ID correlates mirror runs, not publisher identity.
 
-  Record the provider object ID, revision and server-modified UTC by
-  independent readback, not from the receipt. For exact native correlation
-  also pass --expect-windows-run-id and --expect-local-receipt-sha256 from
-  the same local capture. For an independently delivered Dropbox copy,
-  replace --receipt-sha256 with --receipt-dropbox-content-hash, using that
-  revision's own content_hash and server_modified. These digests differ.
-  Do not copy between providers on the basis of this result. A later file
-  revision, even with the same run ID, is not the exact captured artifact.
+  For provider readback, download the one exact SYSTEM-MANIFEST.json from
+  the reviewed proof folder only if there is no conflict. Keep the original
+  bytes. Read the object's ID, revision, SHA-256 and modified time from the
+  provider and recheck the same metadata after download. From a trusted
+  staged script, verify with the run ID and SHA-256 from the same independent
+  native capture. Neither the provider digest nor the run ID alone can pass.
+  python -I -B app\scripts\laptop_runtime_mirror.py --review-proof "<download>\SYSTEM-MANIFEST.json" --expect-version <version> --expect-main-commit <commit> --release-sha256 <release SHA-256> --receipt-sha256 <provider SHA-256> --provider-modified-utc <provider UTC> --expect-windows-run-id <native run ID> --expect-local-receipt-sha256 <native receipt SHA-256>
+  For an independently delivered Dropbox copy, replace --receipt-sha256
+  with --receipt-dropbox-content-hash and use that revision's content_hash
+  and server_modified. Do not copy between providers or reformat a receipt.
+  A later file revision, even with the same run ID, is not the captured one.
 
-  A receipt over 90 seconds old or stale/mismatched runtime signals cannot
-  pass, even if the cloud file was just touched. UTC and explicit offsets
-  are compared as the same instant; a timestamp without a zone is invalid.
+  Inclusive max ages: readback 90s, worker 180s, scheduler 120s, updater 300s.
+  The native receipt stores UTC Z. Valid offsets in source reports and
+  provider metadata are compared as instants, not substituted into the receipt.
+  A recent sync timestamp cannot renew any old signal or readback.
   Freshness is checked after reading and before handoff. If times are out
   of order, check the laptop and observer clocks and read back the exact
   object again; do not edit old timestamps or widen the freshness window.
@@ -232,7 +276,8 @@ WHAT CHANGED IN v11.17 — CLOUD-VS-LAPTOP TRUTH, ONE EXACT FIELD
   unknown). Read-only, additive only: every v11.16 byte, job, and test still
   passes unchanged (zero regression, pinned by the suite).
 
-WHAT CHANGED IN v11.16 — LEAN PRIVATE CLOUD, VIRTUAL-RAM WATCH, GENTLE STAGE-1
+WHAT CHANGED IN v11.16 — HISTORICAL ONLY, NOT CURRENT RETENTION
+  Do not reactivate the old log compression, duplicate removal or cold routing.
   Why: v11.15 woke the loop up; v11.16 keeps a small laptop lean forever.
   P1. STORAGE POOL (new, daily) — scans C:/D:/E:/F:/G: free space, routes cold
       ledger archives to KHATTRI-COLD/ on the freest drive (sha-verified moves
@@ -698,35 +743,56 @@ HISTORICAL TWO-STAGE SNAPSHOT — REFERENCE ONLY, NOT A LIVE STATUS
     that authorization or equate green QA with Owner consent. A PR merge alone
     cannot authorize publishing. Do not hand-edit the static flag.
 
-  PAUSE.flag kill-switch: works today. Create a file named PAUSE.flag (or STOP)
-  inside app\ and the worker halts on its next check; the mirror and nightly-status
-  keep running read-only. Delete the file to resume.
+  STOP / PAUSE.flag holds the whole owned group, including the mirror and
+  scheduler. Security halt, rollback request and pending update/restart
+  markers also hold startup. A re-launch never clears them. Ctrl+C stops the
+  current owner; existing tasks may retry, so use STOP or PAUSE to stay stopped.
 
-  SECURITY-HALT.flag: created by the WORKER on a genuine security halt. The watchdog
-  refuses to restart until a human inspects the ledger and deletes the flag. Normal
-  nightly operation never creates this file.
+CURRENT WINDOWS OWNERSHIP (source behavior; not native or provider proof)
+  The existing manual Start and both existing task names enter the same
+  supervisor in the foreground. A Windows-wide V1 mutex is acquired before
+  boot, writes or spawn. Normal starts do not re-register tasks, migrate files
+  or create/repair any alias. Only an already reviewed canonical directory or
+  its exact existing legacy junction is accepted. Windows 10+ and a working
+  user-level Python install are required. The explicit existing task installer
+  uses IgnoreNew and does not run either task. No extra service or PM2 setup.
 
-CONTINUOUS LOOP WIRING (v11.42+ SOURCE NOTES; NOT DEVICE PROOF)
-  1. 1-START repairs the ONE canonical root as a junction, re-registers the
-     logon + 5-minute keep-alive tasks, then starts the worker and sidecars.
-  2. KHATTRI-CORE-SUPERVISOR runs every 60s. It respawns the auto-updater in
-     --watch mode (never mode=once), the Drive mirror, nightly status and the
-     scheduler whenever their proof timestamps go stale. STOP, PAUSE.flag,
-     SECURITY-HALT.flag and rollback markers always win: nothing is spawned
-     through an Owner or security halt.
-  3. The updater applies a newer verified Drive kit on its first watch pass;
-     no second CMD run is needed. Drive receives heartbeat.json,
-     scheduler-status.json, SYSTEM-MANIFEST.json and core-supervisor-status.json
-     from the real laptop processes. Windows power settings: "Lid close action
-     = Do nothing".
+  Use a reviewed ZIP built with tools/build_laptop_kit.py, not the raw source
+  directory. The builder overlays the canonical worker at both shipped paths.
+  If either worker is missing or differs from the packaged digest, startup
+  holds before import; the older source snapshots are not fallback launchers.
 
-  Stop worker: Ctrl+C, or create a file named STOP inside app\
-  Remove autostart: 4-REMOVE-WINDOWS-AUTOSTART.cmd
-  Keep-awake alone: 6-START-KEEP-AWAKE.cmd
+  There is one worker and at most one process for each existing sidecar role.
+  The kernel assigns each new role to its own kill-on-close Job before code
+  runs. The supervisor drains that Job before replacement; a worker exit or
+  lost progress drains the whole generation first. Backoff is monotonic. A
+  stale proof can signal lost progress; it never identifies a process to kill.
+  A foreign listener or a recognized legacy Python command holds startup,
+  even when an old heartbeat looks good. That read-only check covers exact
+  known install paths, not every launcher, path or PM2 app on the laptop.
 
-VERIFY
+  During an approved cutover, verify and quiesce old tasks and loops locally
+  (including any older launcher or independently managed PM2 entry). Don't
+  close or kill an unidentified process. Only the new owner's Job members
+  can be stopped by this kit. A pre-ownership orphan needs separate native
+  verification. Neither this repo nor the V1 status receipt can prove that
+  native cleanup has happened.
+
+  #6 and #8 are status/preview only. #9 is a hold; it neither applies a
+  release nor starts a process. The running updater remains an observer of
+  the pinned feed. The updater's old apply and rollback flags hold on every
+  OS. Startup and One-Tap preserve pending update, restart and rollback
+  markers and leave backups alone. The legacy per-file swap is not restart-safe
+  if interrupted. If the kit integrity check finds drift, the current guard
+  holds and preserves existing halt markers. It does not run or copy files
+  from backups. A reviewed stopped recovery and native rollback rehearsal
+  are still required; don't clear a marker just to make startup pass.
+  No clock settings change: receipts use UTC (+00:00/Z); display and schedules
+  retain IST (Asia/Kolkata, +05:30) where already configured.
+
+VERIFY (read-only; not permission to start the laptop loop)
   python -I -B app\scripts\kit_version.py --kit-root .
-  python -I -B app\scripts\nightly_status.py --kit-root . --runtime runtime
+  python -I -B app\scripts\core_supervisor.py --once
   certutil -hashfile app\deployment\ch1_ch2_worker\worker.py SHA256
 
 SECURITY

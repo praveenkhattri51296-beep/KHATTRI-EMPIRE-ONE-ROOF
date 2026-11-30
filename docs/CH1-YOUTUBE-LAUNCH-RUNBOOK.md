@@ -1,12 +1,11 @@
 # CH1 (`@unfortunatelyhuman_`) Live YouTube Setup, Unlist, V3 Thumbnails & Lifetime Guardrail Runbook
 
-> **Current authority check (2026-11-25, FILE 04 v19): HOLD.** Lines 24–25
-> make the older RULE 9/33 auto-upload wording historical: CH1 still requires
-> Owner Go-Live and the required checks. Line 32 keeps CH2, Instagram and
-> Facebook prep-only and requires a named GO one platform at a time. The
-> signature is the approval evidence, not a substitute for policy, account or
-> host verification. Do not remove the CH1 manual public gate, flip flags or
-> start an unattended uploader on the basis of historical wording or this audit.
+> **Current execution: HOLD.** The [one V1 rule reference and identity HOLD](../README.md#khattri-supreme-v1--start-here)
+> is separate from runtime authorization. CH1 public Go-Live remains manual;
+> CH2, Instagram and Facebook remain prep-only. These are the unchanged code
+> locks, not an authorization inferred from a Doc. A verified signature is
+> exact-scope evidence, not a substitute for policy, account or host checks.
+> FILE 04 v19's older wording is historical; do not treat it as a fallback rulebook.
 
 > **Historical status snapshot (2026-11-20 / PR #161), not current authorization:**
 > Sections E4(a)-(c) were reported as implemented and committed slots were reported
@@ -107,7 +106,7 @@ The approval inbox is for a specific Owner decision once its prerequisites are
 ready, not for routine tests or repeated status confirmation.
 
 Publish authority is distinct. A named-platform GO only opens a separate review;
-it does not flip flags. CH1 public Go-Live remains manual under FILE 04 v19, and
+it does not flip flags. CH1 public Go-Live remains manual under the existing execution locks, and
 CH2, Instagram and Facebook remain prep-only. For any separately approved future
 unattended publish path, require advance signed scope and independently verified
 asset, account, host, time-window and limit bindings. Neither the signed-input
@@ -159,17 +158,56 @@ Editing one `true` does not make it work. Repository controls, policy precedence
    `youtube.upload` and `youtube.readonly`, then reads `channels.list(mine=true)`
    with that same access token. A wrong, missing, ambiguous, or unreadable account
    blocks the first write. Both executors reject redirects, environment proxies
-   and off-endpoint resumable URLs. Local regression tests simulate provider
-   responses; they do not prove working credentials. The GO-pack generator never
-   overwrites an existing approval document. Device attestations and worker
-   monitoring signatures are not publish approval.
+   and off-endpoint resumable URLs. The root `ch1-upload` and `ch1-daemon` routes
+   share the same private-only slot window and exclusive journal in one verified
+   local vault. A claim without a matching result holds for reconciliation, **not
+   retry**; keep any journal records and the read-only legacy ledger intact. The
+   direct CLI reports an unverified handoff separately from a pre-write refusal.
+   The shared uploader records the confirmed upload before optional thumbnail work.
+   Before the local binding guard, a fixture could start two uploads for the
+   same slot from independent journals, even with the same OAuth vault. The
+   current source requires a pre-existing v2 binding of both reviewed local
+   histories to one sealed kit reservation lock. An absent, obsolete, copied or
+   changed binding holds before token exchange. Under that lock, a peer claim,
+   result or legacy row holds the slot; switching paths cannot replenish a
+   grant's quota. Root history without grant IDs is charged conservatively.
+   Both routes save the intent and append and read back its digest witness
+   under the lock. They recheck the claim, stop markers and current consent
+   after releasing the lock and before opening a provider session, then again
+   before streaming. A halt at lock release keeps the claim and witness; it
+   does not permit a retry from the other route. STOP, PAUSE, security halt,
+   rollback and update-recovery markers in the checked local paths are holds,
+   not files to clean up. A missing or changed witnessed intent, changed
+   baseline ledger or torn witness also holds. Offline tests cover both
+   same-slot orderings, a same-slot race, the final quota unit across two slots,
+   and a stop at lock release with no provider session. This interlock cannot detect a
+   coordinated rollback of both history copies. Separate devices, older executors,
+   and actual vault/provider outcomes still require reviewed continuity and
+   cutover. Do not provision or switch a live route based on these tests. The
+   GO-pack generator never overwrites an existing approval document. Device
+   attestations and worker monitoring signatures are not publish approval.
+
+   For stopped cutover/rollback review only, `scripts/ch1_dispatch_continuity_gate.py
+   --staging <offline-copy>` compares `before/{root,kit}` and `candidate/{root,kit}`.
+   Use independent copies of the exact `ch1-dispatch-*.{intent,result}.json` and
+   `ch1-stock-ledger.json` (root), and `legal-upload-*.{intent,result}.json` and
+   `legal-uploads-ledger.jsonl` (kit). Never pass a live vault/runtime or copy
+   credentials, the binding descriptor, the lock, or the mutable summary. A
+   stopped recovery review must separately account for the original sealed
+   lock/witness and its identity; journal byte parity alone omits them. The audit
+   only reads: it notices
+   lost/changed records and overlapping slots, keeps even torn intent bytes as
+   evidence, and emits no paths, video IDs or grant names. Exit 2 is review/HOLD
+   even if the copies match or are empty; exit 1 means the evidence could not be
+   verified. Matching copies do not prove a stopped writer, full live history,
+   successful upload or one shared writer. No retry, migration or rollback runs.
 3. **No directly attested always-on host is available in this audit.** GitHub cron at
    `cron "17 */6 * * *"` is a read-only audit, is best-effort, can be delayed or dropped,
    and must never hold a long-lived publishing credential. The 2026-11-19 laptop-host
    order is an attributed historical claim, not direct laptop attestation.
 
 Live-auto is **held**, not an approved activation task. Source contains a
-network-capable executor, but FILE 04 v19 and the committed flags still hold
+network-capable executor, but its committed flags still hold
 publishing. Exact live-slot consent, credential and device status are unverified.
 Do not execute or enable publishing. Verify the applicable policy and signed scope,
 then independently review account binding, deployment and CI evidence.
@@ -322,6 +360,36 @@ backup thumbnail hook, both recorded next to the primary.
 
 Voice stays `VOICE-A-DARK-REFINED`, language stays `en-US`, dubbing stays `false`,
 and the Global Crossover window stays 19:30-22:00 IST (14:00-16:30 UTC).
+
+#### Preserved Voice A recipe — selected sample, not publication approval
+
+Historical Dropbox `CH1-VOICE-A-LOCK.json` (`id:n8Xhts0JH7UAAAAAAAAEXg`,
+revision `01660595f09f8e9000000033cc3ff71`, 2445 bytes) records the request
+for Voice A with a slightly heavier/darker treatment. It explicitly says no
+owner feedback was received on the revised sample and the lock is not release
+approval. This is provenance for the existing selected preview asset, not a
+new channel-wide voice default or authority to regenerate/publish content.
+
+- Engine: Kokoro-82M v1.0 q8 ONNX via kokoro-onnx 0.6.1; model SHA-256
+  `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478`;
+  voice tensor SHA-256 `da5d135b424164916d75a68ffb4c2abce3d7d5ccc82dd1ee6cf447ce286145e6`.
+- Voice `am_onyx`, language `en-us`, speed `0.9`, pitch ratio `0.98`,
+  inter-sentence gap `0.26` seconds. Per-sentence pitch processing:
+  `per sentence: asetrate=23520,aresample=24000,atempo=1.020408163`.
+- Mastering: highpass 45 Hz; 100 Hz EQ +2.8 dB; compressor 3:1;
+  loudness target -14 LUFS, TP -2 dB; 44100 Hz stereo MP3.
+- Exact existing A_voice and A_video identities (bytes, SHA-256, Dropbox content
+  hash, Drive ID and Dropbox ID) remain in `config/ch1-selected-assets.json`;
+  both were cross-checked field-for-field against this record. A recipe does not
+  establish that regenerated audio will be byte-identical to the stored sample.
+- Historical Drive restriction: sample read-only `true`, owner-restricted
+  `false`, observed version `8`. It prevents content edits on that Drive file,
+  not Dropbox edits or all metadata/trash actions. The record's provider hash
+  verification booleans are historical observations, not fresh media readback.
+- Reuse the exact sample and recipe; do not overwrite selections, owner-memory
+  locks, channel workflow or YouTube publication state. No synthesis engine,
+  voice service, dependency, credential or new processing script is installed
+  by preserving this recipe. CH2 voices remain isolated.
 
 ### Legal Uploader Kit alignment
 
@@ -582,13 +650,16 @@ pin and rejects a dirty or duplicate-field manifest even if the bytes match the
 provided SHA. V1.43 remains byte-for-byte unchanged. Build a new version with
 `tools/build_laptop_kit.py --require-clean-pin --main-commit <approved full main SHA>`
 from that exact clean checkout. Strict staging takes only regular tracked
-kit files and the tracked worker, rejecting bytes that differ from the pinned
-Git blobs (including line-ending conversion). It also refuses a missing or
-mismatched mirror of the launch schedule, operator, device-bridge, or Owner
-intervention policies on the same commit. It never repairs a mirror or reads
-ignored kit files. Non-strict builds are rehearsals; never re-pin a lab
-manifest like 11.9002.0 as main. Independently review the new trio and its native device
-readback; never repair V1.43 in place or bypass review with a direct updater call.
+kit files, the tracked worker and the two tracked root phone assets, rejecting
+bytes that differ from the pinned Git blobs (including line-ending conversion).
+`live-status.html` and `manifest.json` are staged only in `app/pwa` and required
+by the release and installed-file checks. The worker does not repair them from
+loose copies. Strict staging also refuses missing or mismatched policy mirrors
+on the same commit; it never repairs a mirror or reads ignored kit files.
+Non-strict builds are rehearsals; never re-pin a lab manifest as main. A matching
+`/phone` response in a fixture is not native readback or live proof. Independently
+review the new trio and its native device readback; never repair V1.43 in place
+or bypass review with a direct updater call.
 
 **Native readback:** the mirror tags an already-bound, pinned Windows observer's
 matching `SYSTEM-MANIFEST.json` with a run ID. `--capture-windows-receipt` prints

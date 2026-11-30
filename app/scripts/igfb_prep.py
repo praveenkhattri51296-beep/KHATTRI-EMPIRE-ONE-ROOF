@@ -125,13 +125,20 @@ def _facebook_spec(words: list[str], topic: str) -> dict:
 
 
 def build_spec(topic: str) -> tuple[dict | None, str]:
+    if not isinstance(topic, str):
+        return None, "input_not_text"
+    if len(topic) > 200:
+        return None, "input_too_long"
     words = [w for w in re.split(r"\s+", topic.strip()) if w]
     if not words:
         return None, "topic_empty"
-    if len(topic.strip()) > 200:
-        return None, "topic_too_long"
     specs = [_instagram_spec(words, topic.strip()), _facebook_spec(words, topic.strip())]
     short = [s["pillar"] for s in specs if not s["hashtags_in_range"]]
+    for spec in specs:
+        # Generate the usable isolated asset, but do not call incomplete prep
+        # ready or pad it with invented hashtags to satisfy a counter.
+        if not spec["hashtags_in_range"]:
+            spec["state"] = "pre_go_partial"
     return {
         "schema": SCHEMA,
         "generated_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

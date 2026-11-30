@@ -7,15 +7,21 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import math
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 DIMENSION_ORDER = ("desire", "mistake", "comedy_engine", "midpoint", "cost", "indian_texture", "ending")
+MAX_COMBINATIONS = 300_000
 
 
 def _load(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
+    # Keep source interpretation aligned with the independent verifier while
+    # reusing the existing bounded, no-follow evidence reader and strict parser.
+    from scripts.v1_release_evidence import MAX_FILE, _object, _read
+    raw, _ = _read(path.absolute(), MAX_FILE)
+    return _object(raw)
 
 
 def _signature(recipe: dict[str, dict[str, Any]]) -> str:
@@ -32,7 +38,7 @@ def _structural_score(episode: dict[str, Any], recipe: dict[str, dict[str, Any]]
     adjacent_links = sum(bool(_tags(a) & _tags(b)) for a, b in zip(items, items[1:]))
     counts = Counter(tag for item in items for tag in _tags(item))
     recurring = sum(1 for value in counts.values() if value >= 2)
-    complexity = sum(int(item.get("complexity", 0)) for item in items)
+    complexity = sum(item.get("complexity", 0) for item in items)
     cast = len(set(episode.get("cast", [])))
     breakdown = {
         "causality": min(18, 9 + adjacent_links),
@@ -64,15 +70,64 @@ def _red_team(recipe: dict[str, dict[str, Any]], breakdown: dict[str, int]) -> l
 def generate_battle(root: Path, slug: str, count: int | None = None) -> dict[str, Any]:
     lab = _load(root / "toonbaazi/production/battle-lab.json")
     bank = _load(root / "toonbaazi/episodes.json")
-    episode = next((job for job in bank.get("jobs", []) if job.get("slug") == slug), None)
-    if episode is None:
+    jobs = bank.get('jobs') if isinstance(bank, dict) else None
+    if not isinstance(jobs, list) or any(not isinstance(job, dict) for job in jobs):
+        raise ValueError('invalid creative episode bank')
+    episodes = [job for job in jobs if job.get('slug') == slug]
+    if not episodes:
         raise ValueError(f"unknown Toonbaazi episode: {slug}")
-    limits = lab["count"]
+    if len(episodes) != 1:
+        raise ValueError('ambiguous creative episode selection')
+    episode = episodes[0]
+    # Runtime import avoids the canon module's existing creative-engine import
+    # cycle while keeping delivery/cast/identity rules in one validator.
+    from .toonbaazi import validate_episode
+    if validate_episode(episode):
+        raise ValueError('invalid creative episode contract')
+    limits = lab.get("count")
+    if (not isinstance(limits, dict)
+            or any(type(limits.get(key)) is not int for key in ('minimum', 'default', 'maximum'))
+            or not 100 <= limits['minimum'] <= limits['default'] <= limits['maximum'] <= 200):
+        raise ValueError('invalid battle count limits: expected integer range within 100..200')
     requested = limits["default"] if count is None else count
     if type(requested) is not int or not limits["minimum"] <= requested <= limits["maximum"]:
         raise ValueError(f"battle count must be {limits['minimum']}..{limits['maximum']}")
 
+    gates = lab.get('hard_gates')
+    if (not isinstance(gates, list) or not gates or len(gates) > 100
+            or not all(isinstance(gate, str) and bool(gate.strip()) and len(gate) <= 128 for gate in gates)
+            or len(gates) != len(set(gates))):
+        raise ValueError('invalid creative hard-gate list')
     dimensions = lab["dimensions"]
+    if not isinstance(dimensions, dict):
+        raise ValueError('invalid creative dimensions')
+    for name in DIMENSION_ORDER:
+        options = dimensions.get(name)
+        if not isinstance(options, list) or not 1 <= len(options) <= 16:
+            raise ValueError('invalid creative dimension options')
+        for item in options:
+            if (not isinstance(item, dict) or not isinstance(item.get('id'), str)
+                    or not 0 < len(item['id']) <= 128 or '|' in item['id']
+                    or type(item.get('complexity', 0)) is not int or item.get('complexity', 0) < 0
+                    or not isinstance(item.get('tags', []), list) or len(item.get('tags', [])) > 64
+                    or not all(isinstance(tag, str) and len(tag) <= 128 for tag in item.get('tags', []))):
+                raise ValueError('invalid creative option')
+        if len({item['id'] for item in options}) != len(options):
+            raise ValueError('duplicate creative option identity')
+    combinations = math.prod(len(dimensions[name]) for name in DIMENSION_ORDER)
+    if combinations > MAX_COMBINATIONS:
+        raise ValueError('creative product limit exceeded')
+    if combinations < requested:
+        raise ValueError('creative product cannot satisfy requested battle count')
+    # The copied label must describe the same evidence-limited arithmetic as
+    # the scorer; a recipe edit cannot promote it to artistic/quality evidence.
+    score_semantics = lab.get('score')
+    if (not isinstance(score_semantics, dict)
+            or score_semantics.get('name') != 'structural_preflight'
+            or type(score_semantics.get('maximum_before_human_evidence')) is not int
+            or score_semantics['maximum_before_human_evidence'] != 84
+            or score_semantics.get('perfect_score_allowed') is not False):
+        raise ValueError('invalid creative score semantics')
     products = itertools.product(*(dimensions[name] for name in DIMENSION_ORDER))
     seed = hashlib.sha256(slug.encode()).hexdigest()
     ordered = sorted(products, key=lambda combo: hashlib.sha256((seed + "|" + "|".join(x["id"] for x in combo)).encode()).hexdigest())
@@ -85,7 +140,7 @@ def generate_battle(root: Path, slug: str, count: int | None = None) -> dict[str
             "recipe": {key: value["id"] for key, value in recipe.items()},
             "structural_preflight": structural,
             "breakdown": breakdown,
-            "hard_gates": {gate: "requires_evidence" for gate in lab["hard_gates"]},
+            "hard_gates": {gate: "requires_evidence" for gate in gates},
             "red_team": _red_team(recipe, breakdown),
             "predicted_views": None,
             "artistic_quality_score": None,
@@ -122,15 +177,32 @@ def generate_battle(root: Path, slug: str, count: int | None = None) -> dict[str
 
 def validate_battle(result: dict[str, Any]) -> list[str]:
     errors: list[str] = []
-    if not 100 <= result.get("generated", 0) <= 200:
+    if not isinstance(result, dict):
+        return ['battle object required']
+    generated = result.get('generated')
+    if type(generated) is not int or not 100 <= generated <= 200:
         errors.append("battle must explore 100..200 candidates")
-    if len(result.get("shortlist", [])) > 10:
-        errors.append("shortlist exceeds 10")
-    ids = [x.get("candidate_id") for x in result.get("shortlist", [])]
-    if len(ids) != len(set(ids)):
-        errors.append("duplicate shortlist candidate")
-    for candidate in result.get("shortlist", []):
-        if candidate.get("structural_preflight", 999) > 84:
+    shortlist = result.get('shortlist')
+    if not isinstance(shortlist, list):
+        return errors + ['shortlist must be a list']
+    if not shortlist:
+        return errors + ['shortlist is empty']
+    if len(shortlist) > 10:
+        return errors + ['shortlist exceeds 10']
+    ids = set()
+    for candidate in shortlist:
+        if not isinstance(candidate, dict):
+            errors.append('invalid shortlist candidate')
+            continue
+        identity = candidate.get('candidate_id')
+        if not isinstance(identity, str) or not 0 < len(identity) <= 128:
+            errors.append('invalid shortlist identity')
+        elif identity in ids:
+            errors.append('duplicate shortlist candidate')
+        else:
+            ids.add(identity)
+        score = candidate.get('structural_preflight')
+        if type(score) not in (int, float) or not 0 <= score <= 84:
             errors.append("automated structural score exceeded evidence cap")
         if candidate.get("predicted_views") is not None:
             errors.append("views must not be predicted without an observed model")

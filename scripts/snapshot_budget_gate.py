@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -23,9 +24,19 @@ EXCLUDED_DIRS = frozenset({'.git', '.arena', '.cache', '.local', '.mypy_cache',
     '__pycache__', 'build', 'coverage', 'dist', 'node_modules', 'out', 'target'})
 
 
-def git(root: Path, *args: str) -> bytes:
-    return subprocess.run(['git', *args], cwd=root, check=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE).stdout
+def git(root: Path, *args: str, input_data: bytes | None = None, allow_no_match: bool = False) -> bytes:
+    try:
+        from scripts.safe_improvement_runner import _task_environment
+    except ModuleNotFoundError:
+        from safe_improvement_runner import _task_environment
+    # Fixed-size metadata commands only. Never inherit terminal input, private
+    # environment, interactive Git prompts or automatic lazy-fetch authority.
+    streams = {'stdin': subprocess.DEVNULL} if input_data is None else {'input': input_data}
+    result = subprocess.run(['git', *args], cwd=root, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, env=_task_environment(), timeout=2, **streams)
+    if result.returncode not in ((0, 1) if allow_no_match else (0,)):
+        raise subprocess.CalledProcessError(result.returncode, result.args)
+    return result.stdout
 
 
 def names(data: bytes) -> set[str]:
@@ -45,11 +56,19 @@ def evaluate(root: Path = ROOT, base: str | None = None, *, reserve_bytes: int =
         return {'ok': False, 'failures': ['invalid artifact reservation'], 'paths_disclosed': False,
                 'automatic_deletion_performed': False}, ['invalid artifact reservation']
     try:
+        if base is not None and (not isinstance(base, str) or not base
+                                 or base.startswith('-') or '\x00' in base):
+            raise ValueError('invalid Git base')
         if base is None:
             try:
                 base = git(root, 'merge-base', 'HEAD', 'origin/main').decode().strip()
             except subprocess.CalledProcessError:
                 base = 'HEAD'
+        # Only a resolved commit ID reaches diff. Never let a configuration value
+        # become an option such as --output, or an ambiguous path/range argument.
+        base = git(root, 'rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode('ascii').strip()
+        if re.fullmatch(r'(?:[0-9a-f]{40}|[0-9a-f]{64})', base) is None:
+            raise ValueError('invalid resolved Git base')
         # Diff directly against the base includes committed, staged, and unstaged changes.
         tracked = names(git(root, 'ls-files', '-z'))
         changed = names(git(root, 'diff', '--no-renames', '--name-only', '-z', base, '--'))
@@ -78,12 +97,8 @@ def evaluate(root: Path = ROOT, base: str | None = None, *, reserve_bytes: int =
         untracked = candidates - tracked
         ignored = set()
         if untracked:
-            probe = subprocess.run(['git', 'check-ignore', '--stdin', '-z'], cwd=root,
-                                   input=b''.join(os.fsencode(name) + b'\0' for name in sorted(untracked)),
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            if probe.returncode not in (0, 1):
-                raise subprocess.CalledProcessError(probe.returncode, probe.args)
-            ignored = names(probe.stdout)
+            ignored = names(git(root, 'check-ignore', '--stdin', '-z', allow_no_match=True,
+                                input_data=b''.join(os.fsencode(name) + b'\0' for name in sorted(untracked))))
         count = total = report_count = report_bytes = 0
         ignored_count = ignored_bytes = untracked_count = untracked_bytes = 0
         archive_count = archive_bytes = staged_download_count = staged_download_bytes = 0
@@ -121,7 +136,7 @@ def evaluate(root: Path = ROOT, base: str | None = None, *, reserve_bytes: int =
             failures.append('snapshot budget exceeded')
         if reserve_largest_file_bytes > MAX_FILE_BYTES:
             failures.append('reserved artifact exceeds single-file budget')
-    except (OSError, subprocess.CalledProcessError, ValueError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError):
         count = total = report_count = report_bytes = None
         tracked_count = tracked_bytes = tracked_large = None
         ignored_count = ignored_bytes = untracked_count = untracked_bytes = None

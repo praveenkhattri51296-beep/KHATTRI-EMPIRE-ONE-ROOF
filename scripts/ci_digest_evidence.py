@@ -72,7 +72,17 @@ def unique(pairs):
 def load_json(root: Path, path: str, allowed: frozenset[str], read_regular):
     if path not in allowed:
         raise ValueError('source is not reviewed')
-    return json.loads(read_regular(root, path), object_pairs_hook=unique)
+    def reject(_value):
+        raise ValueError('non-finite JSON evidence')
+
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('non-finite JSON evidence')
+        return number
+
+    return json.loads(read_regular(root, path), object_pairs_hook=unique,
+                      parse_constant=reject, parse_float=finite)
 
 
 def episode_tree_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
@@ -130,7 +140,7 @@ def canon_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
         raise ValueError('canon source not reviewed')
     data = {key: load_json(root, path, allowed, read_regular) for key, path in CANON_INPUTS.items()}
     data['ep01_package_digest'] = episode_tree_digest(root, allowed, read_regular)
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def creative_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
@@ -156,10 +166,14 @@ def creative_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
             raise ValueError('creative dimensions invalid')
         for item in options:
             if (not isinstance(item, dict) or not isinstance(item.get('id'), str)
-                    or not 0 < len(item['id']) <= 128 or not isinstance(item.get('tags', []), list)
+                    or not 0 < len(item['id']) <= 128 or '|' in item['id']
+                    or not isinstance(item.get('tags', []), list)
                     or len(item.get('tags', [])) > 64
-                    or not all(isinstance(tag, str) and len(tag) <= 128 for tag in item.get('tags', []))):
+                    or not all(isinstance(tag, str) and len(tag) <= 128 for tag in item.get('tags', []))
+                    or type(item.get('complexity', 0)) is not int or item.get('complexity', 0) < 0):
                 raise ValueError('creative option invalid')
+        if len({item['id'] for item in options}) != len(options):
+            raise ValueError('duplicate creative option identity')
         choices.append(options)
     if math.prod(map(len, choices)) > MAX_COMBINATIONS:
         raise ValueError('creative product limit exceeded')
@@ -173,7 +187,7 @@ def creative_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
         tags = [set(item.get('tags', [])) for item in items]
         adjacent = sum(bool(a & b) for a, b in zip(tags, tags[1:]))
         recurring = sum(1 for count in Counter(tag for group in tags for tag in group).values() if count >= 2)
-        complexity = sum(int(item.get('complexity', 0)) for item in items)
+        complexity = sum(item.get('complexity', 0) for item in items)
         cast = len(set(episode.get('cast', [])))
         breakdown = {
             'causality': min(18, 9 + adjacent),
@@ -212,7 +226,7 @@ def creative_digest(root: Path, allowed: frozenset[str], read_regular) -> str:
 def classify_agent_field(root: Path, report: dict, path: tuple, value: str,
                          allowed: frozenset[str], read_regular) -> bool:
     """Bind each digest to the intended unique agent, field, and recomputed inputs."""
-    if (len(path) != 4 or path[0] != 'agents' or type(path[1]) is not int
+    if (len(path) != 4 or path[0] != 'agents' or type(path[1]) is not int or path[1] < 0
             or path[2] != 'detail' or path[3] not in ('digest', 'ep01_package_digest', 'canon_digest')
             or len(value) != 64):
         return False

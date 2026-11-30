@@ -176,6 +176,14 @@ def read_regular(root: Path, relative: str) -> bytes:
             data.extend(chunk)
         if len(data) > MAX_FILE:
             raise ValueError('oversized file')
+        def identity(info):
+            return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+                    info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+        final = os.fstat(fd)
+        named = os.stat(parts[-1], dir_fd=descriptors[-2], follow_symlinks=False)
+        if (len(data) != st.st_size or identity(final) != identity(st)
+                or identity(named) != identity(st)):
+            raise ValueError('file changed during read')
         return bytes(data)
     finally:
         for descriptor in reversed(descriptors):

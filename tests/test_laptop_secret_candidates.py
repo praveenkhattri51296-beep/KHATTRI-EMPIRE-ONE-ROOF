@@ -23,7 +23,8 @@ class CandidateNameTests(unittest.TestCase):
                 self.assertTrue(inventory.candidate_filename(name))
         for name in ("story.txt", "token-backup.zip", "credentials.7z", "passwords.json",
                      "token-vault.json", "owner-safe-archive-token.json", "private.pem",
-                     "token.key", "secret.p12", "token.pfx", "id_rsa", "id_ed25519"):
+                     "token.key", "secret.p12", "token.pfx", "id_rsa", "id_ed25519",
+                     "secret.kdbx", "token.kwallet", "id_ecdsa", "id_dsa"):
             with self.subTest(name=name):
                 self.assertFalse(inventory.candidate_filename(name))
 

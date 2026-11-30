@@ -279,6 +279,16 @@ class GuardianFixtureTests(unittest.TestCase):
                                                 report=report_then_stop), "STOPPED")
         self.assertEqual(reports, ["NO_KNOWN_RESIDUE", "STOPPED"])
 
+    def test_stop_observed_after_worker_exit_prevents_success_report(self):
+        from unittest.mock import Mock
+        process = Mock()
+        process.poll.return_value = 0
+        with patch.object(guardian.subprocess, 'Popen', return_value=process), \
+             patch.object(guardian, 'stop_requested', side_effect=[(False, None), (True, 'fixture STOP')]), \
+             patch.object(guardian, '_kill_worker') as kill:
+            self.assertEqual(guardian.probe_once(self.root), 'STOPPED')
+        kill.assert_not_called()  # Completed worker needs no signal or retry.
+
     def test_invalid_bounds_never_spawn(self):
         invalid = (True, False, -1, 0, 0.1, float("nan"), float("inf"), 10**1000, "5")
         for value in invalid:

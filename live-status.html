@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 
 <!-- Apple PWA — native iPhone Home Screen app -->
-<title>KHATTRI SOVEREIGN v11.27</title>
+<title>KHATTRI SUPREME V1 · Worker status</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Khatri Core v11.27">
-<meta name="application-name" content="Khatri Core v11.27">
+<meta name="apple-mobile-web-app-title" content="Supreme V1">
+<meta name="application-name" content="Supreme V1">
 <meta name="theme-color" content="#0a0b12">
-<meta name="description" content="Khatri Sovereign Core live status — zero fake greens, read-only">
+<meta name="description" content="KHATTRI SUPREME V1 local worker snapshot — read-only, not deployment proof">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/favicon.ico">
@@ -103,8 +103,8 @@
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>KHATTRI SOVEREIGN v11.27</h1>
-      <div class="sub">Live Status · Dark Frosted Glass · iPhone PWA · Read-Only</div>
+      <h1>KHATTRI SUPREME V1</h1>
+      <div class="sub">Worker snapshot · Read-only · Not deployment proof</div>
     </div>
     <div id="gate" class="chip none">CHECKING...</div>
     <noscript><div style="color:#ffb74d;font-size:12px;margin-top:8px">JavaScript off — health UNKNOWN. Enable JavaScript to read live status.</div></noscript>
@@ -123,9 +123,9 @@
     </div>
   </div>
 
-  <div class="status-row"><div class="lbl">Owner signature (Ed25519)</div><div id="sig" class="val warn">not bound</div></div>
-  <div class="status-row"><div class="lbl">Paper readiness</div><div id="paper_ready" class="val warn">—</div></div>
-  <div class="status-row"><div class="lbl">Real money</div><div id="real_money" class="val none">LOCKED · OWNER GO</div></div>
+  <div class="status-row"><div class="lbl">Owner signature (Ed25519)</div><div id="sig" class="val none">NOT REPORTED</div></div>
+  <div class="status-row"><div class="lbl">Paper readiness</div><div id="paper_ready" class="val none">NOT REPORTED</div></div>
+  <div class="status-row"><div class="lbl">Real money</div><div id="real_money" class="val none">LOCKED BY POLICY</div></div>
 
   <div class="rings">
     <div class="ring-card">
@@ -161,7 +161,7 @@
       <div id="pill_laptop_sub" style="font-size:10px;color:var(--muted)">cycle —</div>
     </div>
     <div class="pill">
-      <div class="pill-head"><div class="pill-name">Drive Sync</div><div id="pill_drive" class="pill-state none">—</div></div>
+      <div class="pill-head"><div class="pill-name">Local Storage</div><div id="pill_drive" class="pill-state none">—</div></div>
       <div id="pill_drive_sub" style="font-size:10px;color:var(--muted)">drives: —</div>
     </div>
     <div class="pill">
@@ -169,23 +169,21 @@
       <div id="pill_bridge_sub" style="font-size:10px;color:var(--muted)">alerts: —</div>
     </div>
     <div class="pill">
-      <div class="pill-head"><div class="pill-name">Pool (1TB)</div><div id="pill_pool" class="pill-state none">—</div></div>
-      <div id="pill_pool_sub" style="font-size:10px;color:var(--muted)">per-pillar %</div>
+      <div class="pill-head"><div class="pill-name">Drive Delivery</div><div id="pill_pool" class="pill-state none">—</div></div>
+      <div id="pill_pool_sub" style="font-size:10px;color:var(--muted)">not checked</div>
     </div>
   </div>
 
   <div class="alerts" id="alerts"></div>
 
   <div class="actions">
-    <a id="next_action" class="btn tap" href="#">Attach D:/ or G:/ pool drive</a>
-    <a id="alert_btn" class="btn none" href="#">Alert hook: armed</a>
+    <div class="btn none">Mobile is read-only. No setup, install or publish action.</div>
   </div>
 
   <div class="foot">
-    Zero fake greens — every number read from live-readiness.json<br>
-    RULE 10 wipe=false · RULE 11 English-only · RULE 15 Zero-Mix · 0 .pem · CH2/IG/FB PRE_STAGED_NOT_AUTHORIZED<br>
-    Stage-2 uploads locked behind OWNER-FINAL-GO-*.flag · Owner GO required<br>
-    Local network only — no public link, no internet calls
+    Local worker snapshot only. No provider, native One-Tap or 24×7 verification.<br>
+    <a href="https://docs.google.com/document/d/1ikVzqwWN40Dly8a2-kh258lvqWYHwHfHS6BgKqsOAnY/edit" rel="noreferrer">V1 Master</a> · target rules, not live authorization<br>
+    Local network only — no automatic internet calls
   </div>
   <div class="stamp" id="stamp">—</div>
 </div>
@@ -201,12 +199,23 @@ function showBootError(){
 }
 window.addEventListener('error', showBootError);
 window.addEventListener('unhandledrejection', showBootError);
-const MAX_CLOCK_SKEW_MS = 2 * 60 * 1000;
-function statusIsFresh(generatedUtc){
-  const generated = Date.parse(generatedUtc || '');
-  if(!Number.isFinite(generated)) return false;
+const PAPER_MAX_AGE_MS = 180 * 1000;
+const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/;
+const guards = {
+  publish:'publish_authorized', upload:'auto_upload_enabled', wipe:'wipe_authorized',
+  delete:'delete_existing_videos', finance:'trading_finance_access'
+};
+const alertLabels = {
+  laptop_stale_offline:'Laptop stale or offline reported', sidecar_death:'Sidecar failure reported',
+  security_halt:'Security halt reported', upload_readiness_milestone:'Readiness milestone reported'
+};
+let active = null;
+function statusIsFresh(generatedUtc, limit = MAX_STATUS_AGE_MS){
+  if(typeof generatedUtc !== 'string' || !UTC.test(generatedUtc) || generatedUtc.trim() !== generatedUtc) return false;
+  const generated = Date.parse(generatedUtc);
+  if(!Number.isFinite(generated) || new Date(generated).toISOString().slice(0,19) !== generatedUtc.slice(0,19)) return false;
   const age = Date.now() - generated;
-  return age >= -MAX_CLOCK_SKEW_MS && age <= MAX_STATUS_AGE_MS;
+  return age >= 0 && age <= limit;
 }
 
 function ring(elId, pct){
@@ -217,7 +226,7 @@ function ring(elId, pct){
   circ.style.strokeDashoffset = Math.max(0, Math.min(dash, offset));
 }
 function set(id, text, cls){ const el = document.getElementById(id); if(!el) return; el.textContent = text; el.className = 'val' + (cls ? ' ' + cls : ''); }
-function setRing(id, label, pct, sub){
+function setRing(id, pct, sub){
   const p = document.getElementById('p_' + id);
   const t = document.getElementById('txt_' + id);
   const s = document.getElementById('sub_' + id);
@@ -233,87 +242,102 @@ function pill(id, state, sub){
   if(subEl && sub) subEl.textContent = sub;
 }
 
+function showAlerts(messages, cls){
+  const box = document.getElementById('alerts');
+  box.replaceChildren(...messages.map(message => {
+    const row = document.createElement('div');
+    row.className = 'alert ' + cls;
+    row.textContent = message;
+    return row;
+  }));
+}
+
+function clearSnapshot(status, explanation){
+  document.getElementById('gate').textContent = status;
+  document.getElementById('gate').className = 'chip warn';
+  for(const label of [...Object.keys(guards), 'pem', 'zeromix']) set('lock_' + label, 'NOT REPORTED', 'none');
+  for(const id of ['sig', 'paper_ready']) set(id, 'NOT REPORTED', 'none');
+  for(const id of ['ch1', 'ch2', 'ig', 'fb', 'trade']) setRing(id, null, 'Not measured');
+  for(const id of ['laptop', 'drive', 'bridge', 'pool']) pill('pill_' + id, 'UNKNOWN', 'Not verified');
+  showAlerts([explanation], 'none');
+  document.getElementById('stamp').textContent = 'No current report.';
+}
+
+function renderSnapshot(d){
+  if(!statusIsFresh(d.generated_utc)){
+    clearSnapshot('STATUS STALE · HEALTH UNKNOWN', 'No current UTC report. Device health is not confirmed.');
+    return;
+  }
+  const values = Object.values(guards).map(field => d[field]);
+  const guardBreach = values.includes(true);
+  const complete = values.every(value => value === false) && d.cycle_ok === true && d.bridge_contract_verified === true;
+  const g = document.getElementById('gate');
+  g.textContent = guardBreach ? 'BOUNDARY BREACH REPORTED' :
+    (complete ? 'SNAPSHOT · HEALTH UNVERIFIED' : 'PARTIAL SNAPSHOT · HEALTH UNKNOWN');
+  g.className = 'chip ' + (guardBreach ? 'bad' : 'warn');
+  for(const [label, field] of Object.entries(guards)){
+    const value = d[field];
+    set('lock_' + label, value === true ? 'ON — BREACH REPORTED' : value === false ? 'OFF · REPORTED' : 'NOT REPORTED',
+      value === true ? 'bad' : 'none');
+  }
+  // The legacy report carries policy defaults, not a verified key scan or isolation audit.
+  set('lock_pem', 'NOT VERIFIED', 'none');
+  set('lock_zeromix', d.zero_mix === false ? 'BREACH REPORTED' : 'NOT VERIFIED', d.zero_mix === false ? 'bad' : 'none');
+  set('sig', d.owner_signature_bound === true ? 'BOUND · REPORTED' : 'NOT VERIFIED', 'none');
+
+  const paper = d.trading_paper;
+  const pg = paper?.gates || {};
+  const ppct = paper?.paper_only === true && paper.state === 'reported' && statusIsFresh(paper.updated, PAPER_MAX_AGE_MS)
+    && Number.isFinite(pg.readiness_pct) && pg.readiness_pct >= 0 && pg.readiness_pct <= 100 ? pg.readiness_pct : null;
+  set('paper_ready', ppct === null ? 'NOT REPORTED' : ppct + '% · ' +
+    (pg.evidence_ready === true ? 'GATES REPORTED' : 'GATES UNVERIFIED'), 'none');
+
+  const pp = d.per_pillar_percent || {};
+  for(const id of ['ch1', 'ch2', 'ig', 'fb', 'trade']){
+    // Zero in this legacy schema is a placeholder, not a measured denominator.
+    const value = id === 'trade' ? ppct : pp[id];
+    const pct = Number.isFinite(value) && value > 0 && value <= 100 ? value : null;
+    setRing(id, pct, pct === null ? 'Not measured' : 'Reported only');
+  }
+
+  pill('pill_laptop', d.cycle_ok === true ? 'REPORTED' : 'UNKNOWN',
+    Number.isSafeInteger(d.cycle) && d.cycle >= 0 ? 'cycle ' + d.cycle : 'Cycle not reported');
+  const count = Number.isSafeInteger(d.pool_drive_count) && d.pool_drive_count >= 0 ? d.pool_drive_count : null;
+  pill('pill_drive', count === null ? 'UNKNOWN' : 'REPORTED', count === null ? 'Count not reported' : 'Local drives: ' + count);
+  pill('pill_bridge', d.bridge_contract_verified === true ? 'REPORTED' : 'UNKNOWN', 'Contract snapshot only');
+  pill('pill_pool', 'UNKNOWN', 'No provider check');
+
+  const alerts = Object.entries(alertLabels).filter(([key]) => d.alerts?.[key] === true).map(([, label]) => label);
+  const alertFieldsPresent = Object.keys(alertLabels).every(key => typeof d.alerts?.[key] === 'boolean');
+  showAlerts(alerts.length ? alerts : [alertFieldsPresent ? 'No active flags in this report' : 'Alert state not reported'],
+    alerts.length ? 'warn' : 'none');
+  const reportTime = new Date(d.generated_utc).toLocaleString('en-IN', {timeZone:'Asia/Kolkata'});
+  document.getElementById('stamp').textContent = `Worker report: ${reportTime} IST`;
+}
+
 async function refresh(){
+  if(active) return;
+  const request = new AbortController();
+  active = request;
+  const deadline = setTimeout(() => request.abort(), 5000);
   try{
-    const resp = await fetch(READY_URL, {cache:'no-store'});
-    if(!resp.ok) throw new Error('readiness endpoint returned HTTP ' + resp.status);
+    const resp = await fetch(READY_URL, {cache:'no-store', signal:request.signal});
+    if(!resp.ok) throw new Error('snapshot unavailable');
     const d = await resp.json();
-
-    const g = document.getElementById('gate');
-    const fresh = statusIsFresh(d.generated_utc);
-    const guardsClosed = d.publish_authorized === false && d.auto_upload_enabled === false && d.wipe_authorized === false;
-    const healthy = fresh && guardsClosed && d.cycle_ok === true &&
-      d.laptop_live === true && d.bridge_contract_verified === true &&
-      d.pool_drive_count > 0 && !(d.alerts && Object.values(d.alerts).some(Boolean));
-    g.textContent = healthy ? 'HEALTHY — VERIFIED' : (!fresh ? 'STATUS STALE · HEALTH UNKNOWN' : (guardsClosed ? 'LOCKS CLOSED · HEALTH UNKNOWN' : 'SHIELD HALTED'));
-    g.className = 'chip ' + (healthy ? 'ok' : (guardsClosed ? 'warn' : 'bad'));
-
-    const L = (cls, cond) => cond ? 'ok' : (cond === false ? 'bad' : 'none');
-    set('lock_publish', d.publish_authorized ? 'ON — BREACH' : 'OFF', L('ok', !d.publish_authorized));
-    set('lock_upload', d.auto_upload_enabled ? 'ON — BREACH' : 'OFF', L('ok', !d.auto_upload_enabled));
-    set('lock_wipe', d.wipe_authorized ? 'ON — BREACH' : 'OFF', L('ok', !d.wipe_authorized));
-    set('lock_delete', d.delete_existing_videos ? 'ON — BREACH' : 'OFF', L('ok', !d.delete_existing_videos));
-    set('lock_finance', d.trading_finance_access ? 'ON — BREACH' : 'OFF', L('ok', !d.trading_finance_access));
-    set('lock_pem', (d.pem_in_kit || 0) + ' files', (d.pem_in_kit || 0) === 0 ? 'ok' : 'bad');
-    set('lock_zeromix', d.zero_mix ? 'INTACT' : 'BREACH', L('ok', d.zero_mix));
-
-    set('sig', d.owner_signature_bound ? 'ED25519 BOUND' : 'not bound', d.owner_signature_bound ? 'ok' : 'warn');
-
-    const pg = (d.trading_paper && d.trading_paper.gates) || {};
-    const ppct = (pg.readiness_pct == null ? null : pg.readiness_pct);
-    set('paper_ready',
-      ppct == null ? 'UNKNOWN' : ppct + '% · ' + (pg.evidence_ready ? 'EVIDENCE READY' : 'GATES PENDING'),
-      ppct == null ? 'warn' : (pg.evidence_ready ? 'ok' : 'warn'));
-    set('real_money', 'LOCKED · OWNER GO', 'none');
-
-    const pp = d.per_pillar_percent || {};
-    setRing('ch1', 'CH1', pp.ch1, pp.ch1 == null ? 'no drive' : (pp.ch1 >= 100 ? 'full' : 'partial'));
-    setRing('ch2', 'CH2', pp.ch2, pp.ch2 == null ? 'no drive' : 'pre-go');
-    setRing('ig', 'Instagram', pp.ig, pp.ig == null ? 'no drive' : 'pre-go');
-    setRing('fb', 'Facebook', pp.fb, pp.fb == null ? 'no drive' : 'pre-go');
-    setRing('trade', 'Trading', pp.trade, pp.trade == null ? 'paper only' : 'read-only');
-
-    pill('pill_laptop', fresh && d.laptop_live ? 'LIVE' : 'STALE', 'cycle ' + (d.cycle || '—'));
-    pill('pill_drive', fresh && d.pool_drive_count > 0 ? 'LIVE' : (fresh ? 'MISSING' : 'STALE'), 'drives: ' + d.pool_drive_count);
-    pill('pill_bridge', fresh && d.phone_bridge_ok ? 'LINKED' : (fresh ? 'OFF' : 'STALE'), 'alerts: ' + (d.alert_count || 0));
-    pill('pill_pool', fresh && d.pool_drive_count > 0 ? 'ACTIVE' : (fresh ? 'EMPTY' : 'STALE'), 'per-pillar % above');
-
-    const alertsBox = document.getElementById('alerts');
-    alertsBox.innerHTML = '';
-    const alerts = [];
-    const al = d.alerts || {};
-    if(!fresh) alerts.push('Readiness report is stale, missing a timestamp, or from a future clock');
-    if(al.laptop_stale_offline) alerts.push('Laptop stale / offline');
-    if(al.sidecar_death) alerts.push('Sidecar death');
-    if(al.security_halt) alerts.push('Security halt');
-    if(al.upload_readiness_milestone) alerts.push('Upload / readiness milestone');
-    if(alerts.length === 0){
-      const a = document.createElement('div'); a.className = 'alert none'; a.textContent = 'No critical alerts';
-      alertsBox.appendChild(a);
-    } else {
-      alerts.forEach(m => {
-        const a = document.createElement('div'); a.className = 'alert'; a.textContent = '⚠ ' + m;
-        alertsBox.appendChild(a);
-      });
-    }
-
-    const btn = document.getElementById('next_action');
-    btn.textContent = (d.pool && d.pool.one_tap_next_action) || 'Attach pool drive';
-    btn.href = '#';
-    const ab = document.getElementById('alert_btn');
-    const hasAlert = alerts.length > 0;
-    ab.textContent = hasAlert ? 'ACTIVE ALERT — CHECK' : 'Alert hook: armed';
-    ab.className = 'btn ' + (hasAlert ? 'halt' : 'none');
-
-    const reportTime = Date.parse(d.generated_utc || '');
-    const ageSeconds = Number.isFinite(reportTime) ? Math.max(0, Math.floor((Date.now() - reportTime) / 1000)) : null;
-    document.getElementById('stamp').textContent = new Date().toLocaleTimeString() + ' · report ' + (ageSeconds == null ? 'time unknown' : ageSeconds + 's old') + ' · schema ' + d.schema;
-  }catch(e){
-    document.getElementById('gate').textContent = 'UNREACHABLE';
-    document.getElementById('gate').className = 'chip bad';
-    console.error(e);
+    if(request.signal.aborted || d?.schema !== 'KHATTRI_LIVE_READINESS_V1') throw new Error('snapshot unconfirmed');
+    renderSnapshot(d);
+  }catch(_){
+    clearSnapshot('STATUS UNAVAILABLE · HEALTH UNKNOWN', 'Waiting for a current local worker report.');
+  }finally{
+    clearTimeout(deadline);
+    active = null;
   }
 }
+window.addEventListener('offline', () => {
+  active?.abort();
+  clearSnapshot('STATUS UNAVAILABLE · HEALTH UNKNOWN', 'Connection changed. Waiting for a fresh local report.');
+});
+window.addEventListener('online', refresh);
 refresh(); setInterval(refresh, REFRESH_MS);
 </script>
 </body>

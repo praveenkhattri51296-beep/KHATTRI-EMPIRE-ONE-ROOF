@@ -11,22 +11,22 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 if __package__:
     from .owner_doctor import run_bounded_owner_status, write_ultimate_reports
+    from .production_gate import EXPECTED_PRODUCTION_RECEIPTS
 else:
     from owner_doctor import run_bounded_owner_status, write_ultimate_reports
+    from production_gate import EXPECTED_PRODUCTION_RECEIPTS
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "reports/ultimate-status.json"
 TEXT = ROOT / "reports/ultimate-status.txt"
-EXPECTED_PRODUCTION_RECEIPTS = frozenset({
-    'originality-review.json', 'platform-policy-review.json', 'table-read.json',
-    'animatic-qc.json', 'rights-clearance.json', 'render-qc.json', 'owner-approval.json',
-})
+
 
 
 def load(path: Path) -> dict:
@@ -62,6 +62,15 @@ def fresh_json_report(success: bool, output: object) -> tuple[bool, dict]:
         report = json.loads(output, object_pairs_hook=unique_pairs, parse_constant=reject_constant)
         if type(report) is not dict:
             raise ValueError('report must be an object')
+        pending = [report]
+        while pending:
+            value = pending.pop()
+            if isinstance(value, dict):
+                pending.extend(value.values())
+            elif isinstance(value, list):
+                pending.extend(value)
+            elif isinstance(value, float) and not math.isfinite(value):
+                raise ValueError('invalid JSON number')
         return True, report
     except (ValueError, TypeError, RecursionError):
         return False, {}
@@ -216,7 +225,7 @@ def main() -> int:
     ep01_package=any(row.get("id")=="ep01_long_form_production_package" and row.get("state")=="implemented" for row in matrix.get("capabilities",[]))
     cue_manifest=load(ROOT/"toonbaazi/production/episodes/tb-s01e01/dialogue-cues-v1.json")
     compatibility=load(ROOT/"toonbaazi/production/episodes/tb-s01e01/source-compatibility.json")
-    cue_manifest_valid=cue_manifest.get("cue_count")==53 and cue_manifest.get("scenes")==10 and all(row.get("recording_state")=="not_recorded" and row.get("rights_state")=="unverified" for row in cue_manifest.get("cues",[]))
+    cue_manifest_valid=cue_manifest.get("cue_count")==53 and cue_manifest.get("scenes")==10 and isinstance(cue_manifest.get("cues"),list) and len(cue_manifest["cues"])==53 and all(isinstance(row,dict) and row.get("recording_state")=="not_recorded" and row.get("rights_state")=="unverified" for row in cue_manifest["cues"])
     compatibility_locked=compatibility.get("decision")=="foundation_only_not_direct_render_input" and compatibility.get("compatibility",{}).get("old_voice_clips_directly_reusable") is False
     receipt_milestone = production_receipt_milestone(production_gate)
     vault=ROOT/"personal-vault/Owner-Secure-Vault-v2.zip"

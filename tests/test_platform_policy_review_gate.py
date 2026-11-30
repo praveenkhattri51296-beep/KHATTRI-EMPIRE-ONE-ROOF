@@ -6,6 +6,15 @@ ROOT=Path(__file__).resolve().parents[1];NOW=datetime(2026,11,11,tzinfo=timezone
 class PlatformPolicyReviewGateTests(unittest.TestCase):
  def test_missing_receipt_is_pending_not_pass(self):
   report,fail=evaluate(ROOT,NOW);self.assertFalse(fail);self.assertEqual(report['state'],'PENDING_OFFICIAL_POLICY_REVIEW');self.assertFalse(report['current_official_policy_passed']);self.assertFalse(report['publish_authorized'])
+ def test_receipt_schema_requires_exact_integer_version(self):
+  for version in (True, 1.0, '1', None, 0, 2):
+   with self.subTest(version=version), tempfile.TemporaryDirectory() as temp:
+    root,path,receipt=self.fixture(temp)
+    receipt['schema']=version;path.write_text(json.dumps(receipt))
+    report,fail=evaluate(root)
+    self.assertTrue(any('schema' in item for item in fail))
+    self.assertEqual(report['state'],'BLOCKED')
+    self.assertFalse(report['publish_authorized'])
  def fixture(self,temp):
   root=Path(temp)
   for rel in ('toonbaazi/production/platform-policy-review-contract.json','toonbaazi/production/episodes/tb-s01e01/active-selection.json'):
@@ -21,6 +30,17 @@ class PlatformPolicyReviewGateTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as temp:
    root,path,receipt=self.fixture(temp);receipt['sources'][0]['url']='https://example.com/summary';receipt['sources'][1]['checked_at']=(NOW-timedelta(days=46)).isoformat();path.write_text(json.dumps(receipt));report,fail=evaluate(root,NOW)
   self.assertTrue(any('official HTTPS' in item for item in fail));self.assertTrue(any('stale' in item for item in fail));self.assertEqual(report['state'],'BLOCKED')
+ def test_malformed_conflicts_never_verify(self):
+  for conflict in (None, 'RESOLVED', [], 1, True):
+   with self.subTest(conflict=conflict), tempfile.TemporaryDirectory() as temp:
+    root,path,receipt=self.fixture(temp);receipt['conflicts']=[conflict];path.write_text(json.dumps(receipt))
+    report,fail=evaluate(root,NOW)
+    self.assertTrue(fail);self.assertEqual(report['state'],'BLOCKED');self.assertFalse(report['current_official_policy_passed'])
+ def test_resolved_conflict_remains_accepted(self):
+  with tempfile.TemporaryDirectory() as temp:
+   root,path,receipt=self.fixture(temp);receipt['conflicts']=[{'id':'P1','state':'RESOLVED'}];path.write_text(json.dumps(receipt))
+   report,fail=evaluate(root,NOW)
+   self.assertFalse(fail);self.assertEqual(report['state'],'VERIFIED');self.assertFalse(report['publish_authorized'])
  def test_unresolved_conflict_and_private_fields_block(self):
   with tempfile.TemporaryDirectory() as temp:
    root,path,receipt=self.fixture(temp);receipt['conflicts']=[{'id':'P1','state':'OPEN'}];receipt['reviewer_email']='private@example.test';path.write_text(json.dumps(receipt));report,fail=evaluate(root,NOW)

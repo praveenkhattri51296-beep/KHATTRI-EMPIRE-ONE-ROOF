@@ -14,9 +14,12 @@ from pathlib import Path
 
 SCHEMA = "KHATTRI_SYSTEM_MANIFEST_V1"
 DRIVE_IDS = {
+    # Known artifact-staging folder, not a verified installed updater binding.
     "kit_update_source": "1X952KgV2ZT8PTT92eJvLkiynUa_AcdW0",
-    "runtime_mirror": "1uHhr6rudqBtoHv7LlWy46UWLcED37s1F",
+    # The old ID resolves under 09-VERSION-HISTORY, not a live mirror.
+    "runtime_mirror": None,
 }
+HISTORICAL_RUNTIME_FOLDER_ID = "1uHhr6rudqBtoHv7LlWy46UWLcED37s1F"
 GITHUB_REPOSITORY = "https://github.com/praveenkhattri51296-beep/youtube-uploader"
 
 
@@ -633,7 +636,14 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
             "bootstrap_pr": 87,
         },
         "sources": {
-            "google_drive_folder_ids": DRIVE_IDS,
+            "google_drive_folder_ids": dict(DRIVE_IDS),
+            "google_drive_route_observation": {
+                "current_runtime_provider_route_verified": False,
+                "installed_update_watch_route_verified": False,
+                "kit_folder_scope": "artifact_staging_only_not_verified_watched_destination",
+                "historical_runtime_folder_id": HISTORICAL_RUNTIME_FOLDER_ID,
+                "historical_runtime_scope": "archived_copy_not_live_status_source",
+            },
             "github_repositories": [GITHUB_REPOSITORY],
         },
         "supervisor": supervisor_observation(_json(runtime / 'core-supervisor-status.json'), now=now),

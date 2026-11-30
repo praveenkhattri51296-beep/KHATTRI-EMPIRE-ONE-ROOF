@@ -292,7 +292,7 @@ def _finalise(entries, skipped, hashed, drives, do_hash, reason, fw_blocked=0) -
 
 
 # Reviewed local status implementation only; never import arbitrary runtime code.
-STATUS_IMPLEMENTATION_SHA256 = "0237c81e908a9df32a143f144c6aca32681ad7891fe706d4ffd00ecc385fba0d"
+STATUS_IMPLEMENTATION_SHA256 = "162cde191f889c0571aad2bf809aaab5bd98635f5940f55927804b5f9b246b4a"
 
 
 def status_only(kit_root: Path) -> dict:

@@ -1030,3 +1030,20 @@ class ExistingSupervisorObservationTests(unittest.TestCase):
             self.assertEqual(snapshot['supervisor']['reported_state'],'degraded')
             self.assertEqual(snapshot['consolidated_status']['supervisor'],snapshot['supervisor'])
             self.assertEqual(len(list(runtime.iterdir())),1)
+
+
+class HistoricalDriveRouteRegressionTests(unittest.TestCase):
+    def test_archived_runtime_cannot_be_advertised_as_current_mirror(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            sources=module.build_manifest(root,root/'runtime')['sources']
+            self.assertIsNone(sources['google_drive_folder_ids']['runtime_mirror'])
+            route=sources['google_drive_route_observation']
+            self.assertEqual(route['historical_runtime_folder_id'],'1uHhr6rudqBtoHv7LlWy46UWLcED37s1F')
+            self.assertFalse(route['current_runtime_provider_route_verified'])
+            self.assertFalse(route['installed_update_watch_route_verified'])
+            self.assertEqual(route['historical_runtime_scope'],'archived_copy_not_live_status_source')
+            sources['google_drive_folder_ids']['runtime_mirror']='untrusted-fixture'
+            again=module.build_manifest(root,root/'runtime')['sources']
+            self.assertIsNone(again['google_drive_folder_ids']['runtime_mirror'])
+            self.assertEqual(list(root.iterdir()),[])

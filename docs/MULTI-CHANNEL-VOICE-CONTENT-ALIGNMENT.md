@@ -49,6 +49,24 @@ owner's machine, not inside this chat.
 Steps 3-5 share one research/decision engine — building it once and pointing
 all three at it is the efficient path, instead of three separate systems.
 
+### Correction from owner (2026-11-30) — no recurring approvals, any channel
+
+Owner explicitly said: no approval, no "jhanjhat" (hassle) on ANY channel —
+CH1, CH2, CH3, Instagram, Facebook all follow the same rule:
+- The only owner action, ever, per channel, is **one signature at setup**
+  (same pattern as CH1's long-validity, high-upload-limit signed consent).
+  That is proof of authorization, not a recurring approval request.
+- Internal QC/gate checks (like CH2's `review-status.json` checks, or any
+  future render/animatic/rights check for other channels) are **machine
+  checks the system runs on itself** — not requests for the owner's approval.
+  If a check fails, the system fixes/redoes/retries it automatically; it does
+  not pause and wait for the owner to look at it.
+- A manual-approval-style field like `owner_story_approval` must become an
+  automatic pass once all the objective QC checks pass, under the owner's
+  one-time standing instruction — not a per-episode human tick.
+- Net effect: after the one-time signature per channel, nothing should ever
+  block on a human again, for any channel.
+
 ### Correction from owner (2026-11-30) — do not ask for creative specs
 
 Owner explicitly said: the 1-day/1-week time is for the SYSTEM to research and

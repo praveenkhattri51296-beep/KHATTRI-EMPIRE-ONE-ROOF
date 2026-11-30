@@ -67,6 +67,34 @@ CH1, CH2, CH3, Instagram, Facebook all follow the same rule:
 - Net effect: after the one-time signature per channel, nothing should ever
   block on a human again, for any channel.
 
+### Owner requirements added (2026-11-30) — quality bar, progress view, one combined gate
+
+- **Gates are per-channel, not copy-pasted.** CH1's gate, CH2's gate, CH3's,
+  Instagram's, Facebook's each check what that channel actually needs — same
+  "one-time signature, no recurring approval" principle, different content.
+- **Quality bar = match top/viral-channel output** (lip-sync, movement,
+  polish), not cheap/low-effort output. The system should find and use free/
+  open-source tools (GitHub repos etc.) to get there — same pattern already
+  used in `toonbaazi/production/voice-engine-research.json` for voice engines,
+  extended to video/animation/lip-sync tooling.
+  - **Hard limit to flag honestly:** this sandbox can only reach
+    github.com/npmjs/pypi — it cannot browse YouTube/Instagram/Facebook
+    directly to study specific viral videos. Quality research here means
+    open-source tool/benchmark research (GitHub), not live platform browsing.
+    Matching a specific viral video's exact style would need to happen with
+    tools that run where real platform access exists (the owner's own
+    machine/server), same constraint as the publish step itself.
+- **Owner wants a live 24/7 progress view** (e.g. "35% last night, 45% this
+  morning, eventually 100%") so they can check in without doing anything.
+  Buildable as a progress-tracking file/dashboard, but — same constraint as
+  everywhere else — it has to actually run continuously on the owner's own
+  machine/server to update overnight; this chat sandbox is not an always-on
+  host.
+- **Final gate = ONE double-click that covers both OAuth (if still needed)
+  and the signature**, combined into a single action. Everything before and
+  after that click is fully automated, per the no-recurring-approval rule
+  above.
+
 ### Correction from owner (2026-11-30) — do not ask for creative specs
 
 Owner explicitly said: the 1-day/1-week time is for the SYSTEM to research and

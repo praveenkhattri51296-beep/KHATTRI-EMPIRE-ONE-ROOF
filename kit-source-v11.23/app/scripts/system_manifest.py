@@ -862,10 +862,13 @@ def main(argv=None) -> int:
         tests = _recorded_test_file(runtime, version, now=now)
         readiness = readiness_summary(observation, pr, expected_head=args.expected_head, now=now)
         coordination = _coordination_file(runtime, expected_head=args.expected_head, now=now)
+        progress = update_readiness_progress(tests, coordination, readiness)
+        snapshot = build_manifest(kit_root, runtime, now=now)
+        snapshot.update(verification=observation, recorded_tests=tests, readiness=readiness,
+                        coordination=coordination, update_progress=progress)
         print(json.dumps(dict(verification=observation, recorded_tests=tests, readiness=readiness,
-                              coordination=coordination,
-                              update_progress=update_readiness_progress(tests, coordination, readiness)),
-                         sort_keys=True))
+                              coordination=coordination, update_progress=progress,
+                              consolidated_status=consolidated_status(snapshot)), sort_keys=True))
         return 2  # Report only, never a GO or an executor.
     try:
         target = write_manifest(kit_root, runtime)

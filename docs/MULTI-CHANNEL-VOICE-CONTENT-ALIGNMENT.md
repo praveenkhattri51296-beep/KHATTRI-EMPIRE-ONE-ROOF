@@ -13,7 +13,7 @@ Source of truth file: `toonbaazi/production/episodes/tb-s01e01/voice-casting-loc
 | --- | --- | --- | --- |
 | ROCKY | **OWNER_CONFIRMED_LOCKED** | `02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3` (voice-55) | Owner listened and confirmed this exact file by ear. Treat as final identity; performance-take still not table-read/rights-verified. |
 | KHATTRI | **OWNER_CONFIRMED_LOCKED** | `05-ROCKY-VOICE25-SMOOTH-BOSS.mp3` (**voice-25** — filename says "ROCKY", that label is stale/wrong; owner confirmed by ear this is Khattri) | Resolved only after voice-54 was rejected and the Drive filename mislabel between Rocky/Khattri was uncovered (see below). Performance-take not yet table-read/rights-verified. |
-| GOLU | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected BOTH voice-46 and voice-22 outright ("bilkul bhi nahi"). Those are now exhausted. Still to try: `EP01_GOLU_SCENE01_DRAFT.mp3` (an actual in-scene draft take, not a standalone audition) and `TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4` (video with Golu in context). If owner rejects these too, Golu's correct take was likely never saved to Drive — same situation as Professor, needs a fresh recording. |
+| GOLU | **NO USABLE SAMPLE ANYWHERE** | none | Owner rejected everything found: voice-46, voice-22, the EP01 scene draft, and the trio preview video (said it sounds "radio jaisi" — low/wrong quality, not real Golu). All known Drive candidates are exhausted. **Conclusion: Golu's correct voice does not exist in Drive/Dropbox at all.** Needs a brand new recording, same as Professor. |
 | PROFESSOR | **NO SAMPLE EXISTS** | none | Searched Drive and Dropbox fully (including a direct "professor"/"voice-59" name search) — zero audio files found anywhere. This voice has never actually been recorded, despite earlier assumption that it was done. Needs a fresh audition from scratch, and owner must say so explicitly when ready. |
 
 **Data integrity note (resolved but keep in mind):** Drive had self-contradicting
@@ -98,8 +98,9 @@ Instagram/Facebook so the two tracks don't get mixed up.
 
 ## Bottom line
 
-ROCKY (voice-55) and KHATTRI (voice-25) are locked today. Golu and Professor
-remain open items with concrete next actions above. Instagram and Facebook
-have no real content yet — only time slots. The "system decides everything
-automatically" idea for CH2/CH3/Instagram/Facebook is a direction to build,
-not something already running.
+ROCKY (voice-55) and KHATTRI (voice-25) are locked today. **Golu and Professor
+both need a brand new voice recording from scratch — nothing usable for either
+exists anywhere in Drive/Dropbox**, confirmed by exhausting every candidate
+found. Instagram and Facebook have no real content yet — only time slots. The
+"system decides everything automatically" idea for CH2/CH3/Instagram/Facebook
+is a direction to build, not something already running.

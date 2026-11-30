@@ -5,17 +5,13 @@
   "status": "PARTIAL_CAST_LOCK_ROCKY_AND_KHATTRI",
   "cast": {
     "GOLU": {
-      "voice_id": "UNRESOLVED",
-      "identity_state": "OWNER_REJECTED_NEEDS_REPICK",
-      "approval_scope": "owner said on 2026-11-30 that NEITHER voice-46 NOR voice-22 is Golu's voice at all (\"bilkul bhi nahi\"). Both prior candidates exhausted; no confirmed voice_id exists for Golu right now.",
+      "voice_id": "NONE_FOUND_NEEDS_FRESH_RECORDING",
+      "identity_state": "NO_USABLE_SAMPLE_IN_DRIVE",
+      "approval_scope": "owner rejected voice-46, voice-22, the EP01 scene draft, and the trio preview video (said it sounds like 'radio' quality / not the real Golu voice) on 2026-11-30. All known Drive candidates are now exhausted.",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "rejected_candidates": ["voice-46", "voice-22"],
-      "new_candidates_to_try": [
-        {"name": "EP01_GOLU_SCENE01_DRAFT.mp3 (in-scene draft, not a standalone audition)", "drive_link": "https://drive.google.com/file/d/1OqLwUFx_-Qz2MPwZGAe9GxtWNOwehsZu/view"},
-        {"name": "TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4 (video preview with Golu in context)", "drive_link": "https://drive.google.com/file/d/1276B7rwZmzTzMriysrYVGHKyMzA2O76p/view"}
-      ],
-      "note": "If these also don't match, Golu's correct take likely was never saved to Drive and needs a fresh recording, same situation as PROFESSOR."
+      "rejected_candidates": ["voice-46", "voice-22", "EP01_GOLU_SCENE01_DRAFT.mp3", "TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4"],
+      "note": "Conclusion: Golu's correct voice does not exist anywhere in Drive/Dropbox as searched. Same situation as PROFESSOR -- needs a brand new recording/audition from scratch, owner's call on when."
     },
     "KHATTRI": {
       "voice_id": "voice-25",
@@ -62,5 +58,5 @@
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "ROCKY (voice-55) and KHATTRI (voice-25) are owner-confirmed locked as of 2026-11-30 -- note both real identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU remains UNRESOLVED: both voice-46 and voice-22 were rejected outright; scene-draft candidates still awaiting owner audition. PROFESSOR (voice-59) has no recorded sample at all; audition still pending. Final voice rights not verified for anyone."
+  "truth": "ROCKY (voice-55) and KHATTRI (voice-25) are owner-confirmed locked as of 2026-11-30 -- note both real identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU has NO usable sample anywhere in Drive -- owner rejected every candidate found (voice-46, voice-22, scene draft, trio preview video) as of 2026-11-30; needs a brand new recording. PROFESSOR (voice-59) also has no recorded sample at all; audition still pending. Final voice rights not verified for anyone."
 }

@@ -998,3 +998,35 @@ class UpdaterProducerTimestampTests(unittest.TestCase):
                     self.assertEqual(snapshot['source_observations']['updater']['state'],state)
                     self.assertEqual(snapshot['consolidated_status']['updater']['state'],state)
             self.assertEqual(len(list(runtime.iterdir())),1)
+
+
+class ExistingSupervisorObservationTests(unittest.TestCase):
+    def test_supervisor_report_is_redacted_and_stale_never_means_running(self):
+        from datetime import datetime, timezone, timedelta
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        doc=dict(schema='KHATTRI_CORE_SUPERVISOR_V1',loop='watch',supervisor_state='running',
+                 publish_authorized=False,sidecars={'KHATTRI-SCHEDULER':dict(state='owned_running',pid=123)},
+                 respawns_total=2,generated_utc=now.isoformat(),reason='private-do-not-forward')
+        view=module.supervisor_observation(doc,now=now)
+        self.assertEqual(view['reported_state'],'running');self.assertEqual(view['owned_roles_reported'],1)
+        self.assertFalse(view['native_ownership_verified'])
+        self.assertNotIn('private-do-not-forward',json.dumps(view));self.assertNotIn('pid',json.dumps(view))
+        stale=module.supervisor_observation(doc,now=now+timedelta(seconds=181))
+        self.assertEqual(stale['state'],'stale');self.assertEqual(stale['reported_state'],'unknown')
+        doc['sidecars']['untrusted-role']={}
+        self.assertEqual(module.supervisor_observation(doc,now=now)['state'],'invalid')
+        doc['supervisor_state']=[]
+        self.assertEqual(module.supervisor_observation(doc,now=now)['state'],'invalid')
+
+    def test_existing_supervisor_file_appears_in_snapshot_without_writes(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            (runtime/'core-supervisor-status.json').write_text(json.dumps(dict(
+                schema='KHATTRI_CORE_SUPERVISOR_V1',loop='watch',supervisor_state='degraded',
+                publish_authorized=False,sidecars={},respawns_total=0,generated_utc=now.isoformat())))
+            snapshot=module.build_manifest(root,runtime,now=now)
+            self.assertEqual(snapshot['supervisor']['reported_state'],'degraded')
+            self.assertEqual(snapshot['consolidated_status']['supervisor'],snapshot['supervisor'])
+            self.assertEqual(len(list(runtime.iterdir())),1)

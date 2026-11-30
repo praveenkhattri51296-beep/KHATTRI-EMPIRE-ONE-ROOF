@@ -529,6 +529,38 @@ def update_readiness_progress(tests: dict, coordination: dict, readiness: dict) 
                 deployment_authorized=False, active_loops_modified=False)
 
 
+def supervisor_observation(doc: object, *, now: datetime) -> dict:
+    """Redact the existing supervisor receipt; do not infer native ownership."""
+    result = dict(state='missing', reported_state='unknown', observed_utc=None,
+                  observed_ist=None, age_seconds=None, owned_roles_reported=0,
+                  respawns_total=None, native_ownership_verified=False)
+    if not doc:
+        return result
+    result['state'] = 'invalid'
+    states = {'running', 'degraded', 'worker_starting', 'holding', 'stopped', 'hold_cleanup_unconfirmed'}
+    if (not isinstance(doc, dict) or doc.get('schema') != 'KHATTRI_CORE_SUPERVISOR_V1'
+            or doc.get('loop') != 'watch' or not isinstance(doc.get('supervisor_state'), str)
+            or doc.get('supervisor_state') not in states
+            or doc.get('publish_authorized') is not False):
+        return result
+    roles = doc.get('sidecars')
+    count = doc.get('respawns_total')
+    if not isinstance(roles, dict) or type(count) is not int or not 0 <= count <= 10000000:
+        return result
+    known = {'worker', 'KHATTRI-AUTO-UPDATER', 'KHATTRI-DRIVE-MIRROR',
+             'KHATTRI-KEEP-AWAKE', 'KHATTRI-NIGHTLY-STATUS', 'KHATTRI-SCHEDULER'}
+    if any(role not in known or not isinstance(row, dict) or row.get('state') != 'owned_running'
+           for role, row in roles.items()):
+        return result
+    stamp = source_observation(doc.get('generated_utc'), now=now, max_age_seconds=180)
+    for key in ('state', 'observed_utc', 'observed_ist', 'age_seconds'):
+        result[key] = stamp[key]
+    if stamp['state'] == 'current':
+        result.update(reported_state=doc['supervisor_state'], owned_roles_reported=len(roles),
+                      respawns_total=count)
+    return result
+
+
 def consolidated_status(snapshot: dict) -> dict:
     """One redacted view of existing observations, never a live-process claim."""
     sources = snapshot['source_observations']
@@ -546,6 +578,7 @@ def consolidated_status(snapshot: dict) -> dict:
                 scope=snapshot['observation_scope'], generated_utc=snapshot['generated_utc'],
                 generated_ist=snapshot['generated_ist'], laptop_worker=worker,
                 scheduler=signal('scheduler', health['scheduler_tick_utc']),
+                supervisor=snapshot['supervisor'],
                 updater=dict(state=sources['updater']['state'],
                              age_seconds=sources['updater'].get('age_seconds'),
                              version=health['updater_version']),
@@ -603,6 +636,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
             "google_drive_folder_ids": DRIVE_IDS,
             "github_repositories": [GITHUB_REPOSITORY],
         },
+        "supervisor": supervisor_observation(_json(runtime / 'core-supervisor-status.json'), now=now),
         "verification": verification,
         "readiness": readiness,
         "recorded_tests": tests,

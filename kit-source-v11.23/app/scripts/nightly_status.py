@@ -738,6 +738,42 @@ def _write_once(kit_root: Path, runtime: Path, out: Path) -> int:
     except Exception:
         print("TELEGRAM_MILESTONE_HOLD reason=local_hook_failed", flush=True)
 
+    # Separate, independently-gated 5-channel (CH1/CH2/CH3/Instagram/Facebook)
+    # readiness snapshot. Distinct env var from the CH1 upload-milestone hook
+    # above on purpose: this is a different message with a different purpose
+    # (owner's "how far along is everything" check-in), not a CH1 publish
+    # event. Opt-in only, same as the hook above; never fatal to this writer.
+    if os.environ.get("KHATTRI_CHANNEL_READINESS_NOTIFY") == "1":
+        try:
+            # channel_readiness_notifier.py imports its sibling
+            # telegram_status_notifier.py as a top-level module (not via
+            # run_path), so its own script directory must be on sys.path for
+            # that import to resolve; restore sys.path afterward either way.
+            scripts_dir = str(Path(__file__).resolve().parent)
+            _path_added = scripts_dir not in sys.path
+            if _path_added:
+                sys.path.insert(0, scripts_dir)
+            try:
+                import importlib.util as _ilu
+                _spec = _ilu.spec_from_file_location(
+                    "channel_readiness_notifier",
+                    Path(__file__).resolve().with_name("channel_readiness_notifier.py"),
+                )
+                readiness = _ilu.module_from_spec(_spec)
+                _spec.loader.exec_module(readiness)
+            finally:
+                if _path_added:
+                    try:
+                        sys.path.remove(scripts_dir)
+                    except ValueError:
+                        pass
+            repo_root = readiness.REPO_ROOT
+            env_path = repo_root / ".env"
+            sent, _msg = readiness.notify_channels_once(repo_root, env_path)
+            print("CHANNEL_READINESS_NOTIFY_" + ("SENT" if sent else "HELD"), flush=True)
+        except Exception:
+            print("CHANNEL_READINESS_NOTIFY_HOLD reason=local_hook_failed", flush=True)
+
     # Defensive summary: the error-shape file lacks full-shape keys, and a
     # summary print must never be what kills the writer.
     w = status.get("worker", {}) if isinstance(status, dict) else {}

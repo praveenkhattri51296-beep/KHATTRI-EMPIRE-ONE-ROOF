@@ -425,3 +425,55 @@ closes, since CH3 and Facebook both structurally depend on it and Instagram's
 own content still needs a real (non-placeholder) creative pass. This is the
 correct stopping point for autonomous work right now — not a gap to paper
 over with a fake pass.
+
+## 12. Live "real score at any level" Telegram wiring for all 5 channels (2026-11-30)
+
+Standing owner requirement: the real current score for every channel (CH1,
+CH2, CH3, Instagram, Facebook) must reach the owner's phone via Telegram
+continuously, at any value — not only at 100/100. The score-reading side of
+this (`kit-source-v11.23/app/scripts/channel_readiness_notifier.py`, built
+earlier this session) already existed and reads all five channels' real
+local score files with zero invented numbers. What was missing was wiring it
+into the kit's existing nightly cycle so it actually runs on its own without
+a human remembering to call it by hand.
+
+- `kit-source-v11.23/app/scripts/nightly_status.py` — added a second,
+  independently opt-in-gated hook (env var `KHATTRI_CHANNEL_READINESS_NOTIFY`,
+  distinct from the pre-existing `KHATTRI_TELEGRAM_MILESTONES` CH1
+  upload-milestone hook — different message, different purpose, must not be
+  conflated) that calls `channel_readiness_notifier.py`'s
+  `notify_channels_once()` once per nightly run. Loaded via
+  `importlib.util.spec_from_file_location` with the scripts directory
+  temporarily added to `sys.path` (required because
+  `channel_readiness_notifier.py` imports its sibling
+  `telegram_status_notifier.py` as a top-level module), restored afterward
+  either way. Never fatal to the nightly writer: any failure is caught and
+  logged as `CHANNEL_READINESS_NOTIFY_HOLD reason=local_hook_failed`, and the
+  nightly status file is written regardless of whether the readiness
+  notification succeeded, held, or errored.
+- Still zero literal network-call substrings in `nightly_status.py`'s own
+  source (enforced by `tests/test_kit_v1123.py::test_no_wipe_or_network_in_nightly`);
+  the actual Telegram HTTP call, when it happens, lives only inside
+  `telegram_status_notifier.py`'s already-reviewed `send_telegram_message`,
+  and only fires when `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` are present —
+  with no credentials configured in this sandbox, every run today correctly
+  holds with 0 network calls (confirmed by hand-running the hook against a
+  throwaway kit root).
+- Added `tests/test_kit_v1123.py::test_channel_readiness_hook_is_opt_in_and_never_fatal`
+  (hook is silent and the writer still succeeds with the env var unset) and
+  `::test_channel_readiness_hook_fires_when_opted_in_with_zero_network` (hook
+  fires and reports SENT/HELD, writer still succeeds, with the env var set).
+  Updated the file's reviewed-drift SHA-256 pin for `nightly_status.py` in
+  the same test file to match the new source.
+- Full `tests/test_kit_v1123.py` run: **161 passed, 279 subtests passed.**
+  Two pre-existing, unrelated failures in `tests/test_kit_v1123_loop.py`
+  (`test_trio_layout_and_counts`, `test_packaged_ch2_boards_match_current_canonical_planning_sources`)
+  confirmed via `git stash` to fail identically without this change — not
+  caused by this work.
+- What still needs the owner's own one-time setup (cannot be done from this
+  sandbox): setting `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` in `.env` and
+  actually scheduling `nightly_status.py` to run periodically (e.g. via
+  `sovereign_scheduler.py` or the Windows task already used for other kit
+  jobs) with `KHATTRI_CHANNEL_READINESS_NOTIFY=1` set. The code path is real
+  and tested; only the owner's credentials and the always-on run loop are
+  outside this sandbox's reach.

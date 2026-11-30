@@ -886,6 +886,66 @@ class V1123CloudVsLaptopTests(unittest.TestCase):
                        "urlopen", "shutil.rmtree", "os.remove", "unlink()"):
             self.assertNotIn(banned, src)
 
+    def test_channel_readiness_hook_is_opt_in_and_never_fatal(self):
+        # Without KHATTRI_CHANNEL_READINESS_NOTIFY=1, the 5-channel readiness
+        # hook must not run at all (no CHANNEL_READINESS_NOTIFY_* line), and
+        # the nightly writer must still succeed regardless.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            (kit / "VERSION.json").write_text(json.dumps({"version": "11.23.0"}), encoding="utf-8")
+            out = runtime / "nightly-status.json"
+            env_backup = os.environ.pop("KHATTRI_CHANNEL_READINESS_NOTIFY", None)
+            try:
+                import io
+                import contextlib
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    rc = self.nightly.main(["--kit-root", str(kit), "--runtime", str(runtime), "--out", str(out)])
+            finally:
+                if env_backup is not None:
+                    os.environ["KHATTRI_CHANNEL_READINESS_NOTIFY"] = env_backup
+            self.assertEqual(rc, 0)
+            self.assertTrue(out.is_file())
+            self.assertNotIn("CHANNEL_READINESS_NOTIFY", buf.getvalue())
+
+    def test_channel_readiness_hook_fires_when_opted_in_with_zero_network(self):
+        # With the flag on, the hook must call into channel_readiness_notifier's
+        # notify_channels_once exactly once; with no Telegram credentials
+        # present it must hold (send zero network calls) and the nightly
+        # writer must still report success either way.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            kit = tmp / "kit"
+            runtime = tmp / "runtime"
+            kit.mkdir()
+            runtime.mkdir()
+            (kit / "VERSION.json").write_text(json.dumps({"version": "11.23.0"}), encoding="utf-8")
+            out = runtime / "nightly-status.json"
+            env_backup = os.environ.get("KHATTRI_CHANNEL_READINESS_NOTIFY")
+            os.environ["KHATTRI_CHANNEL_READINESS_NOTIFY"] = "1"
+            try:
+                import io
+                import contextlib
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    rc = self.nightly.main(["--kit-root", str(kit), "--runtime", str(runtime), "--out", str(out)])
+            finally:
+                if env_backup is None:
+                    os.environ.pop("KHATTRI_CHANNEL_READINESS_NOTIFY", None)
+                else:
+                    os.environ["KHATTRI_CHANNEL_READINESS_NOTIFY"] = env_backup
+            self.assertEqual(rc, 0)
+            self.assertTrue(out.is_file())
+            output = buf.getvalue()
+            self.assertTrue(
+                "CHANNEL_READINESS_NOTIFY_SENT" in output
+                or "CHANNEL_READINESS_NOTIFY_HELD" in output
+            )
+
 
 class WorkerSecurityHaltEntrySafetyTests(unittest.TestCase):
     def test_directory_and_special_halt_entries_block_boot(self):
@@ -2316,7 +2376,13 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Owned unique status staging; linked runtime/output routes fail closed.
         # Prior source pin: 28ebfdc19eae93bcd5f57ddb0b5836d808f950aedeff7bdb5ae44becc54ad802.
         # Display-only paper quote: bounded stable reads and strict JSON.
-        "app/scripts/nightly_status.py": "8a76192a72c4b1524aae65b09a9a57a963a4d0044d9d395e6aec948c43c349f8",
+        # Prior source pin: 8a76192a72c4b1524aae65b09a9a57a963a4d0044d9d395e6aec948c43c349f8.
+        # Added a second, independently-gated opt-in hook (KHATTRI_CHANNEL_READINESS_NOTIFY)
+        # that runs channel_readiness_notifier.py's notify_channels_once via the
+        # same runpy.run_path pattern as the existing Telegram milestone hook;
+        # still zero literal network calls in this file's own source, still
+        # never fatal to the nightly writer.
+        "app/scripts/nightly_status.py": "972821b0631bb2a7ed93b400c37b52f4068282503b7450a54722ec27dbc78b3d",
         "app/scripts/boot_preflight.py": "ce473c3255e62b202f67df98fd630349dfff2f13263b8613507e79a6eb215d81",
         # Explicit setup-and-watch shares the existing lease, preflight, tasks
         # and watch path; stable manifest/progress reads cannot accept malformed

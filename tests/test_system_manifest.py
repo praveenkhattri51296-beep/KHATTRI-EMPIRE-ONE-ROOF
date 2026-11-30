@@ -906,3 +906,29 @@ class NonblockingCoordinationObservationTests(unittest.TestCase):
             snapshot=module.build_manifest(root,runtime,now=now)
             self.assertEqual(snapshot['coordination']['state'],'no_overlap_reported_not_permission')
             self.assertEqual(path.read_bytes(),original);self.assertEqual(len(list(runtime.iterdir())),1)
+
+
+class UpdateReadinessProgressTests(unittest.TestCase):
+    def test_progress_advances_without_authorizing_merge_or_deploy(self):
+        tests={};coord={};ready={}
+        def view(): return module.update_readiness_progress(tests,coord,ready)
+        self.assertEqual(view()['scoped_progress_percent'],0)
+        tests.update(state='recorded',passed=4,failed=0,errors=0)
+        self.assertEqual(view()['scoped_progress_percent'],25)
+        coord['state']='no_overlap_reported_not_permission'
+        self.assertEqual(view()['scoped_progress_percent'],50)
+        ready['pr_state']='snapshot_checks_passed_not_authorization'
+        self.assertEqual(view()['scoped_progress_percent'],75)
+        ready['correlated_records']=len(module.EVIDENCE_AREAS)
+        result=view();self.assertEqual(result['scoped_progress_percent'],100)
+        self.assertIsNone(result['overall_completion_percent'])
+        self.assertFalse(result['merge_authorized']);self.assertFalse(result['deployment_authorized'])
+        self.assertIn('cutover',result['deploy_status'])
+        tests['failed']=1
+        self.assertEqual(view()['repo_status'],'hold');self.assertEqual(view()['merge_status'],'hold')
+
+    def test_stale_tests_and_busy_coordination_regress_not_sticky_green(self):
+        result=module.update_readiness_progress(dict(state='stale',passed=4,failed=0,errors=0),
+            dict(state='operation_inflight'),{})
+        self.assertEqual(result['scoped_progress_percent'],0)
+        self.assertFalse(result['active_loops_modified'])

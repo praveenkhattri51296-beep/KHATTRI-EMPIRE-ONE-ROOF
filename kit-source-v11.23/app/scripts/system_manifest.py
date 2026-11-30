@@ -508,6 +508,27 @@ def _coordination_file(runtime: Path, *, expected_head: object, now: datetime) -
     return coordination_observation(doc, expected_head=expected_head, now=now)
 
 
+def update_readiness_progress(tests: dict, coordination: dict, readiness: dict) -> dict:
+    """Advance a fixed scoped evidence meter; never manufacture overall acceptance."""
+    tests_pass = (tests.get('state') == 'recorded' and tests.get('failed') == 0
+                  and tests.get('errors') == 0 and type(tests.get('passed')) is int
+                  and tests['passed'] > 0)
+    idle = coordination.get('state') == 'no_overlap_reported_not_permission'
+    pr_pass = readiness.get('pr_state') == 'snapshot_checks_passed_not_authorization'
+    proof_pass = (readiness.get('correlated_records') == len(EVIDENCE_AREAS))
+    milestones = dict(repo_tests=tests_pass, coordination=idle, pr_snapshot=pr_pass,
+                      supplied_proof_coverage=proof_pass)
+    return dict(schema='KHATTRI_UPDATE_PROGRESS_V1',
+                scope='four_supplied_evidence_milestones_not_overall_completion',
+                milestones=milestones, completed=sum(milestones.values()), required=4,
+                scoped_progress_percent=25 * sum(milestones.values()),
+                repo_status='recorded_tests_passed' if tests_pass else 'hold',
+                merge_status='candidate_requires_independent_checks_and_lease' if tests_pass and idle and pr_pass else 'hold',
+                deploy_status='hold_reviewed_pinned_cutover_and_native_acceptance_required',
+                overall_completion_percent=None, merge_authorized=False,
+                deployment_authorized=False, active_loops_modified=False)
+
+
 def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None) -> dict:
     now = datetime.now(timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
@@ -520,6 +541,8 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
     updater = _json(runtime / "auto-updater-status.json")
     verification = _verification_file_observation(runtime, version, now=now)
     tests = _recorded_test_file(runtime, version, now=now)
+    coordination = _coordination_file(runtime, expected_head=version.get('main_commit'), now=now)
+    readiness = readiness_summary(verification)
     jobs = scheduler.get("jobs")
     known_jobs = {"integrity", "thermal", "suite", "backup", "stage1", "e4d", "storage"}
     return {
@@ -551,9 +574,10 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
             "github_repositories": [GITHUB_REPOSITORY],
         },
         "verification": verification,
-        "readiness": readiness_summary(verification),
+        "readiness": readiness,
         "recorded_tests": tests,
-        "coordination": _coordination_file(runtime, expected_head=version.get('main_commit'), now=now),
+        "coordination": coordination,
+        "update_progress": update_readiness_progress(tests, coordination, readiness),
         "channel_preparation": channel_preparation_observation(nightly, now=now, version=version),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,

@@ -49,6 +49,23 @@ owner's machine, not inside this chat.
 Steps 3-5 share one research/decision engine — building it once and pointing
 all three at it is the efficient path, instead of three separate systems.
 
+### Correction from owner (2026-11-30) — do not ask for creative specs
+
+Owner explicitly said: the 1-day/1-week time is for the SYSTEM to research and
+decide everything itself for Instagram, Facebook, and CH3 — persona, content
+style, strategy, all of it. The owner deliberately gave zero creative
+direction for these and does not want to be asked for it. **Stop asking the
+owner what Instagram's persona should look like, what Facebook's strategy
+should be, or what CH3 should post — the system must decide those itself from
+research, document the decision it made, and move forward.** The owner should
+only ever need the one life-time double-click; no recurring questions before
+or after. The only things still legitimately needing the owner directly are:
+one-time account/API credentials, one-time legal/consent signatures, and
+anything with real legal/safety risk (e.g. undisclosed-AI-persona policy risk)
+where a silent wrong default could get an account banned or create legal
+exposure — those get flagged with the safe default already chosen, not posed
+as an open question.
+
 ## 1. CH2 (ToonBaaZi) character voice casting
 
 Source of truth file: `toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json`

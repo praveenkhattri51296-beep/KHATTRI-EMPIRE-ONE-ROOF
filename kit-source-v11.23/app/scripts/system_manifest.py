@@ -449,6 +449,65 @@ def channel_preparation_observation(nightly: object, *, now: datetime, version: 
     return result
 
 
+def coordination_observation(doc: object, *, expected_head: object, now: datetime) -> dict:
+    """Advisory overlap detection, not a lock, live probe or merge permission."""
+    result = dict(schema='KHATTRI_COORDINATION_OBSERVATION_V1', state='missing',
+                  scope='supplied_observation_only_not_a_lock', watcher='unknown',
+                  active_loops='unknown', progress_updates=None, self_improvement_updates=None,
+                  merge_sync_gate='hold', execution_authorized=False, merge_authorized=False,
+                  deployment_authorized=False, network_calls=0, files_written=False)
+    if doc is None:
+        return result
+    result['state'] = 'invalid'
+    if (not isinstance(doc, dict) or doc.get('schema') != 'KHATTRI_COORDINATION_STATUS_V1'
+            or not isinstance(expected_head, str) or not re.fullmatch(r'[0-9a-f]{40}', expected_head)):
+        return result
+    stamp = source_observation(doc.get('observed_utc'), now=now, max_age_seconds=90)
+    result['observation'] = stamp
+    if stamp['state'] != 'current':
+        result['state'] = 'observation_' + stamp['state']
+        return result
+    for key in ('repo_head', 'watcher_head'):
+        value = doc.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{40}', value):
+            return result
+        if value != expected_head:
+            result['state'] = 'head_mismatch'
+            return result
+    watcher = doc.get('watcher')
+    if (watcher not in ('idle', 'polling', 'syncing') or type(doc.get('merge_inflight')) is not bool
+            or type(doc.get('sync_inflight')) is not bool or type(doc.get('loops_running')) is not bool
+            or (watcher == 'syncing') != doc['sync_inflight']):
+        return result
+    for key in ('progress_updates', 'self_improvement_updates'):
+        value = doc.get(key)
+        if type(value) is not int or not 0 <= value <= 10000000:
+            return result
+    result.update(watcher='reported_' + watcher,
+                  active_loops='reported_running' if doc['loops_running'] else 'reported_not_running',
+                  progress_updates=doc['progress_updates'], self_improvement_updates=doc['self_improvement_updates'])
+    if doc['merge_inflight'] or doc['sync_inflight']:
+        result['state'] = 'overlap_reported' if doc['merge_inflight'] and doc['sync_inflight'] else 'operation_inflight'
+    else:
+        result['state'] = 'no_overlap_reported_not_permission'
+        result['merge_sync_gate'] = 'independent_lease_and_required_checks_still_required'
+    return result
+
+
+def _coordination_file(runtime: Path, *, expected_head: object, now: datetime) -> dict:
+    path = runtime / 'coordination-status.json'
+    doc = _json(path)
+    if not doc:
+        try:
+            _plain_route(path.absolute().parent)
+            path.lstat()
+        except FileNotFoundError:
+            doc = None
+        except OSError:
+            pass
+    return coordination_observation(doc, expected_head=expected_head, now=now)
+
+
 def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None) -> dict:
     now = datetime.now(timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
@@ -494,6 +553,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
         "verification": verification,
         "readiness": readiness_summary(verification),
         "recorded_tests": tests,
+        "coordination": _coordination_file(runtime, expected_head=version.get('main_commit'), now=now),
         "channel_preparation": channel_preparation_observation(nightly, now=now, version=version),
         "health": {
             "heartbeat_ok": heartbeat.get("ok") if type(heartbeat.get("ok")) is bool else None,

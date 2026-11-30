@@ -858,3 +858,51 @@ class KitLocalSelfCheckTests(unittest.TestCase):
             self.assertEqual(module.main(['--kit-root',td,'--self-check']),0)
             result=json.loads(output.getvalue());self.assertEqual(result['network_calls'],0)
             self.assertFalse(result['files_written']);self.assertEqual(list(Path(td).iterdir()),[])
+
+
+class NonblockingCoordinationObservationTests(unittest.TestCase):
+    def fixture(self):
+        from datetime import datetime, timezone
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        doc=dict(schema='KHATTRI_COORDINATION_STATUS_V1',observed_utc=now.isoformat(),
+                 repo_head='a'*40,watcher_head='a'*40,watcher='polling',merge_inflight=False,
+                 sync_inflight=False,loops_running=True,progress_updates=3,self_improvement_updates=1)
+        return doc,now
+
+    def test_fresh_clear_snapshot_never_grants_merge_or_stops_loops(self):
+        import copy
+        doc,now=self.fixture();original=copy.deepcopy(doc)
+        result=module.coordination_observation(doc,expected_head='a'*40,now=now)
+        self.assertEqual(result['state'],'no_overlap_reported_not_permission')
+        self.assertEqual(result['watcher'],'reported_polling');self.assertEqual(result['active_loops'],'reported_running')
+        self.assertFalse(result['merge_authorized']);self.assertFalse(result['files_written']);self.assertEqual(doc,original)
+
+    def test_busy_and_overlap_hold_without_losing_reported_progress(self):
+        for merge,sync,state in ((True,False,'operation_inflight'),(False,True,'operation_inflight'),(True,True,'overlap_reported')):
+            doc,now=self.fixture();doc.update(merge_inflight=merge,sync_inflight=sync,watcher='syncing' if sync else 'idle')
+            result=module.coordination_observation(doc,expected_head='a'*40,now=now)
+            self.assertEqual(result['state'],state);self.assertEqual(result['merge_sync_gate'],'hold')
+            self.assertEqual(result['progress_updates'],3);self.assertEqual(result['self_improvement_updates'],1)
+
+    def test_stale_future_mismatch_and_malformed_inputs_never_claim_live_clear(self):
+        from datetime import timedelta
+        doc,now=self.fixture()
+        for delta,state in ((91,'observation_stale'),(-1,'observation_future')):
+            result=module.coordination_observation(doc,expected_head='a'*40,now=now+timedelta(seconds=delta))
+            self.assertEqual(result['state'],state);self.assertEqual(result['active_loops'],'unknown')
+        doc['watcher_head']='b'*40
+        self.assertEqual(module.coordination_observation(doc,expected_head='a'*40,now=now)['state'],'head_mismatch')
+        for key,value in (('progress_updates',True),('watcher','private-do-not-forward'),('sync_inflight',True)):
+            doc,now=self.fixture();doc[key]=value
+            result=module.coordination_observation(doc,expected_head='a'*40,now=now)
+            self.assertEqual(result['state'],'invalid');self.assertNotIn('private-do-not-forward',json.dumps(result))
+
+    def test_manifest_reads_only_expected_record_and_does_not_write(self):
+        doc,now=self.fixture()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            (root/'VERSION.json').write_text(json.dumps({'main_commit':'a'*40}))
+            path=runtime/'coordination-status.json';path.write_text(json.dumps(doc));original=path.read_bytes()
+            snapshot=module.build_manifest(root,runtime,now=now)
+            self.assertEqual(snapshot['coordination']['state'],'no_overlap_reported_not_permission')
+            self.assertEqual(path.read_bytes(),original);self.assertEqual(len(list(runtime.iterdir())),1)

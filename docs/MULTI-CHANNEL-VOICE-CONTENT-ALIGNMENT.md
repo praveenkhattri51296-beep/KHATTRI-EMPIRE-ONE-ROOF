@@ -211,3 +211,47 @@ exists anywhere in Drive/Dropbox**, confirmed by exhausting every candidate
 found. Instagram and Facebook have no real content yet — only time slots. The
 "system decides everything automatically" idea for CH2/CH3/Instagram/Facebook
 is a direction to build, not something already running.
+
+## 6. Readiness-score notification (2026-11-30) — what "final gate" actually means now
+
+Owner's refined definition, locked: the final gate is **not** a content
+review. It is a single double-click the owner performs only *after* being
+notified that a channel's score has reached its target (ideally 100/100).
+Before that notification ever fires, the owner must not be asked anything —
+research, building, testing, auditing and scoring all happen with zero owner
+involvement.
+
+**Built this session:** `kit-source-v11.23/app/scripts/channel_readiness_notifier.py`
+(+ `tests/test_channel_readiness_notifier.py`). It is a read-only extension of
+the existing trading-system notifier (`telegram_status_notifier.py`) — it
+reuses that file's hardened primitives (`load_dotenv_file`, `_read_json`,
+`_message_safe`, `send_telegram_message`) instead of re-implementing message
+safety or Telegram delivery, so it inherits the same guarantees: no network
+call happens unless `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` are present, and it
+never writes to any lock/workboard file.
+
+What it does today: reads `config/ultimate-master-workboard.json`'s existing
+`score_lines` (the real CH1/CH2 scores already on record, e.g. CH1 83/100,
+CH2 36/100) plus the CH2 voice-cast lock file, and sends one plaintext status
+card naming every channel's score — including CH3/Instagram/Facebook as an
+honest `0/100 [NOT_BUILT]` since no research/decision engine exists for them
+yet. This reuses the Telegram `.env` the owner already has on their laptop
+from the trading project — **no access to the separate trading repo was
+needed**, only the pattern already present in this repo.
+
+What it does **not** do yet, and still needs building:
+- An actual 0–100 **scoring engine** per channel that runs research/build/
+  test/audit steps and produces the score (today the notifier only reports
+  scores that already exist in the workboard file — it does not compute them).
+- A **scheduler** that runs this notifier continuously (e.g. a nightly cron/
+  Task Scheduler job) — same as CH1's pattern, this must run on the owner's
+  own machine, not in this sandbox, to be live 24/7.
+- Wiring the "no recurring approval" rule into the actual gate files
+  (`review-status.json`'s `owner_story_approval`, `ultimate-extreme-god-tier.json`'s
+  `blocked_until` lists, `build_master_workboard.py`'s "owner approval" scope
+  text) so those become auto-pass once objective QC passes, instead of a
+  human-approval field — flagged, not yet changed in code.
+- CH3/Instagram/Facebook score inputs don't exist because the channels
+  themselves have no build yet (per sections 2–4 above) — the notifier will
+  pick them up automatically once those pipelines start writing scores into
+  the workboard, no notifier changes needed.

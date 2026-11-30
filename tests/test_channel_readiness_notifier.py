@@ -1,0 +1,61 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kit-source-v11.23" / "app" / "scripts"))
+import channel_readiness_notifier as crn  # noqa: E402
+
+
+class TestChannelReadinessNotifier(unittest.TestCase):
+    def test_build_message_reports_ch1_ch2_scores_and_not_built_channels(self):
+        workboard = {
+            "score_lines": [
+                {"name": "CH1 Unfortunately Human readiness", "earned": 83, "possible": 100, "state": "BLOCKED_OWNER_CONTROL"},
+                {"name": "CH2 Toonbaazi mission readiness", "earned": 36, "possible": 100, "state": "PENDING_LAST_PRESERVED_PLANNING"},
+            ]
+        }
+        voice_lock = {
+            "cast": {
+                "ROCKY": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
+                "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
+                "GOLU": {"identity_state": "NO_USABLE_SAMPLE_IN_DRIVE"},
+                "PROFESSOR": {"identity_state": "PENDING_OWNER_AUDITION"},
+            }
+        }
+        msg = crn.build_readiness_message(workboard, voice_lock)
+        self.assertIn("CH1 (YouTube): 83/100 [BLOCKED_OWNER_CONTROL]", msg)
+        self.assertIn("CH2 (Toonbaazi): 36/100", msg)
+        self.assertIn("voice cast: 2/4 locked", msg)
+        self.assertIn("CH3: 0/100 [NOT_BUILT]", msg)
+        self.assertIn("Instagram: 0/100 [NOT_BUILT]", msg)
+        self.assertIn("Facebook: 0/100 [NOT_BUILT]", msg)
+
+    def test_build_message_handles_missing_or_malformed_score_file(self):
+        msg = crn.build_readiness_message({}, {})
+        self.assertIn("CH1 (YouTube): UNKNOWN", msg)
+        self.assertIn("CH2 (Toonbaazi): UNKNOWN", msg)
+
+    def test_notify_channels_once_sends_zero_network_calls_without_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "ultimate-master-workboard.json").write_text(
+                json.dumps({"score_lines": [
+                    {"name": "CH1 x", "earned": 10, "possible": 100, "state": "X"},
+                ]})
+            )
+            voice_dir = root / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
+            voice_dir.mkdir(parents=True)
+            (voice_dir / "voice-casting-lock.json").write_text(json.dumps({"cast": {}}))
+            with patch.object(crn, "send_telegram_message") as mock_send:
+                ok, msg = crn.notify_channels_once(root, env_path=None)
+            mock_send.assert_not_called()
+            self.assertFalse(ok)
+            self.assertIn("CH1 (YouTube): 10/100 [X]", msg)
+
+
+if __name__ == "__main__":
+    unittest.main()

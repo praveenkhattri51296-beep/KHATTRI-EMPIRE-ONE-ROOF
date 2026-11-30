@@ -325,3 +325,32 @@ evidence-honest approach as the CH2 voice-tool audit in
   the search for the `content_pipeline_engine`/`quality_gate` milestones on
   the CH3/Instagram/Facebook readiness gates (section 7). Those gates still
   score 0 for those milestones until a real script exists on disk.
+
+## 9. Quality-gate milestone built for all three, in parallel (2026-11-30)
+
+Per "karta reh bhai, sab ka equally" — the `quality_gate` milestone (20 pts)
+is now real and identical in spirit, not copy-pasted, across CH3/Instagram/
+Facebook:
+
+- `scripts/ch3_quality_gate.py` — rejects a CH3 draft unless it has a
+  viewer-addressing hook, no banned fear/diagnosis-bait terms, 6–40 shots,
+  only owner-confirmed-locked voice roles (checked against the real
+  `voice-casting-lock.json`, not trusted blindly), and `rights_cleared: true`.
+- `scripts/instagram_quality_gate.py` — rejects a draft unless the AI/
+  animated disclosure is both flagged **and** visibly present in the caption
+  text (enforces the persona decision instead of trusting it stays true), no
+  banned terms, caption under 2200 chars, and any cross-posted CH2/CH3 source
+  has already passed its own channel's QC.
+- `scripts/facebook_quality_gate.py` — rejects a draft unless the source
+  channel is CH2/CH3, the source is rights-cleared and QC-passed, a caption
+  track is attached (sound-off-first viewing), and no banned terms.
+
+All three reuse CH1's existing `fearbait_terms`/hook-pattern checks
+(`scripts/ch1_launch_schedule_gate.py`) instead of re-implementing that
+safety logic per channel.
+
+**Live score after this (same moment, all three, parallel): CH3 40/100,
+Instagram 40/100, Facebook 40/100.** CH1 stays 83/100, CH2 stays 36/100 —
+neither was touched. Next milestone for all three in parallel: the
+decision/content-pipeline engine itself (research → draft asset), which is
+what the quality gates above will start actually being run against.

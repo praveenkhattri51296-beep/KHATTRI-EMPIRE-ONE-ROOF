@@ -9,21 +9,22 @@ import instagram_readiness_gate as gate  # noqa: E402
 
 
 class TestInstagramReadinessGate(unittest.TestCase):
-    def test_current_repo_state_reflects_the_one_real_decision_made_so_far(self):
+    def test_current_repo_state_reflects_the_real_milestones_met_so_far(self):
         # As of 2026-11-30 the system autonomously decided Instagram's persona
-        # strategy (config/instagram-persona-strategy.json) but has not yet
-        # built the content/posting/QC engine or produced a first post.
+        # strategy (config/instagram-persona-strategy.json) and built its
+        # automated quality gate (scripts/instagram_quality_gate.py), but has
+        # not yet built the content/posting engine or produced a first post.
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "Instagram")
         self.assertEqual(report["possible"], 100)
-        self.assertEqual(report["earned"], 20)
+        self.assertEqual(report["earned"], 40)
         self.assertEqual(report["state"], "IN_PROGRESS")
         self.assertEqual(len(report["score_lines"]), 5)
         passed = {line["name"]: line["earned"] for line in report["score_lines"]}
         self.assertEqual(passed["Instagram persona_strategy_decided"], 20)
         self.assertEqual(passed["Instagram content_pipeline_engine"], 0)
         self.assertEqual(passed["Instagram posting_automation_engine"], 0)
-        self.assertEqual(passed["Instagram quality_gate"], 0)
+        self.assertEqual(passed["Instagram quality_gate"], 20)
         self.assertEqual(passed["Instagram first_post_ready"], 0)
 
     def test_score_rises_only_when_real_evidence_files_appear(self):

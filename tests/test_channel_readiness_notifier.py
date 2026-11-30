@@ -66,16 +66,16 @@ class TestChannelReadinessNotifier(unittest.TestCase):
             self.assertIn("CH3: UNKNOWN (readiness gate missing or malformed)", msg)
 
     def test_notify_channels_once_against_real_repo_reports_live_gate_scores(self):
-        # As of 2026-11-30 CH3/Instagram/Facebook each have exactly one real
-        # milestone met (their autonomous content-direction decision) and
-        # nothing faked beyond it.
+        # As of 2026-11-30 CH3/Instagram/Facebook each have exactly two real
+        # milestones met (their autonomous content-direction decision and
+        # their automated quality gate) and nothing faked beyond it.
         with patch.object(crn, "send_telegram_message") as mock_send:
             ok, msg = crn.notify_channels_once(crn.REPO_ROOT, env_path=None)
         mock_send.assert_not_called()
         self.assertFalse(ok)
-        self.assertIn("CH3: 20/100 [IN_PROGRESS]", msg)
-        self.assertIn("Instagram: 20/100 [IN_PROGRESS]", msg)
-        self.assertIn("Facebook: 20/100 [IN_PROGRESS]", msg)
+        self.assertIn("CH3: 40/100 [IN_PROGRESS]", msg)
+        self.assertIn("Instagram: 40/100 [IN_PROGRESS]", msg)
+        self.assertIn("Facebook: 40/100 [IN_PROGRESS]", msg)
 
 
 if __name__ == "__main__":

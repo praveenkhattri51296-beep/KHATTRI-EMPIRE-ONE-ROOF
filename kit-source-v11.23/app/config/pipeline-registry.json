@@ -20,6 +20,13 @@
       "dry_run_only": true,
       "external_publish": false,
       "destructive_actions": false
+    },
+    "v1-proof-precheck.yml": {
+      "purpose": "manual report-only public readiness contract validation; no checkout, credentials, merge or deployment",
+      "schedule": null,
+      "dry_run_only": true,
+      "external_publish": false,
+      "destructive_actions": false
     }
   },
   "retired_workflows": [

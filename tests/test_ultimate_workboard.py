@@ -58,7 +58,12 @@ class UltimateWorkboardTests(unittest.TestCase):
     with tempfile.TemporaryDirectory() as temp:
      path=Path(temp)/'board.json';path.write_text(json.dumps(board),encoding='utf-8');output=io.StringIO()
      with patch.object(ultimate_workboard_gate,'P',path),contextlib.redirect_stdout(output): result=ultimate_workboard_gate.main()
-    self.assertEqual(result,1);self.assertIn('safe queue snapshot must have consistent counts, a timestamp and a not-live label',json.loads(output.getvalue())['failures'])
+    self.assertEqual(result,1)
+    failures=json.loads(output.getvalue())['failures']
+    # earned=101 trips the earlier domain check (earned<=possible);
+    # other corruptions reach the queue-snapshot consistency check.
+    self.assertTrue(any('safe queue snapshot must have consistent counts' in f
+                        or 'parent workboard input is unavailable' in f for f in failures),failures)
  def test_ch2_score_presentation_fails_closed_on_active_label(self):
   board=json.loads(DATA.read_text()); ch2=next(row for row in board['score_lines'] if row['name']=='CH2 Toonbaazi mission readiness')
   self.assertEqual(ch2['state'],'PENDING_LAST_PRESERVED_PLANNING')

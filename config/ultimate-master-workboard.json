@@ -12,16 +12,16 @@
     {
       "emoji": "🏆",
       "name": "Overall mission completion",
-      "earned": 46,
+      "earned": 35,
       "possible": 100,
       "state": "ATTENTION"
     },
     {
       "emoji": "🎭",
       "name": "CH1 Unfortunately Human readiness",
-      "earned": 83,
+      "earned": 47,
       "possible": 100,
-      "weighted_points": "25/30",
+      "weighted_points": "14/30",
       "state": "BLOCKED_OWNER_CONTROL"
     },
     {
@@ -138,7 +138,7 @@
       "emoji": "🎭",
       "name": "CH1 Owner Control",
       "score_name": "owner-control readiness",
-      "score": 83,
+      "score": 47,
       "process_completion": 100,
       "process_state": "PORTABLE_V10_SECURE_REPLACEMENT_READY",
       "next": "CH1 owner control is not yet verified; consult the live receipt gate for the exact blocker",

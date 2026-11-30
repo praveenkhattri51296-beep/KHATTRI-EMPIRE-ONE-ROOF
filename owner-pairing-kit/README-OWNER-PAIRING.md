@@ -39,6 +39,15 @@ or in this repository.
 - Nothing here reads, moves, deletes, or hashes any file outside the one
   identity folder it creates.
 
+## Easiest path: one double-click
+
+Double-click **`0-START-HERE.cmd`**. It just runs steps 1 and 2 below for you,
+one after another, in the same window — it adds no new capability of its
+own, does not touch the network, and still never shows, copies, or uploads
+the private key. When it says `DONE`, copy the fingerprint text it shows you
+and send that back here. If you would rather run the two steps yourself, or
+want to see exactly what each one does first, use steps 1 and 2 directly.
+
 ## Steps
 
 1. **`1-GENERATE-LOCAL-IDENTITY.cmd`** — double-click it. It uses the

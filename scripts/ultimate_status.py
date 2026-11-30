@@ -240,7 +240,7 @@ def main() -> int:
             "expected_handle": {"earned":4 if ch1_checks.get("handle_config",{}).get("state")=="PASS" else 0,"possible":4,"passed":ch1_checks.get("handle_config",{}).get("state")=="PASS"},
             "branding_integrity": {"earned":5 if ch1_checks.get("branding_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("branding_integrity",{}).get("state")=="PASS"},
             "verifier_package_integrity": {"earned":5 if ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS" else 0,"possible":5,"passed":ch1_checks.get("verifier_package_integrity",{}).get("state")=="PASS"},
-            "portable_verifier_owner_run": {"earned":0,"possible":5,"passed":False},
+            "portable_verifier_owner_run": {"earned":5 if ch1_checks.get("portable_verifier_v10",{}).get("owner_run_verified") is True else 0,"possible":5,"passed":ch1_checks.get("portable_verifier_v10",{}).get("owner_run_verified") is True},
             "local_owner_receipt_gate": {"earned":6 if ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS" else 0,"possible":6,"passed":ch1_checks.get("owner_identity_receipt",{}).get("state")=="PASS"},
             "activation_ready": {"earned":5 if ch1_ready else 0,"possible":5,"passed":ch1_ready},
         },

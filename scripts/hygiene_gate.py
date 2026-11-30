@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import sys
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,7 +65,11 @@ def main() -> int:
     if returned:
         failures.append("retired repository paths returned")
 
-    found_zips = {p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.zip")}
+    # Track repository package policy, not unrelated preserved local artifacts.
+    tracked = subprocess.run(["git", "ls-files", "-z", "--", "*.zip"], cwd=ROOT,
+                             check=True, stdout=subprocess.PIPE).stdout
+    found_zips = {name.decode("utf-8") for name in tracked.split(b"\0") if name}
+    found_zips = {name for name in found_zips if (ROOT / name).is_file()}
     unknown_zips = sorted(found_zips - ALLOWED_ZIPS)
     missing_zips = sorted(ALLOWED_ZIPS - found_zips)
     evidence["unknown_zip_packages"] = unknown_zips
@@ -255,7 +260,7 @@ def main() -> int:
             "authorizes_money_or_trading_action","authorizes_permanent_deletion",
             "claims_complete_laptop_evidence","claims_toonbaazi_release_ready",
         ))
-        and set(continuity.get("current_packages",{}).values()).issubset({p.name for p in ROOT.rglob("*.zip")})
+        and set(continuity.get("current_packages",{}).values()).issubset({Path(name).name for name in found_zips})
     )
     evidence["continuity_contract_safe"] = continuity_safe
     if not continuity_safe:

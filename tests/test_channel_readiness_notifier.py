@@ -10,7 +10,7 @@ import channel_readiness_notifier as crn  # noqa: E402
 
 
 class TestChannelReadinessNotifier(unittest.TestCase):
-    def test_build_message_reports_ch1_ch2_scores_and_not_built_channels(self):
+    def test_build_message_reports_ch1_ch2_and_live_gate_scores(self):
         workboard = {
             "score_lines": [
                 {"name": "CH1 Unfortunately Human readiness", "earned": 83, "possible": 100, "state": "BLOCKED_OWNER_CONTROL"},
@@ -25,18 +25,24 @@ class TestChannelReadinessNotifier(unittest.TestCase):
                 "PROFESSOR": {"identity_state": "PENDING_OWNER_AUDITION"},
             }
         }
-        msg = crn.build_readiness_message(workboard, voice_lock)
+        live_gate_reports = {
+            "CH3": {"earned": 0, "possible": 100, "state": "NOT_BUILT"},
+            "Instagram": {"earned": 20, "possible": 100, "state": "IN_PROGRESS"},
+            "Facebook": {"earned": 100, "possible": 100, "state": "GOD_TIER_100"},
+        }
+        msg = crn.build_readiness_message(workboard, voice_lock, live_gate_reports)
         self.assertIn("CH1 (YouTube): 83/100 [BLOCKED_OWNER_CONTROL]", msg)
         self.assertIn("CH2 (Toonbaazi): 36/100", msg)
         self.assertIn("voice cast: 2/4 locked", msg)
         self.assertIn("CH3: 0/100 [NOT_BUILT]", msg)
-        self.assertIn("Instagram: 0/100 [NOT_BUILT]", msg)
-        self.assertIn("Facebook: 0/100 [NOT_BUILT]", msg)
+        self.assertIn("Instagram: 20/100 [IN_PROGRESS]", msg)
+        self.assertIn("Facebook: 100/100 [GOD_TIER_100]", msg)
 
     def test_build_message_handles_missing_or_malformed_score_file(self):
         msg = crn.build_readiness_message({}, {})
         self.assertIn("CH1 (YouTube): UNKNOWN", msg)
         self.assertIn("CH2 (Toonbaazi): UNKNOWN", msg)
+        self.assertIn("CH3: UNKNOWN (readiness gate missing or malformed)", msg)
 
     def test_notify_channels_once_sends_zero_network_calls_without_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +61,21 @@ class TestChannelReadinessNotifier(unittest.TestCase):
             mock_send.assert_not_called()
             self.assertFalse(ok)
             self.assertIn("CH1 (YouTube): 10/100 [X]", msg)
+            # No scripts/ directory in this isolated root, so the live gates
+            # are honestly reported as unavailable rather than faked as 0.
+            self.assertIn("CH3: UNKNOWN (readiness gate missing or malformed)", msg)
+
+    def test_notify_channels_once_against_real_repo_reports_live_gate_scores(self):
+        # As of 2026-11-30 CH3/Instagram/Facebook each have exactly one real
+        # milestone met (their autonomous content-direction decision) and
+        # nothing faked beyond it.
+        with patch.object(crn, "send_telegram_message") as mock_send:
+            ok, msg = crn.notify_channels_once(crn.REPO_ROOT, env_path=None)
+        mock_send.assert_not_called()
+        self.assertFalse(ok)
+        self.assertIn("CH3: 20/100 [IN_PROGRESS]", msg)
+        self.assertIn("Instagram: 20/100 [IN_PROGRESS]", msg)
+        self.assertIn("Facebook: 20/100 [IN_PROGRESS]", msg)
 
 
 if __name__ == "__main__":

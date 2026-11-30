@@ -15,6 +15,7 @@ Safety invariants (inherited from telegram_status_notifier.py):
 """
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 from typing import Any
 
@@ -31,14 +32,34 @@ VOICE_LOCK_REL = Path(
     "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
 )
 
-# CH3 / Instagram / Facebook have no build pipeline yet (see
-# docs/MULTI-CHANNEL-VOICE-CONTENT-ALIGNMENT.md). These are honest zeros,
-# not placeholders waiting on a score file that doesn't exist.
-_NOT_BUILT_CHANNELS: tuple[tuple[str, str], ...] = (
-    ("CH3", "schedule slot only, no research/decision engine built"),
-    ("Instagram", "IG_STANDBY_1 time slot only, no persona/content built"),
-    ("Facebook", "FB_STANDBY_1 time slot only, no persona/content built"),
+# CH3 / Instagram / Facebook each have their own independent, evidence-only
+# readiness gate (scripts/ch3_readiness_gate.py, scripts/instagram_readiness_gate.py,
+# scripts/facebook_readiness_gate.py). Each is loaded by file path rather than
+# imported off sys.path, so this notifier never silently picks up an
+# unrelated same-named module.
+_LIVE_GATES: tuple[tuple[str, str], ...] = (
+    ("CH3", "ch3_readiness_gate.py"),
+    ("Instagram", "instagram_readiness_gate.py"),
+    ("Facebook", "facebook_readiness_gate.py"),
 )
+
+
+def _load_gate_report(repo_root: Path, filename: str) -> dict[str, Any] | None:
+    path = repo_root / "scripts" / filename
+    if not path.is_file():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        if spec is None or spec.loader is None:
+            return None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        report = module.evaluate(repo_root)
+    except Exception:
+        return None
+    if not isinstance(report, dict):
+        return None
+    return report
 
 
 def _score_line(workboard: dict[str, Any], name_prefix: str) -> tuple[int, str] | None:
@@ -74,7 +95,12 @@ def _voice_cast_summary(voice_lock: dict[str, Any]) -> str:
     return f"voice cast: {locked}/4 locked"
 
 
-def build_readiness_message(workboard: dict[str, Any], voice_lock: dict[str, Any]) -> str:
+def build_readiness_message(
+    workboard: dict[str, Any],
+    voice_lock: dict[str, Any],
+    live_gate_reports: dict[str, dict[str, Any] | None] | None = None,
+) -> str:
+    live_gate_reports = live_gate_reports or {}
     lines = ["CHANNEL READINESS - LOCAL SNAPSHOT", "Not a live platform check; file-based status only", ""]
 
     ch1 = _score_line(workboard, "CH1")
@@ -91,8 +117,18 @@ def build_readiness_message(workboard: dict[str, Any], voice_lock: dict[str, Any
     else:
         lines.append("CH2 (Toonbaazi): UNKNOWN (score file missing or malformed)")
 
-    for name, detail in _NOT_BUILT_CHANNELS:
-        lines.append(f"{name}: 0/100 [NOT_BUILT] - {detail}")
+    for name, _filename in _LIVE_GATES:
+        report = live_gate_reports.get(name)
+        if (
+            isinstance(report, dict)
+            and type(report.get("earned")) is int
+            and type(report.get("possible")) is int
+            and report["possible"] > 0
+            and isinstance(report.get("state"), str)
+        ):
+            lines.append(f"{name}: {report['earned']}/{report['possible']} [{report['state']}]")
+        else:
+            lines.append(f"{name}: UNKNOWN (readiness gate missing or malformed)")
 
     lines.append("")
     lines.append("100/100 on any channel = ready for the owner's one double-click. Below that, still building.")
@@ -107,7 +143,10 @@ def notify_channels_once(repo_root: Path, env_path: Path | None = None) -> tuple
     chat_id = os.environ.get("TELEGRAM_CHAT_ID") or env_vals.get("TELEGRAM_CHAT_ID", "")
     workboard = _read_json(repo_root / WORKBOARD_REL)
     voice_lock = _read_json(repo_root / VOICE_LOCK_REL)
-    msg = build_readiness_message(workboard, voice_lock)
+    live_gate_reports = {
+        name: _load_gate_report(repo_root, filename) for name, filename in _LIVE_GATES
+    }
+    msg = build_readiness_message(workboard, voice_lock, live_gate_reports)
     if not _message_safe(msg, token):
         return False, "CHANNEL READINESS - status withheld: content safety not verified"
     if not token or not chat_id:

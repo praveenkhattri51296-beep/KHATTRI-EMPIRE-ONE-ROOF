@@ -255,3 +255,50 @@ What it does **not** do yet, and still needs building:
   themselves have no build yet (per sections 2–4 above) — the notifier will
   pick them up automatically once those pipelines start writing scores into
   the workboard, no notifier changes needed.
+
+## 7. Parallel build started (2026-11-30) — CH3 / Instagram / Facebook each now have a live, independent gate
+
+Per the owner's explicit "build all 5 in parallel, not one at a time" and
+"show real output starting today" instructions, each of CH3, Instagram and
+Facebook now has its own readiness gate script, scored the same honest,
+evidence-only way as CH1/CH2 (0 until a real artifact exists on disk — never
+hand-set):
+
+- `scripts/ch3_readiness_gate.py` — 5 milestones, 20 points each: content
+  direction decided, trend-research engine, decision engine, quality gate,
+  first asset produced.
+- `scripts/instagram_readiness_gate.py` — same shape: persona/strategy
+  decided, content pipeline, posting automation, quality gate, first post.
+- `scripts/facebook_readiness_gate.py` — same shape: page strategy decided,
+  content pipeline, cross-post integration with CH2/CH3, quality gate, first
+  post.
+
+`kit-source-v11.23/app/scripts/channel_readiness_notifier.py` now loads all
+three live, by file path, instead of hand-coding them as a static "0/100
+NOT_BUILT" line, so the Telegram message always reflects whatever is
+genuinely true on disk right now.
+
+**First real milestone already cleared for all three, autonomously, per the
+"never ask the owner" standing rule:**
+- `config/ch3-content-direction.json` — decided direction: vertical short-form
+  "Toonbaazi Shorts" spin-off clips reusing CH2's IP and already-locked
+  ROCKY/KHATTRI voices, gated behind CH2's own rights clearance.
+- `config/instagram-persona-strategy.json` — decided persona: a **disclosed**
+  AI/animated brand extension of Toonbaazi (not an undisclosed human-passing
+  avatar — that option was already rejected in section 3 for policy/takedown
+  risk and is not being reopened).
+- `config/facebook-content-strategy.json` — decided strategy: cross-post
+  rights-cleared CH2/CH3 clips with native sound-off-friendly captions first,
+  rather than building a third separate original pipeline immediately.
+
+Each file honestly flags that this sandbox cannot browse YouTube/Instagram/
+Facebook to study live trend data — these are reasoned starting directions,
+explicitly revisable once each channel's own `*_trend_research`/analytics
+script exists and runs with real platform access on the owner's machine.
+
+**Current live score for all 5 channels (as of this commit): CH1 83/100,
+CH2 36/100, CH3 20/100, Instagram 20/100, Facebook 20/100.** Next milestone
+for CH3/Instagram/Facebook on all three in parallel: build each channel's own
+research/decision engine script (the next 20 points), reusing free/open-source
+GitHub tooling per the owner's quality-bar requirement (section 0) — not yet
+started.

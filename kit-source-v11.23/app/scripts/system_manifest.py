@@ -813,7 +813,9 @@ def main(argv=None) -> int:
         print(json.dumps(build_manifest(kit_root, runtime), sort_keys=True))
         return 2
     if args.readiness_only:
-        observation = _verification_file_observation(runtime, _json(kit_root / 'VERSION.json'))
+        now = datetime.now(timezone.utc)
+        version = _json(kit_root / 'VERSION.json')
+        observation = _verification_file_observation(runtime, version, now=now)
         pr_path = runtime / 'pr218-readiness.json'
         pr = _json(pr_path)
         if not pr:
@@ -824,8 +826,13 @@ def main(argv=None) -> int:
                 pr = None
             except OSError:
                 pass
-        print(json.dumps(dict(verification=observation, recorded_tests=_recorded_test_file(runtime, _json(kit_root / 'VERSION.json')), readiness=readiness_summary(
-            observation, pr, expected_head=args.expected_head)), sort_keys=True))
+        tests = _recorded_test_file(runtime, version, now=now)
+        readiness = readiness_summary(observation, pr, expected_head=args.expected_head, now=now)
+        coordination = _coordination_file(runtime, expected_head=args.expected_head, now=now)
+        print(json.dumps(dict(verification=observation, recorded_tests=tests, readiness=readiness,
+                              coordination=coordination,
+                              update_progress=update_readiness_progress(tests, coordination, readiness)),
+                         sort_keys=True))
         return 2  # Report only, never a GO or an executor.
     try:
         target = write_manifest(kit_root, runtime)

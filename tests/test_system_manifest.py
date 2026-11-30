@@ -932,3 +932,19 @@ class UpdateReadinessProgressTests(unittest.TestCase):
             dict(state='operation_inflight'),{})
         self.assertEqual(result['scoped_progress_percent'],0)
         self.assertFalse(result['active_loops_modified'])
+
+
+class UnifiedReadinessOutputTests(unittest.TestCase):
+    def test_readiness_cli_includes_coordination_and_progress_without_writes(self):
+        import io
+        from contextlib import redirect_stdout
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);out=io.StringIO()
+            with redirect_stdout(out):
+                code=module.main(['--kit-root',str(root),'--readiness-only','--expected-head','a'*40])
+            doc=json.loads(out.getvalue())
+            self.assertEqual(code,2)
+            self.assertEqual(doc['coordination']['state'],'missing')
+            self.assertEqual(doc['update_progress']['scoped_progress_percent'],0)
+            self.assertFalse(doc['update_progress']['deployment_authorized'])
+            self.assertEqual(list(root.iterdir()),[])

@@ -604,19 +604,36 @@ def safe_prep_check(kit_root: Path, idea: str) -> dict:
     """One-shot existing offline builders, in-memory only; no runtime writes."""
     from runpy import run_path
     scripts = Path(__file__).resolve().parent
-    packages = run_path(str(scripts / 'pillar_package.py'))['build_package']
-    social = run_path(str(scripts / 'igfb_prep.py'))['build_spec']
-    ch2 = run_path(str(scripts / 'ch2_prep.py'))['build_checklist']
-    package, package_reason = packages(idea)
-    specs, social_reason = social(idea)
-    checklist = ch2(kit_root / 'app/toonbaazi/production/episodes/tb-s01e01')
+    components = {}
+    def invoke(name, function, argument, fallback):
+        try:
+            value = run_path(str(scripts / (name + '.py')))[function](argument)
+            if isinstance(fallback, tuple):
+                if (not isinstance(value, tuple) or len(value) != 2
+                        or (value[0] is not None and not isinstance(value[0], dict))
+                        or not isinstance(value[1], str)):
+                    raise ValueError('invalid component shape')
+            elif not isinstance(value, dict) or value.get('state') not in ('pending', 'partial', 'prepared', 'blocked'):
+                raise ValueError('invalid component shape')
+        except Exception:
+            # Isolate ordinary component failure; never swallow interrupts or
+            # expose arbitrary exception messages/paths from a broken package.
+            components[name] = 'unavailable'
+            return fallback
+        components[name] = 'builder_returned_not_readiness'
+        return value
+    package, package_reason = invoke('pillar_package', 'build_package', idea, (None, 'component_unavailable'))
+    specs, social_reason = invoke('igfb_prep', 'build_spec', idea, (None, 'component_unavailable'))
+    checklist = invoke('ch2_prep', 'build_checklist',
+                       kit_root / 'app/toonbaazi/production/episodes/tb-s01e01',
+                       dict(state='pending', items=[], reason='component_unavailable'))
     # CH3 identity/rights/format are not inferred from CH1 or CH2. A separate
     # requirements draft is useful prep, not a ready asset or publisher.
     ch3 = dict(pillar='CH3', state='isolated_requirements_draft',
                required=['independent_channel_brief', 'rights_review', 'format_review'],
                execution_authorized=False)
     return dict(schema='KHATTRI_SAFE_PREP_CHECK_V1', scope='offline_in_memory_only',
-                package=package, package_reason=package_reason,
+                components=components, package=package, package_reason=package_reason,
                 social=specs, social_reason=social_reason, ch2=checklist, ch3=ch3,
                 trading=isolated_paper_backtest([100.0, 101.0, 99.0], [0, 0]),
                 trading_input_scope='built_in_synthetic_flat_fixture_not_live_or_strategy_evidence',

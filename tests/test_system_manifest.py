@@ -747,3 +747,38 @@ class ReusableProofEntryTests(unittest.TestCase):
         self.assertEqual(update['state'],'hold_reviewed_pinned_route_required')
         self.assertFalse(update['git_pull_performed']);self.assertFalse(update['auto_pull_enabled'])
         self.assertFalse(update['deployment_authorized'])
+
+
+class ReusableProofComponentIsolationTests(unittest.TestCase):
+    def test_failed_media_component_does_not_discard_other_prep_or_paper_results(self):
+        from runpy import run_path
+        from unittest import mock
+        real=run_path
+        def load(path,*args,**kwargs):
+            if Path(path).name=='pillar_package.py':raise SyntaxError('private-do-not-forward')
+            return real(path,*args,**kwargs)
+        with mock.patch('runpy.run_path',side_effect=load):
+            result=module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')
+        self.assertIsNone(result['package']);self.assertEqual(result['package_reason'],'component_unavailable')
+        self.assertEqual(result['components']['pillar_package'],'unavailable')
+        self.assertEqual(result['social']['hashtag_shortfalls'],[])
+        self.assertEqual(result['trading']['live_trades'],0)
+        self.assertNotIn('private-do-not-forward',json.dumps(result));self.assertFalse(result['deployment_authorized'])
+
+    def test_failed_ch2_evaluator_reports_pending_not_prepared(self):
+        from runpy import run_path
+        from unittest import mock
+        real=run_path
+        def load(path,*args,**kwargs):
+            if Path(path).name=='ch2_prep.py':raise OSError('private path')
+            return real(path,*args,**kwargs)
+        with mock.patch('runpy.run_path',side_effect=load):
+            result=module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')
+        self.assertEqual(result['ch2']['state'],'pending')
+        self.assertEqual(result['package_reason'],'ok');self.assertEqual(result['social_reason'],'ok')
+        self.assertEqual(result['components']['ch2_prep'],'unavailable')
+
+    def test_interrupt_still_propagates_instead_of_faking_completed_proof(self):
+        from unittest import mock
+        with mock.patch('runpy.run_path',side_effect=KeyboardInterrupt),self.assertRaises(KeyboardInterrupt):
+            module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')

@@ -782,3 +782,53 @@ class ReusableProofComponentIsolationTests(unittest.TestCase):
         from unittest import mock
         with mock.patch('runpy.run_path',side_effect=KeyboardInterrupt),self.assertRaises(KeyboardInterrupt):
             module.safe_prep_check(MODULE_PATH.parents[2],'midnight chai mystery')
+
+
+class ReportOnlyWorkflowTests(unittest.TestCase):
+    def run_workflow(self, raw):
+        import os
+        import subprocess
+        import sys
+        import textwrap
+        source=(MODULE_PATH.parents[3]/'.github/workflows/v1-proof-precheck.yml').read_text()
+        script=textwrap.dedent(source.split('        run: |\n',1)[1])
+        with tempfile.TemporaryDirectory() as td:
+            summary=Path(td)/'summary.md'
+            env={'V1_PROOF_JSON':raw,'GITHUB_STEP_SUMMARY':str(summary)}
+            if os.name=='nt' and 'SYSTEMROOT' in os.environ:env['SYSTEMROOT']=os.environ['SYSTEMROOT']
+            result=subprocess.run([sys.executable,'-I','-B','-c',script],env=env,capture_output=True,text=True,timeout=5)
+            self.assertTrue(summary.exists(),result.stderr)
+            return result,json.loads(result.stdout)
+
+    def envelope(self):
+        from datetime import datetime, timezone
+        pr,now=AdvisoryReadinessTests().fixture()
+        report=module.readiness_summary({},pr,expected_head='a'*40,now=now)
+        return dict(observed_utc=datetime.now(timezone.utc).isoformat(),readiness=report)
+
+    def test_valid_contract_still_cannot_merge_deploy_or_verify_laptop(self):
+        result,report=self.run_workflow(json.dumps(self.envelope()))
+        self.assertEqual(result.returncode,0)
+        for key in ('merge_authorized','deployment_authorized','auto_merge_enabled','auto_deploy_enabled'):
+            self.assertFalse(report[key])
+        self.assertEqual(report['network_calls'],0);self.assertEqual(report['laptop_actions'],0)
+        self.assertTrue(report['generated_ist'].endswith('+05:30'))
+
+    def test_invalid_duplicate_stale_future_and_authority_claims_hold_redacted(self):
+        from datetime import datetime, timedelta, timezone
+        values=['{"private":"do-not-forward","private":2}']
+        for delta in (-301,1):
+            envelope=self.envelope();envelope['observed_utc']=(datetime.now(timezone.utc)+timedelta(seconds=delta)).isoformat()
+            values.append(json.dumps(envelope))
+        envelope=self.envelope();envelope['readiness']['merge_authorized']=True;values.append(json.dumps(envelope))
+        for raw in values:
+            result,report=self.run_workflow(raw)
+            self.assertEqual(result.returncode,1);self.assertEqual(report['state'],'hold')
+            self.assertNotIn('do-not-forward',json.dumps(report));self.assertFalse(report['deployment_authorized'])
+
+    def test_workflow_has_no_checkout_network_secret_or_write_permissions(self):
+        source=(MODULE_PATH.parents[3]/'.github/workflows/v1-proof-precheck.yml').read_text()
+        self.assertIn('permissions: {}',source);self.assertIn('timeout-minutes: 2',source)
+        self.assertIn('workflow_dispatch:',source);self.assertNotIn('pull_request_target:',source)
+        for token in ('secrets.', 'github.token','actions/checkout','gh pr merge','git pull','urllib','requests.'):
+            self.assertNotIn(token,source)

@@ -34,8 +34,14 @@ Uske baad `pairing-receipt.json` banta hai — usme koi secret nahi hota.
    `D:\Khattri-Supreme-V1\OWNER-PAIRING\`. (Kit ke andar rakha to integrity guard
    use "planted" maan kar halt kar dega.)
 2. 🔐 Cryptomator vault unlock karo jisme `owner-priv.pem` hai.
-3. 🖱️ `START-PAIRING.cmd` double-click karo. Wo har step par fingerprint dikhayega
-   aur `--kit-root` khud detect karega. Ya manual:
+3. 🖱️ **Sabse aasan**: `PAIR-NOW.cmd` double-click karo. Yeh init → request →
+   approve → confirm **sab ek hi chalaan me** kar deta hai — fingerprint khud
+   capture karke agle step me daal deta hai, tujhe sirf **ek baar**
+   `owner-priv.pem` ka path type karna padta hai. Koi naya security behaviour
+   nahi — yahi 4 commands hain jo neeche manual diye hain, bas retyping hata
+   di gayi hai. Already paired ho to yeh kuch nahi karega, bata dega.
+4. Ya purane menu wale `START-PAIRING.cmd` se step-by-step (status/init/request/
+   approve/confirm/session/revoke alag-alag), ya pura manual:
 
 ```bat
 python -I -B bridge_pair.py --init

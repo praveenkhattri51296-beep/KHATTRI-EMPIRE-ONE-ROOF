@@ -948,3 +948,27 @@ class UnifiedReadinessOutputTests(unittest.TestCase):
             self.assertEqual(doc['update_progress']['scoped_progress_percent'],0)
             self.assertFalse(doc['update_progress']['deployment_authorized'])
             self.assertEqual(list(root.iterdir()),[])
+
+
+class ConsolidatedStatusViewTests(unittest.TestCase):
+    def test_existing_manifest_unifies_status_and_stale_is_not_healthy(self):
+        from datetime import datetime, timezone, timedelta
+        now=datetime(2026,11,25,tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);runtime=root/'runtime';runtime.mkdir()
+            stamp=(now-timedelta(seconds=181)).isoformat()
+            (runtime/'heartbeat.json').write_text(json.dumps(dict(ok=True,updated_at_utc=stamp)))
+            snapshot=module.build_manifest(root,runtime,now=now)
+            view=snapshot['consolidated_status']
+            self.assertEqual(view['laptop_worker']['state'],'stale')
+            self.assertEqual(view['laptop_worker']['health'],'unknown')
+            self.assertEqual(view['laptop_worker']['last_seen_utc'],stamp)
+            self.assertEqual(view['watcher'],'unknown')
+            self.assertEqual(view['overall_completion_percent'],None)
+            self.assertFalse(view['laptop_verified']);self.assertFalse(view['deployment_authorized'])
+            self.assertEqual(view['deploy_status'],snapshot['update_progress']['deploy_status'])
+            self.assertEqual(len(list(runtime.iterdir())),1)
+            (runtime/'heartbeat.json').write_text(json.dumps(dict(ok=True,updated_at_utc=now.isoformat())))
+            current=module.build_manifest(root,runtime,now=now)['consolidated_status']
+            self.assertEqual(current['laptop_worker']['health'],'reported_ok')
+            self.assertFalse(current['laptop_verified'])

@@ -2303,7 +2303,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Prior source pin: afb11238dff7f32fb9649115a1280329f95d213a3811efb220deae4526c31ce2.
         "app/scripts/laptop_runtime_mirror.py": "925fa1e1dfd87b3c6851a67e16f9959dd2391b8304b9e8ede1666fdc6950dba6",
         # Scheduler manifest: ancestor checks, owned staging and CLI safe HOLD.
-        "app/scripts/system_manifest.py": "425c524b15cd8e3e2aff006a9ef0fde35e4f9b9550d71b1a8f5e873f36b560b1",
+        "app/scripts/system_manifest.py": "429e7a189515c1aa874e38ac711c63a2ec5420576e0e2cdf659b8323df8b4209",
         "app/scripts/ch2_prep.py": "8d105db3debe1d0a53b954f41309673e4e6f9bc78fda02c68a39a6f038d3c298",
         "app/scripts/exif_scrubber.py": "36d771a1279456d8051c523240a8ef2b8ca4306ef0a55a0dbd06468347b541f3",
         "app/scripts/ctr_doctor.py": "fa4880802a923f639f6b74fd6182715e37b630d4075c88da750d5dd54469339e",

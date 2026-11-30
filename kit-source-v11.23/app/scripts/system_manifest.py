@@ -529,6 +529,36 @@ def update_readiness_progress(tests: dict, coordination: dict, readiness: dict) 
                 deployment_authorized=False, active_loops_modified=False)
 
 
+def consolidated_status(snapshot: dict) -> dict:
+    """One redacted view of existing observations, never a live-process claim."""
+    sources = snapshot['source_observations']
+    health = snapshot['health']
+    def signal(name, stamp):
+        observation = sources[name]
+        return dict(state=observation['state'], last_seen_utc=stamp,
+                    age_seconds=observation.get('age_seconds'))
+    worker = signal('worker', health['heartbeat_utc'])
+    worker['health'] = ('reported_ok' if health['heartbeat_ok'] is True else
+                        'reported_not_ok' if health['heartbeat_ok'] is False else 'unknown') if worker['state'] == 'current' else 'unknown'
+    coordination = snapshot['coordination']
+    progress = snapshot['update_progress']
+    return dict(schema='KHATTRI_CONSOLIDATED_STATUS_V1',
+                scope=snapshot['observation_scope'], generated_utc=snapshot['generated_utc'],
+                generated_ist=snapshot['generated_ist'], laptop_worker=worker,
+                scheduler=signal('scheduler', health['scheduler_tick_utc']),
+                updater=dict(state=sources['updater']['state'],
+                             age_seconds=sources['updater'].get('age_seconds'),
+                             version=health['updater_version']),
+                watcher=coordination['watcher'], active_loops=coordination['active_loops'],
+                coordination_state=coordination['state'],
+                repo_tests=snapshot['recorded_tests']['state'],
+                repo_status=progress['repo_status'], merge_status=progress['merge_status'],
+                deploy_status=progress['deploy_status'],
+                scoped_progress_percent=progress['scoped_progress_percent'],
+                overall_completion_percent=None, laptop_verified=False,
+                deployment_authorized=False)
+
+
 def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None) -> dict:
     now = datetime.now(timezone.utc) if now is None else now
     if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
@@ -545,7 +575,7 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
     readiness = readiness_summary(verification)
     jobs = scheduler.get("jobs")
     known_jobs = {"integrity", "thermal", "suite", "backup", "stage1", "e4d", "storage"}
-    return {
+    snapshot = {
         "schema": SCHEMA,
         "generated_utc": now.replace(microsecond=0).isoformat(),
         "generated_ist": now.astimezone(timezone(timedelta(hours=5, minutes=30))).replace(microsecond=0).isoformat(),
@@ -591,6 +621,9 @@ def build_manifest(kit_root: Path, runtime: Path, *, now: datetime | None = None
             "updater_version": _version_label(updater.get("current_version")),
         },
     }
+
+    snapshot["consolidated_status"] = consolidated_status(snapshot)
+    return snapshot
 
 
 def write_manifest(kit_root: Path, runtime: Path) -> Path:

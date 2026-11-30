@@ -1,0 +1,66 @@
+name: Live channel readiness notifier (owner opt-in, read-only)
+
+# Real, free, 24/7 cloud reporting for all 5 channels (CH1, CH2, CH3,
+# Instagram, Facebook) that does NOT depend on the owner's laptop being on
+# or having power/internet -- it runs on GitHub's own runners. It only reads
+# this repo's already-reviewed local score files and sends that exact text
+# to the owner's own Telegram chat. It never writes to the repo, never
+# touches a publish-capable secret (YT_CREDENTIALS/YT_TOKENS_MAIN are not
+# referenced anywhere in this file), and never checks out anything other
+# than main's own content (schedule/workflow_dispatch always run the
+# default branch's version of this workflow and this repo).
+#
+# Safety boundary, matching this repo's existing policy that no scheduled/
+# automatic job may start running on its own without a specific, auditable
+# owner authorization step (see control-plane.yml, which explicitly refuses
+# its own schedule/push triggers until a one-time PR-comment-bound grant
+# exists): this workflow's `schedule` trigger is a deliberate no-op until
+# the owner sets the repo variable CHANNEL_READINESS_NOTIFY_ENABLED to
+# "true" (Settings -> Secrets and variables -> Actions -> Variables tab).
+# A manual "Run workflow" click (workflow_dispatch) is its own explicit
+# owner action in the moment, so it is always allowed regardless of that
+# switch -- the owner can always pull the real score on demand.
+#
+# Cadence: every 15 minutes, chosen to comfortably fit a private repo's free
+# Actions minutes (this job finishes in well under a minute with no pip
+# installs at all -- it only needs the Python standard library). GitHub does
+# not guarantee exact schedule timing under load, and GitHub auto-disables
+# `schedule` triggers after 60 days with no commits to the repository (a
+# push or manual dispatch re-arms it). Both are GitHub platform limits, not
+# something this file can change.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: channel-readiness-notify
+  cancel-in-progress: true
+
+jobs:
+  notify:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.CHANNEL_READINESS_NOTIFY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Send the real current 5-channel score to Telegram
+        # 0 network calls happen if TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID are
+        # unset -- channel_readiness_notifier.py checks both before sending
+        # anything and holds cleanly otherwise (see its own test suite).
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 kit-source-v11.23/app/scripts/channel_readiness_notifier.py

@@ -48,24 +48,18 @@ python3 -m pytest -q >"$TEST_LOG" 2>&1 || true
 # change, so restore it if this is a git checkout.
 git checkout -- dashboard/voice-lab.html 2>/dev/null || true
 
-BASELINE_FILE="scripts/_known_preexisting_test_failures.txt"
-NEW_FAILURES="$(
-    grep -E "^(FAILED|SUBFAILED)" "$TEST_LOG" \
-        | sed -E 's/^SUBFAILED\([^)]*\) //; s/^FAILED //' \
-        | sort -u \
-        | grep -vFx -f <(grep -v '^#' "$BASELINE_FILE" | grep -v '^$') || true
-)"
 tail -20 "$TEST_LOG"
-rm -f "$TEST_LOG"
-
-if [ -n "$NEW_FAILURES" ]; then
+# Shared with the Windows installer (scripts/windows/INSTALL-AND-RUN-CH3-IG-FB-KIT.cmd)
+# so the two installers cannot silently drift on what counts as "already known".
+if ! python3 scripts/windows/_check_known_failures.py "$TEST_LOG"; then
     echo
-    echo "!!! NEW TEST FAILURE(S) NOT IN THE KNOWN LIST -- STOPPING. !!!"
-    echo "$NEW_FAILURES"
+    echo "!!! NEW TEST FAILURE(S) NOT IN THE KNOWN LIST (above) -- STOPPING. !!!"
     echo "Fix these (or ask for help) before trusting any score below."
+    rm -f "$TEST_LOG"
     exit 1
 fi
-echo "no new failures (any failures above are pre-existing and tracked in $BASELINE_FILE)."
+rm -f "$TEST_LOG"
+echo "no new failures (any failures above are pre-existing and tracked in scripts/_known_preexisting_test_failures.txt)."
 
 echo
 echo "=== 4/5: Real current score for all 5 channels (read-only, no network) ==="

@@ -5,6 +5,50 @@ direction, and Instagram/Facebook content status, so none of it gets lost or
 re-argued across chats. This is a status tracker, not a new rulebook — it points
 to the real files that are the actual source of truth.
 
+## 0. Owner's North-Star goal (2026-11-30) — committed so it's never lost
+
+Owner's exact ask: ONE double-click, covering CH1 + CH2 + CH3 + Instagram +
+Facebook, that:
+- needs zero manual instruction ever again ("mujhe batana na pade kya karna hai")
+- researches and decides everything itself for fastest growth/money (CTR,
+  retention, trends — "jo bhi fast growth ke liye chahiye")
+- gathers/organizes everything itself in one place and uses it when needed
+- auto-publishes itself across all channels
+- is allowed to take real time to build properly — owner explicitly said even
+  a day or a week of real production/research work is fine, as long as it's
+  genuinely ready, not faked.
+
+**This is accepted as the real target, not declined.** It will be built in
+phases (below), not as one instant toggle, because real research/decision/
+publish code does not exist yet for CH2 (fully)/CH3/Instagram/Facebook.
+
+**One hard technical fact that must stay visible:** this chat sandbox can only
+reach github.com/npmjs/pypi — it cannot call YouTube/Instagram/Facebook APIs or
+run a 24/7 service itself. Exactly like CH1, the finished automation code gets
+written and committed here, but it must actually **run on the owner's own
+laptop/server** (scheduled task + the owner's own API credentials), the same
+pattern already used for CH1. "One double-click" means one double-click on the
+owner's machine, not inside this chat.
+
+### Phased build plan toward the North-Star
+1. **CH1** — finish first (closest to done): owner's 3 pending one-time steps
+   (OAuth grant, paste `owner-pub.pem`, run `ch1-sign-consent.ps1`). After that,
+   CH1 runs forever unattended — this is the proof pattern for the rest.
+2. **CH2** — finish voice cast (Golu + Professor still need fresh recordings),
+   then build the actual script-to-render-to-publish pipeline using the same
+   one-time-setup + signed-consent pattern as CH1.
+3. **CH3** — currently just schedule slots + pre-staged content (V1 doc). Needs
+   a real trend/analytics research module + decision logic + human-safety
+   checkpoint before it can honestly be called "24/7 self-deciding."
+4. **Instagram** — currently a placeholder time slot only. Needs a persona
+   decision (disclosed AI persona, not a passing-as-human account — see
+   section 3) and the same research/decision engine as CH3.
+5. **Facebook** — currently a placeholder time slot only. Same research/decision
+   engine as CH3/Instagram, reused rather than rebuilt.
+
+Steps 3-5 share one research/decision engine — building it once and pointing
+all three at it is the efficient path, instead of three separate systems.
+
 ## 1. CH2 (ToonBaaZi) character voice casting
 
 Source of truth file: `toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json`

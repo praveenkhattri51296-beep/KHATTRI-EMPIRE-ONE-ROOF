@@ -11,14 +11,16 @@ Source of truth file: `toonbaazi/production/episodes/tb-s01e01/voice-casting-loc
 
 | Character | Status as of 2026-11-30 | Locked file | Notes |
 | --- | --- | --- | --- |
-| ROCKY | **OWNER_CONFIRMED_LOCKED** | `02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3` (voice-55) | Owner listened and confirmed this exact file. Treat as final identity; performance-take still not table-read/rights-verified. |
-| GOLU | **OWNER_REJECTED_NEEDS_REPICK** | none yet | Owner said the voice-46 file sent is NOT the right Golu. Candidates sent for owner to audition: `02-GOLU-VOICE22-HIGH-ENERGY-HINDI.mp3`, `01-GOLU-VOICE46-HINGLISH-ENERGY.mp3` (different take, same voice id), `GOLU-SHORTLIST-BATTLE22-VOICE22-186HZ.mp3`. |
-| KHATTRI | **OWNER_REJECTED_NEEDS_REPICK** | none yet | Owner said the voice-54 file sent is NOT the right Khattri. Candidates sent: `03-KHATTRI-VOICE54-STREET-ATTITUDE.mp3`, `02-KHATTRI-VOICE48-CHARACTER-SWAGGER.mp3`, `01-KHATTRI-VOICE47-HINGLISH-PUNCH.mp3`, `KHATTRI-KEPT-1-VOICE50.mp3`. |
+| ROCKY | **OWNER_CONFIRMED_LOCKED** | `02-ROCKY-VOICE55-3-EMOTIONS-POLISHED.mp3` (voice-55) | Owner listened and confirmed this exact file by ear. Treat as final identity; performance-take still not table-read/rights-verified. |
+| GOLU | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected BOTH voice-46 and voice-22 outright ("bilkul bhi nahi"). Those are now exhausted. New things to try: `EP01_GOLU_SCENE01_DRAFT.mp3` (an actual in-scene draft take, not a standalone audition) and `TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4` (video with Golu in context). If owner rejects these too, Golu's correct take was likely never saved to Drive — same situation as Professor, needs a fresh recording. |
+| KHATTRI | **OWNER_REJECTED, voice_id UNRESOLVED** | none | Owner rejected voice-54. **Found a real data problem while digging further**: Drive itself has self-contradicting labels. `CH2-TRIO-ALL-OWNER-SELECTED-VOICES.zip` puts voice-55 and voice-58 inside a folder named `KHATTRI/owner-pick`, while separate standalone files label voice-54/47/48 as Khattri and voice-55/58 as Rocky. Since the owner already confirmed voice-55 by ear as Rocky, the zip's "Khattri" label on voice-55 is a past mislabeling mistake, not new truth. **Conclusion: file names in this project can't be trusted blindly — only the owner's ear can confirm identity now.** New candidates to try: `EP01_KHATTRI_SCENE01_DRAFT.mp3` (in-scene draft), plus remaining untried pool `voice-47`, `voice-48`, `voice-50`, `voice-10`, `voice-25`. |
 | PROFESSOR | **NO SAMPLE EXISTS** | none | Searched Drive and Dropbox fully (including a direct "professor"/"voice-59" name search) — zero audio files found anywhere. This voice has never actually been recorded, despite earlier assumption that it was done. Needs a fresh audition from scratch, and owner must say so explicitly when ready. |
 
 **Rule going forward:** never present a freshly-synthesized TTS clip as an
 existing character's "locked" voice. Only reference a real stored file from
-Drive/Dropbox by name + link. If no such file exists, say so plainly.
+Drive/Dropbox by name + link, and never trust a filename's character label by
+itself — Drive has proven self-contradictory (see Khattri/Rocky mix-up above).
+Only the owner's direct listen-and-confirm counts as identity truth.
 
 ## 2. CH2 / CH3 — "system researches 24/7 for fastest growth"
 
@@ -62,6 +64,12 @@ Source doc: V1 Consolidation master (Drive ID
     plan from zero — none of that exists yet.
 - "System decides best growth for Instagram" has the same NOT BUILT status as
   item 2 above.
+- **2026-11-30 update:** owner said if a realistic human/girl avatar isn't
+  practically ready, fall back to letting "the system decide everything top
+  level" for fastest growth/revenue instead of a manual persona. This is
+  accepted as the direction, but it does not change the NOT BUILT status —
+  it still needs the full roadmap in item 2 (trend ingestion + feedback loop +
+  decision logic + a human checkpoint) before it can run unattended.
 
 ## 4. Facebook
 

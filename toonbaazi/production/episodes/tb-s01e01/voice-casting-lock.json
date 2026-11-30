@@ -5,30 +5,32 @@
   "status": "PARTIAL_CAST_LOCK_ROCKY_ONLY",
   "cast": {
     "GOLU": {
-      "voice_id": "voice-46",
+      "voice_id": "UNRESOLVED",
       "identity_state": "OWNER_REJECTED_NEEDS_REPICK",
-      "approval_scope": "owner said on 2026-11-30 this is NOT the right Golu voice; re-audition required",
+      "approval_scope": "owner said on 2026-11-30 that NEITHER voice-46 NOR voice-22 is Golu's voice at all (\"bilkul bhi nahi\"). Both prior candidates exhausted; no confirmed voice_id exists for Golu right now.",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "shortlist_alt": "voice-22",
-      "repick_candidates": [
-        {"name": "02-GOLU-VOICE22-HIGH-ENERGY-HINDI.mp3", "drive_link": "https://drive.google.com/file/d/1sRcf3yxojT93pQnex1oceemVlHc-53_4/view"},
-        {"name": "01-GOLU-VOICE46-HINGLISH-ENERGY.mp3", "drive_link": "https://drive.google.com/file/d/1C82uIOnXQxsSBsLEBBmXDMUFK9S3kgNj/view"},
-        {"name": "GOLU-SHORTLIST-BATTLE22-VOICE22-186HZ.mp3", "drive_link": "https://drive.google.com/file/d/1Axq_tXUi2ZVgZ-Co7N4oiCz7_G1D16cH/view"}
-      ]
+      "rejected_candidates": ["voice-46", "voice-22"],
+      "new_candidates_to_try": [
+        {"name": "EP01_GOLU_SCENE01_DRAFT.mp3 (in-scene draft, not a standalone audition)", "drive_link": "https://drive.google.com/file/d/1OqLwUFx_-Qz2MPwZGAe9GxtWNOwehsZu/view"},
+        {"name": "TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4 (video preview with Golu in context)", "drive_link": "https://drive.google.com/file/d/1276B7rwZmzTzMriysrYVGHKyMzA2O76p/view"}
+      ],
+      "note": "If these also don't match, Golu's correct take likely was never saved to Drive and needs a fresh recording, same situation as PROFESSOR."
     },
     "KHATTRI": {
-      "voice_id": "voice-54",
+      "voice_id": "UNRESOLVED",
       "identity_state": "OWNER_REJECTED_NEEDS_REPICK",
-      "approval_scope": "owner said on 2026-11-30 this is NOT the right Khattri voice; re-audition required",
+      "approval_scope": "owner said on 2026-11-30 the voice-54 file sent is NOT Khattri. IMPORTANT CONFLICT FOUND: Drive itself has contradictory labels -- the file CH2-TRIO-ALL-OWNER-SELECTED-VOICES.zip puts voice-55 and voice-58 under a folder named KHATTRI/owner-pick, while separate standalone files label voice-54/47/48 as KHATTRI and voice-55/58 as ROCKY. Since the owner already confirmed voice-55 by ear as ROCKY, the zip's KHATTRI label on voice-55 is evidently a past mislabeling mistake in Drive, not a correction. File names in this project cannot be trusted blindly -- only owner's ear confirms identity.",
       "exact_performance_take_locked": false,
       "final_voice_rights_verified": false,
-      "shortlist_alts": ["voice-47", "voice-48"],
-      "repick_candidates": [
-        {"name": "03-KHATTRI-VOICE54-STREET-ATTITUDE.mp3", "drive_link": "https://drive.google.com/file/d/1xukJuKFsk4q7uh3dYMYEInADdA0C30d7/view"},
-        {"name": "02-KHATTRI-VOICE48-CHARACTER-SWAGGER.mp3", "drive_link": "https://drive.google.com/file/d/1hYMB4d0YlKEphIXeBlXeGgHFPYyvlSC5/view"},
+      "rejected_candidates": ["voice-54"],
+      "new_candidates_to_try": [
+        {"name": "EP01_KHATTRI_SCENE01_DRAFT.mp3 (in-scene draft, not a standalone audition)", "drive_link": "https://drive.google.com/file/d/1nJ477sn0I8SvQVCoh9VDvQjYWCMAeMBq/view"},
         {"name": "01-KHATTRI-VOICE47-HINGLISH-PUNCH.mp3", "drive_link": "https://drive.google.com/file/d/1S07WP8l99iwHN5yMJT7mgF6dF7gLgIuR/view"},
-        {"name": "KHATTRI-KEPT-1-VOICE50.mp3", "drive_link": "https://drive.google.com/file/d/1vluVrmFAJzBJ_OIWg2_yAG9qpHl6VFab/view"}
+        {"name": "02-KHATTRI-VOICE48-CHARACTER-SWAGGER.mp3", "drive_link": "https://drive.google.com/file/d/1hYMB4d0YlKEphIXeBlXeGgHFPYyvlSC5/view"},
+        {"name": "KHATTRI-KEPT-1-VOICE50.mp3", "drive_link": "https://drive.google.com/file/d/1vluVrmFAJzBJ_OIWg2_yAG9qpHl6VFab/view"},
+        {"name": "04-ROCKY-VOICE10-COLD-BOSS.mp3 (mislabeled ROCKY in this file name, actual character unconfirmed)", "drive_link": "https://drive.google.com/file/d/148ZHzyy-NlGONzE5HHVI7WE_SIKdwLFz/view"},
+        {"name": "05-ROCKY-VOICE25-SMOOTH-BOSS.mp3 (mislabeled ROCKY in this file name, actual character unconfirmed)", "drive_link": "https://drive.google.com/file/d/1er4UxCWcquzk7PruYvJGlEgszg9gupAe/view"}
       ]
     },
     "ROCKY": {

@@ -832,3 +832,29 @@ class ReportOnlyWorkflowTests(unittest.TestCase):
         self.assertIn('workflow_dispatch:',source);self.assertNotIn('pull_request_target:',source)
         for token in ('secrets.', 'github.token','actions/checkout','gh pr merge','git pull','urllib','requests.'):
             self.assertNotIn(token,source)
+
+
+class KitLocalSelfCheckTests(unittest.TestCase):
+    def test_contract_check_passes_without_runtime_writes_or_execution_authority(self):
+        with tempfile.TemporaryDirectory() as td:
+            result=module.kit_self_check(Path(td))
+            self.assertEqual(result['state'],'local_contracts_passed')
+            self.assertEqual(set(result['checks'].values()),{'passed'})
+            self.assertFalse(result['deployment_authorized']);self.assertFalse(result['laptop_verified'])
+            self.assertEqual(list(Path(td).iterdir()),[])
+
+    def test_workflow_drift_holds_without_executing_template(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(module,'WORKFLOW_TEMPLATE_SHA256','0'*64):
+            result=module.kit_self_check(Path(td))
+            self.assertEqual(result['state'],'hold');self.assertEqual(result['checks']['workflow_template'],'invalid')
+            self.assertFalse(result['merge_authorized'])
+
+    def test_cli_self_check_is_bounded_readonly(self):
+        from unittest import mock
+        import io
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(module,'write_manifest',side_effect=AssertionError('no writes')), \
+                mock.patch('sys.stdout',new_callable=io.StringIO) as output:
+            self.assertEqual(module.main(['--kit-root',td,'--self-check']),0)
+            result=json.loads(output.getvalue());self.assertEqual(result['network_calls'],0)
+            self.assertFalse(result['files_written']);self.assertEqual(list(Path(td).iterdir()),[])

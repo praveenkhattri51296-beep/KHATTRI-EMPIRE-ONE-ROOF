@@ -644,18 +644,72 @@ def safe_prep_check(kit_root: Path, idea: str) -> dict:
                 deployment_authorized=False, real_money_authorized=False)
 
 
+WORKFLOW_TEMPLATE_SHA256 = "8b57fa7dccc192fef310b305044db31f39123072163a8e8cd0745afe79696427"
+
+
+def kit_self_check(kit_root: Path) -> dict:
+    """Bounded local contract checks; no workflows, processes or native probes."""
+    now = datetime.now(timezone.utc)
+    snapshot = build_manifest(kit_root, kit_root / 'runtime', now=now)
+    checks = {}
+    utc = datetime.fromisoformat(snapshot['generated_utc'])
+    ist = datetime.fromisoformat(snapshot['generated_ist'])
+    checks['utc_ist'] = ('passed' if utc == ist and ist.utcoffset() == timedelta(hours=5, minutes=30)
+                         else 'invalid')
+    checks['manifest_boundary'] = ('passed' if snapshot['system']['publish_authorized'] is False
+        and snapshot['readiness']['merge_authorized'] is False
+        and snapshot['readiness']['deployment_authorized'] is False
+        and snapshot['readiness']['overall_completion_percent'] is None else 'invalid')
+    checks['precheck_boundary'] = ('passed' if readiness_summary({})['merge_authorized'] is False else 'invalid')
+    checks['synthetic_paper'] = ('passed' if isolated_paper_backtest([100, 110], [0])['final_equity_multiple'] == 1 else 'invalid')
+    # Exact public repository template only. A laptop kit lacking repository
+    # metadata is honestly missing this check, not failed live operation.
+    path = Path(__file__).absolute().parents[3] / '.github/workflows/v1-proof-precheck.yml'
+    checks['workflow_template'] = 'invalid'
+    try:
+        route = _plain_route(path.parent)
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or getattr(info, 'st_file_attributes', 0) & 0x400 or not 0 < info.st_size <= 65536):
+            raise OSError('unsafe template')
+        flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+        with os.fdopen(os.open(path, flags), 'rb') as stream:
+            opened = os.fstat(stream.fileno())
+            raw = stream.read(65537)
+            after = os.fstat(stream.fileno())
+        fields = ('st_dev', 'st_ino', 'st_mode', 'st_nlink', 'st_size', 'st_mtime_ns')
+        current = path.lstat()
+        if (len(raw) == info.st_size and len(raw) <= 65536
+                and all(getattr(info, k) == getattr(opened, k) == getattr(after, k) == getattr(current, k) for k in fields)
+                and opened.st_ctime_ns == after.st_ctime_ns and info.st_ctime_ns == current.st_ctime_ns
+                and route == _plain_route(path.parent)
+                and hashlib.sha256(raw).hexdigest() == WORKFLOW_TEMPLATE_SHA256):
+            checks['workflow_template'] = 'passed'
+    except FileNotFoundError:
+        checks['workflow_template'] = 'missing'
+    except (OSError, ValueError):
+        pass
+    return dict(schema='KHATTRI_KIT_SELF_CHECK_V1', generated_utc=snapshot['generated_utc'],
+                generated_ist=snapshot['generated_ist'], checks=checks,
+                state='local_contracts_passed' if set(checks.values()) == {'passed'} else 'hold',
+                scope='local_code_and_template_only_not_live_acceptance',
+                merge_authorized=False, deployment_authorized=False, laptop_verified=False,
+                network_calls=0, files_written=False)
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--kit-root", default=str(Path(__file__).resolve().parents[2]))
     ap.add_argument("--runtime", default="runtime")
+    ap.add_argument("--self-check", action="store_true", help="Read-only bounded manifest/precheck/time/workflow contract validation")
     ap.add_argument("--safe-prep-check", action="store_true", help="Run isolated existing prep builders and synthetic paper arithmetic in memory")
     ap.add_argument("--idea", default="midnight chai mystery", help="Three-word offline prep idea")
     ap.add_argument("--snapshot-only", action="store_true", help="Print a fresh redacted snapshot without writing or controlling processes")
     ap.add_argument("--readiness-only", action="store_true", help="Print redacted advisory status without writing or starting anything")
     ap.add_argument("--expected-head", help="Independently known exact Git head for optional PR snapshot comparison")
     args = ap.parse_args(argv)
-    if sum((args.snapshot_only, args.readiness_only, args.safe_prep_check)) > 1:
+    if sum((args.snapshot_only, args.readiness_only, args.safe_prep_check, args.self_check)) > 1:
         ap.error("choose one read-only view")
     if args.expected_head is not None and not args.readiness_only:
         ap.error("--expected-head requires --readiness-only")
@@ -663,6 +717,10 @@ def main(argv=None) -> int:
     runtime = Path(args.runtime).expanduser()
     if not runtime.is_absolute():
         runtime = kit_root / runtime
+    if args.self_check:
+        result = kit_self_check(kit_root)
+        print(json.dumps(result, sort_keys=True))
+        return 0 if result['state'] == 'local_contracts_passed' else 2
     if args.safe_prep_check:
         print(json.dumps(dict(snapshot=build_manifest(kit_root, runtime),
                               prep=safe_prep_check(kit_root, args.idea)), sort_keys=True))

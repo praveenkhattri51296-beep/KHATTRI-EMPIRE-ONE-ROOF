@@ -17,11 +17,15 @@ jobs:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
           printf 'YT_CREDENTIALS=%s\n' "$(s "$YT_CREDENTIALS")"
           printf 'YT_TOKENS_MAIN=%s\n' "$(s "$YT_TOKENS_MAIN")"
           printf 'EXPECTED_CHANNEL_ID=%s\n' "$(s "$EXPECTED_CHANNEL_ID")"
+          printf 'TELEGRAM_BOT_TOKEN=%s\n' "$(s "$TELEGRAM_BOT_TOKEN")"
+          printf 'TELEGRAM_CHAT_ID=%s\n' "$(s "$TELEGRAM_CHAT_ID")"
           echo 'No value was written, committed, uploaded, or echoed.'
       - name: Publish presence-only result as a commit status (no secret values)
         env:
@@ -29,9 +33,11 @@ jobs:
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
-          DESC="YT_CREDENTIALS=$(s "$YT_CREDENTIALS") YT_TOKENS_MAIN=$(s "$YT_TOKENS_MAIN") EXPECTED_CHANNEL_ID=$(s "$EXPECTED_CHANNEL_ID")"
+          DESC="YT=$(s "$YT_CREDENTIALS")/$(s "$YT_TOKENS_MAIN") CHID=$(s "$EXPECTED_CHANNEL_ID") TG=$(s "$TELEGRAM_BOT_TOKEN")/$(s "$TELEGRAM_CHAT_ID")"
           curl -sS -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \

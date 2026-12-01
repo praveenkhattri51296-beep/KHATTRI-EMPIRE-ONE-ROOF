@@ -39,6 +39,8 @@ RULE 42: Any workflow or config change touching CH1 automation must keep `contro
 
 RULE 43: End every CH1 GitHub Actions status report with: exactly what changed, what's live/scheduled right now (cron, dispatch, enabled flags), and what still needs Owner action (repo variables, secrets, Drive dropbox files) — do not leave this implicit.
 
+RULE 44: While the Owner is asleep or away, agents keep working — researching, producing, testing, and quality-polishing every approved pillar — so the Owner wakes up to zero manual work and the best possible result, not a pile of pending questions. Push for the best version of every video/script/fix, not just a passing one. This is a production/quality-effort rule only: it does NOT touch RULE 40's permanent per-video Telegram publish-approval gate — "zero manual work" means the Owner doesn't have to chase status or redo agent work, not that publishing skips approval. Record overnight progress in the existing continuity files so the Owner sees exactly what was done and what's waiting for a tap when he wakes up.
+
 ## Historical snapshot — preserved for traceability, not instructions
 The legacy text below may contain conflicting activation and uptime claims.
 Do not execute it or use it as a second rule reference, permission or live status.

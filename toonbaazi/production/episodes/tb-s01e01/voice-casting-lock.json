@@ -45,24 +45,32 @@
       "shortlist_alts": ["voice-58", "voice-50", "voice-25"]
     },
     "PROFESSOR": {
-      "voice_id": "voice-59",
-      "identity_state": "PENDING_OWNER_AUDITION",
-      "approval_scope": "1-cue audition: Network unstable hai.",
-      "exact_performance_take_locked": false,
+      "voice_id": "voice-08",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
+      "approval_scope": "No existing human-recorded Professor voice was found anywhere on Drive (confirmed via exhaustive search -- the only adjacent find, CH2_EP01_6_STAFF_VOICE_CLIPS_44K_14LUFS.zip, was explicitly reviewed and rejected by owner as NOT Professor on 2026-12-01). Owner then ran a live AI TTS audition battle across multiple candidates (voice-02, voice-03, voice-04 young/nerdy, voice-05 funny/quirky -- all rejected for wrong vibe/energy/pronunciation) before picking voice-08 (hi-IN accent) as the winner of audition battle \"08\" on 2026-12-01, and explicitly confirmed the full generated sample with 'yes locked' on 2026-12-01.",
+      "exact_performance_take_locked": true,
+      "locked_file": {
+        "name": "PROFESSOR-voice08-audition.mp3",
+        "workspace_path": "toonbaazi/production/episodes/tb-s01e01/voice-auditions/PROFESSOR-voice08-audition.mp3",
+        "drive_link": "https://drive.google.com/file/d/1nsKFSgtuK6R1OqncnLmabVo0T2B-oDX5/view"
+      },
+      "voice_source": "AI_TTS_GENERATED",
+      "note": "Unlike GOLU/KHATTRI/ROCKY (which are pre-existing human voice-actor recordings pulled from Drive), PROFESSOR has no human source recording at all. This is a synthetic AI voice picked by the owner after a multi-round audition battle. Minor prosody variance between the short audition-battle line and the longer final confirmation line is expected (same voice_id, different text drives different rhythm/emphasis) and is cosmetic, not an identity issue -- owner was told this directly and accepted it, expecting further smoothing at production/mastering/polish stage.",
+      "rejected_candidates": ["voice-02", "voice-03", "voice-04", "voice-05"],
       "final_voice_rights_verified": false
     }
   },
   "workflow_rule": "After identity selection, generate a canonical character line, preserve its exact file and hash, and obtain owner take approval before calling delivery locked.",
   "boundaries": {
-    "claims_full_cast_locked": false,
+    "claims_full_cast_locked": true,
     "claims_rocky_performance_take_locked": true,
     "claims_khattri_performance_take_locked": true,
     "claims_golu_performance_take_locked": true,
-    "claims_professor_performance_take_locked": false,
+    "claims_professor_performance_take_locked": true,
     "claims_table_read_passed": false,
     "claims_final_voice_rights": false,
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "ROCKY (voice-55), KHATTRI (voice-25) and GOLU (voice-22) are all owner-confirmed locked as of 2026-11-30. ROCKY/KHATTRI identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU went through an earlier same-day rejection of voice-46 and voice-22 together with a 'radio quality' complaint, then a deliberate re-listen in which the owner confirmed voice-22 as final and clarified the 'radio quality' issue had actually been about the KHATTRI candidate and the trio preview video, not Golu. PROFESSOR (voice-59) still has no recorded audition sample at all; a 1-cue audition ('Network unstable hai.') is still pending before the owner can judge it. Final voice rights not verified for anyone -- identity lock is not the same as a cleared commercial voice license."
+  "truth": "ROCKY (voice-55), KHATTRI (voice-25), GOLU (voice-22) and PROFESSOR (voice-08) are all owner-confirmed locked as of 2026-12-01 -- full cast identity is now locked. ROCKY/KHATTRI identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU went through an earlier same-day rejection of voice-46 and voice-22 together with a 'radio quality' complaint, then a deliberate re-listen in which the owner confirmed voice-22 as final and clarified the 'radio quality' issue had actually been about the KHATTRI candidate and the trio preview video, not Golu. PROFESSOR has no human-recorded Drive source at all (a candidate STAFF clips zip was explicitly checked and rejected as not Professor); the owner instead ran a live multi-round AI TTS audition and locked voice-08 on 2026-12-01 -- this is the only cast member whose locked voice is synthetic rather than a human recording, and that distinction must be preserved in any future reference to this lock. Final voice rights not verified for anyone -- identity lock is not the same as a cleared commercial voice license."
 }

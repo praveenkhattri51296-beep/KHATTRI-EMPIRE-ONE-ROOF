@@ -29,15 +29,20 @@
       "shortlist_alts": ["voice-58", "voice-50", "voice-25"]
     },
     "PROFESSOR": {
-      "identity_voice_id": "voice-59",
-      "identity_state": "PENDING_OWNER_AUDITION",
+      "identity_voice_id": "voice-08",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
-      "audition_text": "Network unstable hai.",
-      "cue_id": "S05-001"
+      "audition_text": "Network unstable hai... ruko zara, main check kar deta hoon. Beta, pehle apna network check karo, baar baar yahi dikkat aa rahi hai. Lekin koi baat nahi, hum log haar nahi maanenge, aage badhte hain!",
+      "cue_id": "S05-001",
+      "language": "hi-IN",
+      "voice_source": "AI_TTS_GENERATED",
+      "shortlist_alts_this_round": ["voice-02", "voice-03", "voice-04", "voice-05", "voice-06", "voice-07"],
+      "note": "No human-recorded Professor voice exists anywhere on Drive (exhaustively searched; the only adjacent candidate, the STAFF_VOICE_CLIPS zip, was explicitly listened to and rejected by the owner on 2026-12-01 as not Professor). Owner then ran a fresh live AI TTS audition round on 2026-12-01 -- rejecting voice-02 (unselected auto-assign), voice-03 (unselected auto-assign), voice-04 (young/nerdy, wrong vibe), voice-05 (funny/quirky, wrong vibe), voice-06 (weak Hindi energy/pronunciation), voice-07 (sounded foreign-accented) -- before picking voice-08 (hi-IN accent) and confirming the full sample with 'yes locked'. IMPORTANT: voice_id values are only stable within the TTS session/round that generated them; this round's low numbers (voice-02..voice-08) were assigned by a separate audition round from the one that produced the GOLU/KHATTRI/ROCKY higher-numbered ids and the stale global rejected_voice_ids list below -- a shared number (e.g. voice-08) across different rounds does NOT mean the same underlying voice. Do not treat this round's rejects as the same voices as any same-numbered entries in the legacy rejected_voice_ids list."
     }
   },
   "rejected_voice_ids": ["voice-06", "voice-07", "voice-08", "voice-09", "voice-10", "voice-11"],
+  "rejected_voice_ids_note": "This flat list is from an earlier (pre-2026-12-01) audition round, most likely during the GOLU/KHATTRI cycle. It is NOT the same numbering space as the 2026-12-01 PROFESSOR audition round recorded above -- see PROFESSOR.note for the Professor-specific rejects of that round.",
   "rejection_rule": "Auto/skipped assignments are rejected and cannot enter candidates, generate character audio or be selected.",
   "takes": [],
   "required_take_fields": [
@@ -67,5 +72,5 @@
     "claims_final_voice_score": false,
     "authorizes_publish": false
   },
-  "truth": "GOLU voice-22, KHATTRI voice-25, and ROCKY voice-55 identities are owner-confirmed as of 2026-11-30. PROFESSOR voice-59 audition remains pending for the 1-cue. Exact takes and rights remain pending owner selection."
+  "truth": "GOLU voice-22, KHATTRI voice-25, ROCKY voice-55, and PROFESSOR voice-08 identities are all owner-confirmed as of 2026-12-01 -- full cast identity is locked. PROFESSOR is the only synthetic/AI-generated voice in the cast (no human recording exists); it was selected via a live multi-round AI TTS audition battle after the owner confirmed no Professor recording exists on Drive. Exact takes and rights remain pending owner selection for all roles."
 }

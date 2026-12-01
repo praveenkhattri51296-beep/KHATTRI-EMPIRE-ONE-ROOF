@@ -39,6 +39,7 @@ from scripts import ch1_script_writer as script_writer  # noqa: E402
 from scripts import ch1_metadata_builder as metadata_builder  # noqa: E402
 from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
 from scripts import ch1_youtube_publish as publisher  # noqa: E402
+from scripts import ch1_stage1_autorun as stage1_autorun  # noqa: E402
 
 RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
 MANIFEST_PATH = RUNTIME_DIR / "pending-videos.json"
@@ -88,6 +89,15 @@ def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | 
     METADATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     METADATA_PATH.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
+    # Stage-1 autorun: pillar package / IG-FB prep / CTR doctor / EXIF
+    # scrubber, every cycle, zero gate, zero Owner tap. Report-only and
+    # fully isolated -- a failure here is recorded, never raised, and can
+    # never block or fail script/voice/video production below.
+    try:
+        stage1_result = stage1_autorun.run(RUNTIME_DIR, topic.get("title", "") if topic else "")
+    except Exception as exc:  # noqa: BLE001 - must never take production down
+        stage1_result = {"ok": False, "reason": f"exception:{type(exc).__name__}"}
+
     manifest = _load_manifest()
     requested: list[dict[str, Any]] = []
 
@@ -125,7 +135,12 @@ def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | 
         requested.append({"video_sha256": video_sha256, "kind": kind, "title": meta["title"]})
 
     _save_manifest(manifest)
-    return {"ok": True, "topic_id": scripts_result["topic_id"], "requested": requested}
+    return {
+        "ok": True,
+        "topic_id": scripts_result["topic_id"],
+        "requested": requested,
+        "stage1": stage1_result,
+    }
 
 
 def publish_approved() -> dict[str, Any]:

@@ -91,6 +91,18 @@ class ProduceTests(unittest.TestCase):
         self.assertEqual(len(result["requested"]), 3)
         self.assertEqual(req.call_count, 3)
 
+    def test_stage1_autorun_result_is_included_and_never_blocks_production(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=True):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertTrue(result["ok"])
+        self.assertIn("stage1", result)
+        self.assertTrue(result["stage1"]["pillar_package"]["ok"])
+        self.assertTrue(result["stage1"]["igfb_prep"]["ok"])
+        self.assertTrue(result["stage1"]["ctr_doctor"]["ok"])
+        self.assertTrue(result["stage1"]["exif_scrubber"]["ok"])
+
     def test_manifest_file_written_with_three_pending_entries(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
         with mock.patch.dict("os.environ", env, clear=True), \

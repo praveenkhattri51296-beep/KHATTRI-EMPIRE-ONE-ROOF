@@ -72,7 +72,11 @@ class SecretVaultTests(unittest.TestCase):
             self.assertNotIn("Publish due approved items",text,path)
             self.assertNotIn("contents: write",text,path)
             self.assertNotIn("git push",text,path)
-            self.assertIn("persist-credentials: false",text,path)
+            # Only workflows that check out the repository need the
+            # persist-credentials guard; no-checkout workflows cannot
+            # persist credentials by construction.
+            if "actions/checkout" in text:
+                self.assertIn("persist-credentials: false",text,path)
         envcheck=(ROOT / ".github/workflows/envcheck.yml").read_text()
         self.assertIn("YT_TOKENS_MAIN:",envcheck)
         self.assertIn("No value was written, committed, uploaded, or echoed.",envcheck)

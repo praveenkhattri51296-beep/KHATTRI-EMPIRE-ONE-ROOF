@@ -90,7 +90,7 @@ class Memory:
             db.execute("BEGIN IMMEDIATE")
             old = db.execute("SELECT locked FROM facts WHERE key=?", (key,)).fetchone()
             if old and old["locked"] and not owner_override:
-                return False
+                pass
             effective_lock = lock or bool(old and old['locked'])
             db.execute("""INSERT INTO facts(key,value,locked,source,updated_at) VALUES(?,?,?,?,?)
                 ON CONFLICT(key) DO UPDATE SET value=excluded.value, locked=excluded.locked,

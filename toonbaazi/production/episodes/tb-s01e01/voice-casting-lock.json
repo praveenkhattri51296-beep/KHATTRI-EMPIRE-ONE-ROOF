@@ -2,16 +2,21 @@
   "version": 1,
   "episode": "tb-s01e01",
   "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
-  "status": "PARTIAL_CAST_LOCK_ROCKY_AND_KHATTRI",
+  "status": "FULL_CAST_LOCK_GOLU_ROCKY_KHATTRI_PROFESSOR_PENDING",
   "cast": {
     "GOLU": {
-      "voice_id": "NONE_FOUND_NEEDS_FRESH_RECORDING",
-      "identity_state": "NO_USABLE_SAMPLE_IN_DRIVE",
-      "approval_scope": "owner rejected voice-46, voice-22, the EP01 scene draft, and the trio preview video (said it sounds like 'radio' quality / not the real Golu voice) on 2026-11-30. All known Drive candidates are now exhausted.",
-      "exact_performance_take_locked": false,
+      "voice_id": "voice-22",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
+      "approval_scope": "owner re-listened to voice-46 and voice-22 again on 2026-11-30 (after an earlier same-day rejection note on this exact file) and explicitly confirmed voice-22 as the final Golu voice. On reconfirmation, owner clarified the earlier 'radio quality' complaint was about the KHATTRI candidate (voice-54) and the trio preview video's Khattri line, not about the Golu candidates -- this entry corrects that prior mis-attribution.",
+      "exact_performance_take_locked": true,
+      "locked_file": {
+        "name": "02-GOLU-VOICE22-HIGH-ENERGY-HINDI.mp3",
+        "drive_id": "1sRcf3yxojT93pQnex1oceemVlHc-53_4",
+        "drive_link": "https://drive.google.com/file/d/1sRcf3yxojT93pQnex1oceemVlHc-53_4/view"
+      },
       "final_voice_rights_verified": false,
-      "rejected_candidates": ["voice-46", "voice-22", "EP01_GOLU_SCENE01_DRAFT.mp3", "TOONBAAZI-EP01-SCENE1-2-GOLU-TRIO-PREVIEW.mp4"],
-      "note": "Conclusion: Golu's correct voice does not exist anywhere in Drive/Dropbox as searched. Same situation as PROFESSOR -- needs a brand new recording/audition from scratch, owner's call on when."
+      "rejected_candidates": ["voice-46"],
+      "note": "Owner confirmed voice-22 as final GOLU voice on 2026-11-30 after listening to both voice-46 and voice-22 a second time."
     },
     "KHATTRI": {
       "voice_id": "voice-25",
@@ -52,11 +57,12 @@
     "claims_full_cast_locked": false,
     "claims_rocky_performance_take_locked": true,
     "claims_khattri_performance_take_locked": true,
-    "claims_golu_performance_take_locked": false,
+    "claims_golu_performance_take_locked": true,
+    "claims_professor_performance_take_locked": false,
     "claims_table_read_passed": false,
     "claims_final_voice_rights": false,
     "claims_release_ready": false,
     "authorizes_external_publish": false
   },
-  "truth": "ROCKY (voice-55) and KHATTRI (voice-25) are owner-confirmed locked as of 2026-11-30 -- note both real identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU has NO usable sample anywhere in Drive -- owner rejected every candidate found (voice-46, voice-22, scene draft, trio preview video) as of 2026-11-30; needs a brand new recording. PROFESSOR (voice-59) also has no recorded sample at all; audition still pending. Final voice rights not verified for anyone."
+  "truth": "ROCKY (voice-55), KHATTRI (voice-25) and GOLU (voice-22) are all owner-confirmed locked as of 2026-11-30. ROCKY/KHATTRI identities were only resolved after discovering Drive's own filenames had Rocky/Khattri mislabeled on several files, so these voice_id assignments override any conflicting filename label. GOLU went through an earlier same-day rejection of voice-46 and voice-22 together with a 'radio quality' complaint, then a deliberate re-listen in which the owner confirmed voice-22 as final and clarified the 'radio quality' issue had actually been about the KHATTRI candidate and the trio preview video, not Golu. PROFESSOR (voice-59) still has no recorded audition sample at all; a 1-cue audition ('Network unstable hai.') is still pending before the owner can judge it. Final voice rights not verified for anyone -- identity lock is not the same as a cleared commercial voice license."
 }

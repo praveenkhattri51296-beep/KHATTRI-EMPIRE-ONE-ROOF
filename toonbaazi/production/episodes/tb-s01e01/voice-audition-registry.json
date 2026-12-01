@@ -6,18 +6,20 @@
   "status": "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING",
   "roles": {
     "GOLU": {
-      "identity_voice_id": "voice-46",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
+      "identity_voice_id": "voice-22",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
-      "shortlist_alts": ["voice-22"]
+      "shortlist_alts": ["voice-46"],
+      "note": "voice-46 was the earlier identity pick; owner re-listened on 2026-11-30 and confirmed voice-22 as final instead. See toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json for the full decision history."
     },
     "KHATTRI": {
-      "identity_voice_id": "voice-54",
-      "identity_state": "OWNER_LOCKED_IDENTITY_CONFIRMED",
+      "identity_voice_id": "voice-25",
+      "identity_state": "OWNER_CONFIRMED_LOCKED",
       "exact_take_id": null,
       "exact_take_state": "PENDING",
-      "shortlist_alts": ["voice-47", "voice-48"]
+      "shortlist_alts": ["voice-47", "voice-48", "voice-54"],
+      "note": "voice-54 was rejected by the owner as 'radio quality'; voice-25 (found on a mislabeled 'ROCKY' Drive file) is the owner-confirmed correct Khattri voice."
     },
     "ROCKY": {
       "identity_voice_id": "voice-55",
@@ -65,5 +67,5 @@
     "claims_final_voice_score": false,
     "authorizes_publish": false
   },
-  "truth": "GOLU voice-46, KHATTRI voice-54, and ROCKY voice-55 identities are owner-confirmed. PROFESSOR voice-59 audition remains pending for the 1-cue. Exact takes and rights remain pending owner selection."
+  "truth": "GOLU voice-22, KHATTRI voice-25, and ROCKY voice-55 identities are owner-confirmed as of 2026-11-30. PROFESSOR voice-59 audition remains pending for the 1-cue. Exact takes and rights remain pending owner selection."
 }

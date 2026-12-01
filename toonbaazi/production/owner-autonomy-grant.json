@@ -13,9 +13,9 @@
   ],
   "owner_retained_checkpoints": [
     {
-      "checkpoint": "voice_selection",
-      "scope": "Owner listens to and picks the final character voice from existing Drive candidates only (no brand-new AI voice generation unless owner later asks for it).",
-      "status": "OPEN \u2014 GOLU still has no accepted Drive candidate; ROCKY (voice-55) and KHATTRI (voice-25) already owner-locked 2026-11-30."
+            "checkpoint": "voice_selection",
+            "scope": "Owner listens to and picks the final character voice from existing Drive candidates only (no brand-new AI voice generation unless owner later asks for it).",
+            "status": "FULL_CAST_IDENTITY_LOCKED_2026-11-30 \u2014 GOLU=voice-22, ROCKY=voice-55, KHATTRI=voice-25 all owner-confirmed. PROFESSOR=voice-59 still PENDING_OWNER_AUDITION (no sample generated/heard yet)."
     },
     {
       "checkpoint": "character_image_and_branding",

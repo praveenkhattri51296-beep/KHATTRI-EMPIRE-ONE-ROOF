@@ -1,0 +1,87 @@
+name: CH1 channel id lookup (one-off, owner-triggered only)
+
+# Uses the already-stored YT_CREDENTIALS/YT_TOKENS_MAIN secrets to ask
+# YouTube which channel they belong to, so the owner does not have to hunt
+# for the channel id manually in YouTube Studio. The channel id is not a
+# secret (it is visible in the channel's own public URL), so it is safe to
+# publish as a commit status. This workflow never writes, stores, or sets
+# any GitHub secret itself -- it only reports the value so the owner (or
+# the agent, using the owner's own already-authenticated gh) can run the
+# one `gh secret set EXPECTED_CHANNEL_ID` command deliberately.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Resolve channel id from the stored refresh token
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse, subprocess
+
+          creds = json.loads(os.environ["YT_CREDENTIALS"])
+          refresh_token = os.environ["YT_TOKENS_MAIN"]
+
+          body = urllib.parse.urlencode({
+              "client_id": creds["client_id"],
+              "client_secret": creds["client_secret"],
+              "refresh_token": refresh_token,
+              "grant_type": "refresh_token",
+          }).encode()
+          req = urllib.request.Request(
+              "https://oauth2.googleapis.com/token", data=body, method="POST",
+              headers={"Content-Type": "application/x-www-form-urlencoded"},
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              access_token = json.loads(resp.read())["access_token"]
+
+          req2 = urllib.request.Request(
+              "https://www.googleapis.com/youtube/v3/channels?part=id,snippet&mine=true",
+              headers={"Authorization": f"Bearer {access_token}"},
+          )
+          with urllib.request.urlopen(req2, timeout=20) as resp2:
+              data = json.loads(resp2.read())
+
+          items = data.get("items") or []
+          if not items:
+              desc = "BLOCKED=no channel found for this token"
+          else:
+              cid = items[0]["id"]
+              title = items[0].get("snippet", {}).get("title", "")
+              desc = f"channel_id={cid} title={title}"[:140]
+
+          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          payload = json.dumps({
+              "state": "success",
+              "context": "ch1-channel-id-lookup",
+              "description": desc,
+          }).encode()
+          req3 = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/statuses/{sha}",
+              data=payload, method="POST",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+          )
+          urllib.request.urlopen(req3, timeout=20)
+          print(desc)
+          PY

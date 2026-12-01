@@ -1,0 +1,92 @@
+name: CH1 Telegram diagnostic (one-off test message, owner-triggered only)
+
+# Sends ONE clearly-labeled test message to the configured Telegram chat
+# using the already-stored TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID secrets, then
+# reports success/failure via a commit status (no secret values exposed).
+# Purpose: confirm the bot token + chat id actually work end-to-end, since a
+# CH1 approval message failed to arrive even though both secrets are SET.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  statuses: write
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Send a labeled test message and report the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.error, urllib.parse, urllib.request
+
+          def redact(text, secrets):
+              for s in secrets:
+                  if s:
+                      text = text.replace(s, "***")
+              return text
+
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+          chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+          to_redact = [token]
+          state = "success"
+          desc = "BLOCKED=unknown error"
+          try:
+              if not token or not chat_id:
+                  raise RuntimeError("TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID missing")
+              body = urllib.parse.urlencode({
+                  "chat_id": chat_id,
+                  "text": "Diagnostic test from youtube-uploader repo: if you can see this, "
+                          "the CH1 Telegram bot connection is working.",
+              }).encode()
+              url = f"https://api.telegram.org/bot{token}/sendMessage"
+              req = urllib.request.Request(url, data=body, method="POST",
+                                            headers={"Content-Type": "application/x-www-form-urlencoded"})
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  data = json.loads(resp.read())
+              if data.get("ok"):
+                  desc = "sendMessage ok -- check your Telegram now"
+              else:
+                  state = "failure"
+                  desc = redact(f"sendMessage failed: {data}", to_redact)[:140]
+          except urllib.error.HTTPError as exc:
+              state = "failure"
+              try:
+                  errbody = exc.read().decode("utf-8", "replace")[:200]
+              except Exception:
+                  errbody = ""
+              desc = redact(f"BLOCKED=HTTP {exc.code} {errbody}", to_redact)[:140]
+          except Exception as exc:
+              state = "failure"
+              desc = redact(f"BLOCKED={type(exc).__name__}: {exc}", to_redact)[:140]
+
+          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          gh_token = os.environ["GH_TOKEN"]
+          payload = json.dumps({
+              "state": state,
+              "context": "ch1-telegram-diagnostic",
+              "description": desc,
+          }).encode()
+          req3 = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/statuses/{sha}",
+              data=payload, method="POST",
+              headers={
+                  "Authorization": f"Bearer {gh_token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+          )
+          urllib.request.urlopen(req3, timeout=20)
+          print(desc)
+          PY

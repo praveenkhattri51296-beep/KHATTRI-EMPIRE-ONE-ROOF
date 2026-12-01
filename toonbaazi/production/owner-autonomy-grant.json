@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "name": "CH2 Toonbaazi \u2014 Owner Autonomy Grant",
+  "recorded_at": "2026-12-01T18:51:26Z",
+  "source": "owner, in-conversation, Arena agent session branch arena/c4b235a4-youtube-uploader",
+  "purpose": "Records exactly what the owner did and did not agree to automate, in the owner's own words, so no future automation step can claim consent it was never given.",
+  "owner_quotes_verbatim": [
+    "bhai blocker ache h par real human ki jagah isko kuch aur karo jisse fully autonomous 24/7 banaya jaye ch2 toonbazi ko bhi bss mera ek final decision hoga aur vo hoga voices select karna jo ki already hai drive pe and charchters image select Karna baaki ka saara kaam fully autonomous 24/7 auto publish scheduled etc title etc best time for upload etc sab kuch",
+    "voice m sununga image jo hogi dekh k done krunga and dp and banner and last 1 video clip ki kese video bani hai baaki ka sab kuch fully autonomous 24/7",
+    "ek video clip dekhunga final eposide 1 ka clip 30,40 sec ka baaki long form video achi hi hoga pata lag jayega clip dekh k 30,40 sec ki and decision final leke accept ya reject telegram se hi kardunga aacept kiya toh fully autonomous 24/7",
+    "charachter image ek jo final production team bana k degi ... 2 images hongi ek produnction team jo youtube pe search karke best polish dikhayegi mujhe ek vo image jo refrence cartoon jese hardy toonz not your tyle channels ki tarah",
+    "drive pe bhai drive pe kaam ka rakhlo filhal jab tak final ch2 toonbazzi m lock na karva dun fully autonomous 24/7 live pe"
+  ],
+  "owner_retained_checkpoints": [
+    {
+      "checkpoint": "voice_selection",
+      "scope": "Owner listens to and picks the final character voice from existing Drive candidates only (no brand-new AI voice generation unless owner later asks for it).",
+      "status": "OPEN \u2014 GOLU still has no accepted Drive candidate; ROCKY (voice-55) and KHATTRI (voice-25) already owner-locked 2026-11-30."
+    },
+    {
+      "checkpoint": "character_image_and_branding",
+      "scope": "Owner looks at the final character image, channel DP (profile picture) and banner and approves/rejects. Production-team style research (e.g. Hardy Toonz / Not Your Type style benchmarking) feeds the candidate, but the owner makes the final call.",
+      "status": "NOT STARTED"
+    },
+    {
+      "checkpoint": "episode_1_sample_clip",
+      "scope": "Owner watches ONE 30-40 second clip cut from the final EP01 render (not the full long-form video) and sends Accept or Reject via Telegram. Accept on this one clip is the owner's explicit, one-time signal to switch CH2 into fully autonomous 24/7 mode for all subsequent episodes (title, thumbnail, best-upload-time, scheduling, publish \u2014 no further per-episode human tap).",
+      "status": "NOT STARTED \u2014 requires a rendered EP01 first"
+    }
+  ],
+  "everything_else_explicitly_delegated_to_automation": [
+    "table read (replaced by automated TTS/AI read-through + deterministic timing/coverage QC, NOT a literal human listener)",
+    "animatic generation and QC (replaced by AI-generated image-to-image animatic + deterministic shot/timing QC)",
+    "asset rights clearance (only valid for assets generated inside this tool's own pipeline with recorded provenance \u2014 NOT for unknown-origin Drive/Dropbox art)",
+    "render technical QC",
+    "title / thumbnail selection and testing",
+    "best-time-to-upload calculation",
+    "scheduling and auto-publish"
+  ],
+  "explicit_non_grants": [
+    "This grant does NOT authorize fabricating a 'human reviewed' or 'human listened' record anywhere evidence previously required one \u2014 automated evidence must always be labeled as automated, not human.",
+    "This grant does NOT authorize using Drive/Dropbox art, footage or audio of unverified/unknown origin as 'rights cleared' \u2014 only self-generated-in-tool assets with recorded provenance qualify for automated rights clearance.",
+    "This grant does NOT authorize generating a brand-new Golu voice right now \u2014 owner said to keep relying on Drive material for voices until CH2 is finally locked into autonomous-live mode.",
+    "This grant does NOT change CH1's own, separately-recorded autonomy settings."
+  ],
+  "truth": "This file records owner intent as stated in conversation. It is a consent record, not proof that any automated stage has actually been built, tested or passed. Each automated stage must still produce its own honest, separately-dated evidence before CH2 can be marked release-ready."
+}

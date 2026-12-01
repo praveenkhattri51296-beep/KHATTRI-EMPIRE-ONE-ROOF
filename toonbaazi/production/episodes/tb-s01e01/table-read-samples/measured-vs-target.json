@@ -1,0 +1,58 @@
+[
+  {
+    "cue_id": "S01-001",
+    "speaker": "ROCKY",
+    "target_duration": 6.374,
+    "measured_duration_sec": 4.728,
+    "diff_pct": -25.8
+  },
+  {
+    "cue_id": "S02-003",
+    "speaker": "GOLU",
+    "target_duration": 1.5,
+    "measured_duration_sec": 0.696,
+    "diff_pct": -53.6
+  },
+  {
+    "cue_id": "S02-004",
+    "speaker": "ROCKY",
+    "target_duration": 1.5,
+    "measured_duration_sec": 0.792,
+    "diff_pct": -47.2
+  },
+  {
+    "cue_id": "S03-001",
+    "speaker": "ROCKY",
+    "target_duration": 1.5,
+    "measured_duration_sec": 0.6,
+    "diff_pct": -60.0
+  },
+  {
+    "cue_id": "S03-005",
+    "speaker": "GOLU",
+    "target_duration": 2.481,
+    "measured_duration_sec": 2.256,
+    "diff_pct": -9.1
+  },
+  {
+    "cue_id": "S08-001",
+    "speaker": "ROCKY",
+    "target_duration": 4.113,
+    "measured_duration_sec": 3.408,
+    "diff_pct": -17.1
+  },
+  {
+    "cue_id": "S11-001",
+    "speaker": "GOLU",
+    "target_duration": 9.451,
+    "measured_duration_sec": 6.936,
+    "diff_pct": -26.6
+  },
+  {
+    "cue_id": "S11-003",
+    "speaker": "GOLU",
+    "target_duration": 9.42,
+    "measured_duration_sec": 7.656,
+    "diff_pct": -18.7
+  }
+]

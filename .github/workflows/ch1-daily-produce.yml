@@ -11,7 +11,7 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ch1-autopilot-produce
@@ -62,3 +62,35 @@ jobs:
           path: runtime/ch1-autopilot/
           retention-days: 14
           if-no-files-found: ignore
+
+      # Without this, state/ch1-topic-rotation.json and
+      # state/ch1-publish-quota.json only ever exist on this run's throwaway
+      # runner -- every future run starts from a fresh checkout with no
+      # memory of them, so topic rotation never advances past topic #1 and
+      # the daily upload-quota guard never remembers a prior upload. Commits
+      # ONLY these two small state files (never video/audio/scripts), and
+      # only when they actually changed.
+      - name: Persist topic-rotation and publish-quota state
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="state/ch1-topic-rotation.json state/ch1-publish-quota.json"
+          existing=""
+          for f in $files; do
+            [ -f "$f" ] && existing="$existing $f"
+          done
+          if [ -z "$existing" ]; then
+            echo "No CH1 state files exist yet; nothing to persist."
+            exit 0
+          fi
+          if [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "CH1 state unchanged this run; nothing to persist."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $existing
+          git commit -m "CH1 autopilot: persist topic-rotation/publish-quota state [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"

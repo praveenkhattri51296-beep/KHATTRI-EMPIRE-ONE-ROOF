@@ -40,9 +40,13 @@ from scripts import ch1_metadata_builder as metadata_builder  # noqa: E402
 from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
 from scripts import ch1_youtube_publish as publisher  # noqa: E402
 from scripts import ch1_stage1_autorun as stage1_autorun  # noqa: E402
+from scripts import ch1_publish_quota as publish_quota  # noqa: E402
 
 RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
 MANIFEST_PATH = RUNTIME_DIR / "pending-videos.json"
+# Committed (not ephemeral runtime/) so the daily upload count survives
+# across separate GitHub Actions runs -- see ch1_publish_quota.py docstring.
+QUOTA_STATE_PATH = ROOT / "state" / "ch1-publish-quota.json"
 SCRIPTS_PATH = RUNTIME_DIR / "scripts.json"
 METADATA_PATH = RUNTIME_DIR / "metadata.json"
 AUDIO_DIR = RUNTIME_DIR / "audio"
@@ -157,6 +161,7 @@ def publish_approved() -> dict[str, Any]:
     pending = manifest.get("pending", {})
     published: list[dict[str, Any]] = []
     still_pending: list[str] = []
+    quota_deferred: list[str] = []
     failed: list[dict[str, Any]] = []
 
     for video_sha256, entry in list(pending.items()):
@@ -169,6 +174,13 @@ def publish_approved() -> dict[str, Any]:
         if not (approval_gate.is_approved(video_sha256) or approval_gate.auto_approve_enabled()):
             still_pending.append(video_sha256)
             continue
+        # YouTube's default daily API quota caps uploads at ~6/day; stop
+        # attempting new ones once today's safe budget is used instead of
+        # letting a quotaExceeded error crash this step. The video stays
+        # pending and goes out automatically once tomorrow's quota resets.
+        if publish_quota.remaining_today(QUOTA_STATE_PATH) <= 0:
+            quota_deferred.append(video_sha256)
+            continue
         try:
             result = publisher.publish(
                 ROOT / entry["video_path"],
@@ -178,6 +190,7 @@ def publish_approved() -> dict[str, Any]:
                 privacy_status=PUBLISH_PRIVACY_STATUS,
             )
             published.append({"video_sha256": video_sha256, "video_id": result.get("video_id")})
+            publish_quota.record_upload(QUOTA_STATE_PATH)
             del pending[video_sha256]
             if token and chat_id:
                 video_id = result.get("video_id")
@@ -189,12 +202,21 @@ def publish_approved() -> dict[str, Any]:
                 )
         except publisher.PublishRefused as exc:
             failed.append({"video_sha256": video_sha256, "reason": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - e.g. an HTTP/network error from
+            # the upload call itself (expired/revoked OAuth grant, transient
+            # YouTube API outage, an unexpected quota response despite the
+            # check above). Must never crash the whole step: the manifest
+            # below still needs saving so every video published earlier in
+            # this same loop is not lost, and this video stays pending for
+            # the next cycle instead of being silently dropped.
+            failed.append({"video_sha256": video_sha256, "reason": f"unexpected_error:{type(exc).__name__}: {exc}"})
 
     _save_manifest(manifest)
     return {
         "ok": True,
         "published": published,
         "still_pending": still_pending,
+        "quota_deferred": quota_deferred,
         "failed": failed,
     }
 

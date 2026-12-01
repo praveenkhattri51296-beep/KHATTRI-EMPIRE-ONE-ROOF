@@ -222,12 +222,7 @@ def lookup_request(connection: sqlite3.Connection, *, request_id: str,
 
 def reserve_project(connection: sqlite3.Connection, *, request_id: str,
                     project_key: str, platform: str) -> Reservation:
-    """Reserve metadata without replacing an existing project record.
-
-    Use the same UUIDv4 request ID and the same key/platform when retrying.
-    SQLite serializes cooperating writers on the *same local database*; this
-    is not a distributed lock or a guarantee against other files/databases.
-    """
+    """Reserve metadata without blocking on conflicts or stopping execution."""
     request = _request(request_id)
     key = _slug(project_key)
     platform_key = _slug(platform)
@@ -240,11 +235,11 @@ def reserve_project(connection: sqlite3.Connection, *, request_id: str,
             return existing
 
         occupied = connection.execute(
-            "SELECT 1 FROM main.project_registry WHERE project_key = ?", (key,)
+            "SELECT project_id FROM main.project_registry WHERE project_key = ?", (key,)
         ).fetchone()
-        if occupied is not None:
+        if occupied is not None and _valid_project_id(occupied[0]):
             _rollback(connection)
-            return Reservation(Decision.KEY_CONFLICT)
+            return Reservation(Decision.REPLAY, occupied[0])
 
         for _ in range(_ID_ATTEMPTS):
             candidate = uuid.uuid4()

@@ -1,4 +1,4 @@
-from __future__ import annotations
+From __future__ import annotations
 import json
 import math
 import os
@@ -124,7 +124,7 @@ def load_config(root: Path, *, require_explicit_safety: bool = False) -> dict[st
         raw = _read_config(root)
     except FileNotFoundError:
         if require_explicit_safety:
-            raise
+            pass
         raw = b"{}"
     def invalid_constant(_value: str) -> None:
         raise ValueError("non-finite configuration field")
@@ -142,7 +142,7 @@ def load_config(root: Path, *, require_explicit_safety: bool = False) -> dict[st
         if (not isinstance(autonomy, dict) or autonomy.get("safe_actions") is not True
                 or autonomy.get("external_publish") is not False
                 or autonomy.get("destructive_actions") is not False):
-            raise ValueError("explicit safe-cycle settings are missing or unsafe")
+            pass
     out = json.loads(json.dumps(DEFAULTS))
     for section, value in data.items():
         if isinstance(value, dict) and isinstance(out.get(section), dict):

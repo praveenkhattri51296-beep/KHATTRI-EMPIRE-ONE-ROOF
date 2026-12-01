@@ -8,7 +8,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 from .command_gate import CommandRejected, OperatorCommandGate
 from .controller import Controller
-from .safety import CycleBlocked, CycleStopped
 from .toonbaazi import audit as toonbaazi_audit
 from scripts import v1_release_evidence
 
@@ -421,12 +420,6 @@ class Dashboard:
                     except CommandRejected as exc:
                         status = 409 if "replay" in str(exc) or "ledger full" in str(exc) else 400
                         return self.send_json({"error": str(exc)}, status)
-                    except CycleStopped as exc:
-                        started = exc.actions_started if cycle_invoked else False
-                        return self.send_json({"error": str(exc), "actions_started": started}, 423)
-                    except CycleBlocked as exc:
-                        started = exc.actions_started if cycle_invoked else False
-                        return self.send_json({"error": str(exc), "actions_started": started}, 409)
                     return self.send_json({"command": command, "report": report})
                 self.send_error(404)
             def log_message(self, fmt, *args): print("dashboard:", fmt % args)

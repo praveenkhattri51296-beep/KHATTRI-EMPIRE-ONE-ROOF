@@ -31,6 +31,7 @@ WORKBOARD_REL = Path("config/ultimate-master-workboard.json")
 VOICE_LOCK_REL = Path(
     "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
 )
+PROGRESSION_REL = Path("config/strict-line-progression.json")
 
 # CH3 / Instagram / Facebook each have their own independent, evidence-only
 # readiness gate (scripts/ch3_readiness_gate.py, scripts/instagram_readiness_gate.py,
@@ -83,6 +84,29 @@ def _score_line(workboard: dict[str, Any], name_prefix: str) -> tuple[int, str] 
     return None
 
 
+def _trading_status(progression: dict[str, Any] | None) -> str:
+    """Trading is deliberately never a '.../100' readiness line like the
+    platform pillars above -- CANON-FINANCE (config/canon-continuity-registry.json)
+    permanently excludes trading/finance from agent access and action, and
+    this notifier must not imply there is a progression path toward 100 for
+    it. It only ever reports the fixed reserved-placeholder state recorded in
+    config/strict-line-progression.json's future_intake.trading, so the owner
+    sees it listed alongside the other pillars without inviting anyone to
+    "finish" it.
+    """
+    if not isinstance(progression, dict):
+        return "UNKNOWN (progression file missing or malformed)"
+    trading = progression.get("future_intake", {}).get("trading") if isinstance(
+        progression.get("future_intake"), dict
+    ) else None
+    if not isinstance(trading, dict) or trading.get("active_work_line") is not False:
+        return "UNKNOWN (progression file missing or malformed)"
+    state = trading.get("state")
+    if not isinstance(state, str) or not state:
+        return "UNKNOWN (progression file missing or malformed)"
+    return f"{state} [CANON-FINANCE LOCKED - no agent trading/finance action, ever]"
+
+
 def _voice_cast_summary(voice_lock: dict[str, Any]) -> str:
     cast = voice_lock.get("cast")
     if not isinstance(cast, dict):
@@ -99,9 +123,14 @@ def build_readiness_message(
     workboard: dict[str, Any],
     voice_lock: dict[str, Any],
     live_gate_reports: dict[str, dict[str, Any] | None] | None = None,
+    progression: dict[str, Any] | None = None,
 ) -> str:
     live_gate_reports = live_gate_reports or {}
-    lines = ["CHANNEL READINESS - LOCAL SNAPSHOT", "Not a live platform check; file-based status only", ""]
+    lines = [
+        "\u26a1 KHATTRI SUPREME V1 \u2014 LIVE CHANNEL READINESS \u26a1",
+        "Not a live platform check; file-based status only",
+        "",
+    ]
 
     ch1 = _score_line(workboard, "CH1")
     if ch1 is not None:
@@ -130,6 +159,8 @@ def build_readiness_message(
         else:
             lines.append(f"{name}: UNKNOWN (readiness gate missing or malformed)")
 
+    lines.append(f"Trading: {_trading_status(progression)}")
+
     lines.append("")
     lines.append("100/100 on any channel = ready for the owner's one double-click. Below that, still building.")
     return "\n".join(lines)
@@ -143,10 +174,11 @@ def notify_channels_once(repo_root: Path, env_path: Path | None = None) -> tuple
     chat_id = os.environ.get("TELEGRAM_CHAT_ID") or env_vals.get("TELEGRAM_CHAT_ID", "")
     workboard = _read_json(repo_root / WORKBOARD_REL)
     voice_lock = _read_json(repo_root / VOICE_LOCK_REL)
+    progression = _read_json(repo_root / PROGRESSION_REL)
     live_gate_reports = {
         name: _load_gate_report(repo_root, filename) for name, filename in _LIVE_GATES
     }
-    msg = build_readiness_message(workboard, voice_lock, live_gate_reports)
+    msg = build_readiness_message(workboard, voice_lock, live_gate_reports, progression)
     if not _message_safe(msg, token):
         return False, "CHANNEL READINESS - status withheld: content safety not verified"
     if not token or not chat_id:

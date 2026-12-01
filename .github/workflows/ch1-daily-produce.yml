@@ -1,0 +1,70 @@
+name: CH1 daily content producer (owner opt-in, no publish)
+
+# Generates ONE day's CH1 content -- 1 long-form video + 2 shorts -- on
+# GitHub's own runners, so it does not depend on the owner's laptop being
+# on. It writes real narration (scripts/ch1_script_writer.py, which only
+# ever reassembles human-reviewed text from config/ch1-topic-bank.json),
+# synthesizes voiceover (edge-tts), renders the videos (Pillow + ffmpeg,
+# fully local, no stock-footage API), and sends exactly one Telegram
+# approval request per video. It NEVER uploads to YouTube -- that only
+# ever happens from ch1-publish-approved.yml, and only for a video this
+# job's own Telegram message was separately tapped "Approve" on.
+#
+# Safety boundary, matching this repo's existing policy that no scheduled
+# job may run on its own without a specific, auditable owner opt-in (see
+# channel-readiness-notify.yml and CHANNEL_READINESS_NOTIFY_ENABLED): this
+# workflow's `schedule` trigger is a no-op until the owner sets the repo
+# variable CH1_AUTOPILOT_PRODUCE_ENABLED to "true". workflow_dispatch is
+# always allowed, so the owner can always generate one cycle on demand to
+# verify the pipeline before switching the schedule on.
+on:
+  schedule:
+    - cron: "0 3 * * *" # once daily
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Force a specific topic id from config/ch1-topic-bank.json (optional)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch1-autopilot-produce
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.CH1_AUTOPILOT_PRODUCE_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install render dependencies
+        run: pip install -r requirements-render.txt
+
+      - name: Produce today's 1 long + 2 shorts and request Telegram approval
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+
+      - name: Upload rendered videos as a workflow artifact (owner review copy)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ch1-autopilot-produce-${{ github.run_id }}
+          path: runtime/ch1-autopilot/
+          retention-days: 14
+          if-no-files-found: ignore

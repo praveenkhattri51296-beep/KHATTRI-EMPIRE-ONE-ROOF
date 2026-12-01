@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""One-time, owner-run helper to get a YouTube upload refresh token.
+"""One-time, owner-run helper to get a YouTube upload refresh token --
+and, in the same run, push it straight into this repo's GitHub secrets.
 
 Run this ONCE, on your own computer, in a normal browser session logged
 into the Google account that owns the "Unfortunately Human" channel.
@@ -12,10 +13,18 @@ What it does:
      Google's redirect after you click Allow -- nothing else can reach it.
   3. Exchanges the one-time code for a refresh token using Google's own
      token endpoint, over HTTPS, stdlib only.
-  4. Prints the refresh token ONCE to your own screen. It is never
-     written to a file, never logged, never sent anywhere else by this
-     script. Copy it straight into a GitHub repository secret named
-     YT_OAUTH_REFRESH_TOKEN and then close this window.
+  4. If the GitHub CLI ("gh") is installed and you are logged into your
+     own GitHub account (same one-time login used for the Telegram
+     secrets), this script pushes YT_CREDENTIALS, YT_TOKENS_MAIN and
+     EXPECTED_CHANNEL_ID straight into this repository's GitHub Actions
+     secrets for you -- the same "deliberately refuses an integration
+     token, only a real logged-in owner can do this" restriction that
+     applies to scripts/windows/SET-TELEGRAM-GITHUB-SECRETS.cmd. If "gh"
+     is missing or not logged in, it instead prints the two secret values
+     ONCE for you to paste into GitHub's Settings -> Secrets UI yourself.
+  Nothing is ever written to a file on this machine, logged, or sent
+  anywhere except Google's own OAuth endpoint and (optionally) GitHub's
+  own secret-store API.
 
 You need your own OAuth client id/secret first (Google Cloud Console ->
 APIs & Services -> Credentials -> OAuth client ID -> Desktop app). That
@@ -26,11 +35,15 @@ from __future__ import annotations
 
 import json
 import secrets
+import shutil
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+
+DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
 
 SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -122,14 +135,56 @@ def main() -> int:
         print("and run this again so Google issues a fresh one.")
         return 1
 
-    print("\n" + "=" * 78)
-    print("DONE. Copy the line below into a GitHub repository secret named")
-    print("YT_OAUTH_REFRESH_TOKEN, then close this window. It will not be shown again")
-    print("by this script, and this script has not sent it anywhere.")
-    print("=" * 78)
-    print(refresh_token)
-    print("=" * 78)
+    credentials_json = json.dumps({"client_id": client_id, "client_secret": client_secret})
+
+    channel_id = input(
+        "\nYour channel id (optional, enables an extra safety check -- "
+        "found in YouTube Studio -> Settings -> Channel -> Advanced; press Enter to skip): "
+    ).strip()
+
+    gh_path = shutil.which("gh")
+    pushed = False
+    if gh_path:
+        answer = input(
+            f"\n'gh' found. Push these straight into GitHub secrets for "
+            f"{DEFAULT_REPO} now, using your own logged-in gh account? [y/N]: "
+        ).strip().lower()
+        if answer == "y":
+            pushed = _push_to_github(gh_path, DEFAULT_REPO, credentials_json, refresh_token, channel_id)
+
+    if not pushed:
+        print("\n" + "=" * 78)
+        print("DONE. Paste these into GitHub -> Settings -> Secrets and variables ->")
+        print("Actions -> New repository secret. They will not be shown again by this")
+        print("script, and this script has not sent them anywhere else.")
+        print("=" * 78)
+        print(f"YT_CREDENTIALS = {credentials_json}")
+        print(f"YT_TOKENS_MAIN = {refresh_token}")
+        if channel_id:
+            print(f"EXPECTED_CHANNEL_ID = {channel_id}")
+        print("=" * 78)
     return 0
+
+
+def _push_to_github(gh_path: str, repo: str, credentials_json: str,
+                     refresh_token: str, channel_id: str) -> bool:
+    secrets_to_set = {"YT_CREDENTIALS": credentials_json, "YT_TOKENS_MAIN": refresh_token}
+    if channel_id:
+        secrets_to_set["EXPECTED_CHANNEL_ID"] = channel_id
+
+    for name, value in secrets_to_set.items():
+        proc = subprocess.run(
+            [gh_path, "secret", "set", name, "--repo", repo, "--body", value],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0:
+            print(f"BLOCKED: could not set {name} on GitHub ({proc.stderr.strip()}).")
+            print("This usually means you are not logged into an admin/owner GitHub")
+            print("account yet -- run: gh auth login   then run this script again.")
+            return False
+        print(f"  {name} set on GitHub.")
+    print(f"\nDONE. All secrets are live on GitHub for {repo} now.")
+    return True
 
 
 if __name__ == "__main__":

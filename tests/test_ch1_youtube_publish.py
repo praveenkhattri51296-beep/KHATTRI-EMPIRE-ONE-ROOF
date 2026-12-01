@@ -48,7 +48,7 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
              mock.patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(pub.PublishRefused) as ctx:
                 pub.publish(self.video, title="Ep 1", description="d", tags=[])
-        self.assertIn("YT_OAUTH", str(ctx.exception))
+        self.assertIn("YT_CREDENTIALS", str(ctx.exception))
 
     def test_refuses_on_missing_file(self):
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()):
@@ -67,8 +67,8 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
 
     def test_full_happy_path_calls_network_exactly_for_refresh_start_upload_and_consumes_approval(self):
         env = {
-            "YT_OAUTH_CLIENT_ID": "id", "YT_OAUTH_CLIENT_SECRET": "secret",
-            "YT_OAUTH_REFRESH_TOKEN": "refresh",
+            "YT_CREDENTIALS": '{"client_id": "id", "client_secret": "secret"}',
+            "YT_TOKENS_MAIN": "refresh",
         }
         with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
              mock.patch.object(approval_gate, "is_approved", return_value=True) as is_approved, \
@@ -86,6 +86,49 @@ class Ch1YoutubePublishRefusalTests(unittest.TestCase):
         upload.assert_called_once()
         is_approved.assert_called_once_with(result["video_sha256"])
         mark_consumed.assert_called_once_with(result["video_sha256"])
+
+    def test_full_happy_path_with_tokens_main_as_json_object(self):
+        env = {
+            "YT_CREDENTIALS": '{"client_id": "id", "client_secret": "secret"}',
+            "YT_TOKENS_MAIN": '{"refresh_token": "refresh"}',
+        }
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(approval_gate, "mark_consumed"), \
+             mock.patch.object(pub, "_refresh_access_token", return_value="access-token") as refresh, \
+             mock.patch.object(pub, "_start_resumable_session", return_value="https://upload.example/session"), \
+             mock.patch.object(pub, "_upload_bytes", return_value={"id": "abc123"}), \
+             mock.patch.dict("os.environ", env, clear=True):
+            result = pub.publish(self.video, title="Ep 1", description="d", tags=["t1"])
+        self.assertTrue(result["ok"])
+        refresh.assert_called_once_with("id", "secret", "refresh")
+
+    def test_refuses_when_uploaded_channel_does_not_match_expected(self):
+        env = {
+            "YT_CREDENTIALS": '{"client_id": "id", "client_secret": "secret"}',
+            "YT_TOKENS_MAIN": "refresh",
+            "EXPECTED_CHANNEL_ID": "UC_expected",
+        }
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(approval_gate, "mark_consumed") as mark_consumed, \
+             mock.patch.object(pub, "_refresh_access_token", return_value="access-token"), \
+             mock.patch.object(pub, "_start_resumable_session", return_value="https://upload.example/session"), \
+             mock.patch.object(pub, "_upload_bytes",
+                                return_value={"id": "abc123", "snippet": {"channelId": "UC_other"}}), \
+             mock.patch.dict("os.environ", env, clear=True):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub.publish(self.video, title="Ep 1", description="d", tags=["t1"])
+        self.assertIn("UC_other", str(ctx.exception))
+        mark_consumed.assert_not_called()
+
+    def test_malformed_yt_credentials_json_is_refused(self):
+        env = {"YT_CREDENTIALS": "not-json", "YT_TOKENS_MAIN": "refresh"}
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.dict("os.environ", env, clear=True):
+            with self.assertRaises(pub.PublishRefused):
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
 
 
 if __name__ == "__main__":

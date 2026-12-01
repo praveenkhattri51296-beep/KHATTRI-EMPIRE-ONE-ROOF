@@ -12,9 +12,19 @@ Refuses unless ALL of the following hold:
 
 On any refusal this prints why and exits non-zero without ever calling
 the network. On success it marks the approval consumed so it cannot be
-replayed for a second upload. Credentials (YT_OAUTH_CLIENT_ID/SECRET,
-YT_OAUTH_REFRESH_TOKEN) are read only from the environment -- never from
-a file in this repository, never logged, never included in any receipt.
+replayed for a second upload. Credentials are read only from the
+environment -- never from a file in this repository, never logged, never
+included in any receipt -- using the same two secret names already
+declared for CH1 in docs/CH1-YOUTUBE-LAUNCH-RUNBOOK.md and
+deployment/ch1_ch2_worker/worker.py's PUBLISHER_REQUIRED_CREDENTIALS:
+
+  YT_CREDENTIALS   JSON object: {"client_id": "...", "client_secret": "..."}
+  YT_TOKENS_MAIN   either the refresh token string itself, or JSON:
+                   {"refresh_token": "..."}
+  EXPECTED_CHANNEL_ID   optional; if set, the upload response's channel id
+                        is checked against it and the call is refused on a
+                        mismatch instead of silently publishing to the
+                        wrong channel.
 """
 from __future__ import annotations
 
@@ -71,6 +81,35 @@ def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str
     return token
 
 
+def _parse_credentials(raw_credentials: str, raw_tokens: str) -> tuple[str, str, str]:
+    """Accepts the YT_CREDENTIALS / YT_TOKENS_MAIN env var contents
+    (see module docstring for the expected JSON shape) and returns
+    (client_id, client_secret, refresh_token). Raises PublishRefused on
+    anything malformed instead of guessing."""
+    try:
+        creds = json.loads(raw_credentials) if raw_credentials else {}
+    except json.JSONDecodeError as exc:
+        raise PublishRefused(f"YT_CREDENTIALS is not valid JSON: {exc}") from exc
+    if not isinstance(creds, dict):
+        raise PublishRefused("YT_CREDENTIALS must be a JSON object")
+    client_id = str(creds.get("client_id") or "")
+    client_secret = str(creds.get("client_secret") or "")
+
+    raw_tokens = (raw_tokens or "").strip()
+    refresh_token = ""
+    if raw_tokens.startswith("{"):
+        try:
+            tokens = json.loads(raw_tokens)
+        except json.JSONDecodeError as exc:
+            raise PublishRefused(f"YT_TOKENS_MAIN is not valid JSON: {exc}") from exc
+        if isinstance(tokens, dict):
+            refresh_token = str(tokens.get("refresh_token") or "")
+    else:
+        refresh_token = raw_tokens
+
+    return client_id, client_secret, refresh_token
+
+
 def _start_resumable_session(access_token: str, *, title: str, description: str,
                               tags: list[str], privacy_status: str) -> str:
     metadata = {
@@ -125,16 +164,25 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
             "request one via ch1_telegram_publish_gate.request_approval and wait for the Telegram tap"
         )
 
-    client_id = os.environ.get("YT_OAUTH_CLIENT_ID", "")
-    client_secret = os.environ.get("YT_OAUTH_CLIENT_SECRET", "")
-    refresh_token = os.environ.get("YT_OAUTH_REFRESH_TOKEN", "")
+    client_id, client_secret, refresh_token = _parse_credentials(
+        os.environ.get("YT_CREDENTIALS", ""), os.environ.get("YT_TOKENS_MAIN", ""),
+    )
     if not (client_id and client_secret and refresh_token):
-        raise PublishRefused("YT_OAUTH_CLIENT_ID / YT_OAUTH_CLIENT_SECRET / YT_OAUTH_REFRESH_TOKEN not set")
+        raise PublishRefused("YT_CREDENTIALS / YT_TOKENS_MAIN not set or incomplete")
 
     access_token = _refresh_access_token(client_id, client_secret, refresh_token)
     session_url = _start_resumable_session(access_token, title=title, description=description,
                                             tags=tags, privacy_status=privacy_status)
     result = _upload_bytes(session_url, video_path)
+
+    expected_channel_id = os.environ.get("EXPECTED_CHANNEL_ID", "").strip()
+    actual_channel_id = str((result.get("snippet") or {}).get("channelId") or "")
+    if expected_channel_id and actual_channel_id and expected_channel_id != actual_channel_id:
+        raise PublishRefused(
+            f"uploaded video landed on channel {actual_channel_id!r}, "
+            f"not the expected {expected_channel_id!r}; approval is not consumed"
+        )
+
     approval_gate.mark_consumed(video_sha256)
     return {"ok": True, "video_id": result.get("id"), "video_sha256": video_sha256, "privacy_status": privacy_status}
 

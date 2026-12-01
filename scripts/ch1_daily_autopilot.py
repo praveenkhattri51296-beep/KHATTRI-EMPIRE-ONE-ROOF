@@ -136,6 +136,7 @@ def publish_approved() -> dict[str, Any]:
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
     if token and chat_id:
         approval_gate.poll_approvals(token, chat_id)
+        approval_gate.resend_stale_pending(token, chat_id)
 
     manifest = _load_manifest()
     pending = manifest.get("pending", {})

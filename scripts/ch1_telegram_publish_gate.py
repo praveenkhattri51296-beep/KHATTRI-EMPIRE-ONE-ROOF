@@ -138,12 +138,63 @@ def request_approval(token: str, chat_id: str, *, video_sha256: str, title: str,
     state["requests"][video_sha256] = {
         "status": "pending",
         "title": title,
+        "description_preview": preview,
         "requested_at": int(time.time()),
         "message_id": message["message_id"],
         "consumed": False,
     }
     _save_state(state)
     return True
+
+
+def resend_stale_pending(token: str, chat_id: str) -> int:
+    """Owner-forgot safety net: if a pending request has gone unanswered for
+    longer than MAX_APPROVAL_AGE_SECONDS, send a fresh reminder message (same
+    video, same Approve/Reject buttons, clock reset) instead of letting it
+    die or letting a very-late tap bounce into "expired". This NEVER approves
+    or publishes anything itself -- it only re-asks. A video the Owner never
+    taps still just keeps getting re-asked, forever if necessary."""
+    if not TOKEN_RE.fullmatch(token) or not CHAT_ID_RE.fullmatch(str(chat_id)):
+        return 0
+    state = _load_state()
+    now = int(time.time())
+    resent = 0
+    for video_sha256, record in state["requests"].items():
+        if not isinstance(record, dict) or record.get("status") != "pending":
+            continue
+        requested_at = record.get("requested_at", 0)
+        if not isinstance(requested_at, int) or now - requested_at <= MAX_APPROVAL_AGE_SECONDS:
+            continue
+        title = record.get("title", "")
+        preview = record.get("description_preview", "")
+        text = (
+            "Reminder: CH1 video still waiting for your approval\n\n"
+            f"Title: {title}\n"
+            f"Preview: {preview}\n\n"
+            "Tap Approve to publish this exact video, or Reject to cancel it."
+        )
+        payload = {
+            "chat_id": chat_id,
+            "text": text,
+            "reply_markup": {
+                "inline_keyboard": [[
+                    {"text": "Approve \u2705", "callback_data": f"ch1_approve:{video_sha256}"},
+                    {"text": "Reject \u274c", "callback_data": f"ch1_reject:{video_sha256}"},
+                ]]
+            },
+        }
+        result = _telegram_call(token, "sendMessage", payload)
+        if result is None:
+            continue
+        message = result.get("result")
+        if not isinstance(message, dict) or type(message.get("message_id")) is not int:
+            continue
+        record["requested_at"] = now
+        record["message_id"] = message["message_id"]
+        resent += 1
+    if resent:
+        _save_state(state)
+    return resent
 
 
 def poll_approvals(token: str, chat_id: str) -> int:

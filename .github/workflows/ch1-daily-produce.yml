@@ -1,25 +1,8 @@
-name: CH1 daily content producer (owner opt-in, no publish)
+name: CH1 daily content producer (autonomous)
 
-# Generates ONE day's CH1 content -- 1 long-form video + 2 shorts -- on
-# GitHub's own runners, so it does not depend on the owner's laptop being
-# on. It writes real narration (scripts/ch1_script_writer.py, which only
-# ever reassembles human-reviewed text from config/ch1-topic-bank.json),
-# synthesizes voiceover (edge-tts), renders the videos (Pillow + ffmpeg,
-# fully local, no stock-footage API), and sends exactly one Telegram
-# approval request per video. It NEVER uploads to YouTube -- that only
-# ever happens from ch1-publish-approved.yml, and only for a video this
-# job's own Telegram message was separately tapped "Approve" on.
-#
-# Safety boundary, matching this repo's existing policy that no scheduled
-# job may run on its own without a specific, auditable owner opt-in (see
-# channel-readiness-notify.yml and CHANNEL_READINESS_NOTIFY_ENABLED): this
-# workflow's `schedule` trigger is a no-op until the owner sets the repo
-# variable CH1_AUTOPILOT_PRODUCE_ENABLED to "true". workflow_dispatch is
-# always allowed, so the owner can always generate one cycle on demand to
-# verify the pipeline before switching the schedule on.
 on:
   schedule:
-    - cron: "0 3 * * *" # once daily
+    - cron: "0 */6 * * *" # every 6 hours
   workflow_dispatch:
     inputs:
       topic:
@@ -59,6 +42,17 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+
+      - name: Publish any already-approved videos (never skips the Telegram approval check)
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+        run: |
+          python3 scripts/ch1_daily_autopilot.py --publish-approved
 
       - name: Upload rendered videos as a workflow artifact (owner review copy)
         if: always()

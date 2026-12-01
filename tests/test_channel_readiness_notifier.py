@@ -31,6 +31,7 @@ class TestChannelReadinessNotifier(unittest.TestCase):
             "Facebook": {"earned": 100, "possible": 100, "state": "GOD_TIER_100"},
         }
         msg = crn.build_readiness_message(workboard, voice_lock, live_gate_reports)
+        self.assertIn("KHATTRI SUPREME V1", msg)
         self.assertIn("CH1 (YouTube): 83/100 [BLOCKED_OWNER_CONTROL]", msg)
         self.assertIn("CH2 (Toonbaazi): 36/100", msg)
         self.assertIn("voice cast: 2/4 locked", msg)
@@ -43,6 +44,43 @@ class TestChannelReadinessNotifier(unittest.TestCase):
         self.assertIn("CH1 (YouTube): UNKNOWN", msg)
         self.assertIn("CH2 (Toonbaazi): UNKNOWN", msg)
         self.assertIn("CH3: UNKNOWN (readiness gate missing or malformed)", msg)
+        # No progression file was passed either, so Trading is honestly
+        # unknown too -- never defaults to a score-like line.
+        self.assertIn("Trading: UNKNOWN (progression file missing or malformed)", msg)
+
+    def test_trading_is_always_a_fixed_locked_placeholder_never_a_score(self):
+        progression = {
+            "future_intake": {
+                "trading": {
+                    "state": "RESERVED_PENDING_OWNER_CONCEPT",
+                    "active_work_line": False,
+                    "automatic_action_allowed": False,
+                }
+            }
+        }
+        msg = crn.build_readiness_message({}, {}, progression=progression)
+        self.assertIn(
+            "Trading: RESERVED_PENDING_OWNER_CONCEPT "
+            "[CANON-FINANCE LOCKED - no agent trading/finance action, ever]",
+            msg,
+        )
+        # Never a ".../100" line -- that would wrongly imply a progression
+        # path toward 100 exists for trading, which CANON-FINANCE forbids.
+        self.assertNotIn("Trading: 0/100", msg)
+        self.assertNotIn("Trading: 100/100", msg)
+
+    def test_trading_with_active_work_line_true_is_reported_unknown_not_trusted(self):
+        # A tampered/future file claiming trading is an active work line must
+        # never be echoed as if it were a legitimate status -- same
+        # fail-closed posture as the rest of this notifier.
+        progression = {
+            "future_intake": {
+                "trading": {"state": "LIVE", "active_work_line": True, "automatic_action_allowed": True}
+            }
+        }
+        msg = crn.build_readiness_message({}, {}, progression=progression)
+        self.assertIn("Trading: UNKNOWN (progression file missing or malformed)", msg)
+        self.assertNotIn("Trading: LIVE", msg)
 
     def test_notify_channels_once_sends_zero_network_calls_without_credentials(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -79,6 +117,11 @@ class TestChannelReadinessNotifier(unittest.TestCase):
         self.assertIn("CH3: 80/100 [IN_PROGRESS]", msg)
         self.assertIn("Instagram: 100/100 [GOD_TIER_100]", msg)
         self.assertIn("Facebook: 80/100 [IN_PROGRESS]", msg)
+        self.assertIn(
+            "Trading: RESERVED_PENDING_OWNER_CONCEPT "
+            "[CANON-FINANCE LOCKED - no agent trading/finance action, ever]",
+            msg,
+        )
 
 
 if __name__ == "__main__":

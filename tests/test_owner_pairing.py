@@ -473,11 +473,11 @@ class OwnerPairingStaticTests(unittest.TestCase):
         kit_mirror = ROOT / "kit-source-v11.23" / "app" / "config" / "laptop-owner-approval-bridge-contract.json"
         self.assertEqual(PAIR.sha256_file(kit_mirror), PAIR.PINNED_CONTRACT_SHA256)
         gate = (ROOT / "scripts" / "ch1_launch_schedule_gate.py").read_text(encoding="utf-8")
-        self.assertIn("3cba7df65fe16b5ac880ed9bcd4deceb", gate)
-        self.assertIn("6bf65e9df3686cb0ebe481575f398c30", gate)
+        self.assertIn("7e917cd3fc788e36360d4435c6b307ea", gate)
+        self.assertIn("b5dc856edab9ec9ca8f75d0a4a1e40f9", gate)
         self.assertEqual(
             PAIR.TRUSTED_OWNER_FINGERPRINT_SHA256,
-            "ee12470236469167776609715b84f9f696f962db0ad0613b04628b3b34c00a94",
+            "ff0613b59fdde954b45bbb2b0775ba0b40465c5f3b49ddc479aa42ebf4bc0d22",
         )
         self.assertEqual(PAIR.MAX_APPROVAL_LIFETIME_SECONDS, 300)
         self.assertEqual(PAIR.MAX_SESSION_TTL_SECONDS, 900)

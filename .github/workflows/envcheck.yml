@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  statuses: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,3 +23,17 @@ jobs:
           printf 'YT_TOKENS_MAIN=%s\n' "$(s "$YT_TOKENS_MAIN")"
           printf 'EXPECTED_CHANNEL_ID=%s\n' "$(s "$EXPECTED_CHANNEL_ID")"
           echo 'No value was written, committed, uploaded, or echoed.'
+      - name: Publish presence-only result as a commit status (no secret values)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+        run: |
+          s() { if [ -n "$1" ]; then printf SET; else printf MISSING; fi; }
+          DESC="YT_CREDENTIALS=$(s "$YT_CREDENTIALS") YT_TOKENS_MAIN=$(s "$YT_TOKENS_MAIN") EXPECTED_CHANNEL_ID=$(s "$EXPECTED_CHANNEL_ID")"
+          curl -sS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -d "{\"state\":\"success\",\"context\":\"secret-presence-check\",\"description\":\"$DESC\"}"

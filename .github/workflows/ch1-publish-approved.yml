@@ -1,0 +1,81 @@
+name: CH1 publish-on-approval poller (owner opt-in, gated per video)
+
+# Checks Telegram for the owner's tap and, ONLY for a video the owner has
+# actually approved, calls the single script allowed to call YouTube's
+# upload endpoint (scripts/ch1_youtube_publish.py). That script separately
+# refuses the call again itself unless scripts/ch1_control_gate.py is also
+# green and the video's own sha256 matches the approval -- this workflow
+# cannot bypass either check, it only triggers the attempt. A video with
+# no tap yet is left pending forever; there is no timeout that turns
+# silence into an approval.
+#
+# Safety boundary, matching this repo's existing policy that no scheduled
+# job may run on its own without a specific, auditable owner opt-in (see
+# channel-readiness-notify.yml / CHANNEL_READINESS_NOTIFY_ENABLED): this
+# workflow's `schedule` trigger is a no-op until the owner sets the repo
+# variable CH1_AUTOPILOT_PUBLISH_ENABLED to "true". workflow_dispatch is
+# always allowed so the owner can check/publish on demand at any time.
+on:
+  schedule:
+    - cron: "*/10 * * * *" # check for a Telegram tap every 10 minutes
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ch1-autopilot-publish
+  cancel-in-progress: true
+
+jobs:
+  publish-approved:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      # Note: the pending videos this job publishes are produced (and kept
+      # as files) by ch1-daily-produce.yml's own runtime/ workspace. Both
+      # jobs intentionally run on ephemeral runners with no shared disk, so
+      # this finds that workflow's most recent successful run and pulls its
+      # rendered-video artifact back down before trying to publish any of
+      # them -- a video with no matching artifact on disk is reported as
+      # still-pending rather than crashing.
+      - name: Find the most recent successful producer run
+        id: find-run
+        run: |
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow ch1-daily-produce.yml --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Restore that run's produced videos (best effort)
+        if: steps.find-run.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16
+        with:
+          path: runtime/ch1-autopilot/
+          pattern: ch1-autopilot-produce-*
+          merge-multiple: true
+          run-id: ${{ steps.find-run.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Poll Telegram and publish anything the owner has approved
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+        run: python3 scripts/ch1_daily_autopilot.py --publish-approved

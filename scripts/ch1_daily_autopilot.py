@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""CH1 daily autopilot -- the only thing that chains script -> voice ->
+video -> metadata -> Telegram approval -> publish together.
+
+Two independent modes, meant to run as two separate scheduled GitHub
+Actions jobs:
+
+  --produce
+      Picks the next topic, writes 1 long-form + 2 short-form scripts,
+      synthesizes narration audio, renders the 3 videos, builds metadata,
+      and sends ONE Telegram approval request per video (never auto
+      -approves, never publishes). Safe to run once a day.
+
+  --publish-approved
+      Polls Telegram for any new owner taps, then publishes (via
+      scripts/ch1_youtube_publish.py) every pending video the owner has
+      approved -- and only those. Safe to run every few minutes; videos
+      the owner has not tapped yet are simply left pending, forever if
+      necessary.
+
+Nothing in this file can publish without BOTH scripts/ch1_control_gate.py
+being green AND a live Telegram approval for that exact video's sha256 --
+see scripts/ch1_youtube_publish.py, which enforces this itself regardless
+of what this orchestrator does.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts import ch1_script_writer as script_writer  # noqa: E402
+from scripts import ch1_metadata_builder as metadata_builder  # noqa: E402
+from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
+from scripts import ch1_youtube_publish as publisher  # noqa: E402
+
+RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
+MANIFEST_PATH = RUNTIME_DIR / "pending-videos.json"
+SCRIPTS_PATH = RUNTIME_DIR / "scripts.json"
+METADATA_PATH = RUNTIME_DIR / "metadata.json"
+AUDIO_DIR = RUNTIME_DIR / "audio"
+VIDEO_DIR = RUNTIME_DIR / "video"
+PUBLISH_PRIVACY_STATUS = "public"
+
+
+def _load_manifest() -> dict[str, Any]:
+    try:
+        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"pending": {}}
+
+
+def _save_manifest(manifest: dict[str, Any]) -> None:
+    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _load_topic(topic_id: str) -> dict[str, Any] | None:
+    topics = script_writer._load_topic_bank(ROOT)  # noqa: SLF001 - reuse the same validated loader
+    for row in topics:
+        if row["id"] == topic_id:
+            return row
+    return None
+
+
+def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | None = None) -> dict[str, Any]:
+    """Generates one day's content (1 long + 2 shorts) and requests one
+    Telegram approval per video. voiceover/video_assembler modules are
+    passed in explicitly so tests can inject lightweight fakes without
+    needing the render-only dependency stack installed."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not (token and chat_id):
+        return {"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}
+
+    scripts_result = script_writer.run(ROOT, str(SCRIPTS_PATH.relative_to(ROOT)), forced_topic_id)
+    if not scripts_result.get("ok"):
+        return {"ok": False, "reason": f"script_writer failed: {scripts_result.get('reason')}"}
+
+    topic = _load_topic(scripts_result["topic_id"])
+    metadata = metadata_builder.build_metadata_bundle(scripts_result, topic)
+    METADATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    METADATA_PATH.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    manifest = _load_manifest()
+    requested: list[dict[str, Any]] = []
+
+    jobs = [("long", scripts_result["long"], metadata["long"], video_assembler_module.LONG_SIZE)]
+    for short_script, short_meta in zip(scripts_result["shorts"], metadata["shorts"]):
+        jobs.append(("short", short_script, short_meta, video_assembler_module.SHORT_SIZE))
+
+    for i, (kind, script, meta, size) in enumerate(jobs):
+        slug = f"{scripts_result['topic_id']}-{kind}-{i}"
+        audio_path = AUDIO_DIR / f"{slug}.mp3"
+        video_path = VIDEO_DIR / f"{slug}.mp4"
+
+        voiceover_module.synthesize_to_file(script["narration_text"], audio_path)
+        video_assembler_module.assemble_video(audio_path, script["narration_text"], video_path, size=size)
+
+        video_sha256 = publisher.sha256_file(video_path)
+        approval_gate.request_approval(
+            token, chat_id,
+            video_sha256=video_sha256,
+            title=meta["title"],
+            description_preview=meta["description"],
+        )
+        # Stored relative to ROOT (not absolute) so the manifest stays valid
+        # after being restored into a different checkout -- e.g. a later,
+        # separate GitHub Actions run that pulls this run's video artifact
+        # back down before publishing.
+        manifest["pending"][video_sha256] = {
+            "video_path": str(video_path.relative_to(ROOT)),
+            "title": meta["title"],
+            "description": meta["description"],
+            "tags": meta["tags"],
+            "kind": kind,
+            "topic_id": scripts_result["topic_id"],
+        }
+        requested.append({"video_sha256": video_sha256, "kind": kind, "title": meta["title"]})
+
+    _save_manifest(manifest)
+    return {"ok": True, "topic_id": scripts_result["topic_id"], "requested": requested}
+
+
+def publish_approved() -> dict[str, Any]:
+    """Publishes every pending video the owner has already approved on
+    Telegram. Videos still awaiting a tap are left untouched -- there is
+    no timeout that turns "no answer" into "approved"."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if token and chat_id:
+        approval_gate.poll_approvals(token, chat_id)
+
+    manifest = _load_manifest()
+    pending = manifest.get("pending", {})
+    published: list[dict[str, Any]] = []
+    still_pending: list[str] = []
+    failed: list[dict[str, Any]] = []
+
+    for video_sha256, entry in list(pending.items()):
+        if not approval_gate.is_approved(video_sha256):
+            still_pending.append(video_sha256)
+            continue
+        try:
+            result = publisher.publish(
+                ROOT / entry["video_path"],
+                title=entry["title"],
+                description=entry["description"],
+                tags=entry["tags"],
+                privacy_status=PUBLISH_PRIVACY_STATUS,
+            )
+            published.append({"video_sha256": video_sha256, "video_id": result.get("video_id")})
+            del pending[video_sha256]
+        except publisher.PublishRefused as exc:
+            failed.append({"video_sha256": video_sha256, "reason": str(exc)})
+
+    _save_manifest(manifest)
+    return {
+        "ok": True,
+        "published": published,
+        "still_pending": still_pending,
+        "failed": failed,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--produce", action="store_true")
+    mode.add_argument("--publish-approved", action="store_true")
+    parser.add_argument("--topic", default=None, help="Force a specific topic id (--produce only).")
+    args = parser.parse_args(argv)
+
+    if args.produce:
+        from scripts import ch1_voiceover
+        from scripts import ch1_video_assembler
+        result = produce(ch1_voiceover, ch1_video_assembler, forced_topic_id=args.topic)
+    else:
+        result = publish_approved()
+
+    print(json.dumps(result, default=str))
+    return 0 if result.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

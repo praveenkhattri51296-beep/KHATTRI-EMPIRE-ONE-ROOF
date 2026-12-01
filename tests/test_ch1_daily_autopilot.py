@@ -1,0 +1,195 @@
+"""Tests for scripts/ch1_daily_autopilot.py.
+
+produce() takes its voiceover/video-assembler modules as arguments
+specifically so these tests can inject lightweight fakes and never need
+edge-tts network access or the Pillow/imageio-ffmpeg stack installed.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from scripts import ch1_daily_autopilot as autopilot
+from scripts import ch1_telegram_publish_gate as approval_gate
+from scripts import ch1_youtube_publish as publisher
+
+
+SAMPLE_TOPIC = {
+    "id": "sample-topic",
+    "title": "Sample Topic",
+    "hook": "A hook.",
+    "core_concept": "A core concept.",
+    "mechanism_points": ["Point one.", "Point two."],
+    "real_world_cue": "A cue.",
+    "cta_line": "A cta.",
+}
+
+
+class FakeVoiceover:
+    def synthesize_to_file(self, text, out_path, voice=None):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"FAKE-AUDIO")
+        return {"ok": True, "path": str(out_path)}
+
+
+class FakeVideoAssembler:
+    LONG_SIZE = (1920, 1080)
+    SHORT_SIZE = (1080, 1920)
+
+    def assemble_video(self, audio_path, text, out_path, size=None):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"FAKE-VIDEO-" + out_path.name.encode())
+        return {"ok": True, "path": str(out_path)}
+
+
+def _write_bank(root: Path, topics: list[dict]) -> None:
+    from scripts import ch1_script_writer as writer
+    bank_path = root / writer.TOPIC_BANK_REL
+    bank_path.parent.mkdir(parents=True, exist_ok=True)
+    bank_path.write_text(json.dumps({"topics": topics}), encoding="utf-8")
+
+
+class ProduceTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        _write_bank(self.root, [SAMPLE_TOPIC])
+
+        self._patches = [
+            mock.patch.object(autopilot, "ROOT", self.root),
+            mock.patch.object(autopilot, "RUNTIME_DIR", self.root / "runtime" / "ch1-autopilot"),
+            mock.patch.object(autopilot, "MANIFEST_PATH", self.root / "runtime" / "ch1-autopilot" / "pending-videos.json"),
+            mock.patch.object(autopilot, "SCRIPTS_PATH", self.root / "runtime" / "ch1-autopilot" / "scripts.json"),
+            mock.patch.object(autopilot, "METADATA_PATH", self.root / "runtime" / "ch1-autopilot" / "metadata.json"),
+            mock.patch.object(autopilot, "AUDIO_DIR", self.root / "runtime" / "ch1-autopilot" / "audio"),
+            mock.patch.object(autopilot, "VIDEO_DIR", self.root / "runtime" / "ch1-autopilot" / "video"),
+        ]
+        for p in self._patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_refuses_without_telegram_env(self):
+        with mock.patch.dict("os.environ", {}, clear=True):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertFalse(result["ok"])
+        self.assertIn("TELEGRAM", result["reason"])
+
+    def test_produces_three_videos_and_requests_three_approvals(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=True) as req:
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        self.assertTrue(result["ok"])
+        self.assertEqual(len(result["requested"]), 3)
+        self.assertEqual(req.call_count, 3)
+
+    def test_manifest_file_written_with_three_pending_entries(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=True):
+            autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        manifest = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["pending"]), 3)
+
+    def test_video_files_actually_exist_on_disk(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=True):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler())
+        manifest = json.loads(autopilot.MANIFEST_PATH.read_text(encoding="utf-8"))
+        for entry in manifest["pending"].values():
+            self.assertTrue((autopilot.ROOT / entry["video_path"]).exists())
+
+    def test_forced_topic_id_is_used(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "request_approval", return_value=True):
+            result = autopilot.produce(FakeVoiceover(), FakeVideoAssembler(), forced_topic_id="sample-topic")
+        self.assertEqual(result["topic_id"], "sample-topic")
+
+
+class PublishApprovedTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.manifest_path = self.root / "pending-videos.json"
+        self._patches = [
+            mock.patch.object(autopilot, "ROOT", self.root),
+            mock.patch.object(autopilot, "MANIFEST_PATH", self.manifest_path),
+        ]
+        for p in self._patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+        self.video_path = self.root / "video.mp4"
+        self.video_path.write_bytes(b"fake video bytes")
+        manifest = {
+            "pending": {
+                "abc123": {
+                    "video_path": "video.mp4",
+                    "title": "T",
+                    "description": "D",
+                    "tags": ["t"],
+                    "kind": "long",
+                    "topic_id": "sample",
+                }
+            }
+        }
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_leaves_unapproved_video_pending(self):
+        with mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
+             mock.patch.object(approval_gate, "is_approved", return_value=False):
+            result = autopilot.publish_approved()
+        self.assertEqual(result["published"], [])
+        self.assertIn("abc123", result["still_pending"])
+
+    def test_publishes_approved_video_and_removes_from_manifest(self):
+        with mock.patch.object(approval_gate, "poll_approvals", return_value=1), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt123"}) as pub:
+            result = autopilot.publish_approved()
+        self.assertEqual(len(result["published"]), 1)
+        self.assertEqual(result["published"][0]["video_id"], "yt123")
+        pub.assert_called_once()
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertNotIn("abc123", manifest_after["pending"])
+
+    def test_publish_refusal_is_reported_and_keeps_entry_pending(self):
+        with mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", side_effect=publisher.PublishRefused("gate not green")):
+            result = autopilot.publish_approved()
+        self.assertEqual(result["published"], [])
+        self.assertEqual(len(result["failed"]), 1)
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertIn("abc123", manifest_after["pending"])
+
+    def test_no_telegram_env_still_checks_existing_manifest(self):
+        with mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch.object(approval_gate, "is_approved", return_value=False):
+            result = autopilot.publish_approved()
+        self.assertEqual(result["published"], [])
+
+
+class MainCliTests(unittest.TestCase):
+    def test_requires_one_mode(self):
+        with self.assertRaises(SystemExit):
+            autopilot.main([])
+
+    def test_produce_and_publish_approved_are_mutually_exclusive(self):
+        with self.assertRaises(SystemExit):
+            autopilot.main(["--produce", "--publish-approved"])
+
+
+if __name__ == "__main__":
+    unittest.main()

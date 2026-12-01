@@ -1,0 +1,139 @@
+"""Tests for the per-video Telegram approval gate (scripts/ch1_telegram_publish_gate.py)."""
+from __future__ import annotations
+
+import json
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import ch1_telegram_publish_gate as gate
+
+VIDEO_A = "a" * 64
+VIDEO_B = "b" * 64
+OWNER_CHAT_ID = "123456789"
+STRANGER_CHAT_ID = "999999999"
+TOKEN = "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+
+
+def _send_message_result(message_id: int = 1) -> dict:
+    return {"ok": True, "result": {"message_id": message_id, "chat": {"id": int(OWNER_CHAT_ID)}}}
+
+
+def _callback_update(update_id: int, data: str, chat_id: str, callback_id: str = "cb1") -> dict:
+    return {
+        "update_id": update_id,
+        "callback_query": {
+            "id": callback_id,
+            "data": data,
+            "from": {"id": 1},
+            "message": {"chat": {"id": int(chat_id)}},
+        },
+    }
+
+
+class Ch1TelegramPublishGateTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = mock.patch.object(gate, "STATE_PATH", Path(self.id().replace(":", "_") + ".state.json"))
+        self._tmp.start()
+        self.addCleanup(self._tmp.stop)
+        self.addCleanup(lambda: gate.STATE_PATH.unlink(missing_ok=True))
+
+    def test_request_approval_sends_inline_buttons_and_records_pending(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()) as sent:
+            ok = gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A,
+                                        title="Ep 1", description_preview="hook line")
+        self.assertTrue(ok)
+        call = sent.call_args
+        self.assertEqual(call.args[1], "sendMessage")
+        payload = call.args[2]
+        buttons = payload["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual(buttons[0]["callback_data"], f"ch1_approve:{VIDEO_A}")
+        self.assertEqual(buttons[1]["callback_data"], f"ch1_reject:{VIDEO_A}")
+        state = json.loads(gate.STATE_PATH.read_text())
+        self.assertEqual(state["requests"][VIDEO_A]["status"], "pending")
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_duplicate_request_for_same_hash_does_not_resend(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()) as sent:
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        self.assertEqual(sent.call_count, 1)
+
+    def test_owner_approve_tap_marks_approved_and_unlocks_is_approved(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            changed = gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertEqual(changed, 1)
+        self.assertTrue(gate.is_approved(VIDEO_A))
+
+    def test_owner_reject_tap_keeps_is_approved_false(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_reject:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_tap_from_a_different_chat_is_ignored(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", STRANGER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            changed = gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertEqual(changed, 0)
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_approval_for_one_video_never_approves_a_different_video(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertTrue(gate.is_approved(VIDEO_A))
+        self.assertFalse(gate.is_approved(VIDEO_B))
+
+    def test_consumed_approval_cannot_be_reused(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertTrue(gate.is_approved(VIDEO_A))
+        gate.mark_consumed(VIDEO_A)
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_expired_pending_request_cannot_be_approved_late(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        state = json.loads(gate.STATE_PATH.read_text())
+        state["requests"][VIDEO_A]["requested_at"] = 0  # far in the past
+        gate.STATE_PATH.write_text(json.dumps(state))
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_malformed_callback_data_is_ignored(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, "not_a_real_action:" + VIDEO_A, OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            changed = gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertEqual(changed, 0)
+
+    def test_is_approved_rejects_non_hash_input(self):
+        self.assertFalse(gate.is_approved("not-a-sha256"))
+        self.assertFalse(gate.is_approved(""))
+
+    def test_network_failure_on_request_returns_false_and_records_nothing(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=None):
+            ok = gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        self.assertFalse(ok)
+        self.assertFalse(gate.STATE_PATH.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

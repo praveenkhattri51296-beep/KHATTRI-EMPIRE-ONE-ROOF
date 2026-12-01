@@ -914,8 +914,8 @@ ED25519_SPKI_HEADER = bytes.fromhex("302a300506032b6570032100")
 # independently checked its DER against the former source trust anchor.
 # This key verifies CH1 publish consent only; it is not a device credential.
 TRUSTED_OWNER_ED25519_SPKI = ED25519_SPKI_HEADER + bytes.fromhex(
-    "3cba7df65fe16b5ac880ed9bcd4deceb"
-    "6bf65e9df3686cb0ebe481575f398c30"
+    "7e917cd3fc788e36360d4435c6b307ea"
+    "b5dc856edab9ec9ca8f75d0a4a1e40f9"
 )
 
 

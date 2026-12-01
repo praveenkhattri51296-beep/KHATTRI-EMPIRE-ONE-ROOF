@@ -88,8 +88,8 @@ TOOL_VERSION = "1.0.0"
 # --------------------------------------------------------------------------
 ED25519_SPKI_HEADER = bytes.fromhex("302a300506032b6570032100")
 TRUSTED_OWNER_ED25519_SPKI = ED25519_SPKI_HEADER + bytes.fromhex(
-    "3cba7df65fe16b5ac880ed9bcd4deceb"
-    "6bf65e9df3686cb0ebe481575f398c30"
+    "7e917cd3fc788e36360d4435c6b307ea"
+    "b5dc856edab9ec9ca8f75d0a4a1e40f9"
 )
 TRUSTED_OWNER_FINGERPRINT_SHA256 = hashlib.sha256(TRUSTED_OWNER_ED25519_SPKI).hexdigest()
 

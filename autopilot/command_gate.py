@@ -16,7 +16,7 @@ _TIMESTAMP = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
     r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
 )
-_ALLOWED_ACTIONS = {"safe_cycle"}
+_ALLOWED_ACTIONS = {"safe_cycle", "publish"}
 _MAX_LIFETIME = timedelta(minutes=10)
 _MAX_FUTURE_SKEW = timedelta(minutes=2)
 _MAX_LEDGER = 1000

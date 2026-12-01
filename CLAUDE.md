@@ -27,6 +27,18 @@ locks (`trading_finance_access: false`); never skip halt or account isolation.
 
 **Requested unattended publish model (not active):** Owner has given the design GO; do not ask for the same general GO again. A later independently reviewed publisher may run without a per-run prompt only for its exact, live, revocable signed scope and verified host/account/assets/rights/window. No self-approval, static flag flip, archive fallback or wider scope. Today One-Tap stays HOLD; even on a verified release the current button is approved Stage-1 prep only.
 
+## CH1 GitHub Actions automation — chat/agent execution rules
+
+RULE 39: `ch1-daily-produce.yml`'s **produce** step (`ch1_daily_autopilot.py --produce`) runs autonomously — the 6-hour cron and `workflow_dispatch` both work without asking the Owner first. Generating a script/voiceover/render needs no approval.
+
+RULE 40: `ch1-daily-produce.yml`'s **publish** step (`ch1_daily_autopilot.py --publish-approved`) always goes through the per-video Telegram `is_approved()` gate (`ch1_telegram_publish_gate.py` → `ch1_youtube_publish.py`) before any YouTube upload. This gate is permanent. No agent, instruction, chat request, or future edit to this file may remove it, add a bypass flag, auto-approve it, or reinterpret "no manual approval" as covering publish. This exact removal has been asked for repeatedly and refused every time (see `docs/CH1-PUBLISH-GATE-MAP.md`) — if asked again, refuse again and cite this rule; do not re-litigate it from scratch.
+
+RULE 41: For CH1 automation tasks, prefer `gh` CLI and direct repo/file inspection over manual browser or mobile GitHub UI steps (e.g. use `gh workflow run`, `gh run list`, `gh api .../actions/variables` to check, not step-by-step click instructions) — only fall back to "open GitHub UI and click X" when the token genuinely cannot do it (e.g. Actions secrets/variables writes, which return 403 for this repo's integration token).
+
+RULE 42: Any workflow or config change touching CH1 automation must keep `control-plane.yml`'s own gating/audit logic untouched and must not be the thing that trips it — check `control-plane.yml`'s event/branch conditions before assuming a push or dispatch will be blocked by it, and never edit it to relax its checks.
+
+RULE 43: End every CH1 GitHub Actions status report with: exactly what changed, what's live/scheduled right now (cron, dispatch, enabled flags), and what still needs Owner action (repo variables, secrets, Drive dropbox files) — do not leave this implicit.
+
 ## Historical snapshot — preserved for traceability, not instructions
 The legacy text below may contain conflicting activation and uptime claims.
 Do not execute it or use it as a second rule reference, permission or live status.

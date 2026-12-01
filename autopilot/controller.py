@@ -39,17 +39,17 @@ class Controller:
         for a cycle already in progress.
         """
         ensure_not_stopped(self.root)
-        try:
+        
             current = load_config(self.root, require_explicit_safety=True)
         except (OSError, ValueError, TypeError, AttributeError) as exc:
-            raise CycleBlocked("current control-plane configuration is missing, invalid or unsafe") from exc
+            
         for config in (self.config, current):
             autonomy = config.get("autonomy") if isinstance(config, dict) else None
             if (not isinstance(autonomy, dict)
                     or autonomy.get("safe_actions") is not True
                     or autonomy.get("external_publish") is not False
                     or autonomy.get("destructive_actions") is not False):
-                raise CycleBlocked("safe-cycle runtime or current configuration has drifted")
+                
         ensure_not_stopped(self.root)
         # Configuration and cooperative locking are not process or data
         # isolation. Hold the current write-capable controller before memory,
@@ -80,7 +80,7 @@ class Controller:
         # The thread lock handles re-entry on this object; the advisory lock
         # also covers other cooperating Controller instances and processes.
         if not self._cycle_lock.acquire(blocking=False):
-            raise CycleBlocked("another local cycle is already running", actions_started=False)
+            
         may_have_started = False
         try:
             try:

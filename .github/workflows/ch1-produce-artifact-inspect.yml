@@ -67,14 +67,14 @@ jobs:
               lines.append(f"files={len(file_list)} total_bytes={total}")
               mp4s = [f for f in file_list if f.suffix == ".mp4"]
               lines.append(f"mp4_count={len(mp4s)}")
-              names = ",".join(f.name for f in file_list[:6])
-              lines.append(f"names={names}")
               manifest = root / "pending-videos.json"
               if manifest.exists():
                   try:
                       data = json.loads(manifest.read_text())
                       pending = data.get("pending", {})
                       lines.append(f"pending_videos={len(pending)}")
+                      for sha256, entry in list(pending.items())[:1]:
+                          lines.append(f"sample_sha={sha256[:10]} title={entry.get('title','')[:30]}")
                   except Exception as exc:
                       lines.append(f"manifest_parse_error={type(exc).__name__}")
               else:

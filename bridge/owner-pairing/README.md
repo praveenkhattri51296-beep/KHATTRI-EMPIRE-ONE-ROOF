@@ -10,10 +10,12 @@ Uske baad `pairing-receipt.json` banta hai — usme koi secret nahi hota.
   `pairing-state/.secure/` se bahar kabhi nahi jaati — print nahi hoti, copy nahi hoti.
 - ✍️ **Owner apne `owner-priv.pem`** se ek one-time request sign karta hai.
   Key sirf OpenSSL padhta hai; Python usse load nahi karta.
-- 📌 Signature **pinned Owner public key** (`owner-pub.pem`, Drive ID
-  `1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3`, SHA-256
-  `ee124702…34c00a94`) se verify hota hai. Saath diya gaya koi aur key kabhi
-  authority nahi banta.
+- 📌 Signature **pinned Owner public key** se verify hota hai (SHA-256
+  `ff0613b5…bc0d22` — re-pinned 2026-12-01 to a key the owner generated
+  himself via `GENERATE-MY-OWNER-KEY.cmd`; the old Drive-stored
+  `owner-pub.pem`, ID `1Gxp7CT8kKUqiPgXSW73LKkfI4A5pC3k3`, was never
+  confirmed to be a genuine owner-held key and is retired). Saath diya
+  gaya koi aur key kabhi authority nahi banta.
 - ⏱️ Approval lifetime **≤ 300 s**, one-time code ek hi baar use hota hai (replay = refuse).
 - 🛑 Kit root par `STOP`, `PAUSE.flag` ya `runtime/SECURITY-HALT.flag` ho to
   request / confirm / session refuse; `--revoke` hamesha chalta hai.

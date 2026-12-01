@@ -19,10 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CH1LaunchScheduleGateTests(unittest.TestCase):
-    def test_reviewed_public_key_is_the_same_drive_ed25519_identity(self):
-        # Independent fixture for the public-only object already approved in
-        # the repository. No private material or credential is required.
-        expected = base64.b64decode("MCowBQYDK2VwAyEAPLp99l/ha1rIgO2bzU3s62v2Xp3zaGyw6+SBV185jDA=")
+    def test_reviewed_public_key_is_the_owner_generated_ed25519_identity(self):
+        # Independent fixture for the public-only key the owner generated
+        # himself on 2026-12-01 via GENERATE-MY-OWNER-KEY.cmd (replacing the
+        # earlier Drive-stored owner-pub.pem, whose matching private key the
+        # owner confirmed he never actually held). No private material or
+        # credential is required to run this check.
+        expected = base64.b64decode("MCowBQYDK2VwAyEAfpF80/x4jjY2DUQ1xrMH6rXchW7aueycqPddCkoeQPk=")
         self.assertEqual(gate.TRUSTED_OWNER_ED25519_SPKI, expected)
 
     def test_account_readback_must_identify_one_exact_signed_channel(self):

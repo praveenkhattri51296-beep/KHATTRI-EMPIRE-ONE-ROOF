@@ -142,6 +142,10 @@ class StrictLineProgressionGateTests(unittest.TestCase):
         self.assertEqual(instagram["state"], "RESERVED_PENDING_OWNER_CONCEPT")
         self.assertFalse(instagram["active_work_line"])
         self.assertFalse(instagram["automatic_action_allowed"])
+        trading = contract["future_intake"]["trading"]
+        self.assertEqual(trading["state"], "RESERVED_PENDING_OWNER_CONCEPT")
+        self.assertFalse(trading["active_work_line"])
+        self.assertFalse(trading["automatic_action_allowed"])
         self.assertTrue(all(value is False for value in contract["boundaries"].values()))
 
 

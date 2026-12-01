@@ -113,6 +113,9 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "state": state,
         "score_lines": score_lines,
         "truth": (
+            "This score only reflects artifacts that actually exist on disk; nothing "
+            "here is estimated."
+            if state != "NOT_BUILT" else
             "Instagram has no persona/content engine yet. This score only reflects "
             "artifacts that actually exist on disk; nothing here is estimated."
         ),

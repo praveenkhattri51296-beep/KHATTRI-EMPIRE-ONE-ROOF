@@ -1,0 +1,12 @@
+{
+  "schema": "INSTAGRAM_FIRST_POST_MANIFEST_V1",
+  "post_id": "IG-DRAFT-001",
+  "produced_by": "instagram_asset_render_engine_v1",
+  "qc_state": "pass",
+  "qc_failures": [],
+  "video_path": "instagram/production/rendered/IG-DRAFT-001.mp4",
+  "duration_seconds": 6.0,
+  "disclosed_as_ai": true,
+  "caption": "Behind the scenes with the Toonbaazi crew \u2014 this is an AI-animated short from our studio, made with disclosed AI tools. More clips coming soon.",
+  "source_draft": "instagram/production/drafts/IG-DRAFT-001.json"
+}

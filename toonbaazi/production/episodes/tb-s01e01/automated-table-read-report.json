@@ -1,0 +1,496 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-01T19:15:41.408062+00:00",
+  "episode": "tb-s01e01",
+  "candidate_sha256": "b38f5d38bb8c659ac361696f53e3569b47cae94f8adef643ae8cea5a6bfe5afd",
+  "packet_sha256": "7a1a954cfcad567269ecea0a06a83695f2eebaf42db6339eac4c81b0b6b088fa",
+  "tolerance_pct": 10.0,
+  "cue_count": 47,
+  "cues_with_real_audio_measurement": 8,
+  "cues_with_text_estimate_only": 39,
+  "timing_risk_cues": [],
+  "automated_table_read_passed": true,
+  "cues": [
+    {
+      "cue_id": "S01-001",
+      "scene": "S01",
+      "speaker": "ROCKY",
+      "target_duration": 6.374,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 4.728,
+      "over_target_pct": -25.8,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S01-002",
+      "scene": "S01",
+      "speaker": "GOLU",
+      "target_duration": 4.113,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 4.113,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S01-003",
+      "scene": "S01",
+      "speaker": "KHATTRI",
+      "target_duration": 2.261,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.261,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S02-001",
+      "scene": "S02",
+      "speaker": "GOLU",
+      "target_duration": 2.889,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.889,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S02-002",
+      "scene": "S02",
+      "speaker": "ROCKY",
+      "target_duration": 2.889,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.889,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S02-003",
+      "scene": "S02",
+      "speaker": "GOLU",
+      "target_duration": 1.5,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 0.696,
+      "over_target_pct": -53.6,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S02-004",
+      "scene": "S02",
+      "speaker": "ROCKY",
+      "target_duration": 1.5,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 0.792,
+      "over_target_pct": -47.2,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S02-005",
+      "scene": "S02",
+      "speaker": "KHATTRI",
+      "target_duration": 3.705,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.705,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S03-001",
+      "scene": "S03",
+      "speaker": "ROCKY",
+      "target_duration": 1.5,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 0.6,
+      "over_target_pct": -60.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S03-002",
+      "scene": "S03",
+      "speaker": "GOLU",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 0.628,
+      "over_target_pct": -58.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S03-003",
+      "scene": "S03",
+      "speaker": "ROCKY",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.444,
+      "over_target_pct": -3.7,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S03-004",
+      "scene": "S03",
+      "speaker": "KHATTRI",
+      "target_duration": 2.261,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.261,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S03-005",
+      "scene": "S03",
+      "speaker": "GOLU",
+      "target_duration": 2.481,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 2.256,
+      "over_target_pct": -9.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S04-001",
+      "scene": "S04",
+      "speaker": "ROCKY",
+      "target_duration": 1.853,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.853,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S04-002",
+      "scene": "S04",
+      "speaker": "KHATTRI",
+      "target_duration": 4.93,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 4.93,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S05-001",
+      "scene": "S05",
+      "speaker": "PROFESSOR",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.444,
+      "over_target_pct": -3.7,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S05-002",
+      "scene": "S05",
+      "speaker": "KHATTRI",
+      "target_duration": 3.705,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.705,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S06-001",
+      "scene": "S06",
+      "speaker": "ROCKY",
+      "target_duration": 3.485,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.485,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S06-002",
+      "scene": "S06",
+      "speaker": "GOLU",
+      "target_duration": 5.338,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 5.338,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S06-003",
+      "scene": "S06",
+      "speaker": "KHATTRI",
+      "target_duration": 5.118,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 5.118,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S06-004",
+      "scene": "S06",
+      "speaker": "ROCKY",
+      "target_duration": 2.669,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.669,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S07-001",
+      "scene": "S07",
+      "speaker": "GOLU",
+      "target_duration": 1.853,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.853,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S07-002",
+      "scene": "S07",
+      "speaker": "KHATTRI",
+      "target_duration": 3.297,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.297,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S07-003",
+      "scene": "S07",
+      "speaker": "GOLU",
+      "target_duration": 3.485,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.485,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S08-001",
+      "scene": "S08",
+      "speaker": "ROCKY",
+      "target_duration": 4.113,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 3.408,
+      "over_target_pct": -17.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S08-002",
+      "scene": "S08",
+      "speaker": "KHATTRI",
+      "target_duration": 1.853,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.853,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S08-003",
+      "scene": "S08",
+      "speaker": "KHATTRI",
+      "target_duration": 3.297,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.297,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S09-001",
+      "scene": "S09",
+      "speaker": "ROCKY",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.444,
+      "over_target_pct": -3.7,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S09-002",
+      "scene": "S09",
+      "speaker": "GOLU",
+      "target_duration": 5.338,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 5.338,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S09-003",
+      "scene": "S09",
+      "speaker": "KHATTRI",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.444,
+      "over_target_pct": -3.7,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S09-004",
+      "scene": "S09",
+      "speaker": "GOLU",
+      "target_duration": 3.705,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.705,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S10-001",
+      "scene": "S10",
+      "speaker": "KHATTRI",
+      "target_duration": 2.889,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 2.889,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S10-002",
+      "scene": "S10",
+      "speaker": "KHATTRI",
+      "target_duration": 4.522,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 4.522,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-001",
+      "scene": "S11",
+      "speaker": "GOLU",
+      "target_duration": 9.451,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 6.936,
+      "over_target_pct": -26.6,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-002",
+      "scene": "S11",
+      "speaker": "GOLU",
+      "target_duration": 4.113,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 4.113,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-003",
+      "scene": "S11",
+      "speaker": "GOLU",
+      "target_duration": 9.42,
+      "evidence_kind": "measured_real_tts_audio",
+      "evidence_duration_sec": 7.656,
+      "over_target_pct": -18.7,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-004",
+      "scene": "S11",
+      "speaker": "ROCKY",
+      "target_duration": 3.705,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.705,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-005",
+      "scene": "S11",
+      "speaker": "KHATTRI",
+      "target_duration": 5.966,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 5.966,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-006",
+      "scene": "S11",
+      "speaker": "GOLU",
+      "target_duration": 1.853,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.853,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-007",
+      "scene": "S11",
+      "speaker": "KHATTRI",
+      "target_duration": 1.664,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.664,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S11-008",
+      "scene": "S11",
+      "speaker": "ROCKY",
+      "target_duration": 3.705,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.705,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S12-001",
+      "scene": "S12",
+      "speaker": "ROCKY",
+      "target_duration": 3.893,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 3.893,
+      "over_target_pct": 0.0,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S13-001",
+      "scene": "S13",
+      "speaker": "GOLU",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 0.628,
+      "over_target_pct": -58.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S13-002",
+      "scene": "S13",
+      "speaker": "KHATTRI",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.036,
+      "over_target_pct": -30.9,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S14-001",
+      "scene": "S14",
+      "speaker": "GOLU",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 0.628,
+      "over_target_pct": -58.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S14-002",
+      "scene": "S14",
+      "speaker": "KHATTRI",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 0.628,
+      "over_target_pct": -58.1,
+      "timing_risk": false
+    },
+    {
+      "cue_id": "S14-003",
+      "scene": "S14",
+      "speaker": "ROCKY",
+      "target_duration": 1.5,
+      "evidence_kind": "estimated_text_heuristic",
+      "evidence_duration_sec": 1.444,
+      "over_target_pct": -3.7,
+      "timing_risk": false
+    }
+  ],
+  "listener": "AUTOMATED_AI_NOT_A_HUMAN",
+  "state": "AUTOMATED_TIMING_QC_PASSED",
+  "boundaries": {
+    "claims_human_listened": false,
+    "claims_final_voice_quality": false,
+    "claims_rights_clearance": false,
+    "claims_owner_approval": false,
+    "claims_release_ready": false,
+    "authorizes_publish": false
+  },
+  "truth": "This checks only whether the WRITTEN dialogue plausibly fits the timing window the script itself already budgeted per cue, using either a real synthesized-audio measurement or a deterministic text-length estimate (never a human listener). It says nothing about comedic delivery, final character voice quality, rights, owner approval or release readiness. Per the owner's own 2026-12-01 instruction, the owner's own listening happens at voice-selection time and at the final sample-clip review, not as a separate per-episode table-read step."
+}

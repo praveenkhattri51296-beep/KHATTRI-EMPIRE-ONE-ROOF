@@ -44,7 +44,7 @@ jobs:
           python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
 
       - name: Publish any already-approved videos (never skips the Telegram approval check)
-         
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

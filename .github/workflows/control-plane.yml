@@ -129,7 +129,39 @@ jobs:
         run: python scripts/resume_ledger_gate.py > /dev/null 2>&1
       - name: Canon and continuity integrity
         run: python scripts/canon_continuity_gate.py > /dev/null 2>&1
-
+      - name: Tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/ci-secret-scanner
+        run: |
+          set +e
+          test_log="${RUNNER_TEMP}/unit-tests.log"
+          python scripts/run_bounded_tests.py --log "$test_log" > /dev/null 2>&1
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo '::error title=Unit tests::Tests failed; raw output is not emitted to platform logs.'
+          fi
+          exit "$rc"
+      - name: Fail-closed hygiene gate
+        run: python scripts/hygiene_gate.py > /dev/null 2>&1
+      - name: Reproducible cache prevention and residue gate
+        run: python scripts/storage_hygiene_gate.py > /dev/null 2>&1
+      - name: Exact current/retired agent guard
+        run: python scripts/agent_guard.py > /dev/null 2>&1
+      - name: EP01 production receipt gate
+        run: python scripts/production_gate.py > /dev/null 2>&1
+      - name: Consented recorded human-listened table-read gate
+        run: python scripts/table_read_review_gate.py > /dev/null 2>&1
+      - name: Rendered human-observed animatic QC gate
+        run: python scripts/animatic_qc_review_gate.py > /dev/null 2>&1
+      - name: Independent originality review gate
+        run: python scripts/originality_review_gate.py > /dev/null 2>&1
+      - name: Current official platform-policy review gate
+        run: python scripts/platform_policy_review_gate.py > /dev/null 2>&1
+      - name: Exact-asset rights clearance gate
+        run: python scripts/rights_clearance_gate.py > /dev/null 2>&1
+      - name: Exact-candidate rights intake routing gate
+        run: python scripts/rights_intake_board_gate.py > /dev/null 2>&1
+      - name: EP01 evidence readiness gate
         run: python scripts/evidence_readiness.py > /dev/null 2>&1
       - name: EP01 active selected-Version-B production revision build and preflight
         run: |

@@ -1,0 +1,92 @@
+"""Tests for the gated real uploader (scripts/ch1_youtube_publish.py).
+
+All network calls are mocked -- no real request ever leaves this process.
+The focus is proving every refusal path actually refuses before any
+network call would happen.
+"""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import ch1_youtube_publish as pub
+from scripts import ch1_telegram_publish_gate as approval_gate
+
+
+def _passing_gate():
+    return ({"readonly_control_ready": True}, [])
+
+
+def _failing_gate():
+    return ({"readonly_control_ready": False}, ["some check failed"])
+
+
+class Ch1YoutubePublishRefusalTests(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        self.video = Path(self._tmpdir.name) / "ep01.mp4"
+        self.video.write_bytes(b"fake video bytes")
+
+    def test_refuses_when_control_gate_not_green(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_failing_gate()):
+            with self.assertRaises(pub.PublishRefused):
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+
+    def test_refuses_without_telegram_approval_even_if_gate_is_green(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=False):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        self.assertIn("approval", str(ctx.exception))
+
+    def test_refuses_without_oauth_env_vars_even_when_approved(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(pub.PublishRefused) as ctx:
+                pub.publish(self.video, title="Ep 1", description="d", tags=[])
+        self.assertIn("YT_OAUTH", str(ctx.exception))
+
+    def test_refuses_on_missing_file(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()):
+            with self.assertRaises(pub.PublishRefused):
+                pub.publish(Path("/does/not/exist.mp4"), title="Ep 1", description="d", tags=[])
+
+    def test_refuses_on_oversized_title(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()):
+            with self.assertRaises(pub.PublishRefused):
+                pub.publish(self.video, title="x" * 200, description="d", tags=[])
+
+    def test_refuses_on_invalid_privacy_status(self):
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()):
+            with self.assertRaises(pub.PublishRefused):
+                pub.publish(self.video, title="Ep 1", description="d", tags=[], privacy_status="draft")
+
+    def test_full_happy_path_calls_network_exactly_for_refresh_start_upload_and_consumes_approval(self):
+        env = {
+            "YT_OAUTH_CLIENT_ID": "id", "YT_OAUTH_CLIENT_SECRET": "secret",
+            "YT_OAUTH_REFRESH_TOKEN": "refresh",
+        }
+        with mock.patch.object(pub.ch1_control_gate, "evaluate", return_value=_passing_gate()), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True) as is_approved, \
+             mock.patch.object(approval_gate, "mark_consumed") as mark_consumed, \
+             mock.patch.object(pub, "_refresh_access_token", return_value="access-token") as refresh, \
+             mock.patch.object(pub, "_start_resumable_session", return_value="https://upload.example/session") as start, \
+             mock.patch.object(pub, "_upload_bytes", return_value={"id": "abc123"}) as upload, \
+             mock.patch.dict("os.environ", env, clear=True):
+            result = pub.publish(self.video, title="Ep 1", description="d", tags=["t1"], privacy_status="private")
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["video_id"], "abc123")
+        refresh.assert_called_once_with("id", "secret", "refresh")
+        start.assert_called_once()
+        upload.assert_called_once()
+        is_approved.assert_called_once_with(result["video_sha256"])
+        mark_consumed.assert_called_once_with(result["video_sha256"])
+
+
+if __name__ == "__main__":
+    unittest.main()

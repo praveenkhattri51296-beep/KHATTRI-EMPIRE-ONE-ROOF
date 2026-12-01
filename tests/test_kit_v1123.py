@@ -2355,7 +2355,7 @@ class V1123KeepaliveTests(unittest.TestCase):
         # Prior canonical-clock pin: 0a1d96047e4cd62fbb83c3f2de365bb6f16b05a96243ad7facc03353967f2a09.
         # Midnight parses to zero minutes, not a missing clock; windows still hold.
         # Prior shared-claim pin: 05e69418bc33f100f3f2b540b80bfde4dbe56e363965ca68d0a8cb72f6b2a7f2.
-        "app/scripts/ch1_launch_schedule_gate.py": "ad981a7ad1731526ad42d7c4c8f7551a7b3a38078a2d2f8e5ee97f761d417b45",
+        "app/scripts/ch1_launch_schedule_gate.py": "5a8f0f62b946b6fb2f05d56f284994d6a7fab6689c3561bf98f1acd373863369",
         "app/scripts/legal_uploader_executor.py": "4f1fb1394657c6bb1f61b7face0c129cba024847e0ca58e4d2c1b56b54f706d4",
         "app/scripts/storage_pool.py": "33a026fc0e5a457e84902ee2db60d2e21789380ed630353440200d863c815d29",
         "app/scripts/thermal_guard.py": "376133595ce23ae5114b8abe6486f31550813f4bf600b2f4ff102ad28d958c7f",

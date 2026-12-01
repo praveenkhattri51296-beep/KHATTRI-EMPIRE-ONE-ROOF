@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""The ONLY script in this repository that may call YouTube's upload endpoint.
+
+Refuses unless ALL of the following hold:
+  1. scripts/ch1_control_gate.py reports readonly_control_ready == true
+     (the owner's identity/branding/handle checks already pass).
+  2. scripts/ch1_telegram_publish_gate.is_approved(video_sha256) is true --
+     meaning the owner tapped "Approve" on THIS exact file, via Telegram,
+     and that approval has not already been consumed or expired.
+  3. The video file's own sha256 matches what the approval was issued for
+     (a file swapped in after approval can never ride on an old tap).
+
+On any refusal this prints why and exits non-zero without ever calling
+the network. On success it marks the approval consumed so it cannot be
+replayed for a second upload. Credentials (YT_OAUTH_CLIENT_ID/SECRET,
+YT_OAUTH_REFRESH_TOKEN) are read only from the environment -- never from
+a file in this repository, never logged, never included in any receipt.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts import ch1_control_gate  # noqa: E402
+from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
+
+TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
+MAX_TITLE_LEN = 100
+MAX_DESCRIPTION_LEN = 5000
+# youtube.upload only. This file must never request a broader or destructive scope.
+REQUIRED_SCOPE_SUBSTRING = "youtube.upload"
+FORBIDDEN_SCOPE_TOKENS = ("force-ssl", ".delete", "youtubepartner")
+
+
+class PublishRefused(Exception):
+    pass
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str) -> str:
+    body = urllib.parse.urlencode({
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "refresh_token": refresh_token,
+        "grant_type": "refresh_token",
+    }).encode("utf-8")
+    req = urllib.request.Request(TOKEN_ENDPOINT, data=body, method="POST",
+                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    token = payload.get("access_token")
+    if not token:
+        raise PublishRefused("token refresh did not return an access_token")
+    return token
+
+
+def _start_resumable_session(access_token: str, *, title: str, description: str,
+                              tags: list[str], privacy_status: str) -> str:
+    metadata = {
+        "snippet": {"title": title, "description": description, "tags": tags[:500]},
+        "status": {"privacyStatus": privacy_status, "selfDeclaredMadeForKids": False},
+    }
+    body = json.dumps(metadata).encode("utf-8")
+    url = UPLOAD_ENDPOINT + "?" + urllib.parse.urlencode({"uploadType": "resumable", "part": "snippet,status"})
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": "video/*",
+    })
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        location = resp.headers.get("Location")
+    if not location:
+        raise PublishRefused("YouTube did not return a resumable upload session URL")
+    return location
+
+
+def _upload_bytes(session_url: str, video_path: Path) -> dict:
+    size = video_path.stat().st_size
+    with video_path.open("rb") as handle:
+        data = handle.read()
+    req = urllib.request.Request(session_url, data=data, method="PUT", headers={
+        "Content-Length": str(size),
+        "Content-Type": "video/*",
+    })
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def publish(video_path: Path, *, title: str, description: str, tags: list[str],
+            privacy_status: str = "private") -> dict:
+    if not video_path.is_file():
+        raise PublishRefused(f"video file not found: {video_path}")
+    if not 0 < len(title) <= MAX_TITLE_LEN:
+        raise PublishRefused("title length out of bounds")
+    if len(description) > MAX_DESCRIPTION_LEN:
+        raise PublishRefused("description too long")
+    if privacy_status not in ("private", "unlisted", "public"):
+        raise PublishRefused("invalid privacy_status")
+
+    gate_report, gate_failures = ch1_control_gate.evaluate()
+    if gate_failures or not gate_report.get("readonly_control_ready"):
+        raise PublishRefused("CH1 control gate is not green; identity/branding checks must pass first")
+
+    video_sha256 = sha256_file(video_path)
+    if not approval_gate.is_approved(video_sha256):
+        raise PublishRefused(
+            f"no live owner approval on file for this exact video (sha256={video_sha256}); "
+            "request one via ch1_telegram_publish_gate.request_approval and wait for the Telegram tap"
+        )
+
+    client_id = os.environ.get("YT_OAUTH_CLIENT_ID", "")
+    client_secret = os.environ.get("YT_OAUTH_CLIENT_SECRET", "")
+    refresh_token = os.environ.get("YT_OAUTH_REFRESH_TOKEN", "")
+    if not (client_id and client_secret and refresh_token):
+        raise PublishRefused("YT_OAUTH_CLIENT_ID / YT_OAUTH_CLIENT_SECRET / YT_OAUTH_REFRESH_TOKEN not set")
+
+    access_token = _refresh_access_token(client_id, client_secret, refresh_token)
+    session_url = _start_resumable_session(access_token, title=title, description=description,
+                                            tags=tags, privacy_status=privacy_status)
+    result = _upload_bytes(session_url, video_path)
+    approval_gate.mark_consumed(video_sha256)
+    return {"ok": True, "video_id": result.get("id"), "video_sha256": video_sha256, "privacy_status": privacy_status}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("video", type=Path)
+    parser.add_argument("--title", required=True)
+    parser.add_argument("--description", default="")
+    parser.add_argument("--tag", action="append", default=[], dest="tags")
+    parser.add_argument("--privacy-status", default="private", choices=("private", "unlisted", "public"))
+    args = parser.parse_args(argv)
+    try:
+        result = publish(args.video, title=args.title, description=args.description,
+                          tags=args.tags, privacy_status=args.privacy_status)
+    except PublishRefused as exc:
+        print(json.dumps({"ok": False, "blocked": str(exc)}))
+        return 2
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

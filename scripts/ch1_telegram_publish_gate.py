@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Per-video Telegram approval gate for CH1 publishing.
+
+This never publishes anything itself. It only:
+  1. Sends the owner ONE Telegram message per ready video, with an inline
+     "Approve" / "Reject" button pair, and records a pending request keyed
+     by the video's own sha256 (so a different video can never reuse an old
+     approval).
+  2. Polls Telegram for the owner's tap (restricted to the pinned chat id --
+     a tap from anyone else is ignored and never recorded as approval).
+  3. Exposes `is_approved(video_sha256)` for the real uploader to consult.
+     There is deliberately no function here that uploads, schedules, or
+     flips a flag for more than the one video hash it was issued for, and
+     an approval is single-use (marked consumed once ch1_youtube_publish.py
+     acts on it) and expires after MAX_APPROVAL_AGE_SECONDS.
+
+Stdlib only, same validation discipline as telegram_status_notifier.py:
+strict token/chat-id/text shape checks, no redirects followed, bounded
+response size, no secret ever written to state or logs.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import stat
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+STATE_PATH = ROOT / "state" / "ch1-publish-approvals.json"
+MAX_STATE_BYTES = 256 * 1024
+MAX_RESPONSE_BYTES = 256 * 1024
+MAX_APPROVAL_AGE_SECONDS = 24 * 3600  # a stale, un-acted-on approval expires
+TOKEN_RE = re.compile(r"[0-9]{1,20}:[A-Za-z0-9_-]{1,200}")
+CHAT_ID_RE = re.compile(r"-?[1-9][0-9]{0,19}")
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # noqa: D401 - stdlib override
+        return None
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+
+def _telegram_call(token: str, method: str, payload: dict) -> dict | None:
+    if not TOKEN_RE.fullmatch(token):
+        return None
+    url = f"https://api.telegram.org/bot{token}/{method}"
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with _opener().open(req, timeout=15) as resp:
+            if not 200 <= resp.status < 300:
+                return None
+            raw = resp.read(MAX_RESPONSE_BYTES + 1)
+    except OSError:
+        return None
+    if len(raw) > MAX_RESPONSE_BYTES:
+        return None
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(parsed, dict) or parsed.get("ok") is not True:
+        return None
+    return parsed
+
+
+def _load_state() -> dict[str, Any]:
+    try:
+        if STATE_PATH.stat().st_size > MAX_STATE_BYTES:
+            return {"version": 1, "requests": {}}
+        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {"version": 1, "requests": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("requests"), dict):
+        return {"version": 1, "requests": {}}
+    return data
+
+
+def _save_state(data: dict) -> None:
+    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+    try:
+        os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+    tmp.replace(STATE_PATH)
+
+
+def request_approval(token: str, chat_id: str, *, video_sha256: str, title: str,
+                      description_preview: str) -> bool:
+    """Send ONE approval request for this exact video hash. Idempotent: a
+    second call for the same hash with a pending/approved record already
+    on file is a no-op (never spams a duplicate button)."""
+    if not SHA256_RE.fullmatch(video_sha256):
+        return False
+    if not isinstance(title, str) or not 0 < len(title) <= 200:
+        return False
+    preview = (description_preview or "")[:300]
+
+    state = _load_state()
+    existing = state["requests"].get(video_sha256)
+    if existing and existing.get("status") in ("pending", "approved"):
+        return True  # already asked / already approved; do not re-ask
+
+    text = (
+        "CH1 video ready for your approval\n\n"
+        f"Title: {title}\n"
+        f"Preview: {preview}\n\n"
+        "Tap Approve to publish this exact video, or Reject to cancel it."
+    )
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "reply_markup": {
+            "inline_keyboard": [[
+                {"text": "Approve \u2705", "callback_data": f"ch1_approve:{video_sha256}"},
+                {"text": "Reject \u274c", "callback_data": f"ch1_reject:{video_sha256}"},
+            ]]
+        },
+    }
+    result = _telegram_call(token, "sendMessage", payload)
+    if result is None:
+        return False
+    message = result.get("result")
+    if not isinstance(message, dict) or type(message.get("message_id")) is not int:
+        return False
+
+    state["requests"][video_sha256] = {
+        "status": "pending",
+        "title": title,
+        "requested_at": int(time.time()),
+        "message_id": message["message_id"],
+        "consumed": False,
+    }
+    _save_state(state)
+    return True
+
+
+def poll_approvals(token: str, chat_id: str) -> int:
+    """Check Telegram for the owner's tap. Returns how many approval
+    records changed state. Only a callback whose chat id exactly equals
+    the pinned owner chat_id is ever recorded; anything else is ignored
+    without touching state."""
+    if not TOKEN_RE.fullmatch(token) or not CHAT_ID_RE.fullmatch(str(chat_id)):
+        return 0
+    state = _load_state()
+    offset = state.get("telegram_update_offset", 0)
+    if not isinstance(offset, int) or offset < 0:
+        offset = 0
+
+    result = _telegram_call(token, "getUpdates", {"offset": offset, "timeout": 0, "allowed_updates": ["callback_query"]})
+    if result is None:
+        return 0
+    updates = result.get("result")
+    if not isinstance(updates, list):
+        return 0
+
+    changed = 0
+    max_update_id = offset - 1
+    now = int(time.time())
+    for update in updates:
+        if not isinstance(update, dict):
+            continue
+        update_id = update.get("update_id")
+        if isinstance(update_id, int) and update_id > max_update_id:
+            max_update_id = update_id
+        callback = update.get("callback_query")
+        if not isinstance(callback, dict):
+            continue
+        data = callback.get("data")
+        message = callback.get("message")
+        from_user = callback.get("from")
+        if not isinstance(data, str) or not isinstance(message, dict) or not isinstance(from_user, dict):
+            continue
+        sender_chat = message.get("chat")
+        if not isinstance(sender_chat, dict) or str(sender_chat.get("id")) != str(chat_id):
+            continue  # not the owner's chat -- ignore, never record
+        match = re.fullmatch(r"(ch1_approve|ch1_reject):([0-9a-f]{64})", data)
+        if not match:
+            continue
+        action, video_sha256 = match.group(1), match.group(2)
+        record = state["requests"].get(video_sha256)
+        if not record or record.get("status") != "pending":
+            continue
+        if now - int(record.get("requested_at", 0)) > MAX_APPROVAL_AGE_SECONDS:
+            record["status"] = "expired"
+        else:
+            record["status"] = "approved" if action == "ch1_approve" else "rejected"
+            record["decided_at"] = now
+        changed += 1
+        callback_id = callback.get("id")
+        if isinstance(callback_id, str):
+            ack_text = "Approved. It will publish shortly." if record["status"] == "approved" else "Rejected / expired. It will not publish."
+            _telegram_call(token, "answerCallbackQuery", {"callback_query_id": callback_id, "text": ack_text})
+
+    state["telegram_update_offset"] = max_update_id + 1
+    _save_state(state)
+    return changed
+
+
+def is_approved(video_sha256: str) -> bool:
+    """The only function the real uploader should consult. True exactly
+    once per approved, not-yet-consumed, not-expired video hash."""
+    if not SHA256_RE.fullmatch(video_sha256):
+        return False
+    state = _load_state()
+    record = state["requests"].get(video_sha256)
+    if not record or record.get("consumed"):
+        return False
+    if record.get("status") != "approved":
+        return False
+    if int(time.time()) - int(record.get("decided_at", 0)) > MAX_APPROVAL_AGE_SECONDS:
+        return False
+    return True
+
+
+def mark_consumed(video_sha256: str) -> None:
+    """Call this immediately after a successful upload so the same
+    approval can never be replayed for a different upload attempt."""
+    state = _load_state()
+    record = state["requests"].get(video_sha256)
+    if record:
+        record["consumed"] = True
+        _save_state(state)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--poll", action="store_true", help="Check Telegram for a new owner tap")
+    parser.add_argument("--status", metavar="SHA256", help="Print approval status for one video hash")
+    args = parser.parse_args(argv)
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if args.poll:
+        if not token or not chat_id:
+            print(json.dumps({"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}))
+            return 1
+        changed = poll_approvals(token, chat_id)
+        print(json.dumps({"ok": True, "changed": changed}))
+        return 0
+    if args.status:
+        print(json.dumps({"ok": True, "video_sha256": args.status, "approved": is_approved(args.status)}))
+        return 0
+    parser.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

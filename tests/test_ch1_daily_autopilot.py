@@ -164,6 +164,29 @@ class PublishApprovedTests(unittest.TestCase):
         manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.assertNotIn("abc123", manifest_after["pending"])
 
+    def test_publish_sends_fyi_notification_when_telegram_env_is_set(self):
+        env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
+        with mock.patch.dict("os.environ", env, clear=True), \
+             mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
+             mock.patch.object(approval_gate, "resend_stale_pending", return_value=0), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt123"}), \
+             mock.patch.object(approval_gate, "notify") as notify:
+            autopilot.publish_approved()
+        notify.assert_called_once()
+        args = notify.call_args.args
+        self.assertEqual(args[0], "tok")
+        self.assertEqual(args[1], "chat")
+        self.assertIn("yt123", args[2])
+
+    def test_publish_skips_notification_without_telegram_env(self):
+        with mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt123"}), \
+             mock.patch.object(approval_gate, "notify") as notify:
+            autopilot.publish_approved()
+        notify.assert_not_called()
+
     def test_publish_refusal_is_reported_and_keeps_entry_pending(self):
         with mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
              mock.patch.object(approval_gate, "is_approved", return_value=True), \

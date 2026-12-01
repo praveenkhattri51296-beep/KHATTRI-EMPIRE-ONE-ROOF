@@ -128,6 +128,43 @@ class Ch1TelegramPublishGateTests(unittest.TestCase):
         self.assertFalse(gate.is_approved("not-a-sha256"))
         self.assertFalse(gate.is_approved(""))
 
+    def test_pending_video_is_not_approved_without_the_auto_approve_switch(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_auto_approve_switch_off_by_default_even_with_garbage_value(self):
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "nope"}, clear=False):
+            with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+                gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+            self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_auto_approve_switch_on_approves_a_pending_video_without_a_tap(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.is_approved(VIDEO_A))
+        state = json.loads(gate.STATE_PATH.read_text())
+        self.assertEqual(state["requests"][VIDEO_A]["status"], "approved")
+        self.assertTrue(state["requests"][VIDEO_A]["auto_approved"])
+
+    def test_auto_approve_switch_still_respects_consumed_and_unknown_hashes(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.is_approved(VIDEO_A))
+            gate.mark_consumed(VIDEO_A)
+            self.assertFalse(gate.is_approved(VIDEO_A))  # already used once
+            self.assertFalse(gate.is_approved(VIDEO_B))  # never requested at all
+
+    def test_notify_sends_a_plain_message_with_no_buttons(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()) as sent:
+            gate.notify(TOKEN, OWNER_CHAT_ID, "Published: Ep 1")
+        call = sent.call_args
+        self.assertEqual(call.args[1], "sendMessage")
+        self.assertNotIn("reply_markup", call.args[2])
+        self.assertEqual(call.args[2]["text"], "Published: Ep 1")
+
     def test_network_failure_on_request_returns_false_and_records_nothing(self):
         with mock.patch.object(gate, "_telegram_call", return_value=None):
             ok = gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")

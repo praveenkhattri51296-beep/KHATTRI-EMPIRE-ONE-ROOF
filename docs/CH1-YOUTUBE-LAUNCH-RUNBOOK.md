@@ -710,3 +710,41 @@ Three tests skip rather than fail when the contract is legitimately absent, and 
 separate class asserts the missing-contract behaviour explicitly. Verified in
 both conditions: 768/768 green in a full checkout, and 768/768 green with the
 contract removed (3 skipped).
+
+## 11. Owner decision 2026-12-01: auto-publish without a per-video Telegram tap
+
+The Owner was asked, in-conversation, an explicit binary question: keep the
+one-tap Telegram Approve/Reject gate before each CH1 video publishes, or
+remove it so a produced video publishes automatically. The Owner chose
+**remove it** (full auto-publish, no human tap per video).
+
+What changed, exactly:
+
+- `scripts/ch1_telegram_publish_gate.py` gained one new, named, reversible
+  switch: `CH1_AUTOPILOT_AUTO_APPROVE`. Default is unset/off, meaning the
+  original one-tap-per-video behavior is unchanged unless this is explicitly
+  set to `"true"`.
+- When set to `"true"`, `is_approved()` auto-promotes a video's `pending`
+  request to `approved` the moment the publisher checks it -- no Telegram
+  tap required. This is the single choke-point both
+  `scripts/ch1_daily_autopilot.py` and `scripts/ch1_youtube_publish.py`
+  already consulted before, so no separate bypass was needed in either file.
+- A one-way Telegram **notification** (not a request, no button, nothing to
+  tap) is still sent after each auto-approved publish, so the Owner keeps
+  visibility into what went live without being asked to review or approve
+  anything -- matching the Owner's separate instruction to stop being asked
+  for checks/proof on routine operation.
+- `scripts/ch1_control_gate.py`'s readiness check is untouched and still
+  must be green for every publish attempt; only the human-tap requirement
+  was removed, not the automated safety/control checks.
+
+Rollback: unset `CH1_AUTOPILOT_AUTO_APPROVE` (or set it to anything other
+than `"true"`) on the repo. No code change is needed either way -- the
+switch was built explicitly so this decision can be reversed in one step
+if the Owner changes their mind later.
+
+What this does NOT change: CH1 still will not run on a schedule by itself
+unless `CH1_AUTOPILOT_PRODUCE_ENABLED` / `CH1_AUTOPILOT_PUBLISH_ENABLED`
+repo variables are also separately set to `"true"` (see
+`.github/workflows/ch1-daily-produce.yml` / `ch1-publish-approved.yml`).
+Those are a separate decision from removing the per-video tap.

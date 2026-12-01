@@ -71,6 +71,7 @@ class ProduceTests(unittest.TestCase):
             mock.patch.object(autopilot, "METADATA_PATH", self.root / "runtime" / "ch1-autopilot" / "metadata.json"),
             mock.patch.object(autopilot, "AUDIO_DIR", self.root / "runtime" / "ch1-autopilot" / "audio"),
             mock.patch.object(autopilot, "VIDEO_DIR", self.root / "runtime" / "ch1-autopilot" / "video"),
+            mock.patch.object(autopilot, "QUOTA_STATE_PATH", self.root / "state" / "ch1-publish-quota.json"),
         ]
         for p in self._patches:
             p.start()
@@ -137,6 +138,7 @@ class PublishApprovedTests(unittest.TestCase):
         self._patches = [
             mock.patch.object(autopilot, "ROOT", self.root),
             mock.patch.object(autopilot, "MANIFEST_PATH", self.manifest_path),
+            mock.patch.object(autopilot, "QUOTA_STATE_PATH", self.root / "state" / "ch1-publish-quota.json"),
         ]
         for p in self._patches:
             p.start()
@@ -198,6 +200,38 @@ class PublishApprovedTests(unittest.TestCase):
              mock.patch.object(approval_gate, "notify") as notify:
             autopilot.publish_approved()
         notify.assert_not_called()
+
+    def test_quota_exhausted_defers_instead_of_attempting_upload(self):
+        from scripts import ch1_publish_quota as quota
+
+        for _ in range(quota.DEFAULT_DAILY_UPLOAD_CAP):
+            quota.record_upload(autopilot.QUOTA_STATE_PATH)
+        with mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish") as pub:
+            result = autopilot.publish_approved()
+        pub.assert_not_called()
+        self.assertEqual(result["published"], [])
+        self.assertIn("abc123", result["quota_deferred"])
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertIn("abc123", manifest_after["pending"])
+
+    def test_successful_publish_records_one_quota_upload(self):
+        from scripts import ch1_publish_quota as quota
+
+        with mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt123"}):
+            autopilot.publish_approved()
+        self.assertEqual(quota.uploads_used_today(autopilot.QUOTA_STATE_PATH), 1)
+
+    def test_unexpected_publish_exception_is_recorded_not_raised(self):
+        with mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", side_effect=RuntimeError("network blew up")):
+            result = autopilot.publish_approved()
+        self.assertEqual(result["published"], [])
+        self.assertEqual(len(result["failed"]), 1)
+        self.assertIn("unexpected_error", result["failed"][0]["reason"])
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertIn("abc123", manifest_after["pending"])
 
     def test_publish_refusal_is_reported_and_keeps_entry_pending(self):
         with mock.patch.object(approval_gate, "poll_approvals", return_value=0), \

@@ -203,6 +203,26 @@ class PublishApprovedTests(unittest.TestCase):
             result = autopilot.publish_approved()
         self.assertEqual(result["published"], [])
 
+    def test_auto_approve_publishes_even_when_local_approval_state_is_empty(self):
+        """Regression test for the cross-job state gap: the publish-approved
+        GitHub Actions job runs on a fresh runner that only ever restores
+        the producer job's runtime/ video+manifest artifact, never the
+        producer job's local state/ch1-publish-approvals.json (Telegram
+        request records never leave that other, already-finished runner).
+        So is_approved() alone can never be True here even for a video the
+        owner genuinely tapped Approve on. With the owner's auto-approve
+        switch on, publish_approved() must still publish by consulting
+        auto_approve_enabled() directly, not only through is_approved()."""
+        with mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
+             mock.patch.object(approval_gate, "is_approved", return_value=False), \
+             mock.patch.object(publisher, "publish", return_value={"ok": True, "video_id": "yt999"}) as pub:
+            result = autopilot.publish_approved()
+        self.assertEqual(len(result["published"]), 1)
+        self.assertEqual(result["published"][0]["video_id"], "yt999")
+        pub.assert_called_once()
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertNotIn("abc123", manifest_after["pending"])
+
 
 class MainCliTests(unittest.TestCase):
     def test_requires_one_mode(self):

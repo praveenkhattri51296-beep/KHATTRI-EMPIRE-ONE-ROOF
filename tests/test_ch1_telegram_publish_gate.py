@@ -157,6 +157,17 @@ class Ch1TelegramPublishGateTests(unittest.TestCase):
             self.assertFalse(gate.is_approved(VIDEO_A))  # already used once
             self.assertFalse(gate.is_approved(VIDEO_B))  # never requested at all
 
+    def test_auto_approve_enabled_is_a_public_function_other_modules_can_call(self):
+        """ch1_daily_autopilot.publish_approved() calls this directly (not
+        only indirectly through is_approved()) so a separate GitHub Actions
+        job that restored only the producer's manifest/video artifact --
+        and never that producer job's own local approval-gate state file --
+        can still correctly auto-publish when the owner's switch is on."""
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: ""}, clear=False):
+            self.assertFalse(gate.auto_approve_enabled())
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.auto_approve_enabled())
+
     def test_notify_sends_a_plain_message_with_no_buttons(self):
         with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()) as sent:
             gate.notify(TOKEN, OWNER_CHAT_ID, "Published: Ep 1")

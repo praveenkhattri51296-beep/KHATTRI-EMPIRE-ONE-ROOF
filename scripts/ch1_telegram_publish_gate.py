@@ -269,7 +269,12 @@ def poll_approvals(token: str, chat_id: str) -> int:
 AUTO_APPROVE_ENV = "CH1_AUTOPILOT_AUTO_APPROVE"
 
 
-def _auto_approve_enabled() -> bool:
+def auto_approve_enabled() -> bool:
+    """Public so callers that only have a manifest entry (and no local
+    Telegram-approval state -- e.g. a separate poller run that restored a
+    different run's artifact but never had that run's local approval-gate
+    state file) can still correctly treat every pending video as approved
+    when the owner has explicitly turned this switch on."""
     return os.environ.get(AUTO_APPROVE_ENV, "").strip().lower() == "true"
 
 
@@ -285,7 +290,7 @@ def is_approved(video_sha256: str) -> bool:
     record = state["requests"].get(video_sha256)
     if not record or record.get("consumed"):
         return False
-    if record.get("status") == "pending" and _auto_approve_enabled():
+    if record.get("status") == "pending" and auto_approve_enabled():
         record["status"] = "approved"
         record["auto_approved"] = True
         record["decided_at"] = int(time.time())

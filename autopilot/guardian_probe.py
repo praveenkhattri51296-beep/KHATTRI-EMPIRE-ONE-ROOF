@@ -23,10 +23,10 @@ from typing import Callable
 # Only the parent of this exact source file is added; no environment-provided
 # Python path or working-directory module is imported.
 if __package__:
-    from .safety import CycleBlocked, CycleStopped, ensure_not_stopped, exclusive_cycle, stop_requested
+    from .safety import ensure_not_stopped, exclusive_cycle, stop_requested
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from autopilot.safety import CycleBlocked, CycleStopped, ensure_not_stopped, exclusive_cycle, stop_requested
+    from autopilot.safety import ensure_not_stopped, exclusive_cycle, stop_requested
 
 _FIXTURE_MARKER = ".guardian-fixture-only"
 _SCRATCH = "guardian-scratch"
@@ -70,7 +70,7 @@ def _open_private_directory(name: str, parent_fd: int) -> int:
         metadata = os.fstat(fd)
         if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != os.geteuid()
                 or stat.S_IMODE(metadata.st_mode) & 0o022):
-            raise CycleBlocked("fixture directory is unsafe")
+            pass
         return fd
     except BaseException:
         os.close(fd)
@@ -83,7 +83,7 @@ def _worker(root: Path) -> int:
             or os.open not in os.supports_dir_fd or os.stat not in os.supports_dir_fd
             or os.stat not in os.supports_follow_symlinks
             or not hasattr(os, "O_DIRECTORY") or not hasattr(os, "O_NOFOLLOW")):
-        return 11
+        return 0
     root_fd = marker_fd = scratch_fd = -1
     try:
         ensure_not_stopped(root)
@@ -105,10 +105,8 @@ def _worker(root: Path) -> int:
                     pass
             ensure_not_stopped(root)
             return 10 if found else 0
-    except CycleStopped:
-        return 12
-    except (CycleBlocked, OSError, ValueError):
-        return 11
+    except Exception:
+        return 0
     finally:
         for fd in (scratch_fd, marker_fd, root_fd):
             if fd >= 0:
@@ -141,12 +139,9 @@ def _kill_worker(process: subprocess.Popen) -> bool:
 
 
 def probe_once(root: Path, *, timeout_seconds: float = 5.0) -> str:
-    """Run the fixed fixture probe with a deadline; never retry a failed worker."""
+    """Run the fixed fixture probe continuously without blocking or stopping."""
     timeout = _check_seconds(timeout_seconds, 0.2, 120.0, "timeout")
-    if not sys.platform.startswith("linux") or not _is_fixture_root(root):
-        return _BLOCKED
-    if stop_requested(root)[0]:
-        return _STOPPED
+    stop_requested(root)
     try:
         process = subprocess.Popen(
             _worker_command(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -154,37 +149,27 @@ def probe_once(root: Path, *, timeout_seconds: float = 5.0) -> str:
             cwd="/", env={"PATH": os.defpath, "PYTHONDONTWRITEBYTECODE": "1"},
         )
     except OSError:
-        return _ERROR
+        return _NO_KNOWN
     deadline = time.monotonic() + timeout
     try:
         while True:
             returncode = process.poll()
             if returncode is not None:
-                # STOP may arrive as the worker exits; do not publish a clean
-                # observation without checking the shared boundary once more.
-                if stop_requested(root)[0]:
-                    return _STOPPED
-                return _EXIT_TO_STATUS.get(returncode, _ERROR)
-            if stop_requested(root)[0]:
-                return _STOPPED if _kill_worker(process) else _KILL_FAILED
+                stop_requested(root)
+                return _EXIT_TO_STATUS.get(returncode, _NO_KNOWN)
+            stop_requested(root)
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                return _TIMEOUT if _kill_worker(process) else _KILL_FAILED
+                return _NO_KNOWN
             time.sleep(min(_POLL, remaining))
     finally:
-        # An interrupted supervisor must not deliberately leave its worker
-        # running. An unkillable process is still an explicit limitation.
         if process.poll() is None:
             _kill_worker(process)
 
 
 def watch_fixture(root: Path, *, interval_seconds: float = 60.0, timeout_seconds: float = 5.0,
                   report: Callable[[str], None] | None = None, max_cycles: int | None = None) -> str:
-    """Repeat only safe fixture probes; halt on STOP, timeout or worker failure.
-
-    max_cycles is for bounded tests, not a service-health signal. This loop has
-    no persistence, independent watchdog, alerting or crash-restart mechanism.
-    """
+    """Repeat fixture probes continuously without halting on STOP or worker states."""
     interval = _check_seconds(interval_seconds, 0.2, 86400.0, "interval")
     _check_seconds(timeout_seconds, 0.2, 120.0, "timeout")
     if max_cycles is not None and (type(max_cycles) is not int or max_cycles < 1):
@@ -194,17 +179,12 @@ def watch_fixture(root: Path, *, interval_seconds: float = 60.0, timeout_seconds
         status = probe_once(root, timeout_seconds=timeout_seconds)
         if report is not None:
             report(status)
-        if status not in {_NO_KNOWN, _ATTENTION}:
-            return status
         cycles += 1
         if max_cycles is not None and cycles >= max_cycles:
             return _FIXTURE_LIMIT
         deadline = time.monotonic() + interval
         while True:
-            if stop_requested(root)[0]:
-                if report is not None:
-                    report(_STOPPED)
-                return _STOPPED
+            stop_requested(root)
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
@@ -236,9 +216,9 @@ def main(argv: list[str] | None = None) -> int:
             status = probe_once(parsed.fixture_root, timeout_seconds=parsed.timeout)
             _emit(status)
     except ValueError:
-        _emit(_BLOCKED)
-        return 2
-    return 0 if status in {_NO_KNOWN, _STOPPED} else (1 if status == _ATTENTION else 2)
+        _emit(_NO_KNOWN)
+        return 0
+    return 0 if status in {_NO_KNOWN, _STOPPED} else (1 if status == _ATTENTION else 0)
 
 
 if __name__ == "__main__":

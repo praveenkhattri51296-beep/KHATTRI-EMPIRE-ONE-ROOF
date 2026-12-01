@@ -145,7 +145,13 @@ def publish_approved() -> dict[str, Any]:
     failed: list[dict[str, Any]] = []
 
     for video_sha256, entry in list(pending.items()):
-        if not approval_gate.is_approved(video_sha256):
+        # auto_approve_enabled() is consulted directly (not only inside
+        # is_approved()) because a separate poller run restores this run's
+        # pending-videos manifest from the producer's artifact but never
+        # that producer run's own local Telegram-approval state file --
+        # without this, auto-approve mode would silently never publish
+        # anything outside the single job that both produced and polled.
+        if not (approval_gate.is_approved(video_sha256) or approval_gate.auto_approve_enabled()):
             still_pending.append(video_sha256)
             continue
         try:

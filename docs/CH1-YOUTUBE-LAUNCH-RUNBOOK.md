@@ -748,3 +748,38 @@ unless `CH1_AUTOPILOT_PRODUCE_ENABLED` / `CH1_AUTOPILOT_PUBLISH_ENABLED`
 repo variables are also separately set to `"true"` (see
 `.github/workflows/ch1-daily-produce.yml` / `ch1-publish-approved.yml`).
 Those are a separate decision from removing the per-video tap.
+
+### 11.1 Fix 2026-12-01: cross-job state gap meant nothing could ever publish
+
+All three repo variables were confirmed `"true"`, `ch1-publish-approved.yml`'s
+cron ran successfully on demand via `workflow_dispatch`, yet no video ever
+reached the channel. Root cause was structural, not a scheduling delay:
+
+- `ch1-daily-produce.yml` and `ch1-publish-approved.yml` run on separate,
+  ephemeral GitHub Actions runners with no shared disk. The poller restores
+  the producer's `runtime/ch1-autopilot/` artifact (the rendered videos and
+  `pending-videos.json` manifest) before it runs, but **never** restores the
+  producer run's local `state/ch1-publish-approvals.json` -- that file is
+  not part of the uploaded artifact and dies with that runner.
+- `is_approved()` reads only that local state file. On the poller's own
+  runner it is always empty, so `is_approved()` returns `False` for every
+  restored pending video, forever -- regardless of whether the owner ever
+  tapped Approve, and regardless of `CH1_AUTOPILOT_AUTO_APPROVE`.
+- Fix: `scripts/ch1_telegram_publish_gate.py`'s auto-approve check
+  (`_auto_approve_enabled` renamed to public `auto_approve_enabled()`) is
+  now also consulted directly by `ch1_daily_autopilot.publish_approved()`'s
+  main loop, not only indirectly through `is_approved()`. A pending video is
+  now published if either `is_approved()` is true (normal per-video tap, or
+  auto-approve on the *same* runner that produced it) or
+  `auto_approve_enabled()` is true on *this* runner -- which covers the
+  separate-runner case the state-restore gap otherwise broke. This has no
+  effect while `CH1_AUTOPILOT_AUTO_APPROVE` is unset/off: the per-video tap
+  path (when actually reachable on the same runner) is unchanged.
+- `ch1-publish-approved.yml` also gained two fully GitHub-native,
+  zero-owner-action wake-up triggers alongside its existing `*/10 * * * *`
+  cron: `push` to `main`, and `workflow_run` on completion of
+  `ch1-daily-produce.yml`. This job only polls and publishes what is already
+  pending, so extra invocations are harmless. The producer workflow
+  deliberately did **not** get the same extra triggers -- it has no
+  cooldown/rate-limit, so an extra trigger there would render and attempt to
+  publish an unplanned extra video, not just poll.

@@ -11,13 +11,31 @@ name: CH1 publish-on-approval poller (owner opt-in, gated per video)
 #
 # Safety boundary, matching this repo's existing policy that no scheduled
 # job may run on its own without a specific, auditable owner opt-in (see
-# channel-readiness-notify.yml / CHANNEL_READINESS_NOTIFY_ENABLED): this
-# workflow's `schedule` trigger is a no-op until the owner sets the repo
-# variable CH1_AUTOPILOT_PUBLISH_ENABLED to "true". workflow_dispatch is
-# always allowed so the owner can check/publish on demand at any time.
+# channel-readiness-notify.yml / CHANNEL_READINESS_NOTIFY_ENABLED): every
+# non-manual trigger below (schedule, push, workflow_run) is a no-op until
+# the owner sets the repo variable CH1_AUTOPILOT_PUBLISH_ENABLED to "true".
+# workflow_dispatch is always allowed so the owner can check/publish on
+# demand at any time.
+#
+# GitHub's own `schedule` trigger for this workflow is best-effort only --
+# GitHub documents that scheduled runs "can be delayed" and, in practice,
+# a public repo with light Actions usage can see a cron go a long time
+# between self-fired runs. This job is a pure read/poll (publish only what
+# is already pending and already approved), so running it extra times is
+# harmless -- it is therefore also woken up by two fully GitHub-native,
+# zero-owner-action paths that do not depend on cron timing at all: any
+# push to main (e.g. the next merge), and completion of the daily
+# producer workflow (so a freshly produced video gets checked for
+# publishing immediately instead of waiting for the next poll).
 on:
   schedule:
     - cron: "*/10 * * * *" # check for a Telegram tap every 10 minutes
+  push:
+    branches: [main]
+  workflow_run:
+    workflows:
+      - "CH1 daily content producer (autonomous)"
+    types: [completed]
   workflow_dispatch: {}
 
 permissions:

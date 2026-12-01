@@ -259,20 +259,52 @@ def poll_approvals(token: str, chat_id: str) -> int:
     return changed
 
 
+# Explicit owner opt-out of the per-video Telegram tap, recorded here as a
+# named, reversible switch (not a code deletion) per the owner's own
+# 2026-12-01 in-conversation decision to auto-publish without a human tap.
+# Defaults OFF (safe): the tap is required unless the owner has deliberately
+# set this GitHub Actions repo variable/env var to "true". Flip it back to
+# unset/"false" at any time to restore the original one-tap-per-video gate;
+# no code change is needed either way.
+AUTO_APPROVE_ENV = "CH1_AUTOPILOT_AUTO_APPROVE"
+
+
+def _auto_approve_enabled() -> bool:
+    return os.environ.get(AUTO_APPROVE_ENV, "").strip().lower() == "true"
+
+
 def is_approved(video_sha256: str) -> bool:
     """The only function the real uploader should consult. True exactly
-    once per approved, not-yet-consumed, not-expired video hash."""
+    once per approved, not-yet-consumed, not-expired video hash -- or,
+    when the owner has explicitly set CH1_AUTOPILOT_AUTO_APPROVE=true,
+    true for any pending, not-yet-consumed video (auto-approved in place,
+    still recorded in state so mark_consumed/dedup behave identically)."""
     if not SHA256_RE.fullmatch(video_sha256):
         return False
     state = _load_state()
     record = state["requests"].get(video_sha256)
     if not record or record.get("consumed"):
         return False
+    if record.get("status") == "pending" and _auto_approve_enabled():
+        record["status"] = "approved"
+        record["auto_approved"] = True
+        record["decided_at"] = int(time.time())
+        _save_state(state)
     if record.get("status") != "approved":
         return False
     if int(time.time()) - int(record.get("decided_at", 0)) > MAX_APPROVAL_AGE_SECONDS:
         return False
     return True
+
+
+def notify(token: str, chat_id: str, text: str) -> None:
+    """One-way FYI message -- no button, no reply expected, nothing to act
+    on. Used for auto-approved publishes so the owner still sees what went
+    live without being asked to check or approve anything. Best-effort:
+    a delivery failure here never blocks or reverses the publish."""
+    if not TOKEN_RE.fullmatch(token) or not CHAT_ID_RE.fullmatch(str(chat_id)):
+        return
+    _telegram_call(token, "sendMessage", {"chat_id": chat_id, "text": (text or "")[:4000]})
 
 
 def mark_consumed(video_sha256: str) -> None:

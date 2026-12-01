@@ -158,6 +158,14 @@ def publish_approved() -> dict[str, Any]:
             )
             published.append({"video_sha256": video_sha256, "video_id": result.get("video_id")})
             del pending[video_sha256]
+            if token and chat_id:
+                video_id = result.get("video_id")
+                link = f"https://youtu.be/{video_id}" if video_id else "(no video id returned)"
+                approval_gate.notify(
+                    token, chat_id,
+                    f"CH1 published (auto-approve mode -- no tap needed):\n"
+                    f"{entry.get('title', '')}\n{link}",
+                )
         except publisher.PublishRefused as exc:
             failed.append({"video_sha256": video_sha256, "reason": str(exc)})
 

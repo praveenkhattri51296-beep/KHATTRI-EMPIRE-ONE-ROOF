@@ -21,6 +21,13 @@ toonbaazi/dna/sources/
 toonbaazi/output/*
 !toonbaazi/output/.gitkeep
 
+# CH3/Instagram/Facebook rendered video output is regenerable by re-running
+# each channel's own asset-render engine; only the manifest JSON (small,
+# meaningful metadata) is committed, same convention as toonbaazi/output/ above.
+ch3/production/rendered/*
+instagram/production/rendered/*
+facebook/production/rendered/*
+
 # Local encrypted owner vault and transient secret intake; never commit or artifact.
 .secure/
 *_secret_input.*

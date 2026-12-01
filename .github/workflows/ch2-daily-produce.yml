@@ -1,0 +1,111 @@
+name: CH2 Toonbaazi daily autopilot (autonomous)
+
+# Honest scope note (read before flipping CH2_AUTOPILOT_ENABLED on):
+# CH1's daily-produce workflow also WRITES a script and RENDERS a video
+# every run, because CH1 is a topic-bank channel. CH2 (Toonbaazi) is a
+# serialized hand-written story with no script-writer/video-assembler
+# script yet -- see the docstring in scripts/ch2_daily_autopilot.py. This
+# workflow therefore does NOT invent an episode out of nothing: it only
+# looks for an ALREADY-RENDERED video dropped at the conventional inbox
+# path below, and if one exists, carries it through
+# metadata -> control-gate -> autonomy-checkpoint -> publish, exactly the
+# same checks scripts/ch2_daily_autopilot.py --process-episode runs
+# locally. If no video is waiting, the job exits cleanly and does nothing.
+#
+# This is the missing piece that lets CH2 run 24/7 without a human (or an
+# interactive agent session) needing to be present to trigger each
+# episode once the owner's three human checkpoints
+# (toonbaazi/production/owner-autonomy-grant.json: voice selection,
+# character image/DP/banner, one EP01 sample clip) are all satisfied.
+# Until then, scripts/ch2_daily_autopilot.py's own gate checks
+# (scripts/ch2_control_gate.py, scripts/ch2_telegram_clip_gate.py) will
+# keep refusing to publish, exactly as they do when run by hand.
+
+on:
+  schedule:
+    - cron: "30 */6 * * *" # every 6 hours, offset from CH1's :00 schedule
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: Episode id under toonbaazi/production/episodes/ (default tb-s01e01)
+        required: false
+        type: string
+        default: tb-s01e01
+      dry_run:
+        description: Run every check but stop just before publishing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch2-autopilot-produce
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.CH2_AUTOPILOT_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      EPISODE_ID: ${{ inputs.episode || 'tb-s01e01' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Look for an already-rendered episode video waiting in the inbox
+        id: find_video
+        run: |
+          set -euo pipefail
+          INBOX="runtime/ch2-autopilot/inbox"
+          PACKAGE="toonbaazi/production/episodes/${EPISODE_ID}/active-selection.json"
+          mkdir -p "$INBOX"
+          VIDEO=""
+          for ext in mp4 mov mkv; do
+            CANDIDATE="$INBOX/${EPISODE_ID}.$ext"
+            if [ -f "$CANDIDATE" ]; then
+              VIDEO="$CANDIDATE"
+              break
+            fi
+          done
+          if [ -z "$VIDEO" ] || [ ! -f "$PACKAGE" ]; then
+            echo "No rendered video waiting at $INBOX/${EPISODE_ID}.{mp4,mov,mkv}, or package missing at $PACKAGE -- nothing to do this run."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Found $VIDEO and $PACKAGE"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "video=$VIDEO" >> "$GITHUB_OUTPUT"
+            echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Process episode through the CH2 gate chain and publish
+        if: steps.find_video.outputs.ready == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
+          CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
+          CH2_EXPECTED_CHANNEL_ID: ${{ secrets.CH2_EXPECTED_CHANNEL_ID }}
+        run: |
+          python3 scripts/ch2_daily_autopilot.py \
+            --process-episode \
+            --package "${{ steps.find_video.outputs.package }}" \
+            --video "${{ steps.find_video.outputs.video }}" \
+            ${{ inputs.dry_run == true && '--dry-run' || '' }}
+
+      - name: Upload run artifacts (owner review copy)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ch2-autopilot-produce-${{ github.run_id }}
+          path: runtime/ch2-autopilot/
+          retention-days: 14
+          if-no-files-found: ignore

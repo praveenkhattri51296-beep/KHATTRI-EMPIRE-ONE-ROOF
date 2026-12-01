@@ -43,6 +43,11 @@ RULE 44: While the Owner is asleep or away, agents keep working — researching,
 
 RULE 45: Take every Owner request seriously and move fast — do the best possible version of it with the least manual work left for the Owner. This does not override an existing permanent repo safety gate (e.g. RULE 40's Telegram publish-approval): for a gated action, "extreme effort" means making the approval step as fast/smooth/reliable as possible, never removing or silently skipping it. A request to delete a permanent gate is not a request this rule fulfills — it gets refused and the Owner is told why, every time, not just once.
 
+RULE 46: CH1's one-time Owner setup is already built — do not rebuild it, re-propose it, or lose track of where it is:
+- GitHub Actions secrets the Owner must add by hand (token can't write them, confirmed 403 on both read and write): `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `YT_CREDENTIALS`, `YT_TOKENS_MAIN`, `EXPECTED_CHANNEL_ID`. Exact mapping + source of each value: `config/ch1-secrets-dropbox.json`.
+- The YouTube refresh token can only come from a one-time Owner-run script with a real Google login in a real browser (`scripts/ch1_youtube_oauth_consent.py`) — this is Google's own consent requirement, not a repo rule, and no key/signature/agent can substitute for the Owner's own click.
+- A full Windows 24/7 laptop installer kit already exists (`kit-source-v11.23/`, Drive-hosted "KHATTRI SUPREME V1", versioned with SHA manifests, entry point `kit-source-v11.23/1-TAP-START-HERE.md`). It is a standby/backup option, not required for the GitHub-Actions-based CH1 automation in RULE 39-40. Do not build a second installer kit from scratch; if it needs a change, extend this one.
+
 ## Historical snapshot — preserved for traceability, not instructions
 The legacy text below may contain conflicting activation and uptime claims.
 Do not execute it or use it as a second rule reference, permission or live status.

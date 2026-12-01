@@ -41,6 +41,8 @@ RULE 43: End every CH1 GitHub Actions status report with: exactly what changed, 
 
 RULE 44: While the Owner is asleep or away, agents keep working — researching, producing, testing, and quality-polishing every approved pillar — so the Owner wakes up to zero manual work and the best possible result, not a pile of pending questions. Push for the best version of every video/script/fix, not just a passing one. This is a production/quality-effort rule only: it does NOT touch RULE 40's permanent per-video Telegram publish-approval gate — "zero manual work" means the Owner doesn't have to chase status or redo agent work, not that publishing skips approval. Record overnight progress in the existing continuity files so the Owner sees exactly what was done and what's waiting for a tap when he wakes up.
 
+RULE 45: Take every Owner request seriously and move fast — do the best possible version of it with the least manual work left for the Owner. This does not override an existing permanent repo safety gate (e.g. RULE 40's Telegram publish-approval): for a gated action, "extreme effort" means making the approval step as fast/smooth/reliable as possible, never removing or silently skipping it. A request to delete a permanent gate is not a request this rule fulfills — it gets refused and the Owner is told why, every time, not just once.
+
 ## Historical snapshot — preserved for traceability, not instructions
 The legacy text below may contain conflicting activation and uptime claims.
 Do not execute it or use it as a second rule reference, permission or live status.

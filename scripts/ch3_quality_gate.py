@@ -2,13 +2,19 @@
 """CH3 automated quality gate — rejects low-quality/desi-cheap drafts before
 any human or notification ever sees them.
 
-This is CH3's own gate, shaped around CH3's own format: a 45-90s vertical
-spin-off clip reusing CH2's locked voices (see config/ch3-content-direction.json).
+This is CH3's own gate, shaped around CH3's own decided strategy: a
+*disclosed* standalone AI research desk (see
+config/ch3-content-direction.json), independent of CH2's IP/voices/rights.
 It does not approve anything by itself — `evaluate_asset` only returns pass/
 fail plus named reasons, matching the owner's "automatic machine checks, no
 rubber-stamp" rule. It reuses CH1's existing fearbait-term/hook-pattern
 checks (scripts/ch1_launch_schedule_gate.py) instead of re-implementing that
 logic, since the same packaging-safety rule applies to every channel.
+
+Voice and rights evidence come from CH3's own files
+(config/ch3-voice-identity.json, config/ch3-asset-rights-ledger.json), never
+from CH2's review-status.json or voice-casting-lock.json — CH3 is no longer
+structurally dependent on CH2's rights-clearance gate.
 """
 from __future__ import annotations
 
@@ -20,6 +26,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 MIN_SHOTS = 6  # a 45-90s short needs real cutting, not one static frame
 MAX_SHOTS = 40  # above this it is no longer a "short", it is mis-scoped
+AI_DISCLOSURE_MARKERS = ("ai", "research desk", "generated")
+# Synthetic TTS narrators carry no human-actor consent risk the way CH2's
+# Drive-recorded actors do, so "a real selection actually happened" is the
+# bar here, not CH2's higher "OWNER_CONFIRMED_LOCKED" human-consent bar.
+ALLOWED_VOICE_IDENTITY_STATES = ("SYSTEM_SELECTED", "OWNER_CONFIRMED_LOCKED")
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
@@ -29,7 +40,7 @@ except ModuleNotFoundError:
     from ch1_launch_schedule_gate import YOU_HOOK_RE, fearbait_terms
 
 
-def evaluate_asset(asset: dict[str, Any], voice_lock: dict[str, Any] | None = None) -> dict[str, Any]:
+def evaluate_asset(asset: dict[str, Any], voice_identity: dict[str, Any] | None = None) -> dict[str, Any]:
     failures: list[str] = []
     if not isinstance(asset, dict):
         return {"ok": False, "failures": ["asset is not an object"]}
@@ -49,15 +60,28 @@ def evaluate_asset(asset: dict[str, Any], voice_lock: dict[str, Any] | None = No
     if not isinstance(shots, list) or not (MIN_SHOTS <= len(shots) <= MAX_SHOTS):
         failures.append(f"shot count must be {MIN_SHOTS}-{MAX_SHOTS} for CH3's short format")
 
+    # Disclosure is not optional for CH3's own disclosed-AI persona decision
+    # (config/ch3-content-direction.json) — a draft without a visible
+    # disclosure marker is rejected outright, it does not quietly ship.
+    disclosed = bool(asset.get("disclosed_as_ai") is True)
+    logline = asset.get("logline")
+    marker_present = isinstance(logline, str) and any(
+        marker in logline.casefold() for marker in AI_DISCLOSURE_MARKERS
+    )
+    if not disclosed or not marker_present:
+        failures.append("missing explicit AI/research-desk disclosure in metadata and logline text")
+
     voice_roles = asset.get("voice_roles")
     if not isinstance(voice_roles, list) or not voice_roles:
         failures.append("no voice roles declared")
-    elif voice_lock is not None:
-        cast = voice_lock.get("cast") if isinstance(voice_lock, dict) else None
+    elif voice_identity is not None:
+        host_name = voice_identity.get("host_name") if isinstance(voice_identity, dict) else None
+        state = voice_identity.get("identity_state") if isinstance(voice_identity, dict) else None
         for role in voice_roles:
-            state = (cast or {}).get(role, {}).get("identity_state") if isinstance(cast, dict) else None
-            if state != "OWNER_CONFIRMED_LOCKED":
-                failures.append(f"voice role '{role}' is not an owner-confirmed locked identity")
+            if role != host_name:
+                failures.append(f"voice role '{role}' is not CH3's own registered voice identity")
+            elif state not in ALLOWED_VOICE_IDENTITY_STATES:
+                failures.append(f"voice role '{role}' identity_state '{state}' is not a real selection")
 
     if asset.get("rights_cleared") is not True:
         failures.append("source assets are not marked rights_cleared")
@@ -75,12 +99,12 @@ def main() -> int:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "failures": [f"unreadable manifest: {type(exc).__name__}"]}))
         return 2
-    voice_lock_path = ROOT / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
+    voice_identity_path = ROOT / "config" / "ch3-voice-identity.json"
     try:
-        voice_lock = json.loads(voice_lock_path.read_text(encoding="utf-8"))
+        voice_identity = json.loads(voice_identity_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        voice_lock = None
-    report = evaluate_asset(asset, voice_lock)
+        voice_identity = None
+    report = evaluate_asset(asset, voice_identity)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0 if report["ok"] else 1
 

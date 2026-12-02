@@ -2,13 +2,14 @@
   "schema": "FACEBOOK_CONTENT_STRATEGY_V1",
   "channel": "Facebook",
   "strategy_type": "crosspost_plus_native_sound_off_captions",
-  "source_channels": ["CH2", "CH3"],
+  "source_channels": ["CH2"],
   "decided_by": "system_autonomous",
   "decided_at": "2026-11-30T00:00:00Z",
   "rationale": [
-    "Facebook video consumption skews heavily toward autoplay-muted viewing, so the highest-leverage early move is re-publishing already rights-cleared CH2/CH3 clips with native, readable Hindi/Hinglish captions rather than building a third, wholly separate original pipeline immediately.",
-    "Cross-posting keeps Facebook structurally dependent on CH2/CH3's own rights/QC gates: nothing reaches Facebook before the source clip is already cleared, so Facebook cannot become a shortcut around either channel's gate.",
-    "This is the lowest-new-asset-cost way to get a real Facebook presence live, leaving room to add Facebook-native content later once CH2/CH3 output exists to learn from."
+    "Facebook video consumption skews heavily toward autoplay-muted viewing, so the highest-leverage early move is re-publishing already rights-cleared CH2 clips with native, readable Hindi/Hinglish captions rather than building a third, wholly separate original pipeline immediately.",
+    "Cross-posting keeps Facebook structurally dependent on CH2's own rights/QC gate: nothing reaches Facebook before the source clip is already cleared, so Facebook cannot become a shortcut around CH2's gate.",
+    "CH3 was pivoted (2026-11-30) to a standalone disclosed-AI research-desk identity (config/ch3-content-direction.json), structurally independent from CH2's Toonbaazi IP. Facebook no longer lists CH3 as a source channel: the owner's instruction is that Facebook is a presentation-remix of CH2's own clips specifically, not a dumping ground for every cleared channel's output.",
+    "This is the lowest-new-asset-cost way to get a real Facebook presence live, leaving room to add Facebook-native content later once CH2 output exists to learn from."
   ],
   "honesty_caveat": "This sandbox cannot browse Facebook directly to study current Page performance patterns; this is a reasoned starting direction pending scripts/facebook_crosspost_engine.py and real analytics on the owner's own machine.",
   "owner_involvement": "none — this decision was made without asking the owner, per standing instruction."

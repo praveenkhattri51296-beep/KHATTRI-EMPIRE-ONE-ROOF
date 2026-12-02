@@ -104,17 +104,22 @@ class TestChannelReadinessNotifier(unittest.TestCase):
             self.assertIn("CH3: UNKNOWN (readiness gate missing or malformed)", msg)
 
     def test_notify_channels_once_against_real_repo_reports_live_gate_scores(self):
-        # As of 2026-12-01: CH3/Facebook each have exactly four real
-        # milestones met and only the final (first-asset/post, blocked on
-        # CH2's real rights clearance) outstanding. Instagram's content is
+        # As of 2026-11-30: CH3 was pivoted to a standalone disclosed-AI
+        # research-desk identity, decoupled from CH2's IP/voices/rights
+        # entirely (config/ch3-content-direction.json,
+        # config/ch3-voice-identity.json,
+        # config/ch3-asset-rights-ledger.json), and has genuinely reached
+        # all five of its own milestones. Instagram's content is likewise
         # original (not cross-posted from CH2), so it has no CH2 rights
         # dependency and has genuinely reached all five milestones via
-        # scripts/instagram_asset_render_engine.py.
+        # scripts/instagram_asset_render_engine.py. Facebook still has
+        # exactly four real milestones met and only the final (first-post,
+        # blocked on CH2's real rights clearance) outstanding.
         with patch.object(crn, "send_telegram_message") as mock_send:
             ok, msg = crn.notify_channels_once(crn.REPO_ROOT, env_path=None)
         mock_send.assert_not_called()
         self.assertFalse(ok)
-        self.assertIn("CH3: 80/100 [IN_PROGRESS]", msg)
+        self.assertIn("CH3: 100/100 [GOD_TIER_100]", msg)
         self.assertIn("Instagram: 100/100 [GOD_TIER_100]", msg)
         self.assertIn("Facebook: 80/100 [IN_PROGRESS]", msg)
         self.assertIn(

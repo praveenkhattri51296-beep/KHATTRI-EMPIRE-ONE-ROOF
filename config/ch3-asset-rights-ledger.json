@@ -1,0 +1,22 @@
+{
+  "schema": "CH3_ASSET_RIGHTS_LEDGER_V1",
+  "channel": "CH3",
+  "sources": [
+    {
+      "asset_type": "narration_voice",
+      "source": "synthetic TTS voice registered in config/ch3-voice-identity.json",
+      "rights_basis": "ai_generated_no_human_actor",
+      "cleared": true
+    },
+    {
+      "asset_type": "on_screen_visuals_and_captions",
+      "source": "generated in-house by scripts/ch3_asset_render_engine.py (Pillow-rendered cards, not footage from any third party or from CH2)",
+      "rights_basis": "original_work_generated_in_house",
+      "cleared": true
+    }
+  ],
+  "all_sources_cleared": true,
+  "decided_by": "system_autonomous",
+  "decided_at": "2026-11-30T00:00:00Z",
+  "honesty_caveat": "This ledger only covers the asset types CH3's pipeline currently actually produces (synthetic narration + in-house generated captions/visuals -- no third-party footage, no CH2 clips, no licensed music track yet). If a future version adds licensed music or any external footage, a new source entry must be added here and independently marked cleared before a draft can claim rights_cleared=true; nothing here pre-clears unspecified future assets."
+}

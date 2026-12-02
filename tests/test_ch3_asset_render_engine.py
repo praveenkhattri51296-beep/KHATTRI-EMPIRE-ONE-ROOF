@@ -39,19 +39,19 @@ def _passing_draft(slot_id="CH3-TEST-PASS", n_shots=6):
     return {
         "slot_id": slot_id,
         "hook": "You won't believe what happens in this clip",
-        "logline": "A synthetic test draft.",
+        "logline": "An AI-researched synthetic test draft.",
         "shots": [{"shot_id": i, "beat": f"beat {i}", "caption": f"caption {i}"} for i in range(1, n_shots + 1)],
-        "voice_roles": ["ROCKY", "KHATTRI"],
+        "voice_roles": ["CH3 RESEARCH DESK"],
         "rights_cleared": True,
+        "disclosed_as_ai": True,
     }
 
 
-def _locked_voice_lock():
+def _locked_voice_identity():
     return {
-        "cast": {
-            "ROCKY": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
-            "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
-        }
+        "host_name": "CH3 RESEARCH DESK",
+        "voice_id": "voice-09",
+        "identity_state": "SYSTEM_SELECTED",
     }
 
 
@@ -114,9 +114,9 @@ class TestRenderShotsVideo:
 
 class TestProduceFirstAsset:
     def test_qc_failing_draft_never_renders_or_writes_manifest(self, tmp_path):
-        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        root = _make_root(tmp_path, voice_identity=_locked_voice_identity())
         draft = _passing_draft()
-        draft["rights_cleared"] = False  # the real, current repo state for CH3
+        draft["rights_cleared"] = False
         draft_path = _write_draft(root, draft)
         result = engine.produce_first_asset(draft_path, root=root)
         assert result["ok"] is False
@@ -127,7 +127,7 @@ class TestProduceFirstAsset:
         assert not (root / "ch3" / "production" / "first-asset-manifest.json").is_file()
 
     def test_qc_passing_draft_renders_and_writes_manifest(self, tmp_path):
-        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        root = _make_root(tmp_path, voice_identity=_locked_voice_identity())
         draft_path = _write_draft(root, _passing_draft())
         result = engine.produce_first_asset(draft_path, root=root)
         assert result["ok"] is True
@@ -136,34 +136,45 @@ class TestProduceFirstAsset:
         manifest = json.loads(manifest_path.read_text())
         assert manifest["qc_state"] == "pass"
         assert manifest["asset_id"] == "CH3-TEST-PASS"
-        assert Path(manifest["video_path"]).is_file()
+        # video_path is stored root-relative, same convention as Instagram's
+        # render engine, not an absolute sandbox path.
+        assert not Path(manifest["video_path"]).is_absolute()
+        assert (root / manifest["video_path"]).is_file()
 
-    def test_unlocked_voice_fails_qc_and_never_writes_manifest(self, tmp_path):
-        unlocked = {"cast": {"ROCKY": {"identity_state": "PENDING_OWNER_AUDITION"}, "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"}}}
-        root = _make_root(tmp_path, voice_lock=unlocked)
+    def test_unselected_voice_identity_fails_qc_and_never_writes_manifest(self, tmp_path):
+        pending = {**_locked_voice_identity(), "identity_state": "PENDING"}
+        root = _make_root(tmp_path, voice_identity=pending)
         draft_path = _write_draft(root, _passing_draft())
         result = engine.produce_first_asset(draft_path, root=root)
         assert result["ok"] is False
         assert result["reason"] == "qc_failed"
 
     def test_unreadable_draft_reports_honest_failure(self, tmp_path):
-        root = _make_root(tmp_path, voice_lock=_locked_voice_lock())
+        root = _make_root(tmp_path, voice_identity=_locked_voice_identity())
         bad = root / "bad.json"
         bad.write_text("not json at all {{{")
         result = engine.produce_first_asset(bad, root=root)
         assert result["ok"] is False
         assert result["reason"].startswith("unreadable_draft")
 
-    def test_against_real_repo_honestly_fails_qc_today(self):
-        # As of 2026-11-30, CH2's rights are not yet cleared, so CH3's own
-        # real draft must still honestly fail QC -- this guards against a
-        # future change accidentally starting to fake a pass.
-        real_draft = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
-        if not real_draft.is_file():
-            pytest.skip("real CH3 draft not present in this checkout")
-        result = engine.produce_first_asset(real_draft, root=ROOT)
-        assert result["ok"] is False
-        assert result["reason"] == "qc_failed"
+    def test_against_real_repo_now_honestly_passes_qc(self):
+        # As of 2026-11-30, CH3 was re-pivoted to a standalone disclosed-AI
+        # research desk, fully decoupled from CH2's IP/voices/rights (see
+        # config/ch3-content-direction.json, config/ch3-voice-identity.json,
+        # config/ch3-asset-rights-ledger.json). CH3's own real draft now
+        # genuinely passes its own gate -- this guards against a future
+        # change accidentally starting to silently fake a pass OR a fail.
+        # Checks the gate directly (no render/write) so running the test
+        # suite never mutates real repo production output as a side effect.
+        real_draft_path = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
+        real_voice_path = ROOT / "config" / "ch3-voice-identity.json"
+        if not real_draft_path.is_file() or not real_voice_path.is_file():
+            pytest.skip("real CH3 draft/voice identity not present in this checkout")
+        quality_gate = engine._load_sibling("ch3_quality_gate.py")
+        draft = json.loads(real_draft_path.read_text(encoding="utf-8"))
+        voice_identity = json.loads(real_voice_path.read_text(encoding="utf-8"))
+        report = quality_gate.evaluate_asset(draft, voice_identity=voice_identity)
+        assert report["ok"] is True, report["failures"]
 
 
 def _ffprobe_duration(path: Path) -> float | None:
@@ -181,14 +192,13 @@ def _ffprobe_duration(path: Path) -> float | None:
     return None
 
 
-def _make_root(tmp_path: Path, *, voice_lock: dict) -> Path:
+def _make_root(tmp_path: Path, *, voice_identity: dict) -> Path:
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
     for name in ("ch3_quality_gate.py", "ch1_launch_schedule_gate.py"):
         (root / "scripts" / name).write_text((ROOT / "scripts" / name).read_text(encoding="utf-8"), encoding="utf-8")
-    voice_dir = root / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
-    voice_dir.mkdir(parents=True)
-    (voice_dir / "voice-casting-lock.json").write_text(json.dumps(voice_lock), encoding="utf-8")
+    (root / "config").mkdir(parents=True, exist_ok=True)
+    (root / "config" / "ch3-voice-identity.json").write_text(json.dumps(voice_identity), encoding="utf-8")
     return root
 
 
@@ -201,8 +211,18 @@ def _write_draft(root: Path, draft: dict) -> Path:
 
 
 class TestCLI:
-    def test_main_with_no_args_uses_real_repo_draft_and_fails_honestly(self, capsys):
+    def test_main_with_no_args_defaults_to_the_real_repo_draft_path(self, monkeypatch, capsys):
+        # Verifies CLI wiring only (via a stub) -- does not actually render,
+        # so this never writes into the real repo as a side effect.
+        captured = {}
+
+        def fake_produce(draft_path, **kwargs):
+            captured["draft_path"] = draft_path
+            return {"ok": True, "manifest_written": True, "manifest_path": "x"}
+
+        monkeypatch.setattr(engine, "produce_first_asset", fake_produce)
         rc = engine.main([])
-        assert rc == 1
+        assert rc == 0
+        assert captured["draft_path"] == ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
         out = json.loads(capsys.readouterr().out)
-        assert out["ok"] is False
+        assert out["ok"] is True

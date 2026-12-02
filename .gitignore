@@ -27,6 +27,7 @@ toonbaazi/output/*
 ch3/production/rendered/*
 instagram/production/rendered/*
 facebook/production/rendered/*
+ch3/production/voiceover/*
 
 # Local encrypted owner vault and transient secret intake; never commit or artifact.
 .secure/

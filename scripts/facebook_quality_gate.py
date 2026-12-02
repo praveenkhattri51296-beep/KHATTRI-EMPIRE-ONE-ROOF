@@ -3,11 +3,15 @@
 drafts before any human or notification ever sees them.
 
 This is Facebook's own gate, shaped around Facebook's own decided strategy:
-cross-post rights-cleared CH2/CH3 clips with native sound-off captions first
+cross-post rights-cleared CH2 clips with native sound-off captions first
 (see config/facebook-content-strategy.json). It actively enforces that
 dependency instead of trusting it: a cross-posted draft without the source
 channel's own rights clearance is rejected outright. Reuses CH1's
 fearbait-term check instead of re-implementing it.
+
+CH3 is not an allowed source channel here: it is now a standalone
+disclosed-AI identity, independent of CH2/Facebook (see
+config/ch3-content-direction.json).
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-ALLOWED_SOURCE_CHANNELS = ("CH2", "CH3")
+ALLOWED_SOURCE_CHANNELS = ("CH2",)
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """CH3 readiness gate — independent, evidence-only score out of 100.
 
-CH3 has no content pipeline today (see
-docs/MULTI-CHANNEL-VOICE-CONTENT-ALIGNMENT.md section 2). This gate does not
-invent progress: it checks for the concrete artifacts a real CH3 autonomous
-pipeline would need to produce, on disk, with a minimal valid shape. Every
-milestone is 0 until that artifact actually exists. Re-running this script
-after real work lands is what moves the score — nothing here is hand-set.
+This gate does not invent progress: it checks for the concrete artifacts a
+real CH3 autonomous pipeline would need to produce, on disk, with a minimal
+valid shape. Every milestone is 0 until that artifact actually exists.
+Re-running this script after real work lands is what moves the score —
+nothing here is hand-set.
 
 This mirrors the evidence-scoped scoring convention used elsewhere in this
 repo (see scripts/ultimate_status.py, toonbaazi/production/master-workboard.json)
@@ -115,6 +114,9 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "state": state,
         "score_lines": score_lines,
         "truth": (
+            "This score only reflects artifacts that actually exist on disk; "
+            "nothing here is estimated."
+            if state != "NOT_BUILT" else
             "CH3 has no research/decision engine yet. This score only reflects "
             "artifacts that actually exist on disk; nothing here is estimated."
         ),

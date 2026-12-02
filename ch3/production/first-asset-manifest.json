@@ -1,0 +1,12 @@
+{
+  "schema": "CH3_FIRST_ASSET_MANIFEST_V1",
+  "asset_id": "CH3-DRAFT-001",
+  "produced_by": "ch3_asset_render_engine_v1",
+  "qc_state": "pass",
+  "qc_failures": [],
+  "video_path": "ch3/production/rendered/CH3-DRAFT-001.mp4",
+  "duration_seconds": 48.0,
+  "had_audio": true,
+  "had_viseme_timing": true,
+  "source_draft": "ch3/production/drafts/CH3-DRAFT-001.json"
+}

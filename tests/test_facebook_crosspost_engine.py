@@ -38,24 +38,25 @@ class TestFacebookCrosspostEngine(unittest.TestCase):
             self.assertEqual(result["eligible_count"], 1)
             self.assertEqual(result["eligible"][0]["source_channel"], "CH2")
 
-    def test_ch3_draft_self_claim_of_rights_cleared_is_trusted_only_from_the_file_itself(self):
+    def test_ch3_drafts_are_never_eligible_even_if_self_claimed_rights_cleared(self):
+        # CH3 was pivoted (2026-11-30) to a standalone disclosed-AI identity,
+        # independent of CH2/Facebook. Facebook's own strategy no longer
+        # lists CH3 as a source channel, so CH3 drafts must never surface
+        # here even if CH3's own rights_cleared is honestly true.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             drafts_dir = root / "ch3" / "production" / "drafts"
             drafts_dir.mkdir(parents=True)
             (drafts_dir / "CH3-DRAFT-001.json").write_text(json.dumps({
-                "slot_id": "CH3-DRAFT-001", "rights_cleared": False,
-            }))
-            (drafts_dir / "CH3-DRAFT-002.json").write_text(json.dumps({
-                "slot_id": "CH3-DRAFT-002", "rights_cleared": True,
+                "slot_id": "CH3-DRAFT-001", "rights_cleared": True,
             }))
             result = engine.build_manifest(root)
-            self.assertEqual(result["eligible_count"], 1)
-            self.assertEqual(result["eligible"][0]["slot_id"], "CH3-DRAFT-002")
+            self.assertEqual(result["eligible_count"], 0)
 
     def test_current_repo_state_has_nothing_eligible_yet(self):
-        # As of 2026-11-30 CH2's asset_rights is still waiting-evidence and
-        # the one real CH3 draft is honestly marked rights_cleared: false.
+        # As of 2026-11-30 CH2's asset_rights is still waiting-evidence, and
+        # CH3 (now a standalone identity) is never a Facebook source channel
+        # regardless of its own state.
         result = engine.build_manifest(engine.ROOT)
         self.assertEqual(result["eligible_count"], 0)
 

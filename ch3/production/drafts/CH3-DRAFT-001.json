@@ -1,9 +1,9 @@
 {
   "slot_id": "CH3-DRAFT-001",
-  "generated_by": "ch3_decision_engine_v1",
+  "generated_by": "ch3_decision_engine_v2",
   "draft_placeholder": true,
-  "hook": "You won't believe what happens next in this Toonbaazi Shorts — vertical short-form (45-90s) spin-off clips from the same Khattri/Rocky/Golu IP universe as CH2 short",
-  "logline": "A fast-cut, loop-friendly, on-screen text, reuses CH2's already-locked ROCKY and KHATTRI voices once CH2 assets clear rights CH3 short built from the Toonbaazi IP, structured as a cold-open-to-payoff arc.",
+  "hook": "You won't believe why this topic is blowing up right now",
+  "logline": "An AI-researched, fast-cut, on-screen text with real trend-signal citations, narrated by CH3's own disclosed AI research-host voice (config/ch3-voice-identity.json), rights-cleared against CH3's own asset ledger (config/ch3-asset-rights-ledger.json) instead of CH2's review-status.json. CH3 Research Desk short breaking down a real trending topic end-to-end.",
   "shots": [
     {
       "shot_id": 1,
@@ -11,27 +11,27 @@
     },
     {
       "shot_id": 2,
-      "beat": "setup"
+      "beat": "trend origin"
     },
     {
       "shot_id": 3,
-      "beat": "escalation 1"
+      "beat": "data point 1"
     },
     {
       "shot_id": 4,
-      "beat": "escalation 2"
+      "beat": "data point 2"
     },
     {
       "shot_id": 5,
-      "beat": "escalation 3"
+      "beat": "counter-take"
     },
     {
       "shot_id": 6,
-      "beat": "turn"
+      "beat": "verdict"
     },
     {
       "shot_id": 7,
-      "beat": "payoff"
+      "beat": "what happens next"
     },
     {
       "shot_id": 8,
@@ -39,8 +39,8 @@
     }
   ],
   "voice_roles": [
-    "KHATTRI",
-    "ROCKY"
+    "CH3 RESEARCH DESK"
   ],
-  "rights_cleared": false
+  "rights_cleared": true,
+  "disclosed_as_ai": true
 }

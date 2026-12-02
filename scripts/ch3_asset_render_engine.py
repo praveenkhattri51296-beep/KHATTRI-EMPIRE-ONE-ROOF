@@ -6,9 +6,9 @@ session) only produced JSON script drafts; nothing actually rendered pixels.
 This module does:
 
 1. Re-runs CH3's own quality gate (`ch3_quality_gate.evaluate_asset`) on the
-   draft first. If it fails (as it honestly does today, because CH2's rights
-   are not yet cleared -- see docs/MULTI-CHANNEL-VOICE-CONTENT-ALIGNMENT.md
-   section 11), this module refuses to render or write a manifest at all. It
+   draft first, checked against CH3's own voice identity
+   (`config/ch3-voice-identity.json`) -- not CH2's voice-casting-lock. If it
+   fails, this module refuses to render or write a manifest at all. It
    never writes `ch3/production/first-asset-manifest.json` for a draft that
    has not actually passed QC -- that file is what
    `scripts/ch3_readiness_gate.py`'s `first_asset_produced` milestone checks,
@@ -251,15 +251,15 @@ def produce_first_asset(
         return {"ok": False, "reason": f"unreadable_draft:{type(exc).__name__}"}
 
     quality_gate = _load_sibling("ch3_quality_gate.py")
-    voice_lock_path = root / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
-    voice_lock = None
-    if voice_lock_path.is_file():
+    voice_identity_path = root / "config/ch3-voice-identity.json"
+    voice_identity = None
+    if voice_identity_path.is_file():
         try:
-            voice_lock = json.loads(voice_lock_path.read_text(encoding="utf-8"))
+            voice_identity = json.loads(voice_identity_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-            voice_lock = None
+            voice_identity = None
 
-    qc = quality_gate.evaluate_asset(draft, voice_lock=voice_lock)
+    qc = quality_gate.evaluate_asset(draft, voice_identity=voice_identity)
     if not qc.get("ok"):
         return {
             "ok": False,
@@ -273,13 +273,14 @@ def produce_first_asset(
     if not render.get("ok"):
         return {"ok": False, "reason": "render_failed", "render_error": render, "manifest_written": False}
 
+    rendered_path = Path(render["video_path"])
     manifest = {
         "schema": "CH3_FIRST_ASSET_MANIFEST_V1",
         "asset_id": draft.get("slot_id", "CH3-ASSET"),
         "produced_by": "ch3_asset_render_engine_v1",
         "qc_state": "pass",
         "qc_failures": [],
-        "video_path": render["video_path"],
+        "video_path": str(rendered_path.relative_to(root)) if rendered_path.is_absolute() else str(rendered_path),
         "duration_seconds": render["duration_seconds"],
         "had_audio": render["had_audio"],
         "had_viseme_timing": render["had_viseme_timing"],

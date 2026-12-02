@@ -5,74 +5,78 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ch3_quality_gate as qg  # noqa: E402
 
-LOCKED_VOICES = {
-    "cast": {
-        "ROCKY": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
-        "KHATTRI": {"identity_state": "OWNER_CONFIRMED_LOCKED"},
-        "GOLU": {"identity_state": "NO_USABLE_SAMPLE_IN_DRIVE"},
-    }
+VOICE_IDENTITY = {
+    "host_name": "CH3 RESEARCH DESK",
+    "voice_id": "voice-09",
+    "identity_state": "SYSTEM_SELECTED",
 }
 
 
+def _good_asset(**overrides):
+    asset = {
+        "hook": "You will not believe what happened to this trend overnight",
+        "logline": "An AI-researched breakdown of a real trending topic.",
+        "shots": [{}] * 9,
+        "voice_roles": ["CH3 RESEARCH DESK"],
+        "rights_cleared": True,
+        "disclosed_as_ai": True,
+    }
+    asset.update(overrides)
+    return asset
+
+
 class TestCh3QualityGate(unittest.TestCase):
-    def test_well_formed_draft_with_locked_voices_passes(self):
-        asset = {
-            "hook": "You will not believe what happened at Chai Circuit",
-            "logline": "A privacy mixup forces three friends to choose honesty.",
-            "shots": [{}] * 9,
-            "voice_roles": ["ROCKY", "KHATTRI"],
-            "rights_cleared": True,
-        }
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+    def test_well_formed_draft_with_own_voice_identity_passes(self):
+        report = qg.evaluate_asset(_good_asset(), VOICE_IDENTITY)
         self.assertTrue(report["ok"], report["failures"])
 
     def test_missing_hook_is_rejected(self):
-        asset = {"shots": [{}] * 9, "voice_roles": ["ROCKY"], "rights_cleared": True}
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+        asset = _good_asset()
+        del asset["hook"]
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
         self.assertFalse(report["ok"])
         self.assertTrue(any("hook" in f for f in report["failures"]))
 
     def test_fearbait_term_in_hook_is_rejected(self):
-        asset = {
-            "hook": "You have a disorder nobody talks about",
-            "shots": [{}] * 9,
-            "voice_roles": ["ROCKY"],
-            "rights_cleared": True,
-        }
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+        asset = _good_asset(hook="You have a disorder nobody talks about")
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
         self.assertFalse(report["ok"])
         self.assertTrue(any("fear/diagnosis-bait" in f for f in report["failures"]))
 
     def test_shot_count_out_of_range_is_rejected(self):
-        asset = {
-            "hook": "You won't guess this twist",
-            "shots": [{}, {}],
-            "voice_roles": ["ROCKY"],
-            "rights_cleared": True,
-        }
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+        asset = _good_asset(shots=[{}, {}])
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
         self.assertFalse(report["ok"])
         self.assertTrue(any("shot count" in f for f in report["failures"]))
 
-    def test_unlocked_voice_role_is_rejected(self):
-        asset = {
-            "hook": "You will see Golu's new plan",
-            "shots": [{}] * 9,
-            "voice_roles": ["GOLU"],
-            "rights_cleared": True,
-        }
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+    def test_voice_role_not_matching_ch3s_own_identity_is_rejected(self):
+        asset = _good_asset(voice_roles=["ROCKY"])
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
         self.assertFalse(report["ok"])
-        self.assertTrue(any("GOLU" in f for f in report["failures"]))
+        self.assertTrue(any("ROCKY" in f for f in report["failures"]))
+
+    def test_voice_identity_not_a_real_selection_is_rejected(self):
+        asset = _good_asset()
+        pending_identity = {**VOICE_IDENTITY, "identity_state": "PENDING"}
+        report = qg.evaluate_asset(asset, pending_identity)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("not a real selection" in f for f in report["failures"]))
+
+    def test_owner_confirmed_locked_voice_identity_also_passes(self):
+        asset = _good_asset()
+        locked_identity = {**VOICE_IDENTITY, "identity_state": "OWNER_CONFIRMED_LOCKED"}
+        report = qg.evaluate_asset(asset, locked_identity)
+        self.assertTrue(report["ok"], report["failures"])
+
+    def test_missing_ai_disclosure_is_rejected(self):
+        asset = _good_asset(disclosed_as_ai=False, logline="A regular trending topic breakdown.")
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("disclosure" in f for f in report["failures"]))
 
     def test_unrights_cleared_asset_is_rejected(self):
-        asset = {
-            "hook": "You need to see this",
-            "shots": [{}] * 9,
-            "voice_roles": ["ROCKY"],
-            "rights_cleared": False,
-        }
-        report = qg.evaluate_asset(asset, LOCKED_VOICES)
+        asset = _good_asset(rights_cleared=False)
+        report = qg.evaluate_asset(asset, VOICE_IDENTITY)
         self.assertFalse(report["ok"])
         self.assertTrue(any("rights_cleared" in f for f in report["failures"]))
 

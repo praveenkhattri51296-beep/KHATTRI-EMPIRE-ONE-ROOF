@@ -1,0 +1,11 @@
+{
+  "schema": "CH3_VOICE_IDENTITY_V1",
+  "channel": "CH3",
+  "host_name": "CH3 RESEARCH DESK",
+  "voice_id": "voice-09",
+  "identity_state": "SYSTEM_SELECTED",
+  "selection_method": "add_voice audition tool, Hindi, feminine, narration use-case",
+  "note": "The owner was offered a side-by-side audition and skipped voting, so Arena auto-assigned voice-09 -- this was not an active owner pick. This is not the same category as CH2's real human-recorded actor identities (ROCKY/KHATTRI/GOLU/PROFESSOR), which require actual human consent; this is a synthetic TTS narrator for a disclosed-AI research desk, so system selection here is consistent with every other autonomous decision in this file set. The owner can trigger a fresh add_voice audition and replace voice_id/identity_state at any time.",
+  "decided_by": "system_autonomous_with_declined_owner_audition",
+  "decided_at": "2026-11-30T00:00:00Z"
+}

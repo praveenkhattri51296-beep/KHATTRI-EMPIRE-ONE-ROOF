@@ -7,7 +7,7 @@ concrete artifacts a real autonomous Facebook pipeline would need, on disk,
 with a minimal valid shape. Every milestone is 0 until that artifact actually
 exists — nothing here is hand-set or estimated.
 
-This is Facebook's own gate: its milestones (cross-posting from CH2/CH3
+This is Facebook's own gate: its milestones (cross-posting from CH2
 sources, its own page strategy) are specific to Facebook's own needs, not a
 copy of CH1/CH2/CH3/Instagram's checks, even though the overall earned/possible
 shape matches the repo's existing evidence-scoped scoring convention.
@@ -29,7 +29,7 @@ MILESTONES: tuple[tuple[str, int, str, tuple[str, ...], str], ...] = (
         "config/facebook-content-strategy.json",
         ("strategy_type", "source_channels", "decided_by", "decided_at"),
         "System has autonomously decided the Facebook page strategy (own content "
-        "vs. cross-posted CH2/CH3 clips, posting cadence).",
+        "vs. cross-posted CH2 clips, posting cadence).",
     ),
     (
         "content_pipeline_engine",
@@ -43,7 +43,7 @@ MILESTONES: tuple[tuple[str, int, str, tuple[str, ...], str], ...] = (
         20,
         "scripts/facebook_crosspost_engine.py",
         (),
-        "A script exists that can safely reuse rights-cleared CH2/CH3 assets for Facebook.",
+        "A script exists that can safely reuse rights-cleared CH2 assets for Facebook.",
     ),
     (
         "quality_gate",

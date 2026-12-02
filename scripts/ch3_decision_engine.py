@@ -5,11 +5,16 @@ gate before writing anything down.
 
 This does not invent creative writing quality: the shot list is a structural
 placeholder scaffold, explicitly labeled as such. What is real here is the
-decision logic — which voices are actually usable (checked against the real
-`voice-casting-lock.json`, not assumed), whether source rights are actually
-cleared (checked against CH2's real `review-status.json`, not assumed), and
-the fact that every draft this engine writes is immediately self-audited by
+decision logic — whether CH3's own voice identity is actually a real
+selection (checked against the real `ch3-voice-identity.json`, not assumed),
+whether CH3's own assets are actually rights-cleared (checked against the
+real `ch3-asset-rights-ledger.json`, not assumed), and the fact that every
+draft this engine writes is immediately self-audited by
 `scripts/ch3_quality_gate.py` rather than being presented as ready.
+
+CH3 is a standalone disclosed-AI research desk (see
+config/ch3-content-direction.json) — it no longer reads CH2's
+review-status.json or voice-casting-lock.json at all.
 """
 from __future__ import annotations
 
@@ -20,21 +25,21 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTENT_DIRECTION_REL = Path("config/ch3-content-direction.json")
-CH2_REVIEW_STATUS_REL = Path("toonbaazi/production/episodes/tb-s01e01/review-status.json")
-VOICE_LOCK_REL = Path("toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json")
+VOICE_IDENTITY_REL = Path("config/ch3-voice-identity.json")
+RIGHTS_LEDGER_REL = Path("config/ch3-asset-rights-ledger.json")
 DRAFTS_DIR_REL = Path("ch3/production/drafts")
 DEFAULT_SLOT_ID = "CH3-DRAFT-001"
 DRAFT_SHOT_TEMPLATE = (
-    "cold open hook", "setup", "escalation 1", "escalation 2",
-    "escalation 3", "turn", "payoff", "button/CTA",
+    "cold open hook", "trend origin", "data point 1", "data point 2",
+    "counter-take", "verdict", "what happens next", "button/CTA",
 )
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch3_quality_gate import evaluate_asset
+    from scripts.ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset
 except ModuleNotFoundError:
-    from ch3_quality_gate import evaluate_asset
+    from ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -45,19 +50,31 @@ def _load_json(path: Path) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
-def _locked_voice_roles(voice_lock: dict[str, Any] | None) -> list[str]:
-    cast = (voice_lock or {}).get("cast")
-    if not isinstance(cast, dict):
+def _ch3_voice_role(voice_identity: dict[str, Any] | None) -> list[str]:
+    if not isinstance(voice_identity, dict):
         return []
-    return sorted(
-        role for role, info in cast.items()
-        if isinstance(info, dict) and info.get("identity_state") == "OWNER_CONFIRMED_LOCKED"
+    host_name = voice_identity.get("host_name")
+    voice_id = voice_identity.get("voice_id")
+    state = voice_identity.get("identity_state")
+    if (
+        isinstance(host_name, str) and host_name.strip()
+        and isinstance(voice_id, str) and voice_id.strip()
+        and state in ALLOWED_VOICE_IDENTITY_STATES
+    ):
+        return [host_name]
+    return []
+
+
+def _rights_cleared_from_ledger(ledger: dict[str, Any] | None) -> bool:
+    if not isinstance(ledger, dict):
+        return False
+    sources = ledger.get("sources")
+    if not isinstance(sources, list) or not sources:
+        return False
+    all_cleared_individually = all(
+        isinstance(row, dict) and row.get("cleared") is True for row in sources
     )
-
-
-def _ch2_asset_rights_cleared(review_status: dict[str, Any] | None) -> bool:
-    checks = (review_status or {}).get("checks")
-    return isinstance(checks, dict) and checks.get("asset_rights") == "pass"
+    return ledger.get("all_sources_cleared") is True and all_cleared_individually
 
 
 def decide_next_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, Any] | None:
@@ -67,24 +84,26 @@ def decide_next_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict
         # one on the spot, it only executes an existing autonomous decision.
         return None
 
-    review_status = _load_json(root / CH2_REVIEW_STATUS_REL)
-    voice_lock = _load_json(root / VOICE_LOCK_REL)
-    locked_roles = _locked_voice_roles(voice_lock)
-    rights_cleared = _ch2_asset_rights_cleared(review_status)
+    voice_identity = _load_json(root / VOICE_IDENTITY_REL)
+    rights_ledger = _load_json(root / RIGHTS_LEDGER_REL)
+    voice_roles = _ch3_voice_role(voice_identity)
+    rights_cleared = _rights_cleared_from_ledger(rights_ledger)
+    disclosed_as_ai = bool(direction.get("disclosed_as_ai") is True)
 
-    niche = direction.get("niche", "Toonbaazi Shorts")
+    niche = direction.get("niche", "CH3 Research Desk")
     style = direction.get("style", "fast-cut")
     asset = {
         "slot_id": slot_id,
-        "generated_by": "ch3_decision_engine_v1",
+        "generated_by": "ch3_decision_engine_v2",
         "draft_placeholder": True,
-        "hook": f"You won't believe what happens next in this {niche} short",
-        "logline": f"A {style} CH3 short built from the Toonbaazi IP, structured as a cold-open-to-payoff arc.",
+        "hook": "You won't believe why this topic is blowing up right now",
+        "logline": f"An AI-researched, {style} CH3 Research Desk short breaking down a real trending topic end-to-end.",
         "shots": [{"shot_id": i + 1, "beat": beat} for i, beat in enumerate(DRAFT_SHOT_TEMPLATE)],
-        "voice_roles": locked_roles,
+        "voice_roles": voice_roles,
         "rights_cleared": rights_cleared,
+        "disclosed_as_ai": disclosed_as_ai,
     }
-    qc = evaluate_asset(asset, voice_lock)
+    qc = evaluate_asset(asset, voice_identity)
     return {"asset": asset, "qc": qc}
 
 

@@ -32,33 +32,47 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Evaluate the four non-CH1 kits without credentials or network access
-        run: python3 scripts/channel_kit_operations_gate.py > "$RUNNER_TEMP/channel-kit-operations.json"
+      - name: Evaluate the six-pillar / 26-layer map and four non-CH1 kits
+        run: python3 scripts/supreme_v1_system_audit.py > "$RUNNER_TEMP/supreme-v1-system-audit.json"
 
-      - name: Add factual readiness and blockers to the workflow summary
+      - name: Add factual system inventory and readiness to the workflow summary
         run: |
-          python3 - "$RUNNER_TEMP/channel-kit-operations.json" <<'PY'
+          python3 - "$RUNNER_TEMP/supreme-v1-system-audit.json" <<'PY'
           import json
+          import os
           import sys
           from pathlib import Path
-          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          system = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          report = system.get("non_ch1_operations", {})
+          vision = system.get("vision", {})
           lines = [
-              "## Non-CH1 channel-kit operations preflight",
+              "## KHATTRI SUPREME V1 — repository evidence inventory",
               "",
-              "> Read-only contract audit only. A green workflow means the audit ran; it does not mean the channels are live or publish-authorized.",
+              f"System audit: **{system.get('state', 'UNKNOWN')}**; readiness achieved: **{system.get('readiness_achieved', False)}**.",
+              f"Target: {vision.get('entertainment_pillar_count', '?')} entertainment pillars + {vision.get('trading_pillar_count', '?')} trading pillar; {vision.get('security_layer_target', '?')} security layers.",
+              f"Repository map: {vision.get('security_layer_inventory_count', 0)} layer definitions; configured agent names: {vision.get('agent_inventory', {}).get('configured_name_total', '?')}/{vision.get('agent_inventory', {}).get('target_agent_count', '?')} (not live workers).",
               "",
-              "| Channel | State | Current blockers |",
+              "> Read-only repository audit only. A successful workflow means the checks ran; it does not mean channels are live or publish-authorized.",
+              "",
+              "| Non-CH1 channel | State | Current blockers |",
               "|---|---|---|",
           ]
           for row in report.get("channels", []):
               blockers = row.get("operational_blockers", []) + row.get("implementation_gaps", []) + row.get("kit_issues", [])
               summary = "; ".join(blockers) if blockers else "none observed by this local gate"
               lines.append(f"| {row.get('channel')} | {row.get('state')} | {summary} |")
+          conflicts = system.get("canon_conflicts", [])
+          lines.extend(["", "### Existing canon conflicts"])
+          if conflicts:
+              for conflict in conflicts:
+                  lines.append(f"- **{conflict.get('pillar')}** — {conflict.get('state')}: {conflict.get('effect')}")
+          else:
+              lines.append("- None observed by this audit.")
           lines.extend([
               "",
-              "CH1 is explicitly excluded. No credentials were read, no platform API was called, and no content was published.",
+              "CH1-specific account, runtime, and publishing files were not read or changed; the shared canon registry was read-only. No owner credentials were read, no external network call was made, no content was published, and no trade was executed.",
               "A scheduled GitHub workflow is not evidence of a durable 24/7 runtime.",
           ])
-          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
               handle.write("\n".join(lines) + "\n")
           PY

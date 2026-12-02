@@ -9,7 +9,19 @@ This folder contains one independently described production kit per channel:
 
 CH1 is deliberately excluded because the owner said it is already live and must not be touched. These manifests map the existing production roles, code entrypoints, source boundaries, security gates, scheduler and publishing contract; they do not copy the CH1 implementation or claim that a role is complete just because it has a name.
 
-## Run the read-only audit
+## Parent system map and read-only audit
+
+`config/supreme-v1-architecture-map.json` records the requested five-entertainment-plus-trading-pillar target and a 26-control security inventory. These are target definitions, not proof that 26 controls are deployed. The current repository has 12 runtime-agent names and 22 creative-agent names (34 configured names, not 36 live workers); Instagram and Trading also conflict with existing locked canon. The map does not override those owner rules.
+
+Run the combined, read-only inventory with:
+
+```bash
+python3 scripts/supreme_v1_system_audit.py
+```
+
+It does not read CH1 channel-specific/source files or credentials; it only reads the shared canon registry read-only. It makes no external API calls, publishing, or trades. Exit code `0` means the inventory ran correctly, not that the system is operationally ready.
+
+## Run the channel-kit audit
 
 ```bash
 python3 scripts/channel_kit_operations_gate.py

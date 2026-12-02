@@ -1,0 +1,133 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_ARCHITECTURE_MAP_V1",
+  "version": 1,
+  "system_name": "KHATTRI SUPREME V1",
+  "map_state": "TARGET_AND_REPOSITORY_INVENTORY_ONLY_NOT_DEPLOYMENT",
+  "vision": {
+    "entertainment_pillar_count": 5,
+    "trading_pillar_count": 1,
+    "security_layer_target": 26,
+    "agent_target": 36,
+    "recurring_manual_work_target": "zero_after_owner-controlled_one-time_provisioning_and_policy",
+    "runtime_target": "24/7",
+    "target_is_currently_verified": false
+  },
+  "safety_boundary": {
+    "ch1_write_scope": "DENY",
+    "ch1_runtime_or_account_mutation": false,
+    "secret_values_in_repository_or_chat": false,
+    "agent_self_approval": false,
+    "agent_external_publish_by_default": false,
+    "agent_money_movement_by_default": false,
+    "reporting_a_missing_prerequisite_as_pass": false,
+    "signatures_granting_rights_or_account_authority": false
+  },
+  "pillars": [
+    {
+      "id": "CH1",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "preserve_existing_live_channel",
+      "repository_scope": "OWNER_PROTECTED_NO_WRITE",
+      "current_state": "OWNER_REPORTED_LIVE_NOT_REVERIFIED_HERE",
+      "source_policy": ["CH1 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "CH2",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "autonomous_Toonbaazi_production_and_publishing_after_authorized_provisioning",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH2 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "FACEBOOK",
+      "type": "entertainment",
+      "platform": "Meta Pages",
+      "user_target": "CH2-derived_Facebook-native_posts_after_authorized_provisioning",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH2 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "INSTAGRAM",
+      "type": "entertainment",
+      "platform": "Instagram Reels",
+      "user_target": "independent_Instagram_pillar",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "CANON_CONFLICT_RESERVED_PENDING_OWNER_CONCEPT",
+      "source_policy": [],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "CH3",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "standalone_disclosed_AI_research_desk",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH3 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "TRADING",
+      "type": "trading",
+      "platform": "Owner-identified exchange/account required",
+      "user_target": "autonomous_trading_pillar",
+      "repository_scope": "SEALED_FROM_REPOSITORY_AGENT_ACCESS",
+      "current_state": "CANON_CONFLICT_TRADING_FINANCE_LOCKED",
+      "source_policy": [],
+      "publisher_enabled_by_this_map": false,
+      "money_movement_enabled_by_this_map": false
+    }
+  ],
+  "current_agent_inventory": {
+    "runtime_agent_names_configured": 12,
+    "creative_agent_names_configured": 22,
+    "configured_name_total": 34,
+    "target_agent_count": 36,
+    "counts_are_live_workers": false,
+    "money_or_trading_action_allowed": false,
+    "publish_action_allowed": false
+  },
+  "runtime": {
+    "target": "24/7",
+    "repository_schedule": "GitHub Actions best-effort scheduled checks",
+    "live_host_heartbeat_attested": false,
+    "durable_publisher_runtime_deployed": false,
+    "trading_runtime_deployed": false
+  },
+  "security_layers": [
+    {"id": "L01", "name": "Pillar and tenant isolation", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/channel-kit-registry.json", "channel-kits/"]},
+    {"id": "L02", "name": "CH1 no-write boundary", "repository_state": "POLICY_ONLY", "evidence": ["config/channel-kit-registry.json"]},
+    {"id": "L03", "name": "Exact agent allowlist", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/agent-registry.json", "scripts/agent_guard.py"]},
+    {"id": "L04", "name": "Role separation and least privilege", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L05", "name": "No agent self-approval", "repository_state": "POLICY_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L06", "name": "No agent publishing or destructive permission by default", "repository_state": "POLICY_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L07", "name": "Finance and trading separation", "repository_state": "LOCKED_BY_CANON", "evidence": ["config/canon-continuity-registry.json", "config/operator-command-contract.json"]},
+    {"id": "L08", "name": "No secret values in code, reports, or chat", "repository_state": "POLICY_ONLY", "evidence": ["docs/SECRET-VAULT.md", ".gitignore"]},
+    {"id": "L09", "name": "Per-channel managed secret vault", "repository_state": "NOT_DEPLOYED", "evidence": ["docs/SECRET-VAULT.md"]},
+    {"id": "L10", "name": "Non-exportable KMS/HSM key custody", "repository_state": "DESIGN_NOT_DEPLOYED", "evidence": ["config/trinetra-sovereign-mesh-contract.json"]},
+    {"id": "L11", "name": "Cryptographic owner-signature verification", "repository_state": "PARTIAL_CH1_ONLY", "evidence": ["scripts/ch1_launch_schedule_gate.py"]},
+    {"id": "L12", "name": "Signature bound to exact channel, action, and artifact digest", "repository_state": "PARTIAL_CHANNEL_SPECIFIC", "evidence": ["config/facebook-source-release-contract.json", "scripts/ch3_fact_check_gate.py"]},
+    {"id": "L13", "name": "Signature expiry, nonce, and replay defense", "repository_state": "PARTIAL_NOT_SYSTEM_WIDE", "evidence": ["config/trinetra-sovereign-mesh-contract.json"]},
+    {"id": "L14", "name": "Pinned software supply chain", "repository_state": "PARTIAL_REPO_ONLY", "evidence": [".github/workflows/non-ch1-channel-kit-operations.yml"]},
+    {"id": "L15", "name": "Source provenance and citation binding", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/ch3_fact_check_gate.py", "scripts/facebook_crosspost_engine.py"]},
+    {"id": "L16", "name": "Rights, consent, and license evidence", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/rights_clearance_gate.py", "config/ch3-asset-rights-ledger.json"]},
+    {"id": "L17", "name": "Independent fact verification", "repository_state": "MISSING_CH3_ROLE", "evidence": ["channel-kits/ch3/kit.json"]},
+    {"id": "L18", "name": "Channel-specific policy and quality gates", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/facebook_quality_gate.py", "scripts/ch3_quality_gate.py", "scripts/instagram_quality_gate.py"]},
+    {"id": "L19", "name": "Exact asset integrity and render QC", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/facebook_asset_render_engine.py", "scripts/ch3_asset_render_engine.py"]},
+    {"id": "L20", "name": "Publisher account and channel-ID binding", "repository_state": "NOT_DEPLOYED_NON_CH1", "evidence": ["channel-kits/"]},
+    {"id": "L21", "name": "Least-privilege platform credentials", "repository_state": "NOT_PROVISIONED", "evidence": ["channel-kits/"]},
+    {"id": "L22", "name": "Durable idempotent cross-channel queue", "repository_state": "PARTIAL_LOCAL_ONLY", "evidence": ["scripts/facebook_posting_automation.py", "scripts/instagram_posting_automation.py"]},
+    {"id": "L23", "name": "Ambiguous publish reconciliation and safe retry", "repository_state": "NOT_DEPLOYED_NON_CH1", "evidence": ["channel-kits/"]},
+    {"id": "L24", "name": "Status-only notification isolation", "repository_state": "PARTIAL_REPO_ONLY", "evidence": [".github/workflows/channel-readiness-notify.yml"]},
+    {"id": "L25", "name": "Independent 24/7 runtime heartbeat and dead-man monitoring", "repository_state": "NOT_DEPLOYED", "evidence": ["config/channel-kit-registry.json"]},
+    {"id": "L26", "name": "Auditable backup, restore, revocation, and recovery", "repository_state": "PARTIAL_NOT_PRODUCTION_VERIFIED", "evidence": ["docs/SECRET-VAULT.md", "config/trinetra-sovereign-mesh-contract.json"]}
+  ],
+  "truth": "This map records the owner's requested target and repository evidence only. It is not an authorization, deployment, live readiness certificate, or proof that any security layer is operational. CH1 is excluded from write scope. Trading stays locked by the repository's current CANON-FINANCE rule."
+}

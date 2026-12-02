@@ -1,0 +1,64 @@
+name: Non-CH1 channel-kit security and operations preflight
+
+# CH1 is intentionally out of scope. This workflow is a read-only audit for
+# CH2, Facebook, CH3 and Instagram. It checks local contracts and blockers;
+# it never produces, uploads, posts, reads secrets, or claims a live 24/7 host.
+# GitHub schedules are best-effort and are not themselves an always-on runtime.
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: non-ch1-channel-kit-operations
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Evaluate the four non-CH1 kits without credentials or network access
+        run: python3 scripts/channel_kit_operations_gate.py > "$RUNNER_TEMP/channel-kit-operations.json"
+
+      - name: Add factual readiness and blockers to the workflow summary
+        run: |
+          python3 - "$RUNNER_TEMP/channel-kit-operations.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          lines = [
+              "## Non-CH1 channel-kit operations preflight",
+              "",
+              "> Read-only contract audit only. A green workflow means the audit ran; it does not mean the channels are live or publish-authorized.",
+              "",
+              "| Channel | State | Current blockers |",
+              "|---|---|---|",
+          ]
+          for row in report.get("channels", []):
+              blockers = row.get("operational_blockers", []) + row.get("implementation_gaps", []) + row.get("kit_issues", [])
+              summary = "; ".join(blockers) if blockers else "none observed by this local gate"
+              lines.append(f"| {row.get('channel')} | {row.get('state')} | {summary} |")
+          lines.extend([
+              "",
+              "CH1 is explicitly excluded. No credentials were read, no platform API was called, and no content was published.",
+              "A scheduled GitHub workflow is not evidence of a durable 24/7 runtime.",
+          ])
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PY

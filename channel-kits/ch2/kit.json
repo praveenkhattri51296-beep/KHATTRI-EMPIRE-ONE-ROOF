@@ -1,0 +1,54 @@
+{
+  "schema": "CHANNEL_PRODUCTION_KIT_V1",
+  "version": 1,
+  "channel_id": "CH2",
+  "display_name": "Toonbaazi",
+  "platform": "YouTube",
+  "identity": {
+    "contract": "config/toonbaazi-channel-lock.json",
+    "key": "channel_identity",
+    "value": "Toonbaazi",
+    "content_contract": "config/channel-dna.json",
+    "identity_scope": "serialized Hinglish animated comedy-mystery; no CH1, Facebook-native, Instagram, or CH3 material is authored as CH2 canon"
+  },
+  "source_policy": {
+    "allowed_channels": ["CH2"],
+    "rights_gate": "scripts/rights_clearance_gate.py",
+    "require_exact_asset_hashes": true,
+    "unknown_origin_assets_allowed": false
+  },
+  "production_team": [
+    {"role": "showrunner_and_canon", "entrypoint": "scripts/canon_continuity_gate.py", "responsibility": "Keep the selected episode inside Toonbaazi canon and preserve the locked story."},
+    {"role": "story_and_package", "entrypoint": "scripts/build_ep01_active_package.py", "responsibility": "Build the active episode package from the selected, hash-bound story."},
+    {"role": "table_read_and_timing_qc", "entrypoint": "scripts/ch2_automated_table_read.py", "responsibility": "Run the explicitly automated table-read and deterministic timing checks; never label them human review."},
+    {"role": "rights_and_release_guardian", "entrypoint": "scripts/rights_clearance_gate.py", "responsibility": "Require exact-asset commercial-use evidence; fail closed on missing receipts."},
+    {"role": "owner_control_and_publisher", "entrypoint": "scripts/ch2_daily_autopilot.py", "responsibility": "Process only a real rendered episode and stop at CH2 owner-control, sample-clip, rights, and publish gates."}
+  ],
+  "security_gates": [
+    "scripts/canon_continuity_gate.py",
+    "scripts/rights_clearance_gate.py",
+    "scripts/ch2_control_gate.py",
+    "scripts/ch2_telegram_clip_gate.py",
+    "scripts/ch2_telegram_publish_gate.py",
+    "scripts/ch2_youtube_publish.py"
+  ],
+  "scheduler": {
+    "workflow": ".github/workflows/ch2-daily-produce.yml",
+    "cron": "30 */6 * * *",
+    "opt_in_variable": "CH2_AUTOPILOT_ENABLED",
+    "workflow_scope": "existing rendered-video inbox processor; it does not itself author or render a new episode"
+  },
+  "publishing": {
+    "publisher": "scripts/ch2_youtube_publish.py",
+    "default_enabled": false,
+    "owner_authorization_contract": "config/toonbaazi-channel-lock.json",
+    "required_environment_names": ["CH2_YT_CREDENTIALS", "CH2_YT_TOKENS_MAIN", "CH2_EXPECTED_CHANNEL_ID"],
+    "privacy_default": "public only after the separate owner-control and clip-acceptance gates pass"
+  },
+  "runtime_requirements": [
+    "Real final render at the configured episode path, not just a planning package.",
+    "Verified rights receipt bound to every final asset and the selected script hash.",
+    "Owner-completed branding and one-time sample-clip acceptance; these values are never set by this kit.",
+    "Owner-controlled always-on runtime and channel-bound credentials, outside the repository."
+  ]
+}

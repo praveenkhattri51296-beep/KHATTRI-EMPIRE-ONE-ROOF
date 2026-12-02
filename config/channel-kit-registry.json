@@ -1,0 +1,15 @@
+{
+  "schema": "CHANNEL_KIT_REGISTRY_V1",
+  "version": 1,
+  "managed_channels": ["CH2", "Facebook", "CH3", "Instagram"],
+  "excluded_channels": {
+    "CH1": "Owner confirmed CH1 is already live. This kit registry must not install, schedule, edit or publish for CH1."
+  },
+  "kits": {
+    "CH2": "channel-kits/ch2/kit.json",
+    "Facebook": "channel-kits/facebook/kit.json",
+    "CH3": "channel-kits/ch3/kit.json",
+    "Instagram": "channel-kits/instagram/kit.json"
+  },
+  "runtime_truth": "Kit definitions and scheduled checks do not prove a 24/7 process is installed, running, healthy, or authorized to publish. Live operation requires a durable owner-controlled runtime and fresh independent heartbeat evidence."
+}

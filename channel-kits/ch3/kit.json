@@ -1,0 +1,55 @@
+{
+  "schema": "CHANNEL_PRODUCTION_KIT_V1",
+  "version": 1,
+  "channel_id": "CH3",
+  "display_name": "CH3 Research Desk",
+  "platform": "YouTube",
+  "identity": {
+    "contract": "config/ch3-content-direction.json",
+    "key": "persona_type",
+    "value": "disclosed_ai_standalone_research_desk",
+    "identity_scope": "independent topics, host voice, rights ledger and original visuals; no CH2/Toonbaazi or Instagram asset/voice reuse"
+  },
+  "source_policy": {
+    "allowed_channels": ["CH3"],
+    "rights_gate": "config/ch3-asset-rights-ledger.json",
+    "require_fresh_cited_trend_signal": true,
+    "unknown_origin_assets_allowed": false
+  },
+  "production_team": [
+    {"role": "trend_researcher", "entrypoint": "scripts/ch3_trend_research.py", "responsibility": "Rank only fresh, source-attributed signals; stop if the feed is empty or stale."},
+    {"role": "desk_editor_and_writer", "entrypoint": "scripts/ch3_decision_engine.py", "responsibility": "Turn a verified CH3 trend signal into a research-backed outline, not a generic placeholder."},
+    {"role": "citation_coverage_preflight", "entrypoint": "scripts/ch3_fact_check_gate.py", "responsibility": "Require fresh HTTPS source snapshots, verified SHA-256 digests and claim-to-source references; this does not verify factual accuracy."},
+    {"role": "independent_fact_checker", "entrypoint": null, "responsibility": "Independent human/authorized fact verification is not implemented; this remains a hard publishing blocker."},
+    {"role": "host_and_visual_producer", "entrypoint": "scripts/ch3_asset_render_engine.py", "responsibility": "Render only with CH3's own disclosed-AI voice and original visual assets."},
+    {"role": "rights_disclosure_and_quality_guardian", "entrypoint": "scripts/ch3_quality_gate.py", "responsibility": "Check CH3's own rights ledger, visible AI disclosure, source evidence and content quality."},
+    {"role": "publish_authority_guardian", "entrypoint": null, "responsibility": "A CH3-specific YouTube publisher and channel-ID binding are not implemented."}
+  ],
+  "security_gates": [
+    "scripts/ch3_quality_gate.py",
+    "scripts/ch3_fact_check_gate.py",
+    "config/ch3-asset-rights-ledger.json",
+    "config/ch3-voice-identity.json",
+    "scripts/ch3_readiness_gate.py"
+  ],
+  "scheduler": {
+    "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
+    "cron": "0 */6 * * *",
+    "opt_in_variable": "none; scheduled job is read-only preflight, not production or publishing",
+    "workflow_scope": "periodic operations-readiness report only"
+  },
+  "publishing": {
+    "publisher": null,
+    "default_enabled": false,
+    "owner_authorization_contract": "not yet provisioned",
+    "required_environment_names": [],
+    "privacy_default": "no network publishing path exists"
+  },
+  "runtime_requirements": [
+    "Fresh, attributed trend data from a real authorized source; the current local trend feed is missing.",
+    "A complete, fact-checked script rather than a placeholder outline.",
+    "A real rendered video and voiceover present on the runtime, not only a manifest in Git.",
+    "A CH3-specific YouTube publisher with strict channel-ID binding and owner authorization.",
+    "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
+  ]
+}

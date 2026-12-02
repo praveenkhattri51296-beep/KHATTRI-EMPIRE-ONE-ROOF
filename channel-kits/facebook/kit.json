@@ -1,0 +1,55 @@
+{
+  "schema": "CHANNEL_PRODUCTION_KIT_V1",
+  "version": 1,
+  "channel_id": "Facebook",
+  "display_name": "Facebook",
+  "platform": "Meta Pages",
+  "identity": {
+    "contract": "config/facebook-content-strategy.json",
+    "key": "channel",
+    "value": "Facebook",
+    "identity_scope": "Facebook-native presentation of CH2 clips only; no CH3 or Instagram sourcing"
+  },
+  "source_policy": {
+    "allowed_channels": ["CH2"],
+    "rights_gate": "scripts/rights_clearance_gate.py",
+    "release_contract": "config/facebook-source-release-contract.json",
+    "require_ch2_review_checks_all_pass": true,
+    "require_source_release_hashes": true,
+    "unknown_origin_assets_allowed": false
+  },
+  "production_team": [
+    {"role": "CH2_source_rights_auditor", "entrypoint": "scripts/facebook_crosspost_engine.py", "responsibility": "Verify CH2's actual rights and release evidence; never trust a Facebook draft's self-claim."},
+    {"role": "native_reframe_and_caption_editor", "entrypoint": "scripts/facebook_asset_render_engine.py", "responsibility": "Create a visibly distinct Facebook-native cut with a new frame, readable captions and Facebook branding; never byte-copy the CH2 source."},
+    {"role": "page_copy_and_accessibility_editor", "entrypoint": "scripts/facebook_content_pipeline.py", "responsibility": "Prepare Facebook-specific post copy and sound-off viewing metadata."},
+    {"role": "quality_and_policy_guardian", "entrypoint": "scripts/facebook_quality_gate.py", "responsibility": "Reject missing source clearance, missing captions, unchanged copies and incomplete native-presentation proof."},
+    {"role": "publish_authority_guardian", "entrypoint": "scripts/facebook_posting_automation.py", "responsibility": "Queue only locally; no Meta API posting until a separate owner-authorized adapter exists."}
+  ],
+  "security_gates": [
+    "scripts/facebook_crosspost_engine.py",
+    "scripts/rights_clearance_gate.py",
+    "config/facebook-source-release-contract.json",
+    "scripts/facebook_quality_gate.py",
+    "scripts/facebook_posting_automation.py"
+  ],
+  "scheduler": {
+    "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
+    "cron": "0 */6 * * *",
+    "opt_in_variable": "none; scheduled job is read-only preflight, not production or publishing",
+    "workflow_scope": "periodic operations-readiness report only"
+  },
+  "publishing": {
+    "publisher": null,
+    "default_enabled": false,
+    "owner_authorization_contract": "not yet provisioned",
+    "required_environment_names": [],
+    "privacy_default": "no network publishing path exists"
+  },
+  "runtime_requirements": [
+    "CH2 review-status must have every release check exactly pass and the exact-asset rights gate must return VERIFIED.",
+    "A CH2 source-release receipt must bind the final video, caption file, review status and hashes.",
+    "A real Facebook-native rendered variant must pass QC; a JSON placeholder or unchanged source is not a publishable post.",
+    "A Meta Page publishing adapter, owner-approved page binding and channel-scoped secrets must be added before any external post.",
+    "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
+  ]
+}

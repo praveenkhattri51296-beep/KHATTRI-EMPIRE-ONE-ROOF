@@ -24,7 +24,9 @@ class TestInstagramContentPipeline(unittest.TestCase):
             decision = engine.build_draft(root)
             self.assertTrue(decision["asset"]["disclosed_as_ai"])
             self.assertIn("ai", decision["asset"]["caption"].casefold())
-            self.assertTrue(decision["qc"]["ok"], decision["qc"]["failures"])
+            self.assertTrue(decision["asset"]["draft_placeholder"])
+            self.assertFalse(decision["qc"]["ok"], "a planning scaffold is not a production-ready post")
+            self.assertTrue(any("placeholder" in failure for failure in decision["qc"]["failures"]))
 
     def test_undisclosed_persona_strategy_produces_a_caption_that_fails_qc(self):
         # The engine does not quietly fix an unsafe persona decision for the
@@ -47,8 +49,10 @@ class TestInstagramContentPipeline(unittest.TestCase):
                 json.dumps({"persona_type": "x", "disclosed_as_ai": True})
             )
             exit_code = engine.run(root, "IG-DRAFT-001")
-            self.assertEqual(exit_code, 0)
-            self.assertTrue((root / "instagram" / "production" / "drafts" / "IG-DRAFT-001.json").is_file())
+            self.assertEqual(exit_code, 1)
+            draft_path = root / "instagram" / "production" / "drafts" / "IG-DRAFT-001.json"
+            self.assertTrue(draft_path.is_file())
+            self.assertTrue(json.loads(draft_path.read_text())["draft_placeholder"])
 
     def test_run_returns_nonzero_when_no_strategy_decided(self):
         with tempfile.TemporaryDirectory() as tmp:

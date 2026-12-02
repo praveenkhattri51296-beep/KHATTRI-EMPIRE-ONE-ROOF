@@ -27,7 +27,22 @@ def _write_voice_identity(root: Path, **overrides) -> None:
 
 def _write_rights_ledger(root: Path, **overrides) -> None:
     doc = {
-        "sources": [{"asset_type": "narration_voice", "cleared": True}],
+        "schema": "CH3_ASSET_RIGHTS_LEDGER_V1",
+        "channel": "CH3",
+        "sources": [
+            {
+                "asset_type": "narration_voice",
+                "source": "Synthetic CH3 narration fixture",
+                "rights_basis": "synthetic test fixture only",
+                "cleared": True,
+            },
+            {
+                "asset_type": "on_screen_visuals_and_captions",
+                "source": "Synthetic CH3 visual fixture",
+                "rights_basis": "synthetic test fixture only",
+                "cleared": True,
+            },
+        ],
         "all_sources_cleared": True,
     }
     doc.update(overrides)
@@ -79,8 +94,10 @@ class TestCh3DecisionEngine(unittest.TestCase):
             _write_voice_identity(root)
             _write_rights_ledger(
                 root,
-                sources=[{"asset_type": "narration_voice", "cleared": True},
-                         {"asset_type": "music", "cleared": False}],
+                sources=[
+                    {"asset_type": "narration_voice", "source": "voice", "rights_basis": "synthetic", "cleared": True},
+                    {"asset_type": "music", "source": "music", "rights_basis": "test", "cleared": False},
+                ],
                 all_sources_cleared=True,
             )
             decision = engine.decide_next_draft(root)
@@ -101,14 +118,16 @@ class TestCh3DecisionEngine(unittest.TestCase):
             self.assertEqual(exit_code, 1)
             self.assertTrue((root / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json").is_file())
 
-    def test_run_passes_and_exits_zero_when_ch3_fully_decoupled_from_ch2(self):
+    def test_structural_placeholder_stays_blocked_even_when_voice_and_rights_are_ready(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_direction(root)
             _write_voice_identity(root)
             _write_rights_ledger(root)
             exit_code = engine.run(root, "CH3-DRAFT-001")
-            self.assertEqual(exit_code, 0)
+            self.assertEqual(exit_code, 1)
+            draft = json.loads((root / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json").read_text())
+            self.assertTrue(draft["draft_placeholder"])
 
     def test_run_returns_nonzero_when_no_direction_decided(self):
         with tempfile.TemporaryDirectory() as tmp:

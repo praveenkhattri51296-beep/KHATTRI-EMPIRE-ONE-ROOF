@@ -23,5 +23,5 @@ edge-tts==7.3.1
 # via `pip download --only-binary=:all: --python-version <ver>`: every one
 # of them resolves to a real prebuilt wheel, never a source build.
 numpy>=2.0
-pillow>=10.0
+pillow>=13.0.0
 imageio-ffmpeg==0.8.2

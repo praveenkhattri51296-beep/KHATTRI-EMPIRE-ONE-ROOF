@@ -1,0 +1,29 @@
+# One Roof: Auto Production Loop (CH2, CH3, Instagram, Facebook)
+
+Status: DESIGN + partial code. Not live. Nothing publishes from this file.
+
+## Owner flow (target)
+1. System makes a draft video (production pipeline).
+2. Owner gets a Telegram text prompt (not buttons): `accept CH2 <draft-id>` or `decline CH2 <draft-id>`.
+3. accept: that channel gets a lifetime auto-publish grant. Later drafts publish with no further tap. Owner gets FYI notifications only.
+4. decline: that draft folder is deleted immediately, and a new draft is produced right away. The owner gets the new prompt.
+5. The grant does not override publish gates. Each channel gate still has to pass.
+
+## Built now (in repo)
+- `scripts/owner_text_review.py`: owner-chat-only text parsing; accept records a draft-scoped grant; decline deletes only that one draft folder. Tests: `tests/test_owner_text_review.py` (4 pass).
+
+## NOT built yet (blockers, verified 2026-12-03)
+- Real video drafts: CH3, IG, FB drafts are placeholder JSON stubs (`draft_placeholder: True`), not rendered videos. CH2 has episode assets but no draft video.
+- New-draft producer after decline: not wired to any channel.
+- Text-reply poller: CH1 and CH2 pollers both call Telegram `getUpdates` with their own offset on the same bot. A new text poller can drop updates they have not seen, so it needs one shared poller or its own offset plan first.
+- CH1 accept/decline: CH1 gate is protected (byte-identical to origin/main). Changing it needs explicit owner OK.
+- Publish gates: CH2 (blocked: owner checks, sample-clip accept), CH3 and Instagram (BLOCKED_PRODUCTION_NOT_READY), Facebook (BLOCKED_UPSTREAM_SOURCE). None will auto-publish until these clear.
+
+## Decisions needed from owner
+1. Text poller: one shared poller for all channels (recommended), or separate offsets?
+2. CH1: allow accept/decline text flow by changing the protected gate (needs explicit OK)?
+3. Video production for CH3/IG/FB: build real render pipeline (multi-step, not 100% in one step), or start with CH2 only?
+4. Lifetime grant scope: per channel (recommended) or global?
+
+## Honesty note
+"100% auto, zero manual" is the target, not yet verified. Each channel is verified only when its own gate and test pass.

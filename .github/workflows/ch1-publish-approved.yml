@@ -88,7 +88,15 @@ jobs:
           merge-multiple: true
           run-id: ${{ steps.find-run.outputs.run_id }}
           github-token: ${{ github.token }}
-
+      # Rebuild the gitignored CH1 owner-control files from repository secrets
+      # (CH1_OWNER_RECEIPT_JSON / CH1_CHANNEL_PIN_JSON). Without them the
+      # publisher refuses every upload, so this step fails the run visibly
+      # instead of reporting a green run that published nothing.
+      - name: Materialize CH1 owner-control state from secrets (fail-closed)
+        env:
+          CH1_OWNER_RECEIPT_JSON: ${{ secrets.CH1_OWNER_RECEIPT_JSON }}
+          CH1_CHANNEL_PIN_JSON: ${{ secrets.CH1_CHANNEL_PIN_JSON }}
+        run: python3 scripts/ch1_materialize_owner_state.py
       - name: Poll Telegram and publish anything the owner has approved
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

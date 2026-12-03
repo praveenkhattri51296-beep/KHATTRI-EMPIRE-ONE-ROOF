@@ -783,3 +783,56 @@ reached the channel. Root cause was structural, not a scheduling delay:
   deliberately did **not** get the same extra triggers -- it has no
   cooldown/rate-limit, so an extra trigger there would render and attempt to
   publish an unplanned extra video, not just poll.
+
+### 11.2 Fix 2026-12-03: poll step went red -- the publisher-side approval check had no record to find on the poller runner
+
+Section 11.1 fixed the *autopilot's* loop (it consults `auto_approve_enabled()`
+directly), but the fix was incomplete: `scripts/ch1_youtube_publish.py`'s
+publish() still re-checks `approval_gate.is_approved(video_sha256)` before any
+upload, and `is_approved()` deliberately refuses any hash with no request
+record at all on the local runner (it never blanket-approves unknown hashes --
+`tests/test_ch1_telegram_publish_gate.py` has always pinned that property).
+The poller runner restores only the producer's `runtime/` artifact, so its
+`state/ch1-publish-approvals.json` never exists there: every restored pending
+video was `PublishRefused("no live owner approval on file ...")`. Before
+2026-12-03 that refusal was invisible (`publish_approved()` always returned
+`ok: True`); commit fcafc9e changed the run result to `ok = not failed` (with
+its own test, `test_refused_publish_turns_poller_run_red`), so from the first
+run that actually had the auto-approve variable wired into the poll step
+(commit b73e3ae, run 47138751553) every poll exited 1 -- red every 10 minutes,
+publishing nothing. The gate line in `ch1_youtube_publish.py` was never
+touched and must never be (RULE 40).
+
+What changed:
+
+- `scripts/ch1_telegram_publish_gate.py` gained `record_auto_approval(sha256,
+  title)`: it does nothing unless the Owner's existing `CH1_AUTOPILOT_AUTO_APPROVE`
+  switch is on, records exactly the sha the orchestrator is about to publish as
+  a sha-bound, single-use, 24h-expiring approved record (the same shape
+  `is_approved()` already writes when it promotes a `pending` record), and never
+  overrides an explicit Reject, a consumed approval, or a real Owner tap.
+- `scripts/ch1_daily_autopilot.py`'s loop now calls that recorder for each
+  manifest sha when (and only when) the switch is on, immediately before
+  invoking the publisher -- so the untouched publisher-side `is_approved()`
+  chokepoint still performs the final check and still refuses everything when
+  the switch is off.
+- `ch1-publish-approved.yml` gained a `Persist publish-quota and approval state
+  (cross-run dedup)` step (mirroring the producer workflow's persist step,
+  `[skip ci]`, only the two small state files, only when changed) and the job
+  permission `contents: read` -> `contents: write` it needs. Without it, each
+  10-minute run starts from a fresh checkout with zero memory of what already
+  went out and would re-upload the same artifact's videos on every run; with
+  it, `mark_consumed()` records and the daily quota counter survive across
+  runs. The stray whitespace-only line commit b73e3ae left after
+  `EXPECTED_CHANNEL_ID` was also removed.
+
+Rollback is unchanged and one-step: unset `CH1_AUTOPILOT_AUTO_APPROVE` (or set
+it to anything other than `"true"`). `record_auto_approval()` then no-ops, the
+poll step returns to `still_pending`-only behavior, and the per-video Telegram
+tap remains the only path to publishing. The persist step is harmless with the
+switch off (it commits nothing when the state files are unchanged).
+
+Verification: `tests/test_ch1_telegram_publish_gate.py` (+8 tests) and
+`tests/test_ch1_daily_autopilot.py` (+1 regression test that replays the CI
+scenario -- fresh runner, empty gate state, real sha256 manifest key, real
+`is_approved()` consulted at publish time) -- 49/49 green locally.

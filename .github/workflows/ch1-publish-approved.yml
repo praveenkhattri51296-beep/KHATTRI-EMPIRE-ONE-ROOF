@@ -39,7 +39,14 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  # write (not read) so the persist step below can commit the two small
+  # CH1 publish-state files back to main, exactly like
+  # ch1-daily-produce.yml's "Persist topic-rotation and publish-quota state"
+  # step. Without that cross-run memory, every 10-minute poller run starts
+  # from a fresh checkout that cannot remember which videos already went out
+  # (runbook section 11.2). The upload path itself is untouched: the
+  # publisher's per-video approval gate still decides what may be published.
+  contents: write
   actions: read
 
 concurrency:
@@ -105,5 +112,37 @@ jobs:
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           CH1_AUTOPILOT_AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
-                    
         run: python3 scripts/ch1_daily_autopilot.py --publish-approved
+
+      # Cross-run publish memory (runbook section 11.2): state/ch1-publish-quota.json
+      # (daily upload counter) and state/ch1-publish-approvals.json (which video
+      # sha256s were already published -- their records are mark_consumed()'d)
+      # only ever exist on this run's throwaway runner. Commit ONLY these two
+      # small state files (never videos/audio/scripts), and only when they
+      # actually changed, so the next poll run knows what already went out
+      # instead of attempting the same artifact's videos again. [skip ci] keeps
+      # this bot commit from re-triggering the poller itself.
+      - name: Persist publish-quota and approval state (cross-run dedup)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="state/ch1-publish-quota.json state/ch1-publish-approvals.json"
+          existing=""
+          for f in $files; do
+            [ -f "$f" ] && existing="$existing $f"
+          done
+          if [ -z "$existing" ]; then
+            echo "No CH1 publish-state files exist yet; nothing to persist."
+            exit 0
+          fi
+          if [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "CH1 publish state unchanged this run; nothing to persist."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $existing
+          git commit -m "CH1 poller: persist publish-quota/approval state [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"

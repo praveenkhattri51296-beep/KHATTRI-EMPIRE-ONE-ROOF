@@ -242,6 +242,92 @@ class Ch1TelegramPublishGateTests(unittest.TestCase):
         self.assertEqual(resent, 0)
         self.assertEqual(sent.call_count, 0)
 
+    # --- record_auto_approval(): the Owner's switch, recorded cross-runner ---
+    # (runbook section 11.2 -- the ch1-publish-approved.yml poller restores the
+    # producer's video+manifest artifact but never the producer's local approval
+    # state, so the orchestrator records the standing auto-approve decision for
+    # the exact sha it is about to publish instead of letting the publisher's
+    # untouched is_approved() chokepoint refuse every restored video.)
+
+    def test_is_approved_still_refuses_a_hash_with_no_record_even_with_the_switch_on(self):
+        """The chokepoint itself never blanket-approves unknown hashes -- only
+        record_auto_approval() (called for the exact manifest sha about to be
+        published) may create the record, and only with the switch on."""
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertFalse(gate.is_approved(VIDEO_A))
+        self.assertFalse(gate.STATE_PATH.exists())
+
+    def test_record_auto_approval_is_a_noop_while_the_switch_is_off(self):
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: ""}, clear=False):
+            self.assertFalse(gate.record_auto_approval(VIDEO_A, "Ep 1"))
+        self.assertFalse(gate.STATE_PATH.exists())
+        self.assertFalse(gate.is_approved(VIDEO_A))
+
+    def test_record_auto_approval_records_a_single_use_approval_for_a_hash_with_no_record(self):
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.record_auto_approval(VIDEO_A, "Ep 1"))
+        self.assertTrue(gate.is_approved(VIDEO_A))
+        state = json.loads(gate.STATE_PATH.read_text())
+        record = state["requests"][VIDEO_A]
+        self.assertEqual(record["status"], "approved")
+        self.assertTrue(record["auto_approved"])
+        self.assertFalse(record["consumed"])
+        gate.mark_consumed(VIDEO_A)
+        self.assertFalse(gate.is_approved(VIDEO_A))  # single-use still holds
+
+    def test_record_auto_approval_rejects_non_hash_input(self):
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertFalse(gate.record_auto_approval("not-a-sha256", "Ep 1"))
+            self.assertFalse(gate.record_auto_approval("", "Ep 1"))
+        self.assertFalse(gate.STATE_PATH.exists())
+
+    def test_record_auto_approval_never_overrides_a_rejected_decision(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        state = json.loads(gate.STATE_PATH.read_text())
+        state["requests"][VIDEO_A]["status"] = "rejected"
+        gate.STATE_PATH.write_text(json.dumps(state))
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertFalse(gate.record_auto_approval(VIDEO_A, "Ep 1"))
+            self.assertFalse(gate.is_approved(VIDEO_A))
+        state = json.loads(gate.STATE_PATH.read_text())
+        self.assertEqual(state["requests"][VIDEO_A]["status"], "rejected")
+
+    def test_record_auto_approval_never_resurrects_a_consumed_approval(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_B, title="Ep 2", description_preview="x")
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.is_approved(VIDEO_B))
+            gate.mark_consumed(VIDEO_B)
+            self.assertFalse(gate.record_auto_approval(VIDEO_B, "Ep 2"))
+        state = json.loads(gate.STATE_PATH.read_text())
+        self.assertTrue(state["requests"][VIDEO_B]["consumed"])
+        self.assertFalse(gate.is_approved(VIDEO_B))
+
+    def test_record_auto_approval_leaves_a_real_owner_tap_record_alone(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        before = json.loads(gate.STATE_PATH.read_text())["requests"][VIDEO_A]
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.record_auto_approval(VIDEO_A, "Ep 1"))
+        after = json.loads(gate.STATE_PATH.read_text())["requests"][VIDEO_A]
+        self.assertNotIn("auto_approved", after)  # the tap's record is untouched
+        self.assertEqual(after, before)
+        self.assertTrue(gate.is_approved(VIDEO_A))
+
+    def test_record_auto_approval_promotes_a_stale_pending_request(self):
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: "true"}, clear=False):
+            self.assertTrue(gate.record_auto_approval(VIDEO_A, "Ep 1"))
+        state = json.loads(gate.STATE_PATH.read_text())
+        self.assertEqual(state["requests"][VIDEO_A]["status"], "approved")
+        self.assertTrue(state["requests"][VIDEO_A]["auto_approved"])
+        self.assertTrue(gate.is_approved(VIDEO_A))
+
 
 if __name__ == "__main__":
     unittest.main()

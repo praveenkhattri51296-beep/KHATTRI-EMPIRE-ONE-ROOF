@@ -302,6 +302,67 @@ def is_approved(video_sha256: str) -> bool:
     return True
 
 
+def record_auto_approval(video_sha256: str, title: str = "") -> bool:
+    """Record the Owner's standing auto-approve decision (the named,
+    reversible CH1_AUTOPILOT_AUTO_APPROVE switch -- see runbook section 11)
+    for ONE exact video hash in this runner's local approval state.
+
+    Why this exists: ch1_youtube_publish.publish() -- the repo's only upload
+    path -- re-checks is_approved(video_sha256) before any network call, and
+    is_approved() deliberately refuses any hash that has no request record
+    at all on this runner (it never blanket-approves unknown hashes, even
+    with the switch on). A separate ch1-publish-approved.yml poller run
+    restores the producer's runtime/ video+manifest artifact but NEVER the
+    producer run's local state/ch1-publish-approvals.json (runbook section
+    11.1), so without a record here every restored pending video was
+    PublishRefused -- which, since the poller reports ok=not-failed, turned
+    every poll run red (runbook section 11.2).
+
+    This is the Owner's existing switch doing its documented job, not a new
+    bypass or flag: it does nothing unless auto_approve_enabled() is true,
+    it records exactly the sha the orchestrator is about to publish, and the
+    publisher's untouched is_approved() chokepoint still gates the upload --
+    sha-bound, single-use (mark_consumed) and 24h-expiring as always. A
+    firmer decision is never overridden: an explicit "rejected" tap or an
+    already "consumed" approval makes this a no-op returning False, and a
+    real Owner tap's approved record is left byte-for-byte alone. With the
+    switch off, nothing is ever written and the per-video Telegram tap
+    remains the only path to an approval record.
+    """
+    if not auto_approve_enabled():
+        return False
+    if not SHA256_RE.fullmatch(video_sha256):
+        return False
+    state = _load_state()
+    record = state["requests"].get(video_sha256)
+    now = int(time.time())
+    if isinstance(record, dict):
+        if record.get("consumed") or record.get("status") == "rejected":
+            return False  # a firmer decision wins; never resurrect or replay
+        if record.get("status") == "approved" and not record.get("auto_approved"):
+            return True  # a real Owner tap already covers this; leave it alone
+        # No record, a pending request, or a stale auto-approval (e.g. this
+        # video was quota-deferred): record/refresh the auto-approval so the
+        # 24h expiry window runs from THIS run's decision, exactly like the
+        # in-place promotion is_approved() does for pending records.
+        record["status"] = "approved"
+        record["auto_approved"] = True
+        record["decided_at"] = now
+    else:
+        state["requests"][video_sha256] = {
+            "status": "approved",
+            "title": (title or "")[:200],
+            "description_preview": "",
+            "requested_at": now,
+            "message_id": None,
+            "auto_approved": True,
+            "decided_at": now,
+            "consumed": False,
+        }
+    _save_state(state)
+    return True
+
+
 def notify(token: str, chat_id: str, text: str) -> None:
     """One-way FYI message -- no button, no reply expected, nothing to act
     on. Used for auto-approved publishes so the owner still sees what went

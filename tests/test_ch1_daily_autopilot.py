@@ -6,6 +6,7 @@ edge-tts network access or the Pillow/imageio-ffmpeg stack installed.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -275,6 +276,47 @@ class PublishApprovedTests(unittest.TestCase):
         pub.assert_called_once()
         manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.assertNotIn("abc123", manifest_after["pending"])
+
+    def test_auto_approve_on_fresh_runner_clears_the_publisher_side_gate(self):
+        """Regression test for the 2026-12-03 red poll step (runbook section
+        11.2). ch1_youtube_publish.publish() re-checks the REAL
+        approval_gate.is_approved() before uploading, and on a fresh poller
+        runner there is no request record for the restored manifest's videos
+        (the producer's local state file never leaves its own runner), so the
+        publisher refused every video -- and since the run reports
+        ok=not-failed, every poll run exited 1. With the Owner's auto-approve
+        switch on, publish_approved() must record that standing decision for
+        the exact sha first, so the untouched publisher-side gate passes and
+        the run goes green without any bypass of the gate itself."""
+        video_sha = hashlib.sha256(b"fake video bytes").hexdigest()
+        manifest = {"pending": {video_sha: {
+            "video_path": "video.mp4", "title": "T", "description": "D",
+            "tags": ["t"], "kind": "long", "topic_id": "sample"}}}
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        gate_state = self.root / "state" / "ch1-publish-approvals.json"
+        approved_at_publish_time: dict[str, bool] = {}
+
+        def fake_publish(path, **kwargs):
+            # Exactly what the real publisher.publish() consults before any
+            # network call: the real is_approved() on this runner's state.
+            approved_at_publish_time["value"] = approval_gate.is_approved(video_sha)
+            return {"ok": True, "video_id": "yt777"}
+
+        with mock.patch.dict("os.environ", {approval_gate.AUTO_APPROVE_ENV: "true"}, clear=True), \
+             mock.patch.object(approval_gate, "STATE_PATH", gate_state), \
+             mock.patch.object(publisher, "publish", side_effect=fake_publish) as pub:
+            result = autopilot.publish_approved()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(len(result["published"]), 1)
+        pub.assert_called_once()
+        self.assertTrue(approved_at_publish_time["value"])  # publisher-side gate passed
+        state = json.loads(gate_state.read_text(encoding="utf-8"))
+        record = state["requests"][video_sha]
+        self.assertEqual(record["status"], "approved")
+        self.assertTrue(record["auto_approved"])
+        manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+        self.assertNotIn(video_sha, manifest_after["pending"])
 
 
 class MainCliTests(unittest.TestCase):

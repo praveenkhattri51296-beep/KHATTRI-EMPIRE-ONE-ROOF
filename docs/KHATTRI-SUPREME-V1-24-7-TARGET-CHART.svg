@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1260" viewBox="0 0 1700 1260" role="img" aria-labelledby="title desc">
+  <title id="title">KHATTRI SUPREME V1 — fully autonomous 24/7 target chart</title>
+  <desc id="desc">A target design showing one control room, five isolated content channels, a Telegram accept-or-reject step for a 30-second preview, safety gates, separate runtime requirements, and a locked Trading lane. This is not a live system status claim.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#091426"/>
+      <stop offset="1" stop-color="#12243a"/>
+    </linearGradient>
+    <linearGradient id="control" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#164e63"/>
+      <stop offset="1" stop-color="#176b68"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".25"/>
+    </filter>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; }
+      .title { fill: #f8fafc; font-size: 38px; font-weight: 800; letter-spacing: 1px; }
+      .subtitle { fill: #cbd5e1; font-size: 20px; }
+      .badge { fill: #fff7ed; font-size: 15px; font-weight: 800; letter-spacing: 1px; }
+      .boxTitle { fill: #f8fafc; font-size: 23px; font-weight: 800; }
+      .body { fill: #dbe5f0; font-size: 17px; }
+      .small { fill: #aebfd2; font-size: 14px; }
+      .laneTitle { fill: #fff; font-size: 20px; font-weight: 800; }
+      .laneText { fill: #e5edf6; font-size: 16px; }
+      .section { fill: #f8fafc; font-size: 20px; font-weight: 800; }
+      .safety { fill: #dbe5f0; font-size: 16px; }
+      .footer { fill: #fef2f2; font-size: 16px; font-weight: 700; }
+      .muted { fill: #9aa9ba; font-size: 15px; }
+    </style>
+  </defs>
+
+  <rect width="1700" height="1260" fill="url(#bg)"/>
+  <circle cx="1560" cy="90" r="170" fill="#22d3ee" opacity=".06"/>
+  <circle cx="90" cy="1150" r="210" fill="#a78bfa" opacity=".05"/>
+
+  <text x="70" y="67" class="title">KHATTRI SUPREME V1</text>
+  <text x="70" y="104" class="subtitle">Fully autonomous 24/7 — target system ka seedha chart</text>
+  <rect x="1310" y="49" width="320" height="42" rx="21" fill="#7c2d12"/>
+  <text x="1470" y="76" text-anchor="middle" class="badge">TARGET DESIGN • ABHI LIVE NAHI</text>
+
+  <rect x="70" y="140" width="1560" height="132" rx="22" fill="url(#control)" stroke="#5eead4" stroke-opacity=".45" filter="url(#shadow)"/>
+  <text x="850" y="184" text-anchor="middle" class="boxTitle">EK HI CONTROL ROOM — 24/7</text>
+  <text x="850" y="218" text-anchor="middle" class="body">Scheduler  •  Har channel ki alag queue  •  Health checks  •  Safe retry  •  Telegram alerts</text>
+  <text x="850" y="247" text-anchor="middle" class="small">Control room sabko dekhega; content, source, login ya publishing lane share nahi karega.</text>
+
+  <path d="M850 272 V304 H222 V329 M850 304 H541 V329 M850 304 H860 V329 M850 304 H1179 V329 M850 304 H1498 V329" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-opacity=".75"/>
+  <circle cx="222" cy="329" r="5" fill="#7dd3fc"/><circle cx="541" cy="329" r="5" fill="#7dd3fc"/><circle cx="860" cy="329" r="5" fill="#7dd3fc"/><circle cx="1179" cy="329" r="5" fill="#7dd3fc"/><circle cx="1498" cy="329" r="5" fill="#7dd3fc"/>
+
+  <!-- CH1 -->
+  <rect x="70" y="329" width="304" height="424" rx="20" fill="#17283d" stroke="#60a5fa" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="70" y="329" width="304" height="62" rx="20" fill="#1d4ed8"/>
+  <path d="M70 371 H374 V391 H70 Z" fill="#1d4ed8"/>
+  <text x="222" y="368" text-anchor="middle" class="laneTitle">CH1 • YouTube</text>
+  <text x="94" y="429" class="laneText">Maujooda CH1 setup</text>
+  <text x="94" y="460" class="laneText">Apni alag lane / rules</text>
+  <line x1="94" y1="482" x2="350" y2="482" stroke="#334155"/>
+  <text x="94" y="518" class="laneText">One Roof par status dikhe</text>
+  <text x="94" y="549" class="laneText">Purana setup na badle</text>
+  <rect x="94" y="594" width="256" height="104" rx="14" fill="#102033" stroke="#3b82f6" stroke-opacity=".6"/>
+  <text x="222" y="630" text-anchor="middle" class="small">LOCKED / STATUS ONLY</text>
+  <text x="222" y="659" text-anchor="middle" class="small">Koi naya publish control nahi</text>
+
+  <!-- CH2 -->
+  <rect x="389" y="329" width="304" height="424" rx="20" fill="#17283d" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="389" y="329" width="304" height="62" rx="20" fill="#a16207"/>
+  <path d="M389 371 H693 V391 H389 Z" fill="#a16207"/>
+  <text x="541" y="368" text-anchor="middle" class="laneTitle">CH2 • YouTube</text>
+  <text x="413" y="425" class="laneText">Apni original story</text>
+  <text x="413" y="455" class="laneText">Script → video → QC</text>
+  <rect x="413" y="477" width="256" height="92" rx="14" fill="#302814" stroke="#fbbf24" stroke-opacity=".7"/>
+  <text x="541" y="512" text-anchor="middle" class="laneText">30-sec preview</text>
+  <text x="541" y="539" text-anchor="middle" class="small">Telegram: ACCEPT / REJECT</text>
+  <text x="413" y="607" class="laneText">ACCEPT → YouTube publish</text>
+  <text x="413" y="638" class="laneText">REJECT → edit karke dobara bhejo</text>
+  <text x="413" y="690" class="small">Publish se pehle rights + QC pass</text>
+
+  <!-- Facebook -->
+  <rect x="708" y="329" width="304" height="424" rx="20" fill="#17283d" stroke="#60a5fa" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="708" y="329" width="304" height="62" rx="20" fill="#1d4ed8"/>
+  <path d="M708 371 H1012 V391 H708 Z" fill="#1d4ed8"/>
+  <text x="860" y="368" text-anchor="middle" class="laneTitle">Facebook</text>
+  <text x="732" y="425" class="laneText">Sirf approved CH2 source</text>
+  <text x="732" y="455" class="laneText">Facebook ke liye native edit</text>
+  <line x1="732" y1="477" x2="988" y2="477" stroke="#334155"/>
+  <text x="732" y="513" class="laneText">Apni alag queue</text>
+  <text x="732" y="544" class="laneText">Apna Page / login</text>
+  <rect x="732" y="589" width="256" height="78" rx="14" fill="#102033" stroke="#3b82f6" stroke-opacity=".6"/>
+  <text x="860" y="623" text-anchor="middle" class="small">CH2 ke alawa koi source nahi</text>
+  <text x="860" y="649" text-anchor="middle" class="small">Facebook par alag publish</text>
+
+  <!-- CH3 -->
+  <rect x="1027" y="329" width="304" height="424" rx="20" fill="#17283d" stroke="#c4b5fd" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="1027" y="329" width="304" height="62" rx="20" fill="#6d28d9"/>
+  <path d="M1027 371 H1331 V391 H1027 Z" fill="#6d28d9"/>
+  <text x="1179" y="368" text-anchor="middle" class="laneTitle">CH3 • YouTube</text>
+  <text x="1051" y="425" class="laneText">Khud ki research</text>
+  <text x="1051" y="455" class="laneText">Apne sources / fact-check</text>
+  <line x1="1051" y1="477" x2="1307" y2="477" stroke="#334155"/>
+  <text x="1051" y="513" class="laneText">Apna script + video</text>
+  <text x="1051" y="544" class="laneText">Apna channel / queue</text>
+  <rect x="1051" y="589" width="256" height="78" rx="14" fill="#102033" stroke="#8b5cf6" stroke-opacity=".65"/>
+  <text x="1179" y="623" text-anchor="middle" class="small">CH2 / Facebook se alag</text>
+  <text x="1179" y="649" text-anchor="middle" class="small">CH3 par alag publish</text>
+
+  <!-- Instagram -->
+  <rect x="1346" y="329" width="284" height="424" rx="20" fill="#17283d" stroke="#fb7185" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="1346" y="329" width="284" height="62" rx="20" fill="#be185d"/>
+  <path d="M1346 371 H1630 V391 H1346 Z" fill="#be185d"/>
+  <text x="1488" y="368" text-anchor="middle" class="laneTitle">Instagram</text>
+  <text x="1370" y="425" class="laneText">Apna alag content</text>
+  <text x="1370" y="455" class="laneText">Apni identity / rights</text>
+  <line x1="1370" y1="477" x2="1606" y2="477" stroke="#334155"/>
+  <text x="1370" y="513" class="laneText">Reel banana + QC</text>
+  <text x="1370" y="544" class="laneText">Apni alag queue / login</text>
+  <rect x="1370" y="589" width="236" height="78" rx="14" fill="#102033" stroke="#f43f5e" stroke-opacity=".65"/>
+  <text x="1488" y="623" text-anchor="middle" class="small">Cross-post nahi</text>
+  <text x="1488" y="649" text-anchor="middle" class="small">Instagram par alag publish</text>
+
+  <rect x="70" y="785" width="760" height="188" rx="20" fill="#17283d" stroke="#34d399" stroke-opacity=".7" stroke-width="2"/>
+  <text x="100" y="824" class="section">Safety gate — post se pehle</text>
+  <text x="100" y="859" class="safety">• Rights / permission check + video quality check</text>
+  <text x="100" y="889" class="safety">• Telegram par 30-sec clip: ACCEPT ya REJECT</text>
+  <text x="100" y="919" class="safety">• REJECT ya doubt ho to rukna; bina check ke dobara post nahi</text>
+  <text x="100" y="947" class="small">Ek channel fail ho to baaki channels ki lane mix na ho.</text>
+
+  <rect x="850" y="785" width="780" height="188" rx="20" fill="#17283d" stroke="#38bdf8" stroke-opacity=".7" stroke-width="2"/>
+  <text x="880" y="824" class="section">Asli 24/7 chalne ke liye</text>
+  <text x="880" y="859" class="safety">• Hamesha chalne wala reliable server/host</text>
+  <text x="880" y="889" class="safety">• Har channel ki apni queue, login aur publisher</text>
+  <text x="880" y="919" class="safety">• Uptime monitor, failure alert, safe recovery</text>
+  <text x="880" y="947" class="small">Sirf 6-hour GitHub check ka matlab 24/7 production nahi.</text>
+
+  <rect x="70" y="995" width="1560" height="60" rx="16" fill="#111d2c" stroke="#64748b" stroke-opacity=".6"/>
+  <text x="100" y="1032" class="body"><tspan font-weight="800" fill="#f8fafc">Trading:</tspan> alag aur LOCKED — content channels se koi connection nahi.</text>
+
+  <rect x="70" y="1080" width="1560" height="112" rx="18" fill="#3b1d24" stroke="#fb7185" stroke-opacity=".8"/>
+  <text x="100" y="1120" class="footer">ABHI KI HAQEEQAT: ye target chart hai, live system nahi.</text>
+  <text x="100" y="1152" class="body">Repo check: non-CH1 channels mein 0/4 ready; CH1 ki current live status alag se verify nahi hui.</text>
+  <text x="100" y="1180" class="small">Pehle build + owner setup chahiye; tabhi is target ko real 24/7 operation kaha ja sakta hai.</text>
+</svg>

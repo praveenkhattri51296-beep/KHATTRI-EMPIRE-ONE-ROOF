@@ -1,0 +1,78 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_PILLAR_BRAND_SIGNATURE_CONTRACT_V1",
+  "version": 1,
+  "scope": "UNIT_SCOPED_VISUAL_IDENTITY_WATERMARK_BRANDING_AND_DISCLOSURE",
+  "release_authority_contract": "config/pillar-security-contract.json",
+  "global_rules": {
+    "brand_assets_shared_between_units": false,
+    "missing_brand_asset_means_invent_one": false,
+    "missing_brand_asset_blocks_local_preparation": false,
+    "missing_brand_asset_blocks_live_publishing": true,
+    "visual_signature_grants_owner_authorization": false,
+    "identity_must_match_its_channel_contract": true,
+    "preview_or_watermark_is_rights_clearance": false
+  },
+  "profiles": [
+    {
+      "id": "CH1",
+      "identity_contract": "config/ch1-control-contract.json",
+      "identity_state": "OWNER_EXISTING_PROTECTED",
+      "display_label": "Unfortunately Human",
+      "watermark_rule": "REUSE_ONLY_EXISTING_OWNER_APPROVED_ASSETS_NO_CHANGE",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "INHERIT_EXISTING_OWNER_POLICY_NO_NEW_CLAIM",
+      "public_output_allowed_by_this_panel": false
+    },
+    {
+      "id": "CH2",
+      "identity_contract": "config/toonbaazi-channel-lock.json",
+      "identity_state": "IDENTITY_LOCKED_TOONBAAZI",
+      "display_label": "Toonbaazi",
+      "watermark_rule": "USE_ONLY_AN_EXISTING_APPROVED_TOONBAAZI_ASSET",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "INHERIT_EXISTING_CH2_AND_PLATFORM_RULES",
+      "public_output_allowed_by_this_panel": false
+    },
+    {
+      "id": "FACEBOOK",
+      "identity_contract": "config/facebook-content-strategy.json",
+      "identity_state": "LOCAL_POLICY_ONLY",
+      "display_label": "Facebook",
+      "watermark_rule": "FACEBOOK_NATIVE_BRANDING_OVERLAY_REQUIRED_ASSET_NOT_SELECTED",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "REQUIRE_HASH_BOUND_CH2_SOURCE_RELEASE_NO_UNVERIFIED_ORIGIN_OR_RIGHTS_CLAIM",
+      "public_output_allowed_by_this_panel": false
+    },
+    {
+      "id": "INSTAGRAM",
+      "identity_contract": "config/instagram-persona-strategy.json",
+      "identity_state": "DRAFT_PENDING_CANON_RESOLUTION",
+      "display_label": null,
+      "watermark_rule": "OWNER_CANON_AND_INSTAGRAM_ASSET_REQUIRED_BEFORE_FINAL_MARK",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "VISIBLE_AI_DISCLOSURE_REQUIRED",
+      "public_output_allowed_by_this_panel": false
+    },
+    {
+      "id": "CH3",
+      "identity_contract": "config/ch3-content-direction.json",
+      "identity_state": "DRAFT_ONLY_NOT_CANON",
+      "display_label": "CH3 Research Desk",
+      "watermark_rule": "CH3_OWN_APPROVED_ASSET_ONLY_ASSET_NOT_SELECTED",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "VISIBLE_AI_DISCLOSURE_REQUIRED",
+      "public_output_allowed_by_this_panel": false
+    },
+    {
+      "id": "TRADING",
+      "identity_contract": "config/canon-continuity-registry.json",
+      "identity_state": "LOCKED_NO_PUBLIC_OUTPUT",
+      "display_label": null,
+      "watermark_rule": "NO_PUBLIC_CONTENT_OR_BRANDING_WHILE_LOCKED",
+      "watermark_asset_ref": null,
+      "disclosure_rule": "INTERNAL_STATUS_ONLY_NO_FINANCIAL_OUTPUT",
+      "public_output_allowed_by_this_panel": false
+    }
+  ],
+  "truth": "This contract records per-unit branding/disclosure rules and empty asset slots. It does not create a logo, select a watermark, clear rights, resolve canon, grant consent, or authorize publication. Cryptographic approval is a separate control and is not implemented as a visual mark."
+}

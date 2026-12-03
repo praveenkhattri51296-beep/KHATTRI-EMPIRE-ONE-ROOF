@@ -7,9 +7,9 @@ This is CH3's own gate, shaped around CH3's own decided strategy: a
 config/ch3-content-direction.json), independent of CH2's IP/voices/rights.
 It does not approve anything by itself — `evaluate_asset` only returns pass/
 fail plus named reasons, matching the owner's "automatic machine checks, no
-rubber-stamp" rule. It reuses CH1's existing fearbait-term/hook-pattern
-checks (scripts/ch1_launch_schedule_gate.py) instead of re-implementing that
-logic, since the same packaging-safety rule applies to every channel.
+rubber-stamp" rule. It uses the channel-neutral fearbait-term and hook-pattern
+checks in `scripts/content_safety_checks.py`, keeping this quality gate
+independent of CH1 files and control logic.
 
 Voice and rights evidence come from CH3's own files
 (config/ch3-voice-identity.json, config/ch3-asset-rights-ledger.json), never
@@ -35,9 +35,9 @@ ALLOWED_VOICE_IDENTITY_STATES = ("SYSTEM_SELECTED", "OWNER_CONFIRMED_LOCKED")
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch1_launch_schedule_gate import YOU_HOOK_RE, fearbait_terms
+    from scripts.content_safety_checks import YOU_HOOK_RE, fearbait_terms
 except ModuleNotFoundError:
-    from ch1_launch_schedule_gate import YOU_HOOK_RE, fearbait_terms
+    from content_safety_checks import YOU_HOOK_RE, fearbait_terms
 
 
 def evaluate_asset(asset: dict[str, Any], voice_identity: dict[str, Any] | None = None) -> dict[str, Any]:

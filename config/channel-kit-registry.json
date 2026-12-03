@@ -1,0 +1,32 @@
+{
+  "schema": "CHANNEL_KIT_REGISTRY_V1",
+  "version": 1,
+  "managed_channels": ["CH2", "Facebook", "CH3", "Instagram"],
+  "excluded_channels": {
+    "CH1": "Excluded from non-CH1 production kits to preserve its separate owner-controlled lane; CH1 remains in the One Roof status roster without write, dispatch, or production integration."
+  },
+  "roof_status_only_channels": {
+    "CH1": {
+      "mode": "OWNER_PROTECTED_READ_ONLY_GITHUB_ACTIONS_RUN_METADATA",
+      "workflow_files": [
+        "ch1-channel-id-lookup.yml",
+        "ch1-daily-produce.yml",
+        "ch1-produce-artifact-inspect.yml",
+        "ch1-publish-approved.yml",
+        "ch1-telegram-diagnostic.yml"
+      ],
+      "workflow_source_read": false,
+      "workflow_logs_or_artifacts_read": false,
+      "workflow_execution_or_dispatch": false,
+      "write_scope": "DENY",
+      "readiness_attested": false
+    }
+  },
+  "kits": {
+    "CH2": "channel-kits/ch2/kit.json",
+    "Facebook": "channel-kits/facebook/kit.json",
+    "CH3": "channel-kits/ch3/kit.json",
+    "Instagram": "channel-kits/instagram/kit.json"
+  },
+  "runtime_truth": "Kit definitions and scheduled checks do not prove a 24/7 process is installed, running, healthy, or authorized to publish. Live operation requires a durable owner-controlled runtime and fresh independent heartbeat evidence."
+}

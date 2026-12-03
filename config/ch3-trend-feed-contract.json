@@ -1,0 +1,12 @@
+{
+  "schema": "CH3_TREND_FEED_CONTRACT_V1",
+  "channel": "CH3",
+  "feed_state": "CONTRACT_ONLY_NO_SOURCE_ADAPTER",
+  "allowed_channels": ["CH3"],
+  "required_signal_fields": ["signal_id", "topic", "observed_at_utc", "source_url", "snapshot_path", "snapshot_sha256", "evidence_state"],
+  "freshness_hours_max": 72,
+  "max_snapshot_bytes": 1000000,
+  "require_https_source": true,
+  "require_hash_bound_snapshot": true,
+  "truth": "Contract only; there is no live feed adapter or signal data. This does not prove source authenticity or factual correctness."
+}

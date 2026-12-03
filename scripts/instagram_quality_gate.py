@@ -7,7 +7,8 @@ a *disclosed* AI/animated brand extension of Toonbaazi (see
 config/instagram-persona-strategy.json) — the undisclosed human-passing
 avatar option was already rejected for policy/takedown risk, so this gate
 actively enforces the disclosure instead of trusting it stays true forever.
-Reuses CH1's fearbait-term check instead of re-implementing it.
+Reuses the channel-neutral fearbait-term check in
+`scripts/content_safety_checks.py`.
 """
 from __future__ import annotations
 
@@ -23,9 +24,9 @@ AI_DISCLOSURE_MARKERS = ("ai", "animated", "cgi", "generated")
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch1_launch_schedule_gate import fearbait_terms
+    from scripts.content_safety_checks import fearbait_terms
 except ModuleNotFoundError:
-    from ch1_launch_schedule_gate import fearbait_terms
+    from content_safety_checks import fearbait_terms
 
 
 def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:

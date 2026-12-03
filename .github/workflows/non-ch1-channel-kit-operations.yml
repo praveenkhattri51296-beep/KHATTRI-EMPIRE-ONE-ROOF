@@ -1,0 +1,358 @@
+name: KHATTRI SUPREME V1 — One Roof Master Control Panel (read-only)
+
+# One GitHub-first status/control plane with independent, least-privilege jobs.
+# The CH2 publishing workflow remains a separate pillar lane with its own
+# narrowly scoped secrets; it is not called by this read-only workflow.
+# CH1 remains owner-protected: its marker job has no permissions. The report
+# job uses actions:read for this control-plane heartbeat and fixed CH1 workflow
+# run metadata only; it does not read CH1 source/logs/artifacts or dispatch it.
+# Its ephemeral read token is scoped to the report-generation step only.
+# Trading has a fixed locked marker. No job publishes, trades, reads
+# platform/channel secrets, or shares a queue. GitHub schedules are best-effort.
+# Run artifacts contain only
+# sanitized status reports (14-day retention), never media or credentials.
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: shared-six-pillar-control-plane
+  cancel-in-progress: false
+
+jobs:
+  roof_audit:
+    name: Roof contracts and system map (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.set_state.outputs.state }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Validate non-CH1 trust-root and managed-vault safety declarations
+        run: python3 scripts/pillar_security_contract_gate.py > /dev/null
+
+      - name: Evaluate the six-pillar architecture and existing kit contracts
+        id: audit
+        run: python3 scripts/supreme_v1_system_audit.py > "$RUNNER_TEMP/supreme-v1-system-audit.json"
+
+      - name: Expose only the fixed audit state to the aggregate report
+        id: set_state
+        run: |
+          python3 - "$RUNNER_TEMP/supreme-v1-system-audit.json" <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          allowed = {"READY", "TARGET_NOT_OPERATIONAL", "AUDIT_INVALID"}
+          state = report.get("state") if report.get("state") in allowed else "UNKNOWN"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"state={state}\n")
+          if report.get("ok") is not True:
+              raise SystemExit(1)
+          PY
+
+      - name: Add bounded roof-audit summary
+        run: python3 scripts/one_roof_github_summary.py "$RUNNER_TEMP/supreme-v1-system-audit.json" >> "$GITHUB_STEP_SUMMARY"
+
+  ch1_status:
+    name: CH1 protected status-only marker
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    outputs:
+      state: ${{ steps.status.outputs.state }}
+    steps:
+      - name: Record the immutable CH1 exclusion
+        id: status
+        run: |
+          echo "state=OWNER_PROTECTED_STATUS_ONLY" >> "$GITHUB_OUTPUT"
+          echo "CH1 remains protected and status-only. No checkout, secret, write, dispatch, or account/runtime access is granted."
+
+  ch2_preflight:
+    name: CH2 Toonbaazi control gate (no publisher credentials)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.gate.outputs.state }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Evaluate CH2 control and kit gates without turning a safe hold into a workflow error
+        id: gate
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.ch2_control_gate import evaluate as evaluate_control
+          from scripts.ch2_publish_authority_gate import evaluate as evaluate_publish
+          from scripts.channel_kit_operations_gate import evaluate as evaluate_kits
+
+          root = Path.cwd()
+          control, control_failures = evaluate_control(root)
+          authority = evaluate_publish(root)
+          if (
+              control.get("version") != 1
+              or control.get("overall") not in {"READY", "BLOCKED"}
+              or not isinstance(control_failures, list)
+          ):
+              raise SystemExit("CH2 control gate returned an invalid report")
+          boundaries = control.get("boundaries")
+          if not isinstance(boundaries, dict) or any(
+              boundaries.get(field) is not False
+              for field in ("youtube_write_authorized", "flips_external_publish_authorized", "credentials_or_tokens_included")
+          ):
+              raise SystemExit("CH2 control gate reported an unsafe boundary")
+          if (
+              authority.get("schema") != "CH2_PUBLISH_AUTHORITY_GATE_V1"
+              or authority.get("publish_authorized") is not False
+              or authority.get("publish_attempted") is not False
+              or authority.get("publishing_performed") is not False
+              or authority.get("external_network_calls") != 0
+          ):
+              raise SystemExit("CH2 publish-authority gate reported an unsafe boundary")
+
+          report = evaluate_kits(root, channel="CH2")
+          if report.get("contracts_valid") is not True:
+              raise SystemExit("CH2 kit contracts are invalid; see roof audit")
+          rows = [row for row in report.get("channels", []) if row.get("channel") == "CH2"]
+          if len(rows) != 1:
+              raise SystemExit("CH2 kit status is missing or ambiguous")
+          row = rows[0]
+          blockers = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
+          state = "GATES_READY_PUBLISH_NOT_RUN" if row.get("state") == "READY" else "BLOCKED"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"state={state}\n")
+          print(json.dumps({
+              "state": state,
+              "control_gate_state": control["overall"],
+              "publish_gate_state": authority["state"],
+              "blocker_count": len(blockers),
+              "publish_authorized": False,
+              "publishing_performed": False,
+          }))
+          PY
+
+  facebook_preflight:
+    name: Facebook separate-team CH2-release preflight (no Meta publisher)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.gate.outputs.state }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Verify Facebook's CH2-only source boundary and local readiness
+        id: gate
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.channel_kit_operations_gate import evaluate
+          report = evaluate(Path.cwd(), channel="Facebook")
+          if report.get("contracts_valid") is not True:
+              raise SystemExit("Facebook team/source-release contracts are invalid; see the roof audit")
+          rows = [row for row in report.get("channels", []) if row.get("channel") == "Facebook"]
+          if len(rows) != 1:
+              raise SystemExit("Facebook kit status is missing or ambiguous")
+          row = rows[0]
+          issues = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
+          text = " ".join(str(item).casefold() for item in issues)
+          if any(term in text for term in ("source-release", "blocked upstream", "ch2 review", "rights gate")):
+              state = "BLOCKED_NO_VERIFIED_CH2_RELEASE"
+          elif any("publisher" not in str(item).casefold() and "24/7 runtime" not in str(item).casefold() for item in issues):
+              state = "BLOCKED_FACEBOOK_PRODUCTION_NOT_READY"
+          else:
+              state = "BLOCKED_NO_FACEBOOK_PUBLISHER"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"state={state}\n")
+          print(json.dumps({
+              "state": state,
+              "team_boundary": "FACEBOOK_TEAM_AND_TOOLCHAIN_SEPARATE_FROM_CH2",
+              "source_boundary": "CH2_HASH_BOUND_RELEASE_ONLY",
+              "blocker_count": len(issues),
+              "publish_authorized": False,
+              "publishing_performed": False,
+          }))
+          PY
+
+  instagram_preflight:
+    name: Instagram independent-content preflight (no publisher)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.gate.outputs.state }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Evaluate Instagram's isolated kit and readiness artifacts
+        id: gate
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.channel_kit_operations_gate import evaluate
+          report = evaluate(Path.cwd(), channel="Instagram")
+          row = report["channels"][0]
+          blockers = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
+          non_publisher_blockers = [
+              item for item in blockers
+              if "24/7 runtime" not in str(item).casefold()
+              and "graph api publisher and account binding" not in str(item).casefold()
+          ]
+          state = "BLOCKED_INDEPENDENT_CONTENT_NOT_READY" if non_publisher_blockers else "BLOCKED_NO_INSTAGRAM_PUBLISHER"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"state={state}\n")
+          print(json.dumps({"state": state, "blocker_count": len(blockers), "source_channels": [], "publishing_performed": False}))
+          PY
+
+  ch3_preflight:
+    name: CH3 independent research and fact-check preflight (no publisher)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      state: ${{ steps.gate.outputs.state }}
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Evaluate CH3's isolated research and fact-check gates
+        id: gate
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.channel_kit_operations_gate import evaluate
+          report = evaluate(Path.cwd(), channel="CH3")
+          row = report["channels"][0]
+          blockers = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
+          text = [str(item).casefold() for item in blockers]
+          if any("trend feed" in item or "research feed" in item for item in text):
+              state = "BLOCKED_NO_LIVE_RESEARCH_FEED"
+          elif any("fact verification" in item or "independent fact-check" in item for item in text):
+              state = "BLOCKED_INDEPENDENT_FACT_CHECK"
+          elif any("publisher" in item for item in text):
+              state = "BLOCKED_NO_CH3_PUBLISHER"
+          else:
+              state = "BLOCKED_CH3_PREREQUISITES"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"state={state}\n")
+          print(json.dumps({"state": state, "blocker_count": len(blockers), "external_fetch_performed": False, "publishing_performed": False}))
+          PY
+
+  trading_lock:
+    name: Trading finance lock (no checkout or access)
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    outputs:
+      state: ${{ steps.status.outputs.state }}
+    steps:
+      - name: Record the existing CANON-FINANCE lock
+        id: status
+        run: |
+          echo "state=LOCKED_FINANCE_NO_AGENT_ACCESS" >> "$GITHUB_OUTPUT"
+          echo "Trading stays outside this workflow: no checkout, credentials, queue, exchange access, or execution."
+
+  report:
+    name: Aggregate health and store the sanitized run report
+    if: ${{ always() }}
+    needs:
+      - roof_audit
+      - ch1_status
+      - ch2_preflight
+      - facebook_preflight
+      - instagram_preflight
+      - ch3_preflight
+      - trading_lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Build the sanitized One Roof report and read-only CH1 run-metadata panel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PILLAR_CONTROL_PLANE_NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/pillar_control_plane_report.py --output "$RUNNER_TEMP/pillar-control-plane-report.json"
+
+      - name: Add the One Roof lane status table (read-only roll-up, no publishing)
+        run: python3 scripts/one_roof_lane_status.py --markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Store only the sanitized control-plane report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pillar-control-plane-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pillar-control-plane-report.json
+          retention-days: 14
+          if-no-files-found: error

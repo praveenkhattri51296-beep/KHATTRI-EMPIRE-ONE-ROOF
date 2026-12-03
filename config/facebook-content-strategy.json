@@ -12,5 +12,5 @@
     "This is the lowest-new-asset-cost way to get a real Facebook presence live, leaving room to add Facebook-native content later once CH2 output exists to learn from."
   ],
   "honesty_caveat": "This sandbox cannot browse Facebook directly to study current Page performance patterns; this is a reasoned starting direction pending scripts/facebook_crosspost_engine.py and real analytics on the owner's own machine.",
-  "owner_involvement": "none — this decision was made without asking the owner, per standing instruction."
+  "owner_involvement": "Owner confirmed Facebook has its own separate kit, tools and production team. This records the team boundary only; the existing CH2-only source allowlist and its exact-release gate remain unchanged."
 }

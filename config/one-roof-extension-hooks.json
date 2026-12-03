@@ -1,0 +1,71 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_EXTENSION_HOOKS_V1",
+  "version": 1,
+  "registration": {
+    "manifest_path_pattern": "extensions/<PILLAR>/<MODULE>/manifest.json",
+    "active_extensions": [],
+    "enabled_by_default": false,
+    "dynamic_imports_enabled": false,
+    "remote_code_loading_enabled": false,
+    "cross_pillar_inputs_default": false,
+    "protected_ch1_extension_allowed": false,
+    "trading_execution_extension_allowed": false
+  },
+  "hook_points": [
+    {
+      "id": "channel_manifest",
+      "scope": "ONE_PILLAR_PER_MANIFEST",
+      "default_enabled": false
+    },
+    {
+      "id": "source_provider",
+      "scope": "PILLAR_ALLOWLISTED_SOURCES_ONLY",
+      "default_enabled": false
+    },
+    {
+      "id": "content_pipeline",
+      "scope": "PILLAR_LOCAL_INPUTS_AND_OUTPUTS",
+      "default_enabled": false
+    },
+    {
+      "id": "render_adapter",
+      "scope": "PILLAR_BRAND_AND_RIGHTS_CONTRACT",
+      "default_enabled": false
+    },
+    {
+      "id": "rights_gate",
+      "scope": "EXACT_ASSET_AND_PILLAR_CONTRACT",
+      "default_enabled": false
+    },
+    {
+      "id": "quality_gate",
+      "scope": "PILLAR_LOCAL_QC_CONTRACT",
+      "default_enabled": false
+    },
+    {
+      "id": "publisher_adapter",
+      "scope": "PILLAR_BOUND_AND_OWNER_AUTHORIZED_ONLY",
+      "default_enabled": false
+    },
+    {
+      "id": "storage_adapter",
+      "scope": "APPROVED_RELEASE_RECORDS_AND_BACKUP_ONLY",
+      "default_enabled": false
+    },
+    {
+      "id": "status_notifier",
+      "scope": "SANITIZED_READ_ONLY_STATUS_ONLY",
+      "default_enabled": false
+    }
+  ],
+  "enablement_requirements": [
+    "Explicit registry entry and reviewed versioned manifest",
+    "Pillar-specific source allowlist, identity contract, queue, and secret namespace",
+    "Contract tests and least-privilege workflow permissions",
+    "No secrets or raw media in status reports or artifacts",
+    "Publisher adapters remain disabled until the pillar's real account binding, rights, and authority checks exist",
+    "No hook may read or mutate CH1 through the shared roof",
+    "No Trading hook may access financial data, credentials, accounts, or execution"
+  ],
+  "truth": "This is a declarative extension contract only. There is no plugin loader, active plugin, remote code execution, or automatic activation. New modules can be added without mixing channel assets by registering a separate pillar-scoped manifest and tests."
+}

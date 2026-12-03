@@ -1,0 +1,8 @@
+{
+  "schema": "CH3_TREND_SIGNALS_V1",
+  "channel": "CH3",
+  "feed_state": "EMPTY_NO_LIVE_SOURCE",
+  "signals": [],
+  "network_fetch_performed": false,
+  "truth": "Empty local feed template only. It contains no live trend research, source snapshots, or evidence."
+}

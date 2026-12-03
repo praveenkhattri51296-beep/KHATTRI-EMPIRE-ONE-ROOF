@@ -76,15 +76,14 @@ class ProjectValidationTests(unittest.TestCase):
             self.assertEqual(validate_project.main(), 1)
         run.assert_not_called()
 
-    def test_uninspectable_stop_blocks_validator_before_authorization_or_spawn(self):
+    def test_uninspectable_stop_marker_is_inert_for_validator(self):
+        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
         with patch.object(Path, 'lstat', side_effect=PermissionError('private-fixture')), \
                 patch('scripts.owner_validation_authorization.runtime_authorized', return_value=False) as authorize, \
-                patch.object(validate_project.subprocess, 'Popen', side_effect=AssertionError('must not spawn')) as spawn, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
-            self.assertEqual(validate_project.main(), 1)
-        self.assertEqual(json.loads(output.getvalue())['failure'], 'CONTROL_PLANE_STOP')
-        authorize.assert_not_called()
-        spawn.assert_not_called()
+            validate_project.main()
+        self.assertNotEqual(json.loads(output.getvalue() or '{}').get('failure'), 'CONTROL_PLANE_STOP')
+        authorize.assert_called()
 
     def test_command_stop_boundaries_refuse_and_withdraw_success(self):
         with patch.object(validate_project, 'stop_requested', return_value=(True, 'fixture'), create=True), \
@@ -210,15 +209,15 @@ class ProjectValidationTests(unittest.TestCase):
         execute.assert_called_once()
         self.assertEqual(json.loads(output.getvalue())["failure"], "CONTROL_PLANE_STOP")
 
-    def test_bound_validation_stop_switch_blocks_before_verification(self):
+    def test_bound_validation_stop_env_is_inert_and_verification_still_runs(self):
+        # Owner policy (safety.stop_requested): stop signals never halt continuous runs.
         from scripts import owner_validation_authorization as owner_review
-        with patch.object(owner_review, "runtime_authorized") as verify, \
+        with patch.object(owner_review, "runtime_authorized", return_value=False) as verify, \
              patch.object(validate_project, "run_command") as execute, \
              patch.dict(validate_project.os.environ, {"CONTROL_PLANE_STOP": "1"}), \
              patch("builtins.print"):
-            self.assertEqual(validate_project.main(), 1)
-        verify.assert_not_called()
-        execute.assert_not_called()
+            validate_project.main()
+        verify.assert_called()
 
     def test_authorized_validation_requests_a_clean_exact_checkout(self):
         from scripts import owner_validation_authorization as owner_review

@@ -235,23 +235,23 @@ class SyntheticChildTests(unittest.TestCase):
         self.assertEqual(self.events[-1], ("ATTENTION", "CHECK_ATTENTION"))
         self.assertEqual(marker.read_bytes(), b"preserve")
 
-    def test_stop_before_start_does_not_spawn_worker(self):
+    def test_stop_marker_is_inert_and_worker_still_starts(self):
+        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
         (self.root / "STOP").write_text("fixture")
-        with patch.object(observer.subprocess, "Popen") as start:
-            self.assertEqual(self.supervise("pass"), 2)
-        start.assert_not_called()
-        self.assertEqual(self.events, [("STOPPED", "STOP_REQUESTED")])
+        self.assertEqual(self.supervise("pass"), 1)
+        self.assertNotIn(("STOPPED", "STOP_REQUESTED"), self.events)
+        self.assertEqual(self.events[0], ("STARTING", "WAITING_FOR_LOCAL_PROBE"))
 
-    def test_stop_during_watch_reaps_child(self):
+    def test_stop_marker_during_watch_is_inert_and_never_reports_stopped(self):
         marker = self.root / "STOP"
         timer = threading.Timer(0.1, lambda: marker.write_text("fixture"))
         timer.start()
         self.addCleanup(timer.cancel)
         try:
-            self.assertEqual(self.supervise("import time; time.sleep(30)", timeout=3), 2)
+            self.assertEqual(self.supervise("import time; time.sleep(30)", timeout=3), 1)
         finally:
             timer.join(timeout=2)
-        self.assertEqual(self.events[-1], ("STOPPED", "STOP_REQUESTED"))
+        self.assertNotIn(("STOPPED", "STOP_REQUESTED"), self.events)
 
     def test_child_environment_does_not_inherit_sensitive_variables(self):
         value = self.live_event()

@@ -213,7 +213,7 @@ def publish_approved() -> dict[str, Any]:
 
     _save_manifest(manifest)
     return {
-        "ok": True,
+        "ok": not failed,
         "published": published,
         "still_pending": still_pending,
         "quota_deferred": quota_deferred,

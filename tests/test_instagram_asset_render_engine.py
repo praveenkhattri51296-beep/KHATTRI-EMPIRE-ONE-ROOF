@@ -38,7 +38,7 @@ def _passing_draft(slot_id="IG-TEST-PASS"):
     return {
         "slot_id": slot_id,
         "generated_by": "instagram_content_pipeline_v1",
-        "draft_placeholder": True,
+        "draft_placeholder": False,
         "caption": (
             "Behind the scenes with the Toonbaazi crew \u2014 this is an AI-animated "
             "short from our studio, made with disclosed AI tools. More clips coming soon."
@@ -89,6 +89,17 @@ class TestProduceFirstPost:
         assert result["reason"] == "qc_failed"
         assert not (root / "instagram" / "production" / "first-post-manifest.json").is_file()
 
+    def test_structural_placeholder_fails_qc_and_never_writes_manifest(self, tmp_path):
+        root = _make_root(tmp_path)
+        draft = _passing_draft()
+        draft["draft_placeholder"] = True
+        draft_path = _write_draft(root, draft)
+        result = engine.produce_first_post(draft_path, root=root, **TINY_KW)
+        assert result["ok"] is False
+        assert result["reason"] == "qc_failed"
+        assert any("placeholder" in failure for failure in result["qc_failures"])
+        assert not (root / "instagram" / "production" / "first-post-manifest.json").exists()
+
     def test_missing_caption_fails_qc_and_never_writes_manifest(self, tmp_path):
         root = _make_root(tmp_path)
         draft = _passing_draft()
@@ -107,14 +118,9 @@ class TestProduceFirstPost:
         assert result["ok"] is False
         assert result["reason"].startswith("unreadable_draft")
 
-    def test_real_repo_draft_content_passes_qc_and_renders(self, tmp_path):
-        # Instagram's content is original (not cross-posted from CH2), so
-        # unlike CH3/Facebook it has no CH2 rights-clearance dependency and
-        # genuinely should pass QC and render today. This copies the real
-        # draft's *content* into an isolated tmp root rather than pointing
-        # at the real repo's instagram/production/ directories, so running
-        # the test suite never itself writes into the real repo as a side
-        # effect (promoting the real draft is a deliberate one-time action).
+    def test_real_repo_placeholder_draft_does_not_render(self, tmp_path):
+        # The committed example is an editorial scaffold, not a finished Reel.
+        # Copy it to a temporary root and prove it cannot pass as production.
         real_draft_path = ROOT / "instagram" / "production" / "drafts" / "IG-DRAFT-001.json"
         if not real_draft_path.is_file():
             pytest.skip("real Instagram draft not present in this checkout")
@@ -122,7 +128,9 @@ class TestProduceFirstPost:
         root = _make_root(tmp_path)
         draft_path = _write_draft(root, draft)
         result = engine.produce_first_post(draft_path, root=root, **TINY_KW)
-        assert result["ok"] is True
+        assert result["ok"] is False
+        assert result["reason"] == "qc_failed"
+        assert not (root / "instagram" / "production" / "first-post-manifest.json").exists()
 
 
 class TestCLI:

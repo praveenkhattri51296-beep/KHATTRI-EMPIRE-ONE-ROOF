@@ -1,0 +1,61 @@
+{
+  "schema": "CH2_FACEBOOK_SOURCE_RELEASE_CONTRACT_V1",
+  "version": 1,
+  "receipt_path": "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json",
+  "source_channel": "CH2",
+  "required_receipt_schema": "CH2_FACEBOOK_SOURCE_RELEASE_V1",
+  "required_review_checks": [
+    "authoritative_long_form_foundation",
+    "runtime_300_600",
+    "required_story_beats",
+    "khattri_consequential_not_compulsory_winner",
+    "golu_agency_and_payoff",
+    "rocky_competence_not_permanent_fool",
+    "original_plot_dialogue_and_composition_declaration",
+    "dangerous_cyber_instruction_absent",
+    "dark_comedy_target_review",
+    "title_thumbnail_promise_match",
+    "voice_consent_and_table_read",
+    "animatic_retention",
+    "asset_rights",
+    "render_technical_qc",
+    "owner_story_approval"
+  ],
+  "required_fields": [
+    "episode",
+    "source_channel",
+    "release_state",
+    "source_video_path",
+    "source_video_sha256",
+    "captions_srt_path",
+    "captions_srt_sha256",
+    "review_status_sha256",
+    "rights_gate_state",
+    "facebook_post_text",
+    "draft_placeholder"
+  ],
+  "ownership_boundary": {
+    "source_asset_owner": "CH2",
+    "source_release_receipt_writer": "CH2_RELEASE_PIPELINE_ONLY",
+    "facebook_native_output_owner": "FACEBOOK",
+    "facebook_production_team_and_toolchain_separate_from_ch2": true,
+    "facebook_may_consume_only_hash_bound_released_ch2_assets": true,
+    "facebook_may_write_or_upgrade_ch2_source_release": false,
+    "facebook_may_change_ch2_review_or_rights_state": false,
+    "credentials_shared_between_teams": false,
+    "work_queues_shared_between_teams": false,
+    "source_release_grants_facebook_publish_authority": false
+  },
+  "acceptance": {
+    "source_channel": "CH2",
+    "release_state": "READY",
+    "review_checks": "every value must be exactly pass and release_ready must be true",
+    "rights_gate_state": "VERIFIED",
+    "paths_must_resolve_inside_repository": true,
+    "file_hashes_must_be_recomputed": true,
+    "facebook_post_text_must_be_nonempty_and_nonplaceholder": true,
+    "draft_placeholder": false
+  },
+  "producer_requirement": "Only a CH2-owned release process may create this receipt after its own review and exact-asset rights gate pass. Facebook's separate production team may consume the exact released assets but must not write or upgrade the receipt, CH2 review, or CH2 rights state. No receipt writer, Facebook publisher, or cross-pillar credentials/queue are provisioned by this contract.",
+  "truth": "No receipt currently exists. This contract does not clear any CH2 asset, merge the teams, authorize Facebook publishing, or attest a deployed producer."
+}

@@ -1,0 +1,292 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_ARCHITECTURE_MAP_V1",
+  "version": 1,
+  "system_name": "KHATTRI SUPREME V1",
+  "map_state": "TARGET_AND_REPOSITORY_INVENTORY_ONLY_NOT_DEPLOYMENT",
+  "vision": {
+    "entertainment_pillar_count": 5,
+    "trading_pillar_count": 1,
+    "security_layer_target": 26,
+    "agent_target": 36,
+    "recurring_manual_work_target": "zero_after_owner-controlled_one-time_provisioning_and_policy",
+    "runtime_target": "24/7",
+    "target_is_currently_verified": false
+  },
+  "safety_boundary": {
+    "ch1_write_scope": "DENY",
+    "ch1_runtime_or_account_mutation": false,
+    "secret_values_in_repository_or_chat": false,
+    "agent_self_approval": false,
+    "agent_external_publish_by_default": false,
+    "agent_money_movement_by_default": false,
+    "reporting_a_missing_prerequisite_as_pass": false,
+    "signatures_granting_rights_or_account_authority": false
+  },
+  "pillars": [
+    {
+      "id": "CH1",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "preserve_existing_live_channel",
+      "repository_scope": "OWNER_PROTECTED_NO_WRITE",
+      "current_state": "OWNER_REPORTED_LIVE_NOT_REVERIFIED_HERE",
+      "source_policy": ["CH1 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "CH2",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "autonomous_Toonbaazi_production_and_publishing_after_authorized_provisioning",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH2 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "FACEBOOK",
+      "type": "entertainment",
+      "platform": "Meta Pages",
+      "user_target": "CH2-derived_Facebook-native_posts_after_authorized_provisioning",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH2 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "INSTAGRAM",
+      "type": "entertainment",
+      "platform": "Instagram Reels",
+      "user_target": "independent_Instagram_pillar",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "CANON_CONFLICT_RESERVED_PENDING_OWNER_CONCEPT",
+      "source_policy": [],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "CH3",
+      "type": "entertainment",
+      "platform": "YouTube",
+      "user_target": "standalone_disclosed_AI_research_desk",
+      "repository_scope": "SEPARATE_CHANNEL_KIT",
+      "current_state": "BLOCKED_OPERATIONAL_PER_READ_ONLY_GATE",
+      "source_policy": ["CH3 only"],
+      "publisher_enabled_by_this_map": false
+    },
+    {
+      "id": "TRADING",
+      "type": "trading",
+      "platform": "Owner-identified exchange/account required",
+      "user_target": "autonomous_trading_pillar",
+      "repository_scope": "SEALED_FROM_REPOSITORY_AGENT_ACCESS",
+      "current_state": "CANON_CONFLICT_TRADING_FINANCE_LOCKED",
+      "source_policy": [],
+      "publisher_enabled_by_this_map": false,
+      "money_movement_enabled_by_this_map": false
+    }
+  ],
+  "current_agent_inventory": {
+    "runtime_agent_names_configured": 12,
+    "creative_agent_names_configured": 22,
+    "configured_name_total": 34,
+    "target_agent_count": 36,
+    "counts_are_live_workers": false,
+    "money_or_trading_action_allowed": false,
+    "publish_action_allowed": false
+  },
+  "runtime": {
+    "target": "24/7",
+    "repository_schedule": "GitHub Actions best-effort scheduled checks",
+    "live_host_heartbeat_attested": false,
+    "durable_publisher_runtime_deployed": false,
+    "trading_runtime_deployed": false
+  },
+  "workflow_orchestration": {
+    "state": "GITHUB_ACTIONS_READ_ONLY_CONTROL_PLANE_PRESENT_NOT_LIVE_PRODUCTION_SERVICE",
+    "model": "ONE_SHARED_READ_ONLY_CONTROL_PLANE_WITH_SIX_ISOLATED_STATUS_JOBS_AND_SEPARATE_PILLAR_PRODUCTION_LANES",
+    "source_of_truth": "GitHub repository for code, policy, and workflow definitions",
+    "production_team_and_tool_inventory_source": "config/channel-kit-registry.json resolves the four non-CH1 kits and the CH1 status-only roster entry; this roof map does not duplicate team definitions",
+    "global_rules": {
+      "credentials_shared_between_pillars": false,
+      "queues_shared_between_pillars": false,
+      "cross_pillar_inputs_default": false,
+      "fail_closed": true,
+      "blind_publish_retry": false,
+      "master_plane_can_publish": false,
+      "master_plane_can_trade": false,
+      "telegram_chat_count_target": 1
+    },
+    "shared_workflows": [
+      {
+        "id": "control_plane_guard",
+        "path": ".github/workflows/control-plane.yml",
+        "schedule": "17 */6 * * *",
+        "mode": "HISTORICALLY_SCOPED_OWNER_VALIDATION; SCHEDULE_PUSH_AND_DISPATCH_REFUSE_PRE_CHECKOUT"
+      },
+      {
+        "id": "non_ch1_readiness",
+        "path": ".github/workflows/non-ch1-channel-kit-operations.yml",
+        "schedule": "0 */6 * * *",
+        "mode": "SIX_PILLAR_ISOLATED_READ_ONLY_JOBS_WITH_SANITIZED_REPORT",
+        "channels": ["CH1", "CH2", "Facebook", "Instagram", "CH3", "Trading"],
+        "jobs": ["roof_audit", "ch1_status", "ch2_preflight", "facebook_preflight", "instagram_preflight", "ch3_preflight", "trading_lock", "report"],
+        "default_permissions": "none",
+        "pillar_jobs_access": "per-job contents:read only where source checkout is required; CH1 marker and Trading receive none; report job alone has actions:read for allowlisted CH1 run metadata",
+        "report_access": ["actions:read", "contents:read"],
+        "ch1_workflow_metadata_read_scope": "FIXED_ALLOWLIST_GITHUB_ACTIONS_RUN_METADATA_ONLY; NO_SOURCE_LOG_ARTIFACT_SECRET_READ_OR_DISPATCH",
+        "publisher_or_financial_actions": false,
+        "report_artifact_retention_days": 14,
+        "contains_media_or_secrets": false
+      },
+      {
+        "id": "telegram_status",
+        "path": ".github/workflows/channel-readiness-notify.yml",
+        "schedule": "*/15 * * * *",
+        "mode": "PILLAR_AND_ROOF_FILE_STATUS_PLUS_READ_ONLY_ACTIONS_RUN_HISTORY",
+        "content_scope": ["CH1", "CH2", "CH3", "Instagram", "Facebook", "Trading", "roof audit"],
+        "best_effort": true,
+        "scheduled_owner_opt_in_required": true,
+        "default_branch_only": true,
+        "actions_permission": "actions:read",
+        "consolidated_telegram_stream": true,
+        "live_heartbeat": false
+      },
+      {
+        "id": "ch2_inbox_processor",
+        "path": ".github/workflows/ch2-daily-produce.yml",
+        "schedule": "30 */6 * * *",
+        "mode": "OWNER_GATED_EPHEMERAL_PRE_RENDERED_INBOX_PROCESSOR",
+        "scheduled_owner_opt_in_required": true,
+        "default_branch_only": true,
+        "workflow_creates_or_renders_episode": false,
+        "cross_run_queue_persistence": false,
+        "cross_run_publish_reconciliation": false,
+        "same_run_rerun_blocked": true,
+        "telegram_delivery": "CONSOLIDATED_NOTIFIER_ONLY"
+      }
+    ],
+    "existing_support_components": [
+      {"id": "single_channel_control_config", "evidence": ["config/control-plane.json"], "repository_state": "CONFIG_ONLY_SINGLE_CHANNEL_LOOPBACK", "reuse_boundary": "Existing Toonbaazi-only settings; external_publish/destructive_actions are false, but max_retries=3 and a 900-second cycle are configuration values, bind is 127.0.0.1, and this is not the six-pillar roof service or live proof."},
+      {"id": "control_plane_coverage_contract", "evidence": ["config/control-plane-coverage-contract.json"], "repository_state": "REPORT_ONLY_VERIFIER_COVERAGE", "reuse_boundary": "Checks wiring and bounded verifier coverage only; it does not prove owner consent, laptop/cloud mutation, publication, or deployment."},
+      {"id": "pipeline_registry", "evidence": ["config/pipeline-registry.json"], "repository_state": "FAIL_CLOSED_REPOSITORY_ALLOWLIST", "reuse_boundary": "Workflow/agent metadata only; three Actions pins were checked against their exact GitHub tag commits and action.yml Node runtime declarations on 2026-11-30. This does not establish a live service or complete pillar scheduler."},
+      {"id": "safe_improvement_queue", "evidence": ["config/safe-improvement-queue.json"], "repository_state": "SAFE_VERIFY_REPORT_ONLY", "reuse_boundary": "Bounded six-hour verifier queue (42-task ceiling, 240-second run ceiling, zero task retries); includes CH1 status/control checks but is not a production queue or pillar dispatcher."},
+      {"id": "synthetic_retry_planner", "evidence": ["autopilot/guardian_retry_policy.py"], "repository_state": "SYNTHETIC_ONLY", "reuse_boundary": "Fixture-only simulated suggestions; caller assumptions are not verified isolation or retry budgets. Do not wire it to real workloads or treat it as reconciliation."},
+      {"id": "legacy_heartbeat_probe", "evidence": ["scripts/heartbeat_watchdog.py"], "repository_state": "READ_ONLY_CONTENT_TIMESTAMP", "reuse_boundary": "Legacy content-timestamp probe only; no process ownership, uptime, relaunch authority, or live 24/7 heartbeat proof."},
+      {"id": "integration_health_snapshot", "evidence": ["state/integration-health.json"], "repository_state": "STALE_NOT_LIVE_HEALTH", "reuse_boundary": "Snapshot checked 2026-11-11 with production_runtime not_injected; stale connector claims are not fresh runtime or provider-health evidence."},
+      {"id": "local_secret_vault_safety_hold", "evidence": ["autopilot/secret_vault.py", "autopilot/pillar_secret_vault.py", "tests/test_pillar_secret_vault.py", "docs/SECRET-VAULT.md"], "repository_state": "LOCAL_ONLY_SAFETY_HOLD", "reuse_boundary": "Per-pillar local facade and synthetic tests are present, but the backing file vault remains explicitly not for live credentials and is not a managed per-pillar vault. No secrets were read or provisioned."},
+      {"id": "trinetra_owner_security_design", "evidence": ["config/trinetra-sovereign-mesh-contract.json"], "repository_state": "DESIGNED_NOT_DEPLOYED", "reuse_boundary": "Architecture contract only; no device agent, paired phone/laptop, remote access, or financial authority is deployed."},
+      {"id": "non_ch1_owner_approval_crypto", "evidence": ["scripts/pillar_owner_approval.py", "scripts/pillar_approval_nonce_store.py", "scripts/pillar_owner_approval_cli.py", "tests/test_pillar_owner_approval.py", "config/pillar-security-contract.json"], "repository_state": "LOCAL_CRYPTO_IMPLEMENTED_TESTED_NOT_PROVISIONED", "reuse_boundary": "Ed25519 verification, exact approval bindings, and a single-host replay-store prototype are tested with synthetic keys only; independent trust roots, production nonce storage, and publisher integration are absent."},
+      {"id": "pillar_security_contract_gate", "evidence": ["scripts/pillar_security_contract_gate.py", "config/pillar-security-contract.json", "tests/test_pillar_security_contract_gate.py"], "repository_state": "READ_ONLY_CONTRACT_GATE_TESTED_NOT_DEPLOYMENT", "reuse_boundary": "Checks repository declarations and prevents trust-root or managed-vault provisioning claims from being embedded there; does not contact providers, load secrets, or prove deployment."},
+      {"id": "ch1_workflow_metadata_bridge", "evidence": ["scripts/ch1_workflow_status.py", "scripts/pillar_control_plane_report.py", "tests/test_ch1_workflow_status.py"], "repository_state": "LOCAL_READ_ONLY_METADATA_IMPLEMENTED_NOT_LIVE", "reuse_boundary": "Fixed allowlist, GET-only GitHub Actions run-metadata bridge is unit-tested and wired to the sanitized One Roof report. Any one-off metadata lookup is a point-in-time observation only; the report does not read platform receipts, CH1 workflow source/logs/artifacts, dispatch workflows, or attest CH1 readiness."},
+      {"id": "one_roof_master_control_panel", "evidence": ["config/master-control-panel.json", "config/pillar-brand-signature-contract.json", "config/one-roof-extension-hooks.json", "scripts/master_control_panel_gate.py", "scripts/one_roof_lane_status.py", "scripts/one_roof_safe_paths.py", "scripts/one_roof_publish_outbox.py", "scripts/pillar_control_plane_report.py", "scripts/one_roof_github_summary.py", ".github/workflows/non-ch1-channel-kit-operations.yml", "tests/test_master_control_panel_gate.py", "tests/test_one_roof_lane_status.py", "tests/test_one_roof_safe_paths.py", "tests/test_one_roof_publish_outbox.py", "tests/test_one_roof_ch1_isolation.py", "tests/test_pillar_control_plane_report.py", "tests/test_one_roof_github_summary.py", "tests/test_one_roof_workflow_contract.py", "docs/MASTER-CONTROL-PANEL.md"], "repository_state": "READ_ONLY_CONTROL_PANEL_CONTRACTS_VALID_NOT_DEPLOYED", "reuse_boundary": "Six-unit status and module contracts are locally validated; vault references are names only, visual assets are unset, plugins are disabled, cloud writes are not wired, and no publisher or 24/7 runtime is proven."}
+    ],
+    "pillar_pipelines": [
+      {
+        "id": "CH1",
+        "mode": "OWNER_PROTECTED_INCLUDED_STATUS_ONLY_NO_WRITE",
+        "source_channels": ["CH1"],
+        "roof_status_scope": "READ_ONLY_FIXED_ALLOWLISTED_GITHUB_ACTIONS_RUN_METADATA",
+        "work_queue": {"path": null, "type": "none", "state": "STATUS_ONLY_NO_QUEUE"},
+        "publisher_enabled_by_master": false
+      },
+      {
+        "id": "CH2",
+        "mode": "OWNER_GATED_PRE_RENDERED_INBOX_PROCESSOR",
+        "workflow_path": ".github/workflows/ch2-daily-produce.yml",
+        "kit_registry_key": "CH2",
+        "source_channels": ["CH2"],
+        "work_queue": {"path": "runtime/ch2-autopilot/inbox", "type": "pre_rendered_video_inbox", "state": "EXPECTED_INPUT_NOT_PRESENT_NO_EPISODE_AUTHORING_OR_RENDERING", "persistence": "RUNNER_LOCAL_EPHEMERAL_NOT_CARRIED_ACROSS_RUNS"},
+        "publisher_enabled_by_master": false,
+        "cross_run_publish_reconciliation": false
+      },
+      {
+        "id": "FACEBOOK",
+        "mode": "LOCAL_PIPELINE_AND_QUEUE_NO_GRAPH_API_PUBLISHER",
+        "workflow_path": null,
+        "kit_registry_key": "Facebook",
+        "source_channels": ["CH2"],
+        "production_team_boundary": "OWNER_CONFIRMED_FACEBOOK_TEAM_AND_TOOLCHAIN_SEPARATE_FROM_CH2; CH2_HASH_BOUND_RELEASE_IS_INPUT_ONLY",
+        "work_queue": {"path": "facebook/production/post-queue", "type": "local_post_queue", "state": "LOCAL_ONLY_NOT_POSTED"}
+      },
+      {
+        "id": "INSTAGRAM",
+        "mode": "LOCAL_PIPELINE_AND_QUEUE_NO_GRAPH_API_PUBLISHER",
+        "workflow_path": null,
+        "kit_registry_key": "Instagram",
+        "source_channels": [],
+        "work_queue": {"path": "instagram/production/post-queue", "type": "local_post_queue", "state": "LOCAL_ONLY_NOT_POSTED"},
+        "alignment_note": "Instagram has a distinct draft-only persona and an empty rights-ledger template. Keep cross-pillar inputs disabled; CANON-INSTAGRAM remains reserved and no identity or publishing authority is implied."
+      },
+      {
+        "id": "CH3",
+        "mode": "LOCAL_HASH_BOUND_SIGNAL_VALIDATOR_AND_TEXT_PREVIEW_NO_LIVE_FEED_OR_PUBLISHER",
+        "workflow_path": null,
+        "kit_registry_key": "CH3",
+        "source_channels": ["CH3"],
+        "work_queue": {"path": null, "type": "none", "state": "NOT_IMPLEMENTED"},
+        "independent_fact_check_role": "UNASSIGNED_EXTERNAL_REVIEW_REQUIRED_HANDOFF_TOOL_PRESENT_NOT_FACT_CHECKED"
+      },
+      {
+        "id": "TRADING",
+        "mode": "LOCKED_NO_AGENT_ACCESS_NO_EXECUTION",
+        "workflow_path": null,
+        "source_channels": [],
+        "work_queue": {"path": null, "type": "none", "state": "LOCKED_NO_QUEUE"},
+        "money_movement_enabled_by_master": false
+      }
+    ],
+    "handoff_rules": {
+      "facebook_requires_hash_bound_ch2_release_receipt": true,
+      "instagram_cross_pillar_inputs": [],
+      "ambiguous_publish_result": "HOLD_FOR_RECONCILIATION"
+    },
+    "health_and_retry": {
+      "run_state_source": "per-job GitHub Actions result and allowlisted status output",
+      "heartbeat_source": "latest completed scheduled run metadata for the shared control-plane workflow",
+      "heartbeat_state_is_live_host_evidence": false,
+      "schedule_best_effort": true,
+      "read_only_control_jobs_are_idempotent": true,
+      "ambiguous_external_action": "HOLD_FOR_RECONCILIATION",
+      "blind_external_publish_retry": false,
+      "publisher_reconciliation_implemented_by_shared_control_plane": false
+    },
+    "storage_roles": {
+      "github": "Code, workflow definitions, policy, and sanitized 14-day GitHub Actions run-report artifacts; never secrets or media",
+      "google_drive": "Reserved for verified immutable release and receipt storage only; workflow integration and live authorization are not verified",
+      "dropbox": "Reserved optional secondary mirror only after matching a verified release hash; workflow integration is not configured",
+      "drive_or_dropbox_is_secret_vault": false,
+      "drive_or_dropbox_is_live_runtime": false
+    },
+    "failure_policy": "FAIL_CLOSED_PER_PILLAR; read-only control-plane jobs may be rerun; do not fall back across pillars or blindly retry ambiguous external actions",
+    "truth": "The shared GitHub workflow is a scheduled read-only status/control plane, not a production orchestrator. It includes fixed CH1 workflow run metadata only and does not read CH1 definitions/logs/artifacts, dispatch or modify CH1, create a live publisher, provision credentials, activate publishing, attest a host heartbeat or 24/7 operation, or unlock Trading."
+  },
+  "security_layers": [
+    {"id": "L01", "name": "Pillar and tenant isolation", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/channel-kit-registry.json", "channel-kits/"]},
+    {"id": "L02", "name": "CH1 no-write boundary", "repository_state": "POLICY_ONLY", "evidence": ["config/channel-kit-registry.json"]},
+    {"id": "L03", "name": "Exact agent allowlist", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/agent-registry.json", "scripts/agent_guard.py"]},
+    {"id": "L04", "name": "Role separation and least privilege", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L05", "name": "No agent self-approval", "repository_state": "POLICY_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L06", "name": "No agent publishing or destructive permission by default", "repository_state": "POLICY_ONLY", "evidence": ["config/agent-registry.json"]},
+    {"id": "L07", "name": "Finance and trading separation", "repository_state": "LOCKED_BY_CANON", "evidence": ["config/canon-continuity-registry.json", "config/operator-command-contract.json"]},
+    {"id": "L08", "name": "No secret values in code, reports, or chat", "repository_state": "POLICY_ONLY", "evidence": ["docs/SECRET-VAULT.md", ".gitignore"]},
+    {"id": "L09", "name": "Per-channel managed secret vault", "repository_state": "NOT_DEPLOYED", "evidence": ["autopilot/secret_vault.py", "autopilot/pillar_secret_vault.py", "docs/SECRET-VAULT.md", "config/pillar-security-contract.json"], "scope_note": "A namespaced local facade is tested for four non-CH1 pillars, but its backing prototype remains on safety hold for live credentials; no managed per-pillar store or identity is provisioned."},
+    {"id": "L10", "name": "Non-exportable KMS/HSM key custody", "repository_state": "DESIGN_NOT_DEPLOYED", "evidence": ["config/trinetra-sovereign-mesh-contract.json"], "scope_note": "Trinetra is a design contract only; no owner device agent, phone/laptop pairing, or remote-access bridge is deployed."},
+    {"id": "L11", "name": "Cryptographic owner-signature verification", "repository_state": "PARTIAL_NON_CH1_TESTED_NOT_PROVISIONED", "evidence": ["scripts/ch1_launch_schedule_gate.py", "scripts/pillar_owner_approval.py", "tests/test_pillar_owner_approval.py"], "scope_note": "A local non-CH1 Ed25519 verifier is tested with synthetic keys only; per-pillar owner trust roots are unprovisioned. CH1 remains owner-protected and unchanged."},
+    {"id": "L12", "name": "Signature bound to exact channel, action, and artifact digest", "repository_state": "PARTIAL_NON_CH1_TESTED_NOT_INTEGRATED", "evidence": ["scripts/pillar_owner_approval.py", "config/facebook-source-release-contract.json", "scripts/ch3_fact_check_gate.py"], "scope_note": "The verifier checks exact pillar, action, target, artifact hash, and contract hash; channel publisher/rights gates remain independent and unchanged."},
+    {"id": "L13", "name": "Signature expiry, nonce, and replay defense", "repository_state": "LOCAL_SINGLE_HOST_REPLAY_TESTED_NOT_PRODUCTION", "evidence": ["scripts/pillar_owner_approval.py", "scripts/pillar_approval_nonce_store.py", "tests/test_pillar_owner_approval.py", "config/trinetra-sovereign-mesh-contract.json"], "scope_note": "The 300-second bound and exclusive local nonce claim are tested; the nonce prototype is not a distributed production service and no root is provisioned."},
+    {"id": "L14", "name": "Pinned software supply chain", "repository_state": "PARTIAL_REPO_ONLY", "evidence": [".github/workflows/non-ch1-channel-kit-operations.yml"]},
+    {"id": "L15", "name": "Source provenance and citation binding", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/ch3_fact_check_gate.py", "scripts/facebook_crosspost_engine.py"]},
+    {"id": "L16", "name": "Rights, consent, and license evidence", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/rights_clearance_gate.py", "config/ch3-asset-rights-ledger.json"]},
+    {"id": "L17", "name": "Independent fact verification", "repository_state": "MISSING_CH3_ROLE", "evidence": ["channel-kits/ch3/kit.json", "scripts/ch3_independent_review_handoff.py"], "scope_note": "A citation-bound handoff interface exists, but an independent reviewer and factual-verification receipt are not assigned or verified."},
+    {"id": "L18", "name": "Channel-specific policy and quality gates", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/facebook_quality_gate.py", "scripts/ch3_quality_gate.py", "scripts/instagram_quality_gate.py"]},
+    {"id": "L19", "name": "Exact asset integrity and render QC", "repository_state": "PARTIAL_REPO_ONLY", "evidence": ["scripts/facebook_asset_render_engine.py", "scripts/ch3_asset_render_engine.py"]},
+    {"id": "L20", "name": "Publisher account and channel-ID binding", "repository_state": "NOT_DEPLOYED_NON_CH1", "evidence": ["channel-kits/"]},
+    {"id": "L21", "name": "Least-privilege platform credentials", "repository_state": "NOT_PROVISIONED", "evidence": ["channel-kits/"]},
+    {"id": "L22", "name": "Per-pillar durable idempotent queues", "repository_state": "PARTIAL_LOCAL_ONLY", "evidence": ["scripts/facebook_posting_automation.py", "scripts/instagram_posting_automation.py"], "scope_note": "Facebook and Instagram have separate local queue paths; they are not a shared cross-pillar queue or proof of durable production jobs."},
+    {"id": "L23", "name": "Ambiguous publish reconciliation and safe retry", "repository_state": "NOT_DEPLOYED_NON_CH1", "evidence": ["autopilot/guardian_retry_policy.py", "scripts/facebook_posting_automation.py", "scripts/instagram_posting_automation.py"], "scope_note": "The retry planner is synthetic-only and the local queues do not reconcile remote publish state; no real publish retry is authorized."},
+    {"id": "L24", "name": "Status-only notification isolation", "repository_state": "PARTIAL_REPO_ONLY", "evidence": [".github/workflows/channel-readiness-notify.yml"], "scope_note": "File-based, best-effort Telegram status workflow; scheduled delivery is owner-opt-in and is not live-heartbeat or delivery proof."},
+    {"id": "L25", "name": "Independent 24/7 runtime heartbeat and dead-man monitoring", "repository_state": "NOT_DEPLOYED", "evidence": ["scripts/heartbeat_watchdog.py", "state/integration-health.json", "config/channel-kit-registry.json"], "scope_note": "The watchdog is a legacy read-only content-timestamp probe; the health snapshot is dated 2026-11-11. Neither attests process ownership, uptime, or a live runtime."},
+    {"id": "L26", "name": "Auditable backup, restore, revocation, and recovery", "repository_state": "PARTIAL_NOT_PRODUCTION_VERIFIED", "evidence": ["docs/SECRET-VAULT.md", "config/trinetra-sovereign-mesh-contract.json"]}
+  ],
+  "truth": "This map records the owner's requested target and repository evidence only. It is not an authorization, deployment, live readiness certificate, or proof that any security layer is operational. CH1 is included in the One Roof as a read-only status lane and remains excluded from write scope. Trading stays locked by the repository's current CANON-FINANCE rule."
+}

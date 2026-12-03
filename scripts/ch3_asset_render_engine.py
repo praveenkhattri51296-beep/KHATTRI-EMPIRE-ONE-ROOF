@@ -259,7 +259,7 @@ def produce_first_asset(
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             voice_identity = None
 
-    qc = quality_gate.evaluate_asset(draft, voice_identity=voice_identity)
+    qc = quality_gate.evaluate_asset(draft, voice_identity=voice_identity, root=root)
     if not qc.get("ok"):
         return {
             "ok": False,

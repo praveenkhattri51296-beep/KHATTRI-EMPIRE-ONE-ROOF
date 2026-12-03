@@ -1,15 +1,14 @@
 {
   "schema": "INSTAGRAM_PERSONA_STRATEGY_V1",
   "channel": "Instagram",
-  "persona_type": "disclosed_ai_brand_extension_of_toonbaazi",
+  "persona_type": "disclosed_ai_independent_visual_storydesk_draft",
   "disclosed_as_ai": true,
-  "decided_by": "system_autonomous",
+  "decided_by": "owner",
   "decided_at": "2026-11-30T00:00:00Z",
   "rationale": [
-    "An earlier research pass (recorded in docs/MULTI-CHANNEL-VOICE-CONTENT-ALIGNMENT.md section 3) already found that an undisclosed, passing-as-human AI avatar account carries real policy/takedown risk independent of visual quality. That option is rejected again here, not re-opened.",
-    "Running Instagram as the disclosed official account for the Toonbaazi IP (behind-the-scenes clips, character shorts, teasers) reuses the same assets/voices as CH2/CH3 instead of inventing a second, unrelated creative universe — lower net-new production burden, consistent brand.",
-    "Disclosure removes the compliance uncertainty entirely: a labeled AI/animated-brand account has no 'real person' deception question to resolve."
+    "Owner decision: Instagram is a separate channel with its own content and production team.",
+    "Instagram does not reuse CH2, CH3 or Facebook scripts, voices, media or research."
   ],
-  "honesty_caveat": "This sandbox cannot browse Instagram directly to study what is currently working for similar disclosed-AI/animated brand accounts; this is a reasoned starting direction pending scripts/instagram_content_pipeline.py and real trend data on the owner's own machine.",
-  "owner_involvement": "none — this decision was made without asking the owner, per standing instruction."
+  "honesty_caveat": "Draft-only identity. Canon resolution is still pending. No publishing authority is granted by this file.",
+  "owner_involvement": "owner decision recorded"
 }

@@ -345,9 +345,9 @@ Facebook:
   channel is CH2/CH3, the source is rights-cleared and QC-passed, a caption
   track is attached (sound-off-first viewing), and no banned terms.
 
-All three reuse CH1's existing `fearbait_terms`/hook-pattern checks
-(`scripts/ch1_launch_schedule_gate.py`) instead of re-implementing that
-safety logic per channel.
+All three reuse the channel-neutral `fearbait_terms`/hook-pattern checks in
+`scripts/content_safety_checks.py` instead of re-implementing that safety
+logic per channel; the shared check has no CH1 state or gate dependency.
 
 **Live score after this (same moment, all three, parallel): CH3 40/100,
 Instagram 40/100, Facebook 40/100.** CH1 stays 83/100, CH2 stays 36/100 —

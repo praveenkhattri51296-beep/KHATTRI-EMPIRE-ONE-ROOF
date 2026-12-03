@@ -18,7 +18,6 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 STRATEGY_REL = Path("config/facebook-content-strategy.json")
-CH2_REVIEW_STATUS_REL = Path("toonbaazi/production/episodes/tb-s01e01/review-status.json")
 DRAFTS_DIR_REL = Path("facebook/production/drafts")
 DEFAULT_SLOT_ID = "FB-DRAFT-001"
 
@@ -26,8 +25,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
     from scripts.facebook_quality_gate import evaluate_asset
+    from scripts.facebook_crosspost_engine import eligible_source_assets
 except ModuleNotFoundError:
     from facebook_quality_gate import evaluate_asset
+    from facebook_crosspost_engine import eligible_source_assets
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -38,16 +39,6 @@ def _load_json(path: Path) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
-def _source_state(review_status: dict[str, Any] | None) -> tuple[bool, str]:
-    checks = (review_status or {}).get("checks")
-    if not isinstance(checks, dict):
-        return False, "unknown"
-    rights_cleared = checks.get("asset_rights") == "pass"
-    all_pass = all(str(v).startswith("pass") for v in checks.values())
-    qc_state = "pass" if all_pass else "pending"
-    return rights_cleared, qc_state
-
-
 def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, Any] | None:
     strategy = _load_json(root / STRATEGY_REL)
     if strategy is None:
@@ -56,19 +47,23 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
         return None
 
     source_channels = strategy.get("source_channels") or []
-    source_channel = source_channels[0] if source_channels else None
-    review_status = _load_json(root / CH2_REVIEW_STATUS_REL) if source_channel == "CH2" else None
-    rights_cleared, qc_state = _source_state(review_status)
+    requested_source = source_channels[0] if source_channels else None
+    verified_sources = eligible_source_assets(root) if requested_source == "CH2" else []
+    source = verified_sources[0] if verified_sources else None
+    source_channel = "CH2" if source is not None else None
 
     asset = {
         "slot_id": slot_id,
         "generated_by": "facebook_content_pipeline_v1",
         "draft_placeholder": True,
         "source_channel": source_channel,
-        "source_rights_cleared": rights_cleared,
-        "source_qc_state": qc_state,
-        "captions_attached": True,
-        "page_post_text": f"New clip from {source_channel or 'Toonbaazi'} \u2014 watch now.",
+        "source_rights_cleared": source is not None,
+        "source_qc_state": "pass" if source is not None else "pending",
+        "captions_attached": source is not None,
+        "page_post_text": (
+            source["facebook_post_text"] if source is not None
+            else "Draft placeholder: waiting for a separately released CH2 source."
+        ),
     }
     qc = evaluate_asset(asset)
     return {"asset": asset, "qc": qc}

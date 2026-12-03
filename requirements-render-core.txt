@@ -1,0 +1,3 @@
+# Shared Pillow overlay and FFmpeg bindings used by local video-renderers.
+Pillow==13.0.0
+imageio-ffmpeg==0.8.2

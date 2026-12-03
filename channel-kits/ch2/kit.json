@@ -1,0 +1,53 @@
+{
+  "schema": "CHANNEL_PRODUCTION_KIT_V1",
+  "version": 1,
+  "channel_id": "CH2",
+  "display_name": "Toonbaazi",
+  "platform": "YouTube",
+  "identity": {
+    "contract": "config/toonbaazi-channel-lock.json",
+    "key": "channel_identity",
+    "value": "Toonbaazi",
+    "content_contract": "config/channel-dna.json",
+    "identity_scope": "Serialized Hinglish animated comedy-mystery; CH2 owns its story, voices, visuals, rights and review. No CH1, Facebook-native, Instagram or CH3 material is authored as CH2 canon."
+  },
+  "source_policy": {
+    "allowed_channels": ["CH2"],
+    "rights_gate": "scripts/rights_clearance_gate.py",
+    "require_exact_asset_hashes": true,
+    "unknown_origin_assets_allowed": false
+  },
+  "production_team": [
+    {"role": "showrunner_and_canon", "entrypoint": "scripts/canon_continuity_gate.py", "responsibility": "Keep the selected episode inside Toonbaazi canon and preserve the locked story."},
+    {"role": "story_and_package", "entrypoint": "scripts/build_ep01_active_package.py", "responsibility": "Build the active episode package from the selected, hash-bound story."},
+    {"role": "table_read_packet_builder", "entrypoint": "scripts/build_active_table_read.py", "responsibility": "Prepare the exact-hash human table-read packet and timing material; this does not record audio, establish consent, or claim human review."},
+    {"role": "rights_and_release_guardian", "entrypoint": "scripts/rights_clearance_gate.py", "responsibility": "Require exact-asset commercial-use evidence; fail closed on missing receipts."},
+    {"role": "local_owner_control_and_readiness", "entrypoint": "scripts/ch2_control_gate.py", "responsibility": "Validate CH2 identity and no-publish controls using local configuration only; no account, credential, cloud or platform access."}
+  ],
+  "security_gates": [
+    "scripts/canon_continuity_gate.py",
+    "scripts/rights_clearance_gate.py",
+    "scripts/table_read_review_gate.py",
+    "scripts/ch2_control_gate.py",
+    "scripts/ch2_publish_authority_gate.py"
+  ],
+  "scheduler": {
+    "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
+    "cron": "0 */6 * * *",
+    "opt_in_variable": "none; the scheduled job is a read-only CH2 preflight, not production or publishing",
+    "workflow_scope": "Dedicated CH2 job in the shared six-pillar read-only control plane; no episode authoring, render, persistent queue, account access or upload. GitHub schedules are best-effort."
+  },
+  "publishing": {
+    "publisher": null,
+    "default_enabled": false,
+    "owner_authorization_contract": "config/toonbaazi-channel-lock.json",
+    "required_environment_names": [],
+    "privacy_default": "No YouTube publisher or account binding is configured; external publishing remains disabled."
+  },
+  "runtime_requirements": [
+    "A real final render and exact-asset rights receipt are still required before any release review.",
+    "Human table-read/listening, owner story review and one-time sample-clip acceptance remain separate evidence gates; this kit does not create those approvals.",
+    "A separately reviewed CH2 YouTube publisher, owner-approved channel binding and channel-scoped trust roots are not configured.",
+    "The shared GitHub preflight is best-effort and does not provide persistent queue state or a 24/7 host."
+  ]
+}

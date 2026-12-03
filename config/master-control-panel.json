@@ -1,0 +1,149 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_MASTER_CONTROL_PANEL_V1",
+  "version": 1,
+  "panel": {
+    "name": "KHATTRI SUPREME V1 — One Roof Master Control Panel",
+    "mode": "READ_ONLY_STATUS_AND_ISOLATED_LOCAL_PREPARATION",
+    "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
+    "reporter": "scripts/pillar_control_plane_report.py",
+    "architecture_map": "config/supreme-v1-architecture-map.json",
+    "channel_kit_registry": "config/channel-kit-registry.json",
+    "status_view": "GITHUB_STEP_SUMMARY_AND_SANITIZED_14_DAY_ARTIFACT",
+    "live_status_is_provider_health": false,
+    "account_creation_blocks_local_preparation": false
+  },
+  "units": [
+    {
+      "id": "CH1",
+      "display_name": "Unfortunately Human",
+      "lane": "OWNER_PROTECTED_EXISTING_LANE_STATUS_ONLY_NO_WRITE",
+      "kit_manifest": null,
+      "source_allowlist": ["CH1"],
+      "status_source": "scripts/ch1_workflow_status.py",
+      "work_queue": null,
+      "local_preparation_requires_account": null,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    },
+    {
+      "id": "CH2",
+      "display_name": "Toonbaazi",
+      "lane": "ISOLATED_PRODUCTION_HOUSE_PREPARATION_ONLY",
+      "kit_manifest": "channel-kits/ch2/kit.json",
+      "source_allowlist": ["CH2"],
+      "status_source": "scripts/channel_kit_operations_gate.py",
+      "work_queue": "runtime/ch2-autopilot/inbox",
+      "local_preparation_requires_account": false,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    },
+    {
+      "id": "FACEBOOK",
+      "display_name": "Facebook",
+      "lane": "FACEBOOK_OWNED_PRODUCTION_TEAM_CH2_RELEASE_GATED_PREPARATION_ONLY",
+      "kit_manifest": "channel-kits/facebook/kit.json",
+      "source_allowlist": ["CH2"],
+      "status_source": "scripts/channel_kit_operations_gate.py",
+      "work_queue": "facebook/production/post-queue",
+      "local_preparation_requires_account": false,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    },
+    {
+      "id": "INSTAGRAM",
+      "display_name": "Instagram",
+      "lane": "ISOLATED_INDEPENDENT_PRODUCTION_HOUSE_PREPARATION_ONLY",
+      "kit_manifest": "channel-kits/instagram/kit.json",
+      "source_allowlist": [],
+      "status_source": "scripts/channel_kit_operations_gate.py",
+      "work_queue": "instagram/production/post-queue",
+      "local_preparation_requires_account": false,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    },
+    {
+      "id": "CH3",
+      "display_name": "CH3 Research Desk",
+      "lane": "ISOLATED_INDEPENDENT_RESEARCH_HOUSE_PREPARATION_ONLY",
+      "kit_manifest": "channel-kits/ch3/kit.json",
+      "source_allowlist": ["CH3"],
+      "status_source": "scripts/channel_kit_operations_gate.py",
+      "work_queue": null,
+      "local_preparation_requires_account": false,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    },
+    {
+      "id": "TRADING",
+      "display_name": null,
+      "lane": "LOCKED_NO_AGENT_ACCESS_NO_EXECUTION",
+      "kit_manifest": null,
+      "source_allowlist": [],
+      "status_source": "config/canon-continuity-registry.json",
+      "work_queue": null,
+      "local_preparation_requires_account": null,
+      "external_publish_enabled": false,
+      "financial_execution_enabled": false
+    }
+  ],
+  "modules": {
+    "vault": {
+      "contract": "config/pillar-security-contract.json",
+      "reference_names_only": true,
+      "managed_vaults_provisioned": false,
+      "storage_connector_reference_names": [
+        "ONEROOF_GOOGLE_DRIVE_BACKUP_IDENTITY_REF",
+        "ONEROOF_DROPBOX_BACKUP_IDENTITY_REF"
+      ],
+      "storage_connector_references_are_values": false,
+      "drive_or_dropbox_are_secret_storage": false
+    },
+    "visual_signature": {
+      "contract": "config/pillar-brand-signature-contract.json",
+      "scope": "UNIT_SCOPED_IDENTITY_WATERMARK_BRANDING_AND_DISCLOSURE",
+      "cryptographic_approval_contract": "scripts/pillar_owner_approval.py",
+      "visual_mark_grants_rights_or_publishing_authority": false
+    },
+    "extensions": {
+      "contract": "config/one-roof-extension-hooks.json",
+      "dynamic_loading_enabled": false,
+      "plugins_enabled_by_default": false,
+      "cross_pillar_inputs_default": false
+    }
+  },
+  "cloud_roles": {
+    "source_contract": "config/supreme-v1-architecture-map.json",
+    "storage_is_runtime_compute": false,
+    "drive_or_dropbox_are_secret_storage": false,
+    "github": {
+      "role": "CODE_WORKFLOW_AND_BEST_EFFORT_SCHEDULED_STATUS",
+      "durable_runtime": false,
+      "external_publish_enabled": false
+    },
+    "google_drive": {
+      "role": "VERSIONED_RELEASE_RECORDS_AND_BACKUP",
+      "integration_state": "ROLE_DEFINED_NOT_OPERATIONALLY_CONNECTED",
+      "automatic_writes_enabled": false,
+      "runtime_compute": false
+    },
+    "dropbox": {
+      "role": "OPTIONAL_HASH_MATCHED_BACKUP_MIRROR",
+      "integration_state": "ROLE_DEFINED_MIRROR_NOT_CONFIGURED",
+      "automatic_writes_enabled": false,
+      "runtime_compute": false
+    }
+  },
+  "operational_truth": {
+    "runtime_target": "24/7",
+    "activation_state": "NOT_LIVE",
+    "github_schedule_best_effort": true,
+    "live_host_heartbeat_attested": false,
+    "durable_publisher_runtime_deployed": false,
+    "external_publish_enabled": false,
+    "trading_execution_enabled": false,
+    "account_absence_blocks_local_preparation": false,
+    "owner_credentials_or_ch1_workflow_contents_read_by_panel": false,
+    "cloud_writes_performed_by_panel": false,
+    "readiness_claim": "PREPARATION_AND_STATUS_ONLY_NOT_DEPLOYMENT_OR_LIVE_OPERATION"
+  }
+}

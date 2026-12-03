@@ -1,0 +1,49 @@
+{
+  "schema": "CHANNEL_PRODUCTION_KIT_V1",
+  "version": 1,
+  "channel_id": "Instagram",
+  "display_name": "Instagram",
+  "platform": "Instagram Reels",
+  "identity": {
+    "contract": "config/instagram-persona-strategy.json",
+    "key": "persona_type",
+    "value": "disclosed_ai_independent_visual_storydesk_draft",
+    "identity_scope": "Draft-only Instagram identity, separate from CH1, CH2, and CH3; no cross-pillar scripts, voices, media, or research may be reused. Canon resolution is still pending."
+  },
+  "source_policy": {
+    "allowed_channels": [],
+    "rights_gate": "instagram/production/rights-ledger.json",
+    "require_original_instagram_asset": true,
+    "unknown_origin_assets_allowed": false
+  },
+  "production_team": [
+    {"role": "instagram_editorial_planner", "entrypoint": "scripts/instagram_content_pipeline.py", "responsibility": "Use Instagram's own persona and platform-native editorial calendar; do not import CH3 drafts."},
+    {"role": "reels_visual_and_caption_producer", "entrypoint": "scripts/instagram_asset_render_engine.py", "responsibility": "Render an original text-only preview under the local previews directory; it is never a production Reel or rights receipt."},
+    {"role": "disclosure_and_quality_guardian", "entrypoint": "scripts/instagram_quality_gate.py", "responsibility": "Validate isolated copy, visible AI disclosure, exact declared asset hashes and production render metadata; it cannot prove rights or factual accuracy."},
+    {"role": "local_queue_authority_guardian", "entrypoint": "scripts/instagram_posting_automation.py", "responsibility": "Default is read-only; explicit mode only creates a local queue after QC. No Meta API publisher or external post exists."}
+  ],
+  "security_gates": [
+    "scripts/instagram_quality_gate.py",
+    "scripts/instagram_posting_automation.py",
+    "scripts/instagram_readiness_gate.py"
+  ],
+  "scheduler": {
+    "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
+    "cron": "0 */6 * * *",
+    "opt_in_variable": "none; scheduled job is read-only preflight, not production or publishing",
+    "workflow_scope": "periodic operations-readiness report only"
+  },
+  "publishing": {
+    "publisher": null,
+    "default_enabled": false,
+    "owner_authorization_contract": "not yet provisioned",
+    "required_environment_names": [],
+    "privacy_default": "local-only queue; no network publishing path exists"
+  },
+  "runtime_requirements": [
+    "A non-placeholder Instagram editorial source and the channel's own rights ledger.",
+    "A real 1080x1920 production Reel with verified exact-asset rights; the current renderer creates previews only.",
+    "A Meta publishing adapter, owner-approved Instagram account binding and channel-scoped secrets.",
+    "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
+  ]
+}

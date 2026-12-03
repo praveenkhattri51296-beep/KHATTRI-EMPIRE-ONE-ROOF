@@ -6,8 +6,8 @@ This is Facebook's own gate, shaped around Facebook's own decided strategy:
 cross-post rights-cleared CH2 clips with native sound-off captions first
 (see config/facebook-content-strategy.json). It actively enforces that
 dependency instead of trusting it: a cross-posted draft without the source
-channel's own rights clearance is rejected outright. Reuses CH1's
-fearbait-term check instead of re-implementing it.
+channel's own rights clearance is rejected outright. Reuses the neutral
+fearbait-term check in `scripts/content_safety_checks.py`.
 
 CH3 is not an allowed source channel here: it is now a standalone
 disclosed-AI identity, independent of CH2/Facebook (see
@@ -26,9 +26,9 @@ ALLOWED_SOURCE_CHANNELS = ("CH2",)
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch1_launch_schedule_gate import fearbait_terms
+    from scripts.content_safety_checks import fearbait_terms
 except ModuleNotFoundError:
-    from ch1_launch_schedule_gate import fearbait_terms
+    from content_safety_checks import fearbait_terms
 
 
 def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
@@ -43,6 +43,8 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
         failures.append("source asset is not marked rights_cleared by its own channel")
     if asset.get("source_qc_state") != "pass":
         failures.append("source asset has not passed its own channel's QC")
+    if asset.get("draft_placeholder") is not False:
+        failures.append("asset must explicitly be a non-placeholder production variant")
 
     # Facebook's own strategy is sound-off-first viewing: a clip with no
     # burned-in/attached caption track is not ready, regardless of the

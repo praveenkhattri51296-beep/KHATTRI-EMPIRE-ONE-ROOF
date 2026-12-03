@@ -8,7 +8,7 @@ config/ch3-content-direction.json), independent of CH2's IP/voices/rights.
 It does not approve anything by itself — `evaluate_asset` only returns pass/
 fail plus named reasons, matching the owner's "automatic machine checks, no
 rubber-stamp" rule. It reuses CH1's existing fearbait-term/hook-pattern
-checks (scripts/ch1_launch_schedule_gate.py) instead of re-implementing that
+checks (scripts/content_safety_checks.py) instead of re-implementing that
 logic, since the same packaging-safety rule applies to every channel.
 
 Voice and rights evidence come from CH3's own files
@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+RIGHTS_LEDGER_REL = Path("config/ch3-asset-rights-ledger.json")
 MIN_SHOTS = 6  # a 45-90s short needs real cutting, not one static frame
 MAX_SHOTS = 40  # above this it is no longer a "short", it is mis-scoped
 AI_DISCLOSURE_MARKERS = ("ai", "research desk", "generated")
@@ -35,15 +36,71 @@ ALLOWED_VOICE_IDENTITY_STATES = ("SYSTEM_SELECTED", "OWNER_CONFIRMED_LOCKED")
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch1_launch_schedule_gate import YOU_HOOK_RE, fearbait_terms
+    from scripts.content_safety_checks import YOU_HOOK_RE, fearbait_terms
+    from scripts.ch3_fact_check_gate import evaluate_asset as evaluate_source_evidence
 except ModuleNotFoundError:
-    from ch1_launch_schedule_gate import YOU_HOOK_RE, fearbait_terms
+    from content_safety_checks import YOU_HOOK_RE, fearbait_terms
+    from ch3_fact_check_gate import evaluate_asset as evaluate_source_evidence
 
 
-def evaluate_asset(asset: dict[str, Any], voice_identity: dict[str, Any] | None = None) -> dict[str, Any]:
+def rights_ledger_cleared(ledger: Any) -> bool:
+    if (
+        not isinstance(ledger, dict)
+        or ledger.get("schema") != "CH3_ASSET_RIGHTS_LEDGER_V1"
+        or ledger.get("channel") != "CH3"
+        or ledger.get("all_sources_cleared") is not True
+    ):
+        return False
+    sources = ledger.get("sources")
+    if not isinstance(sources, list) or not sources:
+        return False
+    for row in sources:
+        if not isinstance(row, dict):
+            return False
+        asset_type = row.get("asset_type")
+        if (
+            not isinstance(asset_type, str) or not asset_type.strip()
+            or not isinstance(row.get("source"), str) or not row["source"].strip()
+            or not isinstance(row.get("rights_basis"), str) or not row["rights_basis"].strip()
+            or row.get("cleared") is not True
+        ):
+            return False
+    return True
+
+
+def _load_rights_ledger(root: Path) -> dict[str, Any] | None:
+    root = Path(root)
+    path = root / RIGHTS_LEDGER_REL
+    try:
+        cursor = root
+        for part in RIGHTS_LEDGER_REL.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                return None
+        resolved_root = root.resolve()
+        resolved = path.resolve(strict=True)
+        if not resolved.is_relative_to(resolved_root) or not resolved.is_file():
+            return None
+        value = json.loads(resolved.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RuntimeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def evaluate_asset(
+    asset: dict[str, Any],
+    voice_identity: dict[str, Any] | None = None,
+    *,
+    root: Path = ROOT,
+    rights_ledger: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     failures: list[str] = []
     if not isinstance(asset, dict):
         return {"ok": False, "failures": ["asset is not an object"]}
+    if asset.get("draft_placeholder") is not False:
+        failures.append("draft_placeholder must be explicitly false for production-ready CH3 content")
+    if asset.get("source_channel") is not None:
+        failures.append("CH3 must use its own research/visual sources, not cross-channel assets")
 
     hook = asset.get("hook")
     if not isinstance(hook, str) or not hook.strip():
@@ -74,19 +131,37 @@ def evaluate_asset(asset: dict[str, Any], voice_identity: dict[str, Any] | None 
     voice_roles = asset.get("voice_roles")
     if not isinstance(voice_roles, list) or not voice_roles:
         failures.append("no voice roles declared")
-    elif voice_identity is not None:
-        host_name = voice_identity.get("host_name") if isinstance(voice_identity, dict) else None
-        state = voice_identity.get("identity_state") if isinstance(voice_identity, dict) else None
+    elif not isinstance(voice_identity, dict):
+        failures.append("CH3's own voice identity is missing or invalid")
+    else:
+        host_name = voice_identity.get("host_name")
+        voice_id = voice_identity.get("voice_id")
+        state = voice_identity.get("identity_state")
+        if not isinstance(host_name, str) or not host_name.strip():
+            failures.append("CH3 voice identity has no host_name")
+        if not isinstance(voice_id, str) or not voice_id.strip():
+            failures.append("CH3 voice identity has no registered voice_id")
+        if state not in ALLOWED_VOICE_IDENTITY_STATES:
+            failures.append(f"CH3 voice identity_state '{state}' is not a real selection")
         for role in voice_roles:
             if role != host_name:
                 failures.append(f"voice role '{role}' is not CH3's own registered voice identity")
-            elif state not in ALLOWED_VOICE_IDENTITY_STATES:
-                failures.append(f"voice role '{role}' identity_state '{state}' is not a real selection")
 
+    evidence_report = evaluate_source_evidence(asset)
+    if not evidence_report["ok"]:
+        failures.extend(f"source evidence: {failure}" for failure in evidence_report["failures"])
+    ledger = rights_ledger if rights_ledger is not None else _load_rights_ledger(Path(root))
+    if not rights_ledger_cleared(ledger):
+        failures.append("CH3's own exact-source rights ledger is missing, incomplete or not fully cleared")
     if asset.get("rights_cleared") is not True:
-        failures.append("source assets are not marked rights_cleared")
+        failures.append("draft does not declare rights_cleared")
 
-    return {"ok": not failures, "failures": failures}
+    return {
+        "ok": not failures,
+        "failures": failures,
+        "source_evidence_state": evidence_report["state"],
+        "fact_accuracy_verified": False,
+    }
 
 
 def main() -> int:

@@ -13,6 +13,7 @@ class TestFacebookQualityGate(unittest.TestCase):
             "source_rights_cleared": True,
             "source_qc_state": "pass",
             "captions_attached": True,
+            "draft_placeholder": False,
             "page_post_text": "New Toonbaazi clip is here!",
         }
         report = qg.evaluate_asset(asset)

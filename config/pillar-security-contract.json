@@ -1,0 +1,142 @@
+{
+  "schema": "KHATTRI_SUPREME_V1_PILLAR_SECURITY_CONTRACT_V1",
+  "version": 1,
+  "contract_state": "LOCAL_IMPLEMENTATION_PRESENT_OWNER_TRUST_AND_MANAGED_VAULTS_NOT_PROVISIONED",
+  "scope": {
+    "managed_pillars": [
+      "CH2",
+      "FACEBOOK",
+      "INSTAGRAM",
+      "CH3"
+    ],
+    "preserved_pillar_boundaries": {
+      "CH1": "OWNER_PROTECTED_STATUS_ONLY_NO_WRITE_NO_OWNER_KEY_ENROLLMENT",
+      "CH2": "TOONBAAZI_ONLY",
+      "FACEBOOK": "CH2_SOURCE_RECEIPT_REQUIRED_AND_OWN_CREDENTIALS",
+      "INSTAGRAM": "INDEPENDENT_NO_CROSS_PILLAR_INPUTS_BY_DEFAULT",
+      "CH3": "INDEPENDENT_RESEARCH_AND_SOURCE_SCOPE",
+      "TRADING": "LOCKED_NO_AGENT_ACCESS_NO_EXECUTION"
+    },
+    "shared_platform_credentials": false,
+    "shared_owner_signing_keys": false,
+    "shared_nonce_namespaces": false
+  },
+  "owner_approval": {
+    "implementation": "scripts/pillar_owner_approval.py",
+    "cli": "scripts/pillar_owner_approval_cli.py",
+    "algorithm": "Ed25519",
+    "public_key_encoding": "DER SubjectPublicKeyInfo",
+    "fingerprint": "SHA-256 of the exact DER public-key bytes",
+    "payload_schema": "PILLAR_OWNER_APPROVAL_PAYLOAD_V1",
+    "envelope_schema": "PILLAR_OWNER_APPROVAL_V1",
+    "canonicalization": "Sorted-key, compact UTF-8 JSON over an ASCII-only string payload",
+    "action": "APPROVE_RELEASE",
+    "scope": "SINGLE_ARTIFACT_RELEASE_APPROVAL",
+    "maximum_lifetime_seconds": 300,
+    "one_time_256_bit_nonce_required": true,
+    "exact_pillar_target_artifact_and_contract_hash_binding": true,
+    "public_key_in_approval_is_authority": false,
+    "signature_grants_platform_rights_or_publishing_authority": false,
+    "private_key_loaded_by_verifier": false,
+    "verifier_trust_roots": {
+      "state": "NOT_PROVISIONED",
+      "owner_confirmation_source": "INDEPENDENT_OWNER_CONTROLLED_OUT_OF_BAND_RECORD",
+      "trust_root_per_pillar": {
+        "CH2": {
+          "state": "NOT_PROVISIONED",
+          "fingerprint_sha256": null
+        },
+        "FACEBOOK": {
+          "state": "NOT_PROVISIONED",
+          "fingerprint_sha256": null
+        },
+        "INSTAGRAM": {
+          "state": "NOT_PROVISIONED",
+          "fingerprint_sha256": null
+        },
+        "CH3": {
+          "state": "NOT_PROVISIONED",
+          "fingerprint_sha256": null
+        }
+      }
+    },
+    "nonce_store": {
+      "implementation": "scripts/pillar_approval_nonce_store.py",
+      "state": "LOCAL_SINGLE_HOST_PROTOTYPE_NOT_PROVISIONED_FOR_OPERATIONS",
+      "atomic_first_claim": "O_EXCL plus file and directory fsync",
+      "auto_delete_claims": false,
+      "production_multi_host_store": false
+    },
+    "operational_integration": {
+      "publisher_gates_changed": false,
+      "external_action_performed_by_verifier": false,
+      "authorization_complete": false
+    }
+  },
+  "pillar_vaults": {
+    "implementation": "autopilot/pillar_secret_vault.py",
+    "backing_local_vault": "autopilot/secret_vault.py",
+    "state": "PER_PILLAR_LOCAL_FACADE_IMPLEMENTED_TESTED_MANAGED_PROVIDER_NOT_PROVISIONED",
+    "local_backend_is_production_managed_vault": false,
+    "live_secrets_migrated": false,
+    "platform_credentials_provisioned": false,
+    "drive_or_dropbox_is_secret_storage": false,
+    "separate_managed_identity_required_per_pillar": true,
+    "separate_managed_vault_required_per_pillar": true,
+    "secret_names_must_be_pillar_scoped": true,
+    "secret_reference_names_only": true,
+    "unique_local_passphrases_enforced": false,
+    "pillars": {
+      "CH2": {
+        "facade_scope": "ch2.*",
+        "managed_vault": "NOT_PROVISIONED",
+        "platform_credentials": "NOT_PROVISIONED",
+        "secret_reference_names": [
+          "CH2_YOUTUBE_OAUTH_CLIENT_ID_REF",
+          "CH2_YOUTUBE_OAUTH_CLIENT_SECRET_REF",
+          "CH2_YOUTUBE_REFRESH_TOKEN_REF",
+          "CH2_YOUTUBE_CHANNEL_ID_REF"
+        ]
+      },
+      "FACEBOOK": {
+        "facade_scope": "facebook.*",
+        "managed_vault": "NOT_PROVISIONED",
+        "platform_credentials": "NOT_PROVISIONED",
+        "secret_reference_names": [
+          "FACEBOOK_META_APP_SECRET_REF",
+          "FACEBOOK_PAGE_ACCESS_TOKEN_REF",
+          "FACEBOOK_PAGE_ID_REF"
+        ]
+      },
+      "INSTAGRAM": {
+        "facade_scope": "instagram.*",
+        "managed_vault": "NOT_PROVISIONED",
+        "platform_credentials": "NOT_PROVISIONED",
+        "secret_reference_names": [
+          "INSTAGRAM_META_APP_SECRET_REF",
+          "INSTAGRAM_ACCOUNT_ACCESS_TOKEN_REF",
+          "INSTAGRAM_IG_USER_ID_REF"
+        ]
+      },
+      "CH3": {
+        "facade_scope": "ch3.*",
+        "managed_vault": "NOT_PROVISIONED",
+        "platform_credentials": "NOT_PROVISIONED",
+        "secret_reference_names": [
+          "CH3_YOUTUBE_OAUTH_CLIENT_ID_REF",
+          "CH3_YOUTUBE_OAUTH_CLIENT_SECRET_REF",
+          "CH3_YOUTUBE_REFRESH_TOKEN_REF",
+          "CH3_YOUTUBE_CHANNEL_ID_REF"
+        ]
+      }
+    }
+  },
+  "external_credentials": {
+    "drive_authorization_is_owner_signing_authority": false,
+    "drive_authorization_is_platform_oauth": false,
+    "credential_material_in_chat_reports_repository_or_drive": false,
+    "human_platform_consent_required": true,
+    "publisher_scopes_must_be_minimal_and_pillar_bound": true
+  },
+  "truth": "This contract records implemented and tested local primitives only. No owner trust roots, live credentials, managed per-pillar vaults, persistent production nonce service, or publisher integration have been provisioned. Signature acceptance is not release, account, rights, or publishing authority."
+}

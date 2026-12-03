@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import facebook_content_pipeline as engine  # noqa: E402
@@ -14,7 +15,7 @@ class TestFacebookContentPipeline(unittest.TestCase):
             root = Path(tmp)
             self.assertIsNone(engine.build_draft(root))
 
-    def test_source_rights_are_read_from_real_ch2_review_status_not_assumed(self):
+    def test_review_status_alone_never_claims_a_facebook_source_release(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "config").mkdir()
@@ -34,11 +35,12 @@ class TestFacebookContentPipeline(unittest.TestCase):
                 json.dumps({"checks": {"asset_rights": "pass", "other": "pass"}})
             )
             decision2 = engine.build_draft(root)
-            self.assertTrue(decision2["asset"]["source_rights_cleared"])
-            self.assertEqual(decision2["asset"]["source_qc_state"], "pass")
-            self.assertTrue(decision2["qc"]["ok"], decision2["qc"]["failures"])
+            self.assertFalse(decision2["asset"]["source_rights_cleared"])
+            self.assertEqual(decision2["asset"]["source_channel"], None)
+            self.assertEqual(decision2["asset"]["source_qc_state"], "pending")
+            self.assertFalse(decision2["qc"]["ok"])
 
-    def test_captions_are_always_attached_by_this_pipeline(self):
+    def test_unreleased_source_stays_an_unpublishable_facebook_placeholder(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "config").mkdir()
@@ -46,7 +48,31 @@ class TestFacebookContentPipeline(unittest.TestCase):
                 json.dumps({"strategy_type": "x", "source_channels": ["CH2"]})
             )
             decision = engine.build_draft(root)
+            self.assertFalse(decision["asset"]["captions_attached"])
+            self.assertTrue(decision["asset"]["draft_placeholder"])
+            self.assertIn("separately released CH2 source", decision["asset"]["page_post_text"])
+            self.assertFalse(decision["qc"]["ok"])
+
+    def test_verified_release_is_the_only_way_to_mark_source_cleared(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "facebook-content-strategy.json").write_text(
+                json.dumps({"strategy_type": "x", "source_channels": ["CH2"]})
+            )
+            release = {
+                "source_channel": "CH2",
+                "rights_cleared": True,
+                "source_qc_state": "pass",
+                "facebook_post_text": "Released Facebook post copy.",
+            }
+            with patch.object(engine, "eligible_source_assets", return_value=[release]):
+                decision = engine.build_draft(root)
+            self.assertTrue(decision["asset"]["source_rights_cleared"])
+            self.assertEqual(decision["asset"]["source_channel"], "CH2")
+            self.assertEqual(decision["asset"]["page_post_text"], release["facebook_post_text"])
             self.assertTrue(decision["asset"]["captions_attached"])
+            self.assertFalse(decision["qc"]["ok"])  # it is still a draft placeholder
 
     def test_run_writes_draft_file(self):
         with tempfile.TemporaryDirectory() as tmp:

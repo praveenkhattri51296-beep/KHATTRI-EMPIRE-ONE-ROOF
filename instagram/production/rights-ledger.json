@@ -1,0 +1,8 @@
+{
+  "schema": "INSTAGRAM_ASSET_RIGHTS_LEDGER_V1",
+  "channel": "Instagram",
+  "ledger_state": "EMPTY_TEMPLATE_NOT_VERIFIED",
+  "all_assets_cleared": false,
+  "assets": [],
+  "truth": "Empty local template only. It clears no asset, voice, music, image, or consent for use."
+}

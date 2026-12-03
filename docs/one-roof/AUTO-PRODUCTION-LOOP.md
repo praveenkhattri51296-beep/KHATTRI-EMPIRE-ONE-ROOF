@@ -19,11 +19,22 @@ Status: DESIGN + partial code. Not live. Nothing publishes from this file.
 - CH1 accept/decline: CH1 gate is protected (byte-identical to origin/main). Changing it needs explicit owner OK.
 - Publish gates: CH2 (blocked: owner checks, sample-clip accept), CH3 and Instagram (BLOCKED_PRODUCTION_NOT_READY), Facebook (BLOCKED_UPSTREAM_SOURCE). None will auto-publish until these clear.
 
-## Decisions needed from owner
+## Owner decisions (2026-12-03)
+- Scope: PER CHANNEL. Each channel (CH2, CH3, Instagram, Facebook) gets its own one-time text accept/decline. After one accept, that channel runs on its own lifetime.
+- Decline: delete that draft at once, produce a new draft at once, and send the owner a new text prompt.
+- No global grant.
+
+## Trading (same pattern, different rules)
+- Owner one-time text decision: accept or decline the strategy go-live proposal (not each trade).
+- Built now: paper harness, paper strategy, readiness gate (score 65/100; live owner receipt component 0).
+- NOT built: live order execution (off), owner live receipt (`config/trading-owner-live-receipt.json`, missing), strategy production loop, Telegram text prompt.
+- Rule: no live orders from this loop without the owner's receipt file and explicit accept. Paper runs can be automated.
+
+## Decisions needed from owner (older list, kept for reference)
 1. Text poller: one shared poller for all channels (recommended), or separate offsets?
 2. CH1: allow accept/decline text flow by changing the protected gate (needs explicit OK)?
 3. Video production for CH3/IG/FB: build real render pipeline (multi-step, not 100% in one step), or start with CH2 only?
-4. Lifetime grant scope: per channel (recommended) or global?
+4. Lifetime grant scope: DECIDED per channel.
 
 ## Honesty note
 "100% auto, zero manual" is the target, not yet verified. Each channel is verified only when its own gate and test pass.

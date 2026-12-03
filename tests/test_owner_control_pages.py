@@ -1,9 +1,11 @@
-import subprocess,unittest
+import os,subprocess,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];D=ROOT/'dashboard'
 class OwnerControlPagesTests(unittest.TestCase):
  def test_builder_and_navigation(self):
-  r=subprocess.run(['python3',str(ROOT/'scripts/build_owner_control_pages.py')],cwd=ROOT,capture_output=True,text=True)
+  with tempfile.TemporaryDirectory() as tmp:
+   env=dict(os.environ,OWNER_PAGES_DIR=tmp)
+   r=subprocess.run(['python3',str(ROOT/'scripts/build_owner_control_pages.py')],cwd=ROOT,capture_output=True,text=True,env=env)
   self.assertEqual(r.returncode,0,r.stdout+r.stderr)
   index=(D/'index.html').read_text()
   for page in ('voice-lab.html','team-work.html','score-proof.html'):

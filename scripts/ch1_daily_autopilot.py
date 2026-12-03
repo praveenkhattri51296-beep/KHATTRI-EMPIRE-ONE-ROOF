@@ -181,6 +181,19 @@ def publish_approved() -> dict[str, Any]:
         if publish_quota.remaining_today(QUOTA_STATE_PATH) <= 0:
             quota_deferred.append(video_sha256)
             continue
+        # Cross-runner approval recording (runbook section 11.2): this poller
+        # job restores the producer's video+manifest artifact but never that
+        # producer run's local state/ch1-publish-approvals.json, and the
+        # publisher's own is_approved() chokepoint must keep refusing hashes
+        # with no record at all on this runner (RULE 40 -- that check and
+        # ch1_youtube_publish.py itself are never bypassed). When the Owner's
+        # auto-approve switch is on, record that standing decision for this
+        # exact manifest sha first, so the untouched publisher-side gate sees
+        # a real, sha-bound, single-use approval instead of refusing every
+        # video. With the switch off, record_auto_approval() is a no-op and
+        # the per-video Telegram tap remains the only path to publishing.
+        if approval_gate.auto_approve_enabled():
+            approval_gate.record_auto_approval(video_sha256, str(entry.get("title", "")))
         try:
             result = publisher.publish(
                 ROOT / entry["video_path"],

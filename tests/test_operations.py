@@ -282,6 +282,16 @@ class OperationTests(unittest.TestCase):
                 with self.assertRaises(ValueError): repair_overdue_queue(self.root)
                 self.assertEqual(path.read_bytes(), previous)
 
+    def test_queue_repair_refuses_unparseable_active_slots_without_rewrite(self):
+        path = self.root / 'state/publish-queue.json'
+        for slot in ('garbage', '', '2020-13-45T99:00:00+05:30'):
+            with self.subTest(slot=slot):
+                atomic_json(path, {'items': [{'slug': 'one', 'kind': 'long',
+                                             'state': 'queued', 'slot': slot}]})
+                previous = path.read_bytes()
+                with self.assertRaises(ValueError): repair_overdue_queue(self.root)
+                self.assertEqual(path.read_bytes(), previous)
+
     def test_queue_repair_refuses_unknown_or_normalized_offsets_without_rewrite(self):
         path = self.root / 'state/publish-queue.json'
         for slot in ('2020-01-01T00:00:00-00:00', '2099-01-01T00:00:00-00:00',

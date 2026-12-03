@@ -1,0 +1,36 @@
+{
+  "requests": {
+    "16f27c1577b1b350ec39c02a1bcc783dfb2262c46f6c69be7b0332324392546e": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796312937,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796312937,
+      "status": "approved",
+      "title": "Love Bombing: Why overwhelming affection early on can be a warning sign, not a compliment."
+    },
+    "424520d08a34e16564082745c3eff8b2c301480984534202aa4b67331c7b87fa": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796312939,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796312939,
+      "status": "approved",
+      "title": "Love Bombing #shorts"
+    },
+    "bf2eb6479b9202cd45304648671f29ddc0def2d118397a0d4377cf4bcd328c98": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796312942,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796312942,
+      "status": "approved",
+      "title": "Love Bombing #shorts"
+    }
+  },
+  "telegram_update_offset": 0,
+  "version": 1
+}

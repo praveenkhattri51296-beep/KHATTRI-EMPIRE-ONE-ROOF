@@ -25,9 +25,13 @@ CHANNEL_DRAFT_ROOTS = {
     "CH3": ROOT / "ch3" / "production" / "drafts",
     "INSTAGRAM": ROOT / "instagram" / "production" / "drafts",
     "FACEBOOK": ROOT / "facebook" / "production" / "drafts",
+    # Trading: proposal = one strategy go-live proposal, never a live order.
+    "TRADING": ROOT / "trading" / "production" / "proposals",
 }
 REVIEW_STATE = ROOT / "state" / "owner-review"
-COMMAND_RE = re.compile(r"^\s*(accept|decline)\s+(CH2|CH3|INSTAGRAM|FACEBOOK)\s+([A-Za-z0-9._-]{1,80})\s*$", re.IGNORECASE)
+# accept = yes; decline and reject are the same "no" (both delete the draft).
+ACTION_WORDS = {"accept": "accept", "decline": "decline", "reject": "decline"}
+COMMAND_RE = re.compile(r"^\s*(accept|decline|reject)\s+(CH2|CH3|INSTAGRAM|FACEBOOK|TRADING)\s+([A-Za-z0-9._-]{1,80})\s*$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,7 @@ def parse_reply(text: str, from_chat_id: str, owner_chat_id: str) -> Command | N
     match = COMMAND_RE.fullmatch(text or "")
     if not match:
         return None
-    return Command(match.group(1).lower(), match.group(2).upper(), match.group(3))
+    return Command(ACTION_WORDS[match.group(1).lower()], match.group(2).upper(), match.group(3))
 
 
 def _draft_dir(channel: str, draft_id: str) -> Path | None:
@@ -70,6 +74,7 @@ def apply(cmd: Command, state_dir: Path = REVIEW_STATE) -> dict:
             "decision": "accepted",
             "scope": "this draft and its derivatives only",
             "publishes_now": False,
+            "live_orders_enabled": False,
         }
         (state_dir / f"{cmd.channel}-{cmd.draft_id}.json").write_text(
             json.dumps(record, indent=2), encoding="utf-8")

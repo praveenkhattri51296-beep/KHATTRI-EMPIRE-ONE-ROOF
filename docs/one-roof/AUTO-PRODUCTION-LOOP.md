@@ -38,3 +38,18 @@ Status: DESIGN + partial code. Not live. Nothing publishes from this file.
 
 ## Honesty note
 "100% auto, zero manual" is the target, not yet verified. Each channel is verified only when its own gate and test pass.
+
+## One Roof checklist (single source, 2026-12-03)
+Reply words: accept = yes. decline / reject = no (same action: delete draft, make new one).
+
+| Lane | Text accept/decline (one-time) | Draft/proposal producer | Publish/live gate | Status |
+|---|---|---|---|---|
+| CH2 | code ready (parser) | episode assets only, no draft video | blocked: owner checks + sample clip | ❌ |
+| CH3 | code ready (parser) | placeholder JSON only | blocked: production not ready | ❌ |
+| Instagram | code ready (parser) | placeholder JSON only | blocked: production not ready | ❌ |
+| Facebook | code ready (parser) | placeholder JSON only | blocked: upstream source | ❌ |
+| Trading | code ready (accept = go-live proposal OK, never live orders) | none (paper only) | live receipt missing, live off | ❌ |
+| CH1 | not wired (protected gate, needs owner OK) | daily produce works | auto-approve ON (owner switch) | 🟡 |
+
+Shared gaps: shared Telegram text poller (getUpdates offset conflict with CH1/CH2), new-draft loop after decline, real render pipeline for video.
+Tests: `tests/test_owner_text_review.py` 5 pass.

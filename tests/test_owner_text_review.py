@@ -47,6 +47,24 @@ class OwnerTextReviewTests(unittest.TestCase):
                 r.CHANNEL_DRAFT_ROOTS.clear()
                 r.CHANNEL_DRAFT_ROOTS.update(old)
 
+    def test_reject_is_decline_and_trading_never_places_orders(self):
+        cmd = r.parse_reply("reject CH3 d9", "111", "111")
+        self.assertEqual(cmd.action, "decline")
+        self.assertEqual(r.parse_reply("Accept trading p1", "111", "111").channel, "TRADING")
+        with tempfile.TemporaryDirectory() as tmp:
+            props = Path(tmp) / "proposals"
+            (props / "p1").mkdir(parents=True)
+            old = dict(r.CHANNEL_DRAFT_ROOTS)
+            r.CHANNEL_DRAFT_ROOTS["TRADING"] = props
+            try:
+                out = r.apply(r.Command("accept", "TRADING", "p1"), Path(tmp) / "state")
+                self.assertTrue(out["ok"])
+                self.assertFalse(out["live_orders_enabled"])
+                self.assertFalse(out["publishes_now"])
+            finally:
+                r.CHANNEL_DRAFT_ROOTS.clear()
+                r.CHANNEL_DRAFT_ROOTS.update(old)
+
     def test_unknown_draft_is_refused(self):
         out = r.apply(r.Command("decline", "CH2", "does-not-exist"), Path(tempfile.mkdtemp()))
         self.assertFalse(out["ok"])

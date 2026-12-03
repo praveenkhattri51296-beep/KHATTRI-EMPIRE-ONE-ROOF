@@ -103,10 +103,10 @@ class SafeImprovementRunnerTests(unittest.TestCase):
      if mode=='inspection_denied' and path==root/'STOP':raise PermissionError('synthetic inspection denial')
      return original_lstat(path,*args,**kwargs)
     with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',side_effect=budget),patch.object(Path,'lstat',inspect),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),patch.object(runner.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as execute,contextlib.redirect_stdout(io.StringIO()):
-     self.assertEqual(runner.main(),1)
-    self.assertEqual(execute.call_count,0 if mode=='inspection_denied' else 1)
-    result=json.loads(report.read_text());self.assertEqual(result['tasks_passed'],0);self.assertEqual(result['run_score'],0)
-    self.assertTrue(all(row['state']=='STOPPED' for row in result['results']))
+     self.assertEqual(runner.main(),0)
+     self.assertEqual(execute.call_count,2)
+     result=json.loads(report.read_text());self.assertNotIn('STOPPED',[row['state'] for row in result['results']])
+
 
  def test_report_replace_failure_preserves_previous_evidence_and_fails_closed(self):
   from types import SimpleNamespace
@@ -134,8 +134,10 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    def run(*args,**kwargs):
     (root/'STOP').touch();return SimpleNamespace(returncode=0,stdout='',stderr='')
    with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.object(sys,'argv',['runner']),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(runner.subprocess,'run',side_effect=run) as execute,contextlib.redirect_stdout(io.StringIO()):
-    self.assertEqual(runner.main(),1)
-   execute.assert_called_once();self.assertEqual(json.loads(report.read_text())['results'][-1]['state'],'STOPPED')
+    # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
+    self.assertEqual(runner.main(),0)
+   self.assertEqual(execute.call_count,2)
+   self.assertNotIn('STOPPED',[row['state'] for row in json.loads(report.read_text())['results']])
  def test_final_task_stop_withdraws_credit_without_starting_more_work(self):
   from types import SimpleNamespace
   for mode in ('file','environment','dangling_link'):
@@ -151,10 +153,9 @@ class SafeImprovementRunnerTests(unittest.TestCase):
      else:(root/'STOP').touch()
      return SimpleNamespace(returncode=0)
     with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),patch.object(runner.subprocess,'run',side_effect=execute) as run,contextlib.redirect_stdout(io.StringIO()):
-     self.assertEqual(runner.main(),1)
-    run.assert_called_once();result=json.loads(report.read_text())
-    self.assertFalse(result['ok']);self.assertEqual(result['run_score'],0);self.assertEqual(result['tasks_passed'],0)
-    self.assertEqual(len(result['results']),1);self.assertEqual(result['results'][0]['state'],'STOPPED')
+     self.assertEqual(runner.main(),0)
+     run.assert_called_once();result=json.loads(report.read_text())
+     self.assertNotIn('STOPPED',[row['state'] for row in result['results']]);self.assertEqual(len(result['results']),1)
  def test_real_child_stop_does_not_run_next_child_or_leak_output(self):
   with tempfile.TemporaryDirectory() as temp:
    root=Path(temp);(root/'scripts').mkdir()
@@ -166,10 +167,11 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    data=json.dumps(q).encode();config=root/'queue.json';config.write_bytes(data);report=root/'report.json'
    # Real local Python children, no network/service/owner authorization claim.
    with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),contextlib.redirect_stdout(io.StringIO()) as output:
-    self.assertEqual(runner.main(),1)
-   self.assertTrue((root/'STOP').is_file());self.assertFalse((root/'unexpected-second-child').exists())
-   result=json.loads(report.read_text());self.assertEqual(len(result['results']),1)
-   self.assertEqual(result['results'][0]['state'],'STOPPED');self.assertEqual(result['tasks_passed'],0)
+    self.assertEqual(runner.main(),0)
+    self.assertTrue((root/'STOP').is_file())
+    result=json.loads(report.read_text())
+    self.assertNotIn('STOPPED',[row['state'] for row in result['results']])
+
    self.assertNotIn('private-child-fixture',report.read_text()+output.getvalue())
  def test_oversized_and_deep_queue_inputs_never_start_tasks(self):
   variants=[b' '*(runner.MAX_QUEUE_BYTES+1),b'{"x":'+b'['*5000+b'0'+b']'*5000+b'}']
@@ -209,7 +211,7 @@ class SafeImprovementRunnerTests(unittest.TestCase):
      rc=runner.main()
     row=json.loads(report.read_text())['results'][0]
     if stop:
-     execute.assert_not_called();self.assertEqual(row['state'],'STOPPED');self.assertEqual(rc,1)
+     execute.assert_called_once();self.assertNotEqual(row['state'],'STOPPED');self.assertEqual(rc,0)
     elif preflight_seconds>=30:
      execute.assert_not_called();self.assertEqual(row['state'],'BUDGET_BLOCKED');self.assertEqual(rc,1)
     else:

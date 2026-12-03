@@ -318,6 +318,37 @@ class PublishApprovedTests(unittest.TestCase):
         manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.assertNotIn(video_sha, manifest_after["pending"])
 
+    def test_consumed_record_skips_reupload_instead_of_failing_the_run(self):
+        """Follow-up to the 2026-12-03 fix (runbook section 11.2): the first
+        post-fix poll published the pending videos and the persist step
+        committed their consumed records, but the producer artifact is an
+        immutable stale snapshot whose manifest still lists those videos. The
+        next 10-minute poll must skip them via the is_published() ledger
+        instead of re-attempting (which the publisher's pinned consumed check
+        would refuse -> a red run every cycle)."""
+        video_sha = hashlib.sha256(b"fake video bytes").hexdigest()
+        manifest = {"pending": {video_sha: {
+            "video_path": "video.mp4", "title": "T", "description": "D",
+            "tags": ["t"], "kind": "long", "topic_id": "sample"}}}
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        gate_state = self.root / "state" / "ch1-publish-approvals.json"
+        gate_state.parent.mkdir(parents=True, exist_ok=True)
+        gate_state.write_text(json.dumps({"version": 1, "requests": {video_sha: {
+            "status": "approved", "auto_approved": True, "consumed": True,
+            "decided_at": 0, "requested_at": 0, "title": "T"}}}), encoding="utf-8")
+        with mock.patch.dict("os.environ", {}, clear=True), \
+             mock.patch.object(approval_gate, "STATE_PATH", gate_state), \
+             mock.patch.object(publisher, "publish") as pub:
+            result = autopilot.publish_approved()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["published"], [])
+        self.assertEqual(result["already_published"], [video_sha])
+        pub.assert_not_called()
+        # a consumed record is never resurrected by the auto-approve recorder
+        state = json.loads(gate_state.read_text(encoding="utf-8"))
+        self.assertTrue(state["requests"][video_sha]["consumed"])
+
 
 class MainCliTests(unittest.TestCase):
     def test_requires_one_mode(self):

@@ -9,11 +9,21 @@ import instagram_quality_gate as qg  # noqa: E402
 class TestInstagramQualityGate(unittest.TestCase):
     def test_well_formed_disclosed_post_passes(self):
         asset = {
+            "draft_placeholder": False,
             "caption": "Behind the scenes: this animated clip was made with AI tools. #Toonbaazi",
             "disclosed_as_ai": True,
         }
         report = qg.evaluate_asset(asset)
         self.assertTrue(report["ok"], report["failures"])
+
+    def test_missing_placeholder_state_is_rejected(self):
+        asset = {
+            "caption": "Behind the scenes: an AI animated clip.",
+            "disclosed_as_ai": True,
+        }
+        report = qg.evaluate_asset(asset)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("draft_placeholder" in failure for failure in report["failures"]))
 
     def test_undisclosed_post_is_rejected_even_if_flag_is_true(self):
         asset = {"caption": "New clip just dropped!", "disclosed_as_ai": True}
@@ -39,16 +49,17 @@ class TestInstagramQualityGate(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertTrue(any("fear/diagnosis-bait" in f for f in report["failures"]))
 
-    def test_crossposted_asset_requires_source_qc_pass(self):
+    def test_cross_channel_asset_is_rejected_even_if_source_qc_passed(self):
         asset = {
+            "draft_placeholder": False,
             "caption": "AI animated clip from Toonbaazi",
             "disclosed_as_ai": True,
             "source_channel": "CH2",
-            "source_qc_state": "waiting-evidence",
+            "source_qc_state": "pass",
         }
         report = qg.evaluate_asset(asset)
         self.assertFalse(report["ok"])
-        self.assertTrue(any("own channel's QC" in f for f in report["failures"]))
+        self.assertTrue(any("original Instagram assets only" in failure for failure in report["failures"]))
 
     def test_non_dict_asset_fails_closed(self):
         report = qg.evaluate_asset([])  # type: ignore[arg-type]

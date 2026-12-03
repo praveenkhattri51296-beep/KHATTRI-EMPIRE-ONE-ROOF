@@ -37,9 +37,9 @@ DRAFT_SHOT_TEMPLATE = (
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
-    from scripts.ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset
+    from scripts.ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset, rights_ledger_cleared
 except ModuleNotFoundError:
-    from ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset
+    from ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset, rights_ledger_cleared
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -66,15 +66,7 @@ def _ch3_voice_role(voice_identity: dict[str, Any] | None) -> list[str]:
 
 
 def _rights_cleared_from_ledger(ledger: dict[str, Any] | None) -> bool:
-    if not isinstance(ledger, dict):
-        return False
-    sources = ledger.get("sources")
-    if not isinstance(sources, list) or not sources:
-        return False
-    all_cleared_individually = all(
-        isinstance(row, dict) and row.get("cleared") is True for row in sources
-    )
-    return ledger.get("all_sources_cleared") is True and all_cleared_individually
+    return rights_ledger_cleared(ledger)
 
 
 def decide_next_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, Any] | None:
@@ -103,7 +95,7 @@ def decide_next_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict
         "rights_cleared": rights_cleared,
         "disclosed_as_ai": disclosed_as_ai,
     }
-    qc = evaluate_asset(asset, voice_identity)
+    qc = evaluate_asset(asset, voice_identity, root=root, rights_ledger=rights_ledger)
     return {"asset": asset, "qc": qc}
 
 

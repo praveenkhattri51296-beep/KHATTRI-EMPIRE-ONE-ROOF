@@ -8,10 +8,12 @@ get right (e.g. -shortest closing the pipe early).
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
 import wave
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -36,8 +38,26 @@ TINY_KW = dict(width=64, height=96, fps=4, seconds_per_shot=0.5)
 
 
 def _passing_draft(slot_id="CH3-TEST-PASS", n_shots=6):
+    snapshot = "Synthetic current source snapshot used only by the render-engine fixture."
     return {
         "slot_id": slot_id,
+        "draft_placeholder": False,
+        "source_evidence": {
+            "schema": "CH3_SOURCE_EVIDENCE_V1",
+            "sources": [{
+                "source_id": "SRC-TEST-001",
+                "title": "Synthetic test source",
+                "url": "https://example.test/source",
+                "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+                "snapshot_text": snapshot,
+                "content_sha256": hashlib.sha256(snapshot.encode("utf-8")).hexdigest(),
+            }],
+            "claims": [{
+                "claim_id": "CLAIM-TEST-001",
+                "text": "A synthetic claim for render-gate testing.",
+                "source_ids": ["SRC-TEST-001"],
+            }],
+        },
         "hook": "You won't believe what happens in this clip",
         "logline": "An AI-researched synthetic test draft.",
         "shots": [{"shot_id": i, "beat": f"beat {i}", "caption": f"caption {i}"} for i in range(1, n_shots + 1)],
@@ -157,15 +177,10 @@ class TestProduceFirstAsset:
         assert result["ok"] is False
         assert result["reason"].startswith("unreadable_draft")
 
-    def test_against_real_repo_now_honestly_passes_qc(self):
-        # As of 2026-11-30, CH3 was re-pivoted to a standalone disclosed-AI
-        # research desk, fully decoupled from CH2's IP/voices/rights (see
-        # config/ch3-content-direction.json, config/ch3-voice-identity.json,
-        # config/ch3-asset-rights-ledger.json). CH3's own real draft now
-        # genuinely passes its own gate -- this guards against a future
-        # change accidentally starting to silently fake a pass OR a fail.
-        # Checks the gate directly (no render/write) so running the test
-        # suite never mutates real repo production output as a side effect.
+    def test_real_repo_placeholder_draft_is_not_production_ready(self):
+        # The saved CH3 example is a structural scaffold, not a finished
+        # research-backed script. Its presence must not be mistaken for a
+        # production-ready pass. This direct check does not render or write.
         real_draft_path = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
         real_voice_path = ROOT / "config" / "ch3-voice-identity.json"
         if not real_draft_path.is_file() or not real_voice_path.is_file():
@@ -174,7 +189,9 @@ class TestProduceFirstAsset:
         draft = json.loads(real_draft_path.read_text(encoding="utf-8"))
         voice_identity = json.loads(real_voice_path.read_text(encoding="utf-8"))
         report = quality_gate.evaluate_asset(draft, voice_identity=voice_identity)
-        assert report["ok"] is True, report["failures"]
+        assert draft.get("draft_placeholder") is True
+        assert report["ok"] is False
+        assert any("placeholder" in failure for failure in report["failures"])
 
 
 def _ffprobe_duration(path: Path) -> float | None:
@@ -195,10 +212,12 @@ def _ffprobe_duration(path: Path) -> float | None:
 def _make_root(tmp_path: Path, *, voice_identity: dict) -> Path:
     root = tmp_path / "repo"
     (root / "scripts").mkdir(parents=True)
-    for name in ("ch3_quality_gate.py", "ch1_launch_schedule_gate.py"):
+    for name in ("ch3_quality_gate.py", "ch3_fact_check_gate.py", "ch1_launch_schedule_gate.py"):
         (root / "scripts" / name).write_text((ROOT / "scripts" / name).read_text(encoding="utf-8"), encoding="utf-8")
     (root / "config").mkdir(parents=True, exist_ok=True)
     (root / "config" / "ch3-voice-identity.json").write_text(json.dumps(voice_identity), encoding="utf-8")
+    rights_ledger = ROOT / "config" / "ch3-asset-rights-ledger.json"
+    (root / "config" / "ch3-asset-rights-ledger.json").write_bytes(rights_ledger.read_bytes())
     return root
 
 

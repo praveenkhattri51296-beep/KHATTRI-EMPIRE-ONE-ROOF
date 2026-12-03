@@ -3,6 +3,17 @@
   "channel": "Facebook",
   "strategy_type": "crosspost_plus_native_sound_off_captions",
   "source_channels": ["CH2"],
+  "native_presentation": {
+    "profile_id": "FACEBOOK_NATIVE_CUT_V1",
+    "must_differ_visibly_from_source": true,
+    "required_edits": [
+      "vertical_safe_reframe",
+      "burned_in_native_captions",
+      "facebook_branding_overlay"
+    ],
+    "exact_source_copy_allowed": false,
+    "source_rights_must_pass_first": true
+  },
   "decided_by": "system_autonomous",
   "decided_at": "2026-11-30T00:00:00Z",
   "rationale": [

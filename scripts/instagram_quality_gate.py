@@ -33,6 +33,8 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
     failures: list[str] = []
     if not isinstance(asset, dict):
         return {"ok": False, "failures": ["asset is not an object"]}
+    if asset.get("draft_placeholder") is not False:
+        failures.append("draft_placeholder must be explicitly false for production-ready Instagram content")
 
     caption = asset.get("caption")
     if not isinstance(caption, str) or not caption.strip():
@@ -54,9 +56,8 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
     if not disclosed or not marker_present:
         failures.append("missing explicit AI/animated disclosure in metadata and caption text")
 
-    if asset.get("source_channel") in ("CH2", "CH3"):
-        if asset.get("source_qc_state") != "pass":
-            failures.append("cross-posted source asset has not passed its own channel's QC")
+    if asset.get("source_channel") is not None:
+        failures.append("Instagram source policy allows original Instagram assets only; cross-channel reuse is blocked")
 
     return {"ok": not failures, "failures": failures}
 

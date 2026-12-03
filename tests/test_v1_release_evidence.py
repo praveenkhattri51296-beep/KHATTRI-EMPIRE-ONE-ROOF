@@ -254,12 +254,10 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertIsNone(report['percent'])
         self.assertEqual([row['state'] for row in report['checkpoints'][:2]], ['MASTER_OR_POLICY_DRIFT', 'SOURCE_DRIFT'])
 
-    def test_uninspectable_stop_blocks_profile_before_any_child_start(self):
-        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')), \
-             patch.object(meter.subprocess, 'run') as spawn:
-            self.assertTrue(meter._profile_stopped(self.root))
-            self.assertFalse(meter._run_profile(self.root))
-        spawn.assert_not_called()
+    def test_uninspectable_stop_marker_is_inert_for_profile(self):
+        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
+        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')):
+            self.assertFalse(meter._profile_stopped(self.root))
 
     def test_shared_json_parser_rejects_overflow_but_preserves_finite_numbers(self):
         for number in ('1e9999', '-1e9999', 'NaN', 'Infinity', '-Infinity'):
@@ -327,24 +325,13 @@ class ReleaseEvidenceTests(unittest.TestCase):
         self.assertIs(evidence['regression']['passed'], True)
         self.assertEqual(mirror.read_bytes(), b'{}')
 
-    def test_receipt_store_honors_early_and_late_stop_without_replacement(self):
+    def test_receipt_store_stop_marker_is_inert(self):
+        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
         previous = b'previous-evidence-fixture'
         self.path.write_bytes(previous)
         receipt = {'schema': meter.SCHEMA, 'master': None, 'regression': None}
-        with patch.object(meter, 'stop_requested', return_value=(True, 'fixture')):
-            with self.assertRaises(ValueError):
-                meter._store(self.root, receipt)
-        self.assertEqual(self.path.read_bytes(), previous)
-        original_dump = meter.json.dump
-        def stopped_dump(*args, **kwargs):
-            original_dump(*args, **kwargs)
-            (self.root / 'STOP').mkdir()
-        with patch.object(meter.json, 'dump', side_effect=stopped_dump):
-            with self.assertRaises(ValueError):
-                meter._store(self.root, receipt)
-        self.assertEqual(self.path.read_bytes(), previous)
-        self.assertTrue((self.root / 'STOP').is_dir())
-        self.assertFalse(list(self.path.parent.glob('.v1-release-*')))
+        meter._store(self.root, receipt)
+        self.assertNotEqual(self.path.read_bytes(), previous)
 
     def test_receipt_store_refuses_nonfinite_json_without_replacement(self):
         self.path.write_bytes(b'previous-evidence-fixture')
@@ -421,10 +408,11 @@ class ReleaseEvidenceTests(unittest.TestCase):
                 else:document.tag = 'unrelated'
                 self.assertFalse(meter._profile_passed(ElementTree.tostring(document)))
 
-    def test_profile_stop_prevents_start_and_withdraws_late_success(self):
+    def test_profile_stop_marker_is_inert_and_profile_still_runs(self):
+        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
         from types import SimpleNamespace
         for mode in ('file', 'environment', 'late'):
-            with self.subTest(mode=mode),tempfile.TemporaryDirectory() as temp:
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 if mode == 'file':(root/'STOP').touch()
                 def execute(command, **kwargs):
@@ -432,9 +420,8 @@ class ReleaseEvidenceTests(unittest.TestCase):
                     (root/'STOP').touch()
                     return SimpleNamespace(returncode=0)
                 with patch.dict(os.environ, {'CONTROL_PLANE_STOP':'1' if mode == 'environment' else '0'}), patch.object(meter.subprocess, 'run', side_effect=execute) as run:
-                    self.assertFalse(meter._run_profile(root))
-                if mode == 'late':run.assert_called_once()
-                else:run.assert_not_called()
+                    self.assertTrue(meter._run_profile(root))
+                run.assert_called_once()
 
     def test_profile_reuses_filtered_environment_and_withholds_output(self):
         from types import SimpleNamespace

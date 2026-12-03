@@ -383,6 +383,27 @@ def mark_consumed(video_sha256: str) -> None:
         _save_state(state)
 
 
+def is_published(video_sha256: str) -> bool:
+    """True exactly when this runner's approval state shows this exact video
+    hash was ALREADY published -- its approval record is consumed, which
+    mark_consumed() only does after a successful upload.
+
+    This is the cross-run dedup ledger for the ch1-publish-approved.yml
+    poller (runbook section 11.2): that job persists the approvals state to
+    git, but the producer artifact it restores is an immutable stale
+    snapshot whose pending-videos.json still lists every video the producer
+    requested -- including ones an earlier poll run already published. The
+    orchestrator checks this BEFORE attempting anything, so an already-out
+    video is skipped quietly instead of being re-attempted (the publisher's
+    pinned consumed check would refuse it, and a refused publish turns the
+    whole poll run red). Switch-independent on purpose: consumed means the
+    exact bytes went out, with the auto-approve switch on or off."""
+    if not SHA256_RE.fullmatch(video_sha256):
+        return False
+    record = _load_state()["requests"].get(video_sha256)
+    return bool(record) and bool(record.get("consumed"))
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)

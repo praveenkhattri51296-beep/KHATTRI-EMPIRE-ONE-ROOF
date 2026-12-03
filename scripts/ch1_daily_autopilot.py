@@ -162,9 +162,20 @@ def publish_approved() -> dict[str, Any]:
     published: list[dict[str, Any]] = []
     still_pending: list[str] = []
     quota_deferred: list[str] = []
+    already_published: list[str] = []
     failed: list[dict[str, Any]] = []
 
     for video_sha256, entry in list(pending.items()):
+        # Cross-run dedup (runbook section 11.2): the committed approval state
+        # is the durable ledger of what already went out -- a consumed record
+        # means this exact sha was uploaded successfully by an earlier poll
+        # run. The restored artifact manifest is a stale snapshot that still
+        # lists it, so skip it quietly instead of re-attempting: the
+        # publisher's pinned consumed check would refuse the attempt, and a
+        # refused publish turns the whole run red (ok = not failed).
+        if approval_gate.is_published(video_sha256):
+            already_published.append(video_sha256)
+            continue
         # auto_approve_enabled() is consulted directly (not only inside
         # is_approved()) because a separate poller run restores this run's
         # pending-videos manifest from the producer's artifact but never
@@ -230,6 +241,7 @@ def publish_approved() -> dict[str, Any]:
         "published": published,
         "still_pending": still_pending,
         "quota_deferred": quota_deferred,
+        "already_published": already_published,
         "failed": failed,
     }
 

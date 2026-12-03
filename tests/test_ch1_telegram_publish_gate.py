@@ -328,6 +328,25 @@ class Ch1TelegramPublishGateTests(unittest.TestCase):
         self.assertTrue(state["requests"][VIDEO_A]["auto_approved"])
         self.assertTrue(gate.is_approved(VIDEO_A))
 
+    def test_is_published_reads_the_consumed_ledger(self):
+        """Runbook section 11.2 cross-run dedup: a consumed record means an
+        earlier run already uploaded these exact bytes; is_published() is the
+        ledger query the poller checks before re-attempting anything."""
+        self.assertFalse(gate.is_published(VIDEO_A))  # no record at all
+        self.assertFalse(gate.is_published("not-a-sha256"))
+        with mock.patch.object(gate, "_telegram_call", return_value=_send_message_result()):
+            gate.request_approval(TOKEN, OWNER_CHAT_ID, video_sha256=VIDEO_A, title="Ep 1", description_preview="x")
+        self.assertFalse(gate.is_published(VIDEO_A))  # pending != published
+        updates = {"ok": True, "result": [_callback_update(1, f"ch1_approve:{VIDEO_A}", OWNER_CHAT_ID)]}
+        with mock.patch.object(gate, "_telegram_call", return_value=updates):
+            gate.poll_approvals(TOKEN, OWNER_CHAT_ID)
+        self.assertFalse(gate.is_published(VIDEO_A))  # approved but not uploaded yet
+        gate.mark_consumed(VIDEO_A)
+        self.assertTrue(gate.is_published(VIDEO_A))   # consumed == already out
+        # the ledger is switch-independent
+        with mock.patch.dict("os.environ", {gate.AUTO_APPROVE_ENV: ""}, clear=False):
+            self.assertTrue(gate.is_published(VIDEO_A))
+
 
 if __name__ == "__main__":
     unittest.main()

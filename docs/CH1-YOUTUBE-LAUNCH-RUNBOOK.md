@@ -825,6 +825,16 @@ What changed:
   it, `mark_consumed()` records and the daily quota counter survive across
   runs. The stray whitespace-only line commit b73e3ae left after
   `EXPECTED_CHANNEL_ID` was also removed.
+- Follow-up, same day, found by the first post-fix run (47143050906 published
+  the 3 pending videos and the persist step committed their consumed records
+  as c811a0f): the producer artifact is an immutable stale snapshot whose
+  `pending-videos.json` still lists the already-published videos, so the next
+  10-minute poll would have re-attempted each one -- refused by the pinned
+  consumed check -- and gone red again. `ch1_telegram_publish_gate.py` gained
+  the matching ledger query `is_published(sha256)` (consumed == already out),
+  and `publish_approved()`'s loop now skips consumed shas BEFORE attempting
+  anything, reporting them as `already_published` (never `failed`). The skip
+  is switch-independent on purpose: consumed means the exact bytes went out.
 
 Rollback is unchanged and one-step: unset `CH1_AUTOPILOT_AUTO_APPROVE` (or set
 it to anything other than `"true"`). `record_auto_approval()` then no-ops, the
@@ -832,7 +842,11 @@ poll step returns to `still_pending`-only behavior, and the per-video Telegram
 tap remains the only path to publishing. The persist step is harmless with the
 switch off (it commits nothing when the state files are unchanged).
 
-Verification: `tests/test_ch1_telegram_publish_gate.py` (+8 tests) and
-`tests/test_ch1_daily_autopilot.py` (+1 regression test that replays the CI
-scenario -- fresh runner, empty gate state, real sha256 manifest key, real
-`is_approved()` consulted at publish time) -- 49/49 green locally.
+Verification: `tests/test_ch1_telegram_publish_gate.py` (+9 tests) and
+`tests/test_ch1_daily_autopilot.py` (+2 regression tests -- one replaying the
+CI scenario (fresh runner, empty gate state, real sha256 manifest key, real
+`is_approved()` consulted at publish time), one replaying the follow-up
+stale-manifest scenario (consumed ledger record -> skipped, never re-attempted,
+run stays green)) -- 51/51 green locally across those two modules, 79/79
+across the six CH1 publish-path modules, full-discover failure/error counts
+identical to the pre-change baseline.

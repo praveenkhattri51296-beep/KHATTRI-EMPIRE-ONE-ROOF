@@ -103,5 +103,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
           YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+          CH1_AUTOPILOT_AUTO_APPROVE: ${{ vars.CH1_AUTOPILOT_AUTO_APPROVE }}
           EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+                    
         run: python3 scripts/ch1_daily_autopilot.py --publish-approved

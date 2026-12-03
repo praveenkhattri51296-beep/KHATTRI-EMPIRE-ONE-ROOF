@@ -23,7 +23,6 @@ class SupremeV1SystemAuditTests(unittest.TestCase):
             Path("config/pillar-brand-signature-contract.json"),
             Path("config/one-roof-extension-hooks.json"),
             Path("config/ch1-control-contract.json"),
-            Path("config/owner-text-review-contract.json"),
         ):
             destination = target / relative
             destination.parent.mkdir(parents=True, exist_ok=True)

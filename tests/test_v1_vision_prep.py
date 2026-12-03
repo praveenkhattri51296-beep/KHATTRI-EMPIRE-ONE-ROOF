@@ -34,10 +34,13 @@ class VisionPrepTests(unittest.TestCase):
         if label in prep.MIRRORS:
             (self.root / prep.MIRRORS[label]).write_bytes(path.read_bytes())
 
-    def test_uninspectable_stop_marker_is_inert_before_reading_sources(self):
-        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
-        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')):
-            self.assertFalse(prep.stopped(self.root))
+    def test_uninspectable_stop_holds_before_reading_sources(self):
+        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')), \
+             patch.object(prep, '_read_source') as read:
+            self.assertTrue(prep.stopped(self.root))
+            with self.assertRaisesRegex(prep.PrepHeld, '^STOP active$'):
+                prep.build_snapshot(self.root)
+        read.assert_not_called()
 
     def test_special_file_refused_without_open(self):
         if not hasattr(os, "mkfifo"):
@@ -352,16 +355,16 @@ class VisionPrepTests(unittest.TestCase):
         after = prep.build_snapshot(self.root)
         self.assertNotEqual(before["source_pins"], after["source_pins"])
 
-    def test_stop_marker_is_inert_before_source_read(self):
-        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
+    def test_stop_before_source_read(self):
         (self.root / "STOP").touch()
-        self.assertFalse(prep.stopped(self.root))
-        self.assertTrue(prep.build_snapshot(self.root))
+        with patch.object(Path, "open", side_effect=AssertionError("read")):
+            with self.assertRaises(prep.PrepHeld):
+                prep.build_snapshot(self.root)
 
-    def test_environment_stop_is_inert(self):
+    def test_environment_stop(self):
         with patch.dict(os.environ, {"CONTROL_PLANE_STOP": " true "}):
-            self.assertFalse(prep.stopped(self.root))
-            self.assertTrue(prep.build_snapshot(self.root))
+            with self.assertRaises(prep.PrepHeld):
+                prep.build_snapshot(self.root)
 
     def test_stop_between_sources_prevents_next_read(self):
         with patch.object(prep, "stopped", side_effect=[False, False, True]), \
@@ -399,8 +402,7 @@ class VisionPrepTests(unittest.TestCase):
                     prep.build_snapshot(self.root)
             target.write_bytes(original)
 
-    def test_stop_during_final_readback_is_inert(self):
-        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
+    def test_stop_during_final_readback_withdraws_snapshot(self):
         read = prep._read_source
         calls = 0
         initial_reads = len(prep.SOURCES) + len(prep.MIRRORS)
@@ -414,8 +416,9 @@ class VisionPrepTests(unittest.TestCase):
             return raw
 
         with patch.object(prep, '_read_source', side_effect=read_then_stop):
-            self.assertTrue(prep.build_snapshot(self.root))
-        self.assertGreaterEqual(calls, initial_reads + 1)
+            with self.assertRaisesRegex(prep.PrepHeld, 'STOP active'):
+                prep.build_snapshot(self.root)
+        self.assertEqual(calls, initial_reads + 1)
 
     def test_stop_rechecked(self):
         with patch.object(prep, "stopped", side_effect=[False, True]):

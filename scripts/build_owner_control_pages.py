@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build read-only owner control pages from repository truth."""
 from __future__ import annotations
-import html,json,os
+import html,json
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];D=Path(os.environ['OWNER_PAGES_DIR']) if os.environ.get('OWNER_PAGES_DIR') else ROOT/'dashboard'
+ROOT=Path(__file__).resolve().parents[1];D=ROOT/'dashboard'
 def load(p):return json.loads((ROOT/p).read_text(encoding='utf-8'))
 def esc(x):return html.escape(str(x))
 def shell(title,eyebrow,body):

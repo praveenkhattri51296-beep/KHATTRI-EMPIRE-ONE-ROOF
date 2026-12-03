@@ -30,12 +30,6 @@
       "active_work_line": false,
       "position_rule": "Do not insert into the active parent sequence before CH2 or before the owner provides the concept.",
       "automatic_action_allowed": false
-    },
-    "trading": {
-      "state": "RESERVED_PENDING_OWNER_CONCEPT",
-      "active_work_line": false,
-      "position_rule": "Name-only reserved pillar slot. Trading/finance stays permanently excluded from agent access and action per CANON-FINANCE in config/canon-continuity-registry.json (owner-locked 2026-11-13); this entry exists so the slot is visible next to the other pillars and carries no automatic action of any kind.",
-      "automatic_action_allowed": false
     }
   },
   "boundaries": {

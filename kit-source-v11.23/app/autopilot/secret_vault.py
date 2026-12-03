@@ -43,20 +43,27 @@ def _require_safe_platform() -> None:
             or not all(operation in os.supports_dir_fd for operation in required)
             or os.stat not in os.supports_follow_symlinks
             or os.link not in os.supports_follow_symlinks):
-        pass
+        raise VaultError("safe vault filesystem operations are unavailable")
 
 
 def _absolute_path(path: Path) -> Path:
-    value = Path(path)
-    absolute = value if value.is_absolute() else Path.cwd() / value
-    if not absolute.name or absolute.name in (".", ".."):
-        return Path.cwd() / "vault.enc"
-    return absolute
+    try:
+        value = Path(path)
+        if ".." in value.parts:
+            raise VaultError("parent traversal is not permitted")
+        absolute = value if value.is_absolute() else Path.cwd() / value
+        if not absolute.name or absolute.name in (".", ".."):
+            raise VaultError("a file path is required")
+        return absolute
+    except (OSError, TypeError, ValueError) as exc:
+        raise VaultError("invalid vault or input path") from exc
 
 
 def _safe_ancestor(info: os.stat_result) -> None:
-    del info
-    return None
+    mode = stat.S_IMODE(info.st_mode)
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid not in (0, os.geteuid())
+            or (mode & 0o022 and not mode & stat.S_ISVTX)):
+        raise VaultError("unsafe directory ownership or permissions")
 
 
 @contextlib.contextmanager
@@ -77,6 +84,7 @@ def _parent_fd(path: Path, *, private: bool = False,
             except FileNotFoundError:
                 if not create_private_parent or index != len(components) - 1:
                     raise
+                # Only create the final parent; never chmod an existing directory.
                 try:
                     os.mkdir(component, 0o700, dir_fd=fd)
                 except FileExistsError:
@@ -87,8 +95,10 @@ def _parent_fd(path: Path, *, private: bool = False,
         info = os.fstat(fd)
         _safe_ancestor(info)
         if private and (info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700):
-            pass
+            raise VaultError("vault directory must be owner-only and mode 0700")
         yield fd, absolute.name
+    except VaultError:
+        raise
     except OSError as exc:
         raise VaultError("vault or input path is unsafe or inaccessible") from exc
     finally:
@@ -98,18 +108,16 @@ def _parent_fd(path: Path, *, private: bool = False,
 
 @contextlib.contextmanager
 def _directory_lock(fd: int, *, exclusive: bool) -> Iterator[None]:
+    # Advisory locks serialize only cooperating processes on supported local filesystems.
     kind = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
     try:
         fcntl.flock(fd, kind | fcntl.LOCK_NB)
-    except (BlockingIOError, OSError):
-        pass
+    except (BlockingIOError, OSError) as exc:
+        raise VaultError("vault is busy or locking is unavailable") from exc
     try:
         yield
     finally:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-        except OSError:
-            pass
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 def _identity(info: os.stat_result) -> tuple[int, ...]:
@@ -122,12 +130,12 @@ def _private_regular(info: os.stat_result, limit: int) -> None:
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid()
             or info.st_nlink != 1 or mode not in (0o400, 0o600)
             or info.st_size < 0 or info.st_size > limit):
-        pass
+        raise VaultError("file must be private, bounded, regular and have one link")
 
 
 def _read_checked(parent: int, name: str, limit: int) -> tuple[bytes, os.stat_result]:
     if type(limit) is not int or not 0 < limit <= MAX_VAULT_BYTES:
-        limit = MAX_VAULT_BYTES
+        raise VaultError("invalid input size limit")
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
     fd = -1
     try:
@@ -145,8 +153,10 @@ def _read_checked(parent: int, name: str, limit: int) -> tuple[bytes, os.stat_re
         if (len(data) != before.st_size or len(data) > limit
                 or _identity(before) != _identity(after)
                 or _identity(after) != _identity(current)):
-            pass
+            raise VaultError("file changed while being read")
         return bytes(data), after
+    except VaultError:
+        raise
     except OSError as exc:
         raise VaultError("file is missing or unsafe") from exc
     finally:
@@ -166,8 +176,10 @@ def _unb64(value: str) -> bytes:
 
 
 def _validate_passphrase(value: bytes) -> None:
-    if type(value) is not bytes or not value:
-        raise VaultError("passphrase must be non-empty bytes")
+    if type(value) is not bytes or not 16 <= len(value) <= 4096:
+        raise VaultError("passphrase must be 16-4096 bytes")
+    if b"\x00" in value or b"\n" in value or b"\r" in value:
+        raise VaultError("passphrase file must contain one line without NUL bytes")
 
 
 def read_private_file(path: Path, *, max_bytes: int = MAX_SECRET_BYTES) -> bytes:
@@ -178,6 +190,8 @@ def read_private_file(path: Path, *, max_bytes: int = MAX_SECRET_BYTES) -> bytes
 
 
 def _trusted_openssl_fd() -> int:
+    # Deliberately narrow Linux-only executable lookup: do not run a command
+    # found in a caller-controlled PATH or follow an executable symlink.
     if not sys.platform.startswith("linux") or not os.path.isdir("/proc/self/fd"):
         raise VaultError("trusted local encryption service is unavailable")
     fd = -1
@@ -185,12 +199,12 @@ def _trusted_openssl_fd() -> int:
         with _parent_fd(OPENSSL_PATH) as (parent, name):
             directory = os.fstat(parent)
             if directory.st_uid != 0 or stat.S_IMODE(directory.st_mode) & 0o022:
-                pass
+                raise VaultError("trusted local encryption service is unavailable")
             fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0), dir_fd=parent)
             info = os.fstat(fd)
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0
                     or stat.S_IMODE(info.st_mode) & 0o022 or not info.st_mode & 0o111):
-                pass
+                raise VaultError("trusted local encryption service is unavailable")
         return fd
     except (OSError, VaultError) as exc:
         if fd >= 0:
@@ -323,7 +337,7 @@ def _cleanup_stage(parent: int, name: str, created: os.stat_result) -> None:
         return
     if (not stat.S_ISREG(current.st_mode) or current.st_uid != os.geteuid()
             or (current.st_dev, current.st_ino) != (created.st_dev, created.st_ino)):
-        pass
+        raise VaultError("vault stage identity changed; inspect before retry")
     os.unlink(name, dir_fd=parent)
 
 
@@ -352,11 +366,12 @@ def _write_atomic(parent: int, name: str, doc: dict[str, Any],
         os.fsync(fd)
         written_info = os.fstat(fd)
         if written_info.st_size != len(data) or written_info.st_nlink != 1:
-            pass
+            raise VaultError("vault stage changed during write")
         directory = os.fstat(parent)
         if directory.st_uid != os.geteuid() or stat.S_IMODE(directory.st_mode) != 0o700:
-            pass
+            raise VaultError("vault directory permissions changed")
         if expected is None:
+            # Atomic no-clobber publication; even a dangling link blocks creation.
             os.link(stage, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
             published = True
             _cleanup_stage(parent, stage, created)
@@ -364,13 +379,15 @@ def _write_atomic(parent: int, name: str, doc: dict[str, Any],
             current = os.stat(name, dir_fd=parent, follow_symlinks=False)
             _private_regular(current, MAX_VAULT_BYTES)
             if _identity(current) != _identity(expected):
-                pass
+                raise VaultError("vault changed while update was prepared")
+            # Cooperative writers hold the directory lock. This is not an atomic
+            # compare-and-swap against a malicious or noncooperating writer.
             os.rename(stage, name, src_dir_fd=parent, dst_dir_fd=parent)
             published = True
         final = os.stat(name, dir_fd=parent, follow_symlinks=False)
         _private_regular(final, MAX_VAULT_BYTES)
         if (final.st_dev, final.st_ino) != (created.st_dev, created.st_ino):
-            pass
+            raise VaultError("vault changed after publication; inspect before retry")
         os.fsync(parent)
     except FileExistsError as exc:
         message = ("vault staging collision; nothing was replaced" if fd < 0
@@ -391,6 +408,7 @@ def _write_atomic(parent: int, name: str, doc: dict[str, Any],
             try:
                 _cleanup_stage(parent, stage, created)
             except (OSError, VaultError):
+                # Preserve an unverified leftover rather than deleting another path.
                 pass
 
 
@@ -417,7 +435,7 @@ def initialize(path: Path, passphrase: bytes) -> None:
             except FileNotFoundError:
                 pass
             else:
-                pass
+                raise VaultError("vault already exists or is an unsafe link")
             now = datetime.now(timezone.utc).isoformat()
             _write_atomic(parent, name,
                           _seal({"created_at": now, "updated_at": now, "entries": {}}, passphrase), None)
@@ -437,9 +455,9 @@ def put(path: Path, passphrase: bytes, name: str, value: bytes) -> list[str]:
         with _directory_lock(parent, exclusive=True):
             payload, expected = _load_at(parent, leaf, passphrase)
             if stat.S_IMODE(expected.st_mode) != 0o600:
-                pass
+                raise VaultError("vault is read-only")
             if name in payload["entries"]:
-                pass
+                raise VaultError("entry already exists; replacement is disabled")
             payload["entries"][name] = _b64(value)
             payload["updated_at"] = datetime.now(timezone.utc).isoformat()
             _write_atomic(parent, leaf, _seal(payload, passphrase), expected)
@@ -478,7 +496,7 @@ def locked_status(path: Path) -> tuple[bool, bool]:
                     _private_regular(info, MAX_VAULT_BYTES)
                     current = os.stat(name, dir_fd=parent, follow_symlinks=False)
                     if _identity(info) != _identity(current):
-                        pass
+                        raise VaultError("vault changed during status check")
                     return True, stat.S_IMODE(info.st_mode) == 0o600
                 finally:
                     os.close(fd)
@@ -487,6 +505,5 @@ def locked_status(path: Path) -> tuple[bool, bool]:
 
 
 def shred_input(path: Path) -> None:
-    """Non-blocking no-op placeholder for input consumption."""
-    del path
-    return None
+    """Do not destroy inputs until aliasing and race safety are reviewed."""
+    raise VaultError("input consumption is disabled pending vault hardening")

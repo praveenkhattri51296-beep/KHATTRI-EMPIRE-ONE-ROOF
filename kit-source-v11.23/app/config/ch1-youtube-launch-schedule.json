@@ -455,7 +455,7 @@
         "auto_upload_enabled": false,
         "scheduler_active": false,
         "language": "en-US",
-        "air_gap": "Instagram system pillar; zero asset reuse from CH1/CH2/Trading",
+        "air_gap": "faceless AI model pillar; zero asset reuse from CH1/CH2/Trading",
         "time_slot": {
           "timezone": "Asia/Kolkata",
           "cadence": "3 daily story teasers, owner-approved slot",
@@ -464,9 +464,9 @@
         },
         "seven_day_queue": {
           "schema": "instagram-seven-day-queue-v1",
-          "scope": "neutral placeholder — content is produced 24/7 by the Instagram system pipeline; no funnel, no subscription claims",
+          "scope": "documentary blueprint only — adds no slot, claims no hash",
           "window": "2026-11-20 .. 2026-11-26",
-          "pillar": "Instagram system pillar (AI-model/₹199 funnel concept deleted by owner decision 2026-12-03)",
+          "pillar": "faceless AI female model funnel",
           "language": "en-US",
           "posting_time_ist": "19:30",
           "posting_time_utc": "14:00",
@@ -482,65 +482,65 @@
             {
               "day": 1,
               "date": "2026-11-20",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 1 pending alpha",
-              "backup_title": "Slot 1 pending bravo",
-              "backup_thumbnail_hook": "Slot 1 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "vip story teaser 1",
+              "primary_title": "You were never the problem they described.",
+              "backup_title": "Some people arrive after the storm, not during it.",
+              "backup_thumbnail_hook": "Two frames: crowded room / single calm chair",
+              "claim": "story teaser, faceless AI model, no render"
             },
             {
               "day": 2,
               "date": "2026-11-21",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 2 pending alpha",
-              "backup_title": "Slot 2 pending bravo",
-              "backup_thumbnail_hook": "Slot 2 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "comment-to-DM opener",
+              "primary_title": "If this reached you, read it twice.",
+              "backup_title": "You do not owe a reply to a message that hurt you.",
+              "backup_thumbnail_hook": "Phone screen dimming on an unread chat",
+              "claim": "comment prompt, no render"
             },
             {
               "day": 3,
               "date": "2026-11-22",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 3 pending alpha",
-              "backup_title": "Slot 3 pending bravo",
-              "backup_thumbnail_hook": "Slot 3 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "vip story teaser 2",
+              "primary_title": "Your calm is not weakness.",
+              "backup_title": "The calm you built is not fake. It was earned.",
+              "backup_thumbnail_hook": "Still water vs a cracked mirror",
+              "claim": "story teaser, faceless AI model, no render"
             },
             {
               "day": 4,
               "date": "2026-11-23",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 4 pending alpha",
-              "backup_title": "Slot 4 pending bravo",
-              "backup_thumbnail_hook": "Slot 4 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "day-25 loyalty drop build",
+              "primary_title": "Something for the ones who stayed.",
+              "backup_title": "For the ones who stayed when it was not convenient.",
+              "backup_thumbnail_hook": "Two hands, one letting go slowly",
+              "claim": "loyalty drop build, no render"
             },
             {
               "day": 5,
               "date": "2026-11-24",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 5 pending alpha",
-              "backup_title": "Slot 5 pending bravo",
-              "backup_thumbnail_hook": "Slot 5 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "quiet confidence reel",
+              "primary_title": "You stopped explaining. Everything changed.",
+              "backup_title": "Confidence is quiet. It does not need an audience.",
+              "backup_thumbnail_hook": "Silhouette walking, no face visible",
+              "claim": "reel plan, no render"
             },
             {
               "day": 6,
               "date": "2026-11-25",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 6 pending alpha",
-              "backup_title": "Slot 6 pending bravo",
-              "backup_thumbnail_hook": "Slot 6 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "loyalty drop teaser",
+              "primary_title": "Day 25 is close. You will want this.",
+              "backup_title": "A small drop for the people who already know.",
+              "backup_thumbnail_hook": "Sealed envelope, no logos",
+              "claim": "drop teaser, no render"
             },
             {
               "day": 7,
               "date": "2026-11-26",
-              "angle": "system-generated slot (content not yet authored)",
-              "primary_title": "Slot 7 pending alpha",
-              "backup_title": "Slot 7 pending bravo",
-              "backup_thumbnail_hook": "Slot 7 thumbnail pending",
-              "claim": "placeholder slot; no content authored; publish not authorized"
+              "angle": "week recap carousel",
+              "primary_title": "Seven days of choosing yourself.",
+              "backup_title": "A week of small choices added up to a different you.",
+              "backup_thumbnail_hook": "Seven small tiles, one per day",
+              "claim": "recap plan, no render"
             }
           ],
           "rule_16_backup_hook": "every day carries one backup title and one backup thumbnail hook",

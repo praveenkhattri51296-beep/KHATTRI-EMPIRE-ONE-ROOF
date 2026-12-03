@@ -18,9 +18,7 @@
       "display_name": "Unfortunately Human",
       "lane": "OWNER_PROTECTED_EXISTING_LANE_STATUS_ONLY_NO_WRITE",
       "kit_manifest": null,
-      "source_allowlist": [
-        "CH1"
-      ],
+      "source_allowlist": ["CH1"],
       "status_source": "scripts/ch1_workflow_status.py",
       "work_queue": null,
       "local_preparation_requires_account": null,
@@ -32,9 +30,7 @@
       "display_name": "Toonbaazi",
       "lane": "ISOLATED_PRODUCTION_HOUSE_PREPARATION_ONLY",
       "kit_manifest": "channel-kits/ch2/kit.json",
-      "source_allowlist": [
-        "CH2"
-      ],
+      "source_allowlist": ["CH2"],
       "status_source": "scripts/channel_kit_operations_gate.py",
       "work_queue": "runtime/ch2-autopilot/inbox",
       "local_preparation_requires_account": false,
@@ -46,9 +42,7 @@
       "display_name": "Facebook",
       "lane": "FACEBOOK_OWNED_PRODUCTION_TEAM_CH2_RELEASE_GATED_PREPARATION_ONLY",
       "kit_manifest": "channel-kits/facebook/kit.json",
-      "source_allowlist": [
-        "CH2"
-      ],
+      "source_allowlist": ["CH2"],
       "status_source": "scripts/channel_kit_operations_gate.py",
       "work_queue": "facebook/production/post-queue",
       "local_preparation_requires_account": false,
@@ -72,9 +66,7 @@
       "display_name": "CH3 Research Desk",
       "lane": "ISOLATED_INDEPENDENT_RESEARCH_HOUSE_PREPARATION_ONLY",
       "kit_manifest": "channel-kits/ch3/kit.json",
-      "source_allowlist": [
-        "CH3"
-      ],
+      "source_allowlist": ["CH3"],
       "status_source": "scripts/channel_kit_operations_gate.py",
       "work_queue": null,
       "local_preparation_requires_account": false,
@@ -117,37 +109,6 @@
       "dynamic_loading_enabled": false,
       "plugins_enabled_by_default": false,
       "cross_pillar_inputs_default": false
-    },
-    "owner_text_review": {
-      "contract": "config/owner-text-review-contract.json",
-      "script": "scripts/owner_text_review.py",
-      "reply_words": {
-        "accept": "yes",
-        "decline": "no",
-        "reject": "no (same as decline)"
-      },
-      "scope": "PER_CHANNEL_ONE_TIME_TEXT_DECISION",
-      "channels_enabled_for_text_review": [
-        "CH2",
-        "CH3",
-        "INSTAGRAM",
-        "FACEBOOK",
-        "TRADING"
-      ],
-      "ch1_text_review_wired": false,
-      "decline_action": "DELETE_THAT_DRAFT_THEN_GENERATE_NEW_DRAFT",
-      "lifetime_grant_after_accept": true,
-      "lifetime_grant_state": {
-        "CH2": "NOT_GRANTED",
-        "CH3": "NOT_GRANTED",
-        "INSTAGRAM": "NOT_GRANTED",
-        "FACEBOOK": "NOT_GRANTED",
-        "TRADING": "NOT_GRANTED"
-      },
-      "publish_authorized_by_grant": false,
-      "trading_live_orders_enabled": false,
-      "draft_producers_ready": false,
-      "text_poller_wired": false
     }
   },
   "cloud_roles": {

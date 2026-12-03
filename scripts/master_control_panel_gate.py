@@ -347,21 +347,6 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "plugins_enabled_by_default": False,
             "cross_pillar_inputs_default": False,
         },
-        "owner_text_review": {
-            "contract": "config/owner-text-review-contract.json",
-            "script": "scripts/owner_text_review.py",
-            "reply_words": {"accept": "yes", "decline": "no", "reject": "no (same as decline)"},
-            "scope": "PER_CHANNEL_ONE_TIME_TEXT_DECISION",
-            "channels_enabled_for_text_review": ["CH2", "CH3", "INSTAGRAM", "FACEBOOK", "TRADING"],
-            "ch1_text_review_wired": False,
-            "decline_action": "DELETE_THAT_DRAFT_THEN_GENERATE_NEW_DRAFT",
-            "lifetime_grant_after_accept": True,
-            "lifetime_grant_state": {c: "NOT_GRANTED" for c in ["CH2", "CH3", "INSTAGRAM", "FACEBOOK", "TRADING"]},
-            "publish_authorized_by_grant": False,
-            "trading_live_orders_enabled": False,
-            "draft_producers_ready": False,
-            "text_poller_wired": False,
-        },
     }
     _expected_object(modules, expected_modules, "module registry", failures)
     if isinstance(modules, dict):

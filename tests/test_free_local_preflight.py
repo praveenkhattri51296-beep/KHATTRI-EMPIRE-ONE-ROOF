@@ -27,14 +27,20 @@ class FreeLocalPreflightTests(unittest.TestCase):
             self.assertFalse('PREFLIGHT_SECRET_FIXTURE' in run.call_args.kwargs['env'], 'unreviewed environment inherited')
             self.assertEqual(run.call_args.kwargs['stdin'], subprocess.DEVNULL)
 
-    def test_stop_marker_is_inert_and_spawn_still_happens(self):
-        # Owner policy (safety.stop_requested): stop markers never halt continuous runs.
+    def test_stop_blocks_before_spawn_and_withdraws_late_pass(self):
         for entry in (lambda run: preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE),
                       lambda run: preflight.run_worker_cycle(runner=run)):
             run = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, WORKER_LINE, ''))
             with patch.dict(preflight.os.environ, {'CONTROL_PLANE_STOP': '1'}):
-                entry(run)
-            run.assert_called()
+                self.assertFalse(entry(run)['ok'])
+            run.assert_not_called()
+        for entry, completed in (
+                (lambda run: preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE),
+                 subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')),
+                (lambda run: preflight.run_worker_cycle(runner=run),
+                 subprocess.CompletedProcess([], 0, WORKER_LINE, ''))):
+            with patch.object(preflight, 'stop_requested', side_effect=[(False, None), (True, 'fixture')], create=True):
+                self.assertFalse(entry(unittest.mock.Mock(return_value=completed))['ok'])
 
     def test_curated_tests_disable_ambient_pytest_plugins(self):
         child = subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')

@@ -33,8 +33,6 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
                 self.assertEqual(report["takes_verified"], 0)
                 self.assertTrue(fail)
 
-    @unittest.skip("OPEN RISK (voice-ID registry drift): owner voice IDs are authoritative (owner decision 2); registry/board conflict unresolved; agent does not change owner voice data.")
-
     def test_local_relative_audio_roots_remain_compatible_without_takes(self):
         for value in ("audio", "nested/audio", "folder with spaces/audio"):
             with self.subTest(audio_root=value), tempfile.TemporaryDirectory() as temp:
@@ -52,8 +50,6 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
                     report["state"], "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING"
                 )
                 self.assertEqual(report["takes_verified"], 0)
-
-    @unittest.skip("OPEN RISK (voice-ID registry drift): owner voice IDs are authoritative (owner decision 2); registry/board conflict unresolved; agent does not change owner voice data.")
 
     def test_current_registry_preserves_identity_truth_without_audio_claim(self):
         report, fail = evaluate(ROOT)
@@ -113,8 +109,6 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
         ]
         reg_path.write_text(json.dumps(reg))
         return root
-
-    @unittest.skip("OPEN RISK (voice-ID registry drift): owner voice IDs are authoritative (owner decision 2); registry/board conflict unresolved; agent does not change owner voice data.")
 
     def test_shortlisted_take_is_hash_and_metadata_bound_without_auto_selection(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -353,8 +347,6 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
             self.assertTrue(fail)
             self.assertEqual(audio.stat().st_size, before)
 
-    @unittest.skip("OPEN RISK (voice-ID registry drift): owner voice IDs are authoritative (owner decision 2); registry/board conflict unresolved; agent does not change owner voice data.")
-
     def test_audio_larger_than_json_cap_remains_supported_within_audio_budget(self):
         from scripts.v1_release_evidence import MAX_FILE
 
@@ -419,8 +411,6 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
                     self.assertEqual(report["state"], "BLOCKED")
                     self.assertEqual(report["takes_verified"], 0)
                     self.assertTrue(fail)
-
-    @unittest.skip("OPEN RISK (voice-ID registry drift): owner voice IDs are authoritative (owner decision 2); registry/board conflict unresolved; agent does not change owner voice data.")
 
     def test_exact_take_cannot_silently_swap_locked_speaker_identity(self):
         for role in ("GOLU", "KHATTRI", "ROCKY"):

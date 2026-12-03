@@ -27,18 +27,6 @@
       "dry_run_only": true,
       "external_publish": false,
       "destructive_actions": false
-    },
-    "channel-readiness-notify.yml": {
-      "purpose": "read-only 5-channel (CH1/CH2/CH3/Instagram/Facebook) score report sent to the owner's own Telegram chat via channel_readiness_notifier.py; no repo writes, no publish-capable secret, owner-opt-in gated via the CHANNEL_READINESS_NOTIFY_ENABLED repo variable (schedule trigger is a no-op until the owner sets it; manual workflow_dispatch is always allowed as its own explicit owner action)",
-      "schedule": "*/15 * * * *",
-      "external_publish": false,
-      "destructive_actions": false
-    },
-    "non-ch1-channel-kit-operations.yml": {
-      "purpose": "read-only One Roof status report for CH1, CH2, Facebook, Instagram, CH3 and Trading; no publishing, trading, account mutation or shared queue",
-      "schedule": "0 */6 * * *",
-      "external_publish": false,
-      "destructive_actions": false
     }
   },
   "retired_workflows": [
@@ -83,11 +71,6 @@
     "actions/setup-python": {
       "release": "v7.1.0",
       "commit": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-      "runtime": "node24"
-    },
-    "actions/upload-artifact": {
-      "release": "v6.0.0",
-      "commit": "b7c566a772e6b6bfb58ed0dc250532a479d7789f",
       "runtime": "node24"
     }
   }

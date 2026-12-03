@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the line-wise CH2 blueprint-to-voice-entry truth board."""
 from __future__ import annotations
-import json,os
+import json
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1];EP=ROOT/'toonbaazi/production/episodes/tb-s01e01';OUT=Path(os.environ['CH2_BOARD_OUT']) if os.environ.get('CH2_BOARD_OUT') else EP/'ch2-pre-voice-master-board.json';PAGE=Path(os.environ['CH2_BOARD_PAGE']) if os.environ.get('CH2_BOARD_PAGE') else ROOT/'dashboard/ch2-pre-voice.html'
+ROOT=Path(__file__).resolve().parents[1];EP=ROOT/'toonbaazi/production/episodes/tb-s01e01';OUT=EP/'ch2-pre-voice-master-board.json';PAGE=ROOT/'dashboard/ch2-pre-voice.html'
 def load(p):return json.loads((ROOT/p).read_text(encoding='utf-8'))
 blue=load('toonbaazi/production/series-blueprint-score.json');score=load('toonbaazi/production/episodes/tb-s01e01/ep01-exact-page-score.json');pre=load('toonbaazi/production/episodes/tb-s01e01/pre-voice-readiness.json');sel=load('toonbaazi/production/episodes/tb-s01e01/active-selection.json');battle=load('toonbaazi/development/tb-s01e01-battle.json');table=load('toonbaazi/production/episodes/tb-s01e01/active-table-read-packet.json');auditions=load('toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json')
 cards={x['scorecard_id']:x for x in score['scorecards']}

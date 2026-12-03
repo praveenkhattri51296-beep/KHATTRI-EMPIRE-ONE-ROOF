@@ -126,7 +126,7 @@ RULE 17: Turn any 3-word Owner idea for a specific pillar into a complete 10x Be
 
 ## Point 9: Instagram + Facebook (CH3 Standby)
 
-RULE 18: Instagram: 100% Faceless AI Female Model ₹199/Month Subscription Funnel with Daily 3 Auto VIP Story Teasers, Day-25 Auto VIP Loyalty Drop, Instagram-only Comment-to-DM closer, Zero-Name-Leak Payment Shield. Owner legal loyal agents ki strict check green pass hone ke baad hi Instagram pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Instagram pe bhi auto upload/schedule kabhi rukega nahi.
+RULE 18: Instagram: alag pillar, system khud 24/7 content (research, script, render, QC, schedule) sambhalta hai. AI model / ₹199 subscription funnel concept owner decision se delete kar diya gaya hai. Instagram pe publish/schedule sirf owner legal loyal agents ki strict check green pass ke baad hoga; publish_authorized=false lock tab tak rahega. CH1/CH2 ki tarah auto upload/schedule kabhi rukega nahi.
 
 RULE 19: Facebook: 100% standalone in its own dedicated niche with 100% Auto 4-Engine Mega-Payout Unlocker; CH3 parked cleanly on Standby. Owner legal loyal agents ki strict check green pass hone ke baad hi Facebook pe publish/schedule hoga — publish_authorized = owner legal loyal agents green pass. publish_authorized=false lock delete kar diya gaya hai. CH1/CH2 ki tarah hi Facebook pe bhi auto upload/schedule kabhi rukega nahi.
 

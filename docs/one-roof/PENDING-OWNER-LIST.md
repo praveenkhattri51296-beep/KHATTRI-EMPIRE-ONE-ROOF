@@ -12,6 +12,7 @@ Final yes/no on each item stays with the owner.
 | 4 | 24/7 host: run the host agent once on your laptop (heartbeat) | OPEN |
 | 5 | Facebook: approve the Page binding | OPEN |
 | 6 | Trading live: signed authorization (live stays OFF until then) | OPEN |
+| 7 | CH1 | Auto-approve is ON (GitHub var `CH1_AUTOPILOT_AUTO_APPROVE`), so every pending video publishes, including older ones. Decide: keep as is, or auto only for new videos. Also decide: keep or remove the unapproved older video "Love Bombing" (youtu.be/CR5DFFOh4PI, 9l1_gG0DRJU) | OPEN |
 
 ## Agent queue (no owner action)
 - CH2 checks: `animatic_retention`, `asset_rights`, `dark_comedy_target_review`, `original_plot_dialogue_and_composition_declaration`, `render_technical_qc`, `title_thumbnail_promise_match`

@@ -177,7 +177,14 @@ class PublishApprovedTests(unittest.TestCase):
         pub.assert_called_once()
         manifest_after = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         self.assertNotIn("abc123", manifest_after["pending"])
-
+    def test_refused_publish_turns_poller_run_red(self):
+        with mock.patch.object(approval_gate, "poll_approvals", return_value=0), \
+             mock.patch.object(approval_gate, "is_approved", return_value=True), \
+             mock.patch.object(publisher, "publish", side_effect=publisher.PublishRefused("gate not green")):
+            result = autopilot.publish_approved()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["published"], [])
+        self.assertEqual(len(result["failed"]), 1)
     def test_publish_sends_fyi_notification_when_telegram_env_is_set(self):
         env = {"TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "chat"}
         with mock.patch.dict("os.environ", env, clear=True), \

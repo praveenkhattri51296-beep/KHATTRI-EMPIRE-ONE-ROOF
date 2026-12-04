@@ -1,5 +1,15 @@
 {
   "requests": {
+    "0b34c35c1c58103e59584d907c4ea02c1d57ab08d86e45a7811bc18860c2444f": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796370006,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796370006,
+      "status": "approved",
+      "title": "DARVO: Deny, Attack, Reverse Victim and Offender -- the three-step move that flips an accusation ba\u2026"
+    },
     "16f27c1577b1b350ec39c02a1bcc783dfb2262c46f6c69be7b0332324392546e": {
       "auto_approved": true,
       "consumed": true,
@@ -20,6 +30,16 @@
       "status": "approved",
       "title": "Love Bombing #shorts"
     },
+    "72cb54bc5950d7d201ee5d41abe0e0769e26481d49a08d84f60dca72b5d785df": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796370009,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796370009,
+      "status": "approved",
+      "title": "DARVO #shorts"
+    },
     "bf2eb6479b9202cd45304648671f29ddc0def2d118397a0d4377cf4bcd328c98": {
       "auto_approved": true,
       "consumed": true,
@@ -29,6 +49,16 @@
       "requested_at": 1796312942,
       "status": "approved",
       "title": "Love Bombing #shorts"
+    },
+    "dd1bb8558f0d8884a9d729b8b8874b771fdad53dbc0983adbcf01e129195dc9d": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796370011,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796370011,
+      "status": "approved",
+      "title": "DARVO #shorts"
     }
   },
   "telegram_update_offset": 0,

@@ -1,8 +1,8 @@
 {
-  "version": 4,
+  "version": 5,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "OWNER_APPROVED_TRIO_KEY_LOOK_DP_BANNER_AND_FOUR_EP01_KEYFRAMES",
+  "status": "OWNER_APPROVED_TRIO_KEY_LOOK_DP_BANNER_AND_FIVE_EP01_KEYFRAMES",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -51,6 +51,13 @@
       "sha256": "f70e5828c8d1a2dc4ac786dcbc543714e9a0b48d486b6b93d6ba85ac5ddcde80",
       "selection_source": "owner_in_conversation_option_1_of_2",
       "selected_at_utc": "2026-12-04T16:12:00Z"
+    },
+    {
+      "shot_id": "S03-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_C_KEYFRAME.png",
+      "sha256": "f0dc77aa393b530e27d44cd2245c838ab8f1d554b06380c23de9558dd46cd9e1",
+      "selection_source": "owner_in_conversation_option_1_of_2",
+      "selected_at_utc": "2026-12-04T16:52:00Z"
     }
   ],
   "remaining_for_checkpoint": [],

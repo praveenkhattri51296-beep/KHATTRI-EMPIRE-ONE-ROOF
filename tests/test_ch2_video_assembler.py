@@ -20,7 +20,7 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertTrue(plan["title_card_present"])
         self.assertEqual(plan["shot_count"], 43)
         self.assertEqual(plan["total_duration_seconds"], 513)
-        self.assertGreaterEqual(plan["owner_keyframe_hits"], 18)
+        self.assertEqual(plan["owner_keyframe_hits"], 43)
         self.assertGreaterEqual(plan["audio_sample_hits"], 1)
         self.assertIs(plan["honesty_boundaries"]["authorizes_publish"], False)
 

@@ -187,6 +187,60 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
 
         self.assertEqual(ch2_telegram_clip_gate.main(["--request-clip", "/nonexistent/sample.mp4"]), 1)
 
+    def test_ch2_telegram_clip_gate_compact_callback_under_64_bytes_and_unlocks_autonomy(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from scripts import ch2_telegram_clip_gate
+
+        sample_sha = "a" * 64
+        sent_payloads: list[dict] = []
+
+        def fake_call(token: str, method: str, payload: dict):
+            if method == "sendMessage":
+                sent_payloads.append(payload)
+                return {"ok": True, "result": {"message_id": 101}}
+            if method == "getUpdates":
+                cb = sent_payloads[-1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+                return {
+                    "ok": True,
+                    "result": [{
+                        "update_id": 1,
+                        "callback_query": {
+                            "id": "cb1",
+                            "from": {"id": 123456},
+                            "message": {"chat": {"id": "123456"}},
+                            "data": cb,
+                        },
+                    }],
+                }
+            if method == "answerCallbackQuery":
+                return {"ok": True, "result": True}
+            return None
+
+        with tempfile.TemporaryDirectory() as td:
+            state_path = Path(td) / "ch2-clip-approvals.json"
+            with (
+                patch.object(ch2_telegram_clip_gate, "STATE_PATH", state_path),
+                patch.object(ch2_telegram_clip_gate, "_telegram_call", side_effect=fake_call),
+            ):
+                ok = ch2_telegram_clip_gate.request_clip_approval(
+                    "123456:ABCdef_1234567890",
+                    "123456",
+                    clip_sha256=sample_sha,
+                    episode="tb-s01e01",
+                    clip_seconds=35,
+                    drive_or_file_reference="tb-s01e01-sample-clip.mp4",
+                )
+                self.assertTrue(ok)
+                buttons = sent_payloads[0]["reply_markup"]["inline_keyboard"][0]
+                for btn in buttons:
+                    self.assertLessEqual(len(btn["callback_data"].encode("utf-8")), 64)
+                changed = ch2_telegram_clip_gate.poll_clip_approvals("123456:ABCdef_1234567890", "123456")
+                self.assertEqual(changed, 1)
+                self.assertTrue(ch2_telegram_clip_gate.autonomy_unlocked())
+                self.assertTrue(ch2_telegram_clip_gate.is_clip_approved(sample_sha))
+
 
 if __name__ == "__main__":
     unittest.main()

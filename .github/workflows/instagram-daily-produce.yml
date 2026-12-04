@@ -1,0 +1,91 @@
+name: Instagram Reels daily autopilot (fail-closed)
+
+# Mirrors CH1/CH2's strict gate-before-render-before-publish pipeline:
+#   1. instagram_readiness_gate.py (100/100 structural readiness)
+#   2. instagram_quality_gate.py (rejects placeholders/missing AI disclosure)
+#   3. instagram_asset_render_engine.py (only renders 1080x1920 MP4 if QC passes)
+#   4. instagram_posting_automation.py (queue-only unless explicitly authorized)
+
+on:
+  schedule:
+    - cron: "45 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      draft_path:
+        description: Path to Instagram candidate draft JSON
+        required: false
+        type: string
+        default: instagram/production/drafts/IG-DRAFT-001.json
+      dry_run:
+        description: Run full gate chain without external publishing
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instagram-autopilot-produce
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_AUTOPILOT_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DRAFT_PATH: ${{ inputs.draft_path || 'instagram/production/drafts/IG-DRAFT-001.json' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU render dependencies
+        run: python3 -m pip install --quiet -r requirements-render.txt
+
+      - name: Run Instagram readiness and fail-closed quality gate
+        id: gates
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/instagram-autopilot
+          python3 scripts/instagram_readiness_gate.py > runtime/instagram-autopilot/readiness.json
+          python3 - "$DRAFT_PATH" <<'PY' > runtime/instagram-autopilot/preflight.json
+          import json, sys
+          from pathlib import Path
+          from scripts import instagram_quality_gate
+          draft_path = Path(sys.argv[1])
+          draft = json.loads(draft_path.read_text(encoding="utf-8"))
+          qg = instagram_quality_gate.evaluate_asset(draft)
+          print(json.dumps({"draft": str(draft_path), "ready_to_render": bool(qg.get("ok")), "quality_gate": qg}, indent=2))
+          PY
+          READY=$(python3 -c 'import json; print("true" if json.load(open("runtime/instagram-autopilot/preflight.json")).get("ready_to_render") else "false")')
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          cat runtime/instagram-autopilot/preflight.json
+
+      - name: Render 1080x1920 Reel only when Instagram QC passes
+        if: steps.gates.outputs.ready == 'true'
+        run: |
+          python3 scripts/instagram_asset_render_engine.py "$DRAFT_PATH" > runtime/instagram-autopilot/render.json
+          cat runtime/instagram-autopilot/render.json
+
+      - name: Run Instagram posting automation gate (fail-closed)
+        run: |
+          python3 scripts/instagram_posting_automation.py > runtime/instagram-autopilot/posting.json
+          cat runtime/instagram-autopilot/posting.json
+
+      - name: Upload Instagram autopilot artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: instagram-autopilot-produce-${{ github.run_id }}
+          path: |
+            runtime/instagram-autopilot/
+            instagram/production/rendered/
+          retention-days: 14
+          if-no-files-found: ignore

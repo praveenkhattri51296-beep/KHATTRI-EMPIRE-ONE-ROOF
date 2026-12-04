@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_full_sync_audit, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_full_sync_audit, empire_supermax_gpu_team, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -157,6 +157,13 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertTrue(sync["quality_10x_5ch_ok"])
         for ch in ("CH1", "CH2", "CH3", "Instagram", "Facebook"):
             self.assertTrue(sync["channels"][ch]["all_strict_wired"])
+
+    def test_supermax_gpu_team_covers_all_5_channels_respecting_gates(self) -> None:
+        rep = empire_supermax_gpu_team.evaluate()
+        self.assertTrue(rep["ok"])
+        self.assertEqual(rep["nvenc_60fps_wired_channels"], 5)
+        self.assertIs(rep["honesty_boundaries"]["bypasses_rule_40_or_owner_gates"], False)
+        self.assertIs(rep["honesty_boundaries"]["authorizes_publish"], False)
 
 
 if __name__ == "__main__":

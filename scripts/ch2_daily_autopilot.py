@@ -51,8 +51,10 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import ch2_control_gate as control_gate  # noqa: E402
 from scripts import ch2_metadata_builder as metadata_builder  # noqa: E402
+from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
 from scripts import ch2_telegram_publish_gate as approval_gate  # noqa: E402
 from scripts import ch2_telegram_clip_gate as clip_gate  # noqa: E402
+from scripts import ch2_upload_scheduler as upload_scheduler  # noqa: E402
 from scripts import ch2_youtube_publish as publisher  # noqa: E402
 
 PUBLISH_PRIVACY_STATUS = "public"
@@ -70,6 +72,13 @@ def process_episode(package_path: Path, video_path: Path, *, dry_run: bool = Fal
         return {**result, "stage": "load_package", "reason": f"episode package not found: {package_path}"}
     if not video_path.is_file():
         return {**result, "stage": "load_video", "reason": f"video file not found: {video_path}"}
+
+    tech_qc = render_qc.evaluate_video(video_path)
+    result["technical_qc"] = tech_qc
+    if not tech_qc.get("ok"):
+        return {**result, "stage": "technical_qc", "reason": tech_qc.get("failures") or tech_qc.get("verdict")}
+
+    result["recommended_schedule"] = upload_scheduler.next_upload_slot()
 
     try:
         package = json.loads(package_path.read_text(encoding="utf-8"))

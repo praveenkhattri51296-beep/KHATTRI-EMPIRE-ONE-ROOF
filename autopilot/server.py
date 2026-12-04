@@ -297,9 +297,15 @@ class Dashboard:
         dockerfile = self.root / "deployment" / "ch1_ch2_worker" / "Dockerfile"
         railway_ts = self.root / "deployment" / "railway" / "ch1-ch2-worker.ts"
         systemd_unit = self.root / "deployment" / "vps" / "ch1-ch2-worker.service.example"
+        try:
+            from scripts import empire_24x7_watchdog
+            sovereign_hud = empire_24x7_watchdog.evaluate_sovereign_hud_intel(self.root)
+        except Exception:  # noqa: BLE001
+            sovereign_hud = None
         return {
             **probe,
             "read_only": True,
+            "sovereign_hud": sovereign_hud,
             "runtime_24x7_templates": {
                 "worker_script": worker_script.is_file(),
                 "dockerfile": dockerfile.is_file(),

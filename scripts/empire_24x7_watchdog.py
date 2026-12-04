@@ -170,6 +170,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "vetted_bench": hiring["vetted_bench_ready"],
             "effective_roster": hiring["effective_ready_roster"],
             "target": hiring["target_total_agents"],
+            "total_empire_workforce": hiring.get("total_empire_workforce", 200),
             "scale_signal": hiring["scale_signal"],
             "recommended_scale_slots": hiring["recommended_scale_slots"],
         },
@@ -178,6 +179,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "total_channels": growth["total_channels"],
             "purged_trash": growth["scratch_self_repair"]["purged_trash"],
             "repaired_and_passed": growth["scratch_self_repair"]["repaired_and_passed"],
+            "unlist_notifications": (growth.get("video_self_improve") or {}).get("unlist_notifications", []),
         },
         "team_note": _GREEN_LINES[0],
         "honesty_boundaries": {
@@ -379,9 +381,9 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
 
     hiring = intel.get("hiring") or {}
     roster_line = (
-        f"{hiring.get('active', 34)}+{hiring.get('vetted_bench', 2)}="
-        f"{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Vetted"
-        f" (Scale +{hiring.get('recommended_scale_slots', 0)})"
+        f"{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Core + "
+        f"{max(0, int(hiring.get('total_empire_workforce', 200)) - int(hiring.get('effective_roster', 36)))} Elastic = "
+        f"{hiring.get('total_empire_workforce', 200)} Vetted Army"
     )
     growth = intel.get("growth_repair_loop") or {}
     growth_line = (
@@ -433,7 +435,7 @@ def build_separate_pillar_notifications(snapshot: dict[str, Any]) -> list[str]:
     hiring = intel.get("hiring") or {}
     seed = int((snapshot.get("fingerprint") or "0")[:4], 16)
     salutation = "Bhai" if seed % 2 == 0 else "Owner Khattri"
-    return [
+    alerts = [
         (
             f"🧹 *{salutation} // Tight QC & Trash Purge:* "
             f"`{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Channels Tight` • "
@@ -442,9 +444,12 @@ def build_separate_pillar_notifications(snapshot: dict[str, Any]) -> list[str]:
         (
             f"🏦 *{salutation} // 170-Layer Vault & Hisaab:* "
             f"`{treasury.get('layers', 100)} Treasury + 70 Locks` ACTIVE • "
-            f"Vetted Army: `{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)}` (`Scale +{hiring.get('recommended_scale_slots', 0)}`)"
+            f"Army: `{hiring.get('total_empire_workforce', 200)} Vetted` (`{hiring.get('effective_roster', 36)} Core + Elastic`)"
         ),
     ]
+    for u_msg in (growth.get("unlist_notifications") or []):
+        alerts.append(u_msg)
+    return alerts
 
 
 def send_telegram_hud(text: str, token: str, chat_id: str) -> dict[str, Any]:

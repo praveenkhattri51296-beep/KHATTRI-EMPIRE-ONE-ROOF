@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, ch1_telegram_unlist_gate, empire_24x7_watchdog, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_24x7_watchdog, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -100,6 +100,44 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertEqual(len(notes), 2)
         self.assertTrue(any("Tight QC" in n for n in notes))
         self.assertTrue(any("170-Layer Vault" in n for n in notes))
+
+    def test_200_team_workforce_and_autonomous_unlist_quorum(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        hiring = agent_hiring_board.evaluate()
+        self.assertEqual(hiring["total_empire_workforce"], 200)
+        self.assertEqual(hiring["effective_ready_roster"], 36)
+
+        with tempfile.TemporaryDirectory() as td:
+            res = autonomous_unlist_quorum.run_quorum_batch(
+                [
+                    {
+                        "video_id": "v_flop",
+                        "title": "Mature Low Performer",
+                        "views": 1800,
+                        "age_hours": 96,
+                        "ctr_pct": 1.8,
+                        "avg_retention_pct": 17.0,
+                        "campaign_locked": False,
+                    },
+                    {
+                        "video_id": "v_fresh",
+                        "title": "Brand New Video",
+                        "views": 500,
+                        "age_hours": 12,
+                        "ctr_pct": 1.8,
+                        "avg_retention_pct": 17.0,
+                        "campaign_locked": False,
+                    },
+                ],
+                learnings_path=Path(td) / "learnings.json",
+            )
+            self.assertEqual(res["auto_unlisted_count"], 1)
+            self.assertEqual(res["kept_public_count"], 1)
+            self.assertIn("Bhai ho gaya", res["notifications"][0])
+            self.assertIs(res["boundaries"]["permanent_delete_allowed"], False)
+            self.assertIs(res["boundaries"]["stalls_auto_publish"], False)
 
 
 if __name__ == "__main__":

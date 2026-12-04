@@ -177,6 +177,7 @@ def build_render_plan(
         "fps": DEFAULT_FPS,
         "total_duration_seconds": total_dur,
         "shot_count": len(entries),
+        "quality_tier": "10X_POLISHED_V4_CPU_PLUS_COLAB_GPU_HOOKS",
         "owner_keyframe_hits": sum(1 for e in entries if e["owner_selected_keyframe"]),
         "audio_sample_hits": sum(1 for e in entries if e["audio_sample"]),
         "subtitle_srt": str(srt_path.relative_to(ROOT)) if srt_path.is_file() else None,
@@ -290,8 +291,8 @@ def _prepare_shot_audio(
     idx: int,
     *,
     rehearsal_tts: bool,
-) -> tuple[Path, bool, str]:
-    """Return (audio_m4a, used_rehearsal_tts, dominant_viseme_shape)."""
+) -> tuple[Path, bool, str, list[dict[str, Any]]]:
+    """Return (audio_m4a, used_rehearsal_tts, dominant_viseme_shape, full_mouth_cues)."""
     out_audio = tmp_dir / f"aud_{idx:03d}.m4a"
     wav_probe = tmp_dir / f"aud_{idx:03d}.wav"
     used_rehearsal = False
@@ -311,7 +312,7 @@ def _prepare_shot_audio(
             used_rehearsal = True
 
     if src_audio is not None:
-        # Mix voice with subtle warm low-level café room ambience (-30dB) so pauses feel natural
+        # Mix voice with subtle warm low-level café room ambience + -14 LUFS loudness polish
         cmd = [
             ffmpeg,
             "-y",
@@ -322,13 +323,19 @@ def _prepare_shot_audio(
             "-i",
             f"anoisesrc=color=pink:amplitude=0.012:duration={dur}",
             "-filter_complex",
-            f"[0:a]apad=whole_dur={dur},atrim=0:{dur},aformat=sample_rates=44100:channel_layouts=stereo[v];"
+            f"[0:a]apad=whole_dur={dur},atrim=0:{dur},aformat=sample_rates=48000:channel_layouts=stereo[v];"
             f"[1:a]lowpass=f=450,volume=0.22,atrim=0:{dur}[bg];"
-            f"[v][bg]amix=inputs=2:duration=shortest:normalize=0[out]",
+            f"[v][bg]amix=inputs=2:duration=shortest:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]",
             "-map",
             "[out]",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
             "-c:a",
             "aac",
+            "-b:a",
+            "192k",
             str(out_audio),
         ]
     else:
@@ -342,16 +349,19 @@ def _prepare_shot_audio(
             "-af",
             "lowpass=f=420,volume=0.2",
             "-ar",
-            "44100",
+            "48000",
             "-ac",
             "2",
             "-c:a",
             "aac",
+            "-b:a",
+            "192k",
             str(out_audio),
         ]
     subprocess.run(cmd, capture_output=True, text=True, check=True)
 
     dominant_mouth = "X"
+    mouth_cues: list[dict[str, Any]] = []
     if src_audio is not None:
         wav_proc = subprocess.run(
             [ffmpeg, "-y", "-i", str(src_audio), "-ar", "16000", "-ac", "1", str(wav_probe)],
@@ -362,36 +372,43 @@ def _prepare_shot_audio(
         if wav_proc.returncode == 0 and wav_probe.is_file():
             try:
                 cues = viseme_engine.extract_visemes(wav_probe)
-                active = [c["value"] for c in cues.get("mouthCues", []) if c.get("value") != "X"]
+                mouth_cues = list(cues.get("mouthCues") or [])
+                active = [c["value"] for c in mouth_cues if c.get("value") != "X"]
                 if active:
                     dominant_mouth = max(set(active), key=active.count)
             except Exception:
                 dominant_mouth = "D"
 
-    return out_audio, used_rehearsal, dominant_mouth
+    return out_audio, used_rehearsal, dominant_mouth, mouth_cues
 
 
-def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int) -> str:
+def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int, dur: int) -> str:
+    n = max(frames, 1)
+    # Smooth cosine-eased progress 0..1 so camera starts & stops silky-smooth
+    ease = f"(0.5-0.5*cos(PI*on/{n}))"
     if motion == "zoom_in_slow":
-        z_expr = "min(zoom+0.0008,1.12)"
+        z_expr = f"1.0+0.12*{ease}"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "zoom_out_slow":
-        z_expr = "if(lte(on,1),1.12,max(1.0,zoom-0.0008))"
+        z_expr = f"1.12-0.12*{ease}"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "pan_right":
         z_expr = "1.08"
-        x_expr = f"min((iw-iw/zoom)*on/{max(frames,1)},iw-iw/zoom)"
+        x_expr = f"(iw-iw/zoom)*{ease}"
         y_expr = "ih/2-(ih/zoom/2)"
     else:  # pan_left
         z_expr = "1.08"
-        x_expr = f"max((iw-iw/zoom)*(1-on/{max(frames,1)}),0)"
+        x_expr = f"(iw-iw/zoom)*(1-{ease})"
         y_expr = "ih/2-(ih/zoom/2)"
+    fade_out_st = max(0.0, float(dur) - 0.22)
     return (
         f"scale={width*2}:{height*2}:force_original_aspect_ratio=increase,"
         f"crop={width*2}:{height*2},"
         f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps},"
+        f"vignette=PI/6,"
+        f"fade=t=in:st=0:d=0.22,fade=t=out:st={fade_out_st:.2f}:d=0.22,"
         f"format=yuv420p"
     )
 
@@ -431,7 +448,7 @@ def render_mp4(
             if not src_img.is_file():
                 return {"ok": False, "reason": f"missing_image:{shot['image']}", "plan": plan}
             dur = int(shot["duration_seconds"])
-            aud_path, used_tts, mouth_shape = _prepare_shot_audio(
+            aud_path, used_tts, mouth_shape, _mouth_cues = _prepare_shot_audio(
                 ffmpeg, shot, dur, tmp_dir, idx, rehearsal_tts=rehearsal_tts
             )
             rehearsal_tts_used = rehearsal_tts_used or used_tts
@@ -443,7 +460,7 @@ def render_mp4(
 
             seg = tmp_dir / f"seg_{idx:03d}.mp4"
             frames = max(1, dur * fps)
-            vf = _ken_burns_filter(shot["motion_effect"], frames, width, height, fps)
+            vf = _ken_burns_filter(shot["motion_effect"], frames, width, height, fps, dur)
             cmd = [
                 ffmpeg,
                 "-y",
@@ -459,8 +476,10 @@ def render_mp4(
                 vf,
                 "-c:v",
                 "libx264",
+                "-crf",
+                "18",
                 "-preset",
-                "veryfast",
+                "medium",
                 "-pix_fmt",
                 "yuv420p",
                 "-c:a",

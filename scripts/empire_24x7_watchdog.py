@@ -155,6 +155,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     hiring = agent_hiring_board.evaluate(root)
     growth = empire_growth_self_repair_loop.evaluate(root)
     treasury = sovereign_treasury_ledger.audit_vault_layers(root)
+    master_vault = growth.get("master_vault_audit") or {}
     return {
         "pillars": pillars,
         "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
@@ -162,6 +163,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         "treasury_vault": {
             "ok": bool(treasury.get("ok")),
             "layers": int(treasury.get("layer_count") or 0),
+            "empire_total_layers": int(master_vault.get("total_defense_layers") or 170),
         },
         "hiring": {
             "active": hiring["active_allowlisted_agents"],
@@ -392,7 +394,11 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
     if wf.get("failed"):
         wf_line += f" (Failed: {', '.join(wf['failed'])})"
     treasury = intel.get("treasury_vault") or {}
-    treasury_line = f"{treasury.get('layers', 100)} Layers LOCKED"
+    treasury_line = (
+        f"{treasury.get('layers', 100)} Treasury + "
+        f"{max(0, int(treasury.get('empire_total_layers', 170)) - int(treasury.get('layers', 100)))} Empire Locks = "
+        f"{treasury.get('empire_total_layers', 170)} Layers LOCKED"
+    )
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",

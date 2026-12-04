@@ -43,7 +43,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ch2-autopilot-produce
@@ -143,11 +143,27 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Upload run artifacts (owner review copy)
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: ch2-autopilot-produce-${{ github.run_id }}
-          path: runtime/ch2-autopilot/
-          retention-days: 14
-          if-no-files-found: ignore
+      - name: Persist CH2 clip and episode approval state (cross-run memory)
+        if: ${{ always() && github.event_name != 'pull_request' && github.ref_name == 'main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files="state/ch2-clip-approvals.json state/ch2-episode-publish-approvals.json"
+          existing=""
+          for f in $files; do
+            [ -f "$f" ] && existing="$existing $f"
+          done
+          if [ -z "$existing" ]; then
+            echo "No CH2 approval-state files exist yet; nothing to persist."
+            exit 0
+          fi
+          if [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "CH2 approval state unchanged this run; nothing to persist."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $existing
+          git commit -m "CH2 autopilot: persist clip/episode approval state [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"

@@ -62,10 +62,41 @@ class Empire24x7WatchdogTests(unittest.TestCase):
 
         resps = [_Resp("success")] * (len(watchdog.WATCHED_WORKFLOWS) - 1) + [_Resp("failure")]
         with mock.patch("urllib.request.urlopen", side_effect=resps):
-            res = watchdog.check_github_workflows()
+            res = watchdog.check_github_workflows(auto_heal=False)
         self.assertFalse(res["ok"])
         self.assertEqual(res["healthy_count"], len(watchdog.WATCHED_WORKFLOWS) - 1)
         self.assertEqual(res["failed"], [watchdog.WATCHED_WORKFLOWS[-1]])
+
+    def test_auto_heal_reruns_safe_failed_workflow_and_notifies_bhai_message(self) -> None:
+        class _Resp:
+            def __init__(self, payload: dict, status: int = 200):
+                self._payload = payload
+                self.status = status
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(self._payload).encode("utf-8")
+
+        resps = (
+            [_Resp({"workflow_runs": [{"id": 100 + i, "conclusion": "success"}]}) for i in range(len(watchdog.WATCHED_WORKFLOWS) - 1)]
+            + [_Resp({"workflow_runs": [{"id": 999, "conclusion": "failure"}]})]
+            + [_Resp({}, status=201)]
+        )
+        with mock.patch("urllib.request.urlopen", side_effect=resps):
+            res = watchdog.check_github_workflows(github_token="ghs_test", auto_heal=True)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["auto_healed"], [watchdog.WATCHED_WORKFLOWS[-1]])
+        snap = watchdog.collect_snapshot(skip_network=True)
+        snap["workflows"] = res
+        self.assertTrue(watchdog.should_notify(snap, snap["fingerprint"], force=False))
+        hud = watchdog.format_scifi_hud(snap)
+        self.assertIn("Bhai hua tha fail", hud)
+        self.assertIn("pehle se bhi tagda", hud)
 
     def test_autoheal_retries_transient_error_then_succeeds(self) -> None:
         class _Resp:

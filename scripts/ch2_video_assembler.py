@@ -304,12 +304,38 @@ def _prepare_shot_audio(
             src_audio = cand
 
     if src_audio is None and rehearsal_tts and (shot.get("dialogue_lines") or []):
-        first = shot["dialogue_lines"][0]
-        voice = REHEARSAL_VOICES.get(str(first.get("speaker") or "").upper(), "en-IN-PrabhatNeural")
-        tts_mp3 = tmp_dir / f"tts_{idx:03d}.mp3"
-        if asyncio.run(_synthesize_edge_tts(str(first.get("dialogue") or ""), voice, tts_mp3)):
-            src_audio = tts_mp3
+        line_clips: list[Path] = []
+        for l_idx, line in enumerate(shot.get("dialogue_lines") or []):
+            dlg = str(line.get("dialogue") or "").strip()
+            if not dlg:
+                continue
+            speaker = str(line.get("speaker") or "").upper()
+            voice = REHEARSAL_VOICES.get(speaker, "en-IN-PrabhatNeural")
+            tts_mp3 = tmp_dir / f"tts_{idx:03d}_{l_idx:02d}.mp3"
+            if asyncio.run(_synthesize_edge_tts(dlg, voice, tts_mp3)):
+                line_clips.append(tts_mp3)
+        if len(line_clips) == 1:
+            src_audio = line_clips[0]
             used_rehearsal = True
+        elif len(line_clips) > 1:
+            concat_txt = tmp_dir / f"tts_concat_{idx:03d}.txt"
+            concat_txt.write_text(
+                "\n".join(f"file '{p.as_posix()}'" for p in line_clips) + "\n",
+                encoding="utf-8",
+            )
+            merged_mp3 = tmp_dir / f"tts_{idx:03d}_merged.mp3"
+            cat_proc = subprocess.run(
+                [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "libmp3lame", "-q:a", "2", str(merged_mp3)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if cat_proc.returncode == 0 and merged_mp3.is_file():
+                src_audio = merged_mp3
+                used_rehearsal = True
+            else:
+                src_audio = line_clips[0]
+                used_rehearsal = True
 
     if src_audio is not None:
         # Mix voice with subtle warm low-level café room ambience + -14 LUFS loudness polish

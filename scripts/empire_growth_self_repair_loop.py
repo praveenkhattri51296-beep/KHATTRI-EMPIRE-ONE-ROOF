@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import autonomous_unlist_quorum, empire_10x_quality_audit, sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
+from scripts import autonomous_unlist_quorum, empire_10x_quality_audit, empire_full_sync_audit, sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
 
 POLICY_PATH = ROOT / "config" / "empire-growth-qc-policy.json"
 
@@ -160,6 +160,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     unlist_quorum = autonomous_unlist_quorum.run_quorum_batch(metrics)
     vault_summary = sovereign_empire_vault_audit.audit_all_vaults(root)
     quality_10x = empire_10x_quality_audit.audit_10x_standards(root)
+    full_sync = empire_full_sync_audit.evaluate(root)
 
     return {
         "schema": "KHATTRI_EMPIRE_GROWTH_REPAIR_LOOP_V1",
@@ -170,6 +171,11 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "quality_10x_audit": {
             "ok": bool(quality_10x.get("ok")),
             "channels_audited": quality_10x.get("channels_audited"),
+        },
+        "full_sync_audit": {
+            "ok": bool(full_sync.get("ok")),
+            "tight_sync_score": full_sync.get("tight_sync_score"),
+            "allocated_crew_sum": full_sync.get("allocated_crew_sum"),
         },
         "video_self_improve": {
             "evaluated_count": perf_summary["evaluated_count"],

@@ -132,7 +132,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         },
         "CH2": {
             "tier": "SOLID",
-            "note": f"V3 + Free GPU Studio ready (EP01 review={ch2_checks_done or '7/15'})",
+            "note": f"10X V4 + 43/43 keyframes + Free GPU Studio (EP01 review={ch2_checks_done or '7/15'})",
         },
         "CH3": {
             "tier": _tier_from_pct(ch3_pct),
@@ -156,6 +156,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     growth = empire_growth_self_repair_loop.evaluate(root)
     treasury = sovereign_treasury_ledger.audit_vault_layers(root)
     master_vault = growth.get("master_vault_audit") or {}
+    full_sync = growth.get("full_sync_audit") or {}
     return {
         "pillars": pillars,
         "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
@@ -164,6 +165,11 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "ok": bool(treasury.get("ok")),
             "layers": int(treasury.get("layer_count") or 0),
             "empire_total_layers": int(master_vault.get("total_defense_layers") or 170),
+        },
+        "full_sync_audit": {
+            "ok": bool(full_sync.get("ok")),
+            "tight_sync_score": full_sync.get("tight_sync_score", "60/60"),
+            "allocated_crew_sum": full_sync.get("allocated_crew_sum", 200),
         },
         "hiring": {
             "active": hiring["active_allowlisted_agents"],

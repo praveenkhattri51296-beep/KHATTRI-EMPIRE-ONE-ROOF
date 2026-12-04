@@ -1,0 +1,23 @@
+{
+  "schema": "INSTAGRAM_VOICE_IDENTITY_V1",
+  "channel": "Instagram",
+  "host_name": "TOONBAAZI_IG_REELS_HOST",
+  "voice_id": "ig-reels-disclosed-ai-hi-en-v1",
+  "tts_engine_cpu_fallback": "en-IN-NeerjaExpressiveNeural",
+  "tts_engine_gpu_studio": "chatterbox-tts-hinglish-snappy",
+  "identity_state": "SYSTEM_LOCKED_DISCLOSED_AI_AIRGAPPED",
+  "airgap_rule": "RULE_15_ZERO_MIX_NEVER_REUSE_CH1_CH2_CH3_FB_VOICES",
+  "audio_mastering": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "target_loudness_lufs": -14.0,
+    "true_peak_db": -1.5,
+    "pacing_wpm": 165
+  },
+  "disclosed_as_ai": true,
+  "decided_by": "autonomous_instagram_crew_pod",
+  "boundaries": {
+    "authorizes_publish": false,
+    "mixes_with_other_channels": false
+  }
+}

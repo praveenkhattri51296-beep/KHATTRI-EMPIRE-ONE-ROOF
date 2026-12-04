@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_full_sync_audit, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -146,6 +146,17 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         for ch in ("CH1", "CH2", "CH3", "Instagram", "Facebook"):
             self.assertTrue(audit["channels"][ch]["engine_wired"])
             self.assertEqual(audit["channels"][ch]["loudness_lufs"], -14)
+
+    def test_empire_full_tight_sync_60_of_60_across_all_channels(self) -> None:
+        sync = empire_full_sync_audit.evaluate()
+        self.assertTrue(sync["ok"])
+        self.assertEqual(sync["tight_sync_score"], "60/60")
+        self.assertEqual(sync["allocated_crew_sum"], 200)
+        self.assertEqual(sync["workforce_policy_total"], 200)
+        self.assertTrue(sync["vault_100_and_170_ok"])
+        self.assertTrue(sync["quality_10x_5ch_ok"])
+        for ch in ("CH1", "CH2", "CH3", "Instagram", "Facebook"):
+            self.assertTrue(sync["channels"][ch]["all_strict_wired"])
 
 
 if __name__ == "__main__":

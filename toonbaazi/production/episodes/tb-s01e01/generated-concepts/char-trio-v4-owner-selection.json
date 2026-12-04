@@ -1,8 +1,8 @@
 {
-  "version": 6,
+  "version": 7,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "OWNER_APPROVED_TRIO_DNA_DP_BANNER_TITLE_CARD_AND_SEVEN_EP01_KEYFRAMES",
+  "status": "AUTONOMOUS_PRODUCTION_17_OF_42_EP01_KEYFRAMES_GENERATED",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -52,11 +52,39 @@
       "selected_at_utc": "2026-12-04T16:12:00Z"
     },
     {
+      "shot_id": "S02-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_A_KEYFRAME.png",
+      "sha256": "a5eda00c7ccbd5166b7139094bbbe46300e2159e88912ff6100058d3dcc46e59",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S02-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_B_KEYFRAME.png",
+      "sha256": "ab3742ac34080d277693d89ac890f846f0df3fe81e3f64c71831f1134f38d587",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
       "shot_id": "S02-C",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_C_KEYFRAME.png",
       "sha256": "f70e5828c8d1a2dc4ac786dcbc543714e9a0b48d486b6b93d6ba85ac5ddcde80",
       "selection_source": "owner_in_conversation_option_1_of_2",
       "selected_at_utc": "2026-12-04T16:12:00Z"
+    },
+    {
+      "shot_id": "S03-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_A_KEYFRAME.png",
+      "sha256": "7cbdbe8543e83283a2e6cb5dda9d97c543c105efa8e809ab938f0dd2da0899fa",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S03-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_B_KEYFRAME.png",
+      "sha256": "10ef901cfa26466d589c126e9739517f7d40c116c354635d30984f57c5be1d50",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
     },
     {
       "shot_id": "S03-C",
@@ -66,11 +94,53 @@
       "selected_at_utc": "2026-12-04T16:52:00Z"
     },
     {
+      "shot_id": "S04-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_A_KEYFRAME.png",
+      "sha256": "6d70a2f9016436d07b03ab88027b6a861f988f5b857a487c6aab778da4a725d5",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S04-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_B_KEYFRAME.png",
+      "sha256": "95ed509a36eac2a8301ca483710c25fe4fece9b76139b87a55be06cbd7e9dd2f",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S04-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_C_KEYFRAME.png",
+      "sha256": "f61575b4b4869002d621046647148cedfbae7c6e3f06efd2901a883420fac0fa",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
       "shot_id": "S05-A",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_A_KEYFRAME.png",
       "sha256": "b023091f1f7e571e3ad814b03c4e4623c97aeffa1e700dc275b0a4d39a213e02",
       "selection_source": "owner_in_conversation_option_2_of_2",
       "selected_at_utc": "2026-12-04T16:56:00Z"
+    },
+    {
+      "shot_id": "S05-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_B_KEYFRAME.png",
+      "sha256": "20b68faa7ec6de01966839a55408a4332311d041ed5fe89165f06dd63916a1a4",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S05-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_C_KEYFRAME.png",
+      "sha256": "df19542be7e18ba9682155dae1d8b05585365a069f9050fd8f572db9fac92a03",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
+    },
+    {
+      "shot_id": "S06-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_A_KEYFRAME.png",
+      "sha256": "330c1de8cbf0488cf2558776eb627590fbdf0a5395bb3c2bb15ad50b4a7772a1",
+      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
+      "selected_at_utc": "2026-12-04T19:02:00Z"
     },
     {
       "shot_id": "S06-B",

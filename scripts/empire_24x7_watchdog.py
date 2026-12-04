@@ -485,6 +485,9 @@ def should_notify(snapshot: dict[str, Any], prev_fingerprint: str | None, *, for
         return True
     if not wf.get("ok", True) or bool(wf.get("auto_healed")):
         return True
+    growth = (snapshot.get("sovereign_intel") or {}).get("growth_repair_loop") or {}
+    if growth.get("repaired_and_passed", 0) > 0 or growth.get("purged_trash", 0) > 0 or bool(growth.get("unlist_notifications")):
+        return True
     if not snapshot.get("panel_ok", True):
         return True
     if prev_fingerprint and prev_fingerprint != snapshot.get("fingerprint"):
@@ -517,7 +520,14 @@ def main(argv: list[str] | None = None) -> int:
         token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
         main_res = send_telegram_hud(hud, token, chat_id)
-        extras_sent = [send_telegram_hud(msg, token, chat_id) for msg in extra_alerts]
+        growth = (snap.get("sovereign_intel") or {}).get("growth_repair_loop") or {}
+        actionable_extras = bool(
+            args.force
+            or growth.get("repaired_and_passed", 0) > 0
+            or growth.get("purged_trash", 0) > 0
+            or growth.get("unlist_notifications")
+        )
+        extras_sent = [send_telegram_hud(msg, token, chat_id) for msg in extra_alerts] if actionable_extras else []
         snap["telegram"] = {
             **main_res,
             "separate_alerts_sent": sum(1 for r in extras_sent if r.get("sent")),

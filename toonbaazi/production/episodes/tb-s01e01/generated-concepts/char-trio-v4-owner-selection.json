@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "episode": "tb-s01e01",
+  "channel": "CH2 Toonbaazi",
+  "status": "OWNER_PICKED_TRIO_KEY_LOOK_BRANDING_PENDING",
+  "selected_artifact": {
+    "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
+    "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
+    "selection_source": "owner_in_conversation_option_2_of_2",
+    "selected_at_utc": "2026-12-04T15:40:00Z"
+  },
+  "remaining_for_checkpoint": [
+    "toonbaazi/branding/toonbaazi-profile.png (owner pick pending)",
+    "toonbaazi/branding/toonbaazi-banner.png (owner pick pending)"
+  ],
+  "boundaries": {
+    "checkpoint_fully_approved": false,
+    "animation_ready_claimed": false,
+    "external_publish_authorized": false
+  }
+}

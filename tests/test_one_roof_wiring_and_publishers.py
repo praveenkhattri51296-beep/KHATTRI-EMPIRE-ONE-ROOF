@@ -10,6 +10,7 @@ from unittest.mock import patch
 from autopilot.server import Dashboard
 from scripts import (
     ch2_neural_animate,
+    ch2_youtube_publish,
     ch3_youtube_publish,
     facebook_graph_publish,
     instagram_graph_publish,
@@ -102,6 +103,37 @@ class OneRoofWiringAndPublishersTests(unittest.TestCase):
         self.assertTrue(status["gmail_notifier"]["script_wired"])
         self.assertTrue(status["ch2_neural_animation"]["script_wired"])
         self.assertTrue(status["ch2_neural_animation"]["colab_notebook_wired"])
+
+    def test_youtube_credentials_accept_raw_google_installed_or_web_json(self) -> None:
+        raw_installed = json.dumps({
+            "installed": {
+                "client_id": "cid-inst",
+                "client_secret": "csec-inst",
+            }
+        })
+        raw_web = json.dumps({
+            "web": {
+                "client_id": "cid-web",
+                "client_secret": "csec-web",
+            }
+        })
+        self.assertEqual(
+            ch2_youtube_publish._parse_credentials(raw_installed, "rt-1"),
+            ("cid-inst", "csec-inst", "rt-1"),
+        )
+        self.assertEqual(
+            ch2_youtube_publish._parse_credentials(raw_web, '{"refresh_token":"rt-2"}'),
+            ("cid-web", "csec-web", "rt-2"),
+        )
+        with patch.dict(
+            os.environ,
+            {"CH3_YT_CREDENTIALS": raw_installed, "CH3_YT_TOKENS_MAIN": "rt-3"},
+            clear=False,
+        ):
+            self.assertEqual(
+                ch3_youtube_publish._parse_oauth_env(),
+                ("cid-inst", "csec-inst", "rt-3"),
+            )
 
 
 if __name__ == "__main__":

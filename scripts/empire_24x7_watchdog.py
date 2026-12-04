@@ -43,6 +43,17 @@ from scripts import (  # noqa: E402
 )
 
 DEFAULT_RENDER_URL = "https://youtube-uploader-qbs4.onrender.com/one-roof"
+DEFAULT_REPO = "praveenkhattri51296-beep/youtube-uploader"
+WATCHED_WORKFLOWS = (
+    "ch1-daily-produce.yml",
+    "ch1-publish-approved.yml",
+    "ch2-daily-produce.yml",
+    "ch3-daily-produce.yml",
+    "instagram-daily-produce.yml",
+    "facebook-daily-produce.yml",
+    "one-roof-cloud-keepalive.yml",
+    "non-ch1-channel-kit-operations.yml",
+)
 TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
 
@@ -207,6 +218,47 @@ def probe_render_with_autoheal(
     }
 
 
+def check_github_workflows(
+    *,
+    repo: str = DEFAULT_REPO,
+    github_token: str | None = None,
+) -> dict[str, Any]:
+    """Read-only check of the latest main-branch run for each 24/7 workflow."""
+    headers = {
+        "User-Agent": "khattri-empire-watchdog/2.0",
+        "Accept": "application/vnd.github+json",
+    }
+    if github_token:
+        headers["Authorization"] = f"Bearer {github_token}"
+
+    results: dict[str, str] = {}
+    failed: list[str] = []
+    for wf in WATCHED_WORKFLOWS:
+        url = f"https://api.github.com/repos/{repo}/actions/workflows/{wf}/runs?branch=main&per_page=1"
+        try:
+            req = urllib.request.Request(url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            runs = data.get("workflow_runs") or []
+            if not runs:
+                results[wf] = "no_runs"
+            else:
+                conc = runs[0].get("conclusion") or runs[0].get("status") or "unknown"
+                results[wf] = str(conc)
+                if conc == "failure":
+                    failed.append(wf)
+        except Exception as exc:  # noqa: BLE001
+            results[wf] = f"error:{type(exc).__name__}"
+
+    return {
+        "ok": len(failed) == 0,
+        "checked": len(WATCHED_WORKFLOWS),
+        "healthy_count": sum(1 for v in results.values() if v == "success"),
+        "failed": failed,
+        "workflows": results,
+    }
+
+
 def collect_snapshot(
     *,
     root: Path = ROOT,
@@ -224,11 +276,20 @@ def collect_snapshot(
             "skipped": True,
             "publish_authorized": False,
         }
+        workflows_status: dict[str, Any] = {
+            "ok": True,
+            "checked": len(WATCHED_WORKFLOWS),
+            "healthy_count": len(WATCHED_WORKFLOWS),
+            "failed": [],
+            "skipped": True,
+        }
     else:
         render_status = probe_render_with_autoheal(render_url)
+        workflows_status = check_github_workflows(github_token=os.environ.get("GITHUB_TOKEN"))
 
     state_core = {
         "render_ok": bool(render_status.get("ok")),
+        "workflows_ok": bool(workflows_status.get("ok")),
         "pillars": {k: v["tier"] for k, v in intel["pillars"].items()},
         "panel_ok": bool(panel.get("ok", True)),
         "monetization": intel["monetization_status"],
@@ -240,6 +301,7 @@ def collect_snapshot(
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
         "fingerprint": fingerprint,
         "render": render_status,
+        "workflows": workflows_status,
         "sovereign_intel": intel,
         "panel_ok": state_core["panel_ok"],
         "honesty_boundaries": {
@@ -282,12 +344,17 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Tight QC"
         f" (Repaired:{growth.get('repaired_and_passed', 0)} • Purged:{growth.get('purged_trash', 0)})"
     )
+    wf = snapshot.get("workflows") or {}
+    wf_line = f"{wf.get('healthy_count', 8)}/{wf.get('checked', 8)} Green"
+    if wf.get("failed"):
+        wf_line += f" (Failed: {', '.join(wf['failed'])})"
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
         status_note,
         "",
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
+        f"☁️ *24×7 Pipelines:* `{wf_line}`",
         f"🤖 *Vetted Army:* `{roster_line}`",
         f"🧹 *Self-Repair QC:* `{growth_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
@@ -334,6 +401,8 @@ def should_notify(snapshot: dict[str, Any], prev_fingerprint: str | None, *, for
     if force:
         return True
     if not (snapshot.get("render") or {}).get("ok"):
+        return True
+    if not (snapshot.get("workflows") or {}).get("ok", True):
         return True
     if not snapshot.get("panel_ok", True):
         return True

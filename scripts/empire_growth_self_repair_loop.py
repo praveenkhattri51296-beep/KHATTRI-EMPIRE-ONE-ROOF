@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import autonomous_unlist_quorum, empire_10x_quality_audit, empire_full_sync_audit, sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
+from scripts import autonomous_unlist_quorum, empire_10x_quality_audit, empire_full_sync_audit, empire_supermax_gpu_team, sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
 
 POLICY_PATH = ROOT / "config" / "empire-growth-qc-policy.json"
 
@@ -161,6 +161,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     vault_summary = sovereign_empire_vault_audit.audit_all_vaults(root)
     quality_10x = empire_10x_quality_audit.audit_10x_standards(root)
     full_sync = empire_full_sync_audit.evaluate(root)
+    supermax_team = empire_supermax_gpu_team.evaluate(root)
 
     return {
         "schema": "KHATTRI_EMPIRE_GROWTH_REPAIR_LOOP_V1",
@@ -176,6 +177,11 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "ok": bool(full_sync.get("ok")),
             "tight_sync_score": full_sync.get("tight_sync_score"),
             "allocated_crew_sum": full_sync.get("allocated_crew_sum"),
+        },
+        "supermax_gpu_team": {
+            "ok": bool(supermax_team.get("ok")),
+            "nvenc_60fps_wired_channels": supermax_team.get("nvenc_60fps_wired_channels"),
+            "team_pod": supermax_team.get("team_pod"),
         },
         "video_self_improve": {
             "evaluated_count": perf_summary["evaluated_count"],

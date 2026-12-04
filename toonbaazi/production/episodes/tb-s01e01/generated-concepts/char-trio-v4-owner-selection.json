@@ -1,8 +1,8 @@
 {
-  "version": 9,
+  "version": 10,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "CINEMATIC_V4_MATCHED_26_OF_42_EP01_KEYFRAMES",
+  "status": "CINEMATIC_V4_MATCHED_36_OF_42_EP01_KEYFRAMES",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -199,6 +199,13 @@
       "selected_at_utc": "2026-12-04T19:16:00Z"
     },
     {
+      "shot_id": "S09-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S09_A_KEYFRAME.png",
+      "sha256": "1acbd713f9f9469c88fbb70234ac5b7e787a245fb5bbf8e3180423cdd0b85521",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
       "shot_id": "S09-B",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S09_B_KEYFRAME.png",
       "sha256": "52adee2e530e486454878d87e5456169b653539ddd5ed7a20507bebeea7bc00d",
@@ -211,6 +218,69 @@
       "sha256": "63fa26904c488f0b2a4b6bc2a246573c6a1781426e427bdeaa2a57d0fb2d897b",
       "selection_source": "cinematic_v4_matched_autonomous_production",
       "selected_at_utc": "2026-12-04T19:16:00Z"
+    },
+    {
+      "shot_id": "S10-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_A_KEYFRAME.png",
+      "sha256": "2ce1ec8bcd12ac5fdd759e4497b040b6ec88ba9c3ff98de41b1adbba7a30bee7",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S10-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_B_KEYFRAME.png",
+      "sha256": "da9d1de0f98cd2d86db66ae1f26def643cb9172b9943125fa3f4cabf91938190",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S10-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_C_KEYFRAME.png",
+      "sha256": "34b14eb07c639a00d4da9cd0ffd401a783340d1071630c0e76a1ef84078d9c08",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S11-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_A_KEYFRAME.png",
+      "sha256": "2ce0ab79a02f19f3971296245df3468fe04044b17ec20f20605f8a3bb7d919c2",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S11-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_B_KEYFRAME.png",
+      "sha256": "3ed0328007628bac13b62c79de8e72c19a6a56555b3e29518d76f868a59ad144",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S11-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_C_KEYFRAME.png",
+      "sha256": "5cba5d33ec3456efb270de1942aeee1a34c881458e29180c29f399014495f677",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S12-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_A_KEYFRAME.png",
+      "sha256": "307a20e3eaa792c11230cd06c87a752f09eb1ded1bc98260cd55664892af6749",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S12-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_B_KEYFRAME.png",
+      "sha256": "b792fe981380cbfa75a176041b55c984986c5d019a700e750c5814b670a727a8",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
+    },
+    {
+      "shot_id": "S12-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_C_KEYFRAME.png",
+      "sha256": "98d1acd76c666b4ea5efc77ed6ca97228a27c4516f1ca4225615c9d40cba1ed5",
+      "selection_source": "cinematic_v4_matched_autonomous_production",
+      "selected_at_utc": "2026-12-04T19:22:00Z"
     }
   ],
   "remaining_for_checkpoint": [],

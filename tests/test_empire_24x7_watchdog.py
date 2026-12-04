@@ -43,6 +43,29 @@ class Empire24x7WatchdogTests(unittest.TestCase):
         self.assertTrue(watchdog.should_notify(snap, "differentfp", force=False))
         broken = dict(snap, render={"ok": False, "reason": "timeout"})
         self.assertTrue(watchdog.should_notify(broken, fp, force=False))
+        wf_broken = dict(snap, workflows={"ok": False, "failed": ["ch1-daily-produce.yml"]})
+        self.assertTrue(watchdog.should_notify(wf_broken, fp, force=False))
+
+    def test_check_github_workflows_detects_failures_cleanly(self) -> None:
+        class _Resp:
+            def __init__(self, conc: str):
+                self._conc = conc
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps({"workflow_runs": [{"conclusion": self._conc}]}).encode("utf-8")
+
+        resps = [_Resp("success")] * (len(watchdog.WATCHED_WORKFLOWS) - 1) + [_Resp("failure")]
+        with mock.patch("urllib.request.urlopen", side_effect=resps):
+            res = watchdog.check_github_workflows()
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["healthy_count"], len(watchdog.WATCHED_WORKFLOWS) - 1)
+        self.assertEqual(res["failed"], [watchdog.WATCHED_WORKFLOWS[-1]])
 
     def test_autoheal_retries_transient_error_then_succeeds(self) -> None:
         class _Resp:

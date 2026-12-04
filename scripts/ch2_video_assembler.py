@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""CH2 Toonbaazi motion-comic & animatic MP4 assembler.
+"""CH2 Toonbaazi motion-comic & animatic MP4 assembler (V3).
 
 Builds a 1920x1080 16:9 render plan (and renders MP4 via imageio-ffmpeg / ffmpeg
-+ Pillow when available) from:
++ Pillow + viseme_timing_engine when available) from:
   - active-animatic-plan.json (42 shots, 510s)
   - active-dialogue-cues.json (47 cues: speaker + Hinglish dialogue)
-  - char-trio-v4-owner-selection.json (owner-selected keyframes + fallback Trio DNA)
+  - char-trio-v4-owner-selection.json (owner-selected title card + keyframes + Trio DNA)
   - table-read-samples/*.mp3 (real cue audio, plus optional --rehearsal-tts via edge-tts)
+  - viseme_timing_engine (live mouth-shape cues per shot) + gentle procedural café ambience bed
 
 Supports:
   --plan-only      Write deterministic render manifest without invoking ffmpeg.
@@ -36,6 +37,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+from scripts import viseme_timing_engine as viseme_engine  # noqa: E402
 
 DEFAULT_EPISODE = "tb-s01e01"
 EPISODES_ROOT = ROOT / "toonbaazi" / "production" / "episodes"
@@ -93,12 +95,36 @@ def build_render_plan(
         if sid and rel and (ROOT / rel).is_file():
             keyframe_by_shot[sid] = rel
 
+    title_card_rel = ((selection.get("selected_branding") or {}).get("ep01_title_card") or {}).get("path")
     samples_dir = episode_dir / "table-read-samples"
     sample_audio_files = sorted(samples_dir.glob("*.mp3")) if samples_dir.is_dir() else []
 
     motion_styles = ("zoom_in_slow", "pan_right", "zoom_out_slow", "pan_left")
     entries: list[dict[str, Any]] = []
     total_dur = 0
+
+    if not sample_clip and title_card_rel and (ROOT / str(title_card_rel)).is_file():
+        entries.append(
+            {
+                "shot_id": "TITLE-CARD",
+                "scene": "INTRO",
+                "duration_seconds": 3,
+                "image": str(title_card_rel),
+                "owner_selected_keyframe": True,
+                "motion_effect": "zoom_in_slow",
+                "cues": [],
+                "dialogue_lines": [
+                    {
+                        "cue_id": "TITLE",
+                        "speaker": "TOONBAAZI EP01",
+                        "dialogue": "Dost Ka Signal — Kahani Cafe Se!",
+                    }
+                ],
+                "audio_sample": None,
+            }
+        )
+        total_dur += 3
+
     for idx, shot in enumerate(plan_doc.get("shots") or []):
         sid = str(shot.get("id") or f"SHOT-{idx}")
         start = int(shot.get("start") or 0)
@@ -144,7 +170,7 @@ def build_render_plan(
 
     srt_path = episode_dir / "active-subtitles.srt"
     return {
-        "schema": "CH2_VIDEO_ASSEMBLER_PLAN_V2",
+        "schema": "CH2_VIDEO_ASSEMBLER_PLAN_V3",
         "episode": str(plan_doc.get("episode") or episode_dir.name),
         "sample_clip_mode": sample_clip,
         "resolution": f"{DEFAULT_WIDTH}x{DEFAULT_HEIGHT}",
@@ -155,6 +181,7 @@ def build_render_plan(
         "audio_sample_hits": sum(1 for e in entries if e["audio_sample"]),
         "subtitle_srt": str(srt_path.relative_to(ROOT)) if srt_path.is_file() else None,
         "audio_samples_found": len(sample_audio_files),
+        "title_card_present": bool(title_card_rel and (ROOT / str(title_card_rel)).is_file()),
         "shots": entries,
         "honesty_boundaries": {
             "claims_full_frame_by_frame_animation": False,
@@ -164,15 +191,17 @@ def build_render_plan(
     }
 
 
-def _burn_subtitle_overlay(src_img: Path, dst_img: Path, shot: dict[str, Any]) -> Path:
-    """Burn speaker badge & Hinglish dialogue card onto keyframe via Pillow when installed."""
+def _burn_subtitle_overlay(
+    src_img: Path,
+    dst_img: Path,
+    shot: dict[str, Any],
+    *,
+    mouth_shape: str = "C",
+) -> Path:
+    """Render TOONBAAZI badge, speaker avatar + viseme indicator & Hinglish subtitle bar."""
     try:
         from PIL import Image, ImageDraw, ImageFont  # type: ignore
     except Exception:
-        return src_img
-
-    lines = shot.get("dialogue_lines") or []
-    if not lines:
         return src_img
 
     img = Image.open(src_img).convert("RGBA")
@@ -180,31 +209,62 @@ def _burn_subtitle_overlay(src_img: Path, dst_img: Path, shot: dict[str, Any]) -
     overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    bar_h = max(120, int(h * 0.16))
-    bar_top = h - bar_h - int(h * 0.03)
-    margin = int(w * 0.05)
-    draw.rounded_rectangle(
-        [(margin, bar_top), (w - margin, bar_top + bar_h)],
-        radius=18,
-        fill=(12, 14, 22, 205),
-        outline=(255, 196, 61, 230),
-        width=3,
-    )
-
-    first = lines[0]
-    speaker = first.get("speaker") or "TOONBAAZI"
-    text = first.get("dialogue") or ""
-
     try:
+        font_badge = ImageFont.truetype("DejaVuSans-Bold.ttf", max(20, int(h * 0.022)))
         font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(24, int(h * 0.028)))
         font_body = ImageFont.truetype("DejaVuSans.ttf", max(26, int(h * 0.031)))
     except Exception:
+        font_badge = ImageFont.load_default()
         font_speaker = ImageFont.load_default()
         font_body = ImageFont.load_default()
 
-    draw.text((margin + 28, bar_top + 18), f"{speaker}:", fill=(255, 204, 64, 255), font=font_speaker)
-    wrapped = textwrap.fill(text, width=62)
-    draw.text((margin + 28, bar_top + 56), wrapped, fill=(248, 248, 250, 255), font=font_body)
+    # Top-right channel watermark pill + shot label
+    pill_w, pill_h = int(w * 0.20), int(h * 0.055)
+    pill_x, pill_y = w - pill_w - int(w * 0.03), int(h * 0.03)
+    draw.rounded_rectangle(
+        [(pill_x, pill_y), (pill_x + pill_w, pill_y + pill_h)],
+        radius=14,
+        fill=(15, 18, 28, 195),
+        outline=(255, 196, 61, 220),
+        width=2,
+    )
+    draw.text(
+        (pill_x + 16, pill_y + 12),
+        f"TOONBAAZI • {shot.get('shot_id', '')}",
+        fill=(255, 212, 82, 255),
+        font=font_badge,
+    )
+
+    lines = shot.get("dialogue_lines") or []
+    if lines:
+        bar_h = max(130, int(h * 0.17))
+        bar_top = h - bar_h - int(h * 0.03)
+        margin = int(w * 0.05)
+        draw.rounded_rectangle(
+            [(margin, bar_top), (w - margin, bar_top + bar_h)],
+            radius=20,
+            fill=(10, 12, 20, 215),
+            outline=(255, 196, 61, 235),
+            width=3,
+        )
+
+        # Mini animated speaker badge + viseme mouth shape indicator on left of bar
+        cx, cy = margin + 52, bar_top + bar_h // 2
+        draw.ellipse([(cx - 30, cy - 30), (cx + 30, cy + 30)], fill=(255, 196, 61, 240))
+        mouth_open = {"X": 2, "A": 4, "B": 8, "C": 13, "D": 18, "E": 12, "F": 9}.get(mouth_shape, 10)
+        draw.ellipse(
+            [(cx - 14, cy + 4 - mouth_open // 2), (cx + 14, cy + 4 + mouth_open // 2)],
+            fill=(24, 16, 20, 255),
+        )
+        draw.ellipse([(cx - 13, cy - 12), (cx - 6, cy - 5)], fill=(24, 16, 20, 255))
+        draw.ellipse([(cx + 6, cy - 12), (cx + 13, cy - 5)], fill=(24, 16, 20, 255))
+
+        first = lines[0]
+        speaker = first.get("speaker") or "TOONBAAZI"
+        text = first.get("dialogue") or ""
+        draw.text((margin + 102, bar_top + 18), f"{speaker}:", fill=(255, 204, 64, 255), font=font_speaker)
+        wrapped = textwrap.fill(text, width=58)
+        draw.text((margin + 102, bar_top + 56), wrapped, fill=(248, 248, 250, 255), font=font_body)
 
     composed = Image.alpha_composite(img, overlay).convert("RGB")
     composed.save(dst_img, format="PNG")
@@ -230,9 +290,10 @@ def _prepare_shot_audio(
     idx: int,
     *,
     rehearsal_tts: bool,
-) -> tuple[Path, bool]:
-    """Return a WAV/AAC-ready M4A/MP3 clip padded/trimmed to `dur` seconds."""
+) -> tuple[Path, bool, str]:
+    """Return (audio_m4a, used_rehearsal_tts, dominant_viseme_shape)."""
     out_audio = tmp_dir / f"aud_{idx:03d}.m4a"
+    wav_probe = tmp_dir / f"aud_{idx:03d}.wav"
     used_rehearsal = False
 
     src_audio: Path | None = None
@@ -250,19 +311,22 @@ def _prepare_shot_audio(
             used_rehearsal = True
 
     if src_audio is not None:
+        # Mix voice with subtle warm low-level café room ambience (-30dB) so pauses feel natural
         cmd = [
             ffmpeg,
             "-y",
             "-i",
             str(src_audio),
-            "-af",
-            f"apad=whole_dur={dur}",
-            "-t",
-            str(dur),
-            "-ar",
-            "44100",
-            "-ac",
-            "2",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anoisesrc=color=pink:amplitude=0.012:duration={dur}",
+            "-filter_complex",
+            f"[0:a]apad=whole_dur={dur},atrim=0:{dur},aformat=sample_rates=44100:channel_layouts=stereo[v];"
+            f"[1:a]lowpass=f=450,volume=0.22,atrim=0:{dur}[bg];"
+            f"[v][bg]amix=inputs=2:duration=shortest:normalize=0[out]",
+            "-map",
+            "[out]",
             "-c:a",
             "aac",
             str(out_audio),
@@ -274,13 +338,37 @@ def _prepare_shot_audio(
             "-f",
             "lavfi",
             "-i",
-            f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={dur}",
+            f"anoisesrc=color=pink:amplitude=0.008:duration={dur}",
+            "-af",
+            "lowpass=f=420,volume=0.2",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
             "-c:a",
             "aac",
             str(out_audio),
         ]
     subprocess.run(cmd, capture_output=True, text=True, check=True)
-    return out_audio, used_rehearsal
+
+    dominant_mouth = "X"
+    if src_audio is not None:
+        wav_proc = subprocess.run(
+            [ffmpeg, "-y", "-i", str(src_audio), "-ar", "16000", "-ac", "1", str(wav_probe)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if wav_proc.returncode == 0 and wav_probe.is_file():
+            try:
+                cues = viseme_engine.extract_visemes(wav_probe)
+                active = [c["value"] for c in cues.get("mouthCues", []) if c.get("value") != "X"]
+                if active:
+                    dominant_mouth = max(set(active), key=active.count)
+            except Exception:
+                dominant_mouth = "D"
+
+    return out_audio, used_rehearsal, dominant_mouth
 
 
 def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int) -> str:
@@ -322,7 +410,7 @@ def render_mp4(
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
         return {
-            "schema": "CH2_VIDEO_RENDER_RESULT_V2",
+            "schema": "CH2_VIDEO_RENDER_RESULT_V3",
             "ok": False,
             "reason": "ffmpeg_binary_not_installed_in_environment",
             "plan": plan,
@@ -334,6 +422,7 @@ def render_mp4(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rehearsal_tts_used = False
+    visemes_used: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         segment_paths: list[Path] = []
@@ -341,12 +430,16 @@ def render_mp4(
             src_img = ROOT / shot["image"]
             if not src_img.is_file():
                 return {"ok": False, "reason": f"missing_image:{shot['image']}", "plan": plan}
-            composited = _burn_subtitle_overlay(src_img, tmp_dir / f"frame_{idx:03d}.png", shot)
             dur = int(shot["duration_seconds"])
-            aud_path, used_tts = _prepare_shot_audio(
+            aud_path, used_tts, mouth_shape = _prepare_shot_audio(
                 ffmpeg, shot, dur, tmp_dir, idx, rehearsal_tts=rehearsal_tts
             )
             rehearsal_tts_used = rehearsal_tts_used or used_tts
+            visemes_used.append(mouth_shape)
+
+            composited = _burn_subtitle_overlay(
+                src_img, tmp_dir / f"frame_{idx:03d}.png", shot, mouth_shape=mouth_shape
+            )
 
             seg = tmp_dir / f"seg_{idx:03d}.mp4"
             frames = max(1, dur * fps)
@@ -407,11 +500,12 @@ def render_mp4(
     qc_bounds = {"min_duration_sec": 20.0, "max_duration_sec": 60.0} if sample_clip else {}
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
-        "schema": "CH2_VIDEO_RENDER_RESULT_V2",
+        "schema": "CH2_VIDEO_RENDER_RESULT_V3",
         "ok": bool(qc.get("ok")),
         "output": str(out_path),
         "rehearsal_only": bool(rehearsal_tts_used or sample_clip),
         "rehearsal_tts_used": rehearsal_tts_used,
+        "viseme_mouth_shapes": visemes_used,
         "plan": plan,
         "technical_qc": qc,
         "honesty_boundaries": {

@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "channel": "CH2 Toonbaazi",
+  "verified_at": "2026-12-04",
+  "source": "live api.github.com verification + requirements-render.txt",
+  "goal": "Zero-paid-API, commercial-safe 2D animation & motion-comic production stack across free CPU cloud, local 2D studio, and GPU lip-sync tiers.",
+  "tiers": {
+    "tier_1_free_cpu_cloud_wired": [
+      {
+        "repo": "imageio/imageio-ffmpeg",
+        "stars": 309,
+        "license": "BSD-2-Clause",
+        "pushed_at": "2026-11-26",
+        "role": "Bundled H.264/AAC FFmpeg binary in requirements-render.txt (no system apt install needed)",
+        "commercial_safe": true,
+        "wired_in_repo": true
+      },
+      {
+        "repo": "python-pillow/Pillow",
+        "stars": 14039,
+        "license": "HPND",
+        "pushed_at": "2026-12-04",
+        "role": "Title overlays, speaker badges, and 2D frame compositing",
+        "commercial_safe": true,
+        "wired_in_repo": true
+      },
+      {
+        "repo": "numpy/numpy",
+        "stars": 33639,
+        "license": "BSD-3-Clause",
+        "pushed_at": "2026-12-04",
+        "role": "Audio envelope & viseme timing DSP in scripts/viseme_timing_engine.py",
+        "commercial_safe": true,
+        "wired_in_repo": true
+      },
+      {
+        "repo": "rany2/edge-tts",
+        "stars": 12712,
+        "license": "LGPL-3.0",
+        "pushed_at": "2026-12-01",
+        "role": "Scratch/rehearsal TTS fallback (never replaces owner-locked voice rights)",
+        "commercial_safe": false,
+        "wired_in_repo": true
+      }
+    ],
+    "tier_2_free_2d_cartoon_local_studio": [
+      {
+        "repo": "DanielSWolf/rhubarb-lip-sync",
+        "stars": 2841,
+        "license": "MIT",
+        "pushed_at": "2026-06-16",
+        "role": "Exact phoneme 2D mouth-shape timeline (A-H, X schema already matched by scripts/viseme_timing_engine.py)",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "opentoonz/opentoonz",
+        "stars": 8434,
+        "license": "BSD-3-Clause",
+        "pushed_at": "2026-12-01",
+        "role": "Full 2D frame-by-frame & cutout rigging animation studio",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "synfig/synfig",
+        "stars": 2503,
+        "license": "GPL-3.0",
+        "pushed_at": "2026-11-29",
+        "role": "Vector/bone 2D character tweening animation",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "Zulko/moviepy",
+        "stars": 15260,
+        "license": "MIT",
+        "pushed_at": "2026-08-26",
+        "role": "Python multi-track video/audio compositing",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      }
+    ],
+    "tier_3_free_gpu_ai_lipsync_and_motion": [
+      {
+        "repo": "TMElyralab/MuseTalk",
+        "stars": 7137,
+        "license": "MIT",
+        "pushed_at": "2026-11-30",
+        "role": "Real-time latent-space lip-sync (requires GPU)",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "KwaiVGI/LivePortrait",
+        "stars": 19675,
+        "license": "MIT",
+        "pushed_at": "2026-06-01",
+        "role": "Expressive portrait & head-motion animation (requires GPU)",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "fudan-generative-vision/hallo2",
+        "stars": 3765,
+        "license": "MIT",
+        "pushed_at": "2025-02-27",
+        "role": "Long-duration audio-driven character animation (requires GPU)",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      }
+    ]
+  },
+  "rejected_tools": [
+    {
+      "name": "Wav2Lip",
+      "reason": "Non-commercial license/weights conflict with commercial CH2 monetization."
+    },
+    {
+      "name": "Open-Higgsfield / videosos",
+      "reason": "Free UI wrappers only; underlying generation calls paid Muapi/Veo/Kling APIs."
+    }
+  ],
+  "boundaries": {
+    "claims_all_external_repos_installed": false,
+    "claims_gpu_available_in_free_ci": false,
+    "authorizes_publish": false
+  }
+}

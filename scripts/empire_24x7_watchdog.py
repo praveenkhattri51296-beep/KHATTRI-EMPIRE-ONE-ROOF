@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
 from scripts import (  # noqa: E402
     agent_hiring_board,
     ch3_readiness_gate,
+    empire_growth_self_repair_loop,
     facebook_readiness_gate,
     instagram_readiness_gate,
     master_control_panel_gate,
@@ -131,6 +132,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     }
 
     hiring = agent_hiring_board.evaluate(root)
+    growth = empire_growth_self_repair_loop.evaluate(root)
     return {
         "pillars": pillars,
         "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
@@ -142,6 +144,12 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "target": hiring["target_total_agents"],
             "scale_signal": hiring["scale_signal"],
             "recommended_scale_slots": hiring["recommended_scale_slots"],
+        },
+        "growth_repair_loop": {
+            "channels_wired": growth["channels_wired"],
+            "total_channels": growth["total_channels"],
+            "purged_trash": growth["scratch_self_repair"]["purged_trash"],
+            "repaired_and_passed": growth["scratch_self_repair"]["repaired_and_passed"],
         },
         "team_note": _GREEN_LINES[0],
         "honesty_boundaries": {
@@ -269,6 +277,11 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Vetted"
         f" (Scale +{hiring.get('recommended_scale_slots', 0)})"
     )
+    growth = intel.get("growth_repair_loop") or {}
+    growth_line = (
+        f"{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Tight QC"
+        f" (Repaired:{growth.get('repaired_and_passed', 0)} • Purged:{growth.get('purged_trash', 0)})"
+    )
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -276,6 +289,7 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         "",
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
         f"🤖 *Vetted Army:* `{roster_line}`",
+        f"🧹 *Self-Repair QC:* `{growth_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
         f"💰 *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}` _(RPM pipe ready)_",
         "🛡 *Safety Shield:* `LOCKED` (`publish=false`)",

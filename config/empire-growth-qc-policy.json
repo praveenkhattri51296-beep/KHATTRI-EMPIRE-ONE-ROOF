@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_EMPIRE_GROWTH_QC_POLICY_V1",
+  "max_repair_attempts": 2,
+  "purge_only_runtime_scratch": true,
+  "never_delete_tracked_or_owner_approved": true,
+  "channels": {
+    "CH1": {
+      "platform": "YouTube",
+      "growth_focus": "High-retention dark-psychology hooks + 8-12 min watch-time pacing + clear voice narration",
+      "min_quality_score": 90,
+      "auto_publish_pipeline": ".github/workflows/ch1-daily-produce.yml"
+    },
+    "CH2": {
+      "platform": "YouTube",
+      "growth_focus": "Toonbaazi Hinglish story cliffhangers + character consistency + 30s hook + clean viseme timing",
+      "min_quality_score": 90,
+      "auto_publish_pipeline": ".github/workflows/ch2-daily-produce.yml"
+    },
+    "CH3": {
+      "platform": "YouTube Shorts",
+      "growth_focus": "Source-verified trend hooks + rapid 6-8 shot pacing + high-contrast burned captions",
+      "min_quality_score": 90,
+      "auto_publish_pipeline": ".github/workflows/ch3-daily-produce.yml"
+    },
+    "Instagram": {
+      "platform": "Instagram Reels",
+      "growth_focus": "Disclosed AI/studio reels + 3s visual hook + clean 9:16 mobile-safe framing",
+      "min_quality_score": 90,
+      "auto_publish_pipeline": ".github/workflows/instagram-daily-produce.yml"
+    },
+    "Facebook": {
+      "platform": "Facebook Reels/Video",
+      "growth_focus": "Hash-verified CH2 native 9:16 cut + sound-off burned captions + distinct FB branding",
+      "min_quality_score": 90,
+      "auto_publish_pipeline": ".github/workflows/facebook-daily-produce.yml"
+    }
+  },
+  "boundaries": {
+    "deletes_outside_runtime_scratch": false,
+    "claims_live_youtube_rpm": false,
+    "authorizes_publish": false
+  }
+}

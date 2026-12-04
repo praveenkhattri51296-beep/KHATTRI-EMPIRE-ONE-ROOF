@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Fail-closed Meta Instagram Graph API Reels publisher (RULE 15 Air-Gapped).
+
+Strictly isolated to Instagram's own persona, draft, and Meta Graph credentials
+(`IG_GRAPH_ACCESS_TOKEN`, `IG_BUSINESS_ACCOUNT_ID`). Never reads CH1/CH2/CH3/FB.
+Refuses unless ALL hold:
+  1. `scripts/instagram_readiness_gate.py` reports 100/100 readiness.
+  2. `scripts/instagram_quality_gate.py` passes with `disclosed_as_ai == True`.
+  3. `IG_PUBLISH_AUTHORIZED == "true"` AND `IG_GRAPH_ACCESS_TOKEN` + `IG_BUSINESS_ACCOUNT_ID` + `video_url` exist.
+  4. `one_roof_publish_outbox` permits a new `(INSTAGRAM, ig-reels, sha256)` intent.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import instagram_quality_gate  # noqa: E402
+from scripts import instagram_readiness_gate  # noqa: E402
+from scripts import one_roof_publish_outbox as outbox  # noqa: E402
+
+GRAPH_BASE = "https://graph.facebook.com/v21.0"
+
+
+class InstagramPublishRefused(Exception):
+    pass
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _send_telegram_fyi(text: str) -> None:
+    bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not bot or not chat:
+        return
+    try:
+        body = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.telegram.org/bot{bot}/sendMessage",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def publish_reel(
+    draft_path: Path,
+    video_path: Path,
+    *,
+    video_url: str = "",
+    dry_run: bool = False,
+    root: Path = ROOT,
+) -> dict[str, Any]:
+    readiness = instagram_readiness_gate.evaluate(root)
+    if dry_run:
+        return {
+            "schema": "INSTAGRAM_GRAPH_PUBLISH_RESULT_V1",
+            "ok": True,
+            "dry_run": True,
+            "published": False,
+            "readiness": f"{readiness.get('earned')}/{readiness.get('possible')}",
+            "authorized_env": os.environ.get("IG_PUBLISH_AUTHORIZED", "").strip().lower() == "true",
+            "creds_present": bool(os.environ.get("IG_GRAPH_ACCESS_TOKEN") and os.environ.get("IG_BUSINESS_ACCOUNT_ID")),
+            "video_exists": video_path.is_file(),
+        }
+
+    if not readiness.get("ok"):
+        raise InstagramPublishRefused(f"instagram_readiness_gate failed: {readiness.get('earned')}/{readiness.get('possible')}")
+    if not draft_path.is_file():
+        raise InstagramPublishRefused(f"missing draft JSON: {draft_path}")
+    draft = json.loads(draft_path.read_text(encoding="utf-8"))
+    qg = instagram_quality_gate.evaluate_asset(draft)
+    if not qg.get("ok"):
+        raise InstagramPublishRefused(f"instagram_quality_gate failed: {qg.get('failures')}")
+    if draft.get("disclosed_as_ai") is not True:
+        raise InstagramPublishRefused("disclosed_as_ai must be true")
+    if os.environ.get("IG_PUBLISH_AUTHORIZED", "").strip().lower() != "true":
+        raise InstagramPublishRefused("IG_PUBLISH_AUTHORIZED is not 'true' (fail-closed)")
+    if not video_path.is_file() or video_path.stat().st_size == 0:
+        raise InstagramPublishRefused(f"rendered reel missing or empty: {video_path}")
+
+    token = os.environ.get("IG_GRAPH_ACCESS_TOKEN", "").strip()
+    ig_user_id = os.environ.get("IG_BUSINESS_ACCOUNT_ID", "").strip()
+    public_url = (video_url or os.environ.get("IG_VIDEO_PUBLIC_URL", "")).strip()
+    if not token or not ig_user_id:
+        raise InstagramPublishRefused("missing IG_GRAPH_ACCESS_TOKEN or IG_BUSINESS_ACCOUNT_ID")
+    if not public_url.startswith("https://"):
+        raise InstagramPublishRefused("IG Graph Reels upload requires public https:// video_url")
+
+    digest = sha256_file(video_path)
+    intent = outbox.record_intent("INSTAGRAM", "ig-reels", digest)
+    intent_id = intent["intent_id"]
+    caption = str(draft.get("caption") or draft.get("hook") or "AI-created visual reel.")[:2200]
+
+    try:
+        create_body = urllib.parse.urlencode(
+            {
+                "media_type": "REELS",
+                "video_url": public_url,
+                "caption": caption,
+                "access_token": token,
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(f"{GRAPH_BASE}/{ig_user_id}/media", data=create_body, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            container_id = str(json.loads(resp.read().decode("utf-8")).get("id") or "")
+        if not container_id:
+            raise InstagramPublishRefused("Instagram media container creation returned no id")
+
+        for _ in range(12):
+            st_req = urllib.request.Request(
+                f"{GRAPH_BASE}/{container_id}?fields=status_code&access_token={urllib.parse.quote(token)}"
+            )
+            with urllib.request.urlopen(st_req, timeout=20) as st_resp:
+                st = str(json.loads(st_resp.read().decode("utf-8")).get("status_code") or "")
+            if st == "FINISHED":
+                break
+            if st == "ERROR":
+                raise InstagramPublishRefused("Instagram media container processing returned ERROR")
+            time.sleep(5)
+
+        pub_body = urllib.parse.urlencode({"creation_id": container_id, "access_token": token}).encode("utf-8")
+        pub_req = urllib.request.Request(f"{GRAPH_BASE}/{ig_user_id}/media_publish", data=pub_body, method="POST")
+        with urllib.request.urlopen(pub_req, timeout=30) as pub_resp:
+            media_id = str(json.loads(pub_resp.read().decode("utf-8")).get("id") or "")
+        if not media_id:
+            outbox.mark_uncertain("INSTAGRAM", intent_id, reason="missing_media_id")
+            raise InstagramPublishRefused("media_publish returned no id")
+
+        outbox.mark_completed("INSTAGRAM", intent_id, external_ref=f"ig:{media_id}")
+        _send_telegram_fyi(f"📸 Instagram Reel published: media_id={media_id}")
+        return {
+            "schema": "INSTAGRAM_GRAPH_PUBLISH_RESULT_V1",
+            "ok": True,
+            "published": True,
+            "media_id": media_id,
+            "intent_id": intent_id,
+        }
+    except (urllib.error.URLError, TimeoutError) as exc:
+        outbox.mark_uncertain("INSTAGRAM", intent_id, reason=f"network:{type(exc).__name__}")
+        raise InstagramPublishRefused(f"network/publish uncertain: {type(exc).__name__}") from exc
+    except Exception as exc:
+        if not isinstance(exc, InstagramPublishRefused):
+            outbox.mark_definitive_failure("INSTAGRAM", intent_id, reason=f"error:{type(exc).__name__}")
+        raise
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Instagram Reels fail-closed Meta Graph publisher")
+    parser.add_argument("--draft", default="instagram/production/drafts/IG-DRAFT-001.json")
+    parser.add_argument("--video", default="instagram/production/rendered/IG-DRAFT-001.mp4")
+    parser.add_argument("--video-url", default="")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        res = publish_reel(ROOT / args.draft, ROOT / args.video, video_url=args.video_url, dry_run=args.dry_run)
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+    except (InstagramPublishRefused, outbox.OutboxError) as exc:
+        print(json.dumps({"ok": False, "published": False, "refused_reason": str(exc)}, indent=2))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

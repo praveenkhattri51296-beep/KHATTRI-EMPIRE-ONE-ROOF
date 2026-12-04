@@ -538,8 +538,15 @@ def main(argv: list[str] | None = None) -> int:
             **main_res,
             "separate_alerts_sent": sum(1 for r in extras_sent if r.get("sent")),
         }
+        try:
+            from scripts import one_roof_gmail_notifier
+
+            snap["gmail"] = one_roof_gmail_notifier.maybe_send_digest(snap, force=args.force)
+        except Exception as exc:  # noqa: BLE001
+            snap["gmail"] = {"sent": False, "reason": f"gmail_hook_error:{type(exc).__name__}"}
     else:
         snap["telegram"] = {"sent": False, "reason": "no_state_change_zero_spam"}
+        snap["gmail"] = {"sent": False, "reason": "no_state_change_zero_spam"}
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(snap, indent=2) + "\n", encoding="utf-8")

@@ -302,10 +302,25 @@ class Dashboard:
             sovereign_hud = empire_24x7_watchdog.evaluate_sovereign_hud_intel(self.root)
         except Exception:  # noqa: BLE001
             sovereign_hud = None
+        try:
+            from scripts import one_roof_gmail_notifier
+            auto_publishers = one_roof_gmail_notifier.publisher_wiring_summary(self.root)
+            gmail_notifier = one_roof_gmail_notifier.gmail_credentials_status()
+            gmail_notifier["script_wired"] = (self.root / "scripts" / "one_roof_gmail_notifier.py").is_file()
+        except Exception:  # noqa: BLE001
+            auto_publishers = {}
+            gmail_notifier = {"configured": False, "script_wired": False}
+        ch2_neural_wired = (self.root / "scripts" / "ch2_neural_animate.py").is_file()
         return {
             **probe,
             "read_only": True,
             "sovereign_hud": sovereign_hud,
+            "auto_publishers": auto_publishers,
+            "gmail_notifier": gmail_notifier,
+            "ch2_neural_animation": {
+                "script_wired": ch2_neural_wired,
+                "colab_notebook_wired": (self.root / "toonbaazi" / "colab" / "ch2_free_gpu_studio.ipynb").is_file(),
+            },
             "runtime_24x7_templates": {
                 "worker_script": worker_script.is_file(),
                 "dockerfile": dockerfile.is_file(),

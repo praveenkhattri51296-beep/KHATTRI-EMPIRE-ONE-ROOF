@@ -35,8 +35,11 @@ import json
 import os
 import re
 import stat
+import sys
 import time
+import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -70,7 +73,74 @@ def _telegram_call(token: str, method: str, payload: dict) -> dict | None:
             if not 200 <= resp.status < 300:
                 return None
             raw = resp.read(MAX_RESPONSE_BYTES + 1)
-    except OSError:
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read(512).decode("utf-8", errors="replace") if hasattr(exc, "read") else ""
+        sys.stderr.write(f"telegram_http_error method={method} status={exc.code} detail={err_body[:200]}\n")
+        return None
+    except OSError as exc:
+        sys.stderr.write(f"telegram_os_error method={method} error={type(exc).__name__}\n")
+        return None
+    if len(raw) > MAX_RESPONSE_BYTES:
+        return None
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(parsed, dict) or parsed.get("ok") is not True:
+        return None
+    return parsed
+
+
+def _telegram_send_video(
+    token: str,
+    chat_id: str,
+    video_path: Path,
+    *,
+    caption: str,
+    reply_markup: dict,
+) -> dict | None:
+    if not TOKEN_RE.fullmatch(token) or not video_path.is_file():
+        return None
+    if video_path.stat().st_size > 48 * 1024 * 1024:
+        return None
+    boundary = f"----KhattriBoundary{uuid.uuid4().hex}"
+    fields = {
+        "chat_id": str(chat_id),
+        "caption": (caption or "")[:1000],
+        "supports_streaming": "true",
+        "reply_markup": json.dumps(reply_markup),
+    }
+    chunks: list[bytes] = []
+    for k, v in fields.items():
+        chunks.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
+        )
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", video_path.name) or "sample.mp4"
+    chunks.append(
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"video\"; filename=\"{safe_name}\"\r\n"
+        f"Content-Type: video/mp4\r\n\r\n".encode("utf-8")
+    )
+    chunks.append(video_path.read_bytes())
+    chunks.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    body = b"".join(chunks)
+    url = f"https://api.telegram.org/bot{token}/sendVideo"
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    try:
+        with _opener().open(req, timeout=120) as resp:
+            if not 200 <= resp.status < 300:
+                return None
+            raw = resp.read(MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read(512).decode("utf-8", errors="replace") if hasattr(exc, "read") else ""
+        sys.stderr.write(f"telegram_http_error method=sendVideo status={exc.code} detail={err_body[:200]}\n")
+        return None
+    except OSError as exc:
+        sys.stderr.write(f"telegram_os_error method=sendVideo error={type(exc).__name__}\n")
         return None
     if len(raw) > MAX_RESPONSE_BYTES:
         return None
@@ -108,7 +178,8 @@ def _save_state(data: dict) -> None:
 
 
 def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode: str,
-                           clip_seconds: int, drive_or_file_reference: str) -> bool:
+                           clip_seconds: int, drive_or_file_reference: str,
+                           video_path: Path | None = None) -> bool:
     """Ask the owner to accept/reject ONE sample clip. Idempotent per hash:
     a second call for an already pending/approved clip is a no-op."""
     if not SHA256_RE.fullmatch(clip_sha256):
@@ -131,17 +202,22 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
         "Tap Accept if this is good enough to switch CH2 to fully autonomous "
         "24/7 for every future episode, or Reject to keep it on hold."
     )
-    payload = {
-        "chat_id": chat_id,
-        "text": text,
-        "reply_markup": {
-            "inline_keyboard": [[
-                {"text": "Accept \u2705", "callback_data": f"ch2_clip_approve:{clip_sha256}"},
-                {"text": "Reject \u274c", "callback_data": f"ch2_clip_reject:{clip_sha256}"},
-            ]]
-        },
+    # Telegram Bot API caps callback_data at 64 bytes: c2a:<32-hex> = 36 bytes.
+    short_id = clip_sha256[:32]
+    reply_markup = {
+        "inline_keyboard": [[
+            {"text": "Accept \u2705", "callback_data": f"c2a:{short_id}"},
+            {"text": "Reject \u274c", "callback_data": f"c2r:{short_id}"},
+        ]]
     }
-    result = _telegram_call(token, "sendMessage", payload)
+    result = None
+    if video_path is not None and video_path.is_file():
+        result = _telegram_send_video(
+            token, chat_id, video_path, caption=text, reply_markup=reply_markup
+        )
+    if result is None:
+        payload = {"chat_id": chat_id, "text": text, "reply_markup": reply_markup}
+        result = _telegram_call(token, "sendMessage", payload)
     if result is None:
         return False
     message = result.get("result")
@@ -158,6 +234,13 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
     }
     _save_state(state)
     return True
+
+
+def _resolve_clip_hash(requests: dict[str, Any], token_hex: str) -> str | None:
+    if len(token_hex) == 64 and token_hex in requests:
+        return token_hex
+    matches = [k for k in requests if k.startswith(token_hex)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def poll_clip_approvals(token: str, chat_id: str) -> int:
@@ -197,17 +280,21 @@ def poll_clip_approvals(token: str, chat_id: str) -> int:
         sender_chat = message.get("chat")
         if not isinstance(sender_chat, dict) or str(sender_chat.get("id")) != str(chat_id):
             continue  # not the owner's chat -- ignore, never record
-        match = re.fullmatch(r"(ch2_clip_approve|ch2_clip_reject):([0-9a-f]{64})", data)
+        match = re.fullmatch(r"(c2a|c2r|ch2_clip_approve|ch2_clip_reject):([0-9a-f]{32}|[0-9a-f]{64})", data)
         if not match:
             continue
-        action, clip_sha256 = match.group(1), match.group(2)
+        action, token_hex = match.group(1), match.group(2)
+        clip_sha256 = _resolve_clip_hash(state["requests"], token_hex)
+        if not clip_sha256:
+            continue
         record = state["requests"].get(clip_sha256)
         if not record or record.get("status") != "pending":
             continue
         if now - int(record.get("requested_at", 0)) > MAX_APPROVAL_AGE_SECONDS:
             record["status"] = "expired"
         else:
-            record["status"] = "approved" if action == "ch2_clip_approve" else "rejected"
+            approved = action in ("c2a", "ch2_clip_approve")
+            record["status"] = "approved" if approved else "rejected"
             record["decided_at"] = now
             if record["status"] == "approved" and not state.get("ch2_autonomy_unlocked"):
                 state["ch2_autonomy_unlocked"] = True
@@ -279,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
             episode=args.episode,
             clip_seconds=args.clip_seconds,
             drive_or_file_reference=str(clip_path.name),
+            video_path=clip_path,
         )
         print(json.dumps({"ok": sent, "clip_sha256": digest, "episode": args.episode, "ch2_autonomy_unlocked": autonomy_unlocked()}))
         return 0 if sent else 1

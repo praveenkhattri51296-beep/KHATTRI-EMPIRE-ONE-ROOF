@@ -125,13 +125,18 @@ def _write_brand_overlay(path: Path) -> None:
 
     image = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default()
+    try:
+        font = ImageFont.load_default(size=34)
+        sub_font = ImageFont.load_default(size=28)
+    except TypeError:
+        font = ImageFont.load_default()
+        sub_font = ImageFont.load_default()
     # Facebook-specific warm amber/coral bands intentionally differ from
     # CH2's source frame; captions are separately burned from the verified SRT.
-    draw.rounded_rectangle((34, 34, 1046, 154), radius=30, fill=(108, 52, 22, 230))
-    draw.text((68, 68), "TOONBAAZI  /  FACEBOOK CUT", font=font, fill=(255, 245, 220, 255))
-    draw.rounded_rectangle((34, 1760, 1046, 1886), radius=28, fill=(31, 25, 23, 220))
-    draw.text((68, 1804), "Hinglish animation  •  Sound-off captions", font=font, fill=(255, 234, 197, 255))
+    draw.rounded_rectangle((28, 28, 1052, 162), radius=30, fill=(108, 52, 22, 232), outline=(255, 196, 61, 230), width=3)
+    draw.text((66, 72), "TOONBAAZI  /  FACEBOOK NATIVE CUT", font=font, fill=(255, 245, 220, 255))
+    draw.rounded_rectangle((28, 1750, 1052, 1888), radius=28, fill=(28, 22, 20, 228), outline=(255, 168, 92, 220), width=3)
+    draw.text((66, 1798), "Hinglish Animation  •  Sound-Off Captions", font=sub_font, fill=(255, 234, 197, 255))
     image.save(path, format="PNG", optimize=True)
 
 

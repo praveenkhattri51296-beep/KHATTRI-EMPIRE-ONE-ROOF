@@ -98,13 +98,23 @@ def _vertical_gradient(size: tuple[int, int]):
 
 
 def render_caption_frame(text: str, size: tuple[int, int], out_path: Path,
-                          footer: str = CHANNEL_WORDMARK) -> None:
+                          footer: str = CHANNEL_WORDMARK,
+                          progress: float = 0.0) -> None:
     from PIL import Image, ImageDraw, ImageFont
     import textwrap
 
     img = _vertical_gradient(size)
     draw = ImageDraw.Draw(img)
     width, height = size
+
+    # Top progress bar + subtle dark-psychology border framing
+    bar_h = max(int(height * 0.008), 4)
+    draw.rectangle((0, 0, width, bar_h), fill=(40, 18, 22))
+    clamped = max(0.0, min(1.0, float(progress)))
+    if clamped > 0.0:
+        draw.rectangle((0, 0, int(width * clamped), bar_h), fill=ACCENT_COLOR)
+    pad = max(int(min(width, height) * 0.03), 12)
+    draw.rectangle((pad, pad, width - pad, height - pad), outline=(72, 22, 30), width=2)
 
     font_size = max(int(height * 0.055), 24)
     try:
@@ -132,6 +142,7 @@ def render_caption_frame(text: str, size: tuple[int, int], out_path: Path,
         bbox = draw.textbbox((0, 0), line, font=font)
         line_width = bbox[2] - bbox[0]
         x = (width - line_width) / 2
+        draw.text((x + 2, y + 2), line, font=font, fill=(0, 0, 0))
         draw.text((x, y), line, font=font, fill=TEXT_COLOR)
         y += line_height + line_gap
 
@@ -171,9 +182,10 @@ def assemble_video(audio_path: Path, narration_text: str, out_path: Path,
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         frame_paths = []
+        total_chunks = max(len(chunks), 1)
         for i, chunk in enumerate(chunks):
             frame_path = tmp_path / f"frame-{i:04d}.png"
-            render_caption_frame(chunk, size, frame_path)
+            render_caption_frame(chunk, size, frame_path, progress=(i + 1) / total_chunks)
             frame_paths.append(frame_path)
 
         list_path = tmp_path / "frames.txt"
@@ -181,11 +193,17 @@ def assemble_video(audio_path: Path, narration_text: str, out_path: Path,
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
         exe = _ffmpeg_exe()
+        # Subtle slow scale drift + dark ambient bed mixed quietly under narration
         cmd = [
             exe, "-y",
             "-f", "concat", "-safe", "0", "-i", str(list_path),
             "-i", str(audio_path),
-            "-map", "0:v", "-map", "1:a",
+            "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.008:duration={duration:.3f}",
+            "-filter_complex",
+            "[1:a]aformat=sample_rates=44100:channel_layouts=stereo[voice];"
+            "[2:a]lowpass=f=240,volume=0.18[bed];"
+            "[voice][bed]amix=inputs=2:duration=first:normalize=0[aout]",
+            "-map", "0:v", "-map", "[aout]",
             "-c:v", "libx264", "-pix_fmt", "yuv420p",
             "-c:a", "aac",
             "-t", f"{duration:.3f}",
@@ -193,7 +211,20 @@ def assemble_video(audio_path: Path, narration_text: str, out_path: Path,
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0 or not out_path.exists():
-            raise AssemblyError(f"ffmpeg failed (code {proc.returncode}): {proc.stderr[-2000:]}")
+            # Fallback to direct stream copy if anoisesrc/filter_complex fails on older builds
+            fallback_cmd = [
+                exe, "-y",
+                "-f", "concat", "-safe", "0", "-i", str(list_path),
+                "-i", str(audio_path),
+                "-map", "0:v", "-map", "1:a",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac",
+                "-t", f"{duration:.3f}",
+                str(out_path),
+            ]
+            proc = subprocess.run(fallback_cmd, capture_output=True, text=True, check=False)
+            if proc.returncode != 0 or not out_path.exists():
+                raise AssemblyError(f"ffmpeg failed (code {proc.returncode}): {proc.stderr[-2000:]}")
 
     return {
         "ok": True,

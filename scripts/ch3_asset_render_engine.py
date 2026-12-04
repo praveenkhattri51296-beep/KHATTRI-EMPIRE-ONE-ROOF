@@ -77,37 +77,74 @@ def _render_frame(
     """One RGB24 frame as raw bytes, drawn with Pillow. Pure function: same
     inputs always produce the same bytes, so this is independently testable.
     """
-    from PIL import Image, ImageDraw
+    import textwrap
+    from PIL import Image, ImageDraw, ImageFont
 
-    # Deterministic per-shot background color so shots are visibly distinct
-    # in a render without needing any external art assets.
+    # Deterministic per-shot gradient palette so shots feel dynamic & distinct
     palette = [
-        (30, 30, 60), (60, 30, 30), (30, 60, 30), (60, 60, 30),
-        (30, 60, 60), (60, 30, 60), (45, 45, 45), (20, 50, 70),
+        ((24, 28, 56), (54, 28, 72)),
+        ((52, 24, 34), (24, 22, 46)),
+        ((20, 48, 52), (18, 28, 48)),
+        ((46, 40, 22), (24, 24, 42)),
+        ((22, 42, 66), (48, 24, 58)),
     ]
-    bg = palette[shot_index % len(palette)]
-    img = Image.new("RGB", (width, height), bg)
+    top_col, bot_col = palette[shot_index % len(palette)]
+    img = Image.new("RGB", (width, height), top_col)
     draw = ImageDraw.Draw(img)
 
-    # Simple face: head circle + mouth circle whose size reacts to the
-    # viseme value, so the render visibly lip-syncs even without real art.
-    cx, cy = width // 2, int(height * 0.38)
-    head_r = min(width, height) // 6
-    draw.ellipse((cx - head_r, cy - head_r, cx + head_r, cy + head_r), fill=(230, 200, 170))
-    mouth_r = _mouth_radius_for_viseme(mouth_value, max(6, head_r // 6))
-    mouth_cy = cy + int(head_r * 0.5)
+    # Vertical gradient bands (fast strip draw, works at both 64x96 and 1080x1920)
+    steps = min(height, 48)
+    for step in range(steps):
+        t = step / max(steps - 1, 1)
+        col = tuple(int(top_col[c] + (bot_col[c] - top_col[c]) * t) for c in range(3))
+        y0 = int(step * height / steps)
+        y1 = int((step + 1) * height / steps) + 1
+        draw.rectangle((0, y0, width, y1), fill=col)
+
+    # Top progress strip
+    bar_h = max(4, height // 140)
+    draw.rectangle((0, 0, width, bar_h), fill=(20, 20, 30))
+    fill_w = int(width * ((shot_index + 1) / max(shot_total, 1)))
+    draw.rectangle((0, 0, fill_w, bar_h), fill=(255, 196, 61))
+
+    # Expressive cartoon character head + blinking eyes + viseme-driven mouth
+    cx, cy = width // 2, int(height * 0.36)
+    head_r = max(8, min(width, height) // 5)
+    draw.ellipse((cx - head_r, cy - head_r, cx + head_r, cy + head_r), fill=(238, 205, 174), outline=(255, 220, 190), width=max(1, head_r // 25))
+
+    eye_dx = max(2, int(head_r * 0.36))
+    eye_dy = max(2, int(head_r * 0.16))
+    eye_r = max(1, head_r // 9)
+    blink = (shot_index % 4 == 3) and (mouth_value == "X")
+    for side in (-1, 1):
+        ex, ey = cx + side * eye_dx, cy - eye_dy
+        if blink:
+            draw.line((ex - eye_r, ey, ex + eye_r, ey), fill=(32, 24, 24), width=max(1, eye_r // 2))
+        else:
+            draw.ellipse((ex - eye_r, ey - eye_r, ex + eye_r, ey + eye_r), fill=(32, 24, 24))
+
+    mouth_r = _mouth_radius_for_viseme(mouth_value, max(4, head_r // 5))
+    mouth_cy = cy + int(head_r * 0.46)
     draw.ellipse(
-        (cx - mouth_r, mouth_cy - mouth_r // 2, cx + mouth_r, mouth_cy + mouth_r // 2),
-        fill=(120, 40, 40),
+        (cx - mouth_r, mouth_cy - max(1, mouth_r // 2), cx + mouth_r, mouth_cy + max(1, mouth_r // 2)),
+        fill=(145, 42, 48),
     )
 
-    # Caption band + shot counter, matching CH3's "on-screen text" style
-    # decision in config/ch3-content-direction.json.
-    band_top = int(height * 0.72)
-    draw.rectangle((0, band_top, width, height), fill=(0, 0, 0))
-    text = (caption or "").strip()[:140]
-    draw.text((width * 0.06, band_top + height * 0.04), text, fill=(255, 255, 255))
-    draw.text((width * 0.06, height * 0.95), f"shot {shot_index + 1}/{shot_total}", fill=(180, 180, 180))
+    # High-contrast word-wrapped caption card at bottom
+    band_top = int(height * 0.68)
+    pad = max(4, int(width * 0.05))
+    draw.rectangle((0, band_top, width, height), fill=(12, 14, 22))
+    draw.rectangle((0, band_top, width, band_top + max(2, height // 240)), fill=(255, 196, 61))
+
+    font_size = max(10, int(height * 0.028))
+    try:
+        font = ImageFont.load_default(size=font_size)
+    except TypeError:
+        font = ImageFont.load_default()
+
+    wrapped = textwrap.fill((caption or "").strip()[:180], width=max(12, int(width / max(font_size * 0.58, 6))))
+    draw.text((pad, band_top + max(4, int(height * 0.03))), wrapped, fill=(248, 248, 250), font=font)
+    draw.text((pad, int(height * 0.94)), f"shot {shot_index + 1}/{shot_total}", fill=(200, 200, 210), font=font)
 
     return img.tobytes()
 

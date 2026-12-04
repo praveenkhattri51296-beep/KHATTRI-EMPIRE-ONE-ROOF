@@ -83,6 +83,8 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
 
     vetted_bench = [vet_candidate(row, registry, root=root) for row in (policy.get("candidate_bench") or [])]
     vetted_pass_count = sum(1 for row in vetted_bench if row["passed_hard_vetting"])
+    vetted_scale_pool = [vet_candidate(row, registry, root=root) for row in (policy.get("specialist_scale_pool") or [])]
+    vetted_scale_ready = sum(1 for row in vetted_scale_pool if row["passed_hard_vetting"])
 
     workload = measure_workload_pressure(root=root)
     per_worker = max(1, int((policy.get("scale_out_rules") or {}).get("pending_items_per_worker") or 5))
@@ -94,11 +96,13 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "active_allowlisted_agents": active_count,
         "target_total_agents": target_count,
         "vetted_bench_ready": vetted_pass_count,
+        "vetted_scale_specialists_ready": vetted_scale_ready,
         "effective_ready_roster": active_count + vetted_pass_count,
         "workload": workload,
         "recommended_scale_slots": recommended_extra,
         "scale_signal": "SCALE_READY_HIGH_WORKLOAD" if recommended_extra > 0 else "STEADY_STATE",
         "candidates": vetted_bench,
+        "scale_pool_candidates": vetted_scale_pool,
         "honesty_boundaries": {
             "mutates_agent_registry_control_path": False,
             "grants_publish_or_trading_rights": False,

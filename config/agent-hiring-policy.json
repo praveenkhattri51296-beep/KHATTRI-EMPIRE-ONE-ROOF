@@ -38,6 +38,28 @@
       "status": "VETTED_READY_FOR_OWNER_ALLOWLIST"
     }
   ],
+  "specialist_scale_pool": [
+    {
+      "id": "video_quality_unlist_specialist",
+      "track": "runtime",
+      "purpose": "Grades CTR/retention to separate MASTERPIECE vs UNDERPERFORMER_GHATIYA videos and stages owner-gated unlist candidates.",
+      "entrypoint": "scripts/video_performance_self_improver.py",
+      "tests": "tests/test_treasury_and_self_improver.py",
+      "commercial_safe": true,
+      "privileged_permissions": false,
+      "status": "VETTED_READY_FOR_OWNER_ALLOWLIST"
+    },
+    {
+      "id": "treasury_ledger_auditor",
+      "track": "runtime",
+      "purpose": "Verifies SHA-256 hash-chained double-entry revenue hisaab-kitaab and 100-layer treasury locks every cycle.",
+      "entrypoint": "scripts/sovereign_treasury_ledger.py",
+      "tests": "tests/test_treasury_and_self_improver.py",
+      "commercial_safe": true,
+      "privileged_permissions": false,
+      "status": "VETTED_READY_FOR_OWNER_ALLOWLIST"
+    }
+  ],
   "boundaries": {
     "auto_edits_control_paths": false,
     "authorizes_publish": false,

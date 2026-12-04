@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_SOVEREIGN_EMPIRE_MASTER_VAULT_V1",
+  "design_goal": "SUPER_FAST_ZERO_MANUAL_AUTONOMY_WITH_ZERO_TRUST_VAULT_LOCKS",
+  "pillars": {
+    "treasury_and_hisaab": {
+      "vault_layers": 100,
+      "fast_lane_autonomous": [
+        "15m_hash_chain_integrity_verification",
+        "automatic_channel_revenue_and_tax_bucket_ledgering",
+        "zero_manual_spreadsheet_reconciliation"
+      ],
+      "hard_lock_boundaries": [
+        "zero_bank_or_card_numbers_in_repo",
+        "auto_transfer_or_trade_disabled",
+        "explicit_owner_tap_for_any_payout"
+      ],
+      "enforcer": "scripts/sovereign_treasury_ledger.py"
+    },
+    "channels_and_self_improve": {
+      "vault_layers": 26,
+      "fast_lane_autonomous": [
+        "24x7_research_script_voice_render_packaging",
+        "90pt_tight_qc_auto_repair_and_trash_purge",
+        "automatic_ctr_retention_grading_and_lesson_memory",
+        "underperformer_ghatiya_video_detection_and_unlist_queue_staging"
+      ],
+      "hard_lock_boundaries": [
+        "no_silent_live_youtube_unlist_without_owner_grant",
+        "ch2_and_new_channels_require_owner_sample_or_token_gate"
+      ],
+      "enforcer": "scripts/video_performance_self_improver.py"
+    },
+    "ip_and_creative_assets": {
+      "vault_layers": 12,
+      "fast_lane_autonomous": [
+        "auto_reuse_locked_character_sheets_and_brand_pngs",
+        "deterministic_viseme_and_v3_video_assembly",
+        "free_mit_apache_bsd_colab_gpu_notebook_sync"
+      ],
+      "hard_lock_boundaries": [
+        "never_overwrite_owner_picked_assets",
+        "commercial_rights_and_ai_disclosure_required"
+      ],
+      "enforcer": "scripts/ch2_control_gate.py"
+    },
+    "cloud_sync_drive_dropbox": {
+      "vault_layers": 10,
+      "fast_lane_autonomous": [
+        "dual_cloud_mirror_drive_and_dropbox_status_and_notebooks",
+        "zero_secret_exfiltration_filter"
+      ],
+      "hard_lock_boundaries": [
+        "never_upload_env_tokens_or_private_keys",
+        "rule27_prevents_unwanted_ci_secret_mutation"
+      ],
+      "enforcer": "scripts/one_roof_lane_status.py"
+    },
+    "ai_army_and_hiring": {
+      "vault_layers": 10,
+      "fast_lane_autonomous": [
+        "workload_driven_dynamic_specialist_scaling",
+        "5_gate_fail_closed_hard_vetting_before_onboarding"
+      ],
+      "hard_lock_boundaries": [
+        "zero_privileged_permissions_for_content_agents",
+        "retired_families_hard_blocked"
+      ],
+      "enforcer": "scripts/agent_hiring_board.py"
+    },
+    "cloud_infra_and_auto_heal": {
+      "vault_layers": 12,
+      "fast_lane_autonomous": [
+        "15m_render_and_8_workflow_health_probe",
+        "automatic_rerun_failed_jobs_on_safe_pipelines",
+        "zero_spam_concise_sovereign_hud_alerts"
+      ],
+      "hard_lock_boundaries": [
+        "ch1_live_publish_never_auto_reruns_to_prevent_duplicates",
+        "scoped_pr_validation_and_control_path_protection"
+      ],
+      "enforcer": "scripts/empire_24x7_watchdog.py"
+    }
+  },
+  "owner_manual_effort": "ZERO_FOR_DAILY_OPS_ONLY_IRREVERSIBLE_MONEY_OR_LIVE_CHANNEL_LOCKS"
+}

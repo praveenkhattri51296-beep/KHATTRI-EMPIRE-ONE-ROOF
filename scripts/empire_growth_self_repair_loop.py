@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
+
 POLICY_PATH = ROOT / "config" / "empire-growth-qc-policy.json"
 
 
@@ -152,12 +154,26 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "growth_focus": cfg.get("growth_focus"),
         }
 
+    analytics_path = root / "runtime" / "analytics" / "video-metrics.json"
+    metrics = json.loads(analytics_path.read_text(encoding="utf-8")) if analytics_path.is_file() else []
+    perf_summary = video_performance_self_improver.evaluate_batch(metrics)
+    vault_summary = sovereign_empire_vault_audit.audit_all_vaults(root)
+
     return {
         "schema": "KHATTRI_EMPIRE_GROWTH_REPAIR_LOOP_V1",
         "channels_wired": sum(1 for v in channel_checks.values() if v["workflow_wired"]),
         "total_channels": len(channel_checks),
         "channels": channel_checks,
         "scratch_self_repair": scratch_summary,
+        "video_self_improve": {
+            "evaluated_count": perf_summary["evaluated_count"],
+            "masterpieces": perf_summary["masterpieces"],
+            "unlist_candidates": perf_summary["underperformer_unlist_candidates"],
+        },
+        "master_vault_audit": {
+            "ok": vault_summary.get("ok"),
+            "total_defense_layers": vault_summary.get("total_defense_layers"),
+        },
         "honesty_boundaries": {
             "deletes_tracked_or_approved_files": False,
             "claims_live_rpm_numbers": False,

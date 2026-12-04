@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+from scripts import agent_hiring_board, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -56,6 +57,16 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertEqual(batch["unlist_queue"][0]["video_id"], "v2")
         self.assertIs(batch["honesty_boundaries"]["auto_unlist_live_youtube"], False)
         self.assertIs(batch["honesty_boundaries"]["requires_explicit_owner_unlist_approval"], True)
+
+    def test_master_empire_vault_and_scale_specialists_wired(self) -> None:
+        master = sovereign_empire_vault_audit.audit_all_vaults()
+        self.assertTrue(master["ok"])
+        self.assertEqual(master["pillar_count"], 6)
+        self.assertGreaterEqual(master["total_defense_layers"], 170)
+        self.assertTrue(master["all_enforcers_wired"])
+
+        hiring = agent_hiring_board.evaluate()
+        self.assertEqual(hiring["vetted_scale_specialists_ready"], 2)
 
 
 if __name__ == "__main__":

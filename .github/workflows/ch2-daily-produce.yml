@@ -31,11 +31,16 @@ on:
         required: false
         type: string
         default: tb-s01e01
+      assemble_sample:
+        description: Render ~35s EP01 motion-comic preview clip (rehearsal audio + subtitles) when no full MP4 is waiting
+        required: false
+        type: boolean
+        default: true
       dry_run:
         description: Run every check but stop just before publishing
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -60,6 +65,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
+
+      - name: Assemble 35s CH2 sample clip in free cloud when dispatched
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_sample != false }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet -r requirements-render.txt
+          mkdir -p runtime/ch2-autopilot/inbox
+          python3 scripts/ch2_video_assembler.py \
+            --episode "${EPISODE_ID}" \
+            --sample-clip \
+            --rehearsal-tts \
+            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
 
       - name: Look for an already-rendered episode video waiting in the inbox
         id: find_video

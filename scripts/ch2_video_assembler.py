@@ -2,28 +2,32 @@
 """CH2 Toonbaazi motion-comic & animatic MP4 assembler.
 
 Builds a 1920x1080 16:9 render plan (and renders MP4 via imageio-ffmpeg / ffmpeg
-when available) from:
++ Pillow when available) from:
   - active-animatic-plan.json (42 shots, 510s)
+  - active-dialogue-cues.json (47 cues: speaker + Hinglish dialogue)
   - char-trio-v4-owner-selection.json (owner-selected keyframes + fallback Trio DNA)
-  - active-subtitles.srt (burned Hinglish subtitles when available)
-  - table-read-samples/*.mp3 (or concatenated voice/silence track)
+  - table-read-samples/*.mp3 (real cue audio, plus optional --rehearsal-tts via edge-tts)
 
 Supports:
-  --plan-only    Write deterministic render manifest without invoking ffmpeg.
-  --sample-clip  Limit render to the first ~35 seconds (for owner EP01 clip review).
-  --out <path>   Output MP4 path (validated post-render by ch2_render_technical_qc).
+  --plan-only      Write deterministic render manifest without invoking ffmpeg.
+  --sample-clip    Limit render to the first ~35 seconds (for owner EP01 clip review).
+  --rehearsal-tts  Synthesize rehearsal scratch voice for unrecorded cues via edge-tts
+                   (strictly rehearsal_only; never claims commercial voice approval).
+  --out <path>     Output MP4 path (validated post-render by ch2_render_technical_qc).
 
-Zero paid APIs, zero network calls, zero publish authority.
+Zero paid APIs, zero publish authority.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +43,13 @@ DEFAULT_WIDTH = 1920
 DEFAULT_HEIGHT = 1080
 DEFAULT_FPS = 30
 SAMPLE_CLIP_MAX_SECONDS = 35
+
+REHEARSAL_VOICES = {
+    "ROCKY": "en-IN-PrabhatNeural",
+    "GOLU": "hi-IN-MadhurNeural",
+    "KHATTRI": "en-IN-PrabhatNeural",
+    "PROFESSOR": "en-IN-NeerjaNeural",
+}
 
 
 def _ffmpeg_exe() -> str | None:
@@ -64,6 +75,10 @@ def build_render_plan(
     sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
 ) -> dict[str, Any]:
     plan_doc = _load_json(episode_dir / "active-animatic-plan.json")
+    cues_path = episode_dir / "active-dialogue-cues.json"
+    cues_doc = _load_json(cues_path) if cues_path.is_file() else {}
+    cue_map = {str(c.get("id")): c for c in (cues_doc.get("cues") or []) if c.get("id")}
+
     sel_path = episode_dir / "generated-concepts" / "char-trio-v4-owner-selection.json"
     selection = _load_json(sel_path) if sel_path.is_file() else {}
 
@@ -77,12 +92,6 @@ def build_render_plan(
         rel = str(row.get("path") or "")
         if sid and rel and (ROOT / rel).is_file():
             keyframe_by_shot[sid] = rel
-
-    title_card_rel = ((selection.get("selected_branding") or {}).get("ep01_title_card") or {}).get("path")
-    if title_card_rel and (ROOT / title_card_rel).is_file():
-        # Shot S01-C introduces Khattri's deadline/title beat when no separate S01-C card is set,
-        # while S01-C keeps its dedicated keyframe if present.
-        keyframe_by_shot.setdefault("TITLE_CARD", str(title_card_rel))
 
     samples_dir = episode_dir / "table-read-samples"
     sample_audio_files = sorted(samples_dir.glob("*.mp3")) if samples_dir.is_dir() else []
@@ -100,6 +109,23 @@ def build_render_plan(
         if sample_clip and total_dur + dur > sample_seconds:
             dur = max(1, sample_seconds - total_dur)
 
+        shot_cues = list(shot.get("cues") or [])
+        dialogue_lines: list[dict[str, str]] = []
+        audio_sample_rel: str | None = None
+        for cid in shot_cues:
+            c = cue_map.get(cid)
+            if c:
+                dialogue_lines.append(
+                    {
+                        "cue_id": cid,
+                        "speaker": str(c.get("speaker") or ""),
+                        "dialogue": str(c.get("dialogue") or ""),
+                    }
+                )
+            sample_mp3 = samples_dir / f"{cid}.mp3"
+            if audio_sample_rel is None and sample_mp3.is_file():
+                audio_sample_rel = str(sample_mp3.relative_to(ROOT))
+
         img_rel = keyframe_by_shot.get(sid, fallback_rel)
         entries.append(
             {
@@ -109,14 +135,16 @@ def build_render_plan(
                 "image": img_rel,
                 "owner_selected_keyframe": sid in keyframe_by_shot,
                 "motion_effect": motion_styles[idx % len(motion_styles)],
-                "cues": list(shot.get("cues") or []),
+                "cues": shot_cues,
+                "dialogue_lines": dialogue_lines,
+                "audio_sample": audio_sample_rel,
             }
         )
         total_dur += dur
 
     srt_path = episode_dir / "active-subtitles.srt"
     return {
-        "schema": "CH2_VIDEO_ASSEMBLER_PLAN_V1",
+        "schema": "CH2_VIDEO_ASSEMBLER_PLAN_V2",
         "episode": str(plan_doc.get("episode") or episode_dir.name),
         "sample_clip_mode": sample_clip,
         "resolution": f"{DEFAULT_WIDTH}x{DEFAULT_HEIGHT}",
@@ -124,6 +152,7 @@ def build_render_plan(
         "total_duration_seconds": total_dur,
         "shot_count": len(entries),
         "owner_keyframe_hits": sum(1 for e in entries if e["owner_selected_keyframe"]),
+        "audio_sample_hits": sum(1 for e in entries if e["audio_sample"]),
         "subtitle_srt": str(srt_path.relative_to(ROOT)) if srt_path.is_file() else None,
         "audio_samples_found": len(sample_audio_files),
         "shots": entries,
@@ -135,13 +164,132 @@ def build_render_plan(
     }
 
 
+def _burn_subtitle_overlay(src_img: Path, dst_img: Path, shot: dict[str, Any]) -> Path:
+    """Burn speaker badge & Hinglish dialogue card onto keyframe via Pillow when installed."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont  # type: ignore
+    except Exception:
+        return src_img
+
+    lines = shot.get("dialogue_lines") or []
+    if not lines:
+        return src_img
+
+    img = Image.open(src_img).convert("RGBA")
+    w, h = img.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    bar_h = max(120, int(h * 0.16))
+    bar_top = h - bar_h - int(h * 0.03)
+    margin = int(w * 0.05)
+    draw.rounded_rectangle(
+        [(margin, bar_top), (w - margin, bar_top + bar_h)],
+        radius=18,
+        fill=(12, 14, 22, 205),
+        outline=(255, 196, 61, 230),
+        width=3,
+    )
+
+    first = lines[0]
+    speaker = first.get("speaker") or "TOONBAAZI"
+    text = first.get("dialogue") or ""
+
+    try:
+        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(24, int(h * 0.028)))
+        font_body = ImageFont.truetype("DejaVuSans.ttf", max(26, int(h * 0.031)))
+    except Exception:
+        font_speaker = ImageFont.load_default()
+        font_body = ImageFont.load_default()
+
+    draw.text((margin + 28, bar_top + 18), f"{speaker}:", fill=(255, 204, 64, 255), font=font_speaker)
+    wrapped = textwrap.fill(text, width=62)
+    draw.text((margin + 28, bar_top + 56), wrapped, fill=(248, 248, 250, 255), font=font_body)
+
+    composed = Image.alpha_composite(img, overlay).convert("RGB")
+    composed.save(dst_img, format="PNG")
+    return dst_img
+
+
+async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> bool:
+    try:
+        import edge_tts  # type: ignore
+
+        comm = edge_tts.Communicate(text, voice)
+        await comm.save(str(out_mp3))
+        return out_mp3.is_file() and out_mp3.stat().st_size > 0
+    except Exception:
+        return False
+
+
+def _prepare_shot_audio(
+    ffmpeg: str,
+    shot: dict[str, Any],
+    dur: int,
+    tmp_dir: Path,
+    idx: int,
+    *,
+    rehearsal_tts: bool,
+) -> tuple[Path, bool]:
+    """Return a WAV/AAC-ready M4A/MP3 clip padded/trimmed to `dur` seconds."""
+    out_audio = tmp_dir / f"aud_{idx:03d}.m4a"
+    used_rehearsal = False
+
+    src_audio: Path | None = None
+    if shot.get("audio_sample"):
+        cand = ROOT / str(shot["audio_sample"])
+        if cand.is_file():
+            src_audio = cand
+
+    if src_audio is None and rehearsal_tts and (shot.get("dialogue_lines") or []):
+        first = shot["dialogue_lines"][0]
+        voice = REHEARSAL_VOICES.get(str(first.get("speaker") or "").upper(), "en-IN-PrabhatNeural")
+        tts_mp3 = tmp_dir / f"tts_{idx:03d}.mp3"
+        if asyncio.run(_synthesize_edge_tts(str(first.get("dialogue") or ""), voice, tts_mp3)):
+            src_audio = tts_mp3
+            used_rehearsal = True
+
+    if src_audio is not None:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(src_audio),
+            "-af",
+            f"apad=whole_dur={dur}",
+            "-t",
+            str(dur),
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            "-c:a",
+            "aac",
+            str(out_audio),
+        ]
+    else:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={dur}",
+            "-c:a",
+            "aac",
+            str(out_audio),
+        ]
+    subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return out_audio, used_rehearsal
+
+
 def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int) -> str:
     if motion == "zoom_in_slow":
-        z_expr = f"min(zoom+0.0008,1.12)"
+        z_expr = "min(zoom+0.0008,1.12)"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "zoom_out_slow":
-        z_expr = f"if(lte(on,1),1.12,max(1.0,zoom-0.0008))"
+        z_expr = "if(lte(on,1),1.12,max(1.0,zoom-0.0008))"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "pan_right":
@@ -165,6 +313,7 @@ def render_mp4(
     out_path: Path,
     *,
     sample_clip: bool = False,
+    rehearsal_tts: bool = False,
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
     fps: int = DEFAULT_FPS,
@@ -173,7 +322,7 @@ def render_mp4(
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
         return {
-            "schema": "CH2_VIDEO_RENDER_RESULT_V1",
+            "schema": "CH2_VIDEO_RENDER_RESULT_V2",
             "ok": False,
             "reason": "ffmpeg_binary_not_installed_in_environment",
             "plan": plan,
@@ -184,6 +333,7 @@ def render_mp4(
         }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    rehearsal_tts_used = False
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         segment_paths: list[Path] = []
@@ -191,8 +341,14 @@ def render_mp4(
             src_img = ROOT / shot["image"]
             if not src_img.is_file():
                 return {"ok": False, "reason": f"missing_image:{shot['image']}", "plan": plan}
-            seg = tmp_dir / f"seg_{idx:03d}.mp4"
+            composited = _burn_subtitle_overlay(src_img, tmp_dir / f"frame_{idx:03d}.png", shot)
             dur = int(shot["duration_seconds"])
+            aud_path, used_tts = _prepare_shot_audio(
+                ffmpeg, shot, dur, tmp_dir, idx, rehearsal_tts=rehearsal_tts
+            )
+            rehearsal_tts_used = rehearsal_tts_used or used_tts
+
+            seg = tmp_dir / f"seg_{idx:03d}.mp4"
             frames = max(1, dur * fps)
             vf = _ken_burns_filter(shot["motion_effect"], frames, width, height, fps)
             cmd = [
@@ -201,7 +357,9 @@ def render_mp4(
                 "-loop",
                 "1",
                 "-i",
-                str(src_img),
+                str(composited),
+                "-i",
+                str(aud_path),
                 "-t",
                 str(dur),
                 "-vf",
@@ -212,6 +370,9 @@ def render_mp4(
                 "veryfast",
                 "-pix_fmt",
                 "yuv420p",
+                "-c:a",
+                "aac",
+                "-shortest",
                 str(seg),
             ]
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -224,7 +385,6 @@ def render_mp4(
             "".join(f"file '{p.as_posix()}'\n" for p in segment_paths),
             encoding="utf-8",
         )
-        total_sec = int(plan["total_duration_seconds"])
         mux_cmd = [
             ffmpeg,
             "-y",
@@ -234,15 +394,8 @@ def render_mp4(
             "0",
             "-i",
             str(concat_txt),
-            "-f",
-            "lavfi",
-            "-i",
-            f"anullsrc=channel_layout=stereo:sample_rate=44100:duration={total_sec}",
-            "-c:v",
+            "-c",
             "copy",
-            "-c:a",
-            "aac",
-            "-shortest",
             "-movflags",
             "+faststart",
             str(out_path),
@@ -251,20 +404,19 @@ def render_mp4(
         if proc.returncode != 0:
             return {"ok": False, "reason": f"ffmpeg_mux_failed:{proc.stderr[-300:]}", "plan": plan}
 
-    qc_bounds = (
-        {"min_duration_sec": 20.0, "max_duration_sec": 60.0}
-        if sample_clip
-        else {}
-    )
+    qc_bounds = {"min_duration_sec": 20.0, "max_duration_sec": 60.0} if sample_clip else {}
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
-        "schema": "CH2_VIDEO_RENDER_RESULT_V1",
+        "schema": "CH2_VIDEO_RENDER_RESULT_V2",
         "ok": bool(qc.get("ok")),
         "output": str(out_path),
+        "rehearsal_only": bool(rehearsal_tts_used or sample_clip),
+        "rehearsal_tts_used": rehearsal_tts_used,
         "plan": plan,
         "technical_qc": qc,
         "honesty_boundaries": {
             "claims_rendered_mp4": bool(qc.get("ok")),
+            "claims_commercial_voice_rights": False,
             "claims_human_clip_approval": False,
             "authorizes_publish": False,
         },
@@ -275,6 +427,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CH2 Toonbaazi motion-comic MP4 assembler.")
     parser.add_argument("--episode", default=DEFAULT_EPISODE)
     parser.add_argument("--sample-clip", action="store_true", help="Assemble ~35s sample clip only")
+    parser.add_argument("--rehearsal-tts", action="store_true", help="Use edge-tts rehearsal fallback for unrecorded cues")
     parser.add_argument("--plan-only", action="store_true", help="Print deterministic render plan without ffmpeg")
     parser.add_argument("--out", type=Path, help="Output MP4 path")
     args = parser.parse_args(argv)
@@ -292,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         / "inbox"
         / (f"{args.episode}-sample-clip.mp4" if args.sample_clip else f"{args.episode}.mp4")
     )
-    res = render_mp4(ep_dir, out, sample_clip=args.sample_clip)
+    res = render_mp4(ep_dir, out, sample_clip=args.sample_clip, rehearsal_tts=args.rehearsal_tts)
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1
 

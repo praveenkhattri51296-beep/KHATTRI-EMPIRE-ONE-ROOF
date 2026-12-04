@@ -40,6 +40,7 @@ from scripts import (  # noqa: E402
     facebook_readiness_gate,
     instagram_readiness_gate,
     master_control_panel_gate,
+    sovereign_treasury_ledger,
 )
 
 DEFAULT_RENDER_URL = "https://youtube-uploader-qbs4.onrender.com/one-roof"
@@ -153,10 +154,15 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
 
     hiring = agent_hiring_board.evaluate(root)
     growth = empire_growth_self_repair_loop.evaluate(root)
+    treasury = sovereign_treasury_ledger.audit_vault_layers(root)
     return {
         "pillars": pillars,
         "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
         "monetization_status": studio_status,
+        "treasury_vault": {
+            "ok": bool(treasury.get("ok")),
+            "layers": int(treasury.get("layer_count") or 0),
+        },
         "hiring": {
             "active": hiring["active_allowlisted_agents"],
             "vetted_bench": hiring["vetted_bench_ready"],
@@ -385,6 +391,8 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         wf_line += f" (Auto-Healed: {', '.join(wf_healed)})"
     if wf.get("failed"):
         wf_line += f" (Failed: {', '.join(wf['failed'])})"
+    treasury = intel.get("treasury_vault") or {}
+    treasury_line = f"{treasury.get('layers', 100)} Layers LOCKED"
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -395,6 +403,7 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"🤖 *Vetted Army:* `{roster_line}`",
         f"🧹 *Self-Repair QC:* `{growth_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
+        f"🏦 *Treasury Vault:* `{treasury_line}` _(Hisaab Hash-Chain)_",
         f"💰 *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}` _(RPM pipe ready)_",
         "🛡 *Safety Shield:* `LOCKED` (`publish=false`)",
         "",

@@ -1,8 +1,8 @@
 {
-  "version": 5,
+  "version": 6,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "OWNER_APPROVED_TRIO_KEY_LOOK_DP_BANNER_AND_FIVE_EP01_KEYFRAMES",
+  "status": "OWNER_APPROVED_TRIO_DNA_DP_BANNER_TITLE_CARD_AND_SEVEN_EP01_KEYFRAMES",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -21,6 +21,12 @@
       "sha256": "9374d8f298cfbd33f8b04c009766e6bff566f061856c9009bc58c35ced8a8a1a",
       "selection_source": "owner_in_conversation_option_1_of_2",
       "selected_at_utc": "2026-12-04T15:52:00Z"
+    },
+    "ep01_title_card": {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_TITLE_CARD.png",
+      "sha256": "2ebf67e7716ff43dc7f5dc8785de36ad1d0af63460da9372f8ea8895649ec711",
+      "selection_source": "owner_in_conversation_option_1_of_2",
+      "selected_at_utc": "2026-12-04T16:56:00Z"
     }
   },
   "selected_keyframes": [
@@ -58,6 +64,20 @@
       "sha256": "f0dc77aa393b530e27d44cd2245c838ab8f1d554b06380c23de9558dd46cd9e1",
       "selection_source": "owner_in_conversation_option_1_of_2",
       "selected_at_utc": "2026-12-04T16:52:00Z"
+    },
+    {
+      "shot_id": "S05-A",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_A_KEYFRAME.png",
+      "sha256": "b023091f1f7e571e3ad814b03c4e4623c97aeffa1e700dc275b0a4d39a213e02",
+      "selection_source": "owner_in_conversation_option_2_of_2",
+      "selected_at_utc": "2026-12-04T16:56:00Z"
+    },
+    {
+      "shot_id": "S06-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_B_KEYFRAME.png",
+      "sha256": "bd56e74d8baf366014eb003282be60850597779dc227829d43c2b35f4874a506",
+      "selection_source": "owner_in_conversation_option_2_of_2",
+      "selected_at_utc": "2026-12-04T16:56:00Z"
     }
   ],
   "remaining_for_checkpoint": [],

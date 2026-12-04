@@ -168,7 +168,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         },
         "full_sync_audit": {
             "ok": bool(full_sync.get("ok")),
-            "tight_sync_score": full_sync.get("tight_sync_score", "60/60"),
+            "tight_sync_score": full_sync.get("tight_sync_score", "75/75"),
             "allocated_crew_sum": full_sync.get("allocated_crew_sum", 200),
         },
         "hiring": {

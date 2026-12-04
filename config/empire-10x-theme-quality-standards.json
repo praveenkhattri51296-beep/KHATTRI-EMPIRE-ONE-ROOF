@@ -71,7 +71,7 @@
         "share_trigger_emotional_payoff_ending",
         "hash_bound_ch2_source_clearance"
       ],
-      "engine_entrypoint": "scripts/facebook_content_pipeline.py"
+      "engine_entrypoint": "scripts/facebook_asset_render_engine.py"
     }
   }
 }

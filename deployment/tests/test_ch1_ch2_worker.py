@@ -3204,12 +3204,21 @@ class OneRoofWorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(probe["channel_readiness_pct"]["ch1"], 0.0)
         self.assertEqual(probe["channel_readiness_pct"]["trade"], 0.0)
         self.assertGreater(probe["channel_readiness_pct"]["ch3"], 0.0)
+        cloud24 = probe["no_laptop_24x7"]
+        self.assertEqual(cloud24["schema"], "NO_LAPTOP_24X7_READINESS_V1")
+        self.assertIs(cloud24["laptop_required"], False)
+        self.assertEqual(cloud24["external_network_calls"], 0)
+        self.assertEqual(cloud24["total"], 10)
+        self.assertIs(cloud24["checkpoints"]["github_ch1_and_notifier_workflows"], True)
+        self.assertIs(cloud24["checkpoints"]["live_cloud_host_heartbeat_attested"], False)
+        self.assertIn('healthcheckPath: "/one-roof"', RAILWAY_TS.read_text(encoding="utf-8"))
 
         with tempfile.TemporaryDirectory() as tmp:
             missing = worker.probe_one_roof(Path(tmp))
             self.assertIs(missing["ok"], False)
             self.assertEqual(missing["state"], "NOT_PACKAGED_IN_CONTAINER")
             self.assertIs(missing["publish_authorized"], False)
+            self.assertEqual(missing["no_laptop_24x7"]["passed"], 0)
 
     def test_http_one_roof_endpoint_and_live_readiness_integration(self):
         import socket

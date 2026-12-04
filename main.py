@@ -2533,9 +2533,11 @@ def cli(argv: list[str] | None = None) -> int:
         if bool(getattr(args, "json", False)):
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
+            cloud_pct = (probe.get("no_laptop_24x7") or {}).get("percent")
             print(
                 f"ONE_ROOF_CLI ok={payload['ok']} contracts_valid={payload['contracts_valid']} "
-                f"worker_state={payload['worker_state']} publish_authorized=false trading_unlocked=false"
+                f"worker_state={payload['worker_state']} no_laptop_24x7_pct={cloud_pct} "
+                f"publish_authorized=false trading_unlocked=false"
             )
         return 0 if payload["contracts_valid"] else 1
     if command == "ch1-daemon":

@@ -13,6 +13,8 @@ export default defineRailway(() => {
     },
     deploy: {
       numReplicas: 1,
+      healthcheckPath: "/one-roof",
+      healthcheckTimeout: 30,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 3,
     },

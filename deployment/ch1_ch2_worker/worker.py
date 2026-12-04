@@ -3219,6 +3219,145 @@ def evaluate_khattri_vip_gate(
 ONE_ROOF_PROBE_SCHEMA = "KHATTRI_ONE_ROOF_WORKER_PROBE_V1"
 
 
+def _is_regular_file(path: Path) -> bool:
+    try:
+        return not path.is_symlink() and path.is_file()
+    except OSError:
+        return False
+
+
+def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = None) -> dict[str, Any]:
+    """Evaluate honest no-laptop 24/7 cloud readiness (GitHub, Drive, Dropbox, Telegram).
+
+    Pure read-only inspection of repository workflows, cloud-bridge scripts,
+    consolidated security evidence, and container/IaC templates. Never touches
+    network, credentials, or CH1 private state.
+    """
+    workflows_dir = root / ".github" / "workflows"
+    ch1_wf_ok = all(
+        _is_regular_file(workflows_dir / name)
+        for name in (
+            "ch1-daily-produce.yml",
+            "ch1-publish-approved.yml",
+            "channel-readiness-notify.yml",
+        )
+    )
+    roof_ch2_wf_ok = all(
+        _is_regular_file(workflows_dir / name)
+        for name in (
+            "ch2-daily-produce.yml",
+            "non-ch1-channel-kit-operations.yml",
+        )
+    )
+
+    telegram_scripts_ok = all(
+        _is_regular_file(root / rel)
+        for rel in (
+            "scripts/ch1_telegram_publish_gate.py",
+            "scripts/ch2_telegram_clip_gate.py",
+            "scripts/ch2_telegram_publish_gate.py",
+            "kit-source-v11.23/app/scripts/channel_readiness_notifier.py",
+            "kit-source-v11.23/app/scripts/telegram_status_notifier.py",
+        )
+    )
+    telegram_env_ok = bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+
+    sec_doc: dict[str, Any] = {}
+    sec_path = root / "state" / "security-control-center.json"
+    if _is_regular_file(sec_path):
+        try:
+            loaded = json.loads(sec_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                sec_doc = loaded
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            sec_doc = {}
+    services = sec_doc.get("services") if isinstance(sec_doc.get("services"), dict) else {}
+    drive_sec = services.get("google_drive") if isinstance(services.get("google_drive"), dict) else {}
+    dropbox_sec = services.get("dropbox") if isinstance(services.get("dropbox"), dict) else {}
+
+    drive_bridge_ok = (
+        _is_regular_file(root / "config" / "ch1-secrets-dropbox.json")
+        and drive_sec.get("credential_validation") == "PASS"
+        and drive_sec.get("active_bridge_laptop_matches") == 0
+    )
+    dropbox_bridge_ok = (
+        _is_regular_file(root / "scripts" / "ch1_secrets_dropbox_sync.py")
+        and dropbox_sec.get("credential_validation") == "PASS"
+        and dropbox_sec.get("active_inventory_complete") is True
+    )
+    drive_auto_sync = _is_regular_file(workflows_dir / "one-roof-drive-sync.yml")
+    dropbox_auto_sync = _is_regular_file(workflows_dir / "one-roof-dropbox-sync.yml")
+
+    worker_templates_ok = all(
+        _is_regular_file(root / rel)
+        for rel in (
+            "deployment/ch1_ch2_worker/Dockerfile",
+            "deployment/ch1_ch2_worker/Dockerfile.dockerignore",
+            "deployment/railway/ch1-ch2-worker.ts",
+            "deployment/vps/ch1-ch2-worker.service.example",
+        )
+    )
+    live_host_attested = False
+    ev_path = root / "state" / "v1-release-evidence.json"
+    if _is_regular_file(ev_path):
+        try:
+            ev_doc = json.loads(ev_path.read_text(encoding="utf-8"))
+            for cp in (ev_doc.get("checkpoints") or []) if isinstance(ev_doc, dict) else []:
+                if isinstance(cp, dict) and cp.get("id") == "verified_cutover_and_24x7_operation":
+                    live_host_attested = cp.get("state") == "VERIFIED"
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            live_host_attested = False
+
+    checkpoints = {
+        "github_ch1_and_notifier_workflows": ch1_wf_ok,
+        "github_one_roof_and_ch2_workflows": roof_ch2_wf_ok,
+        "telegram_gates_and_notifiers_wired": telegram_scripts_ok,
+        "telegram_runtime_env_present": telegram_env_ok,
+        "drive_mapping_and_security_verified": drive_bridge_ok,
+        "drive_automated_cloud_sync_wired": drive_auto_sync,
+        "dropbox_sync_and_security_verified": dropbox_bridge_ok,
+        "dropbox_automated_cloud_sync_wired": dropbox_auto_sync,
+        "cloud_worker_templates_and_healthcheck_wired": worker_templates_ok,
+        "live_cloud_host_heartbeat_attested": live_host_attested,
+    }
+    passed = sum(1 for v in checkpoints.values() if v)
+    total = len(checkpoints)
+    pct = round(100.0 * passed / total, 1) if total else 0.0
+    return {
+        "schema": "NO_LAPTOP_24X7_READINESS_V1",
+        "mode": "GITHUB_DRIVE_DROPBOX_TELEGRAM_ONLY",
+        "laptop_required": False,
+        "passed": passed,
+        "total": total,
+        "percent": pct,
+        "one_roof_packaged": one_roof_packaged,
+        "surfaces": {
+            "github_actions": {
+                "ch1_and_notifier_wired": ch1_wf_ok,
+                "one_roof_and_ch2_wired": roof_ch2_wf_ok,
+            },
+            "telegram": {
+                "scripts_wired": telegram_scripts_ok,
+                "runtime_env_present": telegram_env_ok,
+            },
+            "google_drive": {
+                "storage_and_mapping_verified": drive_bridge_ok,
+                "automated_cloud_sync_wired": drive_auto_sync,
+            },
+            "dropbox": {
+                "storage_and_sync_verified": dropbox_bridge_ok,
+                "automated_cloud_sync_wired": dropbox_auto_sync,
+            },
+            "cloud_worker": {
+                "templates_wired": worker_templates_ok,
+                "live_host_heartbeat_attested": live_host_attested,
+            },
+        },
+        "checkpoints": checkpoints,
+        "external_network_calls": 0,
+    }
+
+
 def _load_repo_module(root: Path, rel_parts: tuple[str, ...]):
     """Load a regular, non-symlink module strictly inside ``root``."""
     import importlib.util
@@ -3289,6 +3428,7 @@ def probe_one_roof(root: Path = ROOT) -> dict[str, Any]:
                 "ig": 0.0,
                 "trade": 0.0,
             },
+            "no_laptop_24x7": probe_no_laptop_24x7(root, one_roof_packaged=False),
             "publish_authorized": False,
             "trading_unlocked": False,
             "external_network_calls": 0,
@@ -3392,6 +3532,7 @@ def probe_one_roof(root: Path = ROOT) -> dict[str, Any]:
             "ig": _gate_pct("instagram_readiness_gate.py"),
             "trade": 0.0,
         },
+        "no_laptop_24x7": probe_no_laptop_24x7(root, one_roof_packaged=True),
         "publish_authorized": False,
         "trading_unlocked": False,
         "external_network_calls": 0,

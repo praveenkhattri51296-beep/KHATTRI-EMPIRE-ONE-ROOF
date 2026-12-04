@@ -125,7 +125,9 @@
     const lanes = roof.lanes && typeof roof.lanes === 'object' ? roof.lanes : {};
     const pcts = roof.channel_readiness_pct && typeof roof.channel_readiness_pct === 'object' ? roof.channel_readiness_pct : {};
     const pctMap = { CH1: pcts.ch1, CH2: pcts.ch2, CH3: pcts.ch3, FACEBOOK: pcts.fb, INSTAGRAM: pcts.ig, TRADING: pcts.trade };
-    summary.textContent = `${text(roof.state)} · contracts_valid=${Boolean(roof.contracts_valid)} · publish_authorized=${Boolean(roof.publish_authorized)} · trading_unlocked=${Boolean(roof.trading_unlocked)}`;
+    const cloud24 = roof.no_laptop_24x7 && typeof roof.no_laptop_24x7 === 'object' ? roof.no_laptop_24x7 : null;
+    const cloudNote = cloud24 ? ` · no_laptop_24x7=${cloud24.passed}/${cloud24.total} (${cloud24.percent}%)` : '';
+    summary.textContent = `${text(roof.state)} · contracts_valid=${Boolean(roof.contracts_valid)} · publish_authorized=${Boolean(roof.publish_authorized)} · trading_unlocked=${Boolean(roof.trading_unlocked)}${cloudNote}`;
     lanesEl.replaceChildren();
     for (const key of ['CH1', 'CH2', 'CH3', 'FACEBOOK', 'INSTAGRAM', 'TRADING']) {
       const info = lanes[key];

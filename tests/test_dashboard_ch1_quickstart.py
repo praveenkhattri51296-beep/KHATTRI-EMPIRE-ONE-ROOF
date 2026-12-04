@@ -329,10 +329,13 @@ async function fetch(url, options){
         self.assertIs(roof["publish_authorized"], False)
         self.assertIs(roof["trading_unlocked"], False)
         self.assertTrue(all(roof["runtime_24x7_templates"].values()))
+        self.assertEqual(roof["no_laptop_24x7"]["schema"], "NO_LAPTOP_24X7_READINESS_V1")
+        self.assertEqual(roof["no_laptop_24x7"]["total"], 10)
 
         html = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
         self.assertIn("oneRoofPanel", html)
         self.assertIn("renderOneRoof", html)
+        self.assertIn("no_laptop_24x7", html)
 
         # Verify /api/one-roof refuses unauthenticated calls and succeeds with token
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:

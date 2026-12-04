@@ -16,6 +16,18 @@
     "requires_hard_vetting_before_active": true,
     "auto_grants_publish_or_trading": false
   },
+  "elastic_200_workforce": {
+    "core_sovereign_allowlist": 36,
+    "vetted_elastic_subworkers": 164,
+    "total_empire_workforce": 200,
+    "divisions": {
+      "content_and_creative_pod": 60,
+      "research_and_trend_pod": 40,
+      "tight_qc_and_self_repair_pod": 40,
+      "unlist_and_retention_quorum_pod": 30,
+      "treasury_and_cloud_autoheal_pod": 30
+    }
+  },
   "candidate_bench": [
     {
       "id": "monetization_rpm_analyst",

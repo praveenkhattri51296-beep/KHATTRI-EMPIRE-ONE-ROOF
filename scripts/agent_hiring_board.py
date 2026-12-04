@@ -91,6 +91,10 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     max_extra = int((policy.get("scale_out_rules") or {}).get("max_dynamic_specialist_slots") or 6)
     recommended_extra = min(max_extra, math.ceil(workload["total_pending_items"] / per_worker))
 
+    elastic = policy.get("elastic_200_workforce") or {}
+    divisions = elastic.get("divisions") or {}
+    total_workforce = sum(int(v) for v in divisions.values()) if divisions else (active_count + vetted_pass_count)
+
     return {
         "schema": "KHATTRI_AGENT_HIRING_BOARD_V1",
         "active_allowlisted_agents": active_count,
@@ -98,6 +102,8 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "vetted_bench_ready": vetted_pass_count,
         "vetted_scale_specialists_ready": vetted_scale_ready,
         "effective_ready_roster": active_count + vetted_pass_count,
+        "total_empire_workforce": total_workforce,
+        "elastic_divisions": divisions,
         "workload": workload,
         "recommended_scale_slots": recommended_extra,
         "scale_signal": "SCALE_READY_HIGH_WORKLOAD" if recommended_extra > 0 else "STEADY_STATE",

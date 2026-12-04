@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
+from scripts import autonomous_unlist_quorum, sovereign_empire_vault_audit, video_performance_self_improver  # noqa: E402
 
 POLICY_PATH = ROOT / "config" / "empire-growth-qc-policy.json"
 
@@ -157,6 +157,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     analytics_path = root / "runtime" / "analytics" / "video-metrics.json"
     metrics = json.loads(analytics_path.read_text(encoding="utf-8")) if analytics_path.is_file() else []
     perf_summary = video_performance_self_improver.evaluate_batch(metrics)
+    unlist_quorum = autonomous_unlist_quorum.run_quorum_batch(metrics)
     vault_summary = sovereign_empire_vault_audit.audit_all_vaults(root)
 
     return {
@@ -169,6 +170,8 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "evaluated_count": perf_summary["evaluated_count"],
             "masterpieces": perf_summary["masterpieces"],
             "unlist_candidates": perf_summary["underperformer_unlist_candidates"],
+            "auto_unlisted_by_200_team": unlist_quorum["auto_unlisted_count"],
+            "unlist_notifications": unlist_quorum["notifications"],
         },
         "master_vault_audit": {
             "ok": vault_summary.get("ok"),

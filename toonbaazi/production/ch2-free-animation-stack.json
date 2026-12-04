@@ -1,9 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "channel": "CH2 Toonbaazi",
   "verified_at": "2026-12-04",
   "source": "live api.github.com verification + requirements-render.txt",
-  "goal": "Zero-paid-API, commercial-safe 2D animation & motion-comic production stack across free CPU cloud, local 2D studio, and GPU lip-sync tiers.",
+  "goal": "Zero-paid-API, commercial-safe 2D animation, frame-interpolation, lip-sync & motion-comic production stack across free CPU cloud, local 2D studio, and GPU tiers.",
+  "honest_capability_note": "Free GitHub CPU cloud renders animated Ken-Burns motion-comics + burned Hinglish subtitles + viseme mouth-cue overlays + rehearsal/table-read audio. True Disney/frame-by-frame 2D animation uses Blender Grease Pencil / OpenToonz / Synfig + Rhubarb locally, or MuseTalk / LivePortrait / RIFE on a free GPU runtime (e.g. Colab/local GPU).",
   "tiers": {
     "tier_1_free_cpu_cloud_wired": [
       {
@@ -11,7 +12,7 @@
         "stars": 309,
         "license": "BSD-2-Clause",
         "pushed_at": "2026-11-26",
-        "role": "Bundled H.264/AAC FFmpeg binary in requirements-render.txt (no system apt install needed)",
+        "role": "Bundled H.264/AAC FFmpeg binary in requirements-render.txt (deployed on GitHub Actions)",
         "commercial_safe": true,
         "wired_in_repo": true
       },
@@ -20,7 +21,7 @@
         "stars": 14039,
         "license": "HPND",
         "pushed_at": "2026-12-04",
-        "role": "Title overlays, speaker badges, and 2D frame compositing",
+        "role": "Animated speaker badges, Hinglish subtitle bars, viseme mouth overlays & frame compositing",
         "commercial_safe": true,
         "wired_in_repo": true
       },
@@ -38,18 +39,18 @@
         "stars": 12712,
         "license": "LGPL-3.0",
         "pushed_at": "2026-12-01",
-        "role": "Scratch/rehearsal TTS fallback (never replaces owner-locked voice rights)",
+        "role": "Scratch/rehearsal TTS fallback (never replaces owner-locked commercial voice rights)",
         "commercial_safe": false,
         "wired_in_repo": true
       }
     ],
-    "tier_2_free_2d_cartoon_local_studio": [
+    "tier_2_free_2d_frame_by_frame_and_studio": [
       {
-        "repo": "DanielSWolf/rhubarb-lip-sync",
-        "stars": 2841,
-        "license": "MIT",
-        "pushed_at": "2026-06-16",
-        "role": "Exact phoneme 2D mouth-shape timeline (A-H, X schema already matched by scripts/viseme_timing_engine.py)",
+        "repo": "blender/blender",
+        "stars": 23030,
+        "license": "GPL-3.0",
+        "pushed_at": "2026-12-04",
+        "role": "True frame-by-frame 2D Grease Pencil animation + camera rig + CLI headless rendering",
         "commercial_safe": true,
         "wired_in_repo": false
       },
@@ -58,7 +59,7 @@
         "stars": 8434,
         "license": "BSD-3-Clause",
         "pushed_at": "2026-12-01",
-        "role": "Full 2D frame-by-frame & cutout rigging animation studio",
+        "role": "Full 2D studio frame-by-frame & cutout rigging animation",
         "commercial_safe": true,
         "wired_in_repo": false
       },
@@ -72,6 +73,15 @@
         "wired_in_repo": false
       },
       {
+        "repo": "DanielSWolf/rhubarb-lip-sync",
+        "stars": 2841,
+        "license": "MIT",
+        "pushed_at": "2026-06-16",
+        "role": "Exact phoneme 2D mouth-shape timeline (A-H, X schema already matched by scripts/viseme_timing_engine.py)",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
         "repo": "Zulko/moviepy",
         "stars": 15260,
         "license": "MIT",
@@ -79,9 +89,18 @@
         "role": "Python multi-track video/audio compositing",
         "commercial_safe": true,
         "wired_in_repo": false
+      },
+      {
+        "repo": "ManimCommunity/manim",
+        "stars": 43431,
+        "license": "MIT",
+        "pushed_at": "2026-12-03",
+        "role": "Programmatic 2D vector explainer & text-motion overlays",
+        "commercial_safe": true,
+        "wired_in_repo": false
       }
     ],
-    "tier_3_free_gpu_ai_lipsync_and_motion": [
+    "tier_3_free_gpu_ai_lipsync_and_interpolation": [
       {
         "repo": "TMElyralab/MuseTalk",
         "stars": 7137,
@@ -108,9 +127,25 @@
         "role": "Long-duration audio-driven character animation (requires GPU)",
         "commercial_safe": true,
         "wired_in_repo": false
+      },
+      {
+        "repo": "nihui/rife-ncnn-vulkan",
+        "stars": 1148,
+        "license": "MIT",
+        "pushed_at": "2024-01-02",
+        "role": "Free AI frame-interpolation (12/24fps -> smooth 60fps, requires Vulkan GPU)",
+        "commercial_safe": true,
+        "wired_in_repo": false
       }
     ]
   },
+  "caveated_tools": [
+    {
+      "repo": "remotion-dev/remotion",
+      "stars": 77618,
+      "note": "Free only for individuals / teams <= 3 people; paid company license required beyond that."
+    }
+  ],
   "rejected_tools": [
     {
       "name": "Wav2Lip",

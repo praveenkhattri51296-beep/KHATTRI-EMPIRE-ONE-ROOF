@@ -3297,6 +3297,7 @@ def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = 
             "deployment/vps/ch1-ch2-worker.service.example",
         )
     )
+    keepalive_wired = _is_regular_file(workflows_dir / "one-roof-cloud-keepalive.yml")
     live_host_attested = False
     ev_path = root / "state" / "v1-release-evidence.json"
     if _is_regular_file(ev_path):
@@ -3350,6 +3351,8 @@ def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = 
             },
             "cloud_worker": {
                 "templates_wired": worker_templates_ok,
+                "keepalive_workflow_wired": keepalive_wired,
+                "render_healthcheck_url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
                 "live_host_heartbeat_attested": live_host_attested,
             },
         },

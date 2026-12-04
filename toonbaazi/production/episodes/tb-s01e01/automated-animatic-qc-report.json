@@ -1,0 +1,34 @@
+{
+  "schema": "CH2_AUTOMATED_ANIMATIC_QC_V1",
+  "episode": "tb-s01e01",
+  "ok": true,
+  "verdict": "PASS_DETERMINISTIC_BLUEPRINT_QC",
+  "source_artifacts": {
+    "active_animatic_plan": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+    "active_animatic_plan_sha256": "9a780d40bfd1fadd136e4d814a1afe11ed954cbc0add7ae8a017727c86da41e8",
+    "active_dialogue_cues_sha256": "a6197fef86a9966fa1db257cb785800b8b4c28eb80ed513ad679feebd63bf6aa",
+    "active_scene_board_sha256": "5feafaced1650376c728f300f3c76a873d6c649430e2a5dcdf2325eebc71e3ea"
+  },
+  "metrics": {
+    "fps": 30,
+    "runtime_seconds": 510,
+    "timeline_covered_seconds": 510,
+    "shot_count": 42,
+    "min_shot_seconds": 6,
+    "max_shot_seconds": 17,
+    "dialogue_cues_total": 47,
+    "dialogue_cues_mapped": 47,
+    "required_assets_declared": 63,
+    "assets_referenced_in_shots": 63,
+    "assets_created_count": 0,
+    "retention_watchpoints_count": 25
+  },
+  "failures": [],
+  "honesty_boundaries": {
+    "claims_human_observation": false,
+    "claims_rendered_animatic": false,
+    "claims_final_render_qc": false,
+    "authorizes_publish": false,
+    "note": "Checks deterministic blueprint, timeline continuity, SHA-256 bindings, dialogue cue coverage, and watchpoint integrity only. Human visual observation of a rendered MP4 remains required by animatic-qc-review-contract.json."
+  }
+}

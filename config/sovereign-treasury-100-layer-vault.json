@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_SOVEREIGN_TREASURY_100_LAYER_VAULT_V1",
+  "status": "DESIGNED_AND_LOCKED_ZERO_FUNDS_ACCESS",
+  "total_security_layers": 100,
+  "domains": {
+    "01_cryptographic_owner_custody": [
+      "ed25519_owner_key_required", "offline_cold_recovery_phrase_rule", "no_shared_custody_keys",
+      "per_action_nonce_challenge", "strict_timestamp_ttl_window", "key_rotation_manifest",
+      "hardware_bound_yubikey_or_passkey_slot", "multisig_quorum_for_bank_change", "zero_key_export_endpoint", "revocation_list_enforced"
+    ],
+    "02_zero_auto_money_movement": [
+      "auto_transfer_disabled", "auto_withdraw_disabled", "auto_trading_disabled",
+      "no_upi_or_card_credentials_in_repo", "no_bank_routing_in_git", "explicit_owner_tap_per_payout",
+      "daily_hard_cap_zero_until_unlocked", "cooling_off_delay_on_new_beneficiary", "whitelist_only_payout_target", "fail_closed_on_missing_signature"
+    ],
+    "03_immutable_double_entry_ledger": [
+      "append_only_entry_model", "sha256_prev_hash_chaining", "debit_equals_credit_invariant",
+      "channel_source_attribution_required", "currency_precision_integer_paise_cents", "zero_silent_row_deletes",
+      "reversal_via_offset_entry_only", "utc_iso8601_monotone_timestamps", "daily_merkle_digest_checkpoint", "tamper_alert_freezes_treasury"
+    ],
+    "04_anti_exfiltration_and_vault_isolation": [
+      "separate_vault_from_content_workers", "zero_env_dump_on_error", "regex_secret_redaction_filter",
+      "no_outbound_webhook_with_financial_payload", "read_only_audit_view_for_dashboards", "encrypted_at_rest_cloud_vault_rule",
+      "no_third_party_analytics_trackers", "strict_egress_allowlist", "no_raw_pii_in_git_artifacts", "isolated_service_account_scope"
+    ],
+    "05_tax_compliance_and_reserve_hisaab": [
+      "gross_revenue_vs_net_split", "automatic_tax_reserve_bucket", "platform_fee_tracking",
+      "creator_reinvestment_budget_bucket", "emergency_buffer_reserve_bucket", "gst_or_tds_export_schema",
+      "monthly_reconciliation_checkpoint", "bank_statement_hash_match_required", "unreconciled_delta_blocks_payout", "audit_trail_7yr_retention_spec"
+    ],
+    "06_channel_revenue_attribution": [
+      "ch1_adsense_and_sponsorship_tag", "ch2_toonbaazi_ip_revenue_tag", "ch3_shorts_fund_tag",
+      "instagram_brand_deals_tag", "facebook_in_stream_tag", "cross_channel_attribution_isolation",
+      "zero_commingled_personal_expense", "per_episode_roi_tracking", "cpm_rpm_truth_source_only", "no_estimated_revenue_booked_as_cash"
+    ],
+    "07_anomaly_detection_and_freeze": [
+      "unexpected_balance_drop_freeze", "unknown_ip_or_token_freeze", "rapid_retry_burst_lockout",
+      "hash_chain_break_immediate_stop", "kill_switch_file_honor", "telegram_red_alert_on_anomaly",
+      "automatic_session_invalidation", "manual_owner_unfreeze_required", "quarantine_suspicious_webhook", "zero_silent_fallback_on_auth_error"
+    ],
+    "08_access_control_and_separation": [
+      "least_privilege_ci_tokens", "no_content_agent_treasury_write", "no_video_renderer_bank_read",
+      "separate_hiring_board_from_treasury", "two_person_or_owner_plus_ci_attestation", "scoped_pr_validation_guard",
+      "immutable_policy_checksum", "no_runtime_eval_or_dynamic_import_in_ledger", "signed_release_artifacts_only", "zero_wildcard_cors_on_api"
+    ],
+    "09_backup_and_disaster_recovery": [
+      "encrypted_google_drive_ledger_mirror", "encrypted_dropbox_ledger_mirror", "deterministic_rebuild_from_append_log",
+      "offline_usb_cold_backup_checklist", "corrupt_snapshot_auto_reject", "quarterly_restore_drill_gate",
+      "versioned_schema_migrations_only", "zero_destructive_overwrite", "checksum_verified_sync", "recovery_rpo_zero_loss_design"
+    ],
+    "10_runtime_ci_and_governance": [
+      "unit_tests_cover_all_invariants", "ci_blocks_on_ledger_failure", "zero_self_approval_flag",
+      "no_self_modifying_treasury_code", "explicit_owner_opt_in_contract", "public_repo_zero_balance_exposure",
+      "sanitized_telemetry_only", "periodic_15m_watchdog_check", "full_json_audit_export", "owner_sovereign_veto_override"
+    ]
+  },
+  "boundaries": {
+    "stores_bank_or_card_numbers": false,
+    "auto_transfers_money": false,
+    "auto_trades": false,
+    "authorizes_payout": false
+  }
+}

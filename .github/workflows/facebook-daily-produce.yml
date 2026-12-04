@@ -1,0 +1,77 @@
+name: Facebook Native daily autopilot (fail-closed)
+
+# Mirrors CH1/CH2's strict gate-before-render-before-publish pipeline:
+#   1. facebook_readiness_gate.py
+#   2. facebook_crosspost_engine.py (requires verified CH2 release + exact rights + matching hashes)
+#   3. facebook_asset_render_engine.py (only renders 9:16 native cut if verified CH2 source exists)
+#   4. facebook_posting_automation.py (local queue-only; external Meta posting remains gated)
+
+on:
+  schedule:
+    - cron: "50 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run full gate chain without external publishing
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facebook-autopilot-produce
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.FACEBOOK_AUTOPILOT_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU render dependencies
+        run: python3 -m pip install --quiet -r requirements-render.txt
+
+      - name: Run Facebook readiness and CH2 verified-crosspost gate
+        id: gates
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/facebook-autopilot
+          python3 scripts/facebook_readiness_gate.py > runtime/facebook-autopilot/readiness.json
+          python3 scripts/facebook_crosspost_engine.py > runtime/facebook-autopilot/crosspost.json
+          READY=$(python3 -c 'import json; print("true" if json.load(open("runtime/facebook-autopilot/crosspost.json")).get("eligible_count", 0) > 0 else "false")')
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          cat runtime/facebook-autopilot/crosspost.json
+
+      - name: Render Facebook 9:16 native cut only when verified CH2 source exists
+        if: steps.gates.outputs.ready == 'true'
+        run: |
+          python3 scripts/facebook_asset_render_engine.py > runtime/facebook-autopilot/render.json
+          cat runtime/facebook-autopilot/render.json
+
+      - name: Run Facebook posting automation gate (fail-closed)
+        run: |
+          python3 scripts/facebook_posting_automation.py > runtime/facebook-autopilot/posting.json
+          cat runtime/facebook-autopilot/posting.json
+
+      - name: Upload Facebook autopilot artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: facebook-autopilot-produce-${{ github.run_id }}
+          path: |
+            runtime/facebook-autopilot/
+            facebook/production/variants/
+          retention-days: 14
+          if-no-files-found: ignore

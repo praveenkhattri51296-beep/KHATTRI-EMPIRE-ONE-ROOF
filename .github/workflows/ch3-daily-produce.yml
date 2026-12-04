@@ -1,0 +1,92 @@
+name: CH3 Shorts daily autopilot (fail-closed)
+
+# Mirrors CH1/CH2's strict gate-before-render-before-publish pipeline:
+#   1. ch3_readiness_gate.py (must confirm 100/100 structural readiness)
+#   2. ch3_fact_check_gate.py + ch3_quality_gate.py (fail-closed on placeholders/unsourced claims)
+#   3. ch3_asset_render_engine.py (only renders 1080x1920 MP4 if QC passes)
+#   4. ch3_publish_authority_gate.py (never publishes without owner grant & channel binding)
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      draft_path:
+        description: Path to CH3 candidate draft JSON
+        required: false
+        type: string
+        default: ch3/production/drafts/CH3-DRAFT-001.json
+      dry_run:
+        description: Run full gate chain without external publishing
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ch3-autopilot-produce
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.CH3_AUTOPILOT_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      DRAFT_PATH: ${{ inputs.draft_path || 'ch3/production/drafts/CH3-DRAFT-001.json' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install CPU render dependencies
+        run: python3 -m pip install --quiet -r requirements-render.txt
+
+      - name: Run CH3 readiness and fail-closed QC/fact-check gate chain
+        id: gates
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/ch3-autopilot
+          python3 scripts/ch3_readiness_gate.py > runtime/ch3-autopilot/readiness.json
+          python3 - "$DRAFT_PATH" <<'PY' > runtime/ch3-autopilot/preflight.json
+          import json, subprocess, sys
+          draft = sys.argv[1]
+          fc = subprocess.run(["python3", "scripts/ch3_fact_check_gate.py", draft], capture_output=True, text=True)
+          qg = subprocess.run(["python3", "scripts/ch3_quality_gate.py", draft], capture_output=True, text=True)
+          fc_json = json.loads(fc.stdout) if fc.stdout.strip().startswith("{") else {"ok": False}
+          qg_json = json.loads(qg.stdout) if qg.stdout.strip().startswith("{") else {"ok": False}
+          ready = bool(fc_json.get("ok") and qg_json.get("ok"))
+          print(json.dumps({"draft": draft, "ready_to_render": ready, "fact_check": fc_json, "quality_gate": qg_json}, indent=2))
+          PY
+          READY=$(python3 -c 'import json; print("true" if json.load(open("runtime/ch3-autopilot/preflight.json")).get("ready_to_render") else "false")')
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          cat runtime/ch3-autopilot/preflight.json
+
+      - name: Render 1080x1920 CH3 video only when QC and fact-check pass
+        if: steps.gates.outputs.ready == 'true'
+        run: |
+          python3 scripts/ch3_asset_render_engine.py "$DRAFT_PATH" > runtime/ch3-autopilot/render.json
+          cat runtime/ch3-autopilot/render.json
+
+      - name: Enforce CH3 publish authority gate (fail-closed)
+        run: |
+          python3 scripts/ch3_publish_authority_gate.py > runtime/ch3-autopilot/publish-authority.json
+          cat runtime/ch3-autopilot/publish-authority.json
+
+      - name: Upload CH3 autopilot artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ch3-autopilot-produce-${{ github.run_id }}
+          path: |
+            runtime/ch3-autopilot/
+            ch3/production/rendered/
+          retention-days: 14
+          if-no-files-found: ignore

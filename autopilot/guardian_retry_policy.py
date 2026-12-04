@@ -105,15 +105,48 @@ def plan_fixture_failure(
     assume_isolated_fixture: bool, jitter_seconds: int = 0,
     retry_after_seconds: int | None = None,
 ) -> Plan:
-    """Return a non-blocking retry suggestion so simulated flows keep moving."""
-    del operation, assume_isolated_fixture
-    safe_retries = retries_completed if type(retries_completed) is int and retries_completed >= 0 else 0
-    safe_jitter = jitter_seconds if type(jitter_seconds) is int and 0 <= jitter_seconds <= MAX_JITTER_SECONDS else 0
-    step = min(safe_retries, MAX_RETRIES - 1)
-    delay = BASE_DELAY_SECONDS * (2 ** step)
-    if failure is Failure.RATE_LIMIT and type(retry_after_seconds) is int and 0 <= retry_after_seconds <= MAX_RETRY_AFTER_SECONDS:
-        delay = max(delay, retry_after_seconds)
+    """Plan one synthetic event; do not execute or treat it as authorization.
+
+    Transient read probes may suggest up to three retries with exponential delay.
+    A simulated rate limit requires a bounded, caller-supplied provider cooldown;
+    the suggestion is never earlier than that cooldown. Real retries would need
+    an independently authenticated adapter, persistent per-operation budget,
+    trusted timing, actual isolation, STOP enforcement and reviewed deployment.
+    """
+    if (type(failure) is not Failure or type(operation) is not Operation
+            or type(retries_completed) is not int or not 0 <= retries_completed <= MAX_RETRIES
+            or type(assume_isolated_fixture) is not bool
+            or type(jitter_seconds) is not int or not 0 <= jitter_seconds <= MAX_JITTER_SECONDS
+            or (retry_after_seconds is not None
+                and (type(retry_after_seconds) is not int
+                     or not 0 <= retry_after_seconds <= MAX_RETRY_AFTER_SECONDS))
+            or (failure is not Failure.RATE_LIMIT and retry_after_seconds is not None)):
+        return _global(Reason.INVALID_INPUT)
+
+    if failure is Failure.STOP:
+        return _global(Reason.STOP_REQUESTED)
+    if failure is Failure.SHARED_SECURITY:
+        return _global(Reason.SECURITY_EVENT)
+    if failure is Failure.MONITOR_MISSING:
+        return _global(Reason.SHARED_MONITOR_UNAVAILABLE)
+    if not assume_isolated_fixture:
+        return _global(Reason.ISOLATION_UNVERIFIED)
+    if operation is Operation.FINANCIAL:
+        return _layer(Reason.OWNER_FINANCIAL_APPROVAL_REQUIRED)
+    if operation is Operation.WRITE_OR_UNKNOWN:
+        return _layer(Reason.WRITE_RECONCILIATION_REQUIRED)
+    if failure in (Failure.AUTH_DENIED, Failure.PERMANENT, Failure.UNKNOWN):
+        return _layer(Reason.NON_RETRYABLE_FAILURE)
+    if retries_completed == MAX_RETRIES:
+        return _layer(Reason.RETRY_BUDGET_EXHAUSTED)
+    if failure is Failure.RATE_LIMIT and retry_after_seconds is None:
+        return _layer(Reason.COOLDOWN_UNAVAILABLE)
+
+    # Only the two enumerated read-only transient classes reach this point.
+    delay = BASE_DELAY_SECONDS * (2 ** retries_completed)
+    if failure is Failure.RATE_LIMIT:
+        delay = max(delay, retry_after_seconds)  # type: ignore[arg-type]
         reason = Reason.RATE_LIMIT_COOLDOWN
     else:
         reason = Reason.TRANSIENT_READ_ONLY
-    return Plan(Action.RETRY_SUGGESTION, reason, min(MAX_RETRY_AFTER_SECONDS + MAX_JITTER_SECONDS, max(1, delay + safe_jitter)))
+    return Plan(Action.RETRY_SUGGESTION, reason, delay + jitter_seconds)

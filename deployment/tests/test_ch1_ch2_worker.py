@@ -3188,5 +3188,79 @@ class BootProbeLegacyTests(unittest.TestCase):
             self.assertEqual(decision, "not_applicable")
 
 
+class OneRoofWorkerIntegrationTests(unittest.TestCase):
+    """Fail-closed tests for One Roof 6-pillar probe and HTTP endpoint."""
+
+    def test_probe_one_roof_reports_six_lanes_without_publishing(self):
+        probe = worker.probe_one_roof(ROOT)
+        self.assertEqual(probe["schema"], worker.ONE_ROOF_PROBE_SCHEMA)
+        self.assertIs(probe["ok"], True)
+        self.assertIs(probe["contracts_valid"], True)
+        self.assertIs(probe["publish_authorized"], False)
+        self.assertIs(probe["trading_unlocked"], False)
+        self.assertEqual(probe["external_network_calls"], 0)
+        self.assertEqual(set(probe["lanes"]), {"CH1", "CH2", "CH3", "FACEBOOK", "INSTAGRAM", "TRADING"})
+        self.assertEqual(probe["lanes"]["TRADING"]["state"], "LOCKED_CANON")
+        self.assertEqual(probe["channel_readiness_pct"]["ch1"], 0.0)
+        self.assertEqual(probe["channel_readiness_pct"]["trade"], 0.0)
+        self.assertGreater(probe["channel_readiness_pct"]["ch3"], 0.0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = worker.probe_one_roof(Path(tmp))
+            self.assertIs(missing["ok"], False)
+            self.assertEqual(missing["state"], "NOT_PACKAGED_IN_CONTAINER")
+            self.assertIs(missing["publish_authorized"], False)
+
+    def test_http_one_roof_endpoint_and_live_readiness_integration(self):
+        import socket
+        import threading
+        import urllib.error
+        import urllib.request
+
+        report = worker.evaluate_once(ROOT, cycle=1)
+        self.assertIn("one_roof", report)
+        readiness = worker._build_live_readiness(report, 1, ROOT)
+        self.assertIn("one_roof", readiness)
+        self.assertIn("ch3", readiness["per_pillar_percent"])
+        self.assertEqual(readiness["per_pillar_percent"]["trade"], 0.0)
+
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe_sock:
+            probe_sock.bind(("127.0.0.1", 0))
+            port = probe_sock.getsockname()[1]
+
+        lock = threading.Lock()
+        state = {
+            "ok": True,
+            "cycle": 1,
+            "one_roof": report["one_roof"],
+            "live_readiness": readiness,
+        }
+        srv = worker._start_health_server("127.0.0.1", port, state, lock, pwa_dir=ROOT)
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/one-roof", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                body = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(body["schema"], worker.ONE_ROOF_PROBE_SCHEMA)
+            self.assertIs(body["publish_authorized"], False)
+            self.assertIs(body["trading_unlocked"], False)
+            self.assertEqual(body["one_roof"]["contracts_valid"], True)
+
+            req_head = urllib.request.Request(f"http://127.0.0.1:{port}/one-roof", method="HEAD")
+            with urllib.request.urlopen(req_head, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/inspector", timeout=5) as resp:
+                insp = json.loads(resp.read().decode("utf-8"))
+            self.assertEqual(insp["one_roof"]["state"], "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE")
+
+            req_post = urllib.request.Request(f"http://127.0.0.1:{port}/one-roof", data=b"{}", method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(req_post, timeout=5)
+            self.assertEqual(ctx.exception.code, 405)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+
 if __name__ == "__main__":
     unittest.main()

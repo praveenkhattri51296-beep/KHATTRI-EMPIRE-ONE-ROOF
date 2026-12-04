@@ -2443,6 +2443,11 @@ def cli(argv: list[str] | None = None) -> int:
     gopack.add_argument("--out-dir", required=True, help="Folder OUTSIDE the repo for the consent doc")
     gopack.add_argument("--slot", action="append", default=None, help="Slot IDs (default S01_A)")
     gopack.add_argument("--json", action="store_true")
+    oneroof = sub.add_parser(
+        "one-roof",
+        help="run the read-only One Roof 6-pillar and 24/7 worker readiness check",
+    )
+    oneroof.add_argument("--json", action="store_true", help="Machine-readable report")
     sub.add_parser("run", help="run all safe agents and production planning once")
     sub.add_parser("autopilot", help="one command: tests, repair, plan, audit and report")
     watch = sub.add_parser("watch", help="continuously run safe agents"); watch.add_argument("--once", action="store_true")
@@ -2506,6 +2511,33 @@ def cli(argv: list[str] | None = None) -> int:
             as_json=bool(getattr(args, "json", False)),
             slots=args.slot,
         )
+    if command == "one-roof":
+        from deployment.ch1_ch2_worker import worker as readiness_worker
+        from scripts import one_roof_lane_status
+
+        probe = readiness_worker.probe_one_roof(ROOT)
+        lanes_report = one_roof_lane_status.build_status()
+        worker_report = readiness_worker.evaluate_once(ROOT, cycle=1)
+        payload = {
+            "schema": "KHATTRI_ONE_ROOF_CLI_V1",
+            "ok": bool(probe.get("ok")) and bool(worker_report.get("ok")),
+            "contracts_valid": bool(probe.get("contracts_valid")),
+            "worker_ok": bool(worker_report.get("ok")),
+            "worker_state": worker_report.get("state"),
+            "one_roof": probe,
+            "lane_status": lanes_report,
+            "publish_authorized": False,
+            "trading_unlocked": False,
+            "external_network_calls": 0,
+        }
+        if bool(getattr(args, "json", False)):
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+        else:
+            print(
+                f"ONE_ROOF_CLI ok={payload['ok']} contracts_valid={payload['contracts_valid']} "
+                f"worker_state={payload['worker_state']} publish_authorized=false trading_unlocked=false"
+            )
+        return 0 if payload["contracts_valid"] else 1
     if command == "ch1-daemon":
         masters: dict[str, tuple[Path, Path]] = {}
         for item in (args.master or []):

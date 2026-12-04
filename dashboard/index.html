@@ -12,6 +12,7 @@
 <details><summary>Checkpoint evidence and blockers</summary><ul id="releaseEvidenceChecks"></ul></details>
 </div>
 <div id="livePanelGrid" class="runtime-grid" aria-live="polite"><p class="muted">Status updates automatically after unlock.</p></div>
+<div id="oneRoofPanel" class="runtime-card" style="margin-top:12px" hidden><h3>One Roof 6-Pillar &amp; 24/7 Runner</h3><p id="oneRoofSummary" class="muted"></p><div id="oneRoofLanes" class="runtime-grid"></div></div>
 <p class="muted">This page reads this dashboard server’s local status API only. It does not contact Drive, Dropbox, the laptop, or a trading feed.</p>
 </article><article id="ownerChatPanel"><div class="top"><div><h2>👑 OWNER CHAT PANEL — V1 LOCKED — KHATTRI SUPREME</h2><p class="muted">Static historical panel; agent count, 24/7 runtime, privacy and CI status require current external evidence.</p></div><span class="pill warning" id="chatPanelStatus">UNVERIFIED · STATIC LABELS</span></div><div id="ownerChatGrid"><div class="card"><div class="muted">👑 Owner</div><div class="metric" id="chatOwner">KHATTRI SUPREME</div></div><div class="card"><div class="muted">🔒 Publish</div><div class="metric" id="chatPublish">LOCKED 🔒</div></div><div class="card"><div class="muted">🛡️ System</div><div class="metric" id="chatSystem">UNVERIFIED</div></div><div class="card"><div class="muted">🤖 Agents</div><div class="metric" id="chatAgents">UNVERIFIED</div></div><div class="card"><div class="muted">🎬 Pillar B</div><div class="metric" id="chatCh2">tb-s01e01</div></div><div class="card"><div class="muted">⚡ Live 24/7</div><div class="metric" id="chatLive">UNVERIFIED</div></div><div class="card"><div class="muted">🔢 Version</div><div class="metric" id="chatVersion">V1 LOCKED</div></div><div class="card"><div class="muted">🧪 CI Green</div><div class="metric" id="chatCI">NOT CHECKED</div></div></div><div id="ownerRules"><h3>Owner rules &amp; ecosystem status</h3><p class="muted">Historical claims only. Current owner authority, privacy, 24/7 operation, backups, 26-layer inventory, CI and upload controls have not been verified by this dashboard.</p></div><div id="ownerComponents"><h3>Components — current evidence unavailable</h3><p class="muted">Laptop · Bridge · Cloud · Drive · GitHub: UNVERIFIED here; labels are not health evidence.</p></div><div id="ownerPermission"><h3>Owner approval</h3><p class="muted">This page cannot grant permission. No approval was requested or received in this audit; use a verified owner-controlled workflow.</p><button id="ownerPermGrant" type="button" disabled>Approval control disabled — no permission action</button></div><div id="ownerChatLog"></div><p id="ownerChatStatus">Static labels only · external runtime not verified</p></article><p class="muted">Dashboard is read-only. Historical CLI reference only: <code>python main.py run</code>. The repository cycle is held; this is not an activation instruction or an Owner task.</p><span class="ch1-float" id="floatingCh1Download" role="status" aria-disabled="true"><span>🎭</span><span>CH1 V10 HELD<small>PACKAGE NOT VERIFIED</small></span></span></main>
 <script src="/dashboard-access.js"></script>
@@ -113,8 +114,42 @@
       source_time: item.source_time || null
     }));
   }
+  function renderOneRoof(roof) {
+    const panel = document.getElementById('oneRoofPanel');
+    const summary = document.getElementById('oneRoofSummary');
+    const lanesEl = document.getElementById('oneRoofLanes');
+    if (!panel || !summary || !lanesEl || !roof || typeof roof !== 'object') {
+      if (panel) panel.hidden = true;
+      return;
+    }
+    const lanes = roof.lanes && typeof roof.lanes === 'object' ? roof.lanes : {};
+    const pcts = roof.channel_readiness_pct && typeof roof.channel_readiness_pct === 'object' ? roof.channel_readiness_pct : {};
+    const pctMap = { CH1: pcts.ch1, CH2: pcts.ch2, CH3: pcts.ch3, FACEBOOK: pcts.fb, INSTAGRAM: pcts.ig, TRADING: pcts.trade };
+    summary.textContent = `${text(roof.state)} · contracts_valid=${Boolean(roof.contracts_valid)} · publish_authorized=${Boolean(roof.publish_authorized)} · trading_unlocked=${Boolean(roof.trading_unlocked)}`;
+    lanesEl.replaceChildren();
+    for (const key of ['CH1', 'CH2', 'CH3', 'FACEBOOK', 'INSTAGRAM', 'TRADING']) {
+      const info = lanes[key];
+      if (!info || typeof info !== 'object') continue;
+      const card = document.createElement('article');
+      card.className = 'runtime-card';
+      const head = document.createElement('div');
+      head.className = 'runtime-heading';
+      const pct = typeof pctMap[key] === 'number' ? ` (${pctMap[key]}%)` : '';
+      head.textContent = `${key}${pct}`;
+      const val = document.createElement('div');
+      val.className = 'runtime-value';
+      val.textContent = text(info.state);
+      const meta = document.createElement('div');
+      meta.className = 'runtime-meta';
+      meta.textContent = `prep=${text(info.preparation_state)} · blockers=${Number.isInteger(info.blocker_count) ? info.blocker_count : 0} · publish=false`;
+      card.append(head, val, meta);
+      lanesEl.appendChild(card);
+    }
+    panel.hidden = false;
+  }
   function render(data) {
     renderRelease(data.v1_release_evidence);
+    renderOneRoof(data.one_roof);
     grid.replaceChildren();
     for (const item of rowsFrom(data)) {
       const card = document.createElement('article');

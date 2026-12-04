@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, ch1_telegram_unlist_gate, empire_24x7_watchdog, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -67,6 +67,39 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
 
         hiring = agent_hiring_board.evaluate()
         self.assertEqual(hiring["vetted_scale_specialists_ready"], 2)
+
+    def test_telegram_1tap_unlist_and_separate_notifications(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        item = {
+            "video_id": "vid_9999",
+            "title": "Weak Hook Test",
+            "ctr_pct": 1.5,
+            "avg_retention_pct": 18.0,
+            "verdict": "UNDERPERFORMER_GHATIYA",
+            "lessons": ["Tighten 15s hook"],
+        }
+        payload = ch1_telegram_unlist_gate.build_unlist_tap_payload("123456", item)
+        self.assertIsNotNone(payload)
+        self.assertIn("Unlist Karo", payload["reply_markup"]["inline_keyboard"][0][0]["text"])
+
+        with tempfile.TemporaryDirectory() as td:
+            res = ch1_telegram_unlist_gate.request_unlist_approval(
+                "",
+                "",
+                item,
+                state_path=Path(td) / "state.json",
+                learnings_path=Path(td) / "learnings.json",
+            )
+            self.assertTrue(res["learning_saved"])
+            self.assertTrue((Path(td) / "learnings.json").is_file())
+
+        snap = empire_24x7_watchdog.collect_snapshot(skip_network=True)
+        notes = empire_24x7_watchdog.build_separate_pillar_notifications(snap)
+        self.assertEqual(len(notes), 2)
+        self.assertTrue(any("Tight QC" in n for n in notes))
+        self.assertTrue(any("170-Layer Vault" in n for n in notes))
 
 
 if __name__ == "__main__":

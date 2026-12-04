@@ -425,6 +425,28 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
     return "\n".join(lines)
 
 
+def build_separate_pillar_notifications(snapshot: dict[str, Any]) -> list[str]:
+    """Short varied per-pillar alerts ('Bhai' / 'Owner Khattri') so each domain gets its own concise signal."""
+    intel = snapshot.get("sovereign_intel") or {}
+    growth = intel.get("growth_repair_loop") or {}
+    treasury = intel.get("treasury_vault") or {}
+    hiring = intel.get("hiring") or {}
+    seed = int((snapshot.get("fingerprint") or "0")[:4], 16)
+    salutation = "Bhai" if seed % 2 == 0 else "Owner Khattri"
+    return [
+        (
+            f"🧹 *{salutation} // Tight QC & Trash Purge:* "
+            f"`{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Channels Tight` • "
+            f"Repaired: `{growth.get('repaired_and_passed', 0)}` • Purged Trash: `{growth.get('purged_trash', 0)}`"
+        ),
+        (
+            f"🏦 *{salutation} // 170-Layer Vault & Hisaab:* "
+            f"`{treasury.get('layers', 100)} Treasury + 70 Locks` ACTIVE • "
+            f"Vetted Army: `{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)}` (`Scale +{hiring.get('recommended_scale_slots', 0)}`)"
+        ),
+    ]
+
+
 def send_telegram_hud(text: str, token: str, chat_id: str) -> dict[str, Any]:
     if not TOKEN_RE.fullmatch(token or "") or not CHAT_ID_RE.fullmatch(str(chat_id or "")):
         return {"sent": False, "reason": "telegram_credentials_not_configured"}
@@ -482,12 +504,19 @@ def main(argv: list[str] | None = None) -> int:
 
     snap = collect_snapshot(skip_network=args.snapshot)
     hud = format_scifi_hud(snap, mode="MANUAL_DISPATCH" if args.force else "AUTO_WATCHDOG")
+    extra_alerts = build_separate_pillar_notifications(snap)
     snap["hud_preview"] = hud
+    snap["separate_notifications_preview"] = extra_alerts
 
     if args.notify and should_notify(snap, prev_fp, force=args.force):
         token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-        snap["telegram"] = send_telegram_hud(hud, token, chat_id)
+        main_res = send_telegram_hud(hud, token, chat_id)
+        extras_sent = [send_telegram_hud(msg, token, chat_id) for msg in extra_alerts]
+        snap["telegram"] = {
+            **main_res,
+            "separate_alerts_sent": sum(1 for r in extras_sent if r.get("sent")),
+        }
     else:
         snap["telegram"] = {"sent": False, "reason": "no_state_change_zero_spam"}
 

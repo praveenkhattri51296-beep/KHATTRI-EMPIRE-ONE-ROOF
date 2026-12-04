@@ -1,8 +1,8 @@
 {
-  "version": 7,
+  "version": 8,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "AUTONOMOUS_PRODUCTION_17_OF_42_EP01_KEYFRAMES_GENERATED",
+  "status": "CINEMATIC_V4_MATCHED_17_OF_42_EP01_KEYFRAMES",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -54,16 +54,16 @@
     {
       "shot_id": "S02-A",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_A_KEYFRAME.png",
-      "sha256": "a5eda00c7ccbd5166b7139094bbbe46300e2159e88912ff6100058d3dcc46e59",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "d1ef252cb151cc298ee2efea7550a99aab47d37c484c57874a49e6111054834f",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S02-B",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_B_KEYFRAME.png",
-      "sha256": "ab3742ac34080d277693d89ac890f846f0df3fe81e3f64c71831f1134f38d587",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "c05501b1fbc0fc93461241605437e1324cc3dcb9c4b464eb3cac794d617bd3a9",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S02-C",
@@ -75,16 +75,16 @@
     {
       "shot_id": "S03-A",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_A_KEYFRAME.png",
-      "sha256": "7cbdbe8543e83283a2e6cb5dda9d97c543c105efa8e809ab938f0dd2da0899fa",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "986dec66fdf9254ab368b2b14866a31fd420e880a2bdaa611e6636746101e71a",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S03-B",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_B_KEYFRAME.png",
-      "sha256": "10ef901cfa26466d589c126e9739517f7d40c116c354635d30984f57c5be1d50",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "4f64041366ee32fb0b83aa9e9a3d88b4f64fa75c2f41e773d9547f3831748837",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S03-C",
@@ -96,23 +96,23 @@
     {
       "shot_id": "S04-A",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_A_KEYFRAME.png",
-      "sha256": "6d70a2f9016436d07b03ab88027b6a861f988f5b857a487c6aab778da4a725d5",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "c25566b7b4eac1628b2412f76fd7806e6a7cac75fc28810ff4478ccc2aaae46e",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S04-B",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_B_KEYFRAME.png",
-      "sha256": "95ed509a36eac2a8301ca483710c25fe4fece9b76139b87a55be06cbd7e9dd2f",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "59386d9a2e64d6be55444eaee384d115ecfb946c2a4b50f96fbf7707c4bd10a3",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S04-C",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_C_KEYFRAME.png",
-      "sha256": "f61575b4b4869002d621046647148cedfbae7c6e3f06efd2901a883420fac0fa",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "2fe9d9dfd36bc502cfcd7e37a58cb2ae1518a40b4d578d2d74a78daa3939aba3",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S05-A",
@@ -124,23 +124,23 @@
     {
       "shot_id": "S05-B",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_B_KEYFRAME.png",
-      "sha256": "20b68faa7ec6de01966839a55408a4332311d041ed5fe89165f06dd63916a1a4",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "a2b130205b40f3a6fd310273a0776aedaac14de30244fae2d79c808e24798f22",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S05-C",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_C_KEYFRAME.png",
-      "sha256": "df19542be7e18ba9682155dae1d8b05585365a069f9050fd8f572db9fac92a03",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "9ba3bb3096b250ff94204625e86678a3be95f3beb7997164263563eb21ef7b04",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S06-A",
       "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_A_KEYFRAME.png",
-      "sha256": "330c1de8cbf0488cf2558776eb627590fbdf0a5395bb3c2bb15ad50b4a7772a1",
-      "selection_source": "autonomous_production_from_owner_locked_trio_v4",
-      "selected_at_utc": "2026-12-04T19:02:00Z"
+      "sha256": "c1959a331b1766482f050b68fd33a9c357c37e1f6e5aacc88057284fc9849d75",
+      "selection_source": "cinematic_v4_matched_autonomous_upgrade",
+      "selected_at_utc": "2026-12-04T19:10:00Z"
     },
     {
       "shot_id": "S06-B",

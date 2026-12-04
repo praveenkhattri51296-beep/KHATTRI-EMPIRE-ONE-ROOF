@@ -91,13 +91,14 @@
       }
     },
     "Facebook": {
-      "channel_name": "Facebook Video & Crosspost",
+      "channel_name": "Facebook Video & Standalone Production House",
       "allocated_crew_count": 30,
       "voice_config": "config/facebook-voice-identity.json",
-      "assembler": "scripts/facebook_content_pipeline.py",
+      "assembler": "scripts/facebook_asset_render_engine.py",
       "quality_and_safety_gate": "scripts/facebook_quality_gate.py",
       "daily_workflow": ".github/workflows/facebook-daily-produce.yml",
       "gpu_studio_hook": "colab/empire_free_gpu_studio.ipynb",
+      "production_house_boundaries": "Own standalone Facebook kit, native 9:16 reframe+caption renderer, quality gate, and local queue; consumes only hash-bound CH2 clips (never CH3/IG).",
       "dedicated_micro_specialists": {
         "voice_and_story_narration": ["fb_story_voice_lead", "voice_performance"],
         "audio_and_caption_first": ["sound_director", "fb_14lufs_story_mixer"],

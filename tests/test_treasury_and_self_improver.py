@@ -147,10 +147,10 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
             self.assertTrue(audit["channels"][ch]["engine_wired"])
             self.assertEqual(audit["channels"][ch]["loudness_lufs"], -14)
 
-    def test_empire_full_tight_sync_60_of_60_across_all_channels(self) -> None:
+    def test_empire_full_tight_sync_75_of_75_across_all_channels(self) -> None:
         sync = empire_full_sync_audit.evaluate()
         self.assertTrue(sync["ok"])
-        self.assertEqual(sync["tight_sync_score"], "60/60")
+        self.assertEqual(sync["tight_sync_score"], "75/75")
         self.assertEqual(sync["allocated_crew_sum"], 200)
         self.assertEqual(sync["workforce_policy_total"], 200)
         self.assertTrue(sync["vault_100_and_170_ok"])

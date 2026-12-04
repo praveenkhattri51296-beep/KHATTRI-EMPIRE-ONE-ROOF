@@ -63,6 +63,28 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         unlist_quorum_ok = (root / "scripts" / "autonomous_unlist_quorum.py").is_file()
         airgap_ok = crew_cfg.get("airgap_law") == "RULE_15_STRICT_ZERO_MIX_ACROSS_ALL_FIVE_CHANNELS"
 
+        kit_paths = {
+            "CH1": "config/master-control-panel.json",
+            "CH2": "channel-kits/ch2/kit.json",
+            "CH3": "channel-kits/ch3/kit.json",
+            "Instagram": "channel-kits/instagram/kit.json",
+            "Facebook": "channel-kits/facebook/kit.json",
+        }
+        script_paths = {
+            "CH1": "scripts/ch1_script_writer.py",
+            "CH2": "toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json",
+            "CH3": "scripts/ch3_decision_engine.py",
+            "Instagram": "scripts/instagram_content_pipeline.py",
+            "Facebook": "scripts/facebook_content_pipeline.py",
+        }
+        queue_paths = {
+            "CH1": "scripts/ch1_telegram_publish_gate.py",
+            "CH2": "scripts/ch2_publish_authority_gate.py",
+            "CH3": "scripts/ch3_publish_authority_gate.py",
+            "Instagram": "scripts/instagram_posting_automation.py",
+            "Facebook": "scripts/facebook_posting_automation.py",
+        }
+
         checks = {
             "voice_identity_wired": voice_ok,
             "assembler_wired": assembler_ok,
@@ -72,6 +94,9 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "viseme_lipsync_engine_wired": viseme_ok,
             "theme_10x_14lufs_locked": theme_10x_ok,
             "dedicated_micro_crew_assigned": crew_pods_ok,
+            "standalone_kit_contract_wired": (root / kit_paths[ch]).is_file(),
+            "standalone_content_pipeline_wired": (root / script_paths[ch]).is_file(),
+            "local_queue_or_publish_gate_wired": (root / queue_paths[ch]).is_file(),
             "self_repair_loop_wired": self_repair_ok,
             "24x7_watchdog_wired": watchdog_ok,
             "200_team_unlist_quorum_wired": unlist_quorum_ok,
@@ -95,7 +120,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
 
     all_ok = (
         passed_checks == total_checks
-        and total_checks == 60
+        and total_checks == 75
         and allocated_crew_sum == 200
         and workforce_total == 200
         and bool(vault_audit.get("ok"))

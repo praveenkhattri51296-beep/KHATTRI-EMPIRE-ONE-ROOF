@@ -97,8 +97,12 @@ def _parse_credentials(raw_credentials: str, raw_tokens: str) -> tuple[str, str,
         raise PublishRefused(f"CH2_YT_CREDENTIALS is not valid JSON: {exc}") from exc
     if not isinstance(creds, dict):
         raise PublishRefused("CH2_YT_CREDENTIALS must be a JSON object")
-    client_id = str(creds.get("client_id") or "")
-    client_secret = str(creds.get("client_secret") or "")
+    if isinstance(creds.get("installed"), dict):
+        creds = creds["installed"]
+    elif isinstance(creds.get("web"), dict):
+        creds = creds["web"]
+    client_id = str(creds.get("client_id") or "").strip()
+    client_secret = str(creds.get("client_secret") or "").strip()
 
     raw_tokens = (raw_tokens or "").strip()
     refresh_token = ""

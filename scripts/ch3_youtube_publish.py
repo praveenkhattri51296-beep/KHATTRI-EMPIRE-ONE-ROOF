@@ -58,6 +58,12 @@ def _parse_oauth_env() -> tuple[str, str, str]:
         creds = json.loads(creds_raw)
     except json.JSONDecodeError as exc:
         raise Ch3PublishRefused("CH3_YT_CREDENTIALS is not valid JSON") from exc
+    if not isinstance(creds, dict):
+        raise Ch3PublishRefused("CH3_YT_CREDENTIALS must be a JSON object")
+    if isinstance(creds.get("installed"), dict):
+        creds = creds["installed"]
+    elif isinstance(creds.get("web"), dict):
+        creds = creds["web"]
     client_id = str(creds.get("client_id") or "").strip()
     client_secret = str(creds.get("client_secret") or "").strip()
     if not client_id or not client_secret:

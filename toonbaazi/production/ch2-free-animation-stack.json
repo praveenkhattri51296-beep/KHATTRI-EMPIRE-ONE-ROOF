@@ -1,10 +1,10 @@
 {
-  "version": 2,
+  "version": 3,
   "channel": "CH2 Toonbaazi",
   "verified_at": "2026-12-04",
-  "source": "live api.github.com verification + requirements-render.txt",
-  "goal": "Zero-paid-API, commercial-safe 2D animation, frame-interpolation, lip-sync & motion-comic production stack across free CPU cloud, local 2D studio, and GPU tiers.",
-  "honest_capability_note": "Free GitHub CPU cloud renders animated Ken-Burns motion-comics + burned Hinglish subtitles + viseme mouth-cue overlays + rehearsal/table-read audio. True Disney/frame-by-frame 2D animation uses Blender Grease Pencil / OpenToonz / Synfig + Rhubarb locally, or MuseTalk / LivePortrait / RIFE on a free GPU runtime (e.g. Colab/local GPU).",
+  "source": "live api.github.com deep search + requirements-render.txt",
+  "goal": "Lifetime $0 commercial-safe 2D cartoon animation, AI lip-sync, expressive voice TTS, and 60fps interpolation stack across GitHub CPU cloud, Google Colab/Kaggle free GPU, and local 2D studio.",
+  "honest_capability_note": "Free GitHub CPU cloud renders 1080p motion-comics (Ken-Burns camera + viseme lip-sync HUD + speaker badges + burned Hinglish subtitles + ambient audio bed + table-read/rehearsal audio). Top-level expressive facial animation, blinking, phoneme lip-sync, and 60fps smoothness run on free Google Colab/Kaggle T4 GPU via toonbaazi/colab/ch2_free_gpu_studio.ipynb (MuseTalk + LivePortrait + Chatterbox + RIFE) and sync via Google Drive / Dropbox.",
   "tiers": {
     "tier_1_free_cpu_cloud_wired": [
       {
@@ -21,7 +21,7 @@
         "stars": 14039,
         "license": "HPND",
         "pushed_at": "2026-12-04",
-        "role": "Animated speaker badges, Hinglish subtitle bars, viseme mouth overlays & frame compositing",
+        "role": "Speaker badges, Hinglish subtitle bars, viseme mouth-cue HUD & frame compositing",
         "commercial_safe": true,
         "wired_in_repo": true
       },
@@ -44,7 +44,7 @@
         "wired_in_repo": true
       }
     ],
-    "tier_2_free_2d_frame_by_frame_and_studio": [
+    "tier_2_free_2d_frame_by_frame_and_rigging": [
       {
         "repo": "blender/blender",
         "stars": 23030,
@@ -82,6 +82,15 @@
         "wired_in_repo": false
       },
       {
+        "repo": "jaisurya-dev-art/rigby2d",
+        "stars": 447,
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-04",
+        "role": "AutoRig layered character PSDs for 2D skeletal cartoon animation",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
         "repo": "Zulko/moviepy",
         "stars": 15260,
         "license": "MIT",
@@ -98,33 +107,42 @@
         "role": "Programmatic 2D vector explainer & text-motion overlays",
         "commercial_safe": true,
         "wired_in_repo": false
+      },
+      {
+        "repo": "jonobr1/two.js",
+        "stars": 8841,
+        "license": "MIT",
+        "pushed_at": "2026-12-02",
+        "role": "2D programmatic vector animation engine",
+        "commercial_safe": true,
+        "wired_in_repo": false
       }
     ],
-    "tier_3_free_gpu_ai_lipsync_and_interpolation": [
+    "tier_3_free_gpu_ai_lipsync_tts_and_60fps": [
       {
         "repo": "TMElyralab/MuseTalk",
         "stars": 7137,
         "license": "MIT",
         "pushed_at": "2026-11-30",
-        "role": "Real-time latent-space lip-sync (requires GPU)",
+        "role": "Real-time latent-space lip-sync (wired into ch2_free_gpu_studio.ipynb)",
         "commercial_safe": true,
-        "wired_in_repo": false
+        "wired_in_repo": true
       },
       {
         "repo": "KwaiVGI/LivePortrait",
         "stars": 19675,
         "license": "MIT",
         "pushed_at": "2026-06-01",
-        "role": "Expressive portrait & head-motion animation (requires GPU)",
+        "role": "Expressive portrait, blinking & head-motion animation (wired into ch2_free_gpu_studio.ipynb)",
         "commercial_safe": true,
-        "wired_in_repo": false
+        "wired_in_repo": true
       },
       {
         "repo": "fudan-generative-vision/hallo2",
         "stars": 3765,
         "license": "MIT",
         "pushed_at": "2025-02-27",
-        "role": "Long-duration audio-driven character animation (requires GPU)",
+        "role": "Long-duration audio-driven portrait animation (free GPU tier)",
         "commercial_safe": true,
         "wired_in_repo": false
       },
@@ -133,7 +151,34 @@
         "stars": 1148,
         "license": "MIT",
         "pushed_at": "2024-01-02",
-        "role": "Free AI frame-interpolation (12/24fps -> smooth 60fps, requires Vulkan GPU)",
+        "role": "AI frame-interpolation to smooth 60fps (wired into ch2_free_gpu_studio.ipynb)",
+        "commercial_safe": true,
+        "wired_in_repo": true
+      },
+      {
+        "repo": "resemble-ai/chatterbox",
+        "stars": 28464,
+        "license": "MIT",
+        "pushed_at": "2026-11-04",
+        "role": "SOTA commercial-safe expressive voice TTS / cloning (wired into ch2_free_gpu_studio.ipynb)",
+        "commercial_safe": true,
+        "wired_in_repo": true
+      },
+      {
+        "repo": "KittenML/KittenTTS",
+        "stars": 17169,
+        "license": "Apache-2.0",
+        "pushed_at": "2026-12-03",
+        "role": "Ultra-lightweight commercial-safe open-source TTS",
+        "commercial_safe": true,
+        "wired_in_repo": false
+      },
+      {
+        "repo": "QwenLM/Qwen3-TTS",
+        "stars": 14884,
+        "license": "Apache-2.0",
+        "pushed_at": "2026-03-17",
+        "role": "Multilingual open-source TTS",
         "commercial_safe": true,
         "wired_in_repo": false
       }

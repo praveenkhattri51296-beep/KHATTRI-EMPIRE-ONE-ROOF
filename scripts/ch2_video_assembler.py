@@ -192,83 +192,96 @@ def build_render_plan(
     }
 
 
-def _burn_subtitle_overlay(
-    src_img: Path,
+def _probe_audio_seconds(ffmpeg: str, audio_path: Path) -> float:
+    """Measure exact duration of an audio file in seconds using ffmpeg."""
+    proc = subprocess.run(
+        [ffmpeg, "-i", str(audio_path), "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    import re as _re
+    m = _re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr or "")
+    if not m:
+        return 3.0
+    h, mins, secs = int(m.group(1)), int(m.group(2)), float(m.group(3))
+    return max(0.8, h * 3600.0 + mins * 60.0 + secs)
+
+
+def _render_subtitle_overlay_png(
     dst_img: Path,
-    shot: dict[str, Any],
+    speaker: str,
+    dialogue: str,
     *,
-    mouth_shape: str = "C",
-) -> Path:
-    """Render TOONBAAZI badge, speaker avatar + viseme indicator & Hinglish subtitle bar."""
+    width: int = DEFAULT_WIDTH,
+    height: int = DEFAULT_HEIGHT,
+) -> Path | None:
+    """Render a rock-steady transparent PNG with a subtle bottom gradient scrim
+    and crisp Crunchyroll/Netflix-style cinema subtitles (no smiley circle,
+    no solid box, no corner watermark covering the artwork)."""
+    if not dialogue.strip():
+        return None
     try:
         from PIL import Image, ImageDraw, ImageFont  # type: ignore
     except Exception:
-        return src_img
+        return None
 
-    img = Image.open(src_img).convert("RGBA")
-    w, h = img.size
-    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
+    # Subtle bottom gradient scrim (bottom 18% fades gently from 0 -> 170 alpha)
+    scrim_top = int(height * 0.80)
+    scrim_h = height - scrim_top
+    for row in range(scrim_h):
+        alpha = int(175 * ((row / max(1, scrim_h - 1)) ** 1.4))
+        draw.line([(0, scrim_top + row), (width, scrim_top + row)], fill=(6, 8, 14, alpha))
+
     try:
-        font_badge = ImageFont.truetype("DejaVuSans-Bold.ttf", max(20, int(h * 0.022)))
-        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(24, int(h * 0.028)))
-        font_body = ImageFont.truetype("DejaVuSans.ttf", max(26, int(h * 0.031)))
+        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(22, int(height * 0.024)))
+        font_body = ImageFont.truetype("DejaVuSans-Bold.ttf", max(28, int(height * 0.032)))
     except Exception:
-        font_badge = ImageFont.load_default()
         font_speaker = ImageFont.load_default()
         font_body = ImageFont.load_default()
 
-    # Top-right channel watermark pill + shot label
-    pill_w, pill_h = int(w * 0.20), int(h * 0.055)
-    pill_x, pill_y = w - pill_w - int(w * 0.03), int(h * 0.03)
-    draw.rounded_rectangle(
-        [(pill_x, pill_y), (pill_x + pill_w, pill_y + pill_h)],
-        radius=14,
-        fill=(15, 18, 28, 195),
-        outline=(255, 196, 61, 220),
-        width=2,
-    )
-    draw.text(
-        (pill_x + 16, pill_y + 12),
-        f"TOONBAAZI • {shot.get('shot_id', '')}",
-        fill=(255, 212, 82, 255),
-        font=font_badge,
-    )
+    speaker_colors = {
+        "ROCKY": (255, 209, 102, 255),
+        "GOLU": (76, 201, 240, 255),
+        "KHATTRI": (255, 159, 28, 255),
+        "PROFESSOR": (199, 125, 255, 255),
+    }
+    spk_key = speaker.strip().upper()
+    spk_color = speaker_colors.get(spk_key, (255, 212, 82, 255))
 
-    lines = shot.get("dialogue_lines") or []
-    if lines:
-        bar_h = max(130, int(h * 0.17))
-        bar_top = h - bar_h - int(h * 0.03)
-        margin = int(w * 0.05)
-        draw.rounded_rectangle(
-            [(margin, bar_top), (w - margin, bar_top + bar_h)],
-            radius=20,
-            fill=(10, 12, 20, 215),
-            outline=(255, 196, 61, 235),
-            width=3,
+    wrapped = textwrap.fill(dialogue.strip(), width=56)
+    lines = wrapped.splitlines()[:3]
+    line_step = max(36, int(height * 0.041))
+    block_bottom = height - int(height * 0.045)
+    first_y = block_bottom - len(lines) * line_step
+
+    if spk_key and spk_key != "TOONBAAZI EP01":
+        draw.text(
+            (width // 2, first_y - max(30, int(height * 0.031))),
+            spk_key,
+            fill=spk_color,
+            font=font_speaker,
+            anchor="mm",
+            stroke_width=3,
+            stroke_fill=(8, 10, 16, 245),
         )
 
-        # Mini animated speaker badge + viseme mouth shape indicator on left of bar
-        cx, cy = margin + 52, bar_top + bar_h // 2
-        draw.ellipse([(cx - 30, cy - 30), (cx + 30, cy + 30)], fill=(255, 196, 61, 240))
-        mouth_open = {"X": 2, "A": 4, "B": 8, "C": 13, "D": 18, "E": 12, "F": 9}.get(mouth_shape, 10)
-        draw.ellipse(
-            [(cx - 14, cy + 4 - mouth_open // 2), (cx + 14, cy + 4 + mouth_open // 2)],
-            fill=(24, 16, 20, 255),
+    for i, line in enumerate(lines):
+        y = first_y + i * line_step
+        draw.text(
+            (width // 2, y),
+            line,
+            fill=(250, 250, 252, 255),
+            font=font_body,
+            anchor="mm",
+            stroke_width=4,
+            stroke_fill=(8, 10, 16, 245),
         )
-        draw.ellipse([(cx - 13, cy - 12), (cx - 6, cy - 5)], fill=(24, 16, 20, 255))
-        draw.ellipse([(cx + 6, cy - 12), (cx + 13, cy - 5)], fill=(24, 16, 20, 255))
 
-        first = lines[0]
-        speaker = first.get("speaker") or "TOONBAAZI"
-        text = first.get("dialogue") or ""
-        draw.text((margin + 102, bar_top + 18), f"{speaker}:", fill=(255, 204, 64, 255), font=font_speaker)
-        wrapped = textwrap.fill(text, width=58)
-        draw.text((margin + 102, bar_top + 56), wrapped, fill=(248, 248, 250, 255), font=font_body)
-
-    composed = Image.alpha_composite(img, overlay).convert("RGB")
-    composed.save(dst_img, format="PNG")
+    overlay.save(dst_img, format="PNG")
     return dst_img
 
 
@@ -283,77 +296,64 @@ async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> bool:
         return False
 
 
-def _prepare_shot_audio(
-    ffmpeg: str,
-    shot: dict[str, Any],
-    dur: int,
+def _resolve_cue_audio(
+    episode_dir: Path,
+    cue_id: str,
+    speaker: str,
+    dialogue: str,
     tmp_dir: Path,
-    idx: int,
+    tag: str,
     *,
     rehearsal_tts: bool,
-) -> tuple[Path, bool, str, list[dict[str, Any]]]:
-    """Return (audio_m4a, used_rehearsal_tts, dominant_viseme_shape, full_mouth_cues)."""
-    out_audio = tmp_dir / f"aud_{idx:03d}.m4a"
-    wav_probe = tmp_dir / f"aud_{idx:03d}.wav"
-    used_rehearsal = False
+) -> tuple[Path | None, bool, str]:
+    """Resolve cue audio with strict priority:
+    1. voice-cues/{cue_id}.{wav,mp3,m4a} (Chatterbox cloned locked voices / studio takes)
+    2. table-read-samples/{cue_id}.mp3 (recorded table-read sample)
+    3. edge-tts rehearsal fallback ONLY if rehearsal_tts=True
+    Returns (path, is_rehearsal, source_kind).
+    """
+    voice_cues_dir = episode_dir / "voice-cues"
+    for ext in ("wav", "mp3", "m4a"):
+        cand = voice_cues_dir / f"{cue_id}.{ext}"
+        if cand.is_file() and cand.stat().st_size > 0:
+            return cand, False, "voice_cue_locked"
 
-    src_audio: Path | None = None
-    if shot.get("audio_sample"):
-        cand = ROOT / str(shot["audio_sample"])
-        if cand.is_file():
-            src_audio = cand
+    sample_mp3 = episode_dir / "table-read-samples" / f"{cue_id}.mp3"
+    if sample_mp3.is_file() and sample_mp3.stat().st_size > 0:
+        return sample_mp3, False, "table_read_sample"
 
-    if src_audio is None and rehearsal_tts and (shot.get("dialogue_lines") or []):
-        line_clips: list[Path] = []
-        for l_idx, line in enumerate(shot.get("dialogue_lines") or []):
-            dlg = str(line.get("dialogue") or "").strip()
-            if not dlg:
-                continue
-            speaker = str(line.get("speaker") or "").upper()
-            voice = REHEARSAL_VOICES.get(speaker, "en-IN-PrabhatNeural")
-            tts_mp3 = tmp_dir / f"tts_{idx:03d}_{l_idx:02d}.mp3"
-            if asyncio.run(_synthesize_edge_tts(dlg, voice, tts_mp3)):
-                line_clips.append(tts_mp3)
-        if len(line_clips) == 1:
-            src_audio = line_clips[0]
-            used_rehearsal = True
-        elif len(line_clips) > 1:
-            concat_txt = tmp_dir / f"tts_concat_{idx:03d}.txt"
-            concat_txt.write_text(
-                "\n".join(f"file '{p.as_posix()}'" for p in line_clips) + "\n",
-                encoding="utf-8",
-            )
-            merged_mp3 = tmp_dir / f"tts_{idx:03d}_merged.mp3"
-            cat_proc = subprocess.run(
-                [ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c:a", "libmp3lame", "-q:a", "2", str(merged_mp3)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if cat_proc.returncode == 0 and merged_mp3.is_file():
-                src_audio = merged_mp3
-                used_rehearsal = True
-            else:
-                src_audio = line_clips[0]
-                used_rehearsal = True
+    if rehearsal_tts and dialogue.strip():
+        voice = REHEARSAL_VOICES.get(speaker.strip().upper(), "en-IN-PrabhatNeural")
+        tts_mp3 = tmp_dir / f"tts_{tag}.mp3"
+        if asyncio.run(_synthesize_edge_tts(dialogue.strip(), voice, tts_mp3)):
+            return tts_mp3, True, "rehearsal_tts"
 
-    if src_audio is not None:
-        # Mix voice with subtle warm low-level café room ambience + -14 LUFS loudness polish
+    return None, False, "silent"
+
+
+def _master_cue_audio(
+    ffmpeg: str,
+    src_audio: Path | None,
+    dur: float,
+    tmp_dir: Path,
+    tag: str,
+) -> tuple[Path, str, list[dict[str, Any]]]:
+    """Master clean 48kHz stereo -14 LUFS audio (NO pink-noise static hiss)."""
+    out_audio = tmp_dir / f"aud_{tag}.m4a"
+    wav_probe = tmp_dir / f"aud_{tag}.wav"
+
+    if src_audio is not None and src_audio.is_file():
+        fade_out_st = max(0.0, dur - 0.04)
         cmd = [
             ffmpeg,
             "-y",
             "-i",
             str(src_audio),
-            "-f",
-            "lavfi",
-            "-i",
-            f"anoisesrc=color=pink:amplitude=0.012:duration={dur}",
-            "-filter_complex",
-            f"[0:a]apad=whole_dur={dur},atrim=0:{dur},aformat=sample_rates=48000:channel_layouts=stereo[v];"
-            f"[1:a]lowpass=f=450,volume=0.22,atrim=0:{dur}[bg];"
-            f"[v][bg]amix=inputs=2:duration=shortest:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=11[out]",
-            "-map",
-            "[out]",
+            "-af",
+            f"aformat=sample_rates=48000:channel_layouts=stereo,"
+            f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
+            f"afade=t=in:st=0:d=0.02,afade=t=out:st={fade_out_st:.3f}:d=0.04,"
+            f"loudnorm=I=-14:TP=-1.5:LRA=11",
             "-ar",
             "48000",
             "-ac",
@@ -371,9 +371,7 @@ def _prepare_shot_audio(
             "-f",
             "lavfi",
             "-i",
-            f"anoisesrc=color=pink:amplitude=0.008:duration={dur}",
-            "-af",
-            "lowpass=f=420,volume=0.2",
+            f"anullsrc=r=48000:cl=stereo:d={dur:.3f}",
             "-ar",
             "48000",
             "-ac",
@@ -388,7 +386,7 @@ def _prepare_shot_audio(
 
     dominant_mouth = "X"
     mouth_cues: list[dict[str, Any]] = []
-    if src_audio is not None:
+    if src_audio is not None and src_audio.is_file():
         wav_proc = subprocess.run(
             [ffmpeg, "-y", "-i", str(src_audio), "-ar", "16000", "-ac", "1", str(wav_probe)],
             capture_output=True,
@@ -405,38 +403,118 @@ def _prepare_shot_audio(
             except Exception:
                 dominant_mouth = "D"
 
-    return out_audio, used_rehearsal, dominant_mouth, mouth_cues
+    return out_audio, dominant_mouth, mouth_cues
 
 
-def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int, dur: int) -> str:
+def _speaker_focus_motion(speaker: str, default_motion: str) -> str:
+    spk = speaker.strip().upper()
+    if spk == "GOLU":
+        return "focus_left"
+    if spk == "ROCKY":
+        return "focus_center"
+    if spk == "KHATTRI":
+        return "focus_right"
+    return default_motion
+
+
+def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int, dur: float) -> str:
     n = max(frames, 1)
-    # Smooth cosine-eased progress 0..1 so camera starts & stops silky-smooth
     ease = f"(0.5-0.5*cos(PI*on/{n}))"
-    if motion == "zoom_in_slow":
-        z_expr = f"1.0+0.12*{ease}"
+    if motion == "focus_left":
+        z_expr = f"1.04+0.12*{ease}"
+        x_expr = "iw*0.24-(iw/zoom/2)"
+        y_expr = "ih*0.44-(ih/zoom/2)"
+    elif motion == "focus_right":
+        z_expr = f"1.04+0.12*{ease}"
+        x_expr = "iw*0.76-(iw/zoom/2)"
+        y_expr = "ih*0.44-(ih/zoom/2)"
+    elif motion == "focus_center":
+        z_expr = f"1.03+0.12*{ease}"
+        x_expr = "iw*0.50-(iw/zoom/2)"
+        y_expr = "ih*0.42-(ih/zoom/2)"
+    elif motion == "zoom_in_slow":
+        z_expr = f"1.0+0.10*{ease}"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "zoom_out_slow":
-        z_expr = f"1.12-0.12*{ease}"
+        z_expr = f"1.10-0.10*{ease}"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "pan_right":
-        z_expr = "1.08"
+        z_expr = "1.07"
         x_expr = f"(iw-iw/zoom)*{ease}"
         y_expr = "ih/2-(ih/zoom/2)"
     else:  # pan_left
-        z_expr = "1.08"
+        z_expr = "1.07"
         x_expr = f"(iw-iw/zoom)*(1-{ease})"
         y_expr = "ih/2-(ih/zoom/2)"
-    fade_out_st = max(0.0, float(dur) - 0.22)
+    fade_out_st = max(0.0, float(dur) - 0.18)
     return (
         f"scale={width*2}:{height*2}:force_original_aspect_ratio=increase,"
         f"crop={width*2}:{height*2},"
         f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps},"
-        f"vignette=PI/6,"
-        f"fade=t=in:st=0:d=0.22,fade=t=out:st={fade_out_st:.2f}:d=0.22,"
+        f"vignette=PI/7,"
+        f"fade=t=in:st=0:d=0.18,fade=t=out:st={fade_out_st:.2f}:d=0.18,"
         f"format=yuv420p"
     )
+
+
+def _expand_render_units(
+    ffmpeg: str,
+    episode_dir: Path,
+    full_plan: dict[str, Any],
+    tmp_dir: Path,
+    *,
+    sample_clip: bool,
+    rehearsal_tts: bool,
+    sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
+) -> list[dict[str, Any]]:
+    """Expand blueprint shots into tightly-paced per-cue render units so
+    every spoken dialogue line gets its own synced subtitle + dynamic speaker
+    framing and zero dead silence."""
+    units: list[dict[str, Any]] = []
+    elapsed = 0.0
+    for shot in full_plan.get("shots") or []:
+        if sample_clip and shot.get("shot_id") == "TITLE-CARD":
+            continue
+        lines = list(shot.get("dialogue_lines") or [])
+        if not lines:
+            lines = [{"cue_id": shot["shot_id"], "speaker": "TOONBAAZI", "dialogue": ""}]
+        for l_idx, line in enumerate(lines):
+            cid = str(line.get("cue_id") or f"{shot['shot_id']}-{l_idx}")
+            speaker = str(line.get("speaker") or "")
+            dialogue = str(line.get("dialogue") or "")
+            tag = f"{len(units):03d}_{cid}"
+            src_aud, is_reh, aud_kind = _resolve_cue_audio(
+                episode_dir, cid, speaker, dialogue, tmp_dir, tag, rehearsal_tts=rehearsal_tts
+            )
+            if src_aud is not None:
+                spoken_sec = _probe_audio_seconds(ffmpeg, src_aud)
+                dur = round(max(1.8, spoken_sec + 0.40), 2)
+            else:
+                dur = float(max(2, int(shot.get("duration_seconds") or 3)))
+                if sample_clip:
+                    dur = min(dur, 3.0)
+            if sample_clip and elapsed > 0 and elapsed + dur > sample_seconds + 2.0:
+                return units
+            units.append(
+                {
+                    "shot_id": shot["shot_id"],
+                    "cue_id": cid,
+                    "speaker": speaker,
+                    "dialogue": dialogue,
+                    "image": shot["image"],
+                    "motion_effect": _speaker_focus_motion(speaker, str(shot.get("motion_effect") or "zoom_in_slow")),
+                    "duration_seconds": dur,
+                    "src_audio": src_aud,
+                    "rehearsal_tts": is_reh,
+                    "audio_kind": aud_kind,
+                }
+            )
+            elapsed += dur
+            if sample_clip and elapsed >= sample_seconds:
+                return units
+    return units
 
 
 def render_mp4(
@@ -450,6 +528,7 @@ def render_mp4(
     fps: int = DEFAULT_FPS,
 ) -> dict[str, Any]:
     plan = build_render_plan(episode_dir, sample_clip=sample_clip)
+    full_plan = build_render_plan(episode_dir, sample_clip=False) if sample_clip else plan
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
         return {
@@ -466,53 +545,104 @@ def render_mp4(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rehearsal_tts_used = False
     visemes_used: list[str] = []
+    voice_sources: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
+        units = _expand_render_units(
+            ffmpeg,
+            episode_dir,
+            full_plan,
+            tmp_dir,
+            sample_clip=sample_clip,
+            rehearsal_tts=rehearsal_tts,
+        )
         segment_paths: list[Path] = []
-        for idx, shot in enumerate(plan["shots"]):
-            src_img = ROOT / shot["image"]
+        for idx, unit in enumerate(units):
+            src_img = ROOT / unit["image"]
             if not src_img.is_file():
-                return {"ok": False, "reason": f"missing_image:{shot['image']}", "plan": plan}
-            dur = int(shot["duration_seconds"])
-            aud_path, used_tts, mouth_shape, _mouth_cues = _prepare_shot_audio(
-                ffmpeg, shot, dur, tmp_dir, idx, rehearsal_tts=rehearsal_tts
+                return {"ok": False, "reason": f"missing_image:{unit['image']}", "plan": plan}
+            dur = float(unit["duration_seconds"])
+            tag = f"{idx:03d}"
+            aud_path, mouth_shape, _mouth_cues = _master_cue_audio(
+                ffmpeg, unit["src_audio"], dur, tmp_dir, tag
             )
-            rehearsal_tts_used = rehearsal_tts_used or used_tts
+            rehearsal_tts_used = rehearsal_tts_used or bool(unit["rehearsal_tts"])
             visemes_used.append(mouth_shape)
+            voice_sources.append(str(unit["audio_kind"]))
 
-            composited = _burn_subtitle_overlay(
-                src_img, tmp_dir / f"frame_{idx:03d}.png", shot, mouth_shape=mouth_shape
+            sub_png = _render_subtitle_overlay_png(
+                tmp_dir / f"sub_{idx:03d}.png",
+                unit["speaker"],
+                unit["dialogue"],
+                width=width,
+                height=height,
             )
 
             seg = tmp_dir / f"seg_{idx:03d}.mp4"
-            frames = max(1, dur * fps)
-            vf = _ken_burns_filter(shot["motion_effect"], frames, width, height, fps, dur)
-            cmd = [
-                ffmpeg,
-                "-y",
-                "-loop",
-                "1",
-                "-i",
-                str(composited),
-                "-i",
-                str(aud_path),
-                "-t",
-                str(dur),
-                "-vf",
-                vf,
-                "-c:v",
-                "libx264",
-                "-crf",
-                "18",
-                "-preset",
-                "medium",
-                "-pix_fmt",
-                "yuv420p",
-                "-c:a",
-                "aac",
-                "-shortest",
-                str(seg),
-            ]
+            frames = max(1, int(round(dur * fps)))
+            vf_bg = _ken_burns_filter(unit["motion_effect"], frames, width, height, fps, dur)
+            if sub_png is not None and sub_png.is_file():
+                cmd = [
+                    ffmpeg,
+                    "-y",
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(src_img),
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(sub_png),
+                    "-i",
+                    str(aud_path),
+                    "-t",
+                    f"{dur:.3f}",
+                    "-filter_complex",
+                    f"[0:v]{vf_bg}[bg];[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]",
+                    "-map",
+                    "[v]",
+                    "-map",
+                    "2:a",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "18",
+                    "-preset",
+                    "medium",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-shortest",
+                    str(seg),
+                ]
+            else:
+                cmd = [
+                    ffmpeg,
+                    "-y",
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(src_img),
+                    "-i",
+                    str(aud_path),
+                    "-t",
+                    f"{dur:.3f}",
+                    "-vf",
+                    vf_bg,
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "18",
+                    "-preset",
+                    "medium",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-shortest",
+                    str(seg),
+                ]
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
             if proc.returncode != 0:
                 return {"ok": False, "reason": f"ffmpeg_segment_failed:{proc.stderr[-300:]}", "plan": plan}
@@ -548,7 +678,10 @@ def render_mp4(
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
         "ok": bool(qc.get("ok")),
         "output": str(out_path),
-        "rehearsal_only": bool(rehearsal_tts_used or sample_clip),
+        "render_tier": "V4_CLEAN_CINEMA_CUT_SUBTITLES_NO_HUD_CLUTTER",
+        "cues_rendered": len(voice_sources),
+        "voice_sources": voice_sources,
+        "rehearsal_only": bool(rehearsal_tts_used),
         "rehearsal_tts_used": rehearsal_tts_used,
         "viseme_mouth_shapes": visemes_used,
         "plan": plan,

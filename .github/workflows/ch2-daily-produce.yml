@@ -36,6 +36,11 @@ on:
         required: false
         type: boolean
         default: true
+      send_telegram_sample:
+        description: Opt-in to send assembled sample clip to Telegram for 1-time Accept/Reject
+        required: false
+        type: boolean
+        default: false
       dry_run:
         description: Run every check but stop just before publishing
         required: false
@@ -86,7 +91,7 @@ jobs:
         run: |
           SAMPLE="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
           if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
-            if [ -f "$SAMPLE" ]; then
+            if [ "${{ inputs.send_telegram_sample }}" = "true" ] && [ -f "$SAMPLE" ]; then
               python3 scripts/ch2_telegram_clip_gate.py --request-clip "$SAMPLE" --episode "${EPISODE_ID}" --clip-seconds 35 || true
             fi
             python3 scripts/ch2_telegram_clip_gate.py --poll || true

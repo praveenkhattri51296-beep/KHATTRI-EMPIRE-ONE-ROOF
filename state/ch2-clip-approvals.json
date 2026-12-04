@@ -7,7 +7,7 @@
       "message_id": 37,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796417123,
-      "status": "pending"
+      "status": "superseded"
     }
   },
   "telegram_update_offset": 0,

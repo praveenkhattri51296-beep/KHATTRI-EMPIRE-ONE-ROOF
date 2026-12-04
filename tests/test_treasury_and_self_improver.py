@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_full_sync_audit, empire_supermax_gpu_team, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_auto_advance_engine, empire_full_sync_audit, empire_supermax_gpu_team, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -164,6 +164,14 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertEqual(rep["nvenc_60fps_wired_channels"], 5)
         self.assertIs(rep["honesty_boundaries"]["bypasses_rule_40_or_owner_gates"], False)
         self.assertIs(rep["honesty_boundaries"]["authorizes_publish"], False)
+
+    def test_empire_auto_advance_passes_all_machine_gates(self) -> None:
+        adv = empire_auto_advance_engine.evaluate()
+        self.assertTrue(adv["ok"])
+        self.assertEqual(adv["machine_gates"]["tight_sync_score"], "75/75")
+        self.assertEqual(adv["machine_gates"]["supermax_60fps_channels"], 5)
+        self.assertIs(adv["honesty_boundaries"]["forges_human_approvals_or_secrets"], False)
+        self.assertIs(adv["honesty_boundaries"]["authorizes_publish"], False)
 
 
 if __name__ == "__main__":

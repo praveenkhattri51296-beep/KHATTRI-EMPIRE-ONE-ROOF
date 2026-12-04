@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_24x7_watchdog, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -138,6 +138,14 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
             self.assertIn("Bhai ho gaya", res["notifications"][0])
             self.assertIs(res["boundaries"]["permanent_delete_allowed"], False)
             self.assertIs(res["boundaries"]["stalls_auto_publish"], False)
+
+    def test_10x_theme_quality_standards_cover_all_5_channels(self) -> None:
+        audit = empire_10x_quality_audit.audit_10x_standards()
+        self.assertTrue(audit["ok"])
+        self.assertEqual(audit["channels_audited"], 5)
+        for ch in ("CH1", "CH2", "CH3", "Instagram", "Facebook"):
+            self.assertTrue(audit["channels"][ch]["engine_wired"])
+            self.assertEqual(audit["channels"][ch]["loudness_lufs"], -14)
 
 
 if __name__ == "__main__":

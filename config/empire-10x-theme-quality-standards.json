@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_EMPIRE_10X_THEME_QUALITY_V1",
+  "target_quality_multiplier": "10X_CINEMATIC_POLISH",
+  "channels": {
+    "CH1": {
+      "channel_name": "Unfortunately Human",
+      "theme": "Dark Psychology, Unexplained Mysteries & Human Behavior Deep-Dives",
+      "fps": 60,
+      "audio_loudness_lufs": -14,
+      "must_have_polish": [
+        "5_second_pattern_interrupt_hook",
+        "smooth_eased_motion_and_parallax_depth",
+        "binaural_suspense_bed_ducked_under_narration",
+        "dynamic_highlighted_keyword_captions",
+        "high_contrast_curiosity_thumbnail"
+      ],
+      "engine_entrypoint": "scripts/ch1_video_assembler.py"
+    },
+    "CH2": {
+      "channel_name": "Toonbaazi",
+      "theme": "Hinglish Monsoon Cafe Comedy-Thriller 2D/2.5D Anime",
+      "fps_cpu_preview": 30,
+      "fps_gpu_master": 60,
+      "audio_loudness_lufs": -14,
+      "must_have_polish": [
+        "cinematic_v4_painted_keyframes_43_of_43_locked",
+        "liveportrait_natural_blinking_head_and_eyebrow_acting",
+        "musetalk_millisecond_character_lipsync_on_gpu",
+        "rife_60fps_smooth_frame_interpolation",
+        "chatterbox_expressive_hinglish_voice_and_cafe_rain_foley"
+      ],
+      "engine_entrypoint": "scripts/ch2_video_assembler.py",
+      "gpu_studio_notebook": "toonbaazi/colab/ch2_free_gpu_studio.ipynb"
+    },
+    "CH3": {
+      "channel_name": "CH3 Research Desk",
+      "theme": "Verified High-RPM Tech, AI & Global Mystery Explainer Shorts",
+      "fps": 60,
+      "audio_loudness_lufs": -14,
+      "must_have_polish": [
+        "3_second_shock_fact_hook",
+        "on_screen_primary_source_citation_badge",
+        "kinetic_data_cards_and_smooth_zoom_easing",
+        "zero_unverified_claim_gate"
+      ],
+      "engine_entrypoint": "scripts/ch3_asset_render_engine.py"
+    },
+    "Instagram": {
+      "channel_name": "Instagram Reels",
+      "theme": "Ultra-Snappy 9:16 Scroll-Stopping Comedy, Relatable & Visual Hook Reels",
+      "fps": 60,
+      "aspect_ratio": "9:16",
+      "audio_loudness_lufs": -14,
+      "must_have_polish": [
+        "1_5_second_visual_pattern_reset_cuts",
+        "bold_centered_hinglish_word_highlight_captions",
+        "seamless_loop_end_to_start_hook",
+        "beat_synced_whoosh_and_sfx_accents"
+      ],
+      "engine_entrypoint": "scripts/instagram_asset_render_engine.py"
+    },
+    "Facebook": {
+      "channel_name": "Facebook Video & Crosspost",
+      "theme": "High-Retention Story-First Clips & Toonbaazi Highlight Cuts",
+      "fps": 60,
+      "audio_loudness_lufs": -14,
+      "must_have_polish": [
+        "3_second_muted_autoplay_visual_hook",
+        "high_readability_story_header_and_captions",
+        "share_trigger_emotional_payoff_ending",
+        "hash_bound_ch2_source_clearance"
+      ],
+      "engine_entrypoint": "scripts/facebook_content_pipeline.py"
+    }
+  }
+}

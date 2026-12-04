@@ -1,8 +1,8 @@
 {
-  "version": 3,
+  "version": 4,
   "episode": "tb-s01e01",
   "channel": "CH2 Toonbaazi",
-  "status": "OWNER_APPROVED_TRIO_KEY_LOOK_DP_AND_BANNER",
+  "status": "OWNER_APPROVED_TRIO_KEY_LOOK_DP_BANNER_AND_FOUR_EP01_KEYFRAMES",
   "selected_artifact": {
     "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
     "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98",
@@ -30,6 +30,27 @@
       "sha256": "fa15fa6e9d7ede021c11d6a8df0b1e3f0c3712e907b648dcfeb1eabcfb8bc339",
       "selection_source": "owner_in_conversation_option_2_of_2",
       "selected_at_utc": "2026-12-04T15:46:00Z"
+    },
+    {
+      "shot_id": "S01-B",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_B_KEYFRAME.png",
+      "sha256": "dd42d2063e404ac43feba2b7b187d6629bcb3db4b10a87b9c3630692bb5a5d67",
+      "selection_source": "owner_in_conversation_option_2_of_2",
+      "selected_at_utc": "2026-12-04T16:12:00Z"
+    },
+    {
+      "shot_id": "S01-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_C_KEYFRAME.png",
+      "sha256": "6b2d41c2a30465421b01a89538bb88eaf4bac3d99f3b36125d9427529905578d",
+      "selection_source": "owner_in_conversation_option_1_of_2",
+      "selected_at_utc": "2026-12-04T16:12:00Z"
+    },
+    {
+      "shot_id": "S02-C",
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_C_KEYFRAME.png",
+      "sha256": "f70e5828c8d1a2dc4ac786dcbc543714e9a0b48d486b6b93d6ba85ac5ddcde80",
+      "selection_source": "owner_in_conversation_option_1_of_2",
+      "selected_at_utc": "2026-12-04T16:12:00Z"
     }
   ],
   "remaining_for_checkpoint": [],

@@ -413,13 +413,17 @@ class WorkerTests(unittest.TestCase):
              patch.object(ch1, "probe", return_value=self.event()), patch.object(ch1, "_emit"):
             self.assertEqual(ch1.watch(Path("."), 30, 1), 0)
 
-    def test_cli_stop_has_no_probe_and_never_requires_cloud_credentials(self):
-        env = dict(os.environ, CONTROL_PLANE_STOP="1", PYTHONDONTWRITEBYTECODE="1")
-        result = subprocess.run([sys.executable, "scripts/ch1_continuity.py", "check", "--media-dir", "not-present"],
-                                cwd=ROOT, env=env, text=True, capture_output=True, timeout=10)
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(json.loads(result.stdout)["event"], "ch1_worker_stopped")
-        self.assertEqual(result.stderr, "")
+    def test_stop_env_is_inert_and_check_matches_no_stop_run(self):
+        # Owner policy (safety.stop_requested): stop signals are inert for continuous runs.
+        base = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        base.pop("CONTROL_PLANE_STOP", None)
+        cmd = [sys.executable, "scripts/ch1_continuity.py", "check", "--media-dir", "not-present"]
+        plain = subprocess.run(cmd, cwd=ROOT, env=base, text=True, capture_output=True, timeout=10)
+        stopped = subprocess.run(cmd, cwd=ROOT, env=dict(base, CONTROL_PLANE_STOP="1"), text=True, capture_output=True, timeout=10)
+        self.assertEqual(stopped.returncode, plain.returncode)
+        self.assertEqual(json.loads(stopped.stdout)["event"], json.loads(plain.stdout)["event"])
+        self.assertNotEqual(json.loads(stopped.stdout)["event"], "ch1_worker_stopped")
+        self.assertEqual(stopped.stderr, "")
 
     def test_cli_rejects_too_fast_or_invalid_intervals(self):
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")

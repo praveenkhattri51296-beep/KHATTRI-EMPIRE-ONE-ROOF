@@ -314,6 +314,82 @@ async function fetch(url, options){
                     self.assertEqual(inbox["action_now"], [])
                     self.assertFalse(inbox["external_publish_authorized"])
 
+    def test_dashboard_one_roof_status_and_authenticated_api_route(self):
+        import socket
+        import threading
+        import urllib.error
+        import urllib.request
+        from http.server import HTTPServer
+        from autopilot.server import Dashboard
+
+        app = Dashboard(ROOT)
+        roof = app.one_roof_status()
+        self.assertIs(roof["ok"], True)
+        self.assertIs(roof["contracts_valid"], True)
+        self.assertIs(roof["publish_authorized"], False)
+        self.assertIs(roof["trading_unlocked"], False)
+        self.assertTrue(all(roof["runtime_24x7_templates"].values()))
+        self.assertEqual(roof["no_laptop_24x7"]["schema"], "NO_LAPTOP_24X7_READINESS_V1")
+        self.assertEqual(roof["no_laptop_24x7"]["total"], 10)
+
+        html = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
+        self.assertIn("oneRoofPanel", html)
+        self.assertIn("renderOneRoof", html)
+        self.assertIn("no_laptop_24x7", html)
+
+        # Verify /api/one-roof refuses unauthenticated calls and succeeds with token
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+
+        captured_server = []
+        orig_init = HTTPServer.__init__
+
+        def capturing_init(srv_self, *a, **kw):
+            orig_init(srv_self, *a, **kw)
+            captured_server.append(srv_self)
+
+        with unittest.mock.patch("http.server.HTTPServer.__init__", capturing_init):
+            t = threading.Thread(target=app.serve, args=("127.0.0.1", port), daemon=True)
+            t.start()
+            for _ in range(50):
+                if captured_server:
+                    break
+                import time
+                time.sleep(0.02)
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/api/one-roof", timeout=5)
+            self.assertEqual(ctx.exception.code, 403)
+
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/api/one-roof",
+                headers={"X-Control-Token": app.token},
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                payload = json.loads(resp.read().decode("utf-8"))
+            self.assertIs(payload["ok"], True)
+            self.assertIs(payload["publish_authorized"], False)
+        finally:
+            if captured_server:
+                captured_server[0].shutdown()
+                captured_server[0].server_close()
+
+    def test_main_cli_one_roof_command_runs_read_only(self):
+        import subprocess
+        import sys
+        proc = subprocess.run(
+            [sys.executable, str(ROOT / "main.py"), "one-roof", "--json"],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        doc = json.loads(proc.stdout)
+        self.assertIs(doc["contracts_valid"], True)
+        self.assertIs(doc["publish_authorized"], False)
+        self.assertIs(doc["trading_unlocked"], False)
+        self.assertEqual(doc["external_network_calls"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

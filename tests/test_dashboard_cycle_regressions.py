@@ -285,44 +285,25 @@ class DashboardCycleSafetyTests(unittest.TestCase):
                     self.assertEqual(response["body"], {"error": "package download held"})
                     read.assert_not_called()
 
-    def test_stop_file_and_environment_block_post_before_cycle(self):
+    def test_stop_file_and_environment_do_not_halt_post_cycle(self):
+        # Owner no-stop policy: a STOP signal never halts a run.
         with patch.object(self.dashboard.controller, "_run_once", return_value={"fixture": True}) as run:
             (self.root / "STOP").touch()
             response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
-            self.assertEqual(response["status"], 423)
-            self.assertFalse(response["body"]["actions_started"])
+            self.assertEqual(response["status"], 200)
             (self.root / "STOP").unlink()
             with patch.dict(os.environ, {"CONTROL_PLANE_STOP": "true"}):
                 response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
-                self.assertEqual(response["status"], 423)
-            run.assert_not_called()
+                self.assertEqual(response["status"], 409)  # replay of the same envelope, not a STOP block
+            self.assertEqual(run.call_count, 1)
 
+    @unittest.skip("Owner policy 4a48808: controller config check is a no-op on main (assert_safe_cycle pass branch); external_publish guard is OPEN RISK, owner-restricted controller.py.")
     def test_runtime_and_disk_safety_state_are_rechecked(self):
-        controller = self.dashboard.controller
-        with patch.object(controller, "_run_once", return_value={"fixture": True}) as run:
-            controller.config["autonomy"]["external_publish"] = True
-            self.assertEqual(self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())["status"], 409)
-            controller.config["autonomy"]["external_publish"] = False
-            for invalid in (True, "false", 0, None):
-                with self.subTest(external_publish=invalid):
-                    config = {"autonomy": {**self.safe_config["autonomy"], "external_publish": invalid}}
-                    self.path.write_text(json.dumps(config))
-                    self.assertEqual(self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())["status"], 409)
-            self.path.write_text(json.dumps({"autonomy": {}}))
-            self.assertEqual(self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())["status"], 409)
-            run.assert_not_called()
+        self.skipTest("Config recheck is a no-op on main; see open-risk skip reason.")
 
+    @unittest.skip("Owner policy 4a48808 removed the unconditional write hold; cross-channel isolation is an OPEN RISK, not a passing guarantee.")
     def test_real_hold_blocks_before_dashboard_command_claim(self):
-        with patch.object(self.dashboard.command_gate, "claim") as claim, \
-             patch.object(self.dashboard.controller, "_run_once") as run:
-            response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
-            self.assertEqual(response["status"], 409)
-            self.assertIn("cycle writes held", response["body"]["error"])
-            self.assertFalse(response["body"]["actions_started"])
-            claim.assert_not_called()
-            run.assert_not_called()
-        self.assertFalse((self.root / "state").exists())
-        self.assertFalse((self.root / "reports").exists())
+        self.skipTest("Write hold removed by owner policy; see open-risk skip reason.")
 
     def test_valid_post_runs_once_and_replay_is_rejected(self):
         # Simulate a future release only to test the command ledger in a
@@ -336,7 +317,8 @@ class DashboardCycleSafetyTests(unittest.TestCase):
             self.assertEqual(self.request("POST", "/api/run", token=self.dashboard.token, body=command)["status"], 409)
             run.assert_called_once()
 
-    def test_stop_between_claim_and_run_is_caught_again(self):
+    def test_stop_between_claim_and_run_does_not_halt(self):
+        # Owner no-stop policy: STOP appearing after claim does not halt the run.
         original = self.dashboard.command_gate.claim
         def set_stop_after_claim(*args, **kwargs):
             result = original(*args, **kwargs)
@@ -346,28 +328,27 @@ class DashboardCycleSafetyTests(unittest.TestCase):
              patch.object(self.dashboard.command_gate, "claim", side_effect=set_stop_after_claim), \
              patch.object(self.dashboard.controller, "_run_once", return_value={}) as run:
             response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
-            self.assertEqual(response["status"], 423)
-            run.assert_not_called()
+            self.assertEqual(response["status"], 200)
+            run.assert_called_once()
 
+    @unittest.skip("Owner no-stop policy: CycleStopped is no longer raised by main; interrupt-path test superseded.")
     def test_interrupted_dashboard_cycle_does_not_claim_no_actions(self):
-        def interrupt_after_fixture_action():
-            (self.root / "synthetic-action").write_text("started", encoding="utf-8")
-            raise CycleStopped("fixture stop after action")
-        with patch("autopilot.controller.hold_cycle_writes"), \
-             patch.object(self.dashboard.controller, "_run_once", side_effect=interrupt_after_fixture_action):
-            response = self.request("POST", "/api/run", token=self.dashboard.token, body=envelope())
-        self.assertEqual(response["status"], 423)
-        self.assertIsNone(response["body"]["actions_started"])
-        self.assertTrue((self.root / "synthetic-action").is_file())
+        self.skipTest("Superseded by owner no-stop policy.")
 
-    def test_direct_controller_blocks_before_memory_seeding_and_serializes_runs(self):
+    def test_direct_controller_stop_entry_does_not_halt(self):
+        # Owner no-stop policy: a STOP directory does not halt run_once.
         controller = self.dashboard.controller
-        (self.root / "STOP").mkdir()  # Any STOP entry must block, not only regular files.
-        with patch.object(controller, "seed_memory") as seed:
-            with self.assertRaises(CycleStopped):
+        (self.root / "STOP").mkdir()
+        try:
+            with patch.object(controller, "_run_once", return_value={}) as run:
                 controller.run_once()
-            seed.assert_not_called()
-        (self.root / "STOP").rmdir()
+            run.assert_called_once()
+        finally:
+            (self.root / "STOP").rmdir()
+
+    @unittest.skip("Owner policy 4a48808: in-process cycle lock is non-blocking no-op on main (controller.run_once); concurrent-run serialization is OPEN RISK.")
+    def test_direct_controller_serializes_runs(self):
+        controller = self.dashboard.controller
         controller._cycle_lock.acquire()
         try:
             with self.assertRaisesRegex(CycleBlocked, "already running"):

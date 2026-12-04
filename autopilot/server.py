@@ -276,6 +276,38 @@ class Dashboard:
             "truth":"Only genuine owner-reserved decisions appear here. Waiting items are not approval requests yet.",
         }
 
+    def one_roof_status(self) -> dict:
+        """Read-only One Roof 6-pillar & 24/7 worker readiness snapshot."""
+        try:
+            from deployment.ch1_ch2_worker import worker as readiness_worker
+            probe = readiness_worker.probe_one_roof(self.root)
+        except Exception:  # noqa: BLE001
+            probe = {
+                "schema": "KHATTRI_ONE_ROOF_WORKER_PROBE_V1",
+                "ok": False,
+                "state": "UNAVAILABLE",
+                "contracts_valid": False,
+                "lanes": {},
+                "channel_readiness_pct": {},
+                "publish_authorized": False,
+                "trading_unlocked": False,
+                "external_network_calls": 0,
+            }
+        worker_script = self.root / "deployment" / "ch1_ch2_worker" / "worker.py"
+        dockerfile = self.root / "deployment" / "ch1_ch2_worker" / "Dockerfile"
+        railway_ts = self.root / "deployment" / "railway" / "ch1-ch2-worker.ts"
+        systemd_unit = self.root / "deployment" / "vps" / "ch1-ch2-worker.service.example"
+        return {
+            **probe,
+            "read_only": True,
+            "runtime_24x7_templates": {
+                "worker_script": worker_script.is_file(),
+                "dockerfile": dockerfile.is_file(),
+                "railway_iac": railway_ts.is_file(),
+                "systemd_unit": systemd_unit.is_file(),
+            },
+        }
+
     def serve(self, host: str, port: int) -> None:
         app = self
         class Handler(BaseHTTPRequestHandler):
@@ -318,8 +350,10 @@ class Dashboard:
                 path = urlparse(self.path).path
                 # Status contains owner operating memory and audit results; memory
                 # exposes facts directly. Both require the process-local token.
-                if path in ("/api/status", "/api/memory") and not self.authenticated():
+                if path in ("/api/status", "/api/memory", "/api/one-roof") and not self.authenticated():
                     return self.send_json({"error": "forbidden"}, 403)
+                if path == "/api/one-roof":
+                    return self.send_json(app.one_roof_status())
                 if path == "/api/status":
                     try:
                         data = app.controller.memory.snapshot()
@@ -332,6 +366,7 @@ class Dashboard:
                     data["security_control_center"] = app.security_control_center()
                     data["owner_approval_inbox"] = app.owner_approval_inbox()
                     data["pillar_snapshot"] = app.pillar_status_snapshot(data.get("run"))
+                    data["one_roof"] = app.one_roof_status()
                     data["v1_release_evidence"] = v1_release_evidence.review(app.root)
                     for key, relative in (
                         ('owner_operating_memory', 'config/owner-operating-memory.json'),

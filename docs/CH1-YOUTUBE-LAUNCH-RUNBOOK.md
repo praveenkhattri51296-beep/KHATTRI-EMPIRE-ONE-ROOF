@@ -497,13 +497,13 @@ publishable.** `publish_authorized=false`, `automated_direct_youtube_push_allowe
 | CH2 | 5 | 11-24 | 18:30 | — | Toonbaazi owner final clip review \| S0… | yes | — | PRODUCTION_GATE |
 | CH2 | 6 | 11-25 | 18:30 | — | Toonbaazi lock decision \| S01E01 | yes | — | PRODUCTION_GATE |
 | CH2 | 7 | 11-26 | 18:30 | — | Toonbaazi pre-stage slot \| S01E01 | yes | — | PRODUCTION_GATE |
-| Instagram | 1 | 11-20 | 19:30 | — | You were never the problem they describ… | yes | — | READY |
-| Instagram | 2 | 11-21 | 19:30 | — | If this reached you, read it twice. | yes | — | READY |
-| Instagram | 3 | 11-22 | 19:30 | — | Your calm is not weakness. | yes | — | READY |
-| Instagram | 4 | 11-23 | 19:30 | — | Something for the ones who stayed. | yes | — | READY |
-| Instagram | 5 | 11-24 | 19:30 | — | You stopped explaining. Everything chan… | yes | — | READY |
-| Instagram | 6 | 11-25 | 19:30 | — | Day 25 is close. You will want this. | yes | — | READY |
-| Instagram | 7 | 11-26 | 19:30 | — | Seven days of choosing yourself. | yes | — | READY |
+| Instagram | 1 | 11-20 | 19:30 | — | Slot 1 pending alpha | yes | — | READY |
+| Instagram | 2 | 11-21 | 19:30 | — | Slot 2 pending alpha | yes | — | READY |
+| Instagram | 3 | 11-22 | 19:30 | — | Slot 3 pending alpha | yes | — | READY |
+| Instagram | 4 | 11-23 | 19:30 | — | Slot 4 pending alpha | yes | — | READY |
+| Instagram | 5 | 11-24 | 19:30 | — | Slot 5 pending alpha | yes | — | READY |
+| Instagram | 6 | 11-25 | 19:30 | — | Slot 6 pending alpha | yes | — | READY |
+| Instagram | 7 | 11-26 | 19:30 | — | Slot 7 pending alpha | yes | — | READY |
 | Facebook | 1 | 11-20 | 20:30 | — | You left quietly. That was strength. | yes | — | READY |
 | Facebook | 2 | 11-21 | 20:30 | — | Nobody warns you about this part. | yes | — | READY |
 | Facebook | 3 | 11-22 | 20:30 | — | You can tell in one sentence. | yes | — | READY |

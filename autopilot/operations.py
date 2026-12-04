@@ -333,8 +333,10 @@ def repair_overdue_queue(root: Path) -> dict[str, Any]:
     moved=0
     for item in sorted(data.get("items",[]),key=lambda x:x.get("slot","")):
         if item.get("state")!="queued" or (scoped and item.get("slug") not in active_slugs): continue
+        # Owner rule: an unknown or unparseable queued time is refused, never
+        # replaced with a fabricated slot. Nothing is rewritten on refusal.
         try: slot=datetime.fromisoformat(item["slot"])
-        except (KeyError,TypeError,ValueError): slot=cursor-timedelta(seconds=1)
+        except (KeyError,TypeError,ValueError) as exc: raise ValueError('queued slot is unparseable; refusing repair') from exc
         else:
             # Reuse observer/command known-offset rules. Do not normalize an
             # ambiguous parsed offset into an apparently verified instant.

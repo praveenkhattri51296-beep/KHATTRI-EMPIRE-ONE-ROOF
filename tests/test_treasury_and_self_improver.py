@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_auto_advance_engine, empire_full_sync_audit, empire_supermax_gpu_team, sovereign_empire_vault_audit
+from scripts import agent_hiring_board, autonomous_unlist_quorum, ch1_telegram_unlist_gate, empire_10x_quality_audit, empire_24x7_watchdog, empire_auto_advance_engine, empire_full_sync_audit, empire_supermax_gpu_team, owner_priority_loyalty_gate, sovereign_empire_vault_audit
 from scripts import sovereign_treasury_ledger as treasury
 from scripts import video_performance_self_improver as improver
 
@@ -168,10 +168,18 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
     def test_empire_auto_advance_passes_all_machine_gates(self) -> None:
         adv = empire_auto_advance_engine.evaluate()
         self.assertTrue(adv["ok"])
+        self.assertEqual(adv["owner_loyalty"], "100%_OWNER_KHATTRI_PRIORITY_LOCKED")
         self.assertEqual(adv["machine_gates"]["tight_sync_score"], "75/75")
         self.assertEqual(adv["machine_gates"]["supermax_60fps_channels"], 5)
         self.assertIs(adv["honesty_boundaries"]["forges_human_approvals_or_secrets"], False)
         self.assertIs(adv["honesty_boundaries"]["authorizes_publish"], False)
+
+    def test_owner_khattri_priority_and_loyalty_charter_locked(self) -> None:
+        res = owner_priority_loyalty_gate.evaluate()
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["supreme_owner"], "KHATTRI")
+        self.assertEqual(res["loyalty_state"], "100%_OWNER_KHATTRI_PRIORITY_LOCKED")
+        self.assertTrue(all(res["checks"].values()))
 
 
 if __name__ == "__main__":

@@ -580,15 +580,26 @@ def render_mp4(
 
             seg = tmp_dir / f"seg_{idx:03d}.mp4"
             frames = max(1, int(round(dur * fps)))
-            vf_bg = _ken_burns_filter(unit["motion_effect"], frames, width, height, fps, dur)
+            animated_clip = episode_dir / "animated-cues" / f"{unit['cue_id']}.mp4"
+            has_neural_clip = animated_clip.is_file() and animated_clip.stat().st_size > 1024
+            if has_neural_clip:
+                fade_out_st = max(0.25, dur - 0.18)
+                vid_in_flags = ["-stream_loop", "-1", "-i", str(animated_clip)]
+                vf_bg = (
+                    f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                    f"crop={width}:{height},fps={fps},vignette=PI/7,"
+                    f"fade=t=in:st=0:d=0.18,fade=t=out:st={fade_out_st:.2f}:d=0.18,"
+                    f"format=yuv420p"
+                )
+            else:
+                vid_in_flags = ["-loop", "1", "-i", str(src_img)]
+                vf_bg = _ken_burns_filter(unit["motion_effect"], frames, width, height, fps, dur)
+
             if sub_png is not None and sub_png.is_file():
                 cmd = [
                     ffmpeg,
                     "-y",
-                    "-loop",
-                    "1",
-                    "-i",
-                    str(src_img),
+                    *vid_in_flags,
                     "-loop",
                     "1",
                     "-i",
@@ -620,10 +631,7 @@ def render_mp4(
                 cmd = [
                     ffmpeg,
                     "-y",
-                    "-loop",
-                    "1",
-                    "-i",
-                    str(src_img),
+                    *vid_in_flags,
                     "-i",
                     str(aud_path),
                     "-t",

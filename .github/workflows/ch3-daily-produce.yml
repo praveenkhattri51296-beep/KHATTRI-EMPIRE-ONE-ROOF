@@ -78,7 +78,21 @@ jobs:
       - name: Enforce CH3 publish authority gate (fail-closed)
         run: |
           python3 scripts/ch3_publish_authority_gate.py > runtime/ch3-autopilot/publish-authority.json
+          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --dry-run > runtime/ch3-autopilot/publish-preflight.json
           cat runtime/ch3-autopilot/publish-authority.json
+
+      - name: Publish CH3 Short to YouTube (only when dry_run == false & CH3_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.CH3_PUBLISH_AUTHORIZED == 'true' }}
+        env:
+          CH3_PUBLISH_AUTHORIZED: ${{ vars.CH3_PUBLISH_AUTHORIZED }}
+          CH3_YT_CREDENTIALS: ${{ secrets.CH3_YT_CREDENTIALS }}
+          CH3_YT_TOKENS_MAIN: ${{ secrets.CH3_YT_TOKENS_MAIN }}
+          CH3_EXPECTED_CHANNEL_ID: ${{ vars.CH3_EXPECTED_CHANNEL_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video ch3/production/rendered/CH3-DRAFT-001.mp4 > runtime/ch3-autopilot/publish-result.json
+          cat runtime/ch3-autopilot/publish-result.json
 
       - name: Upload CH3 autopilot artifacts
         if: always()

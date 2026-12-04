@@ -77,7 +77,21 @@ jobs:
       - name: Run Instagram posting automation gate (fail-closed)
         run: |
           python3 scripts/instagram_posting_automation.py > runtime/instagram-autopilot/posting.json
+          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --dry-run > runtime/instagram-autopilot/publish-preflight.json
           cat runtime/instagram-autopilot/posting.json
+
+      - name: Publish Instagram Reel via Meta Graph API (only when dry_run == false & IG_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.IG_PUBLISH_AUTHORIZED == 'true' }}
+        env:
+          IG_PUBLISH_AUTHORIZED: ${{ vars.IG_PUBLISH_AUTHORIZED }}
+          IG_GRAPH_ACCESS_TOKEN: ${{ secrets.IG_GRAPH_ACCESS_TOKEN }}
+          IG_BUSINESS_ACCOUNT_ID: ${{ secrets.IG_BUSINESS_ACCOUNT_ID }}
+          IG_VIDEO_PUBLIC_URL: ${{ vars.IG_VIDEO_PUBLIC_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video instagram/production/rendered/IG-DRAFT-001.mp4 > runtime/instagram-autopilot/publish-result.json
+          cat runtime/instagram-autopilot/publish-result.json
 
       - name: Upload Instagram autopilot artifacts
         if: always()

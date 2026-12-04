@@ -63,7 +63,20 @@ jobs:
       - name: Run Facebook posting automation gate (fail-closed)
         run: |
           python3 scripts/facebook_posting_automation.py > runtime/facebook-autopilot/posting.json
+          python3 scripts/facebook_graph_publish.py --dry-run > runtime/facebook-autopilot/publish-preflight.json
           cat runtime/facebook-autopilot/posting.json
+
+      - name: Publish Facebook Video via Meta Graph API (only when dry_run == false & FB_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.FB_PUBLISH_AUTHORIZED == 'true' }}
+        env:
+          FB_PUBLISH_AUTHORIZED: ${{ vars.FB_PUBLISH_AUTHORIZED }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 scripts/facebook_graph_publish.py > runtime/facebook-autopilot/publish-result.json
+          cat runtime/facebook-autopilot/publish-result.json
 
       - name: Upload Facebook autopilot artifacts
         if: always()

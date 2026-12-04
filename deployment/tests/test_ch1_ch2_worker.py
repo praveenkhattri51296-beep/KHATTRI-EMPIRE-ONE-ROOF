@@ -3211,6 +3211,11 @@ class OneRoofWorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(cloud24["total"], 10)
         self.assertIs(cloud24["checkpoints"]["github_ch1_and_notifier_workflows"], True)
         self.assertIs(cloud24["checkpoints"]["live_cloud_host_heartbeat_attested"], False)
+        self.assertIs(cloud24["surfaces"]["cloud_worker"]["keepalive_workflow_wired"], True)
+        self.assertEqual(
+            cloud24["surfaces"]["cloud_worker"]["render_healthcheck_url"],
+            "https://youtube-uploader-qbs4.onrender.com/one-roof",
+        )
         self.assertIn('healthcheckPath: "/one-roof"', RAILWAY_TS.read_text(encoding="utf-8"))
 
         with tempfile.TemporaryDirectory() as tmp:

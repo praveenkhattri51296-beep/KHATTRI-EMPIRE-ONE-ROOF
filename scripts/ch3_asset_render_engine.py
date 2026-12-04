@@ -207,9 +207,9 @@ def render_shots_video(
     ]
     if audio_wav_path is not None and Path(audio_wav_path).is_file():
         cmd += ["-i", str(audio_wav_path)]
-    cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+    cmd += ["-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p"]
     if audio_wav_path is not None and Path(audio_wav_path).is_file():
-        cmd += ["-c:a", "aac", "-shortest"]
+        cmd += ["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
     cmd += [str(out_path)]
 
     try:

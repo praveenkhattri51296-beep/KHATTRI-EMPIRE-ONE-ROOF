@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "schema": "KHATTRI_AGENT_HIRING_POLICY_V1",
+  "target_total_agents": 36,
+  "currently_registered_in_allowlist": 34,
+  "vetting_gates": [
+    "unique_non_retired_name",
+    "zero_privileged_actions",
+    "real_entrypoint_and_tests_present",
+    "commercial_and_privacy_safe",
+    "probation_smoke_passed"
+  ],
+  "scale_out_rules": {
+    "pending_items_per_worker": 5,
+    "max_dynamic_specialist_slots": 6,
+    "requires_hard_vetting_before_active": true,
+    "auto_grants_publish_or_trading": false
+  },
+  "candidate_bench": [
+    {
+      "id": "monetization_rpm_analyst",
+      "track": "runtime",
+      "purpose": "Audits CH1/CH2/CH3/IG/FB RPM signals, metadata retention & monetization readiness without touching secrets.",
+      "entrypoint": "scripts/empire_24x7_watchdog.py",
+      "tests": "tests/test_empire_24x7_watchdog.py",
+      "commercial_safe": true,
+      "privileged_permissions": false,
+      "status": "VETTED_READY_FOR_OWNER_ALLOWLIST"
+    },
+    {
+      "id": "multi_channel_retention_qa",
+      "track": "creative",
+      "purpose": "Pre-render hook/pacing/caption quality audit across CH2, CH3, IG, and FB before render slots consume compute.",
+      "entrypoint": "scripts/ch2_video_assembler.py",
+      "tests": "tests/test_ch2_video_assembler.py",
+      "commercial_safe": true,
+      "privileged_permissions": false,
+      "status": "VETTED_READY_FOR_OWNER_ALLOWLIST"
+    }
+  ],
+  "boundaries": {
+    "auto_edits_control_paths": false,
+    "authorizes_publish": false,
+    "authorizes_trading": false
+  }
+}

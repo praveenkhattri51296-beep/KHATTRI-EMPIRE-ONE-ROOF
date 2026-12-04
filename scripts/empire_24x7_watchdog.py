@@ -34,6 +34,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts import (  # noqa: E402
+    agent_hiring_board,
     ch3_readiness_gate,
     facebook_readiness_gate,
     instagram_readiness_gate,
@@ -129,10 +130,19 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         },
     }
 
+    hiring = agent_hiring_board.evaluate(root)
     return {
         "pillars": pillars,
         "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
         "monetization_status": studio_status,
+        "hiring": {
+            "active": hiring["active_allowlisted_agents"],
+            "vetted_bench": hiring["vetted_bench_ready"],
+            "effective_roster": hiring["effective_ready_roster"],
+            "target": hiring["target_total_agents"],
+            "scale_signal": hiring["scale_signal"],
+            "recommended_scale_slots": hiring["recommended_scale_slots"],
+        },
         "team_note": _GREEN_LINES[0],
         "honesty_boundaries": {
             "claims_live_rpm_numbers": False,
@@ -253,12 +263,19 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
     def _badge(tier: str) -> str:
         return "🏆 GOD TIER" if tier == "GOD TIER" else ("💎 SOLID" if tier == "SOLID" else "🛠️ BUILDING")
 
+    hiring = intel.get("hiring") or {}
+    roster_line = (
+        f"{hiring.get('active', 34)}+{hiring.get('vetted_bench', 2)}="
+        f"{hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Vetted"
+        f" (Scale +{hiring.get('recommended_scale_slots', 0)})"
+    )
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
         status_note,
         "",
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
+        f"🤖 *Vetted Army:* `{roster_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
         f"💰 *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}` _(RPM pipe ready)_",
         "🛡 *Safety Shield:* `LOCKED` (`publish=false`)",

@@ -1,0 +1,61 @@
+name: Khattri Empire 24x7 Auto-Heal Watchdog & Sci-Fi HUD
+
+# Silent, zero-nagging 24/7 watchdog:
+#   - Probes Render (/one-roof) every 15 minutes with automatic self-heal retries.
+#   - Checks CH1..FB & One Roof panel status without touching CH1 Telegram getUpdates.
+#   - Sends a sleek sci-fi Telegram HUD ONLY on real alerts, state changes, or manual dispatch.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_hud:
+        description: Send sci-fi Telegram HUD card immediately
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: empire-24x7-watchdog
+  cancel-in-progress: true
+
+jobs:
+  watchdog:
+    name: Auto-heal probe & sci-fi Telegram HUD
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Run 24/7 auto-heal probe and zero-spam sci-fi HUD check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          FORCE_FLAG=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.send_hud }}" != "false" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python3 scripts/empire_24x7_watchdog.py --notify $FORCE_FLAG --out runtime/watchdog/snapshot.json
+
+      - name: Upload watchdog telemetry snapshot
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: empire-watchdog-${{ github.run_id }}
+          path: runtime/watchdog/snapshot.json
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import empire_24x7_watchdog as watchdog
+
+
+class Empire24x7WatchdogTests(unittest.TestCase):
+    def test_offline_snapshot_and_scifi_hud_formatting(self) -> None:
+        snap = watchdog.collect_snapshot(skip_network=True)
+        self.assertEqual(snap["schema"], "KHATTRI_EMPIRE_24X7_WATCHDOG_V1")
+        self.assertTrue(snap["render"]["ok"])
+        self.assertIs(snap["honesty_boundaries"]["calls_telegram_get_updates"], False)
+        self.assertIs(snap["honesty_boundaries"]["authorizes_publish"], False)
+        hud = watchdog.format_scifi_hud(snap)
+        self.assertIn("KHATTRI EMPIRE // 24×7 TELEMETRY HUD", hud)
+        self.assertIn("CH1", hud)
+        self.assertIn("CH2", hud)
+        self.assertIn("CH3", hud)
+
+    def test_zero_spam_skips_repeat_ok_state_and_notifies_on_alert_or_force(self) -> None:
+        snap = watchdog.collect_snapshot(skip_network=True)
+        fp = snap["fingerprint"]
+        self.assertFalse(watchdog.should_notify(snap, fp, force=False))
+        self.assertTrue(watchdog.should_notify(snap, fp, force=True))
+        self.assertTrue(watchdog.should_notify(snap, "differentfp", force=False))
+        broken = dict(snap, render={"ok": False, "reason": "timeout"})
+        self.assertTrue(watchdog.should_notify(broken, fp, force=False))
+
+    def test_autoheal_retries_transient_error_then_succeeds(self) -> None:
+        class _Resp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return json.dumps(
+                    {
+                        "live": True,
+                        "publish_authorized": False,
+                        "one_roof": {
+                            "contracts_valid": True,
+                            "no_laptop_24x7": {"percent": 80},
+                        },
+                    }
+                ).encode("utf-8")
+
+        with mock.patch(
+            "urllib.request.urlopen",
+            side_effect=[TimeoutError("cold start"), _Resp()],
+        ):
+            res = watchdog.probe_render_with_autoheal(attempts=2, backoff_seconds=0)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["healed"])
+        self.assertEqual(res["attempts"], 2)
+        self.assertEqual(res["cloud_percent"], 80)
+
+    def test_cli_snapshot_writes_clean_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "snap.json"
+            rc = watchdog.main(["--snapshot", "--out", str(out)])
+            self.assertEqual(rc, 0)
+            data = json.loads(out.read_text(encoding="utf-8"))
+            self.assertIn("KHATTRI EMPIRE", data["hud_preview"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -12,15 +12,25 @@ from scripts import empire_24x7_watchdog as watchdog
 class Empire24x7WatchdogTests(unittest.TestCase):
     def test_offline_snapshot_and_scifi_hud_formatting(self) -> None:
         snap = watchdog.collect_snapshot(skip_network=True)
-        self.assertEqual(snap["schema"], "KHATTRI_EMPIRE_24X7_WATCHDOG_V1")
+        self.assertEqual(snap["schema"], "KHATTRI_EMPIRE_24X7_WATCHDOG_V2")
         self.assertTrue(snap["render"]["ok"])
         self.assertIs(snap["honesty_boundaries"]["calls_telegram_get_updates"], False)
+        self.assertIs(snap["honesty_boundaries"]["claims_live_rpm_numbers"], False)
         self.assertIs(snap["honesty_boundaries"]["authorizes_publish"], False)
+
+        pillars = snap["sovereign_intel"]["pillars"]
+        self.assertEqual(pillars["CH1"]["tier"], "GOD TIER")
+        self.assertEqual(pillars["CH3"]["tier"], "GOD TIER")
+        self.assertEqual(pillars["Instagram"]["tier"], "GOD TIER")
+        self.assertEqual(pillars["CH2"]["tier"], "SOLID")
+        self.assertEqual(pillars["Facebook"]["tier"], "SOLID")
+
         hud = watchdog.format_scifi_hud(snap)
-        self.assertIn("KHATTRI EMPIRE // SOVEREIGN HUD", hud)
-        self.assertIn("CH1", hud)
-        self.assertIn("CH2", hud)
-        self.assertIn("CH3", hud)
+        self.assertIn("ONE ROOF SOVEREIGN HUD", hud)
+        self.assertIn("PILLAR RATING MATRIX", hud)
+        self.assertIn("GOD TIER", hud)
+        self.assertIn("Monetization:", hud)
+
         healed_snap = dict(snap, render={"ok": True, "healed": True, "cloud_percent": 80})
         healed_hud = watchdog.format_scifi_hud(healed_snap)
         self.assertIn("Sovereign Army", healed_hud)

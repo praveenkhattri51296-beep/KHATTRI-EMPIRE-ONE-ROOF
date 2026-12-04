@@ -127,7 +127,10 @@
     const pctMap = { CH1: pcts.ch1, CH2: pcts.ch2, CH3: pcts.ch3, FACEBOOK: pcts.fb, INSTAGRAM: pcts.ig, TRADING: pcts.trade };
     const cloud24 = roof.no_laptop_24x7 && typeof roof.no_laptop_24x7 === 'object' ? roof.no_laptop_24x7 : null;
     const cloudNote = cloud24 ? ` · no_laptop_24x7=${cloud24.passed}/${cloud24.total} (${cloud24.percent}%)` : '';
-    summary.textContent = `${text(roof.state)} · contracts_valid=${Boolean(roof.contracts_valid)} · publish_authorized=${Boolean(roof.publish_authorized)} · trading_unlocked=${Boolean(roof.trading_unlocked)}${cloudNote}`;
+    const hud = roof.sovereign_hud && typeof roof.sovereign_hud === 'object' ? roof.sovereign_hud : null;
+    const hudPillars = hud && hud.pillars && typeof hud.pillars === 'object' ? hud.pillars : {};
+    const hudNote = hud && hud.team_note ? ` · ${text(hud.team_note)}` : '';
+    summary.textContent = `${text(roof.state)} · contracts_valid=${Boolean(roof.contracts_valid)} · publish_authorized=${Boolean(roof.publish_authorized)} · trading_unlocked=${Boolean(roof.trading_unlocked)}${cloudNote}${hudNote}`;
     lanesEl.replaceChildren();
     for (const key of ['CH1', 'CH2', 'CH3', 'FACEBOOK', 'INSTAGRAM', 'TRADING']) {
       const info = lanes[key];
@@ -137,7 +140,10 @@
       const head = document.createElement('div');
       head.className = 'runtime-heading';
       const pct = typeof pctMap[key] === 'number' ? ` (${pctMap[key]}%)` : '';
-      head.textContent = `${key}${pct}`;
+      const tierKey = key === 'FACEBOOK' ? 'Facebook' : (key === 'INSTAGRAM' ? 'Instagram' : (key === 'TRADING' ? 'Trading' : key));
+      const tierInfo = hudPillars[tierKey] && typeof hudPillars[tierKey] === 'object' ? hudPillars[tierKey] : null;
+      const tierTag = tierInfo && tierInfo.tier ? ` · ${tierInfo.tier}` : '';
+      head.textContent = `${key}${pct}${tierTag}`;
       const val = document.createElement('div');
       val.className = 'runtime-value';
       val.textContent = text(info.state);

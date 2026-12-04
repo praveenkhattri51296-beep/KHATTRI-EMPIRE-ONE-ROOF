@@ -27,6 +27,7 @@ from scripts import (  # noqa: E402
     empire_supermax_gpu_team,
     facebook_readiness_gate,
     instagram_readiness_gate,
+    owner_priority_loyalty_gate,
     sovereign_empire_vault_audit,
 )
 
@@ -37,6 +38,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     supermax = empire_supermax_gpu_team.evaluate(root)
     growth = empire_growth_self_repair_loop.evaluate(root)
     vaults = sovereign_empire_vault_audit.audit_all_vaults(root)
+    loyalty = owner_priority_loyalty_gate.evaluate(root)
     animatic_qc = ch2_automated_animatic_qc.evaluate_animatic_qc(
         root / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
     )
@@ -50,12 +52,14 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         and bool(tight_sync.get("ok"))
         and bool(supermax.get("ok"))
         and bool(vaults.get("ok"))
+        and bool(loyalty.get("ok"))
         and bool(animatic_qc.get("ok"))
     )
 
     return {
         "schema": "KHATTRI_EMPIRE_AUTO_ADVANCE_V1",
         "ok": all_machine_checks_pass,
+        "owner_loyalty": loyalty.get("loyalty_state"),
         "machine_gates": {
             "quality_10x_5ch": q10x.get("ok"),
             "tight_sync_score": tight_sync.get("tight_sync_score"),

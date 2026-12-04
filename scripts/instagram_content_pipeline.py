@@ -47,10 +47,10 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
 
     disclosed = bool(persona.get("disclosed_as_ai") is True)
     caption = (
-        "Behind the scenes with the Toonbaazi crew \u2014 this is an AI-animated short "
-        "from our studio, made with disclosed AI tools. More clips coming soon."
+        "Inside Khattri Visual Desk \u2014 an original AI-animated visual story "
+        "crafted independently by our studio using disclosed AI tools. Fresh drops daily."
         if disclosed else
-        "New clip from the Toonbaazi crew."
+        "New original visual story from Khattri Visual Desk."
     )
     asset = {
         "slot_id": slot_id,

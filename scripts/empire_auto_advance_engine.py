@@ -47,6 +47,16 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     ig_gate = instagram_readiness_gate.evaluate(root)
     fb_gate = facebook_readiness_gate.evaluate(root)
 
+    ig_airgap_files = (
+        root / "scripts" / "instagram_content_pipeline.py",
+        root / "instagram" / "production" / "drafts" / "IG-DRAFT-001.json",
+        root / "instagram" / "production" / "first-post-manifest.json",
+    )
+    instagram_airgap_clean = all(
+        (not p.is_file()) or ("toonbaazi" not in p.read_text(encoding="utf-8").casefold())
+        for p in ig_airgap_files
+    )
+
     all_machine_checks_pass = (
         bool(q10x.get("ok"))
         and bool(tight_sync.get("ok"))
@@ -54,6 +64,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         and bool(vaults.get("ok"))
         and bool(loyalty.get("ok"))
         and bool(animatic_qc.get("ok"))
+        and instagram_airgap_clean
     )
 
     return {
@@ -68,6 +79,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "ch2_animatic_qc": animatic_qc.get("verdict"),
             "vault_170_layers_ok": vaults.get("ok"),
             "self_repair_channels_wired": f"{growth.get('channels_wired')}/{growth.get('total_channels')}",
+            "instagram_airgap_clean": instagram_airgap_clean,
         },
         "channel_readiness": {
             "CH1": {"state": "AUTO_LIVE", "score": "100/100"},

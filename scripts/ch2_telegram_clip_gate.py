@@ -254,12 +254,34 @@ def notify(token: str, chat_id: str, text: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--request-clip", metavar="MP4_PATH", help="Send one idempotent Telegram Accept/Reject button for a sample clip file")
+    parser.add_argument("--episode", default="tb-s01e01", help="Episode identifier for --request-clip (default: tb-s01e01)")
+    parser.add_argument("--clip-seconds", type=int, default=35, help="Sample clip length in seconds (default: 35)")
     parser.add_argument("--poll", action="store_true", help="Check Telegram for a new owner tap")
     parser.add_argument("--status", metavar="SHA256", help="Print approval status for one clip hash")
     parser.add_argument("--autonomy-status", action="store_true", help="Print whether CH2 autonomy is unlocked")
     args = parser.parse_args(argv)
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if args.request_clip:
+        clip_path = Path(args.request_clip)
+        if not clip_path.is_file():
+            print(json.dumps({"ok": False, "reason": f"clip_not_found:{clip_path}"}))
+            return 1
+        if not token or not chat_id:
+            print(json.dumps({"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}))
+            return 1
+        digest = hashlib.sha256(clip_path.read_bytes()).hexdigest()
+        sent = request_clip_approval(
+            token,
+            chat_id,
+            clip_sha256=digest,
+            episode=args.episode,
+            clip_seconds=args.clip_seconds,
+            drive_or_file_reference=str(clip_path.name),
+        )
+        print(json.dumps({"ok": sent, "clip_sha256": digest, "episode": args.episode, "ch2_autonomy_unlocked": autonomy_unlocked()}))
+        return 0 if sent else 1
     if args.poll:
         if not token or not chat_id:
             print(json.dumps({"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}))

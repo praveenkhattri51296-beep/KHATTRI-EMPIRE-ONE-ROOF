@@ -3,7 +3,7 @@
 drafts before any human or notification ever sees them.
 
 This is Instagram's own gate, shaped around Instagram's own decided strategy:
-a *disclosed* AI/animated brand extension of Toonbaazi (see
+a *disclosed* standalone AI visual storydesk (see
 config/instagram-persona-strategy.json) — the undisclosed human-passing
 avatar option was already rejected for policy/takedown risk, so this gate
 actively enforces the disclosure instead of trusting it stays true forever.

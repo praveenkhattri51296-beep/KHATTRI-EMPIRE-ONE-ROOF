@@ -171,6 +171,7 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertEqual(adv["owner_loyalty"], "100%_OWNER_KHATTRI_PRIORITY_LOCKED")
         self.assertEqual(adv["machine_gates"]["tight_sync_score"], "75/75")
         self.assertEqual(adv["machine_gates"]["supermax_60fps_channels"], 5)
+        self.assertTrue(adv["machine_gates"]["instagram_airgap_clean"])
         self.assertIs(adv["honesty_boundaries"]["forges_human_approvals_or_secrets"], False)
         self.assertIs(adv["honesty_boundaries"]["authorizes_publish"], False)
 
@@ -180,6 +181,11 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
         self.assertEqual(res["supreme_owner"], "KHATTRI")
         self.assertEqual(res["loyalty_state"], "100%_OWNER_KHATTRI_PRIORITY_LOCKED")
         self.assertTrue(all(res["checks"].values()))
+
+    def test_ch2_telegram_clip_gate_request_clip_requires_existing_file_and_creds(self) -> None:
+        from scripts import ch2_telegram_clip_gate
+
+        self.assertEqual(ch2_telegram_clip_gate.main(["--request-clip", "/nonexistent/sample.mp4"]), 1)
 
 
 if __name__ == "__main__":

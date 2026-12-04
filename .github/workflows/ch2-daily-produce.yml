@@ -78,6 +78,22 @@ jobs:
             --rehearsal-tts \
             --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
 
+      - name: Send or poll 1-time CH2 sample clip Telegram approval when configured
+        if: ${{ always() }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          SAMPLE="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
+          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            if [ -f "$SAMPLE" ]; then
+              python3 scripts/ch2_telegram_clip_gate.py --request-clip "$SAMPLE" --episode "${EPISODE_ID}" --clip-seconds 35 || true
+            fi
+            python3 scripts/ch2_telegram_clip_gate.py --poll || true
+          else
+            echo "Telegram secrets not configured in this repo yet; skipping sample-clip Telegram request/poll."
+          fi
+
       - name: Look for an already-rendered episode video waiting in the inbox
         id: find_video
         run: |
@@ -117,6 +133,15 @@ jobs:
             --package "${{ steps.find_video.outputs.package }}" \
             --video "${{ steps.find_video.outputs.video }}" \
             ${{ inputs.dry_run == true && '--dry-run' || '' }}
+
+      - name: Upload CH2 autopilot and sample-clip artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ch2-autopilot-produce-${{ github.run_id }}
+          path: runtime/ch2-autopilot/
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Upload run artifacts (owner review copy)
         if: always()

@@ -1,0 +1,22 @@
+{
+  "schema": "FACEBOOK_VOICE_IDENTITY_V1",
+  "channel": "Facebook",
+  "host_name": "FACEBOOK_STORY_NARRATOR",
+  "voice_id": "fb-story-hinglish-warm-v1",
+  "tts_engine_cpu_fallback": "hi-IN-MadhurNeural",
+  "tts_engine_gpu_studio": "chatterbox-tts-story-warm",
+  "identity_state": "SYSTEM_LOCKED_AIRGAPPED_CAPTION_FIRST",
+  "airgap_rule": "RULE_15_ZERO_MIX_WITH_CH1_CH3_IG_HASH_BOUND_CH2_CROSSPOST_ONLY",
+  "audio_mastering": {
+    "sample_rate_hz": 48000,
+    "channels": 2,
+    "target_loudness_lufs": -14.0,
+    "true_peak_db": -1.5,
+    "muted_autoplay_3s_visual_hook": true
+  },
+  "decided_by": "autonomous_facebook_crew_pod",
+  "boundaries": {
+    "authorizes_publish": false,
+    "bypasses_ch2_hash_release_contract": false
+  }
+}

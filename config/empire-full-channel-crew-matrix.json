@@ -1,0 +1,111 @@
+{
+  "schema": "KHATTRI_EMPIRE_FULL_CHANNEL_CREW_MATRIX_V1",
+  "version": 1,
+  "total_empire_workforce": 200,
+  "airgap_law": "RULE_15_STRICT_ZERO_MIX_ACROSS_ALL_FIVE_CHANNELS",
+  "micro_specialties_covered": [
+    "voice_casting_and_multi_speaker_tts",
+    "audio_mastering_14_lufs_and_foley",
+    "lip_sync_visemes_and_musetalk",
+    "eye_blinks_and_liveportrait_acting",
+    "smooth_eased_motion_and_rife_60fps",
+    "script_hook_and_retention_pacing",
+    "subtitles_and_kinetic_captions",
+    "thumbnail_title_packaging_ctr",
+    "fact_check_and_rights_ledger",
+    "strict_qc_self_repair_and_trash_purge",
+    "24x7_cloud_watchdog_and_autoheal",
+    "200_team_unlist_quorum_and_vault_audit"
+  ],
+  "channels": {
+    "CH1": {
+      "channel_name": "Unfortunately Human",
+      "allocated_crew_count": 40,
+      "voice_config": "RULE_12_VOICE_A_DARK_REFINED",
+      "assembler": "scripts/ch1_video_assembler.py",
+      "quality_and_safety_gate": "scripts/ch1_control_gate.py",
+      "daily_workflow": ".github/workflows/ch1-daily-produce.yml",
+      "gpu_studio_hook": "colab/empire_free_gpu_studio.ipynb",
+      "dedicated_micro_specialists": {
+        "voice_and_narration": ["voice_performance", "ch1_dark_narration_master"],
+        "audio_and_binaural_sfx": ["sound_director", "ch1_binaural_suspense_engineer"],
+        "visuals_and_motion": ["cinematic_director", "ch1_parallax_60fps_editor"],
+        "script_and_hook": ["mystery_architect", "retention_engineer"],
+        "packaging_and_ctr": ["packaging_lab", "ch1_curiosity_thumbnail_designer"],
+        "rights_and_qc": ["policy_rights", "originality_guard", "red_team"],
+        "self_repair_and_unlist": ["autonomous_unlist_quorum", "video_performance_self_improver"]
+      }
+    },
+    "CH2": {
+      "channel_name": "Toonbaazi",
+      "allocated_crew_count": 60,
+      "voice_config": "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json",
+      "assembler": "scripts/ch2_video_assembler.py",
+      "quality_and_safety_gate": "scripts/ch2_control_gate.py",
+      "daily_workflow": ".github/workflows/ch2-daily-produce.yml",
+      "gpu_studio_hook": "toonbaazi/colab/ch2_free_gpu_studio.ipynb",
+      "dedicated_micro_specialists": {
+        "voice_and_multi_speaker_mix": ["voice_performance", "ch2_4cast_dialogue_mixer"],
+        "audio_foley_and_rain_sfx": ["sound_director", "ch2_monsoon_cafe_foley_engineer"],
+        "lip_sync_and_blinking": ["animation_director", "ch2_musetalk_viseme_director", "ch2_liveportrait_blink_lead"],
+        "motion_and_60fps": ["cinematic_director", "ch2_rife_60fps_interpolator"],
+        "script_comedy_and_subtitles": ["showrunner", "comedy_room", "dark_comedy_editor", "localization_accessibility_editor"],
+        "packaging_and_continuity": ["packaging_lab", "continuity_editor", "costume_design"],
+        "rights_and_qc": ["rights_agent", "originality_guard", "red_team", "final_editor"],
+        "self_repair_and_unlist": ["autonomous_unlist_quorum", "empire_growth_self_repair_loop"]
+      }
+    },
+    "CH3": {
+      "channel_name": "CH3 Research Desk",
+      "allocated_crew_count": 35,
+      "voice_config": "config/ch3-voice-identity.json",
+      "assembler": "scripts/ch3_asset_render_engine.py",
+      "quality_and_safety_gate": "scripts/ch3_quality_gate.py",
+      "daily_workflow": ".github/workflows/ch3-daily-produce.yml",
+      "gpu_studio_hook": "colab/empire_free_gpu_studio.ipynb",
+      "dedicated_micro_specialists": {
+        "voice_and_narration": ["ch3_disclosed_ai_narrator_lead", "voice_performance"],
+        "audio_mastering": ["sound_director", "ch3_14lufs_clarity_engineer"],
+        "visuals_and_visemes": ["ch3_kinetic_data_card_animator", "ch3_viseme_sync_operator"],
+        "trend_research_and_citations": ["ch3_trend_radar", "ch3_citation_fact_verifier"],
+        "script_and_hook": ["story_architect", "retention_engineer"],
+        "rights_and_qc": ["ch3_rights_ledger_guard", "ch3_publish_authority_guard"],
+        "self_repair_and_unlist": ["autonomous_unlist_quorum", "video_performance_self_improver"]
+      }
+    },
+    "Instagram": {
+      "channel_name": "Instagram Reels",
+      "allocated_crew_count": 35,
+      "voice_config": "config/instagram-voice-identity.json",
+      "assembler": "scripts/instagram_asset_render_engine.py",
+      "quality_and_safety_gate": "scripts/instagram_quality_gate.py",
+      "daily_workflow": ".github/workflows/instagram-daily-produce.yml",
+      "gpu_studio_hook": "colab/empire_free_gpu_studio.ipynb",
+      "dedicated_micro_specialists": {
+        "voice_and_snappy_tts": ["ig_reels_voice_director", "voice_performance"],
+        "audio_and_beat_sfx": ["sound_director", "ig_beat_whoosh_engineer"],
+        "lip_sync_and_9_16_visuals": ["animation_director", "ig_vertical_viseme_animator"],
+        "hooks_captions_and_loops": ["ig_1_5s_hook_specialist", "ig_seamless_loop_editor", "ig_bold_hinglish_captioner"],
+        "rights_disclosure_and_funnel": ["policy_rights", "ig_ai_disclosure_and_dm_shield"],
+        "self_repair_and_unlist": ["autonomous_unlist_quorum", "empire_growth_self_repair_loop"]
+      }
+    },
+    "Facebook": {
+      "channel_name": "Facebook Video & Crosspost",
+      "allocated_crew_count": 30,
+      "voice_config": "config/facebook-voice-identity.json",
+      "assembler": "scripts/facebook_content_pipeline.py",
+      "quality_and_safety_gate": "scripts/facebook_quality_gate.py",
+      "daily_workflow": ".github/workflows/facebook-daily-produce.yml",
+      "gpu_studio_hook": "colab/empire_free_gpu_studio.ipynb",
+      "dedicated_micro_specialists": {
+        "voice_and_story_narration": ["fb_story_voice_lead", "voice_performance"],
+        "audio_and_caption_first": ["sound_director", "fb_14lufs_story_mixer"],
+        "visuals_and_3s_muted_hook": ["cinematic_director", "fb_muted_autoplay_hook_editor"],
+        "crosspost_hash_and_copy": ["fb_hash_bound_ch2_verifier", "fb_share_payoff_writer"],
+        "rights_and_payout_guard": ["policy_rights", "fb_4engine_payout_compliance_guard"],
+        "self_repair_and_unlist": ["autonomous_unlist_quorum", "empire_growth_self_repair_loop"]
+      }
+    }
+  }
+}

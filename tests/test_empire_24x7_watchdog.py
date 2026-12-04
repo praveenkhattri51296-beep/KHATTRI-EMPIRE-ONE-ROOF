@@ -17,10 +17,13 @@ class Empire24x7WatchdogTests(unittest.TestCase):
         self.assertIs(snap["honesty_boundaries"]["calls_telegram_get_updates"], False)
         self.assertIs(snap["honesty_boundaries"]["authorizes_publish"], False)
         hud = watchdog.format_scifi_hud(snap)
-        self.assertIn("KHATTRI EMPIRE // 24×7 TELEMETRY HUD", hud)
+        self.assertIn("KHATTRI EMPIRE // SOVEREIGN HUD", hud)
         self.assertIn("CH1", hud)
         self.assertIn("CH2", hud)
         self.assertIn("CH3", hud)
+        healed_snap = dict(snap, render={"ok": True, "healed": True, "cloud_percent": 80})
+        healed_hud = watchdog.format_scifi_hud(healed_snap)
+        self.assertIn("Sovereign Army", healed_hud)
 
     def test_zero_spam_skips_repeat_ok_state_and_notifies_on_alert_or_force(self) -> None:
         snap = watchdog.collect_snapshot(skip_network=True)

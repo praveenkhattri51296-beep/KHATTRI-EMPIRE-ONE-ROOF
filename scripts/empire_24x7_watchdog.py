@@ -143,6 +143,18 @@ def collect_snapshot(
     }
 
 
+_GREEN_LINES = (
+    "Bhai kaam top level ka chal raha hai — aap chill karo, Sovereign Army 24×7 tainaat hai ⚡",
+    "Sab systems green, zero rukawat — next level kaam bina ruke chal raha hai 🛸",
+    "Empire full speed par hai bhai — har pillar tight, kaam ekdum solid 🔥",
+)
+
+_HEALED_LINES = (
+    "Chhota error aaya tha bhai, Sovereign Army ne khud maintenance karke thik kar diya — aap aaraam karo 🛠️⚡",
+    "Render thoda sust hua tha, apki Sovereign Army ne auto-heal karke wapas top speed par daal diya ⚡",
+)
+
+
 def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -> str:
     render = snapshot.get("render") or {}
     ch = snapshot.get("channels") or {}
@@ -150,25 +162,33 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
     heal_tag = " ⚡AUTO-HEALED" if render.get("healed") else ""
     cloud_pct = render.get("cloud_percent")
     cloud_line = f"{cloud_pct}% 24/7 Cloud" if cloud_pct is not None else "80% 24/7 Cloud"
+    seed = int(hashlib.sha256(str(snapshot.get("checked_at_utc", "")).encode()).hexdigest()[:8], 16)
+
+    if not render.get("ok"):
+        status_note = f"⚠️ *Sovereign Army Alert:* `{render.get('reason', 'unknown')}`"
+    elif render.get("healed"):
+        status_note = f"🛠️ _{_HEALED_LINES[seed % len(_HEALED_LINES)]}_"
+    else:
+        status_note = f"⚡ _{_GREEN_LINES[seed % len(_GREEN_LINES)]}_"
 
     lines = [
-        "🛸 *KHATTRI EMPIRE // 24×7 TELEMETRY HUD*",
-        f"━━━━━━━━━━━━━━━━━━━━",
+        "🛸 *KHATTRI EMPIRE // SOVEREIGN HUD*",
+        "━━━━━━━━━━━━━━━━━━━━",
+        status_note,
+        "",
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
-        f"🛡 *Safety Shield:* `LOCKED` (`publish=false`)",
+        "🛡 *Safety Shield:* `LOCKED` (`publish=false`)",
         f"🎛 *Control Panel:* `{'GREEN' if snapshot.get('panel_ok') else 'CHECK'}`",
         "",
         "📡 *PILLAR MATRIX*",
-        f"• *CH1:* `🟢 100% AUTO-LIVE`",
-        f"• *CH2:* `🟡 V3 READY` _(EP01 clip/rights pending)_",
+        "• *CH1:* `🟢 100% AUTO-LIVE`",
+        "• *CH2:* `🟡 V3 READY` _(EP01 clip/rights pending)_",
         f"• *CH3:* `🟢 {ch.get('CH3', {}).get('score', '100/100')}`",
         f"• *IG:*  `🟢 {ch.get('Instagram', {}).get('score', '100/100')}`",
         f"• *FB:*  `🟡 {ch.get('Facebook', {}).get('score', '80/100')}`",
-        f"━━━━━━━━━━━━━━━━━━━━",
+        "━━━━━━━━━━━━━━━━━━━━",
         f"🔖 `MODE:{mode}` • `SIG:{snapshot.get('fingerprint', '0000')}`",
     ]
-    if not render.get("ok"):
-        lines.append(f"⚠️ *Root Cause:* `{render.get('reason', 'unknown')}`")
     return "\n".join(lines)
 
 

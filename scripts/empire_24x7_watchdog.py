@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
 from scripts import (  # noqa: E402
     agent_hiring_board,
     ch3_readiness_gate,
+    empire_free_gpu_bridge,
     empire_growth_self_repair_loop,
     facebook_readiness_gate,
     instagram_readiness_gate,
@@ -162,11 +163,17 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     hiring = agent_hiring_board.evaluate(root)
     growth = empire_growth_self_repair_loop.evaluate(root)
     treasury = sovereign_treasury_ledger.audit_vault_layers(root)
+    free_gpu = empire_free_gpu_bridge.probe_status(root=root, timeout=2.0)
     master_vault = growth.get("master_vault_audit") or {}
     full_sync = growth.get("full_sync_audit") or {}
     return {
         "pillars": pillars,
         "auto_24x7_lanes": {"live": auto_live_count, "total": 5, "percent": int(round((auto_live_count / 5) * 100))},
+        "free_gpu_bridge": {
+            "mode": free_gpu.get("mode"),
+            "remote_gpu_online": bool(free_gpu.get("remote_gpu_online")),
+            "total_cached_keyframes": int(free_gpu.get("total_cached_keyframes") or 0),
+        },
         "research_highlight": top_research or "CH3 Live RSS + IG Cinema + CH2 Studio active",
         "monetization_status": studio_status,
         "treasury_vault": {
@@ -490,7 +497,14 @@ def send_telegram_hud(text: str, token: str, chat_id: str) -> dict[str, Any]:
         return {"sent": False, "reason": f"{type(exc).__name__}: {exc}"}
 
 
-def should_notify(snapshot: dict[str, Any], prev_fingerprint: str | None, *, force: bool = False) -> bool:
+def should_notify(
+    snapshot: dict[str, Any],
+    prev_fingerprint: str | None,
+    *,
+    force: bool = False,
+    last_heartbeat_utc: str | None = None,
+    heartbeat_hours: float = 6.0,
+) -> bool:
     if force:
         return True
     render = snapshot.get("render") or {}
@@ -506,6 +520,14 @@ def should_notify(snapshot: dict[str, Any], prev_fingerprint: str | None, *, for
         return True
     if prev_fingerprint and prev_fingerprint != snapshot.get("fingerprint"):
         return True
+    if last_heartbeat_utc:
+        try:
+            prev_dt = datetime.fromisoformat(last_heartbeat_utc.replace("Z", "+00:00"))
+            age_hours = (datetime.now(timezone.utc) - prev_dt).total_seconds() / 3600.0
+            if age_hours >= heartbeat_hours:
+                return True
+        except Exception:
+            return True
     return False
 
 
@@ -515,10 +537,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notify", action="store_true", help="Send Telegram HUD only on alert/change (or with --force)")
     parser.add_argument("--force", action="store_true", help="Force sending sci-fi HUD card")
     parser.add_argument("--out", type=Path, default=ROOT / "runtime" / "watchdog" / "snapshot.json")
+    parser.add_argument("--state-file", type=Path, default=None, help="Optional persistent heartbeat state JSON")
     args = parser.parse_args(argv)
 
     prev_fp = None
-    if args.out.is_file():
+    last_hb = None
+    if args.state_file and args.state_file.is_file():
+        try:
+            st_doc = json.loads(args.state_file.read_text(encoding="utf-8"))
+            prev_fp = st_doc.get("fingerprint")
+            last_hb = st_doc.get("last_heartbeat_utc")
+        except Exception:
+            pass
+    elif args.out.is_file():
         try:
             prev_fp = json.loads(args.out.read_text(encoding="utf-8")).get("fingerprint")
         except Exception:
@@ -530,7 +561,7 @@ def main(argv: list[str] | None = None) -> int:
     snap["hud_preview"] = hud
     snap["separate_notifications_preview"] = extra_alerts
 
-    if args.notify and should_notify(snap, prev_fp, force=args.force):
+    if args.notify and should_notify(snap, prev_fp, force=args.force, last_heartbeat_utc=last_hb):
         token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
         main_res = send_telegram_hud(hud, token, chat_id)
@@ -552,7 +583,36 @@ def main(argv: list[str] | None = None) -> int:
             snap["gmail"] = one_roof_gmail_notifier.maybe_send_digest(snap, force=args.force)
         except Exception as exc:  # noqa: BLE001
             snap["gmail"] = {"sent": False, "reason": f"gmail_hook_error:{type(exc).__name__}"}
+
+        if args.state_file and (main_res.get("sent") or (snap.get("gmail") or {}).get("sent")):
+            args.state_file.parent.mkdir(parents=True, exist_ok=True)
+            args.state_file.write_text(
+                json.dumps(
+                    {
+                        "schema": "WATCHDOG_HEARTBEAT_V1",
+                        "fingerprint": snap.get("fingerprint"),
+                        "last_heartbeat_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
     else:
+        if args.state_file and not args.state_file.is_file():
+            args.state_file.parent.mkdir(parents=True, exist_ok=True)
+            args.state_file.write_text(
+                json.dumps(
+                    {
+                        "schema": "WATCHDOG_HEARTBEAT_V1",
+                        "fingerprint": snap.get("fingerprint"),
+                        "last_heartbeat_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
         snap["telegram"] = {"sent": False, "reason": "no_state_change_zero_spam"}
         snap["gmail"] = {"sent": False, "reason": "no_state_change_zero_spam"}
 

@@ -17,7 +17,7 @@ on:
         default: true
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -48,13 +48,30 @@ jobs:
           GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+          FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}
         run: |
           set -euo pipefail
           FORCE_FLAG=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.send_hud }}" != "false" ]; then
             FORCE_FLAG="--force"
           fi
-          python3 scripts/empire_24x7_watchdog.py --notify $FORCE_FLAG --out runtime/watchdog/snapshot.json
+          python3 scripts/empire_24x7_watchdog.py --notify $FORCE_FLAG --state-file state/watchdog-heartbeat.json --out runtime/watchdog/snapshot.json
+
+      - name: Persist Watchdog 6h heartbeat state
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          f="state/watchdog-heartbeat.json"
+          if [ ! -f "$f" ] || [ -z "$(git status --porcelain -- "$f")" ]; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "Watchdog: persist 6h heartbeat state [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
 
       - name: Upload watchdog telemetry snapshot
         if: always()

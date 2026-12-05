@@ -57,6 +57,9 @@ jobs:
           GH_SECRETS_SYNC_TOKEN: ${{ secrets.GH_SECRETS_SYNC_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           set -euo pipefail
           python3 scripts/empire_token_lifecycle.py --notify --out runtime/token-lifecycle/report.json

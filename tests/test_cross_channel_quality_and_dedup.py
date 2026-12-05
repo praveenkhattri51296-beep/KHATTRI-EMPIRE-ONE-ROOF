@@ -167,7 +167,7 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                     facebook_graph_publish.publish_video(bad_video, root=root)
                 self.assertIn("persistent_dedup_blocked", str(ctx_dup_fb.exception))
 
-    def test_ch1_short_titles_are_unique_and_voiceover_falls_back_to_gtts_on_403(self) -> None:
+    def test_ch1_short_titles_are_unique_and_voiceover_fails_closed_without_gtts(self) -> None:
         doc = {
             "topic_id": "darvo",
             "topic_title": "DARVO",
@@ -188,18 +188,60 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
         async def _raise_403(*args, **kwargs):
             raise RuntimeError("403 Forbidden")
 
-        def _fake_gtts(text: str, out_path: Path) -> None:
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_bytes(b"GTTS-AUDIO-OK")
-
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "voice.mp3"
-            with mock.patch.object(ch1_voiceover, "_synthesize", _raise_403), \
-                 mock.patch.object(ch1_voiceover, "_gtts_synthesize", _fake_gtts):
-                res = ch1_voiceover.synthesize_to_file("Test line.", out)
-            self.assertTrue(res["ok"])
-            self.assertEqual(res["provider"], "gtts:en")
-            self.assertTrue(out.is_file())
+            with mock.patch.object(ch1_voiceover, "_synthesize", _raise_403):
+                with self.assertRaises(ch1_voiceover.VoiceoverError):
+                    ch1_voiceover.synthesize_to_file("Test line.", out)
+
+    def test_studio_quality_upgrades_across_ch1_ch3_and_ig(self) -> None:
+        from scripts import ch1_script_writer, empire_studio_assets
+
+        # 1. CH1 spoken narration contains zero literal "- " markdown bullets
+        topic = json.loads((ROOT / "config" / "ch1-topic-bank.json").read_text(encoding="utf-8"))["topics"][0]
+        long_doc = ch1_script_writer.build_long_script(topic)
+        for line in long_doc["narration_text"].splitlines():
+            self.assertFalse(line.lstrip().startswith("- "), f"Bullet prefix leaked into TTS narration: {line!r}")
+
+        # 2. CH3 live feed emits 6 clean documentary shots with image_prompt + zero robotic boilerplate
+        draft = ch3_live_feed.build_ch3_draft_from_item(
+            {
+                "source_name": "NASA Breaking News",
+                "title": "James Webb Telescope Detects Surprising Atmospheric Carbon Signature on Distant Exoplanet",
+                "url": "https://nasa.gov/webb-carbon",
+                "summary": "Astronomers measured unexpected methane and carbon dioxide ratios using infrared spectroscopy.",
+                "edition_index": 3,
+            },
+        )
+        self.assertGreaterEqual(len(draft["shots"]), 6)
+        joined = json.dumps(draft)
+        for banned in ("SOURCE:", "CORE FINDING", "PRIMARY SOURCE VERIFIED", "LOG:", "VERIFIED SOURCE LOG"):
+            self.assertNotIn(banned, joined)
+        for shot in draft["shots"]:
+            self.assertTrue(shot.get("image_prompt"))
+            self.assertTrue(shot.get("editorial_query"))
+
+        # 3. Studio caption timing + clean display text
+        cues = empire_studio_assets.build_word_timed_captions(
+            "Stop paying five hundred dollars per video right now.",
+            1.0,
+            5.0,
+            words_per_cue=3,
+        )
+        self.assertGreaterEqual(len(cues), 3)
+        self.assertAlmostEqual(cues[0]["start"], 1.0, places=3)
+        self.assertAlmostEqual(cues[-1]["end"], 5.0, places=3)
+        cleaned = empire_studio_assets.clean_display_text("SOURCE: NASA Breaking News - Core Finding")
+        self.assertNotIn("SOURCE:", cleaned)
+        self.assertNotIn("CORE FINDING", cleaned.upper())
+
+        # 4. Airgapped distinct neural voices across CH1 / CH3 / IG (zero invalid NeerjaExpressive)
+        ig_voice = json.loads((ROOT / "config" / "instagram-voice-identity.json").read_text(encoding="utf-8"))
+        self.assertNotEqual(ig_voice["tts_engine_cpu_fallback"], "en-IN-NeerjaExpressiveNeural")
+        self.assertEqual(
+            len({ch1_voiceover.DEFAULT_VOICE, ch3_asset_render_engine.CH3_TTS_VOICE, ig_voice["tts_engine_cpu_fallback"]}),
+            3,
+        )
 
     def test_instagram_pipeline_skips_topics_already_in_render_dedup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -330,7 +330,7 @@ def produce_first_asset(
     return {"ok": True, "manifest_written": True, "manifest_path": str(manifest_path), "render": render}
 
 
-CH3_TTS_VOICE = "en-US-GuyNeural"
+CH3_TTS_VOICE = "en-US-BrianMultilingualNeural"
 CH3_CINEMA_FPS = 24
 CH3_FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -339,7 +339,22 @@ CH3_FONT_CANDIDATES = (
 )
 
 
+def _ch3_studio_mod():
+    try:
+        from scripts import empire_studio_assets as studio
+
+        return studio
+    except Exception:
+        try:
+            return _load_sibling("empire_studio_assets.py")
+        except Exception:
+            return None
+
+
 def _ch3_load_font(size: int):
+    studio = _ch3_studio_mod()
+    if studio is not None:
+        return studio.load_bold_font(size)
     import os
     from PIL import ImageFont
 
@@ -358,7 +373,7 @@ def _ch3_load_font(size: int):
 async def _ch3_edge_tts_save(text: str, voice: str, out_mp3: Path) -> None:
     import edge_tts  # type: ignore
 
-    comm = edge_tts.Communicate(text, voice)
+    comm = edge_tts.Communicate(text, voice, rate="+4%")
     await comm.save(str(out_mp3))
 
 
@@ -372,35 +387,27 @@ def _ch3_pad_wav(out_wav: Path, dur_s: float, cut_times: list[float] | None = No
     sr = 48000
     n = max(1, int(round(dur_s * sr)))
     t = np.linspace(0.0, dur_s, n, endpoint=False, dtype=np.float32)
-    # Deep investigative documentary tension drone (48Hz + 72Hz)
+    # Subtle low-level investigative cinema bed (under -26 dB)
     lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.14 * t)
-    pad = (0.65 * np.sin(2.0 * np.pi * 48.0 * t) + 0.35 * np.sin(2.0 * np.pi * 72.0 * t)) * lfo
+    pad = (0.65 * np.sin(2.0 * np.pi * 55.0 * t) + 0.35 * np.sin(2.0 * np.pi * 82.4 * t)) * lfo
 
-    # Subtle sonar radar ping on each shot cut
     if cut_times:
         for ct in cut_times:
             if ct <= 0.05 or ct >= dur_s - 0.15:
                 continue
             s0 = int(ct * sr)
-            ping_len = min(n - s0, int(0.28 * sr))
+            ping_len = min(n - s0, int(0.24 * sr))
             if ping_len > 16:
                 pt = np.linspace(0.0, ping_len / sr, ping_len, endpoint=False, dtype=np.float32)
-                ping = np.sin(2.0 * np.pi * 1046.5 * pt) * np.exp(-15.0 * pt)
-                pad[s0 : s0 + ping_len] += 0.32 * ping
+                ping = np.sin(2.0 * np.pi * 659.25 * pt) * np.exp(-16.0 * pt)
+                pad[s0 : s0 + ping_len] += 0.20 * ping
 
-    pcm = np.clip(pad * 0.058 * 32767.0, -32767, 32767).astype(np.int16)
+    pcm = np.clip(pad * 0.042 * 32767.0, -32767, 32767).astype(np.int16)
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
         wf.setsampwidth(2)
         wf.setframerate(sr)
         wf.writeframes(np.column_stack((pcm, pcm)).tobytes())
-
-
-def _ch3_gtts_save(text: str, out_mp3: Path) -> None:
-    from gtts import gTTS  # type: ignore
-
-    tts = gTTS(text=text, lang="en", tld="com", slow=False)
-    tts.save(str(out_mp3))
 
 
 def _ch3_synthesize_audio(
@@ -411,87 +418,45 @@ def _ch3_synthesize_audio(
     work_dir: Path,
     enable_tts: bool = True,
 ) -> tuple[Path | None, list[tuple[float, float]], bool, str]:
-    import asyncio
-    import time
     import wave
-    import numpy as np
 
+    studio = _ch3_studio_mod()
     windows: list[tuple[float, float]] = []
     shot_wavs: list[Path] = []
     used_tts = False
     tts_provider = "none"
 
-    if enable_tts:
-        voices_to_try = list(dict.fromkeys([voice, "en-US-AndrewMultilingualNeural", "en-US-BrianNeural"]))
-        for engine_name in ("edge_tts", "gtts"):
-            if engine_name == "edge_tts":
-                for candidate_voice in voices_to_try:
-                    for attempt in range(2):
-                        try:
-                            candidate_wavs: list[Path] = []
-                            for idx, shot in enumerate(shots):
-                                text = str(shot.get("narration") or shot.get("caption") or "").strip()
-                                if not text:
-                                    raise RuntimeError("empty_shot_narration")
-                                mp3_path = work_dir / f"ch3_shot_{idx}.mp3"
-                                raw_wav = work_dir / f"ch3_shot_{idx}_raw.wav"
-                                padded_wav = work_dir / f"ch3_shot_{idx}.wav"
-                                asyncio.run(_ch3_edge_tts_save(text, candidate_voice, mp3_path))
-                                if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
-                                    raise RuntimeError("empty_tts_output")
-                                subprocess.run(
-                                    [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
-                                    check=True,
-                                    capture_output=True,
-                                )
-                                subprocess.run(
-                                    [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
-                                    check=True,
-                                    capture_output=True,
-                                )
-                                candidate_wavs.append(padded_wav)
-                            shot_wavs = candidate_wavs
-                            used_tts = True
-                            tts_provider = f"edge_tts:{candidate_voice}"
-                            break
-                        except Exception:
-                            shot_wavs = []
-                            if attempt == 0:
-                                time.sleep(0.5)
-                    if used_tts:
-                        break
-            else:
-                try:
-                    candidate_wavs = []
-                    for idx, shot in enumerate(shots):
-                        text = str(shot.get("narration") or shot.get("caption") or "").strip()
-                        if not text:
-                            raise RuntimeError("empty_shot_narration")
-                        mp3_path = work_dir / f"ch3_gtts_shot_{idx}.mp3"
-                        raw_wav = work_dir / f"ch3_gtts_shot_{idx}_raw.wav"
-                        padded_wav = work_dir / f"ch3_gtts_shot_{idx}.wav"
-                        _ch3_gtts_save(text, mp3_path)
-                        if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
-                            raise RuntimeError("empty_gtts_output")
-                        subprocess.run(
-                            [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
-                            check=True,
-                            capture_output=True,
-                        )
-                        subprocess.run(
-                            [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
-                            check=True,
-                            capture_output=True,
-                        )
-                        candidate_wavs.append(padded_wav)
-                    shot_wavs = candidate_wavs
-                    used_tts = True
-                    tts_provider = "gtts:en"
-                except Exception:
-                    shot_wavs = []
-                    used_tts = False
-            if used_tts:
-                break
+    if enable_tts and studio is not None:
+        try:
+            candidate_wavs: list[Path] = []
+            providers_seen: list[str] = []
+            for idx, shot in enumerate(shots):
+                text = str(shot.get("narration") or shot.get("caption") or "").strip()
+                if not text:
+                    raise RuntimeError("empty_shot_narration")
+                raw_wav = work_dir / f"ch3_shot_{idx}_raw.wav"
+                padded_wav = work_dir / f"ch3_shot_{idx}.wav"
+                res = studio.synthesize_studio_speech(
+                    text,
+                    raw_wav,
+                    channel="ch3",
+                    allow_gtts=False,
+                )
+                if not res.get("ok") or not raw_wav.is_file():
+                    raise RuntimeError(str(res.get("reason") or "tts_failed"))
+                providers_seen.append(str(res.get("provider") or "neural"))
+                subprocess.run(
+                    [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.22", "-ar", "48000", "-ac", "2", str(padded_wav)],
+                    check=True,
+                    capture_output=True,
+                )
+                candidate_wavs.append(padded_wav)
+            shot_wavs = candidate_wavs
+            used_tts = True
+            tts_provider = providers_seen[0] if providers_seen else "studio_neural"
+        except Exception:
+            shot_wavs = []
+            used_tts = False
 
     def _wav_dur(p: Path) -> float:
         with wave.open(str(p), "rb") as wf:
@@ -502,7 +467,7 @@ def _ch3_synthesize_audio(
         concat_txt = work_dir / "ch3_concat.txt"
         lines: list[str] = []
         for w in shot_wavs:
-            dur = max(1.8, _wav_dur(w))
+            dur = max(1.6, _wav_dur(w))
             windows.append((cursor, cursor + dur))
             cursor += dur
             lines.append(f"file '{w.as_posix()}'")
@@ -515,7 +480,7 @@ def _ch3_synthesize_audio(
         subprocess.run(
             [
                 ffmpeg, "-y", "-i", str(voice_wav), "-i", str(pad_wav),
-                "-filter_complex", "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[v];[v][1:a]amix=inputs=2:duration=first:weights=1 0.30[m]",
+                "-filter_complex", "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[v];[v][1:a]amix=inputs=2:duration=first:weights=1 0.25[m]",
                 "-map", "[m]", "-ar", "48000", "-ac", "2", str(final_wav),
             ],
             check=True,
@@ -589,6 +554,30 @@ def _ch3_draw_word_highlight(
             cx += ww
 
 
+def _ch3_procedural_backdrop(width: int, height: int, shot_index: int, edition_index: int):
+    from PIL import Image, ImageDraw
+
+    bg_top = (6, 12, 24)
+    bg_bot = (12, 26, 44)
+    cyan = (56, 189, 248)
+    emerald = (16, 185, 129)
+    img = Image.new("RGB", (width, height), bg_top)
+    draw = ImageDraw.Draw(img, "RGBA")
+    steps = min(height, 64)
+    for step in range(steps):
+        t = step / max(steps - 1, 1)
+        col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
+        draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
+
+    cx = int(width * (0.28 + 0.44 * (((shot_index + edition_index) * 0.37) % 1.0)))
+    cy = int(height * 0.40)
+    for ring in range(6, 0, -1):
+        rad = int(min(width, height) * 0.10 * ring)
+        col = cyan if shot_index % 2 == 0 else emerald
+        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(col[0], col[1], col[2], max(6, 28 - ring * 3)))
+    return img.convert("RGB")
+
+
 def _ch3_cinema_frame(
     *,
     width: int,
@@ -605,170 +594,137 @@ def _ch3_cinema_frame(
     edition_index: int = 1,
     layout_mode: str | None = None,
     fonts: dict[str, Any],
+    bg_img: Any = None,
+    prev_bg_img: Any = None,
+    blend_alpha: float = 1.0,
+    caption_cues: list[dict[str, Any]] | None = None,
+    current_time_s: float = 0.0,
 ) -> bytes:
     import math
     import textwrap
     from PIL import Image, ImageDraw
 
-    bg_top = (4, 9, 18)
-    bg_bot = (8, 20, 34)
     cyan = (56, 189, 248)
     emerald = (16, 185, 129)
-    alert_red = (244, 63, 94)
-
+    studio = _ch3_studio_mod()
     mode = layout_mode or CH3_FORENSIC_MODES[(edition_index + shot_index - 1) % len(CH3_FORENSIC_MODES)]
-    ease_in = 1.0 - (1.0 - min(1.0, shot_progress / 0.18)) ** 3 if shot_progress < 0.18 else 1.0
-    slide_x = int((1.0 - ease_in) * width * 0.04)
 
-    img = Image.new("RGB", (width, height), bg_top)
-    draw = ImageDraw.Draw(img, "RGBA")
-    steps = min(height, 64)
-    for step in range(steps):
-        t = step / max(steps - 1, 1)
-        col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
-        draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
-
-    # Tactical CRT scanlines + coordinate grid (forensic intelligence look)
-    for gy in range(int(height * 0.10), height, max(36, height // 24)):
-        draw.line((0, gy, width, gy), fill=(cyan[0], cyan[1], cyan[2], 18), width=1)
-    for gx in range(0, width, max(48, width // 10)):
-        draw.line((gx, 0, gx, height), fill=(cyan[0], cyan[1], cyan[2], 14), width=1)
-
-    pad_x = max(18, int(width * 0.065))
-
-    # Mode-specific forensic telemetry background
-    if mode == "satellite_radar":
-        cx, cy = int(width * 0.72), int(height * 0.34)
-        max_r = int(min(width, height) * 0.25)
-        for r_i in range(1, 5):
-            rad = int(max_r * (r_i / 4.0))
-            draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(emerald[0], emerald[1], emerald[2], 55), width=max(1, width // 540))
-        # Live rotating radar sweep wedge
-        sweep_deg = (global_progress * 540.0 + shot_index * 60.0) % 360.0
-        draw.pieslice((cx - max_r, cy - max_r, cx + max_r, cy + max_r), start=sweep_deg - 38, end=sweep_deg, fill=(emerald[0], emerald[1], emerald[2], 42))
-        ang_rad = math.radians(sweep_deg)
-        draw.line((cx, cy, cx + int(math.cos(ang_rad) * max_r), cy + int(math.sin(ang_rad) * max_r)), fill=(emerald[0], emerald[1], emerald[2], 190), width=max(2, width // 360))
-        # Blinking target coordinate pip
-        px = cx + int(math.cos(shot_index * 1.9 + 0.6) * max_r * 0.58)
-        py = cy + int(math.sin(shot_index * 1.9 + 0.6) * max_r * 0.58)
-        pr = max(5, int(width * 0.008 * (0.8 + 0.6 * energy)))
-        draw.ellipse((px - pr * 2, py - pr * 2, px + pr * 2, py + pr * 2), outline=(alert_red[0], alert_red[1], alert_red[2], 160), width=2)
-        draw.ellipse((px - pr, py - pr, px + pr, py + pr), fill=(alert_red[0], alert_red[1], alert_red[2], 240))
-    elif mode == "evidence_matrix":
-        # Subtle moving horizontal scanner line
-        scan_y = int(height * (0.14 + 0.72 * ((shot_progress * 1.5) % 1.0)))
-        draw.rectangle((0, scan_y, width, scan_y + max(3, height // 320)), fill=(cyan[0], cyan[1], cyan[2], 95))
+    base_bg = bg_img if bg_img is not None else _ch3_procedural_backdrop(width, height, shot_index, edition_index)
+    if studio is not None:
+        base_rgba = studio.render_ken_burns_frame(
+            base_bg,
+            width=width,
+            height=height,
+            progress=shot_progress,
+            shot_index=shot_index,
+            darken_top=0.42,
+            darken_bottom=0.66,
+        )
+        if prev_bg_img is not None and blend_alpha < 1.0:
+            prev_rgba = studio.render_ken_burns_frame(
+                prev_bg_img,
+                width=width,
+                height=height,
+                progress=1.0,
+                shot_index=max(0, shot_index - 1),
+                darken_top=0.42,
+                darken_bottom=0.66,
+            )
+            base_rgba = Image.blend(prev_rgba, base_rgba, max(0.0, min(1.0, blend_alpha)))
     else:
-        # oscilloscope_brief: subtle concentric targeting crosshair
-        cx, cy = width // 2, int(height * 0.38)
-        rad = int(min(width, height) * 0.22)
-        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(cyan[0], cyan[1], cyan[2], 32), width=2)
-        draw.line((cx - rad - 20, cy, cx + rad + 20, cy), fill=(cyan[0], cyan[1], cyan[2], 28), width=1)
-        draw.line((cx, cy - rad - 20, cx, cy + rad + 20), fill=(cyan[0], cyan[1], cyan[2], 28), width=1)
+        base_rgba = base_bg.convert("RGBA")
 
-    # Top classified progress track
-    bar_h = max(6, height // 170)
-    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 30))
-    draw.rectangle((0, 0, max(4, int(width * global_progress)), bar_h), fill=(emerald[0], emerald[1], emerald[2], 255))
+    draw = ImageDraw.Draw(base_rgba, "RGBA")
+    pad_x = max(20, int(width * 0.068))
 
-    # Top Classified Header Bar
-    badge_y = max(22, int(height * 0.042))
-    badge_h = max(28, int(height * 0.036))
-    draw.rectangle(
-        (pad_x, badge_y, width - pad_x, badge_y + badge_h),
-        fill=(8, 16, 30, 230),
-        outline=(cyan[0], cyan[1], cyan[2], 170),
+    # Top sleek documentary progress hairline
+    bar_h = max(5, height // 220)
+    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 34))
+    draw.rectangle((0, 0, max(4, int(width * global_progress)), bar_h), fill=(*emerald, 255))
+
+    # Clean, minimal brand + source pill (zero fake hacker/case-number clutter)
+    clean_src = (source_domain or "DEEPTRACE").replace(".COM", "").replace(".ORG", "").replace(".GOV", "").strip().upper()
+    pill_txt = f"DEEPTRACE  •  {clean_src}" if clean_src and clean_src != "DEEPTRACE" else "DEEPTRACE"
+    pill_y = max(26, int(height * 0.048))
+    pill_h = max(28, int(height * 0.032))
+    try:
+        pt_w = int(draw.textlength(pill_txt, font=fonts["badge"]))
+    except Exception:
+        pt_w = len(pill_txt) * 12
+    pill_w = min(width - 2 * pad_x, pt_w + max(28, int(width * 0.05)))
+    draw.rounded_rectangle(
+        (pad_x, pill_y, pad_x + pill_w, pill_y + pill_h),
+        radius=pill_h // 2,
+        fill=(8, 14, 26, 195),
+        outline=(cyan[0], cyan[1], cyan[2], 145),
         width=max(1, width // 540),
     )
-    # Red live indicator dot
-    dot_r = max(4, badge_h // 5)
-    dot_x = pad_x + max(14, int(width * 0.025))
-    dot_y = badge_y + badge_h // 2
-    draw.ellipse((dot_x - dot_r, dot_y - dot_r, dot_x + dot_r, dot_y + dot_r), fill=(alert_red[0], alert_red[1], alert_red[2], 255))
     draw.text(
-        (dot_x + dot_r + max(8, int(width * 0.015)), badge_y + max(4, int(badge_h * 0.22))),
-        f"DEEPTRACE // {source_domain.upper()}  •  CASE #{edition_index:03d}",
-        fill=(emerald[0], emerald[1], emerald[2], 255),
+        (pad_x + max(14, int(width * 0.025)), pill_y + max(4, int(pill_h * 0.22))),
+        pill_txt,
+        fill=(240, 248, 255, 245),
         font=fonts["badge"],
     )
 
-    # Center Forensic Evidence Frame with Tactical Corner Brackets (┌ ┐ └ ┘)
-    card_top, card_bot = int(height * 0.23), int(height * 0.54)
-    x0, x1 = pad_x + slide_x, width - pad_x + slide_x
-    draw.rectangle((x0, card_top, x1, card_bot), fill=(7, 14, 28, 210), outline=(cyan[0], cyan[1], cyan[2], 70), width=1)
-    brk = max(18, int(width * 0.045))
-    bw = max(3, width // 260)
-    bcol = (cyan[0], cyan[1], cyan[2], 245) if mode != "satellite_radar" else (emerald[0], emerald[1], emerald[2], 245)
-    # 4 corner tactical brackets
-    draw.line((x0, card_top, x0 + brk, card_top), fill=bcol, width=bw)
-    draw.line((x0, card_top, x0, card_top + brk), fill=bcol, width=bw)
-    draw.line((x1 - brk, card_top, x1, card_top), fill=bcol, width=bw)
-    draw.line((x1, card_top, x1, card_top + brk), fill=bcol, width=bw)
-    draw.line((x0, card_bot - brk, x0, card_bot), fill=bcol, width=bw)
-    draw.line((x0, card_bot, x0 + brk, card_bot), fill=bcol, width=bw)
-    draw.line((x1 - brk, card_bot, x1, card_bot), fill=bcol, width=bw)
-    draw.line((x1, card_bot - brk, x1, card_bot), fill=bcol, width=bw)
-
-    draw.text(
-        (x0 + int(width * 0.045), card_top + int(height * 0.024)),
-        f"[ SIGNAL {shot_index + 1:02d}/{shot_total:02d} // {beat_label.upper()} ]",
-        fill=(cyan[0], cyan[1], cyan[2], 240),
-        font=fonts["meta"],
-    )
-    hl_lines = textwrap.wrap((on_screen or caption or "").strip().upper()[:88], width=17) or [""]
-    hl_y = card_top + int(height * 0.072)
-    for line in hl_lines[:4]:
-        draw.text((x0 + int(width * 0.045) + 3, hl_y + 3), line, fill=(0, 0, 0, 230), font=fonts["headline"])
-        draw.text((x0 + int(width * 0.045), hl_y), line, fill=(246, 250, 255, 255), font=fonts["headline"])
-        hl_y += max(26, int(height * 0.052))
-
-    # Continuous Forensic Voice Oscilloscope Line (distinct from IG bars/orbital ring)
-    osc_y = int(height * 0.615)
-    osc_h = max(20, int(height * 0.045))
-    n_pts = 48
-    area_w = width - 2 * pad_x
-    pts: list[tuple[int, int]] = []
-    for p_i in range(n_pts + 1):
-        u = p_i / n_pts
-        env = math.sin(math.pi * u)
-        amp = (
-            math.sin(u * 18.0 + shot_progress * 18.0) * 0.65
-            + math.cos(u * 31.0 - shot_progress * 12.0) * 0.35
+    # Bold editorial upper-third headline (no giant box hiding the visual!)
+    clean_hl = (studio.clean_display_text(on_screen) if studio else (on_screen or "")).strip().upper()
+    if clean_hl:
+        hl_lines = textwrap.wrap(clean_hl, width=20) or [clean_hl]
+        hl_y = int(height * 0.115)
+        line_step = max(26, int(height * 0.048))
+        # Subtle accent bar next to headline
+        draw.rectangle(
+            (pad_x, hl_y + 4, pad_x + max(5, width // 170), hl_y + len(hl_lines[:3]) * line_step - 6),
+            fill=(*cyan, 245),
         )
-        px_i = int(pad_x + u * area_w)
-        py_i = int(osc_y + amp * env * osc_h * (0.30 + 0.70 * energy))
-        pts.append((px_i, py_i))
-    draw.line((pad_x, osc_y, width - pad_x, osc_y), fill=(cyan[0], cyan[1], cyan[2], 55), width=1)
-    if len(pts) >= 2:
-        draw.line(pts, fill=(emerald[0], emerald[1], emerald[2], 240), width=max(3, width // 280))
+        tx = pad_x + max(14, int(width * 0.03))
+        stroke_w = max(2, int(height * 0.003))
+        for line in hl_lines[:3]:
+            draw.text((tx + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=fonts["headline"])
+            draw.text((tx, hl_y), line, fill=(250, 252, 255, 255), font=fonts["headline"], stroke_width=stroke_w, stroke_fill=(6, 10, 18, 255))
+            hl_y += line_step
 
-    # Verified Intelligence Transcript Box with word-by-word forensic highlight
-    sub_top, sub_bot = int(height * 0.68), int(height * 0.875)
-    draw.rectangle(
-        (pad_x, sub_top, width - pad_x, sub_bot),
-        fill=(5, 10, 20, 230),
-        outline=(cyan[0], cyan[1], cyan[2], 95),
-        width=max(1, width // 540),
-    )
-    _ch3_draw_word_highlight(
-        draw,
-        (caption or "")[:180],
-        x=pad_x + int(width * 0.04),
-        y=sub_top + int(height * 0.028),
-        max_width=width - 2 * pad_x - int(width * 0.08),
-        font=fonts["caption"],
-        progress=shot_progress,
-        highlight_col=emerald,
-    )
+    # Speech-synced 3–4 word viral subtitles in YouTube Shorts safe zone (above buttons)
+    if studio is not None and caption_cues:
+        studio.draw_viral_captions(
+            draw,
+            caption_cues,
+            current_time_s,
+            width=width,
+            y_center=int(height * 0.72),
+            font=fonts["caption"],
+            highlight_rgb=emerald if mode == "satellite_radar" else cyan,
+            base_rgb=(255, 255, 255),
+        )
+    else:
+        _ch3_draw_word_highlight(
+            draw,
+            (caption or "")[:180],
+            x=pad_x,
+            y=int(height * 0.68),
+            max_width=width - 2 * pad_x,
+            font=fonts["caption"],
+            progress=shot_progress,
+            highlight_col=emerald,
+        )
 
-    # Bottom verified integrity strip
-    draw.text(
-        (pad_x, int(height * 0.892)),
-        f"VERIFIED SOURCE LOG  •  MODE: {mode.upper()}  •  INTEGRITY 99.4%",
-        fill=(cyan[0], cyan[1], cyan[2], 175),
-        font=fonts["meta"],
-    )
-    return img.convert("RGB").tobytes()
+    # Sleek audio-reactive spectrum bars along lower safe edge
+    eq_y = int(height * 0.895)
+    eq_max_h = max(14, int(height * 0.032))
+    n_bars = 22
+    bar_step = max(6, (width - 2 * pad_x) // n_bars)
+    bar_w = max(4, int(bar_step * 0.58))
+    for b_idx in range(n_bars):
+        bx = pad_x + b_idx * bar_step
+        phase = abs(math.sin(shot_progress * 16.0 + b_idx * 0.6 + global_progress * 8.0))
+        bh = max(5, int(eq_max_h * (0.20 + 0.80 * phase * (0.45 + 0.55 * energy))))
+        draw.rounded_rectangle(
+            (bx, eq_y - bh, bx + bar_w, eq_y),
+            radius=max(2, bar_w // 3),
+            fill=(emerald[0], emerald[1], emerald[2], 205),
+        )
+
+    return base_rgba.convert("RGB").tobytes()
 
 
 def render_ch3_cinema_short(
@@ -781,6 +737,7 @@ def render_ch3_cinema_short(
     enable_tts: bool = True,
     require_tts: bool | None = None,
 ) -> dict[str, Any]:
+    import hashlib
     import tempfile
     import wave
 
@@ -795,11 +752,13 @@ def render_ch3_cinema_short(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     source_domain = str(draft.get("source_domain") or "DEEPTRACE")
+    topic_id = str(draft.get("topic_id") or "ch3-topic").strip() or "ch3-topic"
     try:
         edition_index = max(1, int(draft.get("edition_index") or 1))
     except (TypeError, ValueError):
         edition_index = 1
     primary_layout = CH3_FORENSIC_MODES[(edition_index - 1) % len(CH3_FORENSIC_MODES)]
+    studio = _ch3_studio_mod()
 
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
@@ -808,8 +767,63 @@ def render_ch3_cinema_short(
         )
         if must_have_tts and not used_tts:
             return {"ok": False, "reason": "tts_required_but_unavailable", "used_tts": False}
+        from PIL import Image
+
         total_dur = max(windows[-1][1] if windows else 1.0, 1.0)
         n_frames = max(1, int(round(total_dur * fps)))
+
+        # Prepare real editorial / AI imagery for each shot (with multi-layered studio fallback)
+        allow_remote = min(width, height) >= 500 and studio is not None
+        kf_dir = ROOT / "ch3" / "production" / "keyframes" / topic_id
+        shot_imgs: list[Any] = []
+        visual_sources: list[str] = []
+        for idx, shot in enumerate(shots):
+            s_dict = shot if isinstance(shot, dict) else {}
+            sid = s_dict.get("shot_id", idx + 1)
+            kf_path = kf_dir / f"shot_{sid}.png"
+            prompt = str(
+                s_dict.get("image_prompt")
+                or s_dict.get("caption")
+                or s_dict.get("on_screen")
+                or "futuristic science research lab"
+            )
+            ed_query = str(s_dict.get("editorial_query") or draft.get("title") or "").strip() or None
+            loaded = None
+            src_kind = "procedural_studio"
+            if kf_path.is_file() and kf_path.stat().st_size > 10_000:
+                try:
+                    loaded = Image.open(kf_path).convert("RGB")
+                    src_kind = "cached_keyframe"
+                except Exception:
+                    loaded = None
+            if loaded is None and allow_remote:
+                seed_val = int(hashlib.sha256(f"{topic_id}:{sid}".encode("utf-8")).hexdigest()[:8], 16)
+                vres = studio.fetch_cinematic_visual(
+                    prompt,
+                    kf_path,
+                    width=width,
+                    height=height,
+                    seed=seed_val,
+                    editorial_query=ed_query,
+                )
+                if vres.get("ok") and kf_path.is_file():
+                    try:
+                        loaded = Image.open(kf_path).convert("RGB")
+                        src_kind = str(vres.get("source") or "remote_ai")
+                    except Exception:
+                        loaded = None
+            if loaded is None:
+                loaded = _ch3_procedural_backdrop(width, height, idx, edition_index)
+            shot_imgs.append(loaded)
+            visual_sources.append(src_kind)
+
+        # Build speech-weighted 3–4 word viral caption cues aligned to exact shot audio windows
+        shot_cues: list[list[dict[str, Any]]] = []
+        if studio is not None:
+            for idx, (t0, t1) in enumerate(windows):
+                s_dict = shots[idx] if idx < len(shots) and isinstance(shots[idx], dict) else {}
+                cap_txt = str(s_dict.get("narration") or s_dict.get("caption") or "").strip()
+                shot_cues.append(studio.build_word_timed_captions(cap_txt, t0, t1, words_per_cue=4))
 
         energies = [0.3] * n_frames
         if audio_wav and audio_wav.is_file():
@@ -831,10 +845,10 @@ def render_ch3_cinema_short(
                 pass
 
         fonts = {
-            "badge": _ch3_load_font(max(12, int(height * 0.016))),
-            "headline": _ch3_load_font(max(18, int(height * 0.042))),
-            "caption": _ch3_load_font(max(14, int(height * 0.025))),
-            "meta": _ch3_load_font(max(11, int(height * 0.016))),
+            "badge": _ch3_load_font(max(12, int(height * 0.015))),
+            "headline": _ch3_load_font(max(18, int(height * 0.038))),
+            "caption": _ch3_load_font(max(20, int(height * 0.044))),
+            "meta": _ch3_load_font(max(11, int(height * 0.015))),
         }
 
         cmd = [ffmpeg, "-y", "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "-"]
@@ -845,6 +859,7 @@ def render_ch3_cinema_short(
             cmd += ["-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
         cmd += [str(out_path)]
 
+        fade_s = 0.30
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         frames_written = 0
         try:
@@ -857,6 +872,7 @@ def render_ch3_cinema_short(
                         break
                 t0, t1 = windows[s_idx]
                 shot = shots[s_idx] if isinstance(shots[s_idx], dict) else {}
+                blend_alpha = min(1.0, (t - t0) / fade_s) if (s_idx > 0 and (t - t0) < fade_s) else 1.0
                 frame = _ch3_cinema_frame(
                     width=width,
                     height=height,
@@ -871,6 +887,11 @@ def render_ch3_cinema_short(
                     energy=energies[i] if i < len(energies) else 0.3,
                     edition_index=edition_index,
                     fonts=fonts,
+                    bg_img=shot_imgs[s_idx] if s_idx < len(shot_imgs) else None,
+                    prev_bg_img=shot_imgs[s_idx - 1] if s_idx > 0 else None,
+                    blend_alpha=blend_alpha,
+                    caption_cues=shot_cues[s_idx] if s_idx < len(shot_cues) else None,
+                    current_time_s=t,
                 )
                 try:
                     proc.stdin.write(frame)
@@ -899,9 +920,10 @@ def render_ch3_cinema_short(
         "duration_seconds": round(total_dur, 3),
         "used_tts": used_tts,
         "tts_provider": tts_provider,
-        "tts_voice": CH3_TTS_VOICE if used_tts else None,
+        "tts_voice": tts_provider if used_tts else None,
         "edition_index": edition_index,
         "layout_mode": primary_layout,
+        "visual_sources": visual_sources,
     }
 
 

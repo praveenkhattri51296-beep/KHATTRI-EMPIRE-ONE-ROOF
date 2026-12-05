@@ -115,7 +115,7 @@ def _join_sentences(parts: list[str]) -> str:
 
 
 def build_long_script(topic: dict[str, Any]) -> dict[str, Any]:
-    body_points = "\n\n".join(f"- {point}" for point in topic["mechanism_points"])
+    body_points = "\n\n".join(point.strip() for point in topic["mechanism_points"] if point and point.strip())
     text = _join_sentences([
         CHANNEL_INTRO,
         topic["hook"],

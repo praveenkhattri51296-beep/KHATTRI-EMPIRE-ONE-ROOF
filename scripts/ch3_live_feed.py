@@ -145,9 +145,23 @@ def build_ch3_draft_from_item(
     snapshot_text = f"{title} — {summary} (Reported via {source_name}: {url})"
     content_sha256 = hashlib.sha256(snapshot_text.encode("utf-8")).hexdigest()
 
+    def _smart_cut(txt: str, limit: int) -> str:
+        t = (txt or "").strip()
+        if len(t) <= limit:
+            return t
+        cut = t[:limit].rsplit(" ", 1)[0].rstrip(",;:- ")
+        return cut if cut else t[:limit].strip()
+
+    def _headline_phrase(txt: str, max_words: int = 5) -> str:
+        words = [w.strip(",.;:!?\"'()[]") for w in (txt or "").split() if w.strip(",.;:!?\"'()[]")]
+        if not words:
+            return _smart_cut(title, 36)
+        return " ".join(words[:max_words]).upper()
+
     sentences = _split_sentences(summary)
-    fact_1 = sentences[0][:140]
-    fact_2 = (sentences[1] if len(sentences) > 1 else f"Full briefing logged at {domain}.")[:140]
+    fact_1 = _smart_cut(sentences[0], 140)
+    fact_2 = _smart_cut(sentences[1] if len(sentences) > 1 else f"Researchers at {source_name} just published the full findings.", 140)
+    fact_3 = _smart_cut(sentences[2] if len(sentences) > 2 else f"That discovery shifts how experts look at {title.lower()}.", 140)
 
     voice_id_doc = {}
     vpath = root / VOICE_IDENTITY_REL
@@ -164,61 +178,76 @@ def build_ch3_draft_from_item(
     except (TypeError, ValueError):
         edition_index = 1
 
+    clean_title_short = _smart_cut(title, 62)
     hook_templates = (
-        f"You need to see what {source_name} just documented: {title[:64]}",
-        f"Here is what you probably missed from {source_name}: {title[:56]}",
-        f"What {domain} just confirmed changes how you view this: {title[:54]}",
+        f"You need to see what {source_name} just revealed: {clean_title_short}.",
+        f"Here is what you probably missed from {source_name}: {clean_title_short}.",
+        f"Look closely at what you are about to see from {source_name}: {clean_title_short}.",
     )
-    hook = hook_templates[(edition_index - 1) % len(hook_templates)]
-    if len(hook) > 120:
-        hook = hook[:117].rstrip() + "..."
+    hook = _smart_cut(hook_templates[(edition_index - 1) % len(hook_templates)], 120)
+    fact_4 = _smart_cut(
+        sentences[3] if len(sentences) > 3 else f"Watch how {source_name} connects the key evidence behind this.",
+        140,
+    )
 
     shots = [
         {
             "shot_id": 1,
-            "beat": "cold_open_hook",
-            "on_screen": title[:68],
-            "caption": hook[:140],
-            "narration": f"{hook}",
+            "beat": "hook",
+            "on_screen": _smart_cut(title, 44).upper(),
+            "caption": hook,
+            "narration": hook,
+            "image_prompt": f"Dramatic documentary opening shot visualizing {title}, cinematic editorial photography, moody studio lighting",
+            "editorial_query": title,
         },
         {
             "shot_id": 2,
-            "beat": "signal_origin",
-            "on_screen": f"SOURCE: {domain}",
-            "caption": f"Verified briefing logged from {source_name}.",
-            "narration": f"According to the published briefing on {domain}, here is what was just confirmed.",
+            "beat": "discovery",
+            "on_screen": _headline_phrase(fact_1, 4),
+            "caption": fact_1,
+            "narration": fact_1,
+            "image_prompt": f"Close-up visual scene depicting {fact_1}, crisp modern science and technology documentary photography",
+            "editorial_query": fact_1,
         },
         {
             "shot_id": 3,
-            "beat": "key_fact_1",
-            "on_screen": "CORE FINDING",
-            "caption": fact_1,
-            "narration": fact_1,
+            "beat": "breakdown",
+            "on_screen": _headline_phrase(fact_2, 4),
+            "caption": fact_2,
+            "narration": fact_2,
+            "image_prompt": f"Wide atmospheric documentary frame showing {fact_2}, high contrast natural lighting, 8k",
+            "editorial_query": title,
         },
         {
             "shot_id": 4,
-            "beat": "key_fact_2",
-            "on_screen": "WHY IT STANDS OUT",
-            "caption": fact_2,
-            "narration": fact_2,
+            "beat": "impact",
+            "on_screen": _headline_phrase(fact_3, 4),
+            "caption": fact_3,
+            "narration": fact_3,
+            "image_prompt": f"Futuristic cinematic perspective on {title}, dramatic depth of field, rich atmospheric color",
+            "editorial_query": source_name,
         },
         {
             "shot_id": 5,
-            "beat": "context_check",
-            "on_screen": "PRIMARY SOURCE VERIFIED",
-            "caption": f"Source hash logged cleanly from {domain} for DeepTrace archive.",
-            "narration": f"We logged the primary record directly from {domain} with zero speculation added.",
+            "beat": "perspective",
+            "on_screen": _headline_phrase(fact_4, 4),
+            "caption": fact_4,
+            "narration": fact_4,
+            "image_prompt": f"Detailed macro analytical lens on {title}, sleek dark studio lighting, editorial cinematography",
+            "editorial_query": title,
         },
         {
             "shot_id": 6,
-            "beat": "button_cta",
+            "beat": "takeaway",
             "on_screen": "FOLLOW DEEPTRACE",
-            "caption": "Subscribe to DeepTrace for daily sourced tech and mystery briefs.",
-            "narration": "Subscribe to DeepTrace for daily sourced intelligence briefings.",
+            "caption": "Follow DeepTrace for daily breakthroughs in science and tech.",
+            "narration": "Follow DeepTrace for daily breakthroughs in science and technology.",
+            "image_prompt": f"Minimalist dark research desk overlooking glowing starfield or skyline representing {title}, cinematic 9:16",
+            "editorial_query": title,
         },
     ]
 
-    short_title = f"{title[:88]} #Shorts"
+    short_title = f"{_smart_cut(title, 88)} #Shorts"
     caption = (
         f"{title}\n\n"
         f"{summary}\n\n"

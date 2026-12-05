@@ -71,6 +71,16 @@ class EmpireFreeGpuAndNotifierTests(unittest.TestCase):
         self.assertNotIn("ya29.secret_tok_123", res["telegram_preview"])
         self.assertIn("[REDACTED]", res["telegram_preview"])
         self.assertIn("INSTAGRAM", res["gmail_subject"])
+        self.assertLessEqual(len(res["telegram_preview"].splitlines()), 4)
+        res2 = empire_event_notifier.notify_event(
+            lane="ch3",
+            event="Auto Render",
+            summary="96% L4 AUTO-PRO",
+            status="OK",
+            dry_run=True,
+        )
+        self.assertTrue(res2["ok"])
+        self.assertIn("CH3", res2["telegram_preview"])
 
     def test_watchdog_6h_heartbeat_triggers_notification(self) -> None:
         snap = empire_24x7_watchdog.collect_snapshot(skip_network=True)

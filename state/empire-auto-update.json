@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T12:38:46+00:00",
+  "updated_at_utc": "2026-12-05T12:53:35+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -8,7 +8,7 @@
     "overall_pct": 96,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "96% L4 AUTO-PRO \u2022 226 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "96% L4 AUTO-PRO \u2022 233 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 226,
+    "tests_ran": 233,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -53,7 +53,7 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 2,
+    "tracked_videos": 0,
     "total_video_views": 0
   },
   "live_signal_count": 7,

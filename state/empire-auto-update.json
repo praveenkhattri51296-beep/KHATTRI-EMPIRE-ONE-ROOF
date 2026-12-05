@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T09:17:18+00:00",
+  "updated_at_utc": "2026-12-05T12:20:09+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -29,7 +29,7 @@
     "ok": true,
     "workflows_checked": 11,
     "workflows_total": 11,
-    "rebase_loops_verified": 6,
+    "rebase_loops_verified": 8,
     "missing_workflows": [],
     "unpinned_actions": [],
     "missing_rebase_loops": [],
@@ -64,11 +64,7 @@
     },
     {
       "source": "BBC Technology",
-      "title": "Anthropic investor warns of 'human extinction' threat from AI"
-    },
-    {
-      "source": "Hacker News",
-      "title": "OpenAI: Smooth four-dimensional Poincar\u00e9 conjecture disproved [pdf]"
+      "title": "Keep AI under human control or risk extinction, Anthropic investor warns"
     },
     {
       "source": "MIT News AI & Tech",
@@ -85,6 +81,10 @@
     {
       "source": "NASA Breaking",
       "title": "Sols 5091-5096: The Little Camera That Could"
+    },
+    {
+      "source": "BBC Technology",
+      "title": "Anthropic investor warns of 'human extinction' threat from AI"
     }
   ],
   "honesty_boundaries": {

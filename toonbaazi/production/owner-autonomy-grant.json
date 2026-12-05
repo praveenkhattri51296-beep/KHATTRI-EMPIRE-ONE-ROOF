@@ -24,8 +24,8 @@
     },
     {
       "checkpoint": "episode_1_sample_clip",
-      "scope": "Owner watches ONE 30-40 second clip cut from the final EP01 render (not the full long-form video) and sends Accept or Reject via Telegram. Accept on this one clip is the owner's explicit, one-time signal to switch CH2 into fully autonomous 24/7 mode for all subsequent episodes (title, thumbnail, best-upload-time, scheduling, publish \u2014 no further per-episode human tap).",
-      "status": "NOT STARTED \u2014 requires a rendered EP01 first"
+      "scope": "Owner watches ONE 30-40 second clip cut from the final EP01 render (not the full long-form video) and sends Accept or Reject via Telegram. Accept on this one clip is the owner's explicit, one-time signal to switch CH2 into fully autonomous 24/7 mode for all subsequent episodes (title, thumbnail, best-upload-time, scheduling, publish — no further per-episode human tap).",
+      "status": "UNLOCKED_BY_OWNER_2026-12-05 — Owner locked CH2 visual style (toonbaazi/visual-style-lock.json), set ch2_autonomy_unlocked=true, and ended sample preview loop in favor of fresh, QC-passed episodes only."
     }
   ],
   "everything_else_explicitly_delegated_to_automation": [

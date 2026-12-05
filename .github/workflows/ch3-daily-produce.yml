@@ -50,7 +50,7 @@ jobs:
       - name: Install render and TTS dependencies
         run: python3 -m pip install --quiet -r requirements-render.txt
 
-      - name: Fetch live primary-source signal and build CH3 Short draft
+      - name: Fetch live primary-source signal and build CH3 Short draft (with self-heal retry)
         if: ${{ (inputs.draft_path || 'ch3/production/daily/CH3-DAILY-LATEST.json') == 'ch3/production/daily/CH3-DAILY-LATEST.json' }}
         run: |
           set -euo pipefail
@@ -58,7 +58,13 @@ jobs:
           if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.dry_run }}" != "false" ]; then
             EXTRA_ARGS="--no-rotate"
           fi
-          python3 scripts/ch3_live_feed.py --out "$DRAFT_PATH" $EXTRA_ARGS
+          for attempt in 1 2; do
+            if python3 scripts/ch3_live_feed.py --out "$DRAFT_PATH" $EXTRA_ARGS; then
+              break
+            fi
+            [ "$attempt" -eq 2 ] && exit 1
+            sleep 4
+          done
 
       - name: Run CH3 readiness and fail-closed QC/fact-check gate chain
         id: gates
@@ -89,11 +95,20 @@ jobs:
           python3 scripts/empire_free_gpu_bridge.py --prepare --channel ch3 --draft "$DRAFT_PATH" > runtime/ch3-autopilot/gpu-bridge.json
           cat runtime/ch3-autopilot/gpu-bridge.json
 
-      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration
+      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration (self-heal retry + dedup)
         if: steps.gates.outputs.ready == 'true'
         run: |
-          python3 scripts/ch3_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/ch3-autopilot/render.json
+          set -euo pipefail
+          for attempt in 1 2; do
+            if python3 scripts/ch3_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/ch3-autopilot/render.json; then
+              break
+            fi
+            [ "$attempt" -eq 2 ] && exit 1
+            sleep 4
+          done
           cat runtime/ch3-autopilot/render.json
+          python3 scripts/telegram_render_dedup.py --check --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/ch3-autopilot/dedup.json || true
+          cat runtime/ch3-autopilot/dedup.json
 
       - name: Enforce CH3 publish authority gate (fail-closed)
         env:
@@ -120,6 +135,7 @@ jobs:
         run: |
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --privacy public > runtime/ch3-autopilot/publish-result.json
           cat runtime/ch3-autopilot/publish-result.json
+          python3 scripts/telegram_render_dedup.py --record --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS" || true
           python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "24x7 Short Auto-Published" --summary "Bhai DeepTrace ka naya sourced Short auto-upload ho gaya!" --status OK
 
       - name: Notify owner immediately on CH3 pipeline error
@@ -133,21 +149,25 @@ jobs:
         run: |
           python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog auto-heal check kar raha hai." --status ERROR
 
-      - name: Persist CH3 topic rotation state
-        if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+      - name: Persist CH3 topic rotation & Telegram dedup state
+        if: ${{ always() && github.ref_name == 'main' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          f="state/ch3-topic-rotation.json"
-          if [ ! -f "$f" ] || [ -z "$(git status --porcelain -- "$f")" ]; then
-            echo "CH3 topic rotation unchanged; skipping commit."
+          files="state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json"
+          existing=""
+          for f in $files; do
+            [ -f "$f" ] && existing="$existing $f"
+          done
+          if [ -z "$existing" ] || [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "CH3 cross-run state unchanged; skipping commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$f"
-          git commit -m "CH3 autopilot: persist topic rotation [skip ci]"
+          git add $existing
+          git commit -m "CH3 autopilot: persist topic rotation & dedup state [skip ci]"
           for _try in 1 2 3; do
             git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
             if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then

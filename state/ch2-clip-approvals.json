@@ -1,5 +1,9 @@
 {
-  "ch2_autonomy_unlocked": false,
+  "ch2_autonomy_unlocked": true,
+  "ch2_autonomy_unlocked_at": 1796472000,
+  "ch2_autonomy_unlocked_reason": "owner_visual_style_lock_and_autonomy_unlock",
+  "sample_preview_loop_enabled": false,
+  "visual_style_lock_path": "toonbaazi/visual-style-lock.json",
   "requests": {
     "5239fa72efec3e2f9797b2b5389412b758048ee64e3d0a1eca0971043d17381a": {
       "clip_seconds": 35,

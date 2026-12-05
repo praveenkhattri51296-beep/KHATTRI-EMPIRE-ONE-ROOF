@@ -89,9 +89,11 @@ AUDITED_WORKFLOWS: tuple[str, ...] = (
     "non-ch1-channel-kit-operations.yml",
 )
 REBASE_PUSH_WORKFLOWS: frozenset[str] = frozenset({
+    "ch1-daily-produce.yml",
     "ch2-daily-produce.yml",
     "ch3-daily-produce.yml",
     "instagram-daily-produce.yml",
+    "facebook-daily-produce.yml",
     "empire-auto-update.yml",
     "empire-24x7-watchdog.yml",
     "empire-token-lifecycle.yml",

@@ -96,11 +96,20 @@ jobs:
           python3 scripts/empire_free_gpu_bridge.py --prepare --channel instagram --draft "$DRAFT_PATH" > runtime/instagram-autopilot/gpu-bridge.json
           cat runtime/instagram-autopilot/gpu-bridge.json
 
-      - name: Render 1080x1920 24fps Cinema Reel with neural voiceover
+      - name: Render 1080x1920 24fps Cinema Reel with neural voiceover (self-heal retry + dedup)
         if: steps.gates.outputs.ready == 'true'
         run: |
-          python3 scripts/instagram_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/instagram-autopilot/render.json
+          set -euo pipefail
+          for attempt in 1 2; do
+            if python3 scripts/instagram_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/instagram-autopilot/render.json; then
+              break
+            fi
+            [ "$attempt" -eq 2 ] && exit 1
+            sleep 4
+          done
           cat runtime/instagram-autopilot/render.json
+          python3 scripts/telegram_render_dedup.py --check --channel instagram --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/instagram-autopilot/dedup.json || true
+          cat runtime/instagram-autopilot/dedup.json
 
       - name: Run Instagram posting automation gate (fail-closed)
         env:
@@ -129,6 +138,7 @@ jobs:
         run: |
           python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" > runtime/instagram-autopilot/publish-result.json
           cat runtime/instagram-autopilot/publish-result.json
+          python3 scripts/telegram_render_dedup.py --record --channel instagram --video "$VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS" || true
           python3 scripts/empire_event_notifier.py --lane "INSTAGRAM (@veloce_desk)" --event "24x7 Reel Auto-Published" --summary "Bhai Veloce Desk ka naya 10x Cinema Reel auto-upload ho gaya!" --status OK
 
       - name: Notify owner immediately on Instagram pipeline error
@@ -142,21 +152,25 @@ jobs:
         run: |
           python3 scripts/empire_event_notifier.py --lane "INSTAGRAM (@veloce_desk)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog auto-heal check kar raha hai." --status ERROR
 
-      - name: Persist Instagram topic rotation state
-        if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+      - name: Persist Instagram topic rotation & Telegram dedup state
+        if: ${{ always() && github.ref_name == 'main' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          f="state/instagram-topic-rotation.json"
-          if [ ! -f "$f" ] || [ -z "$(git status --porcelain -- "$f")" ]; then
-            echo "Instagram topic rotation unchanged; skipping commit."
+          files="state/instagram-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json"
+          existing=""
+          for f in $files; do
+            [ -f "$f" ] && existing="$existing $f"
+          done
+          if [ -z "$existing" ] || [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "Instagram cross-run state unchanged; skipping commit."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$f"
-          git commit -m "Instagram autopilot: persist topic rotation [skip ci]"
+          git add $existing
+          git commit -m "Instagram autopilot: persist topic rotation & dedup state [skip ci]"
           for _try in 1 2 3; do
             git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
             if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then

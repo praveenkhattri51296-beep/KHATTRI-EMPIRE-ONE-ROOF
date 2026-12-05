@@ -1,29 +1,16 @@
-name: CH2 Toonbaazi daily autopilot (autonomous)
+name: CH2 Toonbaazi 24x7 fresh-episode autopilot (autonomous)
 
-# Honest scope note (read before flipping CH2_AUTOPILOT_ENABLED on):
-# CH1's daily-produce workflow also WRITES a script and RENDERS a video
-# every run, because CH1 is a topic-bank channel. CH2 (Toonbaazi) is a
-# serialized hand-written story with no script-writer/video-assembler
-# script yet -- see the docstring in scripts/ch2_daily_autopilot.py. This
-# workflow therefore does NOT invent an episode out of nothing: it only
-# looks for an ALREADY-RENDERED video dropped at the conventional inbox
-# path below, and if one exists, carries it through
-# metadata -> control-gate -> autonomy-checkpoint -> publish, exactly the
-# same checks scripts/ch2_daily_autopilot.py --process-episode runs
-# locally. If no video is waiting, the job exits cleanly and does nothing.
-#
-# This is the missing piece that lets CH2 run 24/7 without a human (or an
-# interactive agent session) needing to be present to trigger each
-# episode once the owner's three human checkpoints
-# (toonbaazi/production/owner-autonomy-grant.json: voice selection,
-# character image/DP/banner, one EP01 sample clip) are all satisfied.
-# Until then, scripts/ch2_daily_autopilot.py's own gate checks
-# (scripts/ch2_control_gate.py, scripts/ch2_telegram_clip_gate.py) will
-# keep refusing to publish, exactly as they do when run by hand.
+# 24/7 hands-free CH2 Toonbaazi autopilot:
+#   1. Visual style locked (toonbaazi/visual-style-lock.json) + ch2_autonomy_unlocked=true.
+#   2. Sample preview loop DISABLED -- only produces fresh, strict-QC-passed episodes.
+#   3. Strict fail-closed pre-Telegram dedup (video SHA256 + script ID + base-image reuse)
+#      & strict quality gate (lip-sync, motion/depth variance, resolution, audio loudness)
+#      with automatic self-healing fix/retry -- low-quality/duplicate clips are NEVER sent.
+#   4. Persists cross-run state memory on main with git pull --rebase retry safety.
 
 on:
   schedule:
-    - cron: "*/15 * * * *" # poll 1-time clip approval + check inbox every 15 minutes when CH2_AUTOPILOT_ENABLED=true
+    - cron: "0 */6 * * *" # every 6 hours: fresh QC-passed episode check & autopilot
   workflow_dispatch:
     inputs:
       episode:
@@ -31,28 +18,13 @@ on:
         required: false
         type: string
         default: tb-s01e01
-      assemble_sample:
-        description: Render ~35s EP01 motion-comic preview clip (rehearsal audio + subtitles) when no full MP4 is waiting
+      assemble_full:
+        description: Render fresh full-length QC-passed episode (auto-fix & retry on failure)
         required: false
         type: boolean
         default: true
-      assemble_full:
-        description: Render complete ~8.5m EP01 1080p MP4 in cloud + run full Technical QC & metadata/schedule prep
-        required: false
-        type: boolean
-        default: false
-      compare_blender_samples:
-        description: Render two short (~12s) side-by-side comparison previews (1 Blender 3D, 2 Blender + Cutout Rig Combo)
-        required: false
-        type: boolean
-        default: false
-      send_telegram_sample:
-        description: Opt-in to send assembled sample clip to Telegram for 1-time Accept/Reject
-        required: false
-        type: boolean
-        default: false
       dry_run:
-        description: Run every check but stop just before publishing
+        description: Run full gate + render chain without external YouTube publish
         required: false
         type: boolean
         default: true
@@ -81,110 +53,41 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run CH2 automated pre-render gates (table-read, animatic QC, neural plan)
+      - name: Run CH2 visual style lock + automated pre-render gates (with self-heal retry)
         run: |
           set -euo pipefail
           mkdir -p runtime/ch2-autopilot/inbox
-          python3 scripts/ch2_automated_table_read.py > runtime/ch2-autopilot/table-read.json
-          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-table-read-report.json" || true
-          python3 scripts/ch2_automated_animatic_qc.py > runtime/ch2-autopilot/animatic-qc.json
-          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-animatic-qc-report.json" || true
-          python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json
+          python3 -c "import json; d=json.load(open('toonbaazi/visual-style-lock.json')); assert d.get('visual_style_locked') is True and d.get('sample_preview_loop_enabled') is False"
+          for attempt in 1 2; do
+            if python3 scripts/ch2_automated_table_read.py > runtime/ch2-autopilot/table-read.json && \
+               python3 scripts/ch2_automated_animatic_qc.py > runtime/ch2-autopilot/animatic-qc.json && \
+               python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json; then
+              break
+            fi
+            [ "$attempt" -eq 2 ] && exit 1
+            sleep 3
+          done
+          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-table-read-report.json" "toonbaazi/production/episodes/${EPISODE_ID}/automated-animatic-qc-report.json" || true
 
-      - name: Assemble 35s CH2 sample clip in free cloud when dispatched
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_sample != false && inputs.compare_blender_samples != true }}
+      - name: Produce fresh QC-passed CH2 episode (strict quality gate + dedup + auto-fix retry)
+        if: ${{ github.event_name == 'schedule' || inputs.assemble_full != false }}
         run: |
           set -euo pipefail
           python3 -m pip install --quiet -r requirements-render.txt
-          mkdir -p runtime/ch2-autopilot/inbox runtime/ch2-autopilot/preview-frames
-          python3 scripts/ch2_video_assembler.py \
+          mkdir -p runtime/ch2-autopilot/inbox
+          set +e
+          python3 scripts/ch2_quality_gate_runner.py \
             --episode "${EPISODE_ID}" \
             --engine rig2d \
-            --sample-clip \
-            --rehearsal-tts \
-            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" > runtime/ch2-autopilot/sample-render-result.json
-          python3 scripts/ch2_render_technical_qc.py \
-            "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" \
-            --min-duration-sec 20 --max-duration-sec 60 > runtime/ch2-autopilot/sample-technical-qc.json
-          python3 - <<'PY'
-          import json, os, re, subprocess, imageio_ffmpeg
-          ff = imageio_ffmpeg.get_ffmpeg_exe()
-          ep = os.environ["EPISODE_ID"]
-          src = f"runtime/ch2-autopilot/inbox/{ep}-sample-clip.mp4"
-          res = json.load(open("runtime/ch2-autopilot/sample-render-result.json"))
-          qc = json.load(open("runtime/ch2-autopilot/sample-technical-qc.json"))
-          vs = res.get("voice_sources", [])
-          assert qc.get("ok"), f"Technical QC failed: {qc}"
-          assert vs and "silent" not in vs, f"Silent cues detected: {vs}"
-          vol = subprocess.run([ff, "-i", src, "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, check=False).stderr
-          m_mean = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vol)
-          mean_db = float(m_mean.group(1)) if m_mean else -99.0
-          assert mean_db > -35.0, f"Audio too quiet ({mean_db} dB)"
-          for idx, ts in enumerate(("00:00:02", "00:00:08", "00:00:15", "00:00:25"), start=1):
-              subprocess.run([ff, "-y", "-ss", ts, "-i", src, "-frames:v", "1", f"runtime/ch2-autopilot/preview-frames/frame_{idx}.png"], check=False)
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as fh:
-                  fh.write(f"### CH2 Sample Cross-Check\n- Cues: {len(vs)} (`{sorted(set(vs))}`)\n- Mean Volume: `{mean_db:.1f} dB`\n- Duration: `{qc.get('probe', {}).get('duration_seconds')}s`\n")
-          print(f"CROSS_CHECK_OK cues={len(vs)} voice_sources={set(vs)} mean_db={mean_db:.1f}")
-          PY
-
-      - name: Render Blender 3D vs Blender+Cutout Rig comparison previews when requested
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_blender_samples == true }}
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq blender xvfb
-          python3 -m pip install --quiet -r requirements-render.txt
-          python3 -m pip install --quiet "rembg[cpu]" onnxruntime || true
-          mkdir -p runtime/ch2-autopilot/inbox runtime/ch2-autopilot/preview-frames
-
-          B1="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-blender3d.mp4"
-          B2="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-blender-rig.mp4"
-
-          python3 scripts/ch2_video_assembler.py \
-            --episode "${EPISODE_ID}" \
-            --engine blender3d \
-            --sample-clip \
-            --sample-seconds 8 \
-            --fps 12 \
-            --rehearsal-tts \
-            --out "$B1" > runtime/ch2-autopilot/blender3d-result.json
-          cat runtime/ch2-autopilot/blender3d-result.json
-          python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/blender3d-result.json')); assert 'blender3d' in d.get('engines_used', []), d"
-
-          python3 scripts/ch2_video_assembler.py \
-            --episode "${EPISODE_ID}" \
-            --engine blender_rig \
-            --sample-clip \
-            --sample-seconds 8 \
-            --fps 12 \
-            --rehearsal-tts \
-            --out "$B2" > runtime/ch2-autopilot/blender-rig-result.json
-          cat runtime/ch2-autopilot/blender-rig-result.json
-          python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/blender-rig-result.json')); assert 'blender_rig' in d.get('engines_used', []), d"
-
-          if [ "${{ inputs.send_telegram_sample }}" = "true" ] && [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
-            python3 scripts/ch2_telegram_clip_gate.py --send-preview "$B1" --caption "1️⃣ Sample 1/2 — Blender 3D (V4 Keyframe Stage + 3D Camera & Lantern Light)"
-            python3 scripts/ch2_telegram_clip_gate.py --send-preview "$B2" --caption "2️⃣ Sample 2/2 — Blender + Cutout Rig Combo (V4 Character Cutouts + Blender Bones + 3D Parallax)"
+            --max-retries 2 \
+            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" > runtime/ch2-autopilot/quality-gate-runner.json
+          qg_rc=$?
+          set -e
+          cat runtime/ch2-autopilot/quality-gate-runner.json
+          if [ "$qg_rc" -ne 0 ]; then
+            echo "Fresh episode blocked cleanly by strict quality gate / anti-duplicate guard -- no low-quality or duplicate video produced/sent."
+            exit 0
           fi
-
-      - name: Assemble full EP01 1080p MP4 + Technical QC + Metadata/Schedule when requested
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_full == true }}
-        run: |
-          set -euo pipefail
-          python3 -m pip install --quiet -r requirements-render.txt
-          mkdir -p runtime/ch2-autopilot/inbox
-          python3 scripts/ch2_video_assembler.py \
-            --episode "${EPISODE_ID}" \
-            --engine rig2d \
-            --rehearsal-tts \
-            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4"
-          python3 scripts/ch2_render_technical_qc.py \
-            "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" > runtime/ch2-autopilot/full-technical-qc.json
           python3 scripts/ch2_shorts_extractor.py \
             --episode "${EPISODE_ID}" \
             --finished-video "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" \
@@ -194,29 +97,7 @@ jobs:
             --out runtime/ch2-autopilot/metadata.json
           python3 scripts/ch2_upload_scheduler.py > runtime/ch2-autopilot/upload-schedule.json
 
-      - name: Send or poll 1-time CH2 sample clip Telegram approval when configured
-        if: ${{ always() }}
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
-        run: |
-          SAMPLE="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
-          if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
-            if [ "${{ inputs.send_telegram_sample }}" = "true" ] && [ -f "$SAMPLE" ]; then
-              python3 scripts/ch2_telegram_clip_gate.py --request-clip "$SAMPLE" --episode "${EPISODE_ID}" --clip-seconds 35 || true
-            fi
-            python3 scripts/ch2_telegram_clip_gate.py --poll || true
-            if [ -f "runtime/ch2-autopilot/full-technical-qc.json" ]; then
-              python3 scripts/empire_event_notifier.py --lane "CH2" --event "73% L3 SOLID • Full EP01 Ready" --summary "${EPISODE_ID}.mp4 rendered & Technical QC PASS (dry-run)" --status OK || true
-            fi
-          else
-            echo "Telegram secrets not configured in this repo yet; skipping sample-clip Telegram request/poll."
-          fi
-
-      - name: Look for an already-rendered episode video waiting in the inbox
+      - name: Look for an already-rendered strict-QC-passed episode video waiting in the inbox
         id: find_video
         run: |
           set -euo pipefail
@@ -232,7 +113,7 @@ jobs:
             fi
           done
           if [ -z "$VIDEO" ] || [ ! -f "$PACKAGE" ]; then
-            echo "No rendered video waiting at $INBOX/${EPISODE_ID}.{mp4,mov,mkv}, or package missing at $PACKAGE -- nothing to do this run."
+            echo "No fresh QC-passed video waiting at $INBOX/${EPISODE_ID}.{mp4,mov,mkv} -- exiting cleanly."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
             echo "Found $VIDEO and $PACKAGE"
@@ -249,6 +130,9 @@ jobs:
           CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
           CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
           CH2_EXPECTED_CHANNEL_ID: ${{ secrets.CH2_EXPECTED_CHANNEL_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           set +e
           python3 scripts/ch2_daily_autopilot.py \
@@ -259,16 +143,20 @@ jobs:
           rc=$?
           set -e
           cat runtime/ch2-autopilot/autopilot-result.json
+          if [ "$rc" -eq 0 ] && [ "${{ inputs.dry_run }}" != "true" ]; then
+            python3 scripts/telegram_render_dedup.py --record --channel ch2 --video "${{ steps.find_video.outputs.video }}" --episode-dir "toonbaazi/production/episodes/${EPISODE_ID}" --quality-verdict "PASS_STRICT_QUALITY_GATE" || true
+            python3 scripts/empire_event_notifier.py --lane "CH2 (Toonbaazi)" --event "Fresh QC-Passed Episode Ready" --summary "${EPISODE_ID}.mp4 strict-QC verified & processed." --status OK || true
+          fi
           if [ "$rc" -ne 0 ] && [ "${{ inputs.dry_run }}" = "true" ]; then
             stage=$(python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/autopilot-result.json')); print(d.get('stage',''))" || true)
             if [ "$stage" = "control_gate" ] || [ "$stage" = "autonomy_checkpoint" ]; then
-              echo "Dry-run honestly stopped at owner gate ($stage); technical QC and metadata passed."
+              echo "Dry-run honestly stopped at owner publish gate ($stage); technical QC and metadata passed."
               exit 0
             fi
           fi
           exit "$rc"
 
-      - name: Upload CH2 autopilot and sample-clip artifacts
+      - name: Upload CH2 autopilot artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -277,30 +165,26 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Persist CH2 clip and episode approval state (cross-run memory)
+      - name: Persist CH2 cross-run state memory (approvals, dedup, autopilot state)
         if: ${{ always() && github.event_name != 'pull_request' && github.ref_name == 'main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          files="state/ch2-clip-approvals.json state/ch2-episode-publish-approvals.json"
+          files="state/ch2-clip-approvals.json state/ch2-episode-publish-approvals.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/ch2-autopilot-state.json"
           existing=""
           for f in $files; do
             [ -f "$f" ] && existing="$existing $f"
           done
-          if [ -z "$existing" ]; then
-            echo "No CH2 approval-state files exist yet; nothing to persist."
-            exit 0
-          fi
-          if [ -z "$(git status --porcelain -- $existing)" ]; then
-            echo "CH2 approval state unchanged this run; nothing to persist."
+          if [ -z "$existing" ] || [ -z "$(git status --porcelain -- $existing)" ]; then
+            echo "CH2 cross-run state unchanged; nothing to persist."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -- toonbaazi/ || true
           git add $existing
-          git commit -m "CH2 autopilot: persist clip/episode approval state [skip ci]"
+          git commit -m "CH2 autopilot: persist cross-run state, dedup & QC memory [skip ci]"
           for _try in 1 2 3; do
             git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
             if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then
@@ -310,7 +194,7 @@ jobs:
           done
           exit 1
 
-      - name: Notify owner immediately on CH2 pipeline error
+      - name: Notify owner immediately on CH2 pipeline error (deduplicated)
         if: failure()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

@@ -174,11 +174,23 @@ jobs:
           CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
           CH2_EXPECTED_CHANNEL_ID: ${{ secrets.CH2_EXPECTED_CHANNEL_ID }}
         run: |
+          set +e
           python3 scripts/ch2_daily_autopilot.py \
             --process-episode \
             --package "${{ steps.find_video.outputs.package }}" \
             --video "${{ steps.find_video.outputs.video }}" \
-            ${{ inputs.dry_run == true && '--dry-run' || '' }}
+            ${{ inputs.dry_run == true && '--dry-run' || '' }} > runtime/ch2-autopilot/autopilot-result.json
+          rc=$?
+          set -e
+          cat runtime/ch2-autopilot/autopilot-result.json
+          if [ "$rc" -ne 0 ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            stage=$(python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/autopilot-result.json')); print(d.get('stage',''))" || true)
+            if [ "$stage" = "control_gate" ] || [ "$stage" = "autonomy_checkpoint" ]; then
+              echo "Dry-run honestly stopped at owner gate ($stage); technical QC and metadata passed."
+              exit 0
+            fi
+          fi
+          exit "$rc"
 
       - name: Upload CH2 autopilot and sample-clip artifacts
         if: always()

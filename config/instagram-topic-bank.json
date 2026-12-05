@@ -1,0 +1,400 @@
+{
+  "schema": "INSTAGRAM_TOPIC_BANK_V1",
+  "channel": "Instagram",
+  "airgap_rule": "RULE_15_ZERO_MIX_ORIGINAL_INSTAGRAM_ONLY",
+  "disclosed_as_ai": true,
+  "topics": [
+    {
+      "id": "ig-ai-workflow-01",
+      "title": "3 Free AI Tools Replacing $500 Video Agencies",
+      "visual_theme": "cyber_gold",
+      "hook": "Stop paying $500 per video when three free AI workflows run in minutes.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "STOP PAYING $500 PER VIDEO",
+          "caption": "Three free AI workflows build studio-grade Reels in minutes.",
+          "narration": "Stop paying five hundred dollars per video when three free AI workflows build studio reels in minutes.",
+          "image_prompt": "Futuristic dark minimalist AI editing studio desk with glowing golden holographic timeline floating in mid-air, ultra sharp 9:16 vertical cinema lighting"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "1. SCRIPT + HOOK ENGINE",
+          "caption": "Turn one raw idea into a 5-beat retention script in seconds.",
+          "narration": "Step one: turn one simple idea into a five-beat retention hook script in under ten seconds.",
+          "image_prompt": "Glowing neural typewriter interface projecting crisp vertical story cards in dark obsidian room, golden rim lighting, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "2. STUDIO NEURAL VOICE",
+          "caption": "Mastered 48kHz voiceover with zero microphone required.",
+          "narration": "Step two: synthesize crisp neural voiceover with studio loudness and zero microphone needed.",
+          "image_prompt": "Sleek glowing golden audio waveform sculpture inside dark acoustic glass chamber, cinematic volumetric light, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "3. AUTO MOTION + CAPTIONS",
+          "caption": "Automated vertical rendering, kinetic captions, and cloud scheduling.",
+          "narration": "Step three: automate vertical motion, bold kinetic captions, and scheduled cloud publishing.",
+          "image_prompt": "Vertical smartphone hologram rendering crisp 4K AI cinema frames with glowing gold progress bar, dark luxury aesthetic, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "FULL STACK IN BIO",
+          "caption": "Save this Reel and grab the complete AI Automation Kit in bio.",
+          "narration": "Save this reel now and check the link in bio for the full AI automation stack.",
+          "image_prompt": "Minimalist glowing vault door opening to golden light rays in sleek dark sci-fi studio, 9:16 vertical"
+        }
+      ],
+      "caption": "3 free AI workflows that replace an entire $500 editing pipeline.\n\nCrafted by our disclosed AI visual studio using automated script, voice, and motion rendering.\n\nSave this Reel for later and check the link in bio for the full AI Automation Kit.\n\n#AIAutomation #AITools #ContentAutomation #FacelessCreator #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-02",
+      "title": "How One Solo Creator Ships Daily Without Filming",
+      "visual_theme": "cobalt_neural",
+      "hook": "Zero camera. Zero studio lights. Yet fresh Reels ship every single day.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "ZERO CAMERA. DAILY REELS.",
+          "caption": "How a faceless AI pipeline runs 24/7 from the cloud.",
+          "narration": "Zero camera and zero studio lights, yet crisp reels ship every single day automatically.",
+          "image_prompt": "Dark futuristic control room with floating cobalt blue vertical video screens running autonomously, 9:16 cinema photography"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "TOPIC ROTATION ENGINE",
+          "caption": "Pre-vetted ideas rotate cleanly with zero repeat uploads.",
+          "narration": "First, a topic rotation engine picks fresh angles every cycle so nothing repeats.",
+          "image_prompt": "Sleek cobalt holographic roulette of glowing topic cards in dark tech lab, sharp depth of field, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "FAIL-CLOSED QUALITY GATE",
+          "caption": "Automated checks block weak captions before pixels ever render.",
+          "narration": "Second, an automated quality gate blocks weak drafts before a single frame renders.",
+          "image_prompt": "Glowing neon shield scanning vertical film frames with laser grid in obsidian studio, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "DIRECT CLOUD PUBLISH",
+          "caption": "Rendered vertical MP4 goes straight to Meta servers automatically.",
+          "narration": "Third, cloud runners render the vertical video and push straight to Instagram automatically.",
+          "image_prompt": "High-speed glowing fiber optic light stream launching vertical video cube into dark sky, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "GRAB THE BLUEPRINT",
+          "caption": "Follow for daily breakdowns and check the bio link for the kit.",
+          "narration": "Follow for daily AI systems and check the bio link to explore the full setup.",
+          "image_prompt": "Clean dark glass desk with glowing blue digital blueprint floating above, minimalist luxury tech, 9:16"
+        }
+      ],
+      "caption": "No camera, no manual editing, no burnout — just a fail-closed AI production pipeline running 24/7.\n\nCreated independently with disclosed AI automation tools.\n\nFollow for more workflows & grab the kit via the link in bio.\n\n#AutomationSystem #AIReels #DigitalProducts #TechWorkflow #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-03",
+      "title": "Why 90% of AI Reels Fail in the First 2 Seconds",
+      "visual_theme": "crimson_studio",
+      "hook": "90% of AI Reels get skipped in two seconds — here is the exact fix.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "90% SKIP IN 2 SECONDS",
+          "caption": "Static slides kill retention before your message even starts.",
+          "narration": "Ninety percent of AI reels get swiped away in two seconds, and here is why.",
+          "image_prompt": "Dramatic crimson backlit dark studio with shattered glass clock floating in slow motion, ultra crisp 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "KILL STATIC TEXT SLIDES",
+          "caption": "Viewers need continuous motion, contrast, and kinetic rhythm.",
+          "narration": "Viewers instantly skip flat static slides with tiny unreadable captions and no energy.",
+          "image_prompt": "Dark crimson neon studio monitor contrasting flat grey card against glowing 3D motion graphics, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "24FPS MOTION + WAVEFORM",
+          "caption": "Smooth camera zoom plus audio-synced visual pulses hold attention.",
+          "narration": "Add smooth camera zoom, glowing audio waveforms, and bold high-contrast headlines.",
+          "image_prompt": "Vibrant crimson and gold audio equalizer bars pulsing inside dark luxury glass studio, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "3-SECOND BEAT CUTS",
+          "caption": "Switch scene color, framing, and headline every 3 to 4 seconds.",
+          "narration": "Shift framing and headline beats every few seconds so the eye never gets bored.",
+          "image_prompt": "Dynamic stacked cinema film strips glowing in dark red and amber studio light, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "UPGRADE YOUR STACK",
+          "caption": "Save this checklist and explore our AI Reel templates in bio.",
+          "narration": "Save this checklist now and check the bio link for ready-to-run AI templates.",
+          "image_prompt": "Minimalist crimson spotlight illuminating a sleek black digital toolkit icon, 9:16"
+        }
+      ],
+      "caption": "Why most AI videos lose viewers before second 3 — and the 3 upgrades that lock retention.\n\nProduced with disclosed AI graphics, voice, and motion rendering.\n\nSave this checklist & check bio for the AI Automation Pack.\n\n#VideoRetention #AIContent #ReelsStrategy #CreatorTools #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-04",
+      "title": "Build a Faceless Digital Brand With Free GPU Tools",
+      "visual_theme": "emerald_matrix",
+      "hook": "You do not need an expensive PC to generate cinema-grade AI visuals.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "ZERO EXPENSIVE PC NEEDED",
+          "caption": "Run open-weight AI visual models on free cloud GPUs.",
+          "narration": "You do not need a three thousand dollar PC to render cinema-grade AI visuals.",
+          "image_prompt": "Sleek dark obsidian desk with glowing emerald holographic GPU chip hovering in air, 9:16 cinema render"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "OPEN-WEIGHT AI MODELS",
+          "caption": "Generate crisp 9:16 keyframe art in batches on cloud T4 GPUs.",
+          "narration": "Free cloud GPUs can batch-generate razor sharp vertical keyframes in minutes.",
+          "image_prompt": "Glowing emerald neural network lattice projecting crisp sci-fi landscape frames, dark studio, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "CPU MOTION + AUDIO MUX",
+          "caption": "Lightweight cloud runners assemble frames, TTS, and captions daily.",
+          "narration": "Then lightweight cloud runners assemble motion, neural voice, and captions automatically.",
+          "image_prompt": "Clean dark matrix terminal lines transforming into glowing emerald video reel blocks, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "100% BRANDED IDENTITY",
+          "caption": "Consistent palette, disclosed AI tag, and clean digital product funnel.",
+          "narration": "Every post carries one unified brand style, clear AI disclosure, and a clean bio funnel.",
+          "image_prompt": "Luxury dark emerald glass brand badge glowing in minimalist studio light, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "START TODAY IN BIO",
+          "caption": "Tap follow and grab the step-by-step free stack in bio.",
+          "narration": "Follow this page and grab the complete free stack guide from the link in bio.",
+          "image_prompt": "Glowing emerald doorway opening onto futuristic digital workspace, 9:16"
+        }
+      ],
+      "caption": "You don't need an expensive rig to run a high-end faceless AI studio.\n\nBuilt with disclosed AI visual & audio pipelines.\n\nFollow for daily breakdowns and check the bio link for the full toolkit.\n\n#FreeAITools #FacelessBrand #AIVideo #CloudAutomation #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-05",
+      "title": "The Digital Product Funnel That Scales Beyond Views",
+      "visual_theme": "amber_horizon",
+      "hook": "Views alone pay pennies. Pair your Reels with a digital kit instead.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "VIEWS ALONE PAY PENNIES",
+          "caption": "Turn short-form attention into repeatable digital kit revenue.",
+          "narration": "Views alone pay pennies. Here is how smart creators turn Reels into real income.",
+          "image_prompt": "Warm amber and obsidian futuristic financial dashboard glowing in sleek dark room, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "SOLVE ONE REAL BOTTLENECK",
+          "caption": "Package prompts, automation templates, or workflows people actually use.",
+          "narration": "Step one: package a real workflow or automation kit that saves people hours.",
+          "image_prompt": "Glowing golden digital package box floating above dark minimalist glass pedestal, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "SHOW THE SYSTEM LIVE",
+          "caption": "Every Reel demonstrates one concrete trick from the system.",
+          "narration": "Step two: let every daily Reel show one practical piece of your system in action.",
+          "image_prompt": "Interactive vertical touchscreen displaying clean automation node graph in amber glow, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "1-CLICK BIO CHECKOUT",
+          "caption": "Automated delivery sends files instantly while your brand stays private.",
+          "narration": "Step three: instant digital checkout delivers the kit automatically twenty-four seven.",
+          "image_prompt": "Sleek glowing amber infinity loop symbol over dark brushed metal surface, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "LINK IN BIO",
+          "caption": "Save this framework and explore the kit in our bio.",
+          "narration": "Save this framework and check the link in bio to see the complete kit.",
+          "image_prompt": "Warm amber spotlight beaming down onto sleek black minimalist vault card, 9:16"
+        }
+      ],
+      "caption": "Stop chasing views with nowhere to send them — pair automated Reels with a real digital toolkit.\n\nDisclosed AI visual storydesk.\n\nSave this & tap the link in bio to explore the Automation Pack.\n\n#DigitalProducts #CreatorEconomy #AIWorkflows #OnlineSystems #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-06",
+      "title": "Audio Mastering Trick That Makes AI Voices Sound Studio-Real",
+      "visual_theme": "cobalt_neural",
+      "hook": "Why robotic TTS fails — and the three-step FFmpeg audio polish.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "FIX ROBOTIC AI AUDIO",
+          "caption": "Great visuals still flop if the voice sounds thin or flat.",
+          "narration": "Even stunning visuals flop if your AI voice sounds thin, quiet, or robotic.",
+          "image_prompt": "Close-up of futuristic glowing cobalt studio condenser capsule in dark acoustic foam room, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "1. LOUDNORM -14 LUFS",
+          "caption": "Broadcast loudness keeps mobile speakers crisp without clipping.",
+          "narration": "First, normalize every track to minus fourteen LUFS so phone speakers stay punchy.",
+          "image_prompt": "Sleek glowing cobalt audio meter bar hitting crisp -14 LUFS green zone in dark studio, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "2. 48KHZ STEREO + PAD",
+          "caption": "Add a subtle low-volume ambient bed to fill dead air.",
+          "narration": "Second, layer a subtle ambient sub-pad underneath so pauses never feel dead.",
+          "image_prompt": "Twin glowing cobalt soundwave ribbons weaving smoothly through dark studio atmosphere, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "3. FASTSTART MP4 MUX",
+          "caption": "AAC 192kbps with faststart ensures instant Meta Reels playback.",
+          "narration": "Third, encode AAC stereo with faststart metadata for instant Reels playback.",
+          "image_prompt": "Glowing digital audio chip locking into sleek black vertical cinema reel frame, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "SAVE THIS AUDIO RECIPE",
+          "caption": "Follow for more production automation tricks.",
+          "narration": "Save this audio recipe and follow for daily AI production upgrades.",
+          "image_prompt": "Minimalist cobalt neon waveform crest in obsidian frame, 9:16"
+        }
+      ],
+      "caption": "How to make free neural voices sound clean, punchy, and broadcast-ready on mobile.\n\nRendered via our disclosed AI audio & video pipeline.\n\nSave this & follow for more automated studio recipes.\n\n#AudioMastering #AIVoice #FFmpeg #ReelsProduction #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-07",
+      "title": "Why Consistent Brand Design Beats Random Viral Clips",
+      "visual_theme": "cyber_gold",
+      "hook": "Random clips get random views. Unified visual identity builds a brand.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "CONSISTENCY BEATS LUCK",
+          "caption": "Viewers should recognize your Reel style in half a second.",
+          "narration": "Random viral clips fade fast. A recognizable visual identity compounds every week.",
+          "image_prompt": "Grid of sleek unified gold-and-obsidian vertical cards glowing symmetrically in dark gallery, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "LOCKED COLOR & FONT",
+          "caption": "Same typography, same accent glow, same crisp rhythm.",
+          "narration": "Lock one bold font, one high-contrast accent color, and one clean pacing template.",
+          "image_prompt": "Futuristic golden typography specimen hovering inside dark glass display cube, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "TEMPLATE ONCE. RUN FOREVER.",
+          "caption": "Code turns brand rules into repeatable automated renders.",
+          "narration": "Put those rules in code once, and every future Reel ships with studio consistency.",
+          "image_prompt": "Precision robotic laser etching golden wireframe onto dark obsidian slab, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "ZERO BRAND MIXING",
+          "caption": "Keep each platform air-gapped with its own distinct voice.",
+          "narration": "Keep every channel air-gapped with its own distinct voice and zero duplicate spam.",
+          "image_prompt": "Three isolated glowing glass pillars representing separate clean media lanes in dark space, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "FOLLOW FOR DAILY DROPS",
+          "caption": "Check our bio for the complete multi-lane automation guide.",
+          "narration": "Follow for daily drops and check our bio for the full automation blueprint.",
+          "image_prompt": "Minimalist golden emblem glowing softly in dark studio spotlight, 9:16"
+        }
+      ],
+      "caption": "One locked visual system beats 100 random templates.\n\nCrafted by our disclosed AI visual storydesk.\n\nFollow for daily automation insights & check the bio link.\n\n#BrandSystem #VisualDesign #AIStudio #Automation #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-08",
+      "title": "The 15-Minute Watchdog That Protects Your 24/7 Pipeline",
+      "visual_theme": "emerald_matrix",
+      "hook": "Automation without monitoring breaks silently. Here is how to lock it 24/7.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "SILENT FAILURES KILL GROWTH",
+          "caption": "If your uploader stops at 3 AM, you need instant self-healing.",
+          "narration": "Automation without monitoring fails silently. Here is how to keep it locked twenty-four seven.",
+          "image_prompt": "Glowing emerald radar scanner sweeping across dark futuristic server wall, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "15-MINUTE HEALTH PROBE",
+          "caption": "Automated checks verify tokens, queues, and endpoints nonstop.",
+          "narration": "A lightweight watchdog probes every token, queue, and workflow every fifteen minutes.",
+          "image_prompt": "Dark cyber dashboard showing green glowing heartbeat telemetry lines, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "IDEMPOTENT OUTBOX GUARD",
+          "caption": "SHA-256 content hashes guarantee zero duplicate posts ever.",
+          "narration": "An idempotent outbox tracks file hashes so the same video never double-posts.",
+          "image_prompt": "Glowing emerald cryptographic lock sealing a vertical film reel inside dark vault, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "ZERO-SPAM ALERTS",
+          "caption": "Instant digest emails only when real status changes happen.",
+          "narration": "And clean email digests keep you updated without spamming your inbox.",
+          "image_prompt": "Sleek glowing emerald notification card floating cleanly over dark glass desk, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "BUILD SYSTEMS THAT LAST",
+          "caption": "Save this architecture breakdown & explore our bio link.",
+          "narration": "Save this system breakdown and check the link in bio to build your own.",
+          "image_prompt": "Futuristic emerald geometric fortress glowing calmly in dark digital space, 9:16"
+        }
+      ],
+      "caption": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.\n\nDisclosed AI automation desk.\n\nSave this & check the bio link for the toolkit.\n\n#DevOpsForCreators #AIAutomation #24x7Systems #TechStack #DisclosedAI"
+    }
+  ]
+}

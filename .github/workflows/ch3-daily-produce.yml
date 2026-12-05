@@ -81,8 +81,8 @@ jobs:
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --dry-run > runtime/ch3-autopilot/publish-preflight.json
           cat runtime/ch3-autopilot/publish-authority.json
 
-      - name: Publish CH3 Short to YouTube (only when dry_run == false & CH3_PUBLISH_AUTHORIZED == true)
-        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.CH3_PUBLISH_AUTHORIZED == 'true' }}
+      - name: Publish CH3 Short to YouTube (only when schedule or dry_run == false & CH3_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) && vars.CH3_PUBLISH_AUTHORIZED == 'true' }}
         env:
           CH3_PUBLISH_AUTHORIZED: ${{ vars.CH3_PUBLISH_AUTHORIZED }}
           CH3_YT_CREDENTIALS: ${{ secrets.CH3_YT_CREDENTIALS }}

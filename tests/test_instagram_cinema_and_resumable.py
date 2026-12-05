@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import instagram_content_pipeline, instagram_graph_publish, instagram_quality_gate
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class _FakeResponse:
+    def __init__(self, payload: dict) -> None:
+        self._data = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class InstagramCinemaAndResumableTests(unittest.TestCase):
+    def test_topic_bank_entries_all_pass_instagram_quality_gate(self) -> None:
+        bank = json.loads((ROOT / "config" / "instagram-topic-bank.json").read_text(encoding="utf-8"))
+        topics = bank.get("topics") or []
+        self.assertGreaterEqual(len(topics), 8)
+        for topic in topics:
+            asset = {
+                "slot_id": f"TEST-{topic['id']}",
+                "topic_id": topic["id"],
+                "draft_placeholder": False,
+                "disclosed_as_ai": True,
+                "caption": topic["caption"],
+                "shots": topic["shots"],
+            }
+            qc = instagram_quality_gate.evaluate_asset(asset)
+            self.assertTrue(qc["ok"], f"{topic['id']} failed QC: {qc['failures']}")
+
+    def test_daily_production_draft_rotates_and_wraps_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                (ROOT / "config" / "instagram-persona-strategy.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "config" / "instagram-topic-bank.json").write_text(
+                (ROOT / "config" / "instagram-topic-bank.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            seen: list[str] = []
+            bank = json.loads((root / "config" / "instagram-topic-bank.json").read_text(encoding="utf-8"))
+            total = len(bank["topics"])
+            for _ in range(total + 1):
+                res = instagram_content_pipeline.build_daily_production_draft(root, advance_rotation=True)
+                self.assertIsNotNone(res)
+                self.assertTrue(res["qc"]["ok"], res["qc"])
+                self.assertFalse(res["asset"]["draft_placeholder"])
+                seen.append(res["topic_id"])
+            self.assertEqual(len(set(seen[:total])), total)
+            self.assertEqual(seen[-1], seen[0])
+
+    def test_resumable_upload_used_when_no_public_url(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            draft_path = root / "draft.json"
+            video_path = root / "reel.mp4"
+            draft_path.write_text(
+                json.dumps(
+                    {
+                        "slot_id": "IG-TEST-RESUMABLE",
+                        "draft_placeholder": False,
+                        "disclosed_as_ai": True,
+                        "caption": "Automated test reel built with disclosed AI tools.",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            video_path.write_bytes(b"fake-mp4-binary-payload-123456")
+
+            calls: list[tuple[str, str]] = []
+
+            def fake_urlopen(req, timeout=30):
+                url = req.full_url if hasattr(req, "full_url") else str(req)
+                method = req.get_method() if hasattr(req, "get_method") else "GET"
+                calls.append((method, url))
+                if url.endswith("/ig_123/media"):
+                    body = req.data.decode("utf-8")
+                    self.assertIn("upload_type=resumable", body)
+                    self.assertNotIn("video_url=", body)
+                    return _FakeResponse({"id": "cont_999"})
+                if "rupload.facebook.com/ig-api-upload/v21.0/cont_999" in url:
+                    self.assertEqual(req.headers.get("Authorization"), "OAuth tok_abc")
+                    self.assertEqual(req.headers.get("Offset"), "0")
+                    return _FakeResponse({"success": True})
+                if "cont_999?fields=status_code" in url:
+                    return _FakeResponse({"status_code": "FINISHED"})
+                if url.endswith("/ig_123/media_publish"):
+                    return _FakeResponse({"id": "media_777"})
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            with patch.dict(
+                os.environ,
+                {
+                    "IG_PUBLISH_AUTHORIZED": "true",
+                    "IG_GRAPH_ACCESS_TOKEN": "tok_abc",
+                    "IG_BUSINESS_ACCOUNT_ID": "ig_123",
+                    "IG_VIDEO_PUBLIC_URL": "",
+                },
+                clear=False,
+            ), patch("scripts.instagram_graph_publish.instagram_readiness_gate.evaluate", return_value={"ok": True, "earned": 100, "possible": 100}), \
+               patch("scripts.instagram_graph_publish.outbox.record_intent", return_value={"intent_id": "int_1"}), \
+               patch("scripts.instagram_graph_publish.outbox.mark_completed") as mark_done, \
+               patch("scripts.instagram_graph_publish.urllib.request.urlopen", side_effect=fake_urlopen):
+                res = instagram_graph_publish.publish_reel(draft_path, video_path, dry_run=False, root=root)
+
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["published"])
+            self.assertEqual(res["media_id"], "media_777")
+            self.assertEqual(res["upload_mode"], "resumable_binary")
+            mark_done.assert_called_once()
+            self.assertTrue(any("rupload.facebook.com" in u for _, u in calls))
+
+
+if __name__ == "__main__":
+    unittest.main()

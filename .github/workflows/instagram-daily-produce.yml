@@ -1,10 +1,10 @@
 name: Instagram Reels daily autopilot (fail-closed)
 
-# Mirrors CH1/CH2's strict gate-before-render-before-publish pipeline:
-#   1. instagram_readiness_gate.py (100/100 structural readiness)
-#   2. instagram_quality_gate.py (rejects placeholders/missing AI disclosure)
-#   3. instagram_asset_render_engine.py (only renders 1080x1920 MP4 if QC passes)
-#   4. instagram_posting_automation.py (queue-only unless explicitly authorized)
+# 24/7 end-to-end Instagram Reels pipeline:
+#   1. instagram_content_pipeline.py --daily (rotates high-CPM topics without repeats)
+#   2. instagram_readiness_gate.py + instagram_quality_gate.py (disclosed AI enforced)
+#   3. instagram_asset_render_engine.py --cinema (1080x1920 24fps + Edge-TTS + kinetic captions)
+#   4. instagram_graph_publish.py (direct Meta Resumable Upload when authorized)
 
 on:
   schedule:
@@ -12,18 +12,23 @@ on:
   workflow_dispatch:
     inputs:
       draft_path:
-        description: Path to Instagram candidate draft JSON
+        description: Path to Instagram candidate draft JSON (defaults to daily auto-rotated draft)
         required: false
         type: string
-        default: instagram/production/drafts/IG-DRAFT-001.json
+        default: instagram/production/daily/IG-DAILY-LATEST.json
+      topic_id:
+        description: Optional topic_id from config/instagram-topic-bank.json
+        required: false
+        type: string
+        default: ""
       dry_run:
-        description: Run full gate chain without external publishing
+        description: Run full gate + cinema render chain without external publishing
         required: false
         type: boolean
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: instagram-autopilot-produce
@@ -33,10 +38,11 @@ jobs:
   produce:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.INSTAGRAM_AUTOPILOT_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      DRAFT_PATH: ${{ inputs.draft_path || 'instagram/production/drafts/IG-DRAFT-001.json' }}
+      DRAFT_PATH: ${{ inputs.draft_path || 'instagram/production/daily/IG-DAILY-LATEST.json' }}
+      VIDEO_PATH: instagram/production/rendered/IG-DAILY-LATEST.mp4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,8 +52,21 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install CPU render dependencies
+      - name: Install render and TTS dependencies
         run: python3 -m pip install --quiet -r requirements-render.txt
+
+      - name: Generate rotated daily Instagram production draft
+        if: ${{ (inputs.draft_path || 'instagram/production/daily/IG-DAILY-LATEST.json') == 'instagram/production/daily/IG-DAILY-LATEST.json' }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=""
+          if [ -n "${{ inputs.topic_id }}" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --topic ${{ inputs.topic_id }}"
+          fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.dry_run }}" != "false" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --no-rotate"
+          fi
+          python3 scripts/instagram_content_pipeline.py --daily --out "$DRAFT_PATH" $EXTRA_ARGS
 
       - name: Run Instagram readiness and fail-closed quality gate
         id: gates
@@ -68,10 +87,10 @@ jobs:
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           cat runtime/instagram-autopilot/preflight.json
 
-      - name: Render 1080x1920 Reel only when Instagram QC passes
+      - name: Render 1080x1920 24fps Cinema Reel with neural voiceover
         if: steps.gates.outputs.ready == 'true'
         run: |
-          python3 scripts/instagram_asset_render_engine.py "$DRAFT_PATH" > runtime/instagram-autopilot/render.json
+          python3 scripts/instagram_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/instagram-autopilot/render.json
           cat runtime/instagram-autopilot/render.json
 
       - name: Run Instagram posting automation gate (fail-closed)
@@ -82,12 +101,12 @@ jobs:
           IG_VIDEO_PUBLIC_URL: ${{ vars.IG_VIDEO_PUBLIC_URL }}
         run: |
           python3 scripts/instagram_posting_automation.py > runtime/instagram-autopilot/posting.json
-          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --dry-run --verify-creds > runtime/instagram-autopilot/publish-preflight.json
+          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --dry-run --verify-creds > runtime/instagram-autopilot/publish-preflight.json
           cat runtime/instagram-autopilot/posting.json
           cat runtime/instagram-autopilot/publish-preflight.json
 
-      - name: Publish Instagram Reel via Meta Graph API (only when dry_run == false & IG_PUBLISH_AUTHORIZED == true)
-        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.IG_PUBLISH_AUTHORIZED == 'true' }}
+      - name: Publish Instagram Reel via Meta Graph API (schedule or dry_run == false & IG_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) && vars.IG_PUBLISH_AUTHORIZED == 'true' }}
         env:
           IG_PUBLISH_AUTHORIZED: ${{ vars.IG_PUBLISH_AUTHORIZED }}
           IG_GRAPH_ACCESS_TOKEN: ${{ secrets.IG_GRAPH_ACCESS_TOKEN }}
@@ -96,8 +115,25 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video instagram/production/rendered/IG-DRAFT-001.mp4 > runtime/instagram-autopilot/publish-result.json
+          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" > runtime/instagram-autopilot/publish-result.json
           cat runtime/instagram-autopilot/publish-result.json
+
+      - name: Persist Instagram topic rotation state
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          f="state/instagram-topic-rotation.json"
+          if [ ! -f "$f" ] || [ -z "$(git status --porcelain -- "$f")" ]; then
+            echo "Instagram topic rotation unchanged; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "Instagram autopilot: persist topic rotation [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
 
       - name: Upload Instagram autopilot artifacts
         if: always()

@@ -1,26 +1,29 @@
 #!/usr/bin/env python3
 """Instagram content pipeline — turns the already-decided persona strategy
-into a concrete draft post, then self-checks it with Instagram's own quality
-gate before writing anything down.
+into either a planning scaffold (`build_draft`, preserved for backward-compatible
+tests) or a real rotated daily production draft (`build_daily_production_draft`)
+drawn from `config/instagram-topic-bank.json` and `state/instagram-topic-rotation.json`.
 
-This does not invent caption writing quality: the caption is a structural
-placeholder, explicitly labeled as such. What is real here is that the
-disclosure requirement from `config/instagram-persona-strategy.json` is
-mechanically enforced in the generated caption text, not just set as a flag,
-and that every draft is immediately self-audited by
-`scripts/instagram_quality_gate.py` rather than presented as ready.
+Every generated draft is self-audited by `scripts/instagram_quality_gate.py`
+before being written to disk. Zero cross-channel mixing (RULE 15).
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 PERSONA_STRATEGY_REL = Path("config/instagram-persona-strategy.json")
+TOPIC_BANK_REL = Path("config/instagram-topic-bank.json")
+ROTATION_STATE_REL = Path("state/instagram-topic-rotation.json")
 DRAFTS_DIR_REL = Path("instagram/production/drafts")
+DAILY_DIR_REL = Path("instagram/production/daily")
 DEFAULT_SLOT_ID = "IG-DRAFT-001"
+DEFAULT_DAILY_SLOT_ID = "IG-DAILY-LATEST"
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
@@ -63,6 +66,83 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
     return {"asset": asset, "qc": qc}
 
 
+def _select_next_topic(
+    topics: list[dict[str, Any]],
+    rotation_state: dict[str, Any],
+    *,
+    requested_topic_id: str | None = None,
+) -> tuple[dict[str, Any], list[str]]:
+    valid_ids = [str(t["id"]) for t in topics if isinstance(t, dict) and t.get("id")]
+    used = [str(x) for x in rotation_state.get("used_topic_ids", []) if str(x) in valid_ids]
+
+    if requested_topic_id:
+        for row in topics:
+            if str(row.get("id")) == requested_topic_id:
+                next_used = [x for x in used if x != requested_topic_id] + [requested_topic_id]
+                return row, next_used
+
+    remaining = [row for row in topics if str(row.get("id")) not in used]
+    if not remaining:
+        # Cycle cleanly once all topics in the bank have been produced.
+        used = []
+        remaining = list(topics)
+    chosen = remaining[0]
+    chosen_id = str(chosen["id"])
+    return chosen, used + [chosen_id]
+
+
+def build_daily_production_draft(
+    root: Path = ROOT,
+    *,
+    topic_id: str | None = None,
+    slot_id: str = DEFAULT_DAILY_SLOT_ID,
+    advance_rotation: bool = False,
+) -> dict[str, Any] | None:
+    persona = _load_json(root / PERSONA_STRATEGY_REL)
+    if persona is None or persona.get("disclosed_as_ai") is not True:
+        return None
+
+    bank = _load_json(root / TOPIC_BANK_REL)
+    topics = bank.get("topics") if isinstance(bank, dict) else None
+    if not isinstance(topics, list) or not topics:
+        return None
+
+    rotation = _load_json(root / ROTATION_STATE_REL) or {"used_topic_ids": []}
+    topic, next_used = _select_next_topic(topics, rotation, requested_topic_id=topic_id)
+
+    shots = topic.get("shots")
+    if not isinstance(shots, list) or not shots:
+        return None
+
+    asset = {
+        "slot_id": slot_id,
+        "topic_id": str(topic["id"]),
+        "title": str(topic.get("title") or topic["id"]),
+        "visual_theme": str(topic.get("visual_theme") or "cyber_gold"),
+        "hook": str(topic.get("hook") or ""),
+        "generated_by": "instagram_content_pipeline_v2_daily",
+        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "draft_placeholder": False,
+        "caption": str(topic.get("caption") or ""),
+        "shots": shots,
+        "disclosed_as_ai": True,
+    }
+    qc = evaluate_asset(asset)
+
+    if advance_rotation and qc.get("ok"):
+        rot_path = root / ROTATION_STATE_REL
+        rot_path.parent.mkdir(parents=True, exist_ok=True)
+        rot_doc = {
+            "schema": "INSTAGRAM_TOPIC_ROTATION_V1",
+            "last_topic_id": str(topic["id"]),
+            "used_topic_ids": next_used,
+            "updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        }
+        rot_path.write_text(json.dumps(rot_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    return {"asset": asset, "qc": qc, "topic_id": str(topic["id"])}
+
+
 def run(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> int:
     decision = build_draft(root, slot_id)
     if decision is None:
@@ -76,9 +156,62 @@ def run(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> int:
     return 0 if decision["qc"]["ok"] else 1
 
 
-def main() -> int:
-    slot_id = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_SLOT_ID
-    return run(ROOT, slot_id)
+def run_daily(
+    root: Path = ROOT,
+    *,
+    topic_id: str | None = None,
+    slot_id: str = DEFAULT_DAILY_SLOT_ID,
+    out_path: Path | None = None,
+    advance_rotation: bool = True,
+) -> int:
+    decision = build_daily_production_draft(
+        root,
+        topic_id=topic_id,
+        slot_id=slot_id,
+        advance_rotation=advance_rotation,
+    )
+    if decision is None:
+        print(json.dumps({"ok": False, "failures": ["missing Instagram persona strategy or topic bank"]}))
+        return 1
+    target = out_path or (root / DAILY_DIR_REL / f"{slot_id}.json")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(decision["asset"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    rel = str(target.relative_to(root)) if target.is_relative_to(root) else str(target)
+    print(
+        json.dumps(
+            {
+                "ok": bool(decision["qc"]["ok"]),
+                "draft_path": rel,
+                "topic_id": decision["topic_id"],
+                "qc": decision["qc"],
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0 if decision["qc"]["ok"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Instagram content pipeline")
+    parser.add_argument("slot_id", nargs="?", default=DEFAULT_SLOT_ID)
+    parser.add_argument("--daily", action="store_true", help="Generate a non-placeholder daily production Reel draft")
+    parser.add_argument("--topic", default=None, help="Optional topic_id from config/instagram-topic-bank.json")
+    parser.add_argument("--out", default=None, help="Output draft JSON path (for --daily)")
+    parser.add_argument("--no-rotate", action="store_true", help="Do not persist rotation state")
+    args = parser.parse_args(argv)
+
+    if args.daily:
+        out = Path(args.out) if args.out else None
+        slot = DEFAULT_DAILY_SLOT_ID if args.slot_id == DEFAULT_SLOT_ID else args.slot_id
+        return run_daily(
+            ROOT,
+            topic_id=args.topic,
+            slot_id=slot,
+            out_path=out,
+            advance_rotation=not args.no_rotate,
+        )
+    return run(ROOT, args.slot_id)
 
 
 if __name__ == "__main__":

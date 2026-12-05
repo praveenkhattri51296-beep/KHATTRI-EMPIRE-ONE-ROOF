@@ -71,8 +71,8 @@ jobs:
           cat runtime/facebook-autopilot/posting.json
           cat runtime/facebook-autopilot/publish-preflight.json
 
-      - name: Publish Facebook Video via Meta Graph API (only when dry_run == false & FB_PUBLISH_AUTHORIZED == true)
-        if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.FB_PUBLISH_AUTHORIZED == 'true' }}
+      - name: Publish Facebook Video via Meta Graph API (only when schedule or dry_run == false & FB_PUBLISH_AUTHORIZED == true)
+        if: ${{ steps.gates.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) && vars.FB_PUBLISH_AUTHORIZED == 'true' }}
         env:
           FB_PUBLISH_AUTHORIZED: ${{ vars.FB_PUBLISH_AUTHORIZED }}
           FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}

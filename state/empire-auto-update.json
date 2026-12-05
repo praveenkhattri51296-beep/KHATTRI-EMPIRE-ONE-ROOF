@@ -1,7 +1,13 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T03:46:19+00:00",
+  "updated_at_utc": "2026-12-05T03:54:29+00:00",
   "ok": true,
+  "empire_progress": {
+    "production_avg_pct": 91,
+    "infra_pct": 100,
+    "overall_pct": 96,
+    "overall_level": "L4 AUTO-PRO"
+  },
   "auto_clean": {
     "ok": true,
     "removed_files": 0,
@@ -47,6 +53,10 @@
   "live_signal_count": 7,
   "top_live_signals": [
     {
+      "source": "NASA Breaking",
+      "title": "Sols 5091-5096: The Little Camera That Could"
+    },
+    {
       "source": "BBC Technology",
       "title": "The biggest revelations of Jensen Huang's week in Washington"
     },
@@ -67,12 +77,8 @@
       "title": "A tiny electronic device that learns like the brain could transform AI"
     },
     {
-      "source": "BBC Technology",
-      "title": "Nvidia shares tumble and US markets slide on ongoing AI concerns"
-    },
-    {
-      "source": "Hacker News",
-      "title": "How to find and upgrade SSH and PGP keys using P\u2011256, ED25519, and Curve25519"
+      "source": "NASA Breaking",
+      "title": "Artemis III Crew Inspects Orion"
     }
   ],
   "honesty_boundaries": {

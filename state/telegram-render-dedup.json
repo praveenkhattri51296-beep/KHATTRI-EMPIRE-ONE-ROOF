@@ -1,5 +1,14 @@
 {
-  "blocked_attempts": [],
+  "blocked_attempts": [
+    {
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "blocked_at_utc": "2026-12-05T11:59:50.078799+00:00",
+      "channel": "ch2",
+      "reason": "duplicate_script_and_base_image_reuse",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "video_sha256": ""
+    }
+  ],
   "rejected_video_sha256s": [
     "5239fa72efec3e2f9797b2b5389412b758048ee64e3d0a1eca0971043d17381a",
     "5e2a980584195870c0d721ecc5a854720505d16dea75ffb083929c16af0edd16",

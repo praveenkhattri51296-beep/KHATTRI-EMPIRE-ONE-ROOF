@@ -1,0 +1,208 @@
+{
+  "schema": "CH2_VISUAL_STYLE_LOCK_V1",
+  "channel": "Toonbaazi (CH2)",
+  "visual_style_locked": true,
+  "style_id": "TOONBAAZI_V4_DISNEY_2D_CHAI_NOIR",
+  "locked_at_utc": "2026-12-05T11:54:12.709470+00:00",
+  "sample_preview_loop_enabled": false,
+  "master_character_sheet": {
+    "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/CHAR_TRIO_V4_OWNER_PICK.png",
+    "sha256": "226c38e72ef58856bf9e7ad65cb7b38f29b147f7fd1b67dac6a0a8e64904db98"
+  },
+  "branding": {
+    "profile_dp": {
+      "path": "toonbaazi/branding/toonbaazi-profile.png",
+      "sha256": "7cae31e844798dd88667bc96ddec791932fa75cd06c361f3eb34ffcd55577365"
+    },
+    "banner": {
+      "path": "toonbaazi/branding/toonbaazi-banner.png",
+      "sha256": "9374d8f298cfbd33f8b04c009766e6bff566f061856c9009bc58c35ced8a8a1a"
+    }
+  },
+  "locked_cast_voices": {
+    "GOLU": "voice-22",
+    "ROCKY": "voice-55",
+    "KHATTRI": "voice-25",
+    "PROFESSOR": "voice-08"
+  },
+  "keyframes_count": 43,
+  "base_assets_fingerprint": "34d03365d7e881ca2927436deae101d45f13e2c06b17078fbfc8de72f34f9643",
+  "keyframe_manifest": [
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_TITLE_CARD.png",
+      "sha256": "2ebf67e7716ff43dc7f5dc8785de36ad1d0af63460da9372f8ea8895649ec711"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_A_KEYFRAME.png",
+      "sha256": "fa15fa6e9d7ede021c11d6a8df0b1e3f0c3712e907b648dcfeb1eabcfb8bc339"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_B_KEYFRAME.png",
+      "sha256": "dd42d2063e404ac43feba2b7b187d6629bcb3db4b10a87b9c3630692bb5a5d67"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_C_KEYFRAME.png",
+      "sha256": "6b2d41c2a30465421b01a89538bb88eaf4bac3d99f3b36125d9427529905578d"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_A_KEYFRAME.png",
+      "sha256": "d1ef252cb151cc298ee2efea7550a99aab47d37c484c57874a49e6111054834f"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_B_KEYFRAME.png",
+      "sha256": "c05501b1fbc0fc93461241605437e1324cc3dcb9c4b464eb3cac794d617bd3a9"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S02_C_KEYFRAME.png",
+      "sha256": "f70e5828c8d1a2dc4ac786dcbc543714e9a0b48d486b6b93d6ba85ac5ddcde80"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_A_KEYFRAME.png",
+      "sha256": "986dec66fdf9254ab368b2b14866a31fd420e880a2bdaa611e6636746101e71a"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_B_KEYFRAME.png",
+      "sha256": "4f64041366ee32fb0b83aa9e9a3d88b4f64fa75c2f41e773d9547f3831748837"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S03_C_KEYFRAME.png",
+      "sha256": "f0dc77aa393b530e27d44cd2245c838ab8f1d554b06380c23de9558dd46cd9e1"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_A_KEYFRAME.png",
+      "sha256": "c25566b7b4eac1628b2412f76fd7806e6a7cac75fc28810ff4478ccc2aaae46e"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_B_KEYFRAME.png",
+      "sha256": "59386d9a2e64d6be55444eaee384d115ecfb946c2a4b50f96fbf7707c4bd10a3"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S04_C_KEYFRAME.png",
+      "sha256": "2fe9d9dfd36bc502cfcd7e37a58cb2ae1518a40b4d578d2d74a78daa3939aba3"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_A_KEYFRAME.png",
+      "sha256": "b023091f1f7e571e3ad814b03c4e4623c97aeffa1e700dc275b0a4d39a213e02"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_B_KEYFRAME.png",
+      "sha256": "a2b130205b40f3a6fd310273a0776aedaac14de30244fae2d79c808e24798f22"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S05_C_KEYFRAME.png",
+      "sha256": "9ba3bb3096b250ff94204625e86678a3be95f3beb7997164263563eb21ef7b04"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_A_KEYFRAME.png",
+      "sha256": "c1959a331b1766482f050b68fd33a9c357c37e1f6e5aacc88057284fc9849d75"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_B_KEYFRAME.png",
+      "sha256": "bd56e74d8baf366014eb003282be60850597779dc227829d43c2b35f4874a506"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S06_C_KEYFRAME.png",
+      "sha256": "e793e1d90e7b13b86b849a46dab13d3c0a3faf0d24f878486da21ca75e165c9c"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S07_A_KEYFRAME.png",
+      "sha256": "b12b1fc1bd135698a5795416df1c5f45e9223371b405f24cb9b0ea5254766dfd"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S07_B_KEYFRAME.png",
+      "sha256": "9ffc52304ae9f8219ffeb718f2b6ef3f48b83e2b6df54377133623ff8276368f"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S07_C_KEYFRAME.png",
+      "sha256": "c392717d910d1664fb8541d409bbc6216a6d3462a6faf291ebf63e71ea657fd9"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S08_A_KEYFRAME.png",
+      "sha256": "b33529601480434976bc109b70d301f3bc3e66f01a0e163b7e7cb0a1671294c0"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S08_B_KEYFRAME.png",
+      "sha256": "db67063eb465a7f044aeb35eb1c35b549d7aa592c090efb67d36279b41dae800"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S08_C_KEYFRAME.png",
+      "sha256": "521176dda6a76e68a45c910c24ec30836b1b471ca5d73ceab6231c446f8c4674"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S09_A_KEYFRAME.png",
+      "sha256": "1acbd713f9f9469c88fbb70234ac5b7e787a245fb5bbf8e3180423cdd0b85521"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S09_B_KEYFRAME.png",
+      "sha256": "52adee2e530e486454878d87e5456169b653539ddd5ed7a20507bebeea7bc00d"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S09_C_KEYFRAME.png",
+      "sha256": "63fa26904c488f0b2a4b6bc2a246573c6a1781426e427bdeaa2a57d0fb2d897b"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_A_KEYFRAME.png",
+      "sha256": "2ce1ec8bcd12ac5fdd759e4497b040b6ec88ba9c3ff98de41b1adbba7a30bee7"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_B_KEYFRAME.png",
+      "sha256": "da9d1de0f98cd2d86db66ae1f26def643cb9172b9943125fa3f4cabf91938190"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S10_C_KEYFRAME.png",
+      "sha256": "34b14eb07c639a00d4da9cd0ffd401a783340d1071630c0e76a1ef84078d9c08"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_A_KEYFRAME.png",
+      "sha256": "2ce0ab79a02f19f3971296245df3468fe04044b17ec20f20605f8a3bb7d919c2"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_B_KEYFRAME.png",
+      "sha256": "3ed0328007628bac13b62c79de8e72c19a6a56555b3e29518d76f868a59ad144"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S11_C_KEYFRAME.png",
+      "sha256": "5cba5d33ec3456efb270de1942aeee1a34c881458e29180c29f399014495f677"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_A_KEYFRAME.png",
+      "sha256": "307a20e3eaa792c11230cd06c87a752f09eb1ded1bc98260cd55664892af6749"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_B_KEYFRAME.png",
+      "sha256": "b792fe981380cbfa75a176041b55c984986c5d019a700e750c5814b670a727a8"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S12_C_KEYFRAME.png",
+      "sha256": "98d1acd76c666b4ea5efc77ed6ca97228a27c4516f1ca4225615c9d40cba1ed5"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S13_A_KEYFRAME.png",
+      "sha256": "ba2554ab2c94132a45dce33ce387eb70ecf6ab7a48890dea5acf59c89152aeed"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S13_B_KEYFRAME.png",
+      "sha256": "79ec68569b8176d82895859f9a61b38d471c219acf063cc33194b436a8acc2e0"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S13_C_KEYFRAME.png",
+      "sha256": "c4bd80bb863aad07d36534c3d94d3c0209e379d9e2ea77f25de7acd42f52b406"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S14_A_KEYFRAME.png",
+      "sha256": "8dc559c172938884539a353315a9c1c901dd36af5c4452cfd62fe10c113a858d"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S14_B_KEYFRAME.png",
+      "sha256": "caba27d7906b64f11afabdd443e7b888c335204a71fad1edb4a96273158e8bb2"
+    },
+    {
+      "path": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S14_C_KEYFRAME.png",
+      "sha256": "63955318f0fe40454d21b408961d259294e5c0d77aea63919223b9578f7c9105"
+    }
+  ],
+  "honesty_boundaries": {
+    "authorizes_external_publish": false,
+    "claims_creative_quality": false
+  }
+}

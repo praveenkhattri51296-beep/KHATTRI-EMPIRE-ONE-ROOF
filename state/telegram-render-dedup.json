@@ -1,0 +1,27 @@
+{
+  "blocked_attempts": [],
+  "rejected_video_sha256s": [
+    "5239fa72efec3e2f9797b2b5389412b758048ee64e3d0a1eca0971043d17381a",
+    "5e2a980584195870c0d721ecc5a854720505d16dea75ffb083929c16af0edd16",
+    "71cde553d44005ed81c4c71a0656eaee94742eb7d1a6b5406a496c6098213d45",
+    "89d04d34f13a5db30ba4950997d9dee9ebc048b6b3dc12ea2c1528c42f7095df",
+    "9447a4ada4edffbf7406df00388a5482bc01d08a4c97ed59806575214c121847",
+    "b087e6ef5660126349616fc2ca3a92aca3869418dbca5e3345d7ba95e34ec1dc"
+  ],
+  "sent_renders": [
+    {
+      "base_assets_count": 43,
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "channel": "ch2",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "5cd7306f8648165f55b86b0094ff9a5f165fd4067bdeab627618b61217ca32b5",
+      "quality_verdict": "REJECTED_PRIOR_CPU_SAMPLE_BASELINE",
+      "recorded_at_utc": "2026-12-05T11:40:00+00:00",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "script_sha256": "9b5fc3b9a947a477af82a10fe1df9cff460f5aa798ff3d47faa15f9f4146e9d5",
+      "video_sha256": "71cde553d44005ed81c4c71a0656eaee94742eb7d1a6b5406a496c6098213d45",
+      "voice_cues_count": 0
+    }
+  ],
+  "version": 1
+}

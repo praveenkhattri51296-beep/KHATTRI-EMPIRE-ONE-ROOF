@@ -1,0 +1,7 @@
+{
+  "schema": "CH2_QUALITY_GATE_RUNNER_V1",
+  "status": "READY_AUTONOMOUS_FRESH_EPISODES_ONLY",
+  "sample_preview_loop_enabled": false,
+  "visual_style_locked": true,
+  "ch2_autonomy_unlocked": true
+}

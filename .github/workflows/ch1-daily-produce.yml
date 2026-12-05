@@ -36,12 +36,19 @@ jobs:
       - name: Install render dependencies
         run: pip install -r requirements-render.txt
 
-      - name: Produce today's 1 long + 2 shorts and request Telegram approval
+      - name: Produce today's 1 long + 2 shorts and request Telegram approval (with self-heal retry)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}
+          set -euo pipefail
+          for attempt in 1 2; do
+            if python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}; then
+              break
+            fi
+            [ "$attempt" -eq 2 ] && exit 1
+            sleep 5
+          done
 
       - name: Publish any already-approved videos (never skips the Telegram approval check)
         if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
@@ -87,7 +94,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          files="state/ch1-topic-rotation.json state/ch1-publish-quota.json"
+          files="state/ch1-topic-rotation.json state/ch1-publish-quota.json state/telegram-event-dedup.json"
           existing=""
           for f in $files; do
             [ -f "$f" ] && existing="$existing $f"
@@ -104,4 +111,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add $existing
           git commit -m "CH1 autopilot: persist topic-rotation/publish-quota state [skip ci]"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
+          for _try in 1 2 3; do
+            git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
+            if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1

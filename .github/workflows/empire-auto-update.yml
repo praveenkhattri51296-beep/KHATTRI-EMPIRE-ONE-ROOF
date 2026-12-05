@@ -64,18 +64,18 @@ jobs:
           fi
           python3 scripts/empire_auto_updater.py --notify $FORCE_FLAG --write-state state/empire-auto-update.json
 
-      - name: Persist secret-free auto-update snapshot
+      - name: Persist secret-free auto-update & Telegram dedup snapshot
         if: ${{ always() && github.ref_name == 'main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "$(git status --porcelain -- state/empire-auto-update.json state/empire-analytics-summary.json)" ]; then
+          if [ -z "$(git status --porcelain -- state/empire-auto-update.json state/empire-analytics-summary.json state/telegram-event-dedup.json)" ]; then
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f state/empire-auto-update.json state/empire-analytics-summary.json || true
+          git add -f state/empire-auto-update.json state/empire-analytics-summary.json state/telegram-event-dedup.json || true
           if [ -z "$(git diff --cached --name-only)" ]; then
             exit 0
           fi

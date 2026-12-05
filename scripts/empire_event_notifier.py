@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+EVENT_DEDUP_STATE_PATH = ROOT / "state" / "telegram-event-dedup.json"
+DEFAULT_DEDUP_COOLDOWN_SECONDS = 6 * 3600
 TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
 SECRET_LIKE_RE = re.compile(r"(ya29\.[A-Za-z0-9_-]+|EAAG[A-Za-z0-9]+|1//[A-Za-z0-9_-]+|gh[ps]_[A-Za-z0-9]+)")
@@ -101,6 +103,69 @@ def send_gmail(subject: str, body: str) -> dict[str, Any]:
         return {"sent": False, "reason": f"{type(exc).__name__}"}
 
 
+def _load_event_dedup(state_path: Path = EVENT_DEDUP_STATE_PATH) -> dict[str, Any]:
+    if state_path.is_file():
+        try:
+            doc = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("recent"), dict):
+                return doc
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {"version": 1, "recent": {}}
+
+
+def _save_event_dedup(doc: dict[str, Any], state_path: Path = EVENT_DEDUP_STATE_PATH) -> None:
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    recent = doc.get("recent") or {}
+    if len(recent) > 150:
+        # Keep the 150 newest event hashes
+        sorted_items = sorted(recent.items(), key=lambda kv: float((kv[1] or {}).get("ts", 0)), reverse=True)[:150]
+        doc["recent"] = dict(sorted_items)
+    tmp = state_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(state_path)
+
+
+def is_duplicate_event(
+    *,
+    lane: str,
+    event: str,
+    summary: str,
+    status: str,
+    cooldown_seconds: int = DEFAULT_DEDUP_COOLDOWN_SECONDS,
+    state_path: Path = EVENT_DEDUP_STATE_PATH,
+    now_ts: float | None = None,
+) -> tuple[bool, str]:
+    now = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    key_raw = f"{lane.strip().upper()}|{event.strip()}|{summary.strip()}|{status.strip().upper()}"
+    event_hash = hashlib.sha256(key_raw.encode("utf-8")).hexdigest()[:24]
+    doc = _load_event_dedup(state_path)
+    rec = (doc.get("recent") or {}).get(event_hash)
+    if isinstance(rec, dict) and (now - float(rec.get("ts") or 0.0)) < cooldown_seconds:
+        return True, event_hash
+    return False, event_hash
+
+
+def record_event_sent(
+    event_hash: str,
+    *,
+    lane: str,
+    event: str,
+    status: str,
+    state_path: Path = EVENT_DEDUP_STATE_PATH,
+    now_ts: float | None = None,
+) -> None:
+    now = float(now_ts if now_ts is not None else datetime.now(timezone.utc).timestamp())
+    doc = _load_event_dedup(state_path)
+    doc.setdefault("recent", {})[event_hash] = {
+        "ts": now,
+        "lane": lane.strip().upper(),
+        "event": event.strip(),
+        "status": status.strip().upper(),
+    }
+    _save_event_dedup(doc, state_path)
+
+
 def notify_event(
     *,
     lane: str,
@@ -108,6 +173,9 @@ def notify_event(
     summary: str,
     status: str = "OK",
     dry_run: bool = False,
+    force: bool = False,
+    dedup_cooldown_seconds: int = DEFAULT_DEDUP_COOLDOWN_SECONDS,
+    dedup_state_path: Path = EVENT_DEDUP_STATE_PATH,
 ) -> dict[str, Any]:
     ts = datetime.now(timezone.utc).strftime("%H:%M UTC")
     clean_lane = _sanitize(lane).upper()
@@ -127,9 +195,34 @@ def notify_event(
     if dry_run:
         return {"ok": True, "dry_run": True, "telegram_preview": tg_msg, "gmail_subject": gmail_subj}
 
+    is_dup, event_hash = is_duplicate_event(
+        lane=clean_lane,
+        event=clean_event,
+        summary=clean_summary,
+        status=status,
+        cooldown_seconds=dedup_cooldown_seconds,
+        state_path=dedup_state_path,
+    )
+    if is_dup and not force:
+        return {
+            "ok": True,
+            "deduplicated": True,
+            "event_hash": event_hash,
+            "telegram": {"sent": False, "reason": "telegram_duplicate_suppressed"},
+            "gmail": {"sent": False, "reason": "duplicate_suppressed"},
+        }
+
     tg_res = send_telegram(tg_msg)
     gm_res = send_gmail(gmail_subj, gmail_body)
-    return {"ok": True, "telegram": tg_res, "gmail": gm_res}
+    if tg_res.get("sent") or gm_res.get("sent"):
+        record_event_sent(
+            event_hash,
+            lane=clean_lane,
+            event=clean_event,
+            status=status,
+            state_path=dedup_state_path,
+        )
+    return {"ok": True, "deduplicated": False, "event_hash": event_hash, "telegram": tg_res, "gmail": gm_res}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -139,6 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary", required=True)
     parser.add_argument("--status", default="OK", choices=["OK", "WARN", "ERROR"])
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     res = notify_event(
         lane=args.lane,
@@ -146,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         summary=args.summary,
         status=args.status,
         dry_run=args.dry_run,
+        force=args.force,
     )
     print(json.dumps(res, indent=2))
     return 0

@@ -44,7 +44,10 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 STATE_PATH = ROOT / "state" / "ch2-clip-approvals.json"
+DEFAULT_EPISODE_ROOT = ROOT / "toonbaazi" / "production" / "episodes"
 MAX_STATE_BYTES = 256 * 1024
 MAX_RESPONSE_BYTES = 256 * 1024
 MAX_APPROVAL_AGE_SECONDS = 7 * 24 * 3600  # a stale, un-acted-on clip ask expires after a week
@@ -177,9 +180,53 @@ def _save_state(data: dict) -> None:
     tmp.replace(STATE_PATH)
 
 
+def sample_preview_loop_enabled() -> bool:
+    state = _load_state()
+    if "sample_preview_loop_enabled" in state:
+        return bool(state.get("sample_preview_loop_enabled"))
+    return not bool(state.get("ch2_autonomy_unlocked"))
+
+
+def verify_before_telegram_send(
+    video_path: Path,
+    *,
+    episode: str = "tb-s01e01",
+    min_duration_sec: float = 20.0,
+    max_duration_sec: float = 600.0,
+    require_neural_lipsync: bool = True,
+    channel: str = "ch2",
+) -> tuple[bool, dict[str, Any]]:
+    """Fail-closed pre-Telegram strict quality + duplicate/base-asset reuse gate."""
+    from scripts import ch2_render_technical_qc as tech_qc
+    from scripts import telegram_render_dedup as render_dedup
+
+    ep_dir = DEFAULT_EPISODE_ROOT / episode
+    dedup_res = render_dedup.check_render_eligibility(
+        channel=channel,
+        video_path=video_path,
+        episode_dir=ep_dir if ep_dir.is_dir() else None,
+    )
+    if not dedup_res.get("ok"):
+        return False, {"ok": False, "stage": "render_dedup", "reason": dedup_res.get("reason"), "dedup": dedup_res}
+
+    qc_res = tech_qc.evaluate_strict_quality_gate(
+        video_path,
+        episode_dir=ep_dir if ep_dir.is_dir() else None,
+        min_duration_sec=min_duration_sec,
+        max_duration_sec=max_duration_sec,
+        require_neural_lipsync=require_neural_lipsync,
+    )
+    if not qc_res.get("ok"):
+        return False, {"ok": False, "stage": "strict_quality_gate", "reason": qc_res.get("failures"), "qc": qc_res}
+
+    return True, {"ok": True, "dedup": dedup_res, "qc": qc_res}
+
+
 def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode: str,
                            clip_seconds: int, drive_or_file_reference: str,
-                           video_path: Path | None = None) -> bool:
+                           video_path: Path | None = None,
+                           force_sample: bool = False,
+                           require_neural_lipsync: bool = True) -> bool:
     """Ask the owner to accept/reject ONE sample clip. Idempotent per hash:
     a second call for an already pending/approved clip is a no-op."""
     if not SHA256_RE.fullmatch(clip_sha256):
@@ -191,9 +238,27 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
     reference = (drive_or_file_reference or "")[:300]
 
     state = _load_state()
+    if state.get("ch2_autonomy_unlocked") and not sample_preview_loop_enabled() and not force_sample:
+        sys.stderr.write("sample_preview_loop_disabled_after_autonomy_unlock\n")
+        return False
+
     existing = state["requests"].get(clip_sha256)
-    if existing and existing.get("status") in ("pending", "approved"):
-        return True
+    if existing and existing.get("status") in ("pending", "approved", "rejected"):
+        return existing.get("status") in ("pending", "approved")
+
+    if video_path is not None:
+        if not video_path.is_file():
+            return False
+        ok_gate, gate_info = verify_before_telegram_send(
+            video_path,
+            episode=episode,
+            min_duration_sec=max(10.0, float(clip_seconds) * 0.5),
+            max_duration_sec=max(120.0, float(clip_seconds) * 2.0),
+            require_neural_lipsync=require_neural_lipsync,
+        )
+        if not ok_gate:
+            sys.stderr.write(f"telegram_send_blocked: {json.dumps(gate_info.get('reason'))}\n")
+            return False
 
     text = (
         f"🎬 *CH2 Toonbaazi* (`{episode}` • `73% L3 SOLID`)\n"
@@ -212,7 +277,9 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
         result = _telegram_send_video(
             token, chat_id, video_path, caption=text, reply_markup=reply_markup
         )
-    if result is None:
+        if result is None:
+            return False
+    else:
         payload = {"chat_id": chat_id, "text": text, "reply_markup": reply_markup}
         result = _telegram_call(token, "sendMessage", payload)
     if result is None:
@@ -230,6 +297,16 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
         "message_id": message["message_id"],
     }
     _save_state(state)
+    if video_path is not None and video_path.is_file():
+        from scripts import telegram_render_dedup as render_dedup
+
+        ep_dir = DEFAULT_EPISODE_ROOT / episode
+        render_dedup.record_sent_render(
+            channel="ch2",
+            video_path=video_path,
+            episode_dir=ep_dir if ep_dir.is_dir() else None,
+            quality_verdict="PASS_STRICT_QUALITY_GATE",
+        )
     return True
 
 
@@ -346,6 +423,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--poll", action="store_true", help="Check Telegram for a new owner tap")
     parser.add_argument("--status", metavar="SHA256", help="Print approval status for one clip hash")
     parser.add_argument("--autonomy-status", action="store_true", help="Print whether CH2 autonomy is unlocked")
+    parser.add_argument("--force-sample", action="store_true", help="Explicit override for one-off manual sample request")
+    parser.add_argument("--allow-non-neural-lipsync", action="store_true", help="Allow viseme-synced non-neural fallback in QC")
     args = parser.parse_args(argv)
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -357,8 +436,28 @@ def main(argv: list[str] | None = None) -> int:
         if not token or not chat_id:
             print(json.dumps({"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}))
             return 1
-        cap = args.caption or f"CH2 Preview: {clip_path.name}"
+        ok_gate, gate_info = verify_before_telegram_send(
+            clip_path,
+            episode=args.episode,
+            min_duration_sec=5.0,
+            max_duration_sec=600.0,
+            require_neural_lipsync=not args.allow_non_neural_lipsync,
+        )
+        if not ok_gate:
+            print(json.dumps({"ok": False, "blocked_before_telegram": True, **gate_info}))
+            return 1
+        cap = args.caption or f"CH2 Fresh QC-Passed Episode: {clip_path.name}"
         res = _telegram_send_video(token, chat_id, clip_path, caption=cap, reply_markup={})
+        if res is not None:
+            from scripts import telegram_render_dedup as render_dedup
+
+            ep_dir = DEFAULT_EPISODE_ROOT / args.episode
+            render_dedup.record_sent_render(
+                channel="ch2",
+                video_path=clip_path,
+                episode_dir=ep_dir if ep_dir.is_dir() else None,
+                quality_verdict="PASS_STRICT_QUALITY_GATE",
+            )
         print(json.dumps({"ok": res is not None, "file": clip_path.name}))
         return 0 if res is not None else 1
     if args.request_clip:
@@ -378,6 +477,8 @@ def main(argv: list[str] | None = None) -> int:
             clip_seconds=args.clip_seconds,
             drive_or_file_reference=str(clip_path.name),
             video_path=clip_path,
+            force_sample=args.force_sample,
+            require_neural_lipsync=not args.allow_non_neural_lipsync,
         )
         print(json.dumps({"ok": sent, "clip_sha256": digest, "episode": args.episode, "ch2_autonomy_unlocked": autonomy_unlocked()}))
         return 0 if sent else 1

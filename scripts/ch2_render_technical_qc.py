@@ -16,10 +16,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import re
 import shutil
+import statistics
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +33,12 @@ MIN_HEIGHT = 720
 MIN_DURATION_SEC = 180.0
 MAX_DURATION_SEC = 1800.0
 ALLOWED_VIDEO_CODECS = {"h264", "hevc", "h265", "vp9", "av1"}
+MIN_AUDIO_MEAN_DB = -32.0
+MIN_AUDIO_MAX_DB = -18.0
+MIN_INTERFRAME_MOTION = 1.25
+MIN_SCENE_DIVERSITY = 2.0
+MIN_DEPTH_CONTRAST_STD = 12.0
+MIN_LIPSYNC_COVERAGE_RATIO = 0.85
 
 
 def _sha256_file(path: Path) -> str:
@@ -186,17 +196,243 @@ def evaluate_video(
     }
 
 
+def _ffmpeg_bin() -> str | None:
+    ff = shutil.which("ffmpeg")
+    if ff:
+        return ff
+    try:
+        import imageio_ffmpeg  # type: ignore
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def _measure_audio_stats(video_path: Path, ffmpeg: str) -> dict[str, Any]:
+    proc = subprocess.run(
+        [ffmpeg, "-i", str(video_path), "-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    err = proc.stderr or ""
+    m_mean = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", err)
+    m_max = re.search(r"max_volume:\s*([-\d.]+)\s*dB", err)
+    return {
+        "mean_volume_db": float(m_mean.group(1)) if m_mean else -99.0,
+        "max_volume_db": float(m_max.group(1)) if m_max else -99.0,
+    }
+
+
+def _sample_luma_frame(ffmpeg: str, video_path: Path, ts_sec: float, w: int = 96, h: int = 54) -> bytes | None:
+    proc = subprocess.run(
+        [
+            ffmpeg,
+            "-ss",
+            f"{max(0.0, ts_sec):.2f}",
+            "-i",
+            str(video_path),
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={w}:{h},format=gray",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ],
+        capture_output=True,
+        timeout=20,
+        check=False,
+    )
+    expected = w * h
+    if proc.returncode != 0 or len(proc.stdout) < expected:
+        return None
+    return proc.stdout[:expected]
+
+
+def _mean_abs_diff(a: bytes, b: bytes) -> float:
+    n = min(len(a), len(b))
+    if n == 0:
+        return 0.0
+    return sum(abs(a[i] - b[i]) for i in range(n)) / n
+
+
+def _measure_video_motion_and_depth(video_path: Path, duration_sec: float, ffmpeg: str) -> dict[str, Any]:
+    dur = max(2.0, duration_sec)
+    anchors = [dur * 0.15, dur * 0.35, dur * 0.55, dur * 0.75]
+    pair_deltas: list[float] = []
+    anchor_frames: list[bytes] = []
+    depth_stds: list[float] = []
+
+    for ts in anchors:
+        f1 = _sample_luma_frame(ffmpeg, video_path, ts)
+        f2 = _sample_luma_frame(ffmpeg, video_path, min(dur - 0.1, ts + 0.45))
+        if f1:
+            anchor_frames.append(f1)
+            depth_stds.append(statistics.pstdev(f1))
+        if f1 and f2:
+            pair_deltas.append(_mean_abs_diff(f1, f2))
+
+    scene_deltas: list[float] = []
+    for i in range(len(anchor_frames) - 1):
+        scene_deltas.append(_mean_abs_diff(anchor_frames[i], anchor_frames[i + 1]))
+
+    return {
+        "sampled_frames": len(anchor_frames),
+        "interframe_motion_variance": round(max(pair_deltas) if pair_deltas else 0.0, 3),
+        "avg_interframe_motion": round(statistics.mean(pair_deltas) if pair_deltas else 0.0, 3),
+        "scene_diversity_variance": round(statistics.mean(scene_deltas) if scene_deltas else 0.0, 3),
+        "depth_contrast_std": round(statistics.mean(depth_stds) if depth_stds else 0.0, 3),
+    }
+
+
+def _verify_lipsync_coverage(
+    episode_dir: Path | None,
+    render_result: dict[str, Any] | None,
+    *,
+    require_neural_lipsync: bool,
+) -> dict[str, Any]:
+    spoken_ids: list[str] = []
+    if episode_dir and (episode_dir / "active-dialogue-cues.json").is_file():
+        try:
+            doc = json.loads((episode_dir / "active-dialogue-cues.json").read_text(encoding="utf-8"))
+            spoken_ids = [
+                str(c.get("id") or "")
+                for c in (doc.get("cues") or [])
+                if str(c.get("dialogue") or "").strip() and str(c.get("id") or "").strip()
+            ]
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    neural_files = 0
+    if episode_dir and (episode_dir / "animated-cues").is_dir():
+        neural_files = sum(
+            1
+            for cid in spoken_ids
+            if (episode_dir / "animated-cues" / f"{cid}.mp4").is_file()
+            and (episode_dir / "animated-cues" / f"{cid}.mp4").stat().st_size > 1024
+        )
+    visemes_used = list((render_result or {}).get("visemes_used") or [])
+    active_visemes = sum(1 for v in visemes_used if str(v).upper() not in ("", "X"))
+    voice_sources = list((render_result or {}).get("voice_sources") or [])
+    silent_cues = sum(1 for s in voice_sources if str(s) == "silent")
+
+    total_spoken = len(spoken_ids)
+    neural_ratio = (neural_files / total_spoken) if total_spoken else 0.0
+    viseme_ratio = (active_visemes / max(1, len(visemes_used))) if visemes_used else 0.0
+    lip_sync_ok = (silent_cues == 0) and (
+        (neural_ratio >= MIN_LIPSYNC_COVERAGE_RATIO)
+        if require_neural_lipsync
+        else (neural_ratio >= MIN_LIPSYNC_COVERAGE_RATIO or viseme_ratio >= 0.5 or total_spoken == 0)
+    )
+    return {
+        "lip_sync_ok": lip_sync_ok,
+        "require_neural_lipsync": require_neural_lipsync,
+        "spoken_cues_total": total_spoken,
+        "neural_animated_cues": neural_files,
+        "neural_coverage_ratio": round(neural_ratio, 3),
+        "active_visemes": active_visemes,
+        "silent_voice_cues": silent_cues,
+    }
+
+
+def evaluate_strict_quality_gate(
+    video_path: Path,
+    *,
+    episode_dir: Path | None = None,
+    render_result: dict[str, Any] | None = None,
+    min_duration_sec: float = MIN_DURATION_SEC,
+    max_duration_sec: float = MAX_DURATION_SEC,
+    require_neural_lipsync: bool = True,
+) -> dict[str, Any]:
+    """Strict pre-Telegram quality gate verifying resolution, audio loudness,
+    inter-frame motion & depth variance, and real lip-sync coverage."""
+    base = evaluate_video(
+        video_path,
+        min_duration_sec=min_duration_sec,
+        max_duration_sec=max_duration_sec,
+    )
+    failures = list(base.get("failures") or [])
+    probe = dict(base.get("probe") or {})
+    dur = float(probe.get("duration_seconds") or min_duration_sec)
+
+    ffmpeg = _ffmpeg_bin()
+    audio_stats: dict[str, Any] = {}
+    motion_stats: dict[str, Any] = {}
+    if ffmpeg and video_path.is_file():
+        audio_stats = _measure_audio_stats(video_path, ffmpeg)
+        if audio_stats["mean_volume_db"] < MIN_AUDIO_MEAN_DB:
+            failures.append(
+                f"audio_mean_too_quiet:{audio_stats['mean_volume_db']:.1f}dB<{MIN_AUDIO_MEAN_DB:.1f}dB"
+            )
+        if audio_stats["max_volume_db"] < MIN_AUDIO_MAX_DB:
+            failures.append(
+                f"audio_peak_too_low:{audio_stats['max_volume_db']:.1f}dB<{MIN_AUDIO_MAX_DB:.1f}dB"
+            )
+        motion_stats = _measure_video_motion_and_depth(video_path, dur, ffmpeg)
+        if motion_stats["interframe_motion_variance"] < MIN_INTERFRAME_MOTION:
+            failures.append(
+                f"low_motion_variance:{motion_stats['interframe_motion_variance']}<{MIN_INTERFRAME_MOTION}"
+            )
+        if motion_stats["scene_diversity_variance"] < MIN_SCENE_DIVERSITY:
+            failures.append(
+                f"low_scene_diversity:{motion_stats['scene_diversity_variance']}<{MIN_SCENE_DIVERSITY}"
+            )
+        if motion_stats["depth_contrast_std"] < MIN_DEPTH_CONTRAST_STD:
+            failures.append(
+                f"low_depth_contrast:{motion_stats['depth_contrast_std']}<{MIN_DEPTH_CONTRAST_STD}"
+            )
+    else:
+        failures.append("ffmpeg_unavailable_for_strict_quality_gate")
+
+    lipsync_stats = _verify_lipsync_coverage(
+        episode_dir, render_result, require_neural_lipsync=require_neural_lipsync
+    )
+    if not lipsync_stats["lip_sync_ok"]:
+        if lipsync_stats["silent_voice_cues"] > 0:
+            failures.append(f"silent_dialogue_cues:{lipsync_stats['silent_voice_cues']}")
+        if require_neural_lipsync and lipsync_stats["neural_coverage_ratio"] < MIN_LIPSYNC_COVERAGE_RATIO:
+            failures.append(
+                f"missing_neural_lipsync:{lipsync_stats['neural_animated_cues']}/{lipsync_stats['spoken_cues_total']}"
+            )
+
+    ok = len(failures) == 0
+    return {
+        **base,
+        "schema": "CH2_STRICT_QUALITY_GATE_V2",
+        "ok": ok,
+        "verdict": "PASS_STRICT_QUALITY_GATE" if ok else "FAIL_STRICT_QUALITY_GATE",
+        "audio_stats": audio_stats,
+        "motion_and_depth": motion_stats,
+        "lipsync": lipsync_stats,
+        "failures": failures,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run deterministic CH2 render technical QC.")
     parser.add_argument("video", type=Path, help="Path to candidate CH2 MP4 render")
     parser.add_argument("--min-duration-sec", type=float, default=MIN_DURATION_SEC)
     parser.add_argument("--max-duration-sec", type=float, default=MAX_DURATION_SEC)
+    parser.add_argument("--strict", action="store_true", help="Enforce strict pre-Telegram audio/motion/lipsync gate")
+    parser.add_argument("--episode-dir", type=Path, default=None)
+    parser.add_argument("--allow-non-neural-lipsync", action="store_true")
     args = parser.parse_args(argv)
-    report = evaluate_video(
-        args.video,
-        min_duration_sec=args.min_duration_sec,
-        max_duration_sec=args.max_duration_sec,
-    )
+    if args.strict:
+        report = evaluate_strict_quality_gate(
+            args.video,
+            episode_dir=args.episode_dir,
+            min_duration_sec=args.min_duration_sec,
+            max_duration_sec=args.max_duration_sec,
+            require_neural_lipsync=not args.allow_non_neural_lipsync,
+        )
+    else:
+        report = evaluate_video(
+            args.video,
+            min_duration_sec=args.min_duration_sec,
+            max_duration_sec=args.max_duration_sec,
+        )
     print(json.dumps(report, indent=2))
     return 0 if report.get("ok") else 1
 

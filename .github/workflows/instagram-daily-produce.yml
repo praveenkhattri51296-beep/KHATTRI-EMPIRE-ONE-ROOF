@@ -105,11 +105,12 @@ jobs:
             if python3 scripts/instagram_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/instagram-autopilot/render.json; then
               break
             fi
+            cat runtime/instagram-autopilot/render.json || true
             [ "$attempt" -eq 2 ] && exit 1
             sleep 4
           done
           cat runtime/instagram-autopilot/render.json
-          python3 scripts/ch2_render_technical_qc.py "$VIDEO_PATH" --channel-media-qc --orientation vertical --min-duration-sec 10 --max-duration-sec 180 > runtime/instagram-autopilot/media-qc.json
+          python3 scripts/ch2_render_technical_qc.py "$VIDEO_PATH" --channel-media-qc --orientation vertical --min-duration-sec 10 --max-duration-sec 180 > runtime/instagram-autopilot/media-qc.json || { cat runtime/instagram-autopilot/media-qc.json || true; exit 1; }
           cat runtime/instagram-autopilot/media-qc.json
           set +e
           python3 scripts/telegram_render_dedup.py --check --channel instagram --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/instagram-autopilot/dedup.json

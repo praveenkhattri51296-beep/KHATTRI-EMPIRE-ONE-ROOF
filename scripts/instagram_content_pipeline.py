@@ -66,11 +66,25 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
     return {"asset": asset, "qc": qc}
 
 
+def _sent_instagram_topic_ids(root: Path) -> set[str]:
+    doc = _load_json(root / "state" / "telegram-render-dedup.json")
+    if not doc:
+        return set()
+    out: set[str] = set()
+    for row in doc.get("sent_renders") or []:
+        if isinstance(row, dict) and str(row.get("channel") or "").lower() == "instagram":
+            sid = str(row.get("script_id") or "")
+            if ":" in sid:
+                out.add(sid.split(":", 1)[0])
+    return out
+
+
 def _select_next_topic(
     topics: list[dict[str, Any]],
     rotation_state: dict[str, Any],
     *,
     requested_topic_id: str | None = None,
+    sent_topic_ids: set[str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
     valid_ids = [str(t["id"]) for t in topics if isinstance(t, dict) and t.get("id")]
     used = [str(x) for x in rotation_state.get("used_topic_ids", []) if str(x) in valid_ids]
@@ -81,7 +95,10 @@ def _select_next_topic(
                 next_used = [x for x in used if x != requested_topic_id] + [requested_topic_id]
                 return row, next_used
 
-    remaining = [row for row in topics if str(row.get("id")) not in used]
+    blocked = set(used) | (sent_topic_ids or set())
+    remaining = [row for row in topics if str(row.get("id")) not in blocked]
+    if not remaining:
+        remaining = [row for row in topics if str(row.get("id")) not in used]
     if not remaining:
         # Cycle cleanly once all topics in the bank have been produced.
         used = []
@@ -109,7 +126,12 @@ def build_daily_production_draft(
 
     rotation = _load_json(root / ROTATION_STATE_REL) or {"used_topic_ids": []}
     edition_index = max(1, int(rotation.get("edition_index") or len(rotation.get("used_topic_ids") or [])) + 1)
-    topic, next_used = _select_next_topic(topics, rotation, requested_topic_id=topic_id)
+    topic, next_used = _select_next_topic(
+        topics,
+        rotation,
+        requested_topic_id=topic_id,
+        sent_topic_ids=_sent_instagram_topic_ids(root),
+    )
 
     shots = topic.get("shots")
     if not isinstance(shots, list) or not shots:

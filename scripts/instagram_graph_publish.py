@@ -34,9 +34,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import instagram_quality_gate  # noqa: E402
 from scripts import instagram_readiness_gate  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
+from scripts import telegram_render_dedup  # noqa: E402
 
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
 RUPLOAD_BASE = "https://rupload.facebook.com/ig-api-upload/v21.0"
@@ -99,6 +101,7 @@ def publish_reel(
     video_url: str = "",
     dry_run: bool = False,
     root: Path = ROOT,
+    require_strict_qc: bool = True,
 ) -> dict[str, Any]:
     readiness = instagram_readiness_gate.evaluate(root)
     public_url = (video_url or os.environ.get("IG_VIDEO_PUBLIC_URL", "")).strip()
@@ -129,6 +132,23 @@ def publish_reel(
         raise InstagramPublishRefused("IG_PUBLISH_AUTHORIZED is not 'true' (fail-closed)")
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise InstagramPublishRefused(f"rendered reel missing or empty: {video_path}")
+
+    dedup = telegram_render_dedup.check_render_eligibility(
+        channel="instagram",
+        video_path=video_path,
+        draft_path=draft_path,
+        state_path=root / "state" / "telegram-render-dedup.json",
+        record_blocked=False,
+    )
+    if not dedup.get("ok"):
+        raise InstagramPublishRefused(f"persistent_dedup_blocked:{dedup.get('reason')}")
+
+    if require_strict_qc:
+        media_qc = ch2_render_technical_qc.evaluate_channel_media_qc(
+            video_path, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+        )
+        if not media_qc.get("ok"):
+            raise InstagramPublishRefused(f"strict_media_qc_failed:{media_qc.get('failures')}")
 
     token = os.environ.get("IG_GRAPH_ACCESS_TOKEN", "").strip()
     ig_user_id = os.environ.get("IG_BUSINESS_ACCOUNT_ID", "").strip()

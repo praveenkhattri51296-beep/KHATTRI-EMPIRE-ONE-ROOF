@@ -95,7 +95,8 @@ jobs:
           python3 scripts/empire_free_gpu_bridge.py --prepare --channel ch3 --draft "$DRAFT_PATH" > runtime/ch3-autopilot/gpu-bridge.json
           cat runtime/ch3-autopilot/gpu-bridge.json
 
-      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration (self-heal retry + dedup)
+      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration (self-heal retry + strict QC + dedup)
+        id: render_dedup
         if: steps.gates.outputs.ready == 'true'
         run: |
           set -euo pipefail
@@ -107,8 +108,18 @@ jobs:
             sleep 4
           done
           cat runtime/ch3-autopilot/render.json
-          python3 scripts/telegram_render_dedup.py --check --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/ch3-autopilot/dedup.json || true
+          python3 scripts/ch2_render_technical_qc.py "$VIDEO_PATH" --channel-media-qc --orientation vertical --min-duration-sec 10 --max-duration-sec 180 > runtime/ch3-autopilot/media-qc.json
+          cat runtime/ch3-autopilot/media-qc.json
+          set +e
+          python3 scripts/telegram_render_dedup.py --check --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" > runtime/ch3-autopilot/dedup.json
+          DEDUP_RC=$?
+          set -e
           cat runtime/ch3-autopilot/dedup.json
+          if [ "$DEDUP_RC" -eq 0 ]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Enforce CH3 publish authority gate (fail-closed)
         env:
@@ -120,8 +131,8 @@ jobs:
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --dry-run > runtime/ch3-autopilot/publish-preflight.json
           cat runtime/ch3-autopilot/publish-authority.json
 
-      - name: Publish CH3 Short to YouTube (only when schedule or dry_run == false & CH3_PUBLISH_AUTHORIZED == true)
-        if: ${{ steps.gates.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) && vars.CH3_PUBLISH_AUTHORIZED == 'true' }}
+      - name: Publish CH3 Short to YouTube (only when schedule or dry_run == false & CH3_PUBLISH_AUTHORIZED == true & dedup eligible)
+        if: ${{ steps.gates.outputs.ready == 'true' && steps.render_dedup.outputs.eligible == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) && vars.CH3_PUBLISH_AUTHORIZED == 'true' }}
         env:
           CH3_PUBLISH_AUTHORIZED: ${{ vars.CH3_PUBLISH_AUTHORIZED }}
           CH3_YT_CREDENTIALS: ${{ secrets.CH3_YT_CREDENTIALS }}
@@ -135,7 +146,7 @@ jobs:
         run: |
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --privacy public > runtime/ch3-autopilot/publish-result.json
           cat runtime/ch3-autopilot/publish-result.json
-          python3 scripts/telegram_render_dedup.py --record --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS" || true
+          python3 scripts/telegram_render_dedup.py --record --channel ch3 --video "$VIDEO_PATH" --draft "$DRAFT_PATH" --quality-verdict "PASS"
           python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "24x7 Short Auto-Published" --summary "Bhai DeepTrace ka naya sourced Short auto-upload ho gaya!" --status OK
 
       - name: Notify owner immediately on CH3 pipeline error

@@ -270,7 +270,30 @@ def build_ch3_draft_from_item(
     return draft
 
 
-def pick_unseen_item(items: list[dict[str, str]], root: Path = ROOT, *, advance_rotation: bool = True) -> dict[str, str] | None:
+def _sent_ch3_topic_ids(root: Path) -> set[str]:
+    dedup_path = root / "state" / "telegram-render-dedup.json"
+    if not dedup_path.is_file():
+        return set()
+    try:
+        doc = json.loads(dedup_path.read_text(encoding="utf-8"))
+        out: set[str] = set()
+        for row in doc.get("sent_renders") or []:
+            if isinstance(row, dict) and str(row.get("channel") or "").lower() == "ch3":
+                sid = str(row.get("script_id") or "")
+                if ":" in sid:
+                    out.add(sid.split(":", 1)[0])
+        return out
+    except Exception:
+        return set()
+
+
+def pick_unseen_item(
+    items: list[dict[str, str]],
+    root: Path = ROOT,
+    *,
+    advance_rotation: bool = True,
+    allow_repeat: bool | None = None,
+) -> dict[str, str] | None:
     if not items:
         return None
     rot_path = root / ROTATION_STATE_REL
@@ -286,8 +309,20 @@ def pick_unseen_item(items: list[dict[str, str]], root: Path = ROOT, *, advance_
         except Exception:
             used = []
             prev_edition = 0
-    unseen = [it for it in items if it["url"] not in used]
-    chosen = unseen[0] if unseen else items[0]
+    sent_topics = _sent_ch3_topic_ids(root)
+    unseen = [
+        it
+        for it in items
+        if it["url"] not in used
+        and hashlib.sha256(it["url"].encode("utf-8")).hexdigest()[:12] not in sent_topics
+    ]
+    can_repeat = (not advance_rotation) if allow_repeat is None else allow_repeat
+    if not unseen:
+        if not can_repeat:
+            return None
+        chosen = items[0]
+    else:
+        chosen = unseen[0]
     next_edition = max(1, prev_edition + 1)
     chosen_with_ed = dict(chosen)
     chosen_with_ed["edition_index"] = str(next_edition)
@@ -324,7 +359,7 @@ def run_live(
 
     chosen = pick_unseen_item(feed_items, root=root, advance_rotation=advance_rotation)
     if chosen is None:
-        return {"ok": False, "reason": "no_item_selected"}
+        return {"ok": False, "reason": "no_unseen_live_feed_items"}
 
     draft = build_ch3_draft_from_item(chosen, root=root)
     fc = ch3_fact_check_gate.evaluate_asset(draft)

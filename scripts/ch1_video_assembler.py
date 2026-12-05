@@ -81,6 +81,29 @@ def probe_duration_seconds(audio_path: Path) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
+FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+)
+
+
+def _load_font(size: int):
+    import os
+    from PIL import ImageFont
+
+    for candidate in FONT_CANDIDATES:
+        if os.path.isfile(candidate):
+            try:
+                return ImageFont.truetype(candidate, size=size)
+            except OSError:
+                continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # pragma: no cover - older Pillow without size kwarg
+        return ImageFont.load_default()
+
+
 def _vertical_gradient(size: tuple[int, int]):
     from PIL import Image
     width, height = size
@@ -99,35 +122,55 @@ def _vertical_gradient(size: tuple[int, int]):
 
 def render_caption_frame(text: str, size: tuple[int, int], out_path: Path,
                           footer: str = CHANNEL_WORDMARK,
-                          progress: float = 0.0) -> None:
-    from PIL import Image, ImageDraw, ImageFont
+                          progress: float = 0.0,
+                          chunk_phase: float = 0.5) -> None:
+    import math
     import textwrap
+    from PIL import ImageDraw
 
     img = _vertical_gradient(size)
-    draw = ImageDraw.Draw(img)
+    draw = ImageDraw.Draw(img, "RGBA")
     width, height = size
+    clamped = max(0.0, min(1.0, float(progress)))
+    phase = max(0.0, min(1.0, float(chunk_phase)))
+
+    # Drifting crimson atmospheric aura + subtle dark-psychology grid
+    cx = int(width * (0.28 + 0.44 * abs(math.sin(clamped * math.pi * 2.0 + phase * 1.4))))
+    cy = int(height * (0.32 + 0.22 * math.cos(clamped * math.pi * 1.5)))
+    for ring in range(5, 0, -1):
+        rad = int(min(width, height) * 0.10 * ring)
+        alpha = int(14 + (6 - ring) * 6)
+        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(ACCENT_COLOR[0], ACCENT_COLOR[1], ACCENT_COLOR[2], alpha))
+
+    step_y = max(36, height // 18)
+    for gy in range(step_y, height, step_y):
+        draw.line((0, gy, width, gy), fill=(178, 34, 52, 18), width=1)
 
     # Top progress bar + subtle dark-psychology border framing
-    bar_h = max(int(height * 0.008), 4)
-    draw.rectangle((0, 0, width, bar_h), fill=(40, 18, 22))
-    clamped = max(0.0, min(1.0, float(progress)))
+    bar_h = max(int(height * 0.008), 5)
+    draw.rectangle((0, 0, width, bar_h), fill=(40, 18, 22, 220))
     if clamped > 0.0:
-        draw.rectangle((0, 0, int(width * clamped), bar_h), fill=ACCENT_COLOR)
+        draw.rectangle((0, 0, max(6, int(width * clamped)), bar_h), fill=(ACCENT_COLOR[0], ACCENT_COLOR[1], ACCENT_COLOR[2], 255))
     pad = max(int(min(width, height) * 0.03), 12)
-    draw.rectangle((pad, pad, width - pad, height - pad), outline=(72, 22, 30), width=2)
+    draw.rectangle((pad, pad, width - pad, height - pad), outline=(120, 26, 40, 175), width=2)
 
-    font_size = max(int(height * 0.055), 24)
-    try:
-        font = ImageFont.load_default(size=font_size)
-    except TypeError:  # pragma: no cover - older Pillow without size kwarg
-        font = ImageFont.load_default()
-    footer_font_size = max(int(height * 0.022), 14)
-    try:
-        footer_font = ImageFont.load_default(size=footer_font_size)
-    except TypeError:  # pragma: no cover
-        footer_font = ImageFont.load_default()
+    # Dark-glass card behind caption
+    card_mx = max(int(width * 0.07), 24)
+    card_my = max(int(height * 0.24), 48)
+    draw.rounded_rectangle(
+        (card_mx, card_my, width - card_mx, height - card_my),
+        radius=max(16, int(min(width, height) * 0.025)),
+        fill=(10, 10, 16, 205),
+        outline=(178, 34, 52, 130),
+        width=2,
+    )
 
-    wrap_width = max(int(width / (font_size * 0.6)), 10)
+    font_size = max(int(min(width, height) * 0.056), 24)
+    font = _load_font(font_size)
+    footer_font_size = max(int(min(width, height) * 0.024), 14)
+    footer_font = _load_font(footer_font_size)
+
+    wrap_width = max(int((width - 2 * card_mx) / (font_size * 0.62)), 10)
     lines = textwrap.wrap(text, width=wrap_width) or [text]
 
     line_heights = []
@@ -142,18 +185,31 @@ def render_caption_frame(text: str, size: tuple[int, int], out_path: Path,
         bbox = draw.textbbox((0, 0), line, font=font)
         line_width = bbox[2] - bbox[0]
         x = (width - line_width) / 2
-        draw.text((x + 2, y + 2), line, font=font, fill=(0, 0, 0))
+        draw.text((x + 3, y + 3), line, font=font, fill=(0, 0, 0, 220))
         draw.text((x, y), line, font=font, fill=TEXT_COLOR)
         y += line_height + line_gap
+
+    # Animated equalizer pulse strip above footer
+    n_bars = 18
+    eq_w = int(width * 0.42)
+    eq_x0 = (width - eq_w) // 2
+    eq_y = height - int(height * 0.11)
+    bar_w = max(3, eq_w // (n_bars * 2))
+    gap = max(2, (eq_w - n_bars * bar_w) // max(n_bars - 1, 1))
+    for b_i in range(n_bars):
+        amp = 0.25 + 0.75 * abs(math.sin(phase * math.pi * 2.0 + b_i * 0.65 + clamped * 6.0))
+        bh = max(4, int(max(14, height * 0.028) * amp))
+        bx = eq_x0 + b_i * (bar_w + gap)
+        draw.rectangle((bx, eq_y - bh, bx + bar_w, eq_y), fill=(ACCENT_COLOR[0], ACCENT_COLOR[1], ACCENT_COLOR[2], 210))
 
     if footer:
         bbox = draw.textbbox((0, 0), footer, font=footer_font)
         fw = bbox[2] - bbox[0]
-        draw.text(((width - fw) / 2, height - int(height * 0.06)), footer,
+        draw.text(((width - fw) / 2, height - int(height * 0.065)), footer,
                    font=footer_font, fill=ACCENT_COLOR)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path)
+    img.convert("RGB").save(out_path)
 
 
 def _build_concat_file(frame_paths: list[Path], per_chunk_seconds: float, list_path: Path) -> None:
@@ -178,45 +234,57 @@ def assemble_video(audio_path: Path, narration_text: str, out_path: Path,
 
     duration = probe_duration_seconds(audio_path)
     per_chunk = max(duration / len(chunks), MIN_CHUNK_SECONDS)
+    sub_frames = 4
+    per_sub_sec = per_chunk / sub_frames
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         frame_paths = []
         total_chunks = max(len(chunks), 1)
         for i, chunk in enumerate(chunks):
-            frame_path = tmp_path / f"frame-{i:04d}.png"
-            render_caption_frame(chunk, size, frame_path, progress=(i + 1) / total_chunks)
-            frame_paths.append(frame_path)
+            for sf in range(sub_frames):
+                frame_path = tmp_path / f"frame-{i:04d}-{sf}.png"
+                overall_prog = (i + (sf + 1) / sub_frames) / total_chunks
+                render_caption_frame(
+                    chunk,
+                    size,
+                    frame_path,
+                    progress=overall_prog,
+                    chunk_phase=(sf + 0.5) / sub_frames,
+                )
+                frame_paths.append(frame_path)
 
         list_path = tmp_path / "frames.txt"
-        _build_concat_file(frame_paths, per_chunk, list_path)
+        _build_concat_file(frame_paths, per_sub_sec, list_path)
 
         out_path.parent.mkdir(parents=True, exist_ok=True)
         exe = _ffmpeg_exe()
-        # Subtle slow scale drift + dark ambient bed mixed quietly under narration
+        # Smooth 24fps dark-psychology output + -14 LUFS loudness mastering & subtle ambient pad
         cmd = [
             exe, "-y",
             "-f", "concat", "-safe", "0", "-i", str(list_path),
             "-i", str(audio_path),
             "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude=0.008:duration={duration:.3f}",
             "-filter_complex",
-            "[1:a]aformat=sample_rates=44100:channel_layouts=stereo[voice];"
-            "[2:a]lowpass=f=240,volume=0.18[bed];"
+            "[1:a]aformat=sample_rates=44100:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=11[voice];"
+            "[2:a]lowpass=f=220,volume=0.14[bed];"
             "[voice][bed]amix=inputs=2:duration=first:normalize=0[aout]",
             "-map", "0:v", "-map", "[aout]",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
+            "-r", "24",
+            "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k",
             "-t", f"{duration:.3f}",
             str(out_path),
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0 or not out_path.exists():
-            # Fallback to direct stream copy if anoisesrc/filter_complex fails on older builds
+            # Fallback without loudnorm if audio is pure digital silence (test fixtures)
             fallback_cmd = [
                 exe, "-y",
                 "-f", "concat", "-safe", "0", "-i", str(list_path),
                 "-i", str(audio_path),
                 "-map", "0:v", "-map", "1:a",
+                "-r", "24",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p",
                 "-c:a", "aac",
                 "-t", f"{duration:.3f}",

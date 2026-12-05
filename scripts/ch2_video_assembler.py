@@ -62,16 +62,16 @@ FULL_EPISODE_TARGET_SECONDS = 450.0
 FULL_EPISODE_MIN_CUTS = 100
 VALID_ENGINES = ("auto", "rig2d", "blender3d", "blender_rig", "keyframes")
 
-# Consistent Hindi neural voice profiles (distinct pitch/pace per character)
+# Consistent Hindi neural voice profiles (distinct pitch/pace per character + Prabhat alt)
 # used ONLY when locked Chatterbox voice-cues/{cue_id}.wav are not present yet.
-REHEARSAL_VOICE_PROFILES: dict[str, dict[str, str]] = {
-    "ROCKY": {"voice": "hi-IN-MadhurNeural", "rate": "+3%", "pitch": "-5Hz"},
-    "GOLU": {"voice": "hi-IN-MadhurNeural", "rate": "+7%", "pitch": "+7Hz"},
-    "KHATTRI": {"voice": "hi-IN-MadhurNeural", "rate": "-6%", "pitch": "-12Hz"},
-    "PROFESSOR": {"voice": "hi-IN-MadhurNeural", "rate": "-3%", "pitch": "+1Hz"},
+REHEARSAL_VOICE_PROFILES: dict[str, dict[str, Any]] = {
+    "ROCKY": {"voice": "hi-IN-MadhurNeural", "alt_voice": "en-IN-PrabhatNeural", "rate": "+3%", "pitch": "-5Hz"},
+    "GOLU": {"voice": "hi-IN-MadhurNeural", "alt_voice": "en-IN-PrabhatNeural", "rate": "+8%", "pitch": "+8Hz"},
+    "KHATTRI": {"voice": "hi-IN-MadhurNeural", "alt_voice": "en-IN-PrabhatNeural", "rate": "-6%", "pitch": "-12Hz"},
+    "PROFESSOR": {"voice": "hi-IN-MadhurNeural", "alt_voice": "en-IN-PrabhatNeural", "rate": "-3%", "pitch": "+1Hz"},
 }
 REHEARSAL_VOICES: dict[str, str] = {
-    k: v["voice"] for k, v in REHEARSAL_VOICE_PROFILES.items()
+    k: str(v["voice"]) for k, v in REHEARSAL_VOICE_PROFILES.items()
 }
 
 
@@ -263,12 +263,24 @@ def _render_subtitle_overlay_png(
         alpha = int(155 * ((row / max(1, scrim_h - 1)) ** 1.5))
         draw.line([(0, scrim_top + row), (width, scrim_top + row)], fill=(5, 7, 13, alpha))
 
-    try:
-        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(20, int(height * 0.021)))
-        font_body = ImageFont.truetype("DejaVuSans-Bold.ttf", max(26, int(height * 0.028)))
-    except Exception:
-        font_speaker = ImageFont.load_default()
-        font_body = ImageFont.load_default()
+    def _load_bold_font(sz: int):
+        for cand in (
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+            "DejaVuSans-Bold.ttf",
+        ):
+            try:
+                return ImageFont.truetype(cand, sz)
+            except Exception:
+                continue
+        try:
+            return ImageFont.load_default(size=sz)
+        except TypeError:
+            return ImageFont.load_default()
+
+    font_speaker = _load_bold_font(max(20, int(height * 0.021)))
+    font_body = _load_bold_font(max(26, int(height * 0.028)))
 
     speaker_colors = {
         "ROCKY": (255, 209, 102, 255),
@@ -449,27 +461,43 @@ def _resolve_cue_audio(
     if rehearsal_tts and dialogue.strip():
         profile = REHEARSAL_VOICE_PROFILES.get(
             speaker.strip().upper(),
-            {"voice": "hi-IN-MadhurNeural", "rate": "+0%", "pitch": "+0Hz"},
+            {"voice": "hi-IN-MadhurNeural", "alt_voice": "en-IN-PrabhatNeural", "rate": "+0%", "pitch": "+0Hz"},
         )
         tts_mp3 = tmp_dir / f"tts_{tag}.mp3"
         spoken_text = _prepare_tts_text(dialogue)
         edge_ok = False
-        try:
-            edge_ok = bool(
-                asyncio.run(
-                    _synthesize_edge_tts(
-                        spoken_text,
-                        profile["voice"],
-                        tts_mp3,
-                        rate=profile["rate"],
-                        pitch=profile["pitch"],
+        candidate_voices = list(dict.fromkeys([str(profile["voice"]), str(profile.get("alt_voice") or "hi-IN-MadhurNeural")]))
+        for v_name in candidate_voices:
+            try:
+                edge_ok = bool(
+                    asyncio.run(
+                        _synthesize_edge_tts(
+                            spoken_text,
+                            v_name,
+                            tts_mp3,
+                            rate=str(profile["rate"]),
+                            pitch=str(profile["pitch"]),
+                        )
                     )
                 )
-            )
-        except Exception as exc:
-            print(f"[ch2_video_assembler] edge-tts asyncio error: {exc}", file=sys.stderr)
-            edge_ok = False
+            except Exception as exc:
+                print(f"[ch2_video_assembler] edge-tts asyncio error ({v_name}): {exc}", file=sys.stderr)
+                edge_ok = False
+            if edge_ok:
+                break
         if edge_ok:
+            # Apply clean broadcast EQ & presence when ffmpeg + studio helper are available
+            ff = _ffmpeg_exe()
+            if ff:
+                try:
+                    from scripts import empire_studio_assets as studio
+
+                    mastered_wav = tmp_dir / f"tts_{tag}_master.wav"
+                    studio._master_voice_file(tts_mp3, mastered_wav, ff)
+                    if mastered_wav.is_file() and mastered_wav.stat().st_size > 1024:
+                        return mastered_wav, True, "rehearsal_tts_hindi_consistent"
+                except Exception:
+                    pass
             return tts_mp3, True, "rehearsal_tts_hindi_consistent"
         if _synthesize_gtts(spoken_text, tts_mp3, lang="hi"):
             _apply_speaker_pitch_filter(tts_mp3, speaker)

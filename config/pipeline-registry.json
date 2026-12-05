@@ -40,7 +40,7 @@
     },
     "ch3-daily-produce.yml": {
       "purpose": "CH3 DeepTrace Shorts fail-closed autopilot gated by CH3_AUTOPILOT_ENABLED and CH3_PUBLISH_AUTHORIZED",
-      "schedule": "15 */4 * * *",
+      "schedule": "15 */3 * * *",
       "external_publish": false,
       "destructive_actions": false
     },
@@ -57,8 +57,14 @@
       "destructive_actions": false
     },
     "empire-24x7-watchdog.yml": {
-      "purpose": "24/7 Watchdog monitoring 9 workflows, Free GPU bridge, 170-layer vault, and Sovereign HUD notifications",
+      "purpose": "24/7 Watchdog monitoring 10 workflows, Free GPU bridge, 170-layer vault, and Sovereign HUD notifications",
       "schedule": "*/15 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "empire-auto-update.yml": {
+      "purpose": "24/7 autonomous auto-updater syncing 75/75 audit, self-repair loop, live RSS signals, and telemetry snapshot",
+      "schedule": "20 */6 * * *",
       "external_publish": false,
       "destructive_actions": false
     },
@@ -82,7 +88,7 @@
     },
     "instagram-daily-produce.yml": {
       "purpose": "Instagram Veloce Desk Reels fail-closed autopilot gated by IG_AUTOPILOT_ENABLED and IG_PUBLISH_AUTHORIZED",
-      "schedule": "45 */4 * * *",
+      "schedule": "45 */3 * * *",
       "external_publish": false,
       "destructive_actions": false
     },

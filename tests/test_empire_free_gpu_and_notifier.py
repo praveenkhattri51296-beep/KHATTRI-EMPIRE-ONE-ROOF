@@ -71,7 +71,7 @@ class EmpireFreeGpuAndNotifierTests(unittest.TestCase):
         self.assertNotIn("ya29.secret_tok_123", res["telegram_preview"])
         self.assertIn("[REDACTED]", res["telegram_preview"])
         self.assertIn("INSTAGRAM", res["gmail_subject"])
-        self.assertLessEqual(len(res["telegram_preview"].splitlines()), 4)
+        self.assertLessEqual(len(res["telegram_preview"].splitlines()), 2)
         res2 = empire_event_notifier.notify_event(
             lane="ch3",
             event="Auto Render",

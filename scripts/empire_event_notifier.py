@@ -31,13 +31,15 @@ TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
 SECRET_LIKE_RE = re.compile(r"(ya29\.[A-Za-z0-9_-]+|EAAG[A-Za-z0-9]+|1//[A-Za-z0-9_-]+|gh[ps]_[A-Za-z0-9]+)")
 
+_OK_EMOJIS: tuple[str, ...] = ("✅", "⚡", "🚀", "🛸", "🔥", "📡")
+
 _VIEW_ONLY_VARIATIONS: tuple[str, ...] = (
-    "Auto-Update — sirf dekhne ke liye, zero manual action",
-    "Live Signal OK — sab auto mode me chal raha hai",
-    "View-Only Ping — system khud run & verify ho gaya",
-    "Zero Manual Alert — next step apne aap queue me hai",
-    "24x7 Auto Digest — sab checked, aap bas relax karo",
-    "Real Status Ping — auto-clean, test & sync verified",
+    "View-Only • Zero Manual",
+    "Auto Mode ON • Sirf dekhne ke liye",
+    "Live Ping • Sab khud run ho gaya",
+    "Zero Manual • Next auto step ready",
+    "24×7 Auto OK • Tension free raho",
+    "Clean & Verified • Auto-Sync Green",
 )
 
 
@@ -45,13 +47,16 @@ def _sanitize(text: str) -> str:
     return SECRET_LIKE_RE.sub("[REDACTED]", (text or "").strip())
 
 
-def _pick_variation(lane: str, event: str, status: str) -> str:
-    if status.upper() == "ERROR":
-        return "Auto-Heal Watchdog check active hai"
+def _pick_variation(lane: str, event: str, status: str) -> tuple[str, str]:
+    up = status.upper()
+    if up == "ERROR":
+        return "🚨", "Auto-Heal Watchdog active"
+    if up == "WARN":
+        return "⚠️", "View-Only • Watch check"
     minute_bucket = int(datetime.now(timezone.utc).timestamp() // 60)
     key = f"{lane}:{event}:{minute_bucket}".encode("utf-8")
-    idx = int(hashlib.sha256(key).hexdigest()[:8], 16) % len(_VIEW_ONLY_VARIATIONS)
-    return _VIEW_ONLY_VARIATIONS[idx]
+    h = int(hashlib.sha256(key).hexdigest()[:8], 16)
+    return _OK_EMOJIS[h % len(_OK_EMOJIS)], _VIEW_ONLY_VARIATIONS[(h >> 3) % len(_VIEW_ONLY_VARIATIONS)]
 
 
 def send_telegram(text: str) -> dict[str, Any]:
@@ -105,22 +110,19 @@ def notify_event(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     ts = datetime.now(timezone.utc).strftime("%H:%M UTC")
-    icon = "✅" if status.upper() == "OK" else ("⚠️" if status.upper() == "WARN" else "🚨")
     clean_lane = _sanitize(lane).upper()
     clean_event = _sanitize(event)
     clean_summary = _sanitize(summary)
-    note = _pick_variation(clean_lane, clean_event, status)
+    icon, note = _pick_variation(clean_lane, clean_event, status)
 
     tg_msg = (
-        f"{icon} *{clean_lane}* • `{clean_event}`\n"
-        f"{clean_summary}\n"
-        f"_{note}_ • `{ts}`"
+        f"{icon} *{clean_lane}* `{clean_event}` — {clean_summary}\n"
+        f"👁️ _{note}_ • `{ts}`"
     )
-    gmail_subj = f"[Khattri • {status.upper()}] {clean_lane}: {clean_event}"
+    gmail_subj = f"[{icon} {status.upper()}] {clean_lane}: {clean_event}"
     gmail_body = (
-        f"{clean_lane} ({status.upper()}) — {clean_event}\n"
-        f"{clean_summary}\n"
-        f"Note: {note} | Time: {ts}\n"
+        f"{clean_lane} ({status.upper()}) — {clean_event}: {clean_summary}\n"
+        f"{note} | {ts}\n"
     )
     if dry_run:
         return {"ok": True, "dry_run": True, "telegram_preview": tg_msg, "gmail_subject": gmail_subj}

@@ -210,6 +210,26 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(res["reason"], "finished_episode_required_before_shorts")
 
+    def test_blender_uses_smooth_blend_alpha_and_tts_falls_back_to_gtts(self) -> None:
+        rig3d_text = (ROOT / "scripts" / "ch2_3d_blender_rig.py").read_text(encoding="utf-8")
+        self.assertIn('mat.blend_method = "BLEND"', rig3d_text)
+        self.assertNotIn('mat.blend_method = "HASHED"', rig3d_text)
+
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            def _fake_gtts(text: str, out_mp3: Path, *, lang: str = "hi") -> bool:
+                out_mp3.write_bytes(b"ID3" + b"\x00" * 128)
+                return True
+            with mock.patch.object(assembler, "_synthesize_edge_tts", side_effect=RuntimeError("403")):
+                with mock.patch.object(assembler, "_synthesize_gtts", side_effect=_fake_gtts):
+                    aud, is_reh, kind = assembler._resolve_cue_audio(
+                        EP01_DIR, "S01-002", "GOLU", "Democracy kisne on kar di?", td_path, "t0", rehearsal_tts=True
+                    )
+            self.assertIsNotNone(aud)
+            self.assertTrue(is_reh)
+            self.assertEqual(kind, "rehearsal_tts_gtts_fallback")
+
 
 if __name__ == "__main__":
     unittest.main()

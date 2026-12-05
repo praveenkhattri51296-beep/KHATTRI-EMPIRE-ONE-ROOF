@@ -429,8 +429,46 @@ def evaluate_all() -> dict[str, Any]:
     }
 
 
-def _send_alert_if_needed(report: dict[str, Any]) -> None:
-    if report.get("ok") and report.get("expiring_count", 0) == 0:
+def _write_redacted_state(path: Path, report: dict[str, Any]) -> None:
+    """Write a minimal secret-free status snapshot for the 24/7 Watchdog HUD."""
+    lanes = report.get("lanes") or []
+    summary = {
+        "schema": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
+        "checked_at_utc": report.get("checked_at_utc"),
+        "ok": bool(report.get("ok")),
+        "configured_count": int(report.get("configured_count") or 0),
+        "healthy_count": sum(1 for c in lanes if c.get("configured") and c.get("ok")),
+        "failed_count": int(report.get("failed_count") or 0),
+        "expiring_count": int(report.get("expiring_count") or 0),
+        "lanes": {
+            str(c.get("lane")): {
+                "ok": bool(c.get("ok")),
+                "configured": bool(c.get("configured")),
+                "mode": str(c.get("mode")),
+            }
+            for c in lanes
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+
+def _send_alert_if_needed(report: dict[str, Any], *, prev_ok: bool | None = None) -> None:
+    recovered = (prev_ok is False) and bool(report.get("ok"))
+    if report.get("ok") and report.get("expiring_count", 0) == 0 and not recovered:
+        return
+    if recovered:
+        try:
+            from scripts import empire_event_notifier
+
+            empire_event_notifier.notify_event(
+                lane="TOKEN LIFECYCLE",
+                event="6/6 Tokens LIVE & Recovered",
+                summary=f"Bhai saare {report.get('configured_count', 6)}/6 channel tokens active & auto-renewed ho gaye!",
+                status="OK",
+            )
+        except Exception:
+            pass
         return
     parts: list[str] = []
     for c in report.get("lanes", []):
@@ -454,12 +492,22 @@ def _send_alert_if_needed(report: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="24/7 Lifetime Token Auto-Renew & Health Heartbeat")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--write-state", type=Path, default=None)
     parser.add_argument("--notify", action="store_true")
     args = parser.parse_args(argv)
 
+    prev_ok: bool | None = None
+    if args.write_state and args.write_state.is_file():
+        try:
+            prev_ok = bool(json.loads(args.write_state.read_text(encoding="utf-8")).get("ok"))
+        except Exception:
+            prev_ok = None
+
     report = evaluate_all()
     if args.notify:
-        _send_alert_if_needed(report)
+        _send_alert_if_needed(report, prev_ok=prev_ok)
+    if args.write_state:
+        _write_redacted_state(args.write_state, report)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

@@ -1,6 +1,7 @@
 {
   "schema": "INSTAGRAM_TOPIC_BANK_V1",
   "channel": "Instagram",
+  "brand_name": "Veloce Desk",
   "airgap_rule": "RULE_15_ZERO_MIX_ORIGINAL_INSTAGRAM_ONLY",
   "disclosed_as_ai": true,
   "topics": [
@@ -45,13 +46,13 @@
         {
           "shot_id": 5,
           "beat": "cta",
-          "on_screen": "FULL STACK IN BIO",
-          "caption": "Save this Reel and grab the complete AI Automation Kit in bio.",
-          "narration": "Save this reel now and check the link in bio for the full AI automation stack.",
+          "on_screen": "SAVE & FOLLOW VELOCE DESK",
+          "caption": "Save this Reel and follow Veloce Desk for daily automation breakdowns.",
+          "narration": "Save this reel now and follow Veloce Desk for daily automation breakdowns.",
           "image_prompt": "Minimalist glowing vault door opening to golden light rays in sleek dark sci-fi studio, 9:16 vertical"
         }
       ],
-      "caption": "3 free AI workflows that replace an entire $500 editing pipeline.\n\nCrafted by our disclosed AI visual studio using automated script, voice, and motion rendering.\n\nSave this Reel for later and check the link in bio for the full AI Automation Kit.\n\n#AIAutomation #AITools #ContentAutomation #FacelessCreator #DisclosedAI"
+      "caption": "3 free AI workflows that replace an entire $500 editing pipeline.\n\nCrafted by Veloce Desk using disclosed AI script, voice, and motion rendering.\n\nSave this Reel & follow for daily drops.\n\n#VeloceDesk #AIAutomation #AITools #ContentAutomation #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-02",
@@ -94,13 +95,13 @@
         {
           "shot_id": 5,
           "beat": "cta",
-          "on_screen": "GRAB THE BLUEPRINT",
-          "caption": "Follow for daily breakdowns and check the bio link for the kit.",
-          "narration": "Follow for daily AI systems and check the bio link to explore the full setup.",
+          "on_screen": "FOLLOW FOR PART 2",
+          "caption": "Follow Veloce Desk for daily automation breakdowns.",
+          "narration": "Follow Veloce Desk for daily automation breakdowns and part two tomorrow.",
           "image_prompt": "Clean dark glass desk with glowing blue digital blueprint floating above, minimalist luxury tech, 9:16"
         }
       ],
-      "caption": "No camera, no manual editing, no burnout — just a fail-closed AI production pipeline running 24/7.\n\nCreated independently with disclosed AI automation tools.\n\nFollow for more workflows & grab the kit via the link in bio.\n\n#AutomationSystem #AIReels #DigitalProducts #TechWorkflow #DisclosedAI"
+      "caption": "No camera, no manual editing, no burnout — just a fail-closed production pipeline running 24/7.\n\nCreated independently by Veloce Desk with disclosed AI tools.\n\nSave & follow for daily workflows.\n\n#VeloceDesk #AutomationSystem #AIReels #TechWorkflow #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-03",
@@ -143,13 +144,13 @@
         {
           "shot_id": 5,
           "beat": "cta",
-          "on_screen": "UPGRADE YOUR STACK",
-          "caption": "Save this checklist and explore our AI Reel templates in bio.",
-          "narration": "Save this checklist now and check the bio link for ready-to-run AI templates.",
+          "on_screen": "SAVE THIS CHECKLIST",
+          "caption": "Save this checklist and follow Veloce Desk for more creator upgrades.",
+          "narration": "Save this checklist now and follow Veloce Desk for daily creator upgrades.",
           "image_prompt": "Minimalist crimson spotlight illuminating a sleek black digital toolkit icon, 9:16"
         }
       ],
-      "caption": "Why most AI videos lose viewers before second 3 — and the 3 upgrades that lock retention.\n\nProduced with disclosed AI graphics, voice, and motion rendering.\n\nSave this checklist & check bio for the AI Automation Pack.\n\n#VideoRetention #AIContent #ReelsStrategy #CreatorTools #DisclosedAI"
+      "caption": "Why most AI videos lose viewers before second 3 — and the 3 upgrades that lock retention.\n\nProduced by Veloce Desk with disclosed AI graphics, voice, and motion rendering.\n\nSave this checklist & follow for more.\n\n#VeloceDesk #VideoRetention #ReelsStrategy #CreatorTools #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-04",
@@ -185,69 +186,69 @@
           "shot_id": 4,
           "beat": "payoff",
           "on_screen": "100% BRANDED IDENTITY",
-          "caption": "Consistent palette, disclosed AI tag, and clean digital product funnel.",
-          "narration": "Every post carries one unified brand style, clear AI disclosure, and a clean bio funnel.",
+          "caption": "Consistent palette, disclosed AI tag, and clean studio design.",
+          "narration": "Every post carries one unified brand style, clear AI disclosure, and crisp typography.",
           "image_prompt": "Luxury dark emerald glass brand badge glowing in minimalist studio light, 9:16"
         },
         {
           "shot_id": 5,
           "beat": "cta",
-          "on_screen": "START TODAY IN BIO",
-          "caption": "Tap follow and grab the step-by-step free stack in bio.",
-          "narration": "Follow this page and grab the complete free stack guide from the link in bio.",
+          "on_screen": "FOLLOW VELOCE DESK",
+          "caption": "Tap follow to catch every daily automation drop.",
+          "narration": "Follow Veloce Desk now to catch every daily automation drop.",
           "image_prompt": "Glowing emerald doorway opening onto futuristic digital workspace, 9:16"
         }
       ],
-      "caption": "You don't need an expensive rig to run a high-end faceless AI studio.\n\nBuilt with disclosed AI visual & audio pipelines.\n\nFollow for daily breakdowns and check the bio link for the full toolkit.\n\n#FreeAITools #FacelessBrand #AIVideo #CloudAutomation #DisclosedAI"
+      "caption": "You don't need an expensive rig to run a high-end faceless studio.\n\nBuilt by Veloce Desk with disclosed AI visual & audio pipelines.\n\nSave & follow for daily drops.\n\n#VeloceDesk #FreeAITools #FacelessBrand #CloudAutomation #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-05",
-      "title": "The Digital Product Funnel That Scales Beyond Views",
+      "title": "The Digital System Framework That Scales Beyond Views",
       "visual_theme": "amber_horizon",
-      "hook": "Views alone pay pennies. Pair your Reels with a digital kit instead.",
+      "hook": "Views alone fade fast. Build a repeatable digital system instead.",
       "shots": [
         {
           "shot_id": 1,
           "beat": "hook",
-          "on_screen": "VIEWS ALONE PAY PENNIES",
-          "caption": "Turn short-form attention into repeatable digital kit revenue.",
-          "narration": "Views alone pay pennies. Here is how smart creators turn Reels into real income.",
+          "on_screen": "VIEWS FADE. SYSTEMS SCALE.",
+          "caption": "Turn short-form attention into repeatable brand equity.",
+          "narration": "Views alone fade fast. Here is how smart studios build systems that compound.",
           "image_prompt": "Warm amber and obsidian futuristic financial dashboard glowing in sleek dark room, 9:16"
         },
         {
           "shot_id": 2,
           "beat": "reveal",
           "on_screen": "SOLVE ONE REAL BOTTLENECK",
-          "caption": "Package prompts, automation templates, or workflows people actually use.",
-          "narration": "Step one: package a real workflow or automation kit that saves people hours.",
+          "caption": "Focus every episode on one workflow that saves creators hours.",
+          "narration": "Step one: focus on solving one real workflow bottleneck that saves people hours.",
           "image_prompt": "Glowing golden digital package box floating above dark minimalist glass pedestal, 9:16"
         },
         {
           "shot_id": 3,
           "beat": "proof",
           "on_screen": "SHOW THE SYSTEM LIVE",
-          "caption": "Every Reel demonstrates one concrete trick from the system.",
+          "caption": "Every Reel demonstrates one concrete trick in action.",
           "narration": "Step two: let every daily Reel show one practical piece of your system in action.",
           "image_prompt": "Interactive vertical touchscreen displaying clean automation node graph in amber glow, 9:16"
         },
         {
           "shot_id": 4,
           "beat": "payoff",
-          "on_screen": "1-CLICK BIO CHECKOUT",
-          "caption": "Automated delivery sends files instantly while your brand stays private.",
-          "narration": "Step three: instant digital checkout delivers the kit automatically twenty-four seven.",
+          "on_screen": "24/7 COMPOUNDING ENGINE",
+          "caption": "Consistent publishing builds authority around the clock.",
+          "narration": "Step three: consistent automated publishing builds authority twenty-four seven.",
           "image_prompt": "Sleek glowing amber infinity loop symbol over dark brushed metal surface, 9:16"
         },
         {
           "shot_id": 5,
           "beat": "cta",
-          "on_screen": "LINK IN BIO",
-          "caption": "Save this framework and explore the kit in our bio.",
-          "narration": "Save this framework and check the link in bio to see the complete kit.",
+          "on_screen": "SAVE THIS FRAMEWORK",
+          "caption": "Save this framework and follow Veloce Desk for daily blueprints.",
+          "narration": "Save this framework and follow Veloce Desk for daily blueprints.",
           "image_prompt": "Warm amber spotlight beaming down onto sleek black minimalist vault card, 9:16"
         }
       ],
-      "caption": "Stop chasing views with nowhere to send them — pair automated Reels with a real digital toolkit.\n\nDisclosed AI visual storydesk.\n\nSave this & tap the link in bio to explore the Automation Pack.\n\n#DigitalProducts #CreatorEconomy #AIWorkflows #OnlineSystems #DisclosedAI"
+      "caption": "Stop chasing random views — build a repeatable, automated creative system.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily systems.\n\n#VeloceDesk #CreatorEconomy #AIWorkflows #OnlineSystems #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-06",
@@ -291,12 +292,12 @@
           "shot_id": 5,
           "beat": "cta",
           "on_screen": "SAVE THIS AUDIO RECIPE",
-          "caption": "Follow for more production automation tricks.",
-          "narration": "Save this audio recipe and follow for daily AI production upgrades.",
+          "caption": "Follow Veloce Desk for more production automation tricks.",
+          "narration": "Save this audio recipe and follow Veloce Desk for daily production upgrades.",
           "image_prompt": "Minimalist cobalt neon waveform crest in obsidian frame, 9:16"
         }
       ],
-      "caption": "How to make free neural voices sound clean, punchy, and broadcast-ready on mobile.\n\nRendered via our disclosed AI audio & video pipeline.\n\nSave this & follow for more automated studio recipes.\n\n#AudioMastering #AIVoice #FFmpeg #ReelsProduction #DisclosedAI"
+      "caption": "How to make free neural voices sound clean, punchy, and broadcast-ready on mobile.\n\nRendered via Veloce Desk's disclosed AI audio & video pipeline.\n\nSave this & follow for more studio recipes.\n\n#VeloceDesk #AudioMastering #AIVoice #FFmpeg #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-07",
@@ -340,12 +341,12 @@
           "shot_id": 5,
           "beat": "cta",
           "on_screen": "FOLLOW FOR DAILY DROPS",
-          "caption": "Check our bio for the complete multi-lane automation guide.",
-          "narration": "Follow for daily drops and check our bio for the full automation blueprint.",
+          "caption": "Follow Veloce Desk for daily system & design breakdowns.",
+          "narration": "Follow Veloce Desk for daily system and design breakdowns.",
           "image_prompt": "Minimalist golden emblem glowing softly in dark studio spotlight, 9:16"
         }
       ],
-      "caption": "One locked visual system beats 100 random templates.\n\nCrafted by our disclosed AI visual storydesk.\n\nFollow for daily automation insights & check the bio link.\n\n#BrandSystem #VisualDesign #AIStudio #Automation #DisclosedAI"
+      "caption": "One locked visual system beats 100 random templates.\n\nCrafted by Veloce Desk (disclosed AI visual storydesk).\n\nFollow for daily automation insights.\n\n#VeloceDesk #BrandSystem #VisualDesign #Automation #DisclosedAI"
     },
     {
       "id": "ig-ai-workflow-08",
@@ -389,12 +390,12 @@
           "shot_id": 5,
           "beat": "cta",
           "on_screen": "BUILD SYSTEMS THAT LAST",
-          "caption": "Save this architecture breakdown & explore our bio link.",
-          "narration": "Save this system breakdown and check the link in bio to build your own.",
+          "caption": "Save this architecture breakdown & follow Veloce Desk.",
+          "narration": "Save this system breakdown and follow Veloce Desk for more blueprints.",
           "image_prompt": "Futuristic emerald geometric fortress glowing calmly in dark digital space, 9:16"
         }
       ],
-      "caption": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.\n\nDisclosed AI automation desk.\n\nSave this & check the bio link for the toolkit.\n\n#DevOpsForCreators #AIAutomation #24x7Systems #TechStack #DisclosedAI"
+      "caption": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.\n\nDisclosed AI automation desk by Veloce Desk.\n\nSave this & follow for daily architecture drops.\n\n#VeloceDesk #AIAutomation #24x7Systems #TechStack #DisclosedAI"
     }
   ]
 }

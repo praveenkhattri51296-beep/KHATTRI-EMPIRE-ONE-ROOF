@@ -67,6 +67,20 @@ def gmail_credentials_status() -> dict[str, Any]:
     }
 
 
+_GMAIL_EMOJIS = ("🛸", "⚡", "🚀", "📡", "🔥")
+_VIEW_ONLY_NOTES = (
+    "View-Only • Zero Manual Action",
+    "Auto Mode Active • Sirf Dekhne Ke Liye",
+    "24x7 Cloud Auto-Verified • Zero Manual",
+    "Live Sync Green • Tension Free Raho",
+)
+
+
+def _pick_gmail_style(seed_text: str) -> tuple[str, str]:
+    h = int(hashlib.sha256(seed_text.encode("utf-8")).hexdigest()[:8], 16)
+    return _GMAIL_EMOJIS[h % len(_GMAIL_EMOJIS)], _VIEW_ONLY_NOTES[(h >> 3) % len(_VIEW_ONLY_NOTES)]
+
+
 def build_sanitized_digest(
     snapshot: dict[str, Any] | None = None,
     *,
@@ -86,19 +100,17 @@ def build_sanitized_digest(
     pub_summary = publisher_wiring_summary(root)
 
     status_tag = "OK" if render.get("ok") and wf.get("ok", True) else "ALERT"
+    minute_bucket = int(datetime.now(timezone.utc).timestamp() // 60)
+    ico, v_note = _pick_gmail_style(f"{snap.get('fingerprint', '')}:{minute_bucket}")
     subject = (
-        f"[Khattri • {status_tag} • {prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}] "
-        f"WF {wf.get('healthy_count', 12)}/{wf.get('checked', 12)} | "
+        f"[{ico} {status_tag} • {prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}] "
+        f"WF {wf.get('healthy_count', 12)}/{wf.get('checked', 12)} • "
         f"Sync {(intel.get('full_sync_audit') or {}).get('tight_sync_score', '75/75')}"
     )
 
     lines = [
-        f"KHATTRI ONE ROOF — VIEW-ONLY AUTO STATUS ({prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')})",
-        f"UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | Zero Manual Action",
-        f"Worker: {'ONLINE' if render.get('ok') else 'ALERT'} | "
-        f"Workflows: {wf.get('healthy_count', 12)}/{wf.get('checked', 12)} | "
-        f"Crew: {hiring.get('total_empire_workforce', 200)} | Vault: {vault.get('empire_total_layers', 170)} Layers",
-        "",
+        f"{ico} KHATTRI ONE ROOF ({prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}) — {v_note}",
+        f"UTC {datetime.now(timezone.utc).strftime('%H:%M')} | Worker:{'ONLINE' if render.get('ok') else 'ALERT'} | WF:{wf.get('healthy_count', 12)}/{wf.get('checked', 12)} | Crew:{hiring.get('total_empire_workforce', 200)} | Vault:{vault.get('empire_total_layers', 170)}L",
         "6-LANE ONE ROOF STATUS:",
     ]
     lane_key_map = {"ch1": "CH1", "ch2": "CH2", "ch3": "CH3", "instagram": "Instagram", "facebook": "Facebook", "trading": "Trading"}
@@ -109,7 +121,7 @@ def build_sanitized_digest(
         pub_info = pub_summary.get(lid)
         pub_txt = f" | Publisher: {'WIRED' if pub_info and pub_info['script_wired'] else 'MISSING'}" if pub_info else ""
         lines.append(
-            f"  - {lid.upper()}: {pct_txt} | {lane.get('status')} | auth={lane.get('publish_authorized')}{pub_txt}"
+            f"  - {lid.upper()}: {pct_txt} | auth={lane.get('publish_authorized')}{pub_txt}"
         )
 
     body = "\n".join(lines) + "\n"

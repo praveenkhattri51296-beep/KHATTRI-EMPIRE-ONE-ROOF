@@ -43,6 +43,8 @@ LIVE_FEEDS: tuple[tuple[str, str], ...] = (
     ("Hacker News", "https://hnrss.org/frontpage?points=150"),
     ("MIT News AI & Tech", "https://news.mit.edu/rss/topic/artificial-intelligence2"),
     ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/technology-lab"),
+    ("Nature News", "https://www.nature.com/nature.rss"),
+    ("ScienceDaily AI", "https://www.sciencedaily.com/rss/computers_math/artificial_intelligence.xml"),
 )
 
 TAG_RE = re.compile(r"<[^>]+>")

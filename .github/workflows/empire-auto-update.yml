@@ -1,0 +1,92 @@
+name: Khattri Empire 24x7 Auto-Update & Self-Sync
+
+# Runs every 6 hours (and on dispatch) to:
+#   - Run full 75/75 sync audit + 5/5 channel self-repair loop + hygiene gate
+#   - Refresh live CH3 RSS signal intelligence & Free GPU bridge telemetry
+#   - Persist secret-free state/empire-auto-update.json [skip ci] on main
+#   - Send instant Telegram + Gmail notifications on repair, error, or manual dispatch
+
+on:
+  schedule:
+    - cron: "20 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      notify_summary:
+        description: Send Telegram + Gmail auto-update summary notification
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: empire-auto-update
+  cancel-in-progress: false
+
+jobs:
+  auto_update:
+    name: Auto-update & self-sync empire state
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Run 24/7 Empire Auto-Updater & Self-Sync
+        env:
+          FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          FORCE_FLAG=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.notify_summary }}" = "true" ]; then
+            FORCE_FLAG="--force-notify"
+          fi
+          python3 scripts/empire_auto_updater.py --notify $FORCE_FLAG --write-state state/empire-auto-update.json
+
+      - name: Persist secret-free auto-update snapshot
+        if: ${{ always() && github.ref_name == 'main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -f state/empire-auto-update.json ] || [ -z "$(git status --porcelain -- state/empire-auto-update.json)" ]; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/empire-auto-update.json
+          git commit -m "Empire auto-update: persist 24x7 sync and live signal snapshot [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
+
+      - name: Notify owner immediately on auto-update error
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          python3 scripts/empire_event_notifier.py --lane "EMPIRE AUTO-UPDATE" --event "Auto-Update Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog check kar raha hai." --status ERROR
+
+      - name: Upload auto-update snapshot artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: empire-auto-update-${{ github.run_id }}
+          path: state/empire-auto-update.json
+          retention-days: 7
+          if-no-files-found: ignore

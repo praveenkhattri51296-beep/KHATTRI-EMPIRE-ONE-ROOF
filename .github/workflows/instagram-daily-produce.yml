@@ -8,7 +8,7 @@ name: Instagram Reels daily autopilot (fail-closed)
 
 on:
   schedule:
-    - cron: "45 */4 * * *"
+    - cron: "45 */3 * * *"
   workflow_dispatch:
     inputs:
       draft_path:

@@ -212,13 +212,15 @@ def render_shots_video(
         cmd += ["-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
     cmd += [str(out_path)]
 
+    err_log = Path(out_path).with_suffix(".ffmpeg.log")
+    err = b""
+    frames_written = 0
     try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        err_fp = err_log.open("wb")
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_fp)
     except OSError as exc:
         return {"ok": False, "reason": f"ffmpeg_spawn_failed:{type(exc).__name__}"}
 
-    err = b""
-    frames_written = 0
     try:
         for i in range(n_frames):
             t = i / fps
@@ -242,17 +244,17 @@ def render_shots_video(
             proc.stdin.close()
         except (BrokenPipeError, OSError):
             pass
-        # Do not call proc.communicate() here: stdin is already closed above
-        # (frames are written incrementally, not handed to communicate() as a
-        # single buffer, since a full vertical-video frame set would be many
-        # hundreds of MB in memory). Reading stderr directly after closing
-        # stdin avoids communicate()'s internal re-flush-of-closed-stdin bug
-        # while still draining ffmpeg's status output so it cannot block on
-        # a full pipe.
-        err = proc.stderr.read()
         proc.wait(timeout=120)
+        err_fp.close()
+        err = err_log.read_bytes() if err_log.is_file() else b""
+        err_log.unlink(missing_ok=True)
     except subprocess.TimeoutExpired:
         proc.kill()
+        try:
+            err_fp.close()
+            err_log.unlink(missing_ok=True)
+        except OSError:
+            pass
         return {"ok": False, "reason": "ffmpeg_timeout"}
 
     if proc.returncode != 0 or not out_path.is_file() or out_path.stat().st_size == 0:

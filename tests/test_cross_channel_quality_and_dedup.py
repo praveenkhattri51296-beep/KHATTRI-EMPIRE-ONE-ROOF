@@ -324,6 +324,20 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                 if "telegram_render_dedup.py --check" in line:
                     self.assertNotIn("|| true", line, f"|| true found on dedup check in {wf_rel}")
 
+    def test_ffmpeg_rawvideo_pipes_avoid_stderr_pipe_deadlock_and_ch2_hardening(self) -> None:
+        for rel in (
+            "scripts/ch1_video_assembler.py",
+            "scripts/ch2_2d_rig_engine.py",
+            "scripts/ch3_asset_render_engine.py",
+            "scripts/instagram_asset_render_engine.py",
+        ):
+            src = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn("stderr=subprocess.PIPE", src, f"stderr=subprocess.PIPE deadlock risk in {rel}")
+        ch2_src = (ROOT / "scripts/ch2_video_assembler.py").read_text(encoding="utf-8")
+        self.assertIn("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", ch2_src)
+        self.assertIn("_master_voice_file", ch2_src)
+        self.assertIn("alt_voice", ch2_src)
+
 
 if __name__ == "__main__":
     unittest.main()

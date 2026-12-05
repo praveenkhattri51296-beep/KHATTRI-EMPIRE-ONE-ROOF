@@ -350,7 +350,9 @@ def render_rigged_segment(
         "yuv420p",
         str(out_seg),
     ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    err_log = out_seg.with_suffix(".ffmpeg.log")
+    err_fp = err_log.open("wb")
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_fp)
     assert proc.stdin is not None
 
     try:
@@ -412,14 +414,21 @@ def render_rigged_segment(
             proc.stdin.write(frame.convert("RGB").tobytes())
 
         proc.stdin.close()
-        stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         rc = proc.wait()
+        err_fp.close()
+        stderr = err_log.read_text(encoding="utf-8", errors="replace") if err_log.is_file() else ""
+        err_log.unlink(missing_ok=True)
         if rc != 0:
             return False, f"ffmpeg_rig2d_rc_{rc}:{stderr[-250:]}"
         return True, "rig2d_keyframe_puppet_ok"
     except Exception as exc:
         try:
             proc.kill()
+        except Exception:
+            pass
+        try:
+            err_fp.close()
+            err_log.unlink(missing_ok=True)
         except Exception:
             pass
         return False, f"rig2d_exception:{exc}"

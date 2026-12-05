@@ -169,7 +169,13 @@ def build_scripts_for_topic(topic: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run(root: Path, out_rel: str, forced_topic_id: str | None) -> dict[str, Any]:
+def run(
+    root: Path,
+    out_rel: str,
+    forced_topic_id: str | None,
+    *,
+    advance_rotation: bool = True,
+) -> dict[str, Any]:
     topics = _load_topic_bank(root)
     if not topics:
         return {"ok": False, "reason": "no_valid_topics_in_bank"}
@@ -185,7 +191,7 @@ def run(root: Path, out_rel: str, forced_topic_id: str | None) -> dict[str, Any]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    if not forced_topic_id:
+    if advance_rotation and not forced_topic_id:
         used = state.get("used_topic_ids", [])
         if topic["id"] in used:
             used.remove(topic["id"])  # move to the end of rotation

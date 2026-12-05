@@ -76,17 +76,27 @@ def _load_topic(topic_id: str) -> dict[str, Any] | None:
     return None
 
 
-def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | None = None) -> dict[str, Any]:
+def produce(
+    voiceover_module,
+    video_assembler_module,
+    *,
+    forced_topic_id: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
     """Generates one day's content (1 long + 2 shorts) and requests one
-    Telegram approval per video. voiceover/video_assembler modules are
-    passed in explicitly so tests can inject lightweight fakes without
-    needing the render-only dependency stack installed."""
+    Telegram approval per video (skipped when dry_run=True).
+    """
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
-    if not (token and chat_id):
+    if not dry_run and not (token and chat_id):
         return {"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}
 
-    scripts_result = script_writer.run(ROOT, str(SCRIPTS_PATH.relative_to(ROOT)), forced_topic_id)
+    scripts_result = script_writer.run(
+        ROOT,
+        str(SCRIPTS_PATH.relative_to(ROOT)),
+        forced_topic_id,
+        advance_rotation=not dry_run,
+    )
     if not scripts_result.get("ok"):
         return {"ok": False, "reason": f"script_writer failed: {scripts_result.get('reason')}"}
 
@@ -164,30 +174,33 @@ def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | 
                 "dedup": dedup_check,
             }
 
-        approval_gate.request_approval(
-            token, chat_id,
-            video_sha256=video_sha256,
-            title=meta["title"],
-            description_preview=meta["description"],
-        )
-        # Stored relative to ROOT (not absolute) so the manifest stays valid
-        # after being restored into a different checkout -- e.g. a later,
-        # separate GitHub Actions run that pulls this run's video artifact
-        # back down before publishing.
-        manifest["pending"][video_sha256] = {
-            "video_path": str(video_path.relative_to(ROOT)),
-            "draft_qc_path": str(draft_qc_path.relative_to(ROOT)),
-            "title": meta["title"],
-            "description": meta["description"],
-            "tags": meta["tags"],
-            "kind": kind,
-            "topic_id": scripts_result["topic_id"],
-        }
+        if not dry_run:
+            approval_gate.request_approval(
+                token, chat_id,
+                video_sha256=video_sha256,
+                title=meta["title"],
+                description_preview=meta["description"],
+            )
+            # Stored relative to ROOT (not absolute) so the manifest stays valid
+            # after being restored into a different checkout -- e.g. a later,
+            # separate GitHub Actions run that pulls this run's video artifact
+            # back down before publishing.
+            manifest["pending"][video_sha256] = {
+                "video_path": str(video_path.relative_to(ROOT)),
+                "draft_qc_path": str(draft_qc_path.relative_to(ROOT)),
+                "title": meta["title"],
+                "description": meta["description"],
+                "tags": meta["tags"],
+                "kind": kind,
+                "topic_id": scripts_result["topic_id"],
+            }
         requested.append({"video_sha256": video_sha256, "kind": kind, "title": meta["title"]})
 
-    _save_manifest(manifest)
+    if not dry_run:
+        _save_manifest(manifest)
     return {
         "ok": True,
+        "dry_run": dry_run,
         "topic_id": scripts_result["topic_id"],
         "requested": requested,
         "stage1": stage1_result,
@@ -322,12 +335,18 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--produce", action="store_true")
     mode.add_argument("--publish-approved", action="store_true")
     parser.add_argument("--topic", default=None, help="Force a specific topic id (--produce only).")
+    parser.add_argument("--dry-run", action="store_true", help="Render & strict-QC without Telegram/rotation side effects.")
     args = parser.parse_args(argv)
 
     if args.produce:
         from scripts import ch1_voiceover
         from scripts import ch1_video_assembler
-        result = produce(ch1_voiceover, ch1_video_assembler, forced_topic_id=args.topic)
+        result = produce(
+            ch1_voiceover,
+            ch1_video_assembler,
+            forced_topic_id=args.topic,
+            dry_run=bool(args.dry_run),
+        )
     else:
         result = publish_approved()
 

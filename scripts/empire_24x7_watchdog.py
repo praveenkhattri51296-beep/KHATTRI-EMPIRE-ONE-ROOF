@@ -539,8 +539,7 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"{_AUTO_EMOJIS[seed % len(_AUTO_EMOJIS)]} *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD* • `{ov_pct}%` `{ov_lvl}`",
         status_note,
         f"{render_badge}{heal_tag} • *CI:* `{wf_line}` • *Tok:* `{tok_line}` • *Auto-Update:* `{upd_line}`",
-        f"🎮 *Free GPU:* `{gpu_line}` • *Analytics:* `{an_line}` • *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}`",
-        f"🧠 *Team Research:* `{str(intel.get('research_highlight', 'Active'))[:52]}`",
+        f"🎮 *Free GPU:* `{gpu_line}` • *Analytics:* `{an_line}` • *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}` • 🧠 *Team Research:* `{str(intel.get('research_highlight', 'Active'))[:38]}`",
         f"{_MATRIX_EMOJIS[seed % len(_MATRIX_EMOJIS)]} *PILLAR RATING MATRIX* (`Avg {prod_pct}%`)",
         (
             f"🏆 `CH1 {pillars['CH1']['percent']}% {pillars['CH1']['level']}` • "

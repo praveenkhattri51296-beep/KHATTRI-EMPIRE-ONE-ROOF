@@ -461,10 +461,11 @@ def _send_alert_if_needed(report: dict[str, Any], *, prev_ok: bool | None = None
         try:
             from scripts import empire_event_notifier
 
+            cfg_n = int(report.get("configured_count", 6) or 6)
             empire_event_notifier.notify_event(
                 lane="TOKEN LIFECYCLE",
-                event="6/6 Tokens LIVE & Recovered",
-                summary=f"Bhai saare {report.get('configured_count', 6)}/6 channel tokens active & auto-renewed ho gaye!",
+                event="100% L5 GOD TIER • Tokens LIVE",
+                summary=f"{cfg_n}/{cfg_n} auto-renewed & healthy",
                 status="OK",
             )
         except Exception:
@@ -475,14 +476,18 @@ def _send_alert_if_needed(report: dict[str, Any], *, prev_ok: bool | None = None
         if not c.get("configured"):
             continue
         if not c.get("ok") or c.get("mode") == "EXPIRING_SOON":
-            parts.append(f"• {c['lane']}: {c['mode']} (days_left={c.get('days_left')})")
+            parts.append(f"{c['lane']}:{c['mode']}({c.get('days_left')}d)")
     try:
-        from scripts import empire_event_notifier
+        from scripts import empire_24x7_watchdog, empire_event_notifier
 
+        cfg_n = max(1, int(report.get("configured_count", 6) or 6))
+        hlth_n = int(report.get("healthy_count", 0) or 0)
+        tok_pct = round(100.0 * hlth_n / cfg_n)
+        tok_lvl = empire_24x7_watchdog.level_from_pct(tok_pct)
         empire_event_notifier.notify_event(
             lane="TOKEN LIFECYCLE",
-            event="Token Check / Renewal Alert",
-            summary="\n".join(parts) or "One or more channel tokens require attention.",
+            event=f"{tok_pct}% {tok_lvl} • Token Alert",
+            summary=" • ".join(parts) or "Token check active",
             status="ERROR" if not report.get("ok") else "WARN",
         )
     except Exception:

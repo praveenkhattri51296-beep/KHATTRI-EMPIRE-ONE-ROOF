@@ -87,7 +87,14 @@ def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str
     return str(tok)
 
 
-def _send_telegram_fyi(text: str) -> None:
+def _send_telegram_fyi(text: str, *, lane: str = "CH3", event: str = "100% L5 GOD TIER • Upload") -> None:
+    try:
+        from scripts import empire_event_notifier
+
+        empire_event_notifier.notify_event(lane=lane, event=event, summary=text, status="OK")
+        return
+    except Exception:  # noqa: BLE001
+        pass
     bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not bot or not chat:

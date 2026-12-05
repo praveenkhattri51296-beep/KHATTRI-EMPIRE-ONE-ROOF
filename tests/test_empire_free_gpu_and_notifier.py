@@ -82,6 +82,15 @@ class EmpireFreeGpuAndNotifierTests(unittest.TestCase):
         self.assertTrue(res2["ok"])
         self.assertIn("CH3", res2["telegram_preview"])
 
+    def test_publisher_fyi_helpers_route_through_event_notifier(self) -> None:
+        from scripts import ch3_youtube_publish, facebook_graph_publish, instagram_graph_publish
+
+        with patch("scripts.empire_event_notifier.notify_event") as mocked:
+            ch3_youtube_publish._send_telegram_fyi("uploaded test")
+            instagram_graph_publish._send_telegram_fyi("reel test")
+            facebook_graph_publish._send_telegram_fyi("fb test")
+        self.assertEqual(mocked.call_count, 3)
+
     def test_watchdog_6h_heartbeat_triggers_notification(self) -> None:
         snap = empire_24x7_watchdog.collect_snapshot(skip_network=True)
         fp = snap["fingerprint"]

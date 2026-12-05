@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T13:55:02+00:00",
+  "updated_at_utc": "2026-12-05T14:00:56+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -43,7 +43,7 @@
   "growth_channels_wired": 5,
   "repaired_count": 0,
   "purged_count": 0,
-  "ig_topic_count": 18,
+  "ig_topic_count": 30,
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {

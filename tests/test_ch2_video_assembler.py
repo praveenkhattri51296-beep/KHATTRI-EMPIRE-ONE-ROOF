@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from scripts import ch2_2d_rig_engine as rig2d
+from scripts import ch2_3d_blender_rig as rig3d
 from scripts import ch2_video_assembler as assembler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,6 +70,44 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertEqual(len(pitches), 3)
         for spk in ("ROCKY", "GOLU", "KHATTRI", "PROFESSOR"):
             self.assertEqual(assembler.REHEARSAL_VOICE_PROFILES[spk]["voice"], "hi-IN-MadhurNeural")
+
+    def test_2d_and_3d_rig_engines_and_engine_resolution(self) -> None:
+        for cname in ("GOLU", "ROCKY", "KHATTRI", "PROFESSOR"):
+            self.assertIn(cname, rig2d.CHARACTER_SPECS)
+        pose, emo = rig2d.pick_pose_and_emotion("S01-002", "GOLU", "Democracy kisne on kar di?")
+        self.assertEqual((pose, emo), ("palms_up", "shocked"))
+        pose2, emo2 = rig2d.pick_pose_and_emotion("S01-003", "KHATTRI", "Kisi ka naam mat dabana.")
+        self.assertEqual((pose2, emo2), ("finger_up", "deadpan"))
+        pose3, emo3 = rig2d.pick_pose_and_emotion("S02-003", "GOLU", "Upar wali.")
+        self.assertEqual((pose3, emo3), ("point_up", "excited"))
+
+        cues = [{"start": 0.0, "end": 0.3, "value": "D"}, {"start": 0.3, "end": 0.6, "value": "F"}]
+        self.assertEqual(rig2d.viseme_at_time(cues, 0.15), "D")
+        self.assertEqual(rig2d.viseme_at_time(cues, 0.45), "F")
+        self.assertEqual(rig2d.viseme_at_time(cues, 0.90), "X")
+
+        cam0 = rig2d.pick_camera_shot(0, "ROCKY", "S01-001")
+        cam1 = rig2d.pick_camera_shot(1, "GOLU", "S01-002")
+        self.assertEqual(cam0["mode"], "wide_trio")
+        self.assertEqual(cam1["mode"], "closeup")
+        self.assertEqual(cam1["focus"], "GOLU")
+
+        plan_3d = rig3d.build_3d_scene_plan(
+            [
+                {"cue_id": "S01-001", "speaker": "ROCKY", "scene": "S01", "duration_seconds": 3.0},
+                {"cue_id": "S01-002", "speaker": "GOLU", "scene": "S01", "duration_seconds": 2.5},
+            ],
+            fps=24,
+        )
+        self.assertEqual(plan_3d["schema"], "CH2_3D_BLENDER_RIG_PLAN_V1")
+        self.assertEqual(plan_3d["total_frames"], 132)
+        self.assertEqual(plan_3d["shots"][1]["camera"], "CAM_GOLU")
+
+        with mock.patch.object(assembler, "_can_use_rig2d", return_value=True):
+            with mock.patch.object(rig3d, "detect_blender_exe", return_value=None):
+                self.assertEqual(assembler.resolve_animation_engine("auto"), "rig2d")
+                self.assertEqual(assembler.resolve_animation_engine("blender3d"), "rig2d")
+                self.assertEqual(assembler.resolve_animation_engine("keyframes"), "keyframes")
 
 
 if __name__ == "__main__":

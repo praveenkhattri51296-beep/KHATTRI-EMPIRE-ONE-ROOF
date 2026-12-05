@@ -91,15 +91,24 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet -r requirements-render.txt
-          mkdir -p runtime/ch2-autopilot/inbox
+          mkdir -p runtime/ch2-autopilot/inbox runtime/ch2-autopilot/preview-frames
           python3 scripts/ch2_video_assembler.py \
             --episode "${EPISODE_ID}" \
+            --engine rig2d \
             --sample-clip \
             --rehearsal-tts \
             --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
           python3 scripts/ch2_render_technical_qc.py \
             "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" \
             --min-duration-sec 20 --max-duration-sec 60 > runtime/ch2-autopilot/sample-technical-qc.json
+          python3 - <<'PY'
+          import os, subprocess, imageio_ffmpeg
+          ff = imageio_ffmpeg.get_ffmpeg_exe()
+          ep = os.environ["EPISODE_ID"]
+          src = f"runtime/ch2-autopilot/inbox/{ep}-sample-clip.mp4"
+          for idx, ts in enumerate(("00:00:02", "00:00:08", "00:00:15", "00:00:25"), start=1):
+              subprocess.run([ff, "-y", "-ss", ts, "-i", src, "-frames:v", "1", f"runtime/ch2-autopilot/preview-frames/frame_{idx}.png"], check=False)
+          PY
 
       - name: Assemble full EP01 1080p MP4 + Technical QC + Metadata/Schedule when requested
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_full == true }}
@@ -109,6 +118,7 @@ jobs:
           mkdir -p runtime/ch2-autopilot/inbox
           python3 scripts/ch2_video_assembler.py \
             --episode "${EPISODE_ID}" \
+            --engine rig2d \
             --rehearsal-tts \
             --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4"
           python3 scripts/ch2_render_technical_qc.py \

@@ -45,6 +45,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import ch2_2d_rig_engine as rig2d_engine  # noqa: E402
+from scripts import ch2_3d_blender_rig as rig3d_engine  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
 from scripts import viseme_timing_engine as viseme_engine  # noqa: E402
 
@@ -52,8 +54,9 @@ DEFAULT_EPISODE = "tb-s01e01"
 EPISODES_ROOT = ROOT / "toonbaazi" / "production" / "episodes"
 DEFAULT_WIDTH = 1920
 DEFAULT_HEIGHT = 1080
-DEFAULT_FPS = 30
+DEFAULT_FPS = 24
 SAMPLE_CLIP_MAX_SECONDS = 35
+VALID_ENGINES = ("auto", "rig2d", "blender3d", "keyframes")
 
 # Consistent Hindi neural voice profiles (distinct pitch/pace per character)
 # used ONLY when locked Chatterbox voice-cues/{cue_id}.wav are not present yet.
@@ -609,17 +612,42 @@ def _expand_render_units(
     return units
 
 
+def _can_use_rig2d() -> bool:
+    try:
+        import PIL  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def resolve_animation_engine(requested: str = "auto") -> str:
+    req = (requested or "auto").strip().lower()
+    if req == "blender3d":
+        return "blender3d" if rig3d_engine.detect_blender_exe() else ("rig2d" if _can_use_rig2d() else "keyframes")
+    if req == "rig2d":
+        return "rig2d" if _can_use_rig2d() else "keyframes"
+    if req == "keyframes":
+        return "keyframes"
+    # auto: prefer 3D Blender when explicitly opted-in via env + installed; else true 2D rig engine
+    import os
+    if os.environ.get("CH2_PREFER_BLENDER3D") == "1" and rig3d_engine.detect_blender_exe():
+        return "blender3d"
+    return "rig2d" if _can_use_rig2d() else "keyframes"
+
+
 def render_mp4(
     episode_dir: Path,
     out_path: Path,
     *,
     sample_clip: bool = False,
     rehearsal_tts: bool = False,
+    engine: str = "auto",
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
     fps: int = DEFAULT_FPS,
 ) -> dict[str, Any]:
     ep_dir = episode_dir.resolve()
+    active_engine = resolve_animation_engine(engine)
     plan = build_render_plan(ep_dir, sample_clip=sample_clip)
     full_plan = build_render_plan(ep_dir, sample_clip=False) if sample_clip else plan
     ffmpeg = _ffmpeg_exe()
@@ -628,6 +656,7 @@ def render_mp4(
             "schema": "CH2_VIDEO_RENDER_RESULT_V3",
             "ok": False,
             "reason": "ffmpeg_binary_not_installed_in_environment",
+            "animation_engine": active_engine,
             "plan": plan,
             "honesty_boundaries": {
                 "claims_rendered_mp4": False,
@@ -639,6 +668,7 @@ def render_mp4(
     rehearsal_tts_used = False
     visemes_used: list[str] = []
     voice_sources: list[str] = []
+    engines_used: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         rain_tile = _render_atmosphere_tile_png(
@@ -661,20 +691,17 @@ def render_mp4(
         total_units = len(units)
         total_dur = sum(float(u["duration_seconds"]) for u in units)
 
+        prepared_units: list[tuple[dict[str, Any], Path, list[dict[str, Any]], Path | None]] = []
         for idx, unit in enumerate(units):
-            src_img = ROOT / unit["image"]
-            if not src_img.is_file():
-                return {"ok": False, "reason": f"missing_image:{unit['image']}", "plan": plan}
             dur = float(unit["duration_seconds"])
             tag = f"{idx:03d}"
-            aud_wav, mouth_shape, _mouth_cues = _master_cue_audio_wav(
+            aud_wav, mouth_shape, mouth_cues = _master_cue_audio_wav(
                 ffmpeg, unit["src_audio"], dur, tmp_dir, tag
             )
             audio_segments.append(aud_wav)
             rehearsal_tts_used = rehearsal_tts_used or bool(unit["rehearsal_tts"])
             visemes_used.append(mouth_shape)
             voice_sources.append(str(unit["audio_kind"]))
-
             sub_png = _render_subtitle_overlay_png(
                 tmp_dir / f"sub_{idx:03d}.png",
                 unit["speaker"],
@@ -682,125 +709,172 @@ def render_mp4(
                 width=width,
                 height=height,
             )
+            unit_with_mouth = dict(unit)
+            unit_with_mouth["mouth_cues"] = mouth_cues
+            prepared_units.append((unit_with_mouth, aud_wav, mouth_cues, sub_png))
 
-            seg_vid = tmp_dir / f"vseg_{idx:03d}.mp4"
-            frames = max(1, int(round(dur * fps)))
-            animated_clip = ep_dir / "animated-cues" / f"{unit['cue_id']}.mp4"
-            has_neural_clip = animated_clip.is_file() and animated_clip.stat().st_size > 1024
-            is_first = idx == 0
-            is_last = idx == total_units - 1
-            is_rain = unit["scene"] == "S01"
-            is_lightning = unit["shot_id"] == "S01-B"
-
-            if has_neural_clip:
-                vid_in_flags = ["-stream_loop", "-1", "-i", str(animated_clip)]
-                vf_parts = [
-                    f"scale={width}:{height}:force_original_aspect_ratio=increase",
-                    f"crop={width}:{height}",
-                    f"fps={fps}",
-                    "vignette=PI/8",
-                ]
-                if is_first:
-                    vf_parts.append("fade=t=in:st=0:d=0.25")
-                if is_last:
-                    vf_parts.append(f"fade=t=out:st={max(0.0, dur - 0.30):.2f}:d=0.30")
-                vf_parts.append("format=yuv420p")
-                vf_bg = ",".join(vf_parts)
-            else:
-                vid_in_flags = ["-loop", "1", "-i", str(src_img)]
-                vf_bg = _ken_burns_filter(
-                    unit["motion_effect"],
-                    frames,
-                    width,
-                    height,
-                    fps,
-                    dur,
-                    is_first=is_first,
-                    is_last=is_last,
-                    lightning_flash=is_lightning,
-                )
-
-            atmo_tile = rain_tile if is_rain else motes_tile
-            inputs = [*vid_in_flags]
-            filter_chains = [f"[0:v]{vf_bg}[bg0]"]
-            last_label = "[bg0]"
-            in_idx = 1
-
-            if atmo_tile is not None and atmo_tile.is_file():
-                inputs.extend(["-loop", "1", "-i", str(atmo_tile)])
-                scroll_px = 520 if is_rain else 45
-                dy_expr = (
-                    f"mod(t*{scroll_px},{height})-{height}"
-                    if is_rain
-                    else f"-mod(t*{scroll_px},{height})"
-                )
-                filter_chains.append(
-                    f"{last_label}[{in_idx}:v]overlay=x=0:y='{dy_expr}':shortest=1[bg1]"
-                )
-                last_label = "[bg1]"
-                in_idx += 1
-
-            if sub_png is not None and sub_png.is_file():
-                inputs.extend(["-loop", "1", "-i", str(sub_png)])
-                filter_chains.append(
-                    f"{last_label}[{in_idx}:v]overlay=0:0:shortest=1[vout]"
-                )
-                last_label = "[vout]"
-                in_idx += 1
-
-            filter_chains.append(f"{last_label}format=yuv420p[vfinal]")
-            cmd = [
-                ffmpeg,
-                "-y",
-                *inputs,
-                "-t",
-                f"{dur:.3f}",
-                "-filter_complex",
-                ";".join(filter_chains),
-                "-map",
-                "[vfinal]",
-                "-an",
-                "-c:v",
-                "libx264",
-                "-crf",
-                "18",
-                "-preset",
-                "medium",
-                "-pix_fmt",
-                "yuv420p",
-                str(seg_vid),
-            ]
-            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-            if proc.returncode != 0:
-                return {"ok": False, "reason": f"ffmpeg_segment_failed:{proc.stderr[-300:]}", "plan": plan}
-            video_segments.append(seg_vid)
-
-        vconcat_txt = tmp_dir / "vconcat.txt"
-        vconcat_txt.write_text(
-            "".join(f"file '{p.as_posix()}'\n" for p in video_segments),
-            encoding="utf-8",
-        )
         full_video = tmp_dir / "full_video.mp4"
-        v_mux = subprocess.run(
-            [
-                ffmpeg,
-                "-y",
-                "-f",
-                "concat",
-                "-safe",
-                "0",
-                "-i",
-                str(vconcat_txt),
-                "-c:v",
-                "copy",
-                str(full_video),
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if v_mux.returncode != 0:
-            return {"ok": False, "reason": f"ffmpeg_vconcat_failed:{v_mux.stderr[-300:]}", "plan": plan}
+        rendered_full_3d = False
+        if active_engine == "blender3d":
+            plan_3d = rig3d_engine.build_3d_scene_plan([u for u, _, _, _ in prepared_units], fps=fps)
+            ok_3d, _msg_3d = rig3d_engine.render_3d_video(plan_3d, full_video, tmp_dir=tmp_dir)
+            if ok_3d:
+                rendered_full_3d = True
+                engines_used.append("blender3d")
+            else:
+                active_engine = "rig2d" if _can_use_rig2d() else "keyframes"
+
+        if not rendered_full_3d:
+            for idx, (unit, aud_wav, mouth_cues, sub_png) in enumerate(prepared_units):
+                dur = float(unit["duration_seconds"])
+                seg_vid = tmp_dir / f"vseg_{idx:03d}.mp4"
+                animated_clip = ep_dir / "animated-cues" / f"{unit['cue_id']}.mp4"
+                has_neural_clip = animated_clip.is_file() and animated_clip.stat().st_size > 1024
+                is_first = idx == 0
+                is_last = idx == total_units - 1
+
+                if (
+                    active_engine == "rig2d"
+                    and not has_neural_clip
+                    and str(unit.get("shot_id") or "") != "TITLE-CARD"
+                ):
+                    ok_rig, err_rig = rig2d_engine.render_rigged_segment(
+                        ffmpeg,
+                        ep_dir,
+                        unit,
+                        aud_wav,
+                        mouth_cues,
+                        sub_png,
+                        seg_vid,
+                        unit_idx=idx,
+                        width=width,
+                        height=height,
+                        fps=fps,
+                        is_first=is_first,
+                        is_last=is_last,
+                    )
+                    if ok_rig:
+                        engines_used.append("rig2d")
+                        video_segments.append(seg_vid)
+                        continue
+
+                src_img = ROOT / unit["image"]
+                if not src_img.is_file():
+                    return {"ok": False, "reason": f"missing_image:{unit['image']}", "plan": plan}
+                frames = max(1, int(round(dur * fps)))
+                is_rain = unit["scene"] == "S01"
+                is_lightning = unit["shot_id"] == "S01-B"
+
+                if has_neural_clip:
+                    engines_used.append("neural_clip")
+                    vid_in_flags = ["-stream_loop", "-1", "-i", str(animated_clip)]
+                    vf_parts = [
+                        f"scale={width}:{height}:force_original_aspect_ratio=increase",
+                        f"crop={width}:{height}",
+                        f"fps={fps}",
+                        "vignette=PI/8",
+                    ]
+                    if is_first:
+                        vf_parts.append("fade=t=in:st=0:d=0.25")
+                    if is_last:
+                        vf_parts.append(f"fade=t=out:st={max(0.0, dur - 0.30):.2f}:d=0.30")
+                    vf_parts.append("format=yuv420p")
+                    vf_bg = ",".join(vf_parts)
+                else:
+                    engines_used.append("keyframes")
+                    vid_in_flags = ["-loop", "1", "-i", str(src_img)]
+                    vf_bg = _ken_burns_filter(
+                        unit["motion_effect"],
+                        frames,
+                        width,
+                        height,
+                        fps,
+                        dur,
+                        is_first=is_first,
+                        is_last=is_last,
+                        lightning_flash=is_lightning,
+                    )
+
+                atmo_tile = rain_tile if is_rain else motes_tile
+                inputs = [*vid_in_flags]
+                filter_chains = [f"[0:v]{vf_bg}[bg0]"]
+                last_label = "[bg0]"
+                in_idx = 1
+
+                if atmo_tile is not None and atmo_tile.is_file():
+                    inputs.extend(["-loop", "1", "-i", str(atmo_tile)])
+                    scroll_px = 520 if is_rain else 45
+                    dy_expr = (
+                        f"mod(t*{scroll_px},{height})-{height}"
+                        if is_rain
+                        else f"-mod(t*{scroll_px},{height})"
+                    )
+                    filter_chains.append(
+                        f"{last_label}[{in_idx}:v]overlay=x=0:y='{dy_expr}':shortest=1[bg1]"
+                    )
+                    last_label = "[bg1]"
+                    in_idx += 1
+
+                if sub_png is not None and sub_png.is_file():
+                    inputs.extend(["-loop", "1", "-i", str(sub_png)])
+                    filter_chains.append(
+                        f"{last_label}[{in_idx}:v]overlay=0:0:shortest=1[vout]"
+                    )
+                    last_label = "[vout]"
+                    in_idx += 1
+
+                filter_chains.append(f"{last_label}format=yuv420p[vfinal]")
+                cmd = [
+                    ffmpeg,
+                    "-y",
+                    *inputs,
+                    "-t",
+                    f"{dur:.3f}",
+                    "-filter_complex",
+                    ";".join(filter_chains),
+                    "-map",
+                    "[vfinal]",
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "18",
+                    "-preset",
+                    "medium",
+                    "-pix_fmt",
+                    "yuv420p",
+                    str(seg_vid),
+                ]
+                proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                if proc.returncode != 0:
+                    return {"ok": False, "reason": f"ffmpeg_segment_failed:{proc.stderr[-300:]}", "plan": plan}
+                video_segments.append(seg_vid)
+
+            vconcat_txt = tmp_dir / "vconcat.txt"
+            vconcat_txt.write_text(
+                "".join(f"file '{p.as_posix()}'\n" for p in video_segments),
+                encoding="utf-8",
+            )
+            v_mux = subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(vconcat_txt),
+                    "-c:v",
+                    "copy",
+                    str(full_video),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if v_mux.returncode != 0:
+                return {"ok": False, "reason": f"ffmpeg_vconcat_failed:{v_mux.stderr[-300:]}", "plan": plan}
 
         aconcat_txt = tmp_dir / "aconcat.txt"
         aconcat_txt.write_text(
@@ -889,7 +963,9 @@ def render_mp4(
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
         "ok": bool(qc.get("ok")),
         "output": str(out_path),
-        "render_tier": "V5_CINEMA_NO_BLACK_FLASH_HINDI_VOICES_ATMO_MASTER",
+        "animation_engine": active_engine,
+        "engines_used": sorted(set(engines_used)),
+        "render_tier": "V6_RIGGED_2D_3D_AUTO_CARTOON",
         "cues_rendered": len(voice_sources),
         "voice_sources": voice_sources,
         "rehearsal_only": bool(rehearsal_tts_used),
@@ -907,10 +983,16 @@ def render_mp4(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CH2 Toonbaazi motion-comic MP4 assembler.")
+    parser = argparse.ArgumentParser(description="CH2 Toonbaazi rigged 2D/3D cartoon MP4 assembler.")
     parser.add_argument("--episode", default=DEFAULT_EPISODE)
     parser.add_argument("--sample-clip", action="store_true", help="Assemble ~35s sample clip only")
     parser.add_argument("--rehearsal-tts", action="store_true", help="Use edge-tts rehearsal fallback for unrecorded cues")
+    parser.add_argument(
+        "--engine",
+        default="auto",
+        choices=list(VALID_ENGINES),
+        help="Animation engine: auto (default rig2d / blender3d if opted-in), rig2d, blender3d, or keyframes",
+    )
     parser.add_argument("--plan-only", action="store_true", help="Print deterministic render plan without ffmpeg")
     parser.add_argument("--out", type=Path, help="Output MP4 path")
     args = parser.parse_args(argv)
@@ -928,7 +1010,13 @@ def main(argv: list[str] | None = None) -> int:
         / "inbox"
         / (f"{args.episode}-sample-clip.mp4" if args.sample_clip else f"{args.episode}.mp4")
     )
-    res = render_mp4(ep_dir, out, sample_clip=args.sample_clip, rehearsal_tts=args.rehearsal_tts)
+    res = render_mp4(
+        ep_dir,
+        out,
+        sample_clip=args.sample_clip,
+        rehearsal_tts=args.rehearsal_tts,
+        engine=args.engine,
+    )
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1
 

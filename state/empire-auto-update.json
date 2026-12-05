@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T12:30:59+00:00",
+  "updated_at_utc": "2026-12-05T12:38:46+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -8,7 +8,7 @@
     "overall_pct": 96,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "96% L4 AUTO-PRO \u2022 218 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "96% L4 AUTO-PRO \u2022 226 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -22,7 +22,7 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 218,
+    "tests_ran": 226,
     "returncode": 0
   },
   "ci_contract_audit": {
@@ -45,7 +45,7 @@
   "purged_count": 0,
   "ig_topic_count": 18,
   "ch3_feed_count": 7,
-  "free_gpu_mode": "CPU_10X_CINEMA_AUTOFALLBACK",
+  "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
     "ok": true,
     "healthy_count": 6,
@@ -53,7 +53,7 @@
   },
   "analytics_summary": {
     "mode": "LIVE_READONLY_SYNC",
-    "tracked_videos": 1,
+    "tracked_videos": 2,
     "total_video_views": 0
   },
   "live_signal_count": 7,

@@ -1,9 +1,9 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-05T12:30:48+00:00",
+  "updated_at_utc": "2026-12-05T12:38:42+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
-  "tracked_videos": 1,
+  "tracked_videos": 2,
   "total_video_views": 0,
   "total_likes": 0,
   "channels": {
@@ -36,7 +36,7 @@
     },
     "Instagram": {
       "status": "OK",
-      "tracked_videos": 1,
+      "tracked_videos": 2,
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": "No camera, no manual editing, no burnout — just a fail-closed production pipeline running ",
@@ -44,7 +44,7 @@
     }
   },
   "self_improve": {
-    "evaluated_count": 1,
+    "evaluated_count": 2,
     "masterpieces": 0,
     "underperformer_unlist_candidates": 0,
     "measured_for_quorum": 0,

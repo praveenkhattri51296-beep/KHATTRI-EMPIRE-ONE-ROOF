@@ -70,24 +70,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ -z "$(git status --porcelain -- state/empire-auto-update.json state/empire-analytics-summary.json state/telegram-event-dedup.json)" ]; then
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f state/empire-auto-update.json state/empire-analytics-summary.json state/telegram-event-dedup.json || true
-          if [ -z "$(git diff --cached --name-only)" ]; then
-            exit 0
-          fi
-          git commit -m "Empire auto-update: persist 24x7 sync, analytics, and live signals [skip ci]"
-          for _try in 1 2 3; do
-            git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
-            if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then
-              exit 0
-            fi
-            sleep 2
-          done
-          exit 1
+          # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "Empire auto-update: persist 24x7 sync, analytics, and live signals [skip ci]" \
+            --files state/empire-auto-update.json state/empire-analytics-summary.json state/telegram-event-dedup.json
 
       - name: Notify owner immediately on auto-update error
         if: failure()

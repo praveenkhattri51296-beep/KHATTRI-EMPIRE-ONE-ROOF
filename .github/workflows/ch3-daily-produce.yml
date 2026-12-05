@@ -155,27 +155,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          files="state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json"
-          existing=""
-          for f in $files; do
-            [ -f "$f" ] && existing="$existing $f"
-          done
-          if [ -z "$existing" ] || [ -z "$(git status --porcelain -- $existing)" ]; then
-            echo "CH3 cross-run state unchanged; skipping commit."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $existing
-          git commit -m "CH3 autopilot: persist topic rotation & dedup state [skip ci]"
-          for _try in 1 2 3; do
-            git pull --rebase "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}" || true
-            if git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"; then
-              exit 0
-            fi
-            sleep 2
-          done
-          exit 1
+          # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "CH3 autopilot: persist topic rotation & dedup state [skip ci]" \
+            --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json
 
       - name: Upload CH3 autopilot artifacts
         if: always()

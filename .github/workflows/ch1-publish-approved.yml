@@ -128,21 +128,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          files="state/ch1-publish-quota.json state/ch1-publish-approvals.json"
-          existing=""
-          for f in $files; do
-            [ -f "$f" ] && existing="$existing $f"
-          done
-          if [ -z "$existing" ]; then
-            echo "No CH1 publish-state files exist yet; nothing to persist."
-            exit 0
-          fi
-          if [ -z "$(git status --porcelain -- $existing)" ]; then
-            echo "CH1 publish state unchanged this run; nothing to persist."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add $existing
-          git commit -m "CH1 poller: persist publish-quota/approval state [skip ci]"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
+          # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "CH1 poller: persist publish-quota/approval state [skip ci]" \
+            --files state/ch1-publish-quota.json state/ch1-publish-approvals.json

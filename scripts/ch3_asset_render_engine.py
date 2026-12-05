@@ -872,53 +872,55 @@ def render_ch3_cinema_short(
         cmd += [str(out_path)]
 
         fade_s = 0.30
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        err_log = work_dir / "ffmpeg_err.log"
         frames_written = 0
-        try:
-            for i in range(n_frames):
-                t = i / fps
-                s_idx = len(windows) - 1
-                for idx, (t0, t1) in enumerate(windows):
-                    if t < t1:
-                        s_idx = idx
-                        break
-                t0, t1 = windows[s_idx]
-                shot = shots[s_idx] if isinstance(shots[s_idx], dict) else {}
-                blend_alpha = min(1.0, (t - t0) / fade_s) if (s_idx > 0 and (t - t0) < fade_s) else 1.0
-                frame = _ch3_cinema_frame(
-                    width=width,
-                    height=height,
-                    shot_index=s_idx,
-                    shot_total=len(shots),
-                    shot_progress=(t - t0) / max(t1 - t0, 0.01),
-                    global_progress=t / max(total_dur, 0.01),
-                    on_screen=str(shot.get("on_screen") or shot.get("beat") or ""),
-                    caption=str(shot.get("caption") or ""),
-                    beat_label=str(shot.get("beat") or "brief"),
-                    source_domain=source_domain,
-                    energy=energies[i] if i < len(energies) else 0.3,
-                    edition_index=edition_index,
-                    fonts=fonts,
-                    bg_img=shot_imgs[s_idx] if s_idx < len(shot_imgs) else None,
-                    prev_bg_img=shot_imgs[s_idx - 1] if s_idx > 0 else None,
-                    blend_alpha=blend_alpha,
-                    caption_cues=shot_cues[s_idx] if s_idx < len(shot_cues) else None,
-                    current_time_s=t,
-                )
-                try:
-                    proc.stdin.write(frame)
-                except BrokenPipeError:
-                    break
-                frames_written += 1
+        with err_log.open("wb") as err_f:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f)
             try:
-                proc.stdin.close()
-            except (BrokenPipeError, OSError):
-                pass
-            err = proc.stderr.read()
-            proc.wait(timeout=180)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            return {"ok": False, "reason": "ffmpeg_timeout"}
+                for i in range(n_frames):
+                    t = i / fps
+                    s_idx = len(windows) - 1
+                    for idx, (t0, t1) in enumerate(windows):
+                        if t < t1:
+                            s_idx = idx
+                            break
+                    t0, t1 = windows[s_idx]
+                    shot = shots[s_idx] if isinstance(shots[s_idx], dict) else {}
+                    blend_alpha = min(1.0, (t - t0) / fade_s) if (s_idx > 0 and (t - t0) < fade_s) else 1.0
+                    frame = _ch3_cinema_frame(
+                        width=width,
+                        height=height,
+                        shot_index=s_idx,
+                        shot_total=len(shots),
+                        shot_progress=(t - t0) / max(t1 - t0, 0.01),
+                        global_progress=t / max(total_dur, 0.01),
+                        on_screen=str(shot.get("on_screen") or shot.get("beat") or ""),
+                        caption=str(shot.get("caption") or ""),
+                        beat_label=str(shot.get("beat") or "brief"),
+                        source_domain=source_domain,
+                        energy=energies[i] if i < len(energies) else 0.3,
+                        edition_index=edition_index,
+                        fonts=fonts,
+                        bg_img=shot_imgs[s_idx] if s_idx < len(shot_imgs) else None,
+                        prev_bg_img=shot_imgs[s_idx - 1] if s_idx > 0 else None,
+                        blend_alpha=blend_alpha,
+                        caption_cues=shot_cues[s_idx] if s_idx < len(shot_cues) else None,
+                        current_time_s=t,
+                    )
+                    try:
+                        proc.stdin.write(frame)
+                    except BrokenPipeError:
+                        break
+                    frames_written += 1
+                try:
+                    proc.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
+                proc.wait(timeout=180)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                return {"ok": False, "reason": "ffmpeg_timeout"}
+        err = err_log.read_bytes() if err_log.is_file() else b""
 
     if proc.returncode != 0 or not out_path.is_file() or out_path.stat().st_size == 0:
         return {"ok": False, "reason": "ffmpeg_encode_failed", "stderr_tail": err.decode("utf-8", "replace")[-800:]}

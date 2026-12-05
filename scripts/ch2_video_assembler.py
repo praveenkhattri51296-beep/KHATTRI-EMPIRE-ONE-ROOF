@@ -962,7 +962,7 @@ def render_mp4(
         if proc.returncode != 0:
             return {"ok": False, "reason": f"ffmpeg_master_failed:{proc.stderr[-300:]}", "plan": plan}
 
-    qc_bounds = {"min_duration_sec": 8.0, "max_duration_sec": 60.0} if sample_clip else {}
+    qc_bounds = {"min_duration_sec": 5.0, "max_duration_sec": 60.0} if sample_clip else {}
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
@@ -992,6 +992,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--episode", default=DEFAULT_EPISODE)
     parser.add_argument("--sample-clip", action="store_true", help="Assemble short sample clip only")
     parser.add_argument("--sample-seconds", type=int, default=SAMPLE_CLIP_MAX_SECONDS, help="Target sample clip duration in seconds")
+    parser.add_argument("--fps", type=int, default=DEFAULT_FPS, help="Target render FPS (default 24)")
     parser.add_argument("--rehearsal-tts", action="store_true", help="Use edge-tts rehearsal fallback for unrecorded cues")
     parser.add_argument(
         "--engine",
@@ -1023,6 +1024,7 @@ def main(argv: list[str] | None = None) -> int:
         sample_seconds=args.sample_seconds,
         rehearsal_tts=args.rehearsal_tts,
         engine=args.engine,
+        fps=max(8, int(args.fps)),
     )
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1

@@ -1,10 +1,22 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T03:08:52+00:00",
+  "updated_at_utc": "2026-12-05T03:16:52+00:00",
   "ok": true,
+  "auto_clean": {
+    "ok": true,
+    "removed_files": 0,
+    "removed_dirs": 0
+  },
+  "auto_test": {
+    "ok": true,
+    "skipped": false,
+    "tests_ran": 56,
+    "returncode": 0
+  },
   "tight_sync_score": "75/75",
   "allocated_crew_sum": 200,
   "hygiene_ok": true,
+  "panel_ok": true,
   "growth_channels_wired": 5,
   "repaired_count": 0,
   "purged_count": 0,
@@ -19,24 +31,24 @@
   "live_signal_count": 5,
   "top_live_signals": [
     {
-      "source": "BBC Technology",
-      "title": "The biggest revelations of Jensen Huang's week in Washington"
+      "source": "NASA Breaking",
+      "title": "Sols 5091-5096: The Little Camera That Could"
     },
     {
-      "source": "BBC Technology",
-      "title": "Nvidia shares tumble and US markets slide on ongoing AI concerns"
+      "source": "NASA Breaking",
+      "title": "Artemis III Crew Inspects Orion"
     },
     {
-      "source": "BBC Technology",
-      "title": "Tech giants agree to 10 rules for AI development after meeting with the King"
+      "source": "NASA Breaking",
+      "title": "NASA, Italy to Provide Update on Moon Base Plans"
     },
     {
-      "source": "BBC Technology",
-      "title": "Jensen Huang says AI chips were smuggled into China in bruising Senate hearing"
+      "source": "NASA Breaking",
+      "title": "NASA Volunteers Tracked Artemis II, Could Help Future Missions"
     },
     {
-      "source": "BBC Technology",
-      "title": "Game companies told to do more to protect children from loot boxes"
+      "source": "NASA Breaking",
+      "title": "APOD: 2026 December 4 \u2013 Northern Mercury from BepiColombo"
     }
   ],
   "honesty_boundaries": {

@@ -1,4 +1,11 @@
 {
-  "recent": {},
+  "recent": {
+    "aea1a0832908302659075ec1": {
+      "event": "Pipeline Error",
+      "lane": "CH3 (DEEPTRACE)",
+      "status": "ERROR",
+      "ts": 1796472178.915356
+    }
+  },
   "version": 1
 }

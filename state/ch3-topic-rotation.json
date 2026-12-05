@@ -1,6 +1,9 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "last_url": null,
-  "used_urls": [],
-  "updated_at": null
+  "edition_index": 1,
+  "last_url": "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
+  "used_urls": [
+    "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/"
+  ],
+  "updated_at": "2026-12-05T12:02:25+00:00"
 }

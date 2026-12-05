@@ -50,32 +50,59 @@ def _redact(text: str, secrets: list[str]) -> str:
     return out[:300]
 
 
-def _parse_yt_creds(creds_raw: str, tok_raw: str) -> tuple[str, str, str] | None:
+def _decode_json_object(raw: str) -> dict[str, Any] | None:
+    s = (raw or "").strip()
+    if not s:
+        return None
+    # Unwrap accidental outer quotes
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+        inner = s[1:-1].strip()
+        if inner.startswith("{"):
+            s = inner
+    # Try direct JSON
+    try:
+        doc = json.loads(s)
+        if isinstance(doc, dict):
+            return doc
+    except Exception:
+        pass
+    # Try base64-encoded JSON
+    try:
+        decoded = base64.b64decode(s, validate=True).decode("utf-8").strip()
+        if decoded.startswith("{"):
+            doc = json.loads(decoded)
+            if isinstance(doc, dict):
+                return doc
+    except Exception:
+        pass
+    return None
+
+
+def _parse_yt_creds(creds_raw: str, tok_raw: str) -> tuple[tuple[str, str, str] | None, str]:
     c_raw = (creds_raw or "").strip()
     t_raw = (tok_raw or "").strip()
     if not c_raw or not t_raw:
-        return None
-    try:
-        creds = json.loads(c_raw)
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(creds, dict):
-        return None
+        return None, "NOT_CONFIGURED"
+
+    creds = _decode_json_object(c_raw)
+    tok_obj = _decode_json_object(t_raw)
+    if creds is None and tok_obj is None:
+        return None, "CREDS_NOT_JSON"
+    creds = creds or {}
     if isinstance(creds.get("installed"), dict):
         creds = creds["installed"]
     elif isinstance(creds.get("web"), dict):
         creds = creds["web"]
-    cid = str(creds.get("client_id") or "").strip()
-    csec = str(creds.get("client_secret") or "").strip()
-    rtok = t_raw
-    if t_raw.startswith("{"):
-        try:
-            rtok = str(json.loads(t_raw).get("refresh_token") or "").strip()
-        except json.JSONDecodeError:
-            return None
-    if not (cid and csec and rtok):
-        return None
-    return cid, csec, rtok
+
+    cid = str(creds.get("client_id") or (tok_obj or {}).get("client_id") or "").strip()
+    csec = str(creds.get("client_secret") or (tok_obj or {}).get("client_secret") or "").strip()
+    rtok = str((tok_obj or {}).get("refresh_token") or ("" if tok_obj else t_raw)).strip()
+
+    if not cid:
+        return None, "MISSING_CLIENT_ID"
+    if not rtok:
+        return None, "MISSING_REFRESH_TOKEN"
+    return (cid, csec, rtok), "OK"
 
 
 def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any]:
@@ -84,15 +111,16 @@ def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any
     if not creds_raw.strip() or not tok_raw.strip():
         return {"lane": lane, "ok": True, "configured": False, "mode": "NOT_CONFIGURED"}
 
-    parsed = _parse_yt_creds(creds_raw, tok_raw)
+    parsed, parse_diag = _parse_yt_creds(creds_raw, tok_raw)
     if not parsed:
-        return {"lane": lane, "ok": False, "configured": True, "mode": "INVALID_CREDS_JSON"}
+        return {"lane": lane, "ok": False, "configured": True, "mode": parse_diag}
 
     cid, csec, rtok = parsed
     secrets = [cid, csec, rtok]
-    body = urllib.parse.urlencode(
-        {"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"}
-    ).encode("utf-8")
+    form = {"client_id": cid, "refresh_token": rtok, "grant_type": "refresh_token"}
+    if csec:
+        form["client_secret"] = csec
+    body = urllib.parse.urlencode(form).encode("utf-8")
     req = urllib.request.Request(
         YT_TOKEN_ENDPOINT,
         data=body,

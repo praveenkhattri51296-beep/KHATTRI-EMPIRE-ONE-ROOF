@@ -378,7 +378,7 @@ def _validate_and_fit_image(raw_bytes: bytes, out_path: Path, width: int, height
         return False
 
 
-def _fetch_pollinations_image(prompt: str, width: int, height: int, seed: int, timeout: float = 35.0) -> bytes | None:
+def _fetch_pollinations_image(prompt: str, width: int, height: int, seed: int, timeout: float = 24.0) -> bytes | None:
     # Keep aspect ratio exact while asking Flux for crisp 768-side generation
     if height > width:
         gw, gh = 768, 1344
@@ -490,6 +490,33 @@ def fetch_cinematic_visual(
             return {"ok": True, "path": str(out_path), "source": "wikimedia_commons"}
 
     return {"ok": False, "reason": "remote_visual_unavailable"}
+
+
+def fetch_cinematic_visuals_batch(
+    specs: list[dict[str, Any]],
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    max_workers: int = 4,
+) -> list[dict[str, Any]]:
+    """Fetch multiple shot/scene visuals concurrently while preserving input order."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    if not specs:
+        return []
+
+    def _one(spec: dict[str, Any]) -> dict[str, Any]:
+        return fetch_cinematic_visual(
+            str(spec.get("prompt") or ""),
+            Path(spec["out_path"]),
+            width=width,
+            height=height,
+            seed=int(spec.get("seed") or 1),
+            editorial_query=spec.get("editorial_query"),
+        )
+
+    with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(specs)))) as pool:
+        return list(pool.map(_one, specs))
 
 
 def render_ken_burns_frame(

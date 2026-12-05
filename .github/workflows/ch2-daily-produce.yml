@@ -41,6 +41,11 @@ on:
         required: false
         type: boolean
         default: false
+      compare_blender_samples:
+        description: Render two short (~12s) side-by-side comparison previews (1 Blender 3D, 2 Blender + Cutout Rig Combo)
+        required: false
+        type: boolean
+        default: false
       send_telegram_sample:
         description: Opt-in to send assembled sample clip to Telegram for 1-time Accept/Reject
         required: false
@@ -87,7 +92,7 @@ jobs:
           python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json
 
       - name: Assemble 35s CH2 sample clip in free cloud when dispatched
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_sample != false }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_sample != false && inputs.compare_blender_samples != true }}
         run: |
           set -euo pipefail
           python3 -m pip install --quiet -r requirements-render.txt
@@ -109,6 +114,47 @@ jobs:
           for idx, ts in enumerate(("00:00:02", "00:00:08", "00:00:15", "00:00:25"), start=1):
               subprocess.run([ff, "-y", "-ss", ts, "-i", src, "-frames:v", "1", f"runtime/ch2-autopilot/preview-frames/frame_{idx}.png"], check=False)
           PY
+
+      - name: Render Blender 3D vs Blender+Cutout Rig comparison previews when requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_blender_samples == true }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender xvfb
+          python3 -m pip install --quiet -r requirements-render.txt
+          python3 -m pip install --quiet "rembg[cpu]" onnxruntime || true
+          mkdir -p runtime/ch2-autopilot/inbox runtime/ch2-autopilot/preview-frames
+
+          B1="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-blender3d.mp4"
+          B2="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-blender-rig.mp4"
+
+          python3 scripts/ch2_video_assembler.py \
+            --episode "${EPISODE_ID}" \
+            --engine blender3d \
+            --sample-clip \
+            --sample-seconds 12 \
+            --rehearsal-tts \
+            --out "$B1" > runtime/ch2-autopilot/blender3d-result.json
+          cat runtime/ch2-autopilot/blender3d-result.json
+          python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/blender3d-result.json')); assert 'blender3d' in d.get('engines_used', []), d"
+
+          python3 scripts/ch2_video_assembler.py \
+            --episode "${EPISODE_ID}" \
+            --engine blender_rig \
+            --sample-clip \
+            --sample-seconds 12 \
+            --rehearsal-tts \
+            --out "$B2" > runtime/ch2-autopilot/blender-rig-result.json
+          cat runtime/ch2-autopilot/blender-rig-result.json
+          python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/blender-rig-result.json')); assert 'blender_rig' in d.get('engines_used', []), d"
+
+          if [ "${{ inputs.send_telegram_sample }}" = "true" ] && [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
+            python3 scripts/ch2_telegram_clip_gate.py --send-preview "$B1" --caption "1️⃣ Sample 1/2 — Blender 3D (V4 Keyframe Stage + 3D Camera & Lantern Light)"
+            python3 scripts/ch2_telegram_clip_gate.py --send-preview "$B2" --caption "2️⃣ Sample 2/2 — Blender + Cutout Rig Combo (V4 Character Cutouts + Blender Bones + 3D Parallax)"
+          fi
 
       - name: Assemble full EP01 1080p MP4 + Technical QC + Metadata/Schedule when requested
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_full == true }}

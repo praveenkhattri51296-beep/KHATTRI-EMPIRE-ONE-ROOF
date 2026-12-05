@@ -4,12 +4,14 @@
 Continuously keeps the entire empire clean, tested, audited, and synced:
   1. Auto-Clean: sweeps stale non-receipt scratch/cache residue (>48h in runtime/
      and __pycache__) without ever touching state/, config/, toonbaazi/, or .git/.
-  2. Auto-Test: runs the core fail-closed unittest suites and records pass count.
+  2. Auto-Test: runs the expanded core fail-closed unittest suites and records pass count.
   3. Auto-Audit: runs 75/75 full sync audit, 5/5 growth self-repair, hygiene gate,
      master control panel gate, Free GPU bridge, and 6/6 token health snapshot.
-  4. Auto-Update: fetches fresh live primary-source RSS signals via ch3_live_feed
-     (failing open cleanly offline) and persists secret-free state/empire-auto-update.json
-     with instant Telegram + Gmail alerts on error, repair, or manual dispatch.
+  4. Auto-Update & Analytics Sync: fetches diverse live primary-source RSS signals
+     across all 7 feeds via ch3_live_feed, collects read-only multi-channel analytics
+     via empire_analytics_sync (failing open cleanly offline), and persists secret-free
+     state/empire-auto-update.json + state/empire-analytics-summary.json with instant
+     Telegram + Gmail alerts on error, repair, or manual dispatch.
 """
 from __future__ import annotations
 
@@ -33,6 +35,7 @@ if str(ROOT) not in sys.path:
 
 from scripts import (  # noqa: E402
     ch3_live_feed,
+    empire_analytics_sync,
     empire_event_notifier,
     empire_free_gpu_bridge,
     empire_full_sync_audit,
@@ -44,6 +47,10 @@ from scripts import (  # noqa: E402
 DEFAULT_STATE_PATH = ROOT / "state" / "empire-auto-update.json"
 CORE_TEST_MODULES: tuple[str, ...] = (
     "tests/test_repository_hygiene.py",
+    "tests/test_empire_analytics_sync.py",
+    "tests/test_empire_growth_self_repair_loop.py",
+    "tests/test_treasury_and_self_improver.py",
+    "tests/test_ch2_automated_animatic_qc.py",
     "tests/test_empire_token_lifecycle.py",
     "tests/test_one_roof_wiring_and_publishers.py",
     "tests/test_ch3_live_feed_and_publish.py",
@@ -124,7 +131,7 @@ def run_auto_tests(root: Path = ROOT, *, skip_tests: bool = False) -> dict[str, 
         return {"ok": True, "skipped": True, "tests_ran": 0}
     cmd = [sys.executable, "-m", "unittest", *CORE_TEST_MODULES]
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "EMPIRE_AUTO_UPDATER_SKIP_TESTS": "1"}
-    proc = subprocess.run(cmd, cwd=str(root), env=env, capture_output=True, text=True, timeout=90)
+    proc = subprocess.run(cmd, cwd=str(root), env=env, capture_output=True, text=True, timeout=120)
     combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
     m = _TESTS_RAN_RE.search(combined)
     ran_count = int(m.group(1)) if m else 0
@@ -136,12 +143,29 @@ def run_auto_tests(root: Path = ROOT, *, skip_tests: bool = False) -> dict[str, 
     }
 
 
+def _diverse_top_signals(items: list[dict[str, str]], limit: int = 7) -> list[dict[str, str]]:
+    interleaved = ch3_live_feed.interleave_by_source(items)
+    seen_sources: set[str] = set()
+    diverse: list[dict[str, str]] = []
+    remainder: list[dict[str, str]] = []
+    for it in interleaved:
+        src = str(it.get("source_name") or "")
+        entry = {"source": src, "title": str(it.get("title") or "")[:110]}
+        if src not in seen_sources:
+            seen_sources.add(src)
+            diverse.append(entry)
+        else:
+            remainder.append(entry)
+    return (diverse + remainder)[:limit]
+
+
 def run_auto_update(
     root: Path = ROOT,
     *,
     skip_network: bool = False,
     skip_tests: bool = False,
     clean: bool = True,
+    write_analytics: bool = True,
 ) -> dict[str, Any]:
     clean_res = auto_clean_residue(root) if clean else {"ok": True, "removed_files": 0, "removed_dirs": 0}
     test_res = run_auto_tests(root, skip_tests=skip_tests)
@@ -161,14 +185,18 @@ def run_auto_update(
     }
     tok = _read_token_summary(root)
 
+    analytics = empire_analytics_sync.sync_analytics(
+        root,
+        skip_network=skip_network,
+        write_runtime=write_analytics and not skip_network,
+        write_summary=write_analytics,
+    )
+
     live_signals: list[dict[str, str]] = []
     if not skip_network:
         try:
             items = ch3_live_feed.fetch_live_items(timeout=8)
-            live_signals = [
-                {"source": it.get("source_name", ""), "title": it.get("title", "")[:110]}
-                for it in items[:5]
-            ]
+            live_signals = _diverse_top_signals(items, limit=7)
         except Exception:
             live_signals = []
 
@@ -182,6 +210,7 @@ def run_auto_update(
         and bool(sync.get("ok"))
         and bool(hygiene_ok)
         and bool(panel.get("ok", True))
+        and bool(analytics.get("ok", True))
     )
     return {
         "schema": "EMPIRE_AUTO_UPDATE_V1",
@@ -200,6 +229,11 @@ def run_auto_update(
         "ch3_feed_count": ch3_feeds,
         "free_gpu_mode": str(gpu.get("mode") or "CPU_10X_CINEMA_AUTOFALLBACK"),
         "token_lifecycle": tok,
+        "analytics_summary": {
+            "mode": analytics.get("mode"),
+            "tracked_videos": int(analytics.get("tracked_videos") or 0),
+            "total_video_views": int(analytics.get("total_video_views") or 0),
+        },
         "live_signal_count": len(live_signals),
         "top_live_signals": live_signals,
         "honesty_boundaries": {
@@ -212,7 +246,7 @@ def run_auto_update(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Khattri Empire 24/7 Auto-Clean + Auto-Test + Auto-Audit + Auto-Updater")
-    parser.add_argument("--offline", action="store_true", help="Skip live RSS/GPU network checks")
+    parser.add_argument("--offline", action="store_true", help="Skip live RSS/GPU/Analytics network checks")
     parser.add_argument("--skip-tests", action="store_true", help="Skip unittest subprocess")
     parser.add_argument("--no-clean", action="store_true", help="Skip residue cleanup")
     parser.add_argument("--write-state", type=Path, default=DEFAULT_STATE_PATH)
@@ -220,11 +254,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force-notify", action="store_true")
     args = parser.parse_args(argv)
 
+    write_analytics = args.write_state == DEFAULT_STATE_PATH
     result = run_auto_update(
         ROOT,
         skip_network=args.offline,
         skip_tests=args.skip_tests,
         clean=not args.no_clean,
+        write_analytics=write_analytics,
     )
     if args.write_state:
         args.write_state.parent.mkdir(parents=True, exist_ok=True)
@@ -237,10 +273,12 @@ def main(argv: list[str] | None = None) -> int:
         or result["purged_count"] > 0
     )
     if args.notify and should_ping:
+        an = result.get("analytics_summary") or {}
         summary = (
             f"Sync={result['tight_sync_score']} • Tests={result['auto_test'].get('tests_ran', 0)} PASS • "
             f"Cleaned={result['auto_clean'].get('removed_files', 0)} • "
-            f"IG={result['ig_topic_count']} topics • CH3={result['ch3_feed_count']} feeds ({result['live_signal_count']} live signals)"
+            f"IG={result['ig_topic_count']} topics • CH3={result['ch3_feed_count']} feeds ({result['live_signal_count']} signals) • "
+            f"Tracked={an.get('tracked_videos', 0)} vids/{an.get('total_video_views', 0)} views"
         )
         empire_event_notifier.notify_event(
             lane="EMPIRE AUTO-UPDATE",

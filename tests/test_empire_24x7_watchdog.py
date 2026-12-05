@@ -29,6 +29,9 @@ class Empire24x7WatchdogTests(unittest.TestCase):
         self.assertIn("ONE ROOF SOVEREIGN HUD", hud)
         self.assertIn("PILLAR RATING MATRIX", hud)
         self.assertIn("GOD TIER", hud)
+        self.assertIn("Auto-Update:", hud)
+        self.assertIn("Free GPU:", hud)
+        self.assertIn("Analytics:", hud)
         self.assertIn("Monetization:", hud)
 
         healed_snap = dict(snap, render={"ok": True, "healed": True, "cloud_percent": 80})

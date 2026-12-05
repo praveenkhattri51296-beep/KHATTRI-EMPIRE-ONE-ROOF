@@ -257,6 +257,49 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             self.assertNotIn("edge_voice=", src)
             self.assertIn("edge_voices", sig.parameters)
 
+    def test_ch1_produce_dry_run_skips_telegram_and_rotation_state(self) -> None:
+        from scripts import ch1_script_writer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "config" / "ch1-topic-bank.json").write_text(
+                (ROOT / "config" / "ch1-topic-bank.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+
+            class _StubVoice:
+                def synthesize_to_file(self, text: str, out_path: Path, voice=None):
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    out_path.write_bytes(b"FAKE-AUDIO")
+                    return {"ok": True}
+
+            class _StubVideo:
+                LONG_SIZE = (1920, 1080)
+                SHORT_SIZE = (1080, 1920)
+
+                def assemble_video(self, audio_path: Path, text: str, out_path: Path, size=None):
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    out_path.write_bytes(b"FAKE-VIDEO")
+                    return {"ok": True}
+
+            with mock.patch.object(ch1_daily_autopilot, "ROOT", root), \
+                 mock.patch.object(ch1_daily_autopilot, "RUNTIME_DIR", root / "runtime" / "ch1-autopilot"), \
+                 mock.patch.object(ch1_daily_autopilot, "MANIFEST_PATH", root / "runtime" / "ch1-autopilot" / "pending-videos.json"), \
+                 mock.patch.object(ch1_daily_autopilot, "SCRIPTS_PATH", root / "runtime" / "ch1-autopilot" / "scripts.json"), \
+                 mock.patch.object(ch1_daily_autopilot, "METADATA_PATH", root / "runtime" / "ch1-autopilot" / "metadata.json"), \
+                 mock.patch.object(ch1_daily_autopilot, "AUDIO_DIR", root / "runtime" / "ch1-autopilot" / "audio"), \
+                 mock.patch.object(ch1_daily_autopilot, "VIDEO_DIR", root / "runtime" / "ch1-autopilot" / "video"), \
+                 mock.patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""}, clear=False):
+                res = ch1_daily_autopilot.produce(_StubVoice(), _StubVideo(), dry_run=True)
+
+            self.assertTrue(res["ok"], res)
+            self.assertTrue(res["dry_run"])
+            self.assertEqual(len(res["requested"]), 3)
+            self.assertFalse((root / ch1_script_writer.ROTATION_STATE_REL).exists())
+            self.assertFalse((root / "runtime" / "ch1-autopilot" / "pending-videos.json").exists())
+
     def test_instagram_pipeline_skips_topics_already_in_render_dedup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

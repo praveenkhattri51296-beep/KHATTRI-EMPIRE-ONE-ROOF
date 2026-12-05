@@ -9,6 +9,11 @@ on:
         description: Force a specific topic id from config/ch1-topic-bank.json (optional)
         required: false
         type: string
+      dry_run:
+        description: Render full 1 long + 2 shorts + strict QC without Telegram/YouTube/rotation side effects
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -42,8 +47,12 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -euo pipefail
+          EXTRA_ARGS=""
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.dry_run }}" != "false" ]; then
+            EXTRA_ARGS="--dry-run"
+          fi
           for attempt in 1 2; do
-            if python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }}; then
+            if python3 scripts/ch1_daily_autopilot.py --produce ${{ inputs.topic && format('--topic {0}', inputs.topic) || '' }} $EXTRA_ARGS; then
               break
             fi
             [ "$attempt" -eq 2 ] && exit 1
@@ -51,7 +60,7 @@ jobs:
           done
 
       - name: Publish any already-approved videos (never skips the Telegram approval check)
-        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' }}
+        if: ${{ vars.CH1_AUTOPILOT_PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -89,7 +98,7 @@ jobs:
       # ONLY these two small state files (never video/audio/scripts), and
       # only when they actually changed.
       - name: Persist topic-rotation and publish-quota state
-        if: always()
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -40,6 +40,16 @@
       "status": "approved",
       "title": "DARVO #shorts"
     },
+    "95314d8a04064f7131ca909e37a9f3b5850e072e3c9241949f5770f9a28acdb9": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796453925,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796453925,
+      "status": "approved",
+      "title": "The Sunk Cost Fallacy: Why the time and money you have already spent can trap you in a bad decision."
+    },
     "a272f087f4f2624a960c03035730f8b826ea29d6e81140a0b3aa35a21b288534": {
       "auto_approved": true,
       "consumed": true,
@@ -70,6 +80,16 @@
       "status": "approved",
       "title": "Love Bombing #shorts"
     },
+    "c4ecd08b18ab7f73fb3f7a43567dab04085e5459dde805fc738dc3748aa9dc3d": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796453927,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796453927,
+      "status": "approved",
+      "title": "The Sunk Cost Fallacy #shorts"
+    },
     "dc2c0017d7acdba0be5c974234202c6d101c6b554f42bb16bc7db485333b94fb": {
       "auto_approved": true,
       "consumed": true,
@@ -89,6 +109,16 @@
       "requested_at": 1796370011,
       "status": "approved",
       "title": "DARVO #shorts"
+    },
+    "f7b6dd9ab35711316ac68df203805c220578b2c54cae37e4b7374c580609e486": {
+      "auto_approved": true,
+      "consumed": true,
+      "decided_at": 1796453930,
+      "description_preview": "",
+      "message_id": null,
+      "requested_at": 1796453930,
+      "status": "approved",
+      "title": "The Sunk Cost Fallacy #shorts"
     }
   },
   "telegram_update_offset": 0,

@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T04:09:03+00:00",
+  "updated_at_utc": "2026-12-05T09:04:37+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -60,15 +60,15 @@
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "Sols 5091-5096: The Little Camera That Could"
+      "title": "APOD: 2026 December 5 \u2013 MESSENGER\u2019s First Day"
     },
     {
       "source": "BBC Technology",
-      "title": "The biggest revelations of Jensen Huang's week in Washington"
+      "title": "Meet the face behind a viral AI chatbot"
     },
     {
       "source": "Hacker News",
-      "title": "My OpenAI Dot made a discovery without me asking"
+      "title": "OpenAI: Smooth four-dimensional Poincar\u00e9 conjecture disproved [pdf]"
     },
     {
       "source": "MIT News AI & Tech",
@@ -84,7 +84,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "Artemis III Crew Inspects Orion"
+      "title": "Sols 5091-5096: The Little Camera That Could"
     }
   ],
   "honesty_boundaries": {

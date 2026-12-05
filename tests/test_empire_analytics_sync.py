@@ -29,7 +29,7 @@ class EmpireAnalyticsSyncTests(unittest.TestCase):
 
         def fake_get(endpoint: str, params: dict, access_token: str, *, timeout: float = 15.0):
             if endpoint == "channels":
-                return {
+                return 200, {
                     "items": [
                         {
                             "statistics": {"viewCount": "1234", "subscriberCount": "45"},
@@ -38,9 +38,9 @@ class EmpireAnalyticsSyncTests(unittest.TestCase):
                     ]
                 }
             if endpoint == "playlistItems":
-                return {"items": [{"contentDetails": {"videoId": "vid-1"}}]}
+                return 200, {"items": [{"contentDetails": {"videoId": "vid-1"}}]}
             if endpoint == "videos":
-                return {
+                return 200, {
                     "items": [
                         {
                             "id": "vid-1",
@@ -50,7 +50,7 @@ class EmpireAnalyticsSyncTests(unittest.TestCase):
                         }
                     ]
                 }
-            return None
+            return 404, None
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

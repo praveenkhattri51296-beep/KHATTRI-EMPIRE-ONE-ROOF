@@ -69,7 +69,7 @@ def _refresh_access_token(cid: str, csec: str, rtok: str, *, timeout: float = 15
         return None
 
 
-def _yt_get_json(endpoint: str, params: dict[str, Any], access_token: str, *, timeout: float = 15.0) -> dict[str, Any] | None:
+def _yt_get_json(endpoint: str, params: dict[str, Any], access_token: str, *, timeout: float = 15.0) -> tuple[int, dict[str, Any] | None]:
     qs = urllib.parse.urlencode(params)
     url = f"{YT_API_BASE}/{endpoint}?{qs}"
     req = urllib.request.Request(
@@ -83,9 +83,11 @@ def _yt_get_json(endpoint: str, params: dict[str, Any], access_token: str, *, ti
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        return data if isinstance(data, dict) else None
+        return resp.status, (data if isinstance(data, dict) else None)
+    except urllib.error.HTTPError as exc:
+        return exc.code, None
     except Exception:  # noqa: BLE001
-        return None
+        return 0, None
 
 
 def _age_hours_from_iso(iso_ts: str, now_dt: datetime) -> float:
@@ -122,8 +124,10 @@ def fetch_youtube_lane_metrics(
     if not access_tok:
         return {"lane": lane, "status": "TOKEN_REFRESH_FAILED", "videos": [], "channel_views": 0, "subscribers": 0}
 
-    ch_doc = _yt_get_json("channels", {"part": "contentDetails,statistics", "mine": "true"}, access_tok)
-    items = (ch_doc or {}).get("items") or []
+    ch_code, ch_doc = _yt_get_json("channels", {"part": "contentDetails,statistics", "mine": "true"}, access_tok)
+    if ch_code != 200 or not ch_doc:
+        return {"lane": lane, "status": f"YT_API_HTTP_{ch_code}" if ch_code else "YT_API_NETWORK_ERROR", "videos": [], "channel_views": 0, "subscribers": 0}
+    items = ch_doc.get("items") or []
     if not items:
         return {"lane": lane, "status": "NO_CHANNEL_FOUND", "videos": [], "channel_views": 0, "subscribers": 0}
 
@@ -135,7 +139,7 @@ def fetch_youtube_lane_metrics(
     if not uploads_pid:
         return {"lane": lane, "status": "OK_NO_UPLOADS_PLAYLIST", "videos": [], "channel_views": ch_views, "subscribers": subs}
 
-    pl_doc = _yt_get_json(
+    pl_code, pl_doc = _yt_get_json(
         "playlistItems",
         {"part": "contentDetails,snippet", "playlistId": uploads_pid, "maxResults": max(1, min(50, max_videos))},
         access_tok,
@@ -144,9 +148,9 @@ def fetch_youtube_lane_metrics(
     vids = [str((it.get("contentDetails") or {}).get("videoId") or "") for it in pl_items]
     vids = [v for v in vids if v]
     if not vids:
-        return {"lane": lane, "status": "OK", "videos": [], "channel_views": ch_views, "subscribers": subs}
+        return {"lane": lane, "status": "OK" if pl_code == 200 else f"PL_HTTP_{pl_code}", "videos": [], "channel_views": ch_views, "subscribers": subs}
 
-    v_doc = _yt_get_json(
+    _, v_doc = _yt_get_json(
         "videos",
         {"part": "statistics,snippet,status", "id": ",".join(vids[:50])},
         access_tok,

@@ -179,7 +179,9 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertTrue(expanded["within_7_to_8_min_target"])
 
         roles = {c["cut_role"] for c in expanded["cuts"]}
-        self.assertTrue({"title_intro", "establish_parallax", "speaker_lipsync", "reaction_pause"}.issubset(roles))
+        self.assertTrue({"title_intro", "establish_parallax", "speaker_lipsync", "reaction_pause", "visual_action_push"}.issubset(roles))
+        spoken_cuts = [c for c in expanded["cuts"] if c["cut_role"] == "speaker_lipsync"]
+        self.assertEqual(len(spoken_cuts), 47)
         moods = {c["lighting_mood"] for c in expanded["cuts"]}
         self.assertTrue({"monsoon_noir_lantern", "warm_cafe_golden", "climax_high_contrast"}.issubset(moods))
 

@@ -102,17 +102,31 @@ jobs:
             --engine rig2d \
             --sample-clip \
             --rehearsal-tts \
-            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
+            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" > runtime/ch2-autopilot/sample-render-result.json
           python3 scripts/ch2_render_technical_qc.py \
             "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" \
             --min-duration-sec 20 --max-duration-sec 60 > runtime/ch2-autopilot/sample-technical-qc.json
           python3 - <<'PY'
-          import os, subprocess, imageio_ffmpeg
+          import json, os, re, subprocess, imageio_ffmpeg
           ff = imageio_ffmpeg.get_ffmpeg_exe()
           ep = os.environ["EPISODE_ID"]
           src = f"runtime/ch2-autopilot/inbox/{ep}-sample-clip.mp4"
+          res = json.load(open("runtime/ch2-autopilot/sample-render-result.json"))
+          qc = json.load(open("runtime/ch2-autopilot/sample-technical-qc.json"))
+          vs = res.get("voice_sources", [])
+          assert qc.get("ok"), f"Technical QC failed: {qc}"
+          assert vs and "silent" not in vs, f"Silent cues detected: {vs}"
+          vol = subprocess.run([ff, "-i", src, "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, check=False).stderr
+          m_mean = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vol)
+          mean_db = float(m_mean.group(1)) if m_mean else -99.0
+          assert mean_db > -35.0, f"Audio too quiet ({mean_db} dB)"
           for idx, ts in enumerate(("00:00:02", "00:00:08", "00:00:15", "00:00:25"), start=1):
               subprocess.run([ff, "-y", "-ss", ts, "-i", src, "-frames:v", "1", f"runtime/ch2-autopilot/preview-frames/frame_{idx}.png"], check=False)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"### CH2 Sample Cross-Check\n- Cues: {len(vs)} (`{sorted(set(vs))}`)\n- Mean Volume: `{mean_db:.1f} dB`\n- Duration: `{qc.get('probe', {}).get('duration_seconds')}s`\n")
+          print(f"CROSS_CHECK_OK cues={len(vs)} voice_sources={set(vs)} mean_db={mean_db:.1f}")
           PY
 
       - name: Render Blender 3D vs Blender+Cutout Rig comparison previews when requested

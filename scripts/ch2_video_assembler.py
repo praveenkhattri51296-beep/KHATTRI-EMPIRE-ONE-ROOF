@@ -375,7 +375,20 @@ async def _synthesize_edge_tts(
         comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
         await comm.save(str(out_mp3))
         return out_mp3.is_file() and out_mp3.stat().st_size > 0
-    except Exception:
+    except Exception as exc:
+        print(f"[ch2_video_assembler] edge-tts failed ({voice}): {exc}", file=sys.stderr)
+        return False
+
+
+def _synthesize_gtts(text: str, out_mp3: Path, *, lang: str = "hi") -> bool:
+    try:
+        from gtts import gTTS  # type: ignore
+
+        tts = gTTS(text=text, lang=lang, slow=False)
+        tts.save(str(out_mp3))
+        return out_mp3.is_file() and out_mp3.stat().st_size > 0
+    except Exception as exc:
+        print(f"[ch2_video_assembler] gTTS failed: {exc}", file=sys.stderr)
         return False
 
 
@@ -399,7 +412,7 @@ def _resolve_cue_audio(
     """Resolve cue audio with strict priority:
     1. voice-cues/{cue_id}.{wav,mp3,m4a} (Chatterbox cloned locked voices)
     2. If rehearsal_tts=True: consistent per-character Hindi neural TTS
-       (never mixes incompatible scratch MP3s with TTS mid-scene!)
+       (edge-tts -> gTTS fallback; never silently leaves dialogue mute!)
     3. Otherwise table-read-samples/{cue_id}.mp3 when present.
     """
     voice_cues_dir = episode_dir / "voice-cues"
@@ -415,16 +428,26 @@ def _resolve_cue_audio(
         )
         tts_mp3 = tmp_dir / f"tts_{tag}.mp3"
         spoken_text = _prepare_tts_text(dialogue)
-        if asyncio.run(
-            _synthesize_edge_tts(
-                spoken_text,
-                profile["voice"],
-                tts_mp3,
-                rate=profile["rate"],
-                pitch=profile["pitch"],
+        edge_ok = False
+        try:
+            edge_ok = bool(
+                asyncio.run(
+                    _synthesize_edge_tts(
+                        spoken_text,
+                        profile["voice"],
+                        tts_mp3,
+                        rate=profile["rate"],
+                        pitch=profile["pitch"],
+                    )
+                )
             )
-        ):
+        except Exception as exc:
+            print(f"[ch2_video_assembler] edge-tts asyncio error: {exc}", file=sys.stderr)
+            edge_ok = False
+        if edge_ok:
             return tts_mp3, True, "rehearsal_tts_hindi_consistent"
+        if _synthesize_gtts(spoken_text, tts_mp3, lang="hi"):
+            return tts_mp3, True, "rehearsal_tts_gtts_fallback"
 
     sample_mp3 = episode_dir / "table-read-samples" / f"{cue_id}.mp3"
     if sample_mp3.is_file() and sample_mp3.stat().st_size > 0:
@@ -955,6 +978,26 @@ def render_mp4(
             unit_with_mouth["mouth_cues"] = mouth_cues
             prepared_units.append((unit_with_mouth, aud_wav, mouth_cues, sub_png))
 
+        silent_dialogue_cues = [
+            str(u.get("cue_id") or "")
+            for u, _, _, _ in prepared_units
+            if str(u.get("dialogue") or "").strip() and str(u.get("audio_kind") or "") == "silent"
+        ]
+        if rehearsal_tts and silent_dialogue_cues:
+            return {
+                "schema": "CH2_VIDEO_RENDER_RESULT_V3",
+                "ok": False,
+                "reason": f"tts_unavailable_silent_dialogue:{','.join(silent_dialogue_cues[:5])}",
+                "silent_dialogue_cues": silent_dialogue_cues,
+                "voice_sources": voice_sources,
+                "animation_engine": active_engine,
+                "plan": plan,
+                "honesty_boundaries": {
+                    "claims_rendered_mp4": False,
+                    "authorizes_publish": False,
+                },
+            }
+
         full_video = tmp_dir / "full_video.mp4"
         rendered_full_3d = False
         if active_engine in ("blender3d", "blender_rig"):
@@ -966,6 +1009,61 @@ def render_mp4(
             if ok_3d:
                 rendered_full_3d = True
                 engines_used.append(active_engine)
+                # Composite living monsoon rain + crisp dialogue subtitles over Blender 3D render
+                overlay_inputs: list[str] = ["-i", str(full_video)]
+                overlay_filters: list[str] = []
+                last_lbl = "[0:v]"
+                ov_idx = 1
+                if rain_tile is not None and rain_tile.is_file():
+                    overlay_inputs.extend(["-loop", "1", "-i", str(rain_tile)])
+                    overlay_filters.append(
+                        f"{last_lbl}[{ov_idx}:v]overlay=x=0:y='mod(t*520,{height})-{height}':shortest=1[b3d_rain]"
+                    )
+                    last_lbl = "[b3d_rain]"
+                    ov_idx += 1
+                t_cur = 0.0
+                for u, _, _, sub_png in prepared_units:
+                    u_dur = float(u["duration_seconds"])
+                    if sub_png is not None and sub_png.is_file():
+                        overlay_inputs.extend(["-loop", "1", "-i", str(sub_png)])
+                        nxt = f"[b3d_sub_{ov_idx}]"
+                        overlay_filters.append(
+                            f"{last_lbl}[{ov_idx}:v]overlay=0:0:enable='between(t,{t_cur:.2f},{t_cur + u_dur:.2f})':shortest=1{nxt}"
+                        )
+                        last_lbl = nxt
+                        ov_idx += 1
+                    t_cur += u_dur
+                if overlay_filters:
+                    comp_3d = tmp_dir / "full_video_3d_comp.mp4"
+                    overlay_filters.append(f"{last_lbl}format=yuv420p[b3d_out]")
+                    comp_proc = subprocess.run(
+                        [
+                            ffmpeg,
+                            "-y",
+                            *overlay_inputs,
+                            "-t",
+                            f"{max(1.0, total_dur):.3f}",
+                            "-filter_complex",
+                            ";".join(overlay_filters),
+                            "-map",
+                            "[b3d_out]",
+                            "-an",
+                            "-c:v",
+                            "libx264",
+                            "-crf",
+                            "18",
+                            "-preset",
+                            "veryfast",
+                            "-pix_fmt",
+                            "yuv420p",
+                            str(comp_3d),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    if comp_proc.returncode == 0 and comp_3d.is_file():
+                        full_video = comp_3d
             else:
                 active_engine = "rig2d" if _can_use_rig2d() else "keyframes"
 

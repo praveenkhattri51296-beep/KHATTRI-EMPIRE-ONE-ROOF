@@ -298,7 +298,7 @@ def _make_alpha_emission_material(bpy: Any, name: str, img_path: str) -> Any:
     nt.links.new(emit.outputs["Emission"], mix.inputs[2])
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
     if hasattr(mat, "blend_method"):
-        mat.blend_method = "HASHED"
+        mat.blend_method = "BLEND"
     if hasattr(mat, "use_backface_culling"):
         mat.use_backface_culling = False
     return mat
@@ -332,13 +332,12 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
         scene.render.engine = "BLENDER_WORKBENCH"
     is_cpu_headless = shutil.which("nvidia-smi") is None
     if hasattr(scene, "eevee"):
-        # Pure emission/alpha shaders need zero multi-sample noise smoothing
-        scene.eevee.taa_render_samples = 1 if is_cpu_headless else 16
+        scene.eevee.taa_render_samples = 2 if is_cpu_headless else 16
         for attr in ("use_gtao", "use_bloom", "use_ssr", "use_volumetric_lights"):
             if hasattr(scene.eevee, attr):
                 setattr(scene.eevee, attr, False if is_cpu_headless else True)
-    scene.render.resolution_x = 960 if is_cpu_headless else 1920
-    scene.render.resolution_y = 540 if is_cpu_headless else 1080
+    scene.render.resolution_x = 1280 if is_cpu_headless else 1920
+    scene.render.resolution_y = 720 if is_cpu_headless else 1080
     scene.render.fps = fps
     scene.frame_start = 1
     scene.frame_end = total_frames

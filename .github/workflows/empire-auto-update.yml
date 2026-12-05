@@ -43,8 +43,8 @@ jobs:
       - name: Run 24/7 Empire Auto-Updater & Self-Sync
         env:
           FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}
-          CH1_YT_CREDENTIALS: ${{ secrets.CH1_YT_CREDENTIALS }}
-          CH1_YT_TOKENS_MAIN: ${{ secrets.CH1_YT_TOKENS_MAIN }}
+          YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+          YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
           CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
           CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
           CH3_YT_CREDENTIALS: ${{ secrets.CH3_YT_CREDENTIALS }}

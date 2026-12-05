@@ -54,6 +54,21 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
             self.assertIs(report["honesty_boundaries"]["claims_human_clip_approval"], False)
             self.assertIs(report["honesty_boundaries"]["authorizes_publish"], False)
 
+    def test_cli_accepts_custom_duration_bounds_for_sample_clip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            sample = Path(tmp) / "sample.mp4"
+            _make_valid_mp4(sample)
+            fake_probe = {
+                "streams": [
+                    {"codec_type": "video", "codec_name": "h264", "width": 1920, "height": 1080},
+                    {"codec_type": "audio", "codec_name": "aac"},
+                ],
+                "format": {"duration": "35.0"},
+            }
+            with mock.patch.object(render_qc, "_run_ffprobe", return_value=fake_probe):
+                rc = render_qc.main([str(sample), "--min-duration-sec", "20", "--max-duration-sec", "60"])
+            self.assertEqual(rc, 0)
+
     def test_autopilot_blocks_corrupt_video_before_control_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp) / "ep.json"

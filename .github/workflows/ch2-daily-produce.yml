@@ -81,7 +81,9 @@ jobs:
           set -euo pipefail
           mkdir -p runtime/ch2-autopilot/inbox
           python3 scripts/ch2_automated_table_read.py > runtime/ch2-autopilot/table-read.json
+          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-table-read-report.json" || true
           python3 scripts/ch2_automated_animatic_qc.py > runtime/ch2-autopilot/animatic-qc.json
+          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-animatic-qc-report.json" || true
           python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json
 
       - name: Assemble 35s CH2 sample clip in free cloud when dispatched
@@ -208,6 +210,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -- toonbaazi/ || true
           git add $existing
           git commit -m "CH2 autopilot: persist clip/episode approval state [skip ci]"
           for _try in 1 2 3; do

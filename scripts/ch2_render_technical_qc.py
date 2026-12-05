@@ -189,8 +189,14 @@ def evaluate_video(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run deterministic CH2 render technical QC.")
     parser.add_argument("video", type=Path, help="Path to candidate CH2 MP4 render")
+    parser.add_argument("--min-duration-sec", type=float, default=MIN_DURATION_SEC)
+    parser.add_argument("--max-duration-sec", type=float, default=MAX_DURATION_SEC)
     args = parser.parse_args(argv)
-    report = evaluate_video(args.video)
+    report = evaluate_video(
+        args.video,
+        min_duration_sec=args.min_duration_sec,
+        max_duration_sec=args.max_duration_sec,
+    )
     print(json.dumps(report, indent=2))
     return 0 if report.get("ok") else 1
 

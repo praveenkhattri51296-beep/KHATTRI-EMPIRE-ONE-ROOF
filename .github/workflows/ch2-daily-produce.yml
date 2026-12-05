@@ -171,6 +171,10 @@ jobs:
             --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4"
           python3 scripts/ch2_render_technical_qc.py \
             "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" > runtime/ch2-autopilot/full-technical-qc.json
+          python3 scripts/ch2_shorts_extractor.py \
+            --episode "${EPISODE_ID}" \
+            --finished-video "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" \
+            --out-dir "runtime/ch2-autopilot/shorts" > runtime/ch2-autopilot/shorts-result.json
           python3 scripts/ch2_metadata_builder.py \
             --package "toonbaazi/production/episodes/${EPISODE_ID}/active-selection.json" \
             --out runtime/ch2-autopilot/metadata.json

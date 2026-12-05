@@ -56,6 +56,10 @@ DEFAULT_WIDTH = 1920
 DEFAULT_HEIGHT = 1080
 DEFAULT_FPS = 24
 SAMPLE_CLIP_MAX_SECONDS = 35
+FULL_EPISODE_TARGET_MIN_SECONDS = 420.0
+FULL_EPISODE_TARGET_MAX_SECONDS = 480.0
+FULL_EPISODE_TARGET_SECONDS = 450.0
+FULL_EPISODE_MIN_CUTS = 100
 VALID_ENGINES = ("auto", "rig2d", "blender3d", "blender_rig", "keyframes")
 
 # Consistent Hindi neural voice profiles (distinct pitch/pace per character)
@@ -552,6 +556,206 @@ def _ken_burns_filter(
     return ",".join(parts)
 
 
+def _lighting_mood_for_scene(scene_id: str) -> str:
+    sc = (scene_id or "").strip().upper()
+    if sc == "S01":
+        return "monsoon_noir_lantern"
+    if sc in ("S11", "S12", "S13", "S14"):
+        return "climax_high_contrast"
+    return "warm_cafe_golden"
+
+
+def _listener_for_speaker(speaker: str, idx: int) -> str:
+    spk = (speaker or "").strip().upper()
+    if spk == "GOLU":
+        return "KHATTRI" if idx % 2 == 0 else "ROCKY"
+    if spk == "ROCKY":
+        return "GOLU" if idx % 2 == 0 else "KHATTRI"
+    if spk == "KHATTRI":
+        return "ROCKY" if idx % 2 == 0 else "GOLU"
+    return "ROCKY"
+
+
+def _estimate_spoken_seconds(dialogue: str) -> float:
+    words = len(re.findall(r"\S+", dialogue or ""))
+    return round(max(1.9, min(7.5, 0.44 * words + 0.65)), 2)
+
+
+def _calibrate_expanded_durations(
+    units: list[dict[str, Any]],
+    *,
+    target_seconds: float = FULL_EPISODE_TARGET_SECONDS,
+    min_total: float = FULL_EPISODE_TARGET_MIN_SECONDS,
+    max_total: float = FULL_EPISODE_TARGET_MAX_SECONDS,
+) -> list[dict[str, Any]]:
+    """Auto-pace non-dialogue establish & reaction cuts so total episode runtime
+    stays inside the 7-8 minute (420-480s) canon window without distorting dialogue."""
+    fixed_dur = sum(
+        float(u["duration_seconds"])
+        for u in units
+        if u.get("cut_role") in ("title_intro", "speaker_lipsync")
+    )
+    beat_indices = [
+        i for i, u in enumerate(units) if u.get("cut_role") in ("establish_parallax", "reaction_pause")
+    ]
+    if beat_indices:
+        desired_beats_total = max(
+            len(beat_indices) * 1.6,
+            min(len(beat_indices) * 4.5, target_seconds - fixed_dur),
+        )
+        per_beat = desired_beats_total / len(beat_indices)
+        for bi in beat_indices:
+            role = units[bi]["cut_role"]
+            # Slightly faster establish (0.92x), slightly held comedic reaction (1.08x)
+            mult = 0.92 if role == "establish_parallax" else 1.08
+            units[bi]["duration_seconds"] = round(max(1.5, min(4.6, per_beat * mult)), 2)
+
+    total = sum(float(u["duration_seconds"]) for u in units)
+    if total < min_total and beat_indices:
+        add_each = (min_total - total + 2.0) / len(beat_indices)
+        for bi in beat_indices:
+            units[bi]["duration_seconds"] = round(float(units[bi]["duration_seconds"]) + add_each, 2)
+    elif total > max_total and beat_indices:
+        cur_beat_sum = sum(float(units[bi]["duration_seconds"]) for bi in beat_indices)
+        target_beat_sum = max(len(beat_indices) * 1.2, max_total - fixed_dur - 2.0)
+        scale = target_beat_sum / max(1.0, cur_beat_sum)
+        for bi in beat_indices:
+            units[bi]["duration_seconds"] = round(max(1.2, float(units[bi]["duration_seconds"]) * scale), 2)
+    return units
+
+
+def plan_expanded_cuts(
+    episode_dir: Path,
+    *,
+    target_seconds: float = FULL_EPISODE_TARGET_SECONDS,
+    min_total: float = FULL_EPISODE_TARGET_MIN_SECONDS,
+    max_total: float = FULL_EPISODE_TARGET_MAX_SECONDS,
+) -> dict[str, Any]:
+    """Deterministically expand the 43 base images into 100+ dynamic camera/depth/lighting
+    cuts calibrated for a 7-8 minute (420-480s) full animated episode."""
+    full_plan = build_render_plan(episode_dir, sample_clip=False)
+    units: list[dict[str, Any]] = []
+    pan_moves = ("parallax_pan_right", "parallax_pan_left")
+    for s_idx, shot in enumerate(full_plan.get("shots") or []):
+        sid = str(shot.get("shot_id") or "")
+        scene = str(shot.get("scene") or "INTRO")
+        mood = _lighting_mood_for_scene(scene)
+        depth = {"bg_z": 1.6, "mid_z": 0.0, "fg_table_z": -0.85, "dof_fstop": 4.0}
+        if sid == "TITLE-CARD":
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": "TITLE",
+                    "speaker": "TOONBAAZI EP01",
+                    "focus_character": "CENTER",
+                    "dialogue": "Dost Ka Signal — Kahani Cafe Se!",
+                    "image": shot["image"],
+                    "cut_role": "title_intro",
+                    "camera_shot": "CAM_WIDE",
+                    "camera_move": "dolly_push_in",
+                    "motion_effect": "zoom_in_slow",
+                    "lighting_mood": "monsoon_noir_lantern",
+                    "depth_layers": depth,
+                    "duration_seconds": 3.5,
+                }
+            )
+            continue
+
+        lines = list(shot.get("dialogue_lines") or [])
+        if not lines:
+            lines = [{"cue_id": sid, "speaker": "TOONBAAZI", "dialogue": ""}]
+        for l_idx, line in enumerate(lines):
+            cid = str(line.get("cue_id") or f"{sid}-{l_idx}")
+            speaker = str(line.get("speaker") or "ROCKY").strip().upper()
+            dialogue = str(line.get("dialogue") or "")
+            spoken = _estimate_spoken_seconds(dialogue)
+            listener = _listener_for_speaker(speaker, len(units))
+
+            # Cut 1: 2.5D establishing parallax drift
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": f"{cid}_EST",
+                    "base_cue_id": cid,
+                    "speaker": speaker,
+                    "focus_character": "CENTER",
+                    "dialogue": "",
+                    "image": shot["image"],
+                    "cut_role": "establish_parallax",
+                    "camera_shot": "CAM_WIDE",
+                    "camera_move": pan_moves[(s_idx + l_idx) % 2],
+                    "motion_effect": "pan_right" if (s_idx + l_idx) % 2 == 0 else "pan_left",
+                    "lighting_mood": mood,
+                    "depth_layers": depth,
+                    "duration_seconds": 2.4,
+                }
+            )
+            # Cut 2: Tight speaker push-in + voice/lip-sync + rigged jaw/head
+            cam_spk = f"CAM_{speaker}" if speaker in ("GOLU", "ROCKY", "KHATTRI") else "CAM_WIDE"
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": cid,
+                    "base_cue_id": cid,
+                    "speaker": speaker,
+                    "focus_character": speaker,
+                    "dialogue": dialogue,
+                    "image": shot["image"],
+                    "cut_role": "speaker_lipsync",
+                    "camera_shot": cam_spk,
+                    "camera_move": "dolly_push_in",
+                    "motion_effect": "zoom_in_slow",
+                    "lighting_mood": mood,
+                    "depth_layers": depth,
+                    "duration_seconds": round(max(2.1, spoken + 0.45), 2),
+                }
+            )
+            # Cut 3: Listener comedic pause / reaction pull-out
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": f"{cid}_RXN",
+                    "base_cue_id": cid,
+                    "speaker": speaker,
+                    "focus_character": listener,
+                    "dialogue": "",
+                    "image": shot["image"],
+                    "cut_role": "reaction_pause",
+                    "camera_shot": f"CAM_{listener}",
+                    "camera_move": "dolly_pull_out",
+                    "motion_effect": "zoom_out_slow",
+                    "lighting_mood": mood,
+                    "depth_layers": depth,
+                    "duration_seconds": 2.6,
+                }
+            )
+
+    _calibrate_expanded_durations(
+        units, target_seconds=target_seconds, min_total=min_total, max_total=max_total
+    )
+    total_dur = round(sum(float(u["duration_seconds"]) for u in units), 2)
+    unique_images = {str(u["image"]) for u in units if u.get("image")}
+    return {
+        "schema": "CH2_FULL_EPISODE_EXPANDED_FLOW_V1",
+        "episode": full_plan["episode"],
+        "base_images_count": len(unique_images),
+        "cut_count": len(units),
+        "meets_100_plus_cuts": len(units) >= FULL_EPISODE_MIN_CUTS,
+        "total_duration_seconds": total_dur,
+        "within_7_to_8_min_target": min_total <= total_dur <= max_total,
+        "target_window_seconds": [min_total, max_total],
+        "cuts": units,
+        "honesty_boundaries": {
+            "claims_rendered_mp4": False,
+            "authorizes_publish": False,
+        },
+    }
+
+
 def _expand_render_units(
     ffmpeg: str,
     episode_dir: Path,
@@ -562,13 +766,47 @@ def _expand_render_units(
     rehearsal_tts: bool,
     sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
 ) -> list[dict[str, Any]]:
-    """Expand blueprint shots into tightly-paced per-cue render units with
-    consistent voice selection and zero dead silence."""
+    """Expand blueprint shots into tightly-paced render units:
+    - Sample mode: direct snappy per-cue preview capped at `sample_seconds`.
+    - Full episode mode: 100+ dynamic multi-beat cuts (establish -> speaker lip-sync ->
+      listener reaction pause) calibrated to 7-8 minutes (420-480s).
+    """
     units: list[dict[str, Any]] = []
+    if not sample_clip:
+        expanded = plan_expanded_cuts(episode_dir)
+        for idx, cut in enumerate(expanded["cuts"]):
+            role = str(cut.get("cut_role") or "")
+            cid = str(cut.get("cue_id") or "")
+            speaker = str(cut.get("speaker") or "")
+            dialogue = str(cut.get("dialogue") or "")
+            src_aud: Path | None = None
+            is_reh = False
+            aud_kind = "ambient_beat"
+            dur = float(cut["duration_seconds"])
+            if role == "speaker_lipsync":
+                tag = f"{idx:03d}_{cid}"
+                src_aud, is_reh, aud_kind = _resolve_cue_audio(
+                    episode_dir, cid, speaker, dialogue, tmp_dir, tag, rehearsal_tts=rehearsal_tts
+                )
+                if src_aud is not None:
+                    spoken_sec = _probe_audio_seconds(ffmpeg, src_aud)
+                    dur = round(max(2.0, spoken_sec + 0.45), 2)
+            units.append(
+                {
+                    **cut,
+                    "duration_seconds": dur,
+                    "src_audio": src_aud,
+                    "rehearsal_tts": is_reh,
+                    "audio_kind": aud_kind,
+                }
+            )
+        _calibrate_expanded_durations(units)
+        return units
+
     elapsed = 0.0
     cycle_motions = ("zoom_in_slow", "pan_right", "zoom_out_slow", "pan_left")
     for shot in full_plan.get("shots") or []:
-        if sample_clip and shot.get("shot_id") == "TITLE-CARD":
+        if shot.get("shot_id") == "TITLE-CARD":
             continue
         lines = list(shot.get("dialogue_lines") or [])
         if not lines:
@@ -585,10 +823,8 @@ def _expand_render_units(
                 spoken_sec = _probe_audio_seconds(ffmpeg, src_aud)
                 dur = round(max(1.6, spoken_sec + 0.32), 2)
             else:
-                dur = float(max(2, int(shot.get("duration_seconds") or 3)))
-                if sample_clip:
-                    dur = min(dur, 3.0)
-            if sample_clip and elapsed > 0 and elapsed + dur > sample_seconds + 2.0:
+                dur = min(3.0, float(max(2, int(shot.get("duration_seconds") or 3))))
+            if elapsed > 0 and elapsed + dur > sample_seconds + 2.0:
                 return units
             motion = cycle_motions[len(units) % len(cycle_motions)]
             units.append(
@@ -597,6 +833,10 @@ def _expand_render_units(
                     "scene": str(shot.get("scene") or ""),
                     "cue_id": cid,
                     "speaker": speaker,
+                    "focus_character": speaker,
+                    "cut_role": "speaker_lipsync",
+                    "camera_move": "dolly_push_in",
+                    "lighting_mood": _lighting_mood_for_scene(str(shot.get("scene") or "")),
                     "dialogue": dialogue,
                     "image": shot["image"],
                     "motion_effect": motion,
@@ -607,7 +847,7 @@ def _expand_render_units(
                 }
             )
             elapsed += dur
-            if sample_clip and elapsed >= sample_seconds:
+            if elapsed >= sample_seconds:
                 return units
     return units
 
@@ -1001,12 +1241,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Animation engine: auto, rig2d, blender3d, blender_rig, or keyframes",
     )
     parser.add_argument("--plan-only", action="store_true", help="Print deterministic render plan without ffmpeg")
+    parser.add_argument("--expanded", action="store_true", help="With --plan-only, print 100+ cut 7-8 min expanded episode flow")
     parser.add_argument("--out", type=Path, help="Output MP4 path")
     args = parser.parse_args(argv)
 
     ep_dir = EPISODES_ROOT / args.episode
     if args.plan_only:
-        plan = build_render_plan(ep_dir, sample_clip=args.sample_clip, sample_seconds=args.sample_seconds)
+        plan = (
+            plan_expanded_cuts(ep_dir)
+            if args.expanded
+            else build_render_plan(ep_dir, sample_clip=args.sample_clip, sample_seconds=args.sample_seconds)
+        )
         print(json.dumps(plan, indent=2))
         return 0
 

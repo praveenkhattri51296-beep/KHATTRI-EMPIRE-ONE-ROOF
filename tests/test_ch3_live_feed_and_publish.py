@@ -54,10 +54,13 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             qg = ch3_quality_gate.evaluate_asset(draft1, voice_identity=vi, root=root)
             self.assertTrue(qg["ok"], qg)
 
-            # Next run picks the second unseen URL
+            # Next run picks the second unseen URL and increments edition_index
             res2 = ch3_live_feed.run_live(root=root, items=items, advance_rotation=True)
             self.assertTrue(res2["ok"], res2)
             self.assertIn("deep-spectrum-2026", res2["source_url"])
+            draft2 = json.loads((root / res2["draft_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(draft1["edition_index"], 1)
+            self.assertEqual(draft2["edition_index"], 2)
 
     def test_ch3_youtube_publish_preflight_passes_with_loaded_voice_identity(self) -> None:
         items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")

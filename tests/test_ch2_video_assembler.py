@@ -94,14 +94,40 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
 
         plan_3d = rig3d.build_3d_scene_plan(
             [
-                {"cue_id": "S01-001", "speaker": "ROCKY", "scene": "S01", "duration_seconds": 3.0},
-                {"cue_id": "S01-002", "speaker": "GOLU", "scene": "S01", "duration_seconds": 2.5},
+                {
+                    "cue_id": "S01-001",
+                    "speaker": "ROCKY",
+                    "scene": "S01",
+                    "duration_seconds": 3.0,
+                    "image": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_A_KEYFRAME.png",
+                },
+                {
+                    "cue_id": "S01-002",
+                    "speaker": "GOLU",
+                    "scene": "S01",
+                    "duration_seconds": 2.5,
+                    "image": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_B_KEYFRAME.png",
+                },
             ],
             fps=24,
         )
         self.assertEqual(plan_3d["schema"], "CH2_3D_BLENDER_RIG_PLAN_V1")
         self.assertEqual(plan_3d["total_frames"], 132)
         self.assertEqual(plan_3d["shots"][1]["camera"], "CAM_GOLU")
+        self.assertTrue(plan_3d["shots"][0]["image_abs"].endswith("EP01_S01_A_KEYFRAME.png"))
+
+        # Verify V2 2.5D keyframe puppet mesh pins bottom table & preserves 43-image layout
+        self.assertLess(rig2d.CHARACTER_ANCHORS["GOLU"][0], rig2d.CHARACTER_ANCHORS["ROCKY"][0])
+        self.assertLess(rig2d.CHARACTER_ANCHORS["ROCKY"][0], rig2d.CHARACTER_ANCHORS["KHATTRI"][0])
+        self.assertEqual(rig2d.viseme_energy("D"), 1.0)
+        self.assertEqual(rig2d.viseme_energy("X"), 0.0)
+        quads = rig2d.build_puppet_mesh_quads(
+            1920, 1080, speaker="ROCKY", t_sec=0.25, speech_energy=0.9, emotion="amused"
+        )
+        self.assertEqual(len(quads), 16 * 9)
+        # Bottom-most row SW/SE Y stays pinned cleanly at 1080
+        self.assertAlmostEqual(quads[-1][1][3], 1080.0, places=3)
+        self.assertAlmostEqual(quads[-1][1][5], 1080.0, places=3)
 
         with mock.patch.object(assembler, "_can_use_rig2d", return_value=True):
             with mock.patch.object(rig3d, "detect_blender_exe", return_value=None):

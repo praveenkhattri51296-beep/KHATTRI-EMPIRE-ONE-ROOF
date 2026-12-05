@@ -35,12 +35,13 @@ from scripts import ch2_video_assembler  # noqa: E402
 DEFAULT_EPISODE_DIR = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
 
 # Stylized 1920x1080 character focal windows (x_frac, y_frac, w_frac, h_frac)
-# used when neural face detectors need a guided crop around the speaker.
+# calibrated directly from EP01_S01_A / S01_B / S02_A keyframe artwork:
+# GOLU sits left (~0.25), ROCKY center (~0.48), KHATTRI right (~0.72).
 SPEAKER_FOCUS_BOXES: dict[str, tuple[float, float, float, float]] = {
-    "GOLU": (0.14, 0.14, 0.42, 0.62),
-    "KHATTRI": (0.28, 0.10, 0.44, 0.65),
-    "ROCKY": (0.44, 0.14, 0.42, 0.62),
-    "PROFESSOR": (0.26, 0.12, 0.46, 0.64),
+    "GOLU": (0.06, 0.12, 0.36, 0.56),
+    "ROCKY": (0.30, 0.08, 0.36, 0.56),
+    "KHATTRI": (0.55, 0.12, 0.38, 0.58),
+    "PROFESSOR": (0.28, 0.10, 0.44, 0.60),
 }
 
 
@@ -114,7 +115,8 @@ def _run_musetalk_cue(
     musetalk_dir: Path,
     tmp_dir: Path,
 ) -> tuple[bool, str]:
-    """Run MuseTalk lip-sync on a single keyframe + cloned audio cue."""
+    """Run MuseTalk lip-sync on the cropped speaking character and blend back
+    onto the full 1920x1080 painted keyframe so all 3 characters stay intact."""
     out_mp4 = ROOT / cue["output_mp4"]
     keyframe = ROOT / cue["keyframe"]
     audio_rel = cue.get("audio_path")
@@ -124,10 +126,30 @@ def _run_musetalk_cue(
     if not audio_abs.is_file():
         return False, "missing_audio_file"
 
+    # Crop speaking character window so MuseTalk locks onto the right face
+    fx, fy, fw, fh = cue.get("speaker_focus_box") or (0.25, 0.10, 0.45, 0.60)
+    crop_img = tmp_dir / f"crop_{cue['cue_id']}.png"
+    target_src = keyframe
+    crop_meta: tuple[int, int, int, int] | None = None
+    try:
+        from PIL import Image  # type: ignore
+
+        im = Image.open(keyframe).convert("RGB")
+        iw, ih = im.size
+        x0 = max(0, int(iw * fx))
+        y0 = max(0, int(ih * fy))
+        cw = max(128, min(iw - x0, int(iw * fw)))
+        ch = max(128, min(ih - y0, int(ih * fh)))
+        im.crop((x0, y0, x0 + cw, y0 + ch)).save(crop_img)
+        target_src = crop_img
+        crop_meta = (x0, y0, cw, ch)
+    except Exception:
+        pass
+
     cfg_yaml = tmp_dir / f"{cue['cue_id']}.yaml"
     cfg_yaml.write_text(
         f"task_0:\n"
-        f"  video_path: \"{keyframe}\"\n"
+        f"  video_path: \"{target_src}\"\n"
         f"  audio_path: \"{audio_abs}\"\n",
         encoding="utf-8",
     )
@@ -152,6 +174,38 @@ def _run_musetalk_cue(
     generated = list(out_dir.rglob("*.mp4"))
     if proc.returncode == 0 and generated:
         out_mp4.parent.mkdir(parents=True, exist_ok=True)
+        ffmpeg = ch2_video_assembler._ffmpeg_exe()
+        if ffmpeg and crop_meta is not None:
+            x0, y0, cw, ch = crop_meta
+            comp = subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(keyframe),
+                    "-i",
+                    str(generated[0]),
+                    "-filter_complex",
+                    f"[1:v]scale={cw}:{ch}[fg];[0:v][fg]overlay=x={x0}:y={y0}:shortest=1[v]",
+                    "-map",
+                    "[v]",
+                    "-an",
+                    "-c:v",
+                    "libx264",
+                    "-crf",
+                    "18",
+                    "-pix_fmt",
+                    "yuv420p",
+                    str(out_mp4),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if comp.returncode == 0 and out_mp4.is_file():
+                return True, "musetalk_cropped_composite_ok"
         shutil.copy2(generated[0], out_mp4)
         return True, "musetalk_ok"
     return False, f"musetalk_skipped_rc_{proc.returncode}"

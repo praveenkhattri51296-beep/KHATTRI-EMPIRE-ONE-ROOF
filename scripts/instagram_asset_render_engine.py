@@ -527,36 +527,46 @@ def _render_cinema_frame(
             draw.rectangle((0, y0, width, y1), fill=col)
 
         if mode == "keynote_spotlight":
-            # Sweeping studio softbox light cone from top
-            sweep = math.sin(shot_progress * math.pi * 1.4 + edition_index) * width * 0.14
+            # Sweeping studio softbox light cone + pulsing horizon grid
+            sweep = math.sin(shot_progress * math.pi * 2.0 + edition_index) * width * 0.18
             cone = [
                 (int(width * 0.5 + sweep * 0.4), 0),
-                (int(width * 0.05 + sweep), int(height * 0.78)),
-                (int(width * 0.95 + sweep), int(height * 0.78)),
+                (int(width * 0.02 + sweep), int(height * 0.80)),
+                (int(width * 0.98 + sweep), int(height * 0.80)),
             ]
-            draw.polygon(cone, fill=(accent_soft[0], accent_soft[1], accent_soft[2], 24))
-            gx, gy = int(width * 0.5 + sweep * 0.35), int(height * 0.37)
+            draw.polygon(cone, fill=(accent_soft[0], accent_soft[1], accent_soft[2], 42))
+            gx, gy = int(width * 0.5 + sweep * 0.45), int(height * 0.37)
             for ring in range(6, 0, -1):
-                r = int(min(width, height) * 0.09 * ring * (0.95 + 0.08 * energy))
-                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent[0], accent[1], accent[2], max(4, 20 - ring * 3)))
+                r = int(min(width, height) * 0.11 * ring * (0.92 + 0.12 * energy))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent[0], accent[1], accent[2], max(8, 32 - ring * 4)))
         elif mode == "obsidian_prism":
-            # Diagonal refractive luxury prism shards
-            shift = int(shot_progress * width * 0.18)
-            for b_i in range(3):
-                bx = int(-width * 0.2 + b_i * width * 0.42 + shift)
+            # Dynamic sweeping diagonal luxury prism shards + floating studio orb
+            shift = int(math.sin(shot_progress * math.pi * 1.5) * width * 0.24 + shot_progress * width * 0.22)
+            for b_i in range(4):
+                bx = int(-width * 0.25 + b_i * width * 0.36 + shift)
                 poly = [
                     (bx, 0),
-                    (bx + int(width * 0.22), 0),
-                    (bx + int(width * 0.62), height),
+                    (bx + int(width * 0.24), 0),
+                    (bx + int(width * 0.64), height),
                     (bx + int(width * 0.40), height),
                 ]
-                draw.polygon(poly, fill=(accent[0], accent[1], accent[2], 14 + b_i * 5))
+                draw.polygon(poly, fill=(accent[0], accent[1], accent[2], 24 + b_i * 7))
+            orb_x = int(width * (0.25 + 0.50 * abs(math.sin(global_progress * math.pi * 3.0))))
+            orb_y = int(height * (0.18 + 0.14 * math.cos(shot_progress * math.pi * 2.0)))
+            for ring in range(4, 0, -1):
+                rr = int(min(width, height) * 0.08 * ring)
+                draw.ellipse((orb_x - rr, orb_y - rr, orb_x + rr, orb_y + rr), fill=(accent[0], accent[1], accent[2], 18))
         else:
-            # editorial_split: soft asymmetric glow + colossal translucent step numeral
-            gx, gy = int(width * 0.78), int(height * 0.34)
+            # editorial_split: sweeping asymmetric glow + colossal translucent step numeral
+            gx = int(width * (0.35 + 0.45 * abs(math.sin(shot_progress * math.pi * 1.5))))
+            gy = int(height * (0.28 + 0.12 * math.cos(shot_progress * math.pi * 2.0)))
             for ring in range(5, 0, -1):
-                r = int(min(width, height) * 0.10 * ring * (0.95 + 0.06 * energy))
-                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(5, 22 - ring * 3)))
+                r = int(min(width, height) * 0.11 * ring * (0.92 + 0.10 * energy))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(8, 34 - ring * 4)))
+
+        # Subtle drifting horizontal light scanline for continuous 24fps motion feel
+        scan_y = int(height * (0.12 + 0.76 * ((shot_progress * 1.35 + shot_index * 0.2) % 1.0)))
+        draw.rectangle((0, scan_y, width, scan_y + max(5, height // 240)), fill=(accent[0], accent[1], accent[2], 65))
 
     pad_x = max(20, int(width * 0.072))
 
@@ -688,6 +698,23 @@ def _render_cinema_frame(
         accent=accent,
         centered=(mode != "editorial_split"),
     )
+
+    # 5b. Audio-synced vertical spectrum bars along footer (continuous 24fps motion cue)
+    eq_y = int(height * 0.935)
+    eq_max_h = max(16, int(height * 0.042))
+    n_bars = 24
+    eq_usable = width - 2 * pad_x
+    bar_step = max(6, eq_usable // n_bars)
+    bar_w = max(4, int(bar_step * 0.62))
+    for b_idx in range(n_bars):
+        bx = pad_x + b_idx * bar_step
+        phase = abs(math.sin(shot_progress * 18.0 + b_idx * 0.65 + global_progress * 9.0))
+        bh = max(6, int(eq_max_h * (0.22 + 0.78 * phase * (0.45 + 0.55 * energy))))
+        draw.rounded_rectangle(
+            (bx, eq_y - bh, bx + bar_w, eq_y),
+            radius=max(2, bar_w // 3),
+            fill=(accent[0], accent[1], accent[2], 210),
+        )
 
     # 6. Cinematic directional light-sweep flash on shot entry (first 0.18 of shot)
     if shot_progress < 0.18:

@@ -50,34 +50,61 @@ def _redact(text: str, secrets: list[str]) -> str:
     return out[:300]
 
 
-def _decode_json_object(raw: str) -> dict[str, Any] | None:
-    import ast
-
+def _clean_pasted_text(raw: str) -> str:
     s = (raw or "").strip()
-    if not s:
-        return None
+    for zw in ("\ufeff", "\u200b", "\u200c", "\u200d", "\u2060"):
+        s = s.replace(zw, "")
+    s = s.replace("\xa0", " ")
     # Normalize iOS/Notes smart quotes if pasted from iPhone
     s = s.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
-    # Unwrap accidental outer quotes
-    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
+    s = s.strip()
+    if s.startswith("```"):
+        lines = [ln for ln in s.splitlines() if not ln.strip().startswith("```")]
+        s = "\n".join(lines).strip()
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'", "`"):
         inner = s[1:-1].strip()
         if inner.startswith("{"):
             s = inner
-    # Try direct JSON
-    try:
-        doc = json.loads(s)
-        if isinstance(doc, dict):
-            return doc
-    except Exception:
-        pass
-    # Try Python dict literal (single quotes)
-    if s.startswith("{"):
+    return s
+
+
+def _decode_json_object(raw: str) -> dict[str, Any] | None:
+    import ast
+
+    s = _clean_pasted_text(raw)
+    if not s:
+        return None
+
+    candidates = [s]
+    if '\\"' in s and not s.startswith('{"'):
+        candidates.append(s.replace('\\"', '"'))
+    # Rescue missing trailing '}' / ']' from clipped iPhone selection
+    for cand in list(candidates):
+        if cand.startswith("{"):
+            open_sq = cand.count("[") - cand.count("]")
+            open_br = cand.count("{") - cand.count("}")
+            if 0 < open_br <= 3 or 0 < open_sq <= 2:
+                patched = cand
+                if 0 < open_sq <= 2:
+                    patched += "]" * open_sq
+                if 0 < open_br <= 3:
+                    patched += "}" * open_br
+                candidates.append(patched)
+
+    for cand in candidates:
         try:
-            doc = ast.literal_eval(s)
+            doc = json.loads(cand)
             if isinstance(doc, dict):
                 return doc
         except Exception:
             pass
+        if cand.startswith("{"):
+            try:
+                doc = ast.literal_eval(cand)
+                if isinstance(doc, dict):
+                    return doc
+            except Exception:
+                pass
     # Try base64-encoded JSON
     try:
         decoded = base64.b64decode(s, validate=True).decode("utf-8").strip()
@@ -90,25 +117,45 @@ def _decode_json_object(raw: str) -> dict[str, Any] | None:
     return None
 
 
+def _extract_field_regex(raw: str, field: str) -> str:
+    cleaned = _clean_pasted_text(raw).replace('\\"', '"')
+    for pat in (
+        rf'"{re.escape(field)}"\s*:\s*"([^"]+)"',
+        rf"'{re.escape(field)}'\s*:\s*'([^']+)'",
+    ):
+        m = re.search(pat, cleaned)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
 def _parse_yt_creds(creds_raw: str, tok_raw: str) -> tuple[tuple[str, str, str] | None, str]:
-    c_raw = (creds_raw or "").strip()
-    t_raw = (tok_raw or "").strip()
+    c_raw = _clean_pasted_text(creds_raw)
+    t_raw = _clean_pasted_text(tok_raw)
     if not c_raw or not t_raw:
         return None, "NOT_CONFIGURED"
 
     creds = _decode_json_object(c_raw)
     tok_obj = _decode_json_object(t_raw)
-    if creds is None and tok_obj is None:
-        return None, "CREDS_NOT_JSON"
-    creds = creds or {}
-    if isinstance(creds.get("installed"), dict):
-        creds = creds["installed"]
-    elif isinstance(creds.get("web"), dict):
-        creds = creds["web"]
+    creds_dict = creds or {}
+    if isinstance(creds_dict.get("installed"), dict):
+        creds_dict = creds_dict["installed"]
+    elif isinstance(creds_dict.get("web"), dict):
+        creds_dict = creds_dict["web"]
 
-    cid = str(creds.get("client_id") or (tok_obj or {}).get("client_id") or "").strip()
-    csec = str(creds.get("client_secret") or (tok_obj or {}).get("client_secret") or "").strip()
+    cid = str(creds_dict.get("client_id") or (tok_obj or {}).get("client_id") or "").strip()
+    csec = str(creds_dict.get("client_secret") or (tok_obj or {}).get("client_secret") or "").strip()
     rtok = str((tok_obj or {}).get("refresh_token") or ("" if tok_obj else t_raw)).strip()
+
+    if not cid:
+        cid = _extract_field_regex(c_raw, "client_id") or _extract_field_regex(t_raw, "client_id")
+    if not csec:
+        csec = _extract_field_regex(c_raw, "client_secret") or _extract_field_regex(t_raw, "client_secret")
+    if not rtok and t_raw.startswith("{"):
+        rtok = _extract_field_regex(t_raw, "refresh_token")
+
+    if creds is None and tok_obj is None and not cid:
+        return None, "CREDS_NOT_JSON"
 
     if not cid:
         return None, "MISSING_CLIENT_ID"
@@ -125,6 +172,7 @@ def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any
 
     parsed, parse_diag = _parse_yt_creds(creds_raw, tok_raw)
     if not parsed:
+        c_clean = _clean_pasted_text(creds_raw)
         return {
             "lane": lane,
             "ok": False,
@@ -132,8 +180,11 @@ def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any
             "mode": parse_diag,
             "shape": {
                 "creds_len": len(creds_raw.strip()),
-                "creds_is_json_like": creds_raw.strip().lstrip("\u201c\"'").startswith("{"),
+                "creds_is_json_like": c_clean.startswith("{"),
+                "ends_with_brace": c_clean.endswith("}"),
+                "unclosed_braces": c_clean.count("{") - c_clean.count("}"),
                 "creds_looks_client_id": ".apps.googleusercontent.com" in creds_raw,
+                "has_client_secret_key": "client_secret" in c_clean,
                 "tok_len": len(tok_raw.strip()),
                 "tok_is_json_like": tok_raw.strip().startswith("{"),
             },

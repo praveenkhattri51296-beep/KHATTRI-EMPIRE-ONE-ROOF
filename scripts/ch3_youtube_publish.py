@@ -31,6 +31,7 @@ if str(ROOT) not in sys.path:
 from scripts import ch3_fact_check_gate  # noqa: E402
 from scripts import ch3_quality_gate  # noqa: E402
 from scripts import ch3_readiness_gate  # noqa: E402
+from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
@@ -54,29 +55,13 @@ def _parse_oauth_env() -> tuple[str, str, str]:
     tok_raw = os.environ.get("CH3_YT_TOKENS_MAIN", "").strip()
     if not creds_raw or not tok_raw:
         raise Ch3PublishRefused("missing CH3_YT_CREDENTIALS or CH3_YT_TOKENS_MAIN")
-    try:
-        creds = json.loads(creds_raw)
-    except json.JSONDecodeError as exc:
-        raise Ch3PublishRefused("CH3_YT_CREDENTIALS is not valid JSON") from exc
-    if not isinstance(creds, dict):
-        raise Ch3PublishRefused("CH3_YT_CREDENTIALS must be a JSON object")
-    if isinstance(creds.get("installed"), dict):
-        creds = creds["installed"]
-    elif isinstance(creds.get("web"), dict):
-        creds = creds["web"]
-    client_id = str(creds.get("client_id") or "").strip()
-    client_secret = str(creds.get("client_secret") or "").strip()
-    if not client_id or not client_secret:
-        raise Ch3PublishRefused("CH3_YT_CREDENTIALS missing client_id/client_secret")
-    refresh_token = tok_raw
-    if tok_raw.startswith("{"):
-        try:
-            refresh_token = str(json.loads(tok_raw).get("refresh_token") or "").strip()
-        except json.JSONDecodeError as exc:
-            raise Ch3PublishRefused("CH3_YT_TOKENS_MAIN invalid JSON") from exc
-    if not refresh_token:
-        raise Ch3PublishRefused("CH3_YT_TOKENS_MAIN missing refresh_token")
-    return client_id, client_secret, refresh_token
+    parsed, diag = token_lifecycle._parse_yt_creds(creds_raw, tok_raw)
+    if parsed:
+        cid, csec, rtok = parsed
+        if not csec:
+            raise Ch3PublishRefused("CH3_YT_CREDENTIALS missing client_id/client_secret")
+        return cid, csec, rtok
+    raise Ch3PublishRefused(f"CH3_YT_CREDENTIALS invalid ({diag})")
 
 
 def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str) -> str:

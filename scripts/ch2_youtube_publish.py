@@ -52,6 +52,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import ch2_control_gate  # noqa: E402
 from scripts import ch2_telegram_publish_gate as approval_gate  # noqa: E402
+from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
@@ -91,6 +92,12 @@ def _refresh_access_token(client_id: str, client_secret: str, refresh_token: str
 
 
 def _parse_credentials(raw_credentials: str, raw_tokens: str) -> tuple[str, str, str]:
+    parsed, diag = token_lifecycle._parse_yt_creds(raw_credentials, raw_tokens)
+    if parsed:
+        return parsed
+    if diag in ("NOT_CONFIGURED", "MISSING_CLIENT_ID", "MISSING_REFRESH_TOKEN"):
+        if not (raw_credentials or "").strip() and not (raw_tokens or "").strip():
+            return "", "", ""
     try:
         creds = json.loads(raw_credentials) if raw_credentials else {}
     except json.JSONDecodeError as exc:

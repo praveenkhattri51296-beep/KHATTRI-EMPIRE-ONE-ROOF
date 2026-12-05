@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import ch3_fact_check_gate, ch3_live_feed, ch3_quality_gate, ch3_youtube_publish
+
+ROOT = Path(__file__).resolve().parents[1]
+
+SAMPLE_RSS = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>NASA Breaking</title>
+<item>
+  <title>Artemis II Telemetry Milestone Completed Ahead of Orbit Test</title>
+  <link>https://www.nasa.gov/missions/artemis/artemis-ii-telemetry-milestone</link>
+  <description>Engineers completed full end-to-end telemetry verification across deep space relay stations. Next integration step begins this month.</description>
+</item>
+<item>
+  <title>James Webb Captures Deep Atmospheric Spectrum</title>
+  <link>https://www.nasa.gov/missions/webb/deep-spectrum-2026</link>
+  <description>Spectroscopy confirmed distinct carbon molecules in an exoplanet upper atmosphere.</description>
+</item>
+</channel></rss>
+"""
+
+
+class Ch3LiveFeedAndPublishTests(unittest.TestCase):
+    def test_parse_rss_and_build_gate_passing_draft_with_rotation(self) -> None:
+        items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")
+        self.assertEqual(len(items), 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            for fname in (
+                "ch3-content-direction.json",
+                "ch3-voice-identity.json",
+                "ch3-asset-rights-ledger.json",
+            ):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+
+            res1 = ch3_live_feed.run_live(root=root, items=items, advance_rotation=True)
+            self.assertTrue(res1["ok"], res1)
+            self.assertIn("artemis-ii", res1["source_url"])
+
+            draft1 = json.loads((root / res1["draft_path"]).read_text(encoding="utf-8"))
+            fc = ch3_fact_check_gate.evaluate_asset(draft1)
+            self.assertTrue(fc["ok"], fc)
+            vi = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))
+            qg = ch3_quality_gate.evaluate_asset(draft1, voice_identity=vi, root=root)
+            self.assertTrue(qg["ok"], qg)
+
+            # Next run picks the second unseen URL
+            res2 = ch3_live_feed.run_live(root=root, items=items, advance_rotation=True)
+            self.assertTrue(res2["ok"], res2)
+            self.assertIn("deep-spectrum-2026", res2["source_url"])
+
+    def test_ch3_youtube_publish_preflight_passes_with_loaded_voice_identity(self) -> None:
+        items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            for fname in (
+                "ch3-content-direction.json",
+                "ch3-voice-identity.json",
+                "ch3-asset-rights-ledger.json",
+                "owner-khattri-priority-loyalty-charter.json",
+            ):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+
+            res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)
+            self.assertTrue(res["ok"], res)
+            draft_path = root / res["draft_path"]
+            video_path = root / "short.mp4"
+            video_path.write_bytes(b"fake-mp4-data")
+
+            with patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False), \
+                 patch("scripts.ch3_youtube_publish.ch3_readiness_gate.evaluate", return_value={"ok": True, "earned": 100, "possible": 100}):
+                pre = ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
+            self.assertEqual(pre["readiness_score"], "100/100")
+
+
+if __name__ == "__main__":
+    unittest.main()

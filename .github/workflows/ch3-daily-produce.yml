@@ -1,10 +1,10 @@
 name: CH3 Shorts daily autopilot (fail-closed)
 
-# Mirrors CH1/CH2's strict gate-before-render-before-publish pipeline:
-#   1. ch3_readiness_gate.py (must confirm 100/100 structural readiness)
-#   2. ch3_fact_check_gate.py + ch3_quality_gate.py (fail-closed on placeholders/unsourced claims)
-#   3. ch3_asset_render_engine.py (only renders 1080x1920 MP4 if QC passes)
-#   4. ch3_publish_authority_gate.py (never publishes without owner grant & channel binding)
+# 24/7 end-to-end DeepTrace (CH3) Shorts pipeline:
+#   1. ch3_live_feed.py (fetches real primary-source RSS item + SHA-256 snapshot evidence)
+#   2. ch3_readiness_gate.py + ch3_fact_check_gate.py + ch3_quality_gate.py
+#   3. ch3_asset_render_engine.py --cinema (1080x1920 24fps + Edge-TTS documentary narration)
+#   4. ch3_publish_authority_gate.py + ch3_youtube_publish.py (resumable YouTube upload)
 
 on:
   schedule:
@@ -12,18 +12,18 @@ on:
   workflow_dispatch:
     inputs:
       draft_path:
-        description: Path to CH3 candidate draft JSON
+        description: Path to CH3 candidate draft JSON (defaults to daily live-sourced draft)
         required: false
         type: string
-        default: ch3/production/drafts/CH3-DRAFT-001.json
+        default: ch3/production/daily/CH3-DAILY-LATEST.json
       dry_run:
-        description: Run full gate chain without external publishing
+        description: Run full gate + cinema render chain without external publishing
         required: false
         type: boolean
         default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ch3-autopilot-produce
@@ -33,10 +33,11 @@ jobs:
   produce:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.CH3_AUTOPILOT_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PYTHONDONTWRITEBYTECODE: "1"
-      DRAFT_PATH: ${{ inputs.draft_path || 'ch3/production/drafts/CH3-DRAFT-001.json' }}
+      DRAFT_PATH: ${{ inputs.draft_path || 'ch3/production/daily/CH3-DAILY-LATEST.json' }}
+      VIDEO_PATH: ch3/production/rendered/CH3-DAILY-LATEST.mp4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,8 +47,18 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install CPU render dependencies
+      - name: Install render and TTS dependencies
         run: python3 -m pip install --quiet -r requirements-render.txt
+
+      - name: Fetch live primary-source signal and build CH3 Short draft
+        if: ${{ (inputs.draft_path || 'ch3/production/daily/CH3-DAILY-LATEST.json') == 'ch3/production/daily/CH3-DAILY-LATEST.json' }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=""
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.dry_run }}" != "false" ]; then
+            EXTRA_ARGS="--no-rotate"
+          fi
+          python3 scripts/ch3_live_feed.py --out "$DRAFT_PATH" $EXTRA_ARGS
 
       - name: Run CH3 readiness and fail-closed QC/fact-check gate chain
         id: gates
@@ -69,16 +80,16 @@ jobs:
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           cat runtime/ch3-autopilot/preflight.json
 
-      - name: Render 1080x1920 CH3 video only when QC and fact-check pass
+      - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration
         if: steps.gates.outputs.ready == 'true'
         run: |
-          python3 scripts/ch3_asset_render_engine.py "$DRAFT_PATH" > runtime/ch3-autopilot/render.json
+          python3 scripts/ch3_asset_render_engine.py --cinema "$DRAFT_PATH" --out "$VIDEO_PATH" > runtime/ch3-autopilot/render.json
           cat runtime/ch3-autopilot/render.json
 
       - name: Enforce CH3 publish authority gate (fail-closed)
         run: |
           python3 scripts/ch3_publish_authority_gate.py > runtime/ch3-autopilot/publish-authority.json
-          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --dry-run > runtime/ch3-autopilot/publish-preflight.json
+          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --dry-run > runtime/ch3-autopilot/publish-preflight.json
           cat runtime/ch3-autopilot/publish-authority.json
 
       - name: Publish CH3 Short to YouTube (only when schedule or dry_run == false & CH3_PUBLISH_AUTHORIZED == true)
@@ -91,8 +102,25 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video ch3/production/rendered/CH3-DRAFT-001.mp4 > runtime/ch3-autopilot/publish-result.json
+          python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --privacy public > runtime/ch3-autopilot/publish-result.json
           cat runtime/ch3-autopilot/publish-result.json
+
+      - name: Persist CH3 topic rotation state
+        if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          f="state/ch3-topic-rotation.json"
+          if [ ! -f "$f" ] || [ -z "$(git status --porcelain -- "$f")" ]; then
+            echo "CH3 topic rotation unchanged; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "CH3 autopilot: persist topic rotation [skip ci]"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:${{ github.ref_name }}"
 
       - name: Upload CH3 autopilot artifacts
         if: always()

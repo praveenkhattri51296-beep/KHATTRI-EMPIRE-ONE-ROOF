@@ -132,7 +132,18 @@ def check_preflight(draft_path: Path, video_path: Path, *, root: Path = ROOT) ->
     fc = ch3_fact_check_gate.evaluate_asset(draft)
     if not fc.get("ok"):
         raise Ch3PublishRefused(f"ch3_fact_check_gate failed: {fc.get('failures')}")
-    qg = ch3_quality_gate.evaluate_asset(draft) if hasattr(ch3_quality_gate, "evaluate_asset") else {"ok": True}
+    voice_identity = None
+    vi_path = root / "config" / "ch3-voice-identity.json"
+    if vi_path.is_file():
+        try:
+            voice_identity = json.loads(vi_path.read_text(encoding="utf-8"))
+        except Exception:
+            voice_identity = None
+    qg = (
+        ch3_quality_gate.evaluate_asset(draft, voice_identity=voice_identity, root=root)
+        if hasattr(ch3_quality_gate, "evaluate_asset")
+        else {"ok": True}
+    )
     if not qg.get("ok"):
         raise Ch3PublishRefused(f"ch3_quality_gate failed: {qg.get('failures')}")
 
@@ -247,9 +258,18 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         res = publish_video(ROOT / args.draft, ROOT / args.video, dry_run=args.dry_run, privacy=args.privacy)
+        if res.get("published") and os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::notice::CH3 uploaded video_id={res.get('video_id')} privacy={res.get('privacy')}", file=sys.stderr)
+        elif res.get("dry_run") and os.environ.get("GITHUB_ACTIONS") == "true":
+            print(
+                f"::notice::CH3 dry-run ok authorized={res.get('authorized_env')} creds={res.get('creds_present')} video_exists={res.get('video_exists')}",
+                file=sys.stderr,
+            )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     except (Ch3PublishRefused, outbox.OutboxError) as exc:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::error::{exc}", file=sys.stderr)
         print(json.dumps({"ok": False, "published": False, "refused_reason": str(exc)}, indent=2))
         return 1
 

@@ -330,14 +330,443 @@ def produce_first_asset(
     return {"ok": True, "manifest_written": True, "manifest_path": str(manifest_path), "render": render}
 
 
+CH3_TTS_VOICE = "en-US-GuyNeural"
+CH3_CINEMA_FPS = 24
+CH3_FONT_CANDIDATES = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+)
+
+
+def _ch3_load_font(size: int):
+    import os
+    from PIL import ImageFont
+
+    for candidate in CH3_FONT_CANDIDATES:
+        if os.path.isfile(candidate):
+            try:
+                return ImageFont.truetype(candidate, size=size)
+            except OSError:
+                continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+async def _ch3_edge_tts_save(text: str, voice: str, out_mp3: Path) -> None:
+    import edge_tts  # type: ignore
+
+    comm = edge_tts.Communicate(text, voice)
+    await comm.save(str(out_mp3))
+
+
+def _ch3_synthesize_audio(
+    shots: list[dict[str, Any]],
+    *,
+    ffmpeg: str,
+    voice: str,
+    work_dir: Path,
+    enable_tts: bool = True,
+) -> tuple[Path | None, list[tuple[float, float]], bool]:
+    import asyncio
+    import wave
+    import numpy as np
+
+    windows: list[tuple[float, float]] = []
+    shot_wavs: list[Path] = []
+    used_tts = False
+
+    if enable_tts:
+        try:
+            for idx, shot in enumerate(shots):
+                text = str(shot.get("narration") or shot.get("caption") or "").strip()
+                if not text:
+                    raise RuntimeError("empty_shot_narration")
+                mp3_path = work_dir / f"ch3_shot_{idx}.mp3"
+                raw_wav = work_dir / f"ch3_shot_{idx}_raw.wav"
+                padded_wav = work_dir / f"ch3_shot_{idx}.wav"
+                asyncio.run(_ch3_edge_tts_save(text, voice, mp3_path))
+                if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
+                    raise RuntimeError("empty_tts_output")
+                subprocess.run(
+                    [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
+                    check=True,
+                    capture_output=True,
+                )
+                subprocess.run(
+                    [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
+                    check=True,
+                    capture_output=True,
+                )
+                shot_wavs.append(padded_wav)
+            used_tts = True
+        except Exception:
+            shot_wavs = []
+            used_tts = False
+
+    def _wav_dur(p: Path) -> float:
+        with wave.open(str(p), "rb") as wf:
+            return wf.getnframes() / float(wf.getframerate() or 48000)
+
+    def _pad_wav(out_wav: Path, dur_s: float) -> None:
+        sr = 48000
+        n = max(1, int(round(dur_s * sr)))
+        t = np.linspace(0.0, dur_s, n, endpoint=False, dtype=np.float32)
+        lfo = 0.7 + 0.3 * np.sin(2.0 * np.pi * 0.18 * t)
+        pad = (0.6 * np.sin(2.0 * np.pi * 55.0 * t) + 0.4 * np.sin(2.0 * np.pi * 82.41 * t)) * lfo
+        pcm = np.clip(pad * 0.055 * 32767.0, -32767, 32767).astype(np.int16)
+        with wave.open(str(out_wav), "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(np.column_stack((pcm, pcm)).tobytes())
+
+    if used_tts and shot_wavs:
+        cursor = 0.0
+        concat_txt = work_dir / "ch3_concat.txt"
+        lines: list[str] = []
+        for w in shot_wavs:
+            dur = max(1.8, _wav_dur(w))
+            windows.append((cursor, cursor + dur))
+            cursor += dur
+            lines.append(f"file '{w.as_posix()}'")
+        concat_txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        voice_wav = work_dir / "ch3_voice.wav"
+        pad_wav = work_dir / "ch3_pad.wav"
+        final_wav = work_dir / "ch3_master.wav"
+        subprocess.run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(voice_wav)], check=True, capture_output=True)
+        _pad_wav(pad_wav, max(cursor, 2.0))
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-i", str(voice_wav), "-i", str(pad_wav),
+                "-filter_complex", "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11[v];[v][1:a]amix=inputs=2:duration=first:weights=1 0.30[m]",
+                "-map", "[m]", "-ar", "48000", "-ac", "2", str(final_wav),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return final_wav, windows, True
+
+    cursor = 0.0
+    for _ in shots:
+        windows.append((cursor, cursor + 4.0))
+        cursor += 4.0
+    pad_wav = work_dir / "ch3_fallback_pad.wav"
+    _pad_wav(pad_wav, max(cursor, 1.0))
+    return pad_wav, windows, False
+
+
+def _ch3_cinema_frame(
+    *,
+    width: int,
+    height: int,
+    shot_index: int,
+    shot_total: int,
+    shot_progress: float,
+    global_progress: float,
+    on_screen: str,
+    caption: str,
+    beat_label: str,
+    source_domain: str,
+    energy: float,
+    fonts: dict[str, Any],
+) -> bytes:
+    import math
+    import textwrap
+    from PIL import Image, ImageDraw
+
+    bg_top = (6, 10, 22)
+    bg_bot = (10, 20, 38)
+    accent = (56, 189, 248)
+    accent2 = (16, 185, 129)
+
+    img = Image.new("RGB", (width, height), bg_top)
+    draw = ImageDraw.Draw(img, "RGBA")
+    steps = min(height, 64)
+    for step in range(steps):
+        t = step / max(steps - 1, 1)
+        col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
+        draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
+
+    # Radar/intelligence grid lines
+    for gy in range(int(height * 0.14), height, max(40, height // 22)):
+        draw.line((0, gy, width, gy), fill=(accent[0], accent[1], accent[2], 22), width=1)
+    for gx in range(0, width, max(40, width // 12)):
+        draw.line((gx, 0, gx, height), fill=(accent[0], accent[1], accent[2], 14), width=1)
+
+    # Pulsing radar halo
+    cx, cy = width // 2, int(height * 0.37)
+    for r_i in range(5, 0, -1):
+        rad = int(min(width, height) * 0.08 * r_i * (0.94 + 0.08 * energy))
+        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(accent[0], accent[1], accent[2], 42), width=2)
+
+    # Top progress bar
+    bar_h = max(6, height // 160)
+    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 35))
+    draw.rectangle((0, 0, max(4, int(width * global_progress)), bar_h), fill=(accent[0], accent[1], accent[2], 255))
+
+    pad_x = max(16, int(width * 0.065))
+    badge_y = max(24, int(height * 0.045))
+    badge_h = max(24, int(height * 0.032))
+    draw.rounded_rectangle(
+        (pad_x, badge_y, width - pad_x, badge_y + badge_h),
+        radius=badge_h // 2,
+        fill=(11, 18, 34, 220),
+        outline=(accent[0], accent[1], accent[2], 150),
+        width=max(1, width // 540),
+    )
+    draw.text(
+        (pad_x + int(width * 0.03), badge_y + max(4, int(badge_h * 0.22))),
+        f"●  DEEPTRACE // {source_domain.upper()}  •  AI BRIEF",
+        fill=(accent2[0], accent2[1], accent2[2], 255),
+        font=fonts["badge"],
+    )
+
+    # Center dossier card
+    card_top, card_bot = int(height * 0.25), int(height * 0.55)
+    draw.rounded_rectangle(
+        (pad_x, card_top, width - pad_x, card_bot),
+        radius=max(14, int(width * 0.03)),
+        fill=(11, 18, 34, 215),
+        outline=(accent[0], accent[1], accent[2], 185),
+        width=max(2, width // 360),
+    )
+    draw.text(
+        (pad_x + int(width * 0.045), card_top + int(height * 0.022)),
+        f"SIGNAL {shot_index + 1}/{shot_total}  •  {beat_label.upper()}",
+        fill=(accent[0], accent[1], accent[2], 240),
+        font=fonts["meta"],
+    )
+    hl_lines = textwrap.wrap((on_screen or caption or "").strip().upper()[:88], width=17) or [""]
+    hl_y = card_top + int(height * 0.068)
+    for line in hl_lines[:4]:
+        draw.text((pad_x + int(width * 0.045) + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=fonts["headline"])
+        draw.text((pad_x + int(width * 0.045), hl_y), line, fill=(246, 250, 255, 255), font=fonts["headline"])
+        hl_y += max(24, int(height * 0.05))
+
+    # Audio-reactive telemetry bars
+    eq_y = int(height * 0.625)
+    n_bars = 24
+    area_w = width - 2 * pad_x
+    step_w = area_w / n_bars
+    bar_w = max(4, int(step_w * 0.55))
+    max_bh = max(16, int(height * 0.052))
+    for b in range(n_bars):
+        env = math.sin(math.pi * (b + 0.5) / n_bars)
+        wmod = 0.45 + 0.55 * abs(math.sin(shot_progress * 13.0 + b * 0.7))
+        bh = max(4, int(max_bh * env * (0.28 + 0.72 * energy) * wmod))
+        bx = int(pad_x + b * step_w + (step_w - bar_w) * 0.5)
+        draw.rounded_rectangle((bx, eq_y - bh, bx + bar_w, eq_y + bh), radius=max(2, bar_w // 2), fill=(accent[0], accent[1], accent[2], 230))
+
+    # Subtitle card
+    sub_top, sub_bot = int(height * 0.695), int(height * 0.87)
+    draw.rounded_rectangle(
+        (pad_x, sub_top, width - pad_x, sub_bot),
+        radius=max(12, int(width * 0.024)),
+        fill=(8, 12, 22, 225),
+        outline=(255, 255, 255, 45),
+        width=max(1, width // 540),
+    )
+    draw.text(
+        (pad_x + int(width * 0.042), sub_top + int(height * 0.028)),
+        textwrap.fill((caption or "").strip()[:180], width=30),
+        fill=(242, 245, 252, 255),
+        font=fonts["caption"],
+    )
+    return img.convert("RGB").tobytes()
+
+
+def render_ch3_cinema_short(
+    draft: dict[str, Any],
+    out_path: Path,
+    *,
+    width: int = DEFAULT_WIDTH,
+    height: int = DEFAULT_HEIGHT,
+    fps: int = CH3_CINEMA_FPS,
+    enable_tts: bool = True,
+) -> dict[str, Any]:
+    import tempfile
+    import wave
+    import numpy as np
+
+    ffmpeg = _ffmpeg_exe()
+    if not ffmpeg:
+        return {"ok": False, "reason": "ffmpeg_unavailable"}
+    shots = draft.get("shots")
+    if not isinstance(shots, list) or not shots:
+        return {"ok": False, "reason": "no_shots_in_draft"}
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    source_domain = str(draft.get("source_domain") or "DEEPTRACE")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work_dir = Path(tmp)
+        audio_wav, windows, used_tts = _ch3_synthesize_audio(shots, ffmpeg=ffmpeg, voice=CH3_TTS_VOICE, work_dir=work_dir, enable_tts=enable_tts)
+        total_dur = max(windows[-1][1] if windows else 1.0, 1.0)
+        n_frames = max(1, int(round(total_dur * fps)))
+
+        energies = [0.3] * n_frames
+        if audio_wav and audio_wav.is_file():
+            try:
+                with wave.open(str(audio_wav), "rb") as wf:
+                    ch, rate = wf.getnchannels(), wf.getframerate()
+                    samples = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
+                if ch > 1:
+                    samples = samples.reshape(-1, ch).mean(axis=1)
+                spf = max(1, int(rate / fps))
+                energies = [
+                    max(0.08, min(1.0, float(np.sqrt(np.mean(samples[i * spf : min(samples.size, (i + 1) * spf)] ** 2))) / 9000.0))
+                    if i * spf < samples.size else 0.1
+                    for i in range(n_frames)
+                ]
+            except Exception:
+                pass
+
+        fonts = {
+            "badge": _ch3_load_font(max(12, int(height * 0.016))),
+            "headline": _ch3_load_font(max(18, int(height * 0.042))),
+            "caption": _ch3_load_font(max(14, int(height * 0.025))),
+            "meta": _ch3_load_font(max(11, int(height * 0.016))),
+        }
+
+        cmd = [ffmpeg, "-y", "-f", "rawvideo", "-pixel_format", "rgb24", "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "-"]
+        if audio_wav and audio_wav.is_file():
+            cmd += ["-i", str(audio_wav)]
+        cmd += ["-c:v", "libx264", "-crf", "19", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        if audio_wav and audio_wav.is_file():
+            cmd += ["-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
+        cmd += [str(out_path)]
+
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        frames_written = 0
+        try:
+            for i in range(n_frames):
+                t = i / fps
+                s_idx = len(windows) - 1
+                for idx, (t0, t1) in enumerate(windows):
+                    if t < t1:
+                        s_idx = idx
+                        break
+                t0, t1 = windows[s_idx]
+                shot = shots[s_idx] if isinstance(shots[s_idx], dict) else {}
+                frame = _ch3_cinema_frame(
+                    width=width,
+                    height=height,
+                    shot_index=s_idx,
+                    shot_total=len(shots),
+                    shot_progress=(t - t0) / max(t1 - t0, 0.01),
+                    global_progress=t / max(total_dur, 0.01),
+                    on_screen=str(shot.get("on_screen") or shot.get("beat") or ""),
+                    caption=str(shot.get("caption") or ""),
+                    beat_label=str(shot.get("beat") or "brief"),
+                    source_domain=source_domain,
+                    energy=energies[i] if i < len(energies) else 0.3,
+                    fonts=fonts,
+                )
+                try:
+                    proc.stdin.write(frame)
+                except BrokenPipeError:
+                    break
+                frames_written += 1
+            try:
+                proc.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+            err = proc.stderr.read()
+            proc.wait(timeout=180)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            return {"ok": False, "reason": "ffmpeg_timeout"}
+
+    if proc.returncode != 0 or not out_path.is_file() or out_path.stat().st_size == 0:
+        return {"ok": False, "reason": "ffmpeg_encode_failed", "stderr_tail": err.decode("utf-8", "replace")[-800:]}
+
+    return {
+        "ok": True,
+        "video_path": str(out_path),
+        "bytes": out_path.stat().st_size,
+        "frames": frames_written,
+        "fps": fps,
+        "duration_seconds": round(total_dur, 3),
+        "used_tts": used_tts,
+        "tts_voice": CH3_TTS_VOICE if used_tts else None,
+    }
+
+
+def produce_daily_short(
+    draft_path: Path,
+    *,
+    out_video: Path | None = None,
+    root: Path = ROOT,
+    enable_tts: bool = True,
+) -> dict[str, Any]:
+    import os
+
+    draft_path = Path(draft_path)
+    try:
+        draft = json.loads(draft_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {"ok": False, "reason": f"unreadable_draft:{type(exc).__name__}"}
+
+    fc_gate = _load_sibling("ch3_fact_check_gate.py")
+    fc = fc_gate.evaluate_asset(draft)
+    if not fc.get("ok"):
+        return {"ok": False, "reason": "fact_check_failed", "failures": fc.get("failures", [])}
+
+    quality_gate = _load_sibling("ch3_quality_gate.py")
+    voice_identity_path = root / "config/ch3-voice-identity.json"
+    voice_identity = None
+    if voice_identity_path.is_file():
+        try:
+            voice_identity = json.loads(voice_identity_path.read_text(encoding="utf-8"))
+        except Exception:
+            voice_identity = None
+    qc = quality_gate.evaluate_asset(draft, voice_identity=voice_identity, root=root)
+    if not qc.get("ok"):
+        return {"ok": False, "reason": "qc_failed", "qc_failures": qc.get("failures", [])}
+
+    slot_id = str(draft.get("slot_id") or "CH3-DAILY-LATEST")
+    target = out_video or (root / "ch3" / "production" / "rendered" / f"{slot_id}.mp4")
+    render = render_ch3_cinema_short(draft, target, enable_tts=enable_tts)
+    if not render.get("ok"):
+        return {"ok": False, "reason": "render_failed", "render_error": render}
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(
+            f"::notice::CH3 cinema rendered slot={slot_id} bytes={render.get('bytes')} dur={render.get('duration_seconds')}s tts={render.get('used_tts')}",
+            file=sys.stderr,
+        )
+    return {"ok": True, "slot_id": slot_id, "render": render}
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if not argv:
-        draft_path = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"
+    import argparse
+
+    raw_argv = sys.argv[1:] if argv is None else argv
+    if not raw_argv or not any(a.startswith("-") for a in raw_argv):
+        draft_path = ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json" if not raw_argv else Path(raw_argv[0])
+        audio = Path(raw_argv[1]) if len(raw_argv) > 1 else None
+        result = produce_first_asset(draft_path, audio_wav_path=audio)
+        print(json.dumps(result, indent=2))
+        return 0 if result.get("ok") else 1
+
+    parser = argparse.ArgumentParser(description="CH3 DeepTrace asset render engine")
+    parser.add_argument("draft_path", nargs="?", default=str(ROOT / "ch3" / "production" / "drafts" / "CH3-DRAFT-001.json"))
+    parser.add_argument("--cinema", action="store_true")
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--no-tts", action="store_true")
+    args = parser.parse_args(raw_argv)
+
+    if args.cinema:
+        result = produce_daily_short(
+            Path(args.draft_path),
+            out_video=Path(args.out) if args.out else None,
+            enable_tts=not args.no_tts,
+        )
     else:
-        draft_path = Path(argv[0])
-    audio = Path(argv[1]) if len(argv) > 1 else None
-    result = produce_first_asset(draft_path, audio_wav_path=audio)
+        result = produce_first_asset(Path(args.draft_path))
     print(json.dumps(result, indent=2))
     return 0 if result.get("ok") else 1
 

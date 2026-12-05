@@ -135,7 +135,8 @@ jobs:
             --episode "${EPISODE_ID}" \
             --engine blender3d \
             --sample-clip \
-            --sample-seconds 12 \
+            --sample-seconds 8 \
+            --fps 12 \
             --rehearsal-tts \
             --out "$B1" > runtime/ch2-autopilot/blender3d-result.json
           cat runtime/ch2-autopilot/blender3d-result.json
@@ -145,7 +146,8 @@ jobs:
             --episode "${EPISODE_ID}" \
             --engine blender_rig \
             --sample-clip \
-            --sample-seconds 12 \
+            --sample-seconds 8 \
+            --fps 12 \
             --rehearsal-tts \
             --out "$B2" > runtime/ch2-autopilot/blender-rig-result.json
           cat runtime/ch2-autopilot/blender-rig-result.json

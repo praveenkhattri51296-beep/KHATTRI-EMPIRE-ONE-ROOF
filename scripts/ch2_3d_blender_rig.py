@@ -308,10 +308,15 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
         scene.render.engine = "BLENDER_EEVEE"
     except Exception:
         scene.render.engine = "BLENDER_WORKBENCH"
+    is_cpu_headless = shutil.which("nvidia-smi") is None
     if hasattr(scene, "eevee"):
-        scene.eevee.taa_render_samples = 16
-    scene.render.resolution_x = 1280 if total_frames > 180 else 1920
-    scene.render.resolution_y = 720 if total_frames > 180 else 1080
+        # Pure emission/alpha shaders need zero multi-sample noise smoothing
+        scene.eevee.taa_render_samples = 1 if is_cpu_headless else 16
+        for attr in ("use_gtao", "use_bloom", "use_ssr", "use_volumetric_lights"):
+            if hasattr(scene.eevee, attr):
+                setattr(scene.eevee, attr, False if is_cpu_headless else True)
+    scene.render.resolution_x = 960 if is_cpu_headless else 1920
+    scene.render.resolution_y = 540 if is_cpu_headless else 1080
     scene.render.fps = fps
     scene.frame_start = 1
     scene.frame_end = total_frames
@@ -338,9 +343,10 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
         cobj = bpy.context.active_object
         cobj.name = cname
         cobj.data.lens = lens
-        cobj.data.dof.use_dof = True
-        cobj.data.dof.focus_distance = abs(loc[1])
-        cobj.data.dof.aperture_fstop = 4.0
+        if not is_cpu_headless:
+            cobj.data.dof.use_dof = True
+            cobj.data.dof.focus_distance = abs(loc[1])
+            cobj.data.dof.aperture_fstop = 4.0
         cams[cname] = cobj
     scene.camera = cams["CAM_WIDE"]
 

@@ -19,6 +19,7 @@ class TestCh3ReadinessGate(unittest.TestCase):
         # This test exists to catch silent score drift either direction.
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "CH3")
+        self.assertTrue(report["ok"])
         self.assertEqual(report["possible"], 100)
         self.assertEqual(report["earned"], 100)
         self.assertEqual(report["state"], "GOD_TIER_100")
@@ -45,6 +46,7 @@ class TestCh3ReadinessGate(unittest.TestCase):
             (root / "scripts").mkdir()
             (root / "scripts" / "ch3_trend_research.py").write_text("# stub\n")
             report = gate.evaluate(root)
+            self.assertFalse(report["ok"])
             self.assertEqual(report["earned"], 40)
             self.assertEqual(report["state"], "IN_PROGRESS")
 

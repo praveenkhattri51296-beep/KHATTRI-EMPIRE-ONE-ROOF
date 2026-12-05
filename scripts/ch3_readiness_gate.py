@@ -109,6 +109,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
     return {
         "schema": "CHANNEL_READINESS_GATE_V1",
         "channel": CHANNEL,
+        "ok": earned_total == possible_total,
         "earned": earned_total,
         "possible": possible_total,
         "state": state,

@@ -92,8 +92,16 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             video_path = root / "short.mp4"
             video_path.write_bytes(b"fake-mp4-data")
 
-            with patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False), \
-                 patch("scripts.ch3_youtube_publish.ch3_readiness_gate.evaluate", return_value={"ok": True, "earned": 100, "possible": 100}):
+            with patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
+                # Copy real CH3 readiness artifacts into tmp root so real ch3_readiness_gate.evaluate passes unmocked
+                (root / "scripts").mkdir()
+                for sname in ("ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py"):
+                    (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
+                (root / "ch3" / "production").mkdir(parents=True, exist_ok=True)
+                (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
+                    (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                )
                 pre = ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
             self.assertEqual(pre["readiness_score"], "100/100")
 

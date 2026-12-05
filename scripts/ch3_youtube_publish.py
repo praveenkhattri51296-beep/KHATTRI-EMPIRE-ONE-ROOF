@@ -231,6 +231,13 @@ def publish_video(
             "privacy": privacy,
             "intent_id": intent_id,
         }
+    except urllib.error.HTTPError as exc:
+        try:
+            err_msg = exc.read().decode("utf-8", errors="replace")[:400]
+        except Exception:
+            err_msg = str(exc)
+        outbox.mark_definitive_failure("CH3", intent_id, reason=f"http_{exc.code}")
+        raise Ch3PublishRefused(f"YouTube API HTTP {exc.code}: {err_msg}") from None
     except (urllib.error.URLError, TimeoutError) as exc:
         outbox.mark_uncertain("CH3", intent_id, reason=f"network:{type(exc).__name__}")
         raise Ch3PublishRefused(f"network/upload uncertain: {type(exc).__name__}") from exc

@@ -130,8 +130,8 @@ class OneRoofWorkflowContractTests(unittest.TestCase):
             "actions/upload-artifact",
         })
         upload_pin = pin_rows["actions/upload-artifact"]
-        self.assertEqual(upload_pin["release"], "v6.0.0")
-        self.assertEqual(upload_pin["commit"], "b7c566a772e6b6bfb58ed0dc250532a479d7789f")
+        self.assertEqual(upload_pin["release"], "v7.0.2")
+        self.assertEqual(upload_pin["commit"], "cf430e030ddbb5b0abf93d22962f4752f3646cd9")
         self.assertEqual(upload_pin["runtime"], "node24")
 
     def test_ch1_and_trading_marker_jobs_have_no_code_or_credential_access(self):

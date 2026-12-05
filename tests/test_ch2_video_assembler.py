@@ -56,6 +56,19 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertEqual(nb["metadata"]["colab"]["gpuType"], "T4")
         self.assertTrue(all(v is False for v in stack["boundaries"].values()))
 
+    def test_v5_cinema_filter_avoids_mid_episode_black_fades_and_keeps_consistent_hindi_voices(self) -> None:
+        mid_vf = assembler._ken_burns_filter("zoom_in_slow", 90, 1920, 1080, 30, 3.0, is_first=False, is_last=False)
+        self.assertNotIn("fade=", mid_vf)
+        self.assertIn("flags=lanczos", mid_vf)
+        first_vf = assembler._ken_burns_filter("zoom_in_slow", 90, 1920, 1080, 30, 3.0, is_first=True, is_last=False)
+        self.assertIn("fade=t=in", first_vf)
+        self.assertNotIn("fade=t=out", first_vf)
+        # Distinct character profiles all use Hindi neural voice (never English robot)
+        pitches = {assembler.REHEARSAL_VOICE_PROFILES[s]["pitch"] for s in ("ROCKY", "GOLU", "KHATTRI")}
+        self.assertEqual(len(pitches), 3)
+        for spk in ("ROCKY", "GOLU", "KHATTRI", "PROFESSOR"):
+            self.assertEqual(assembler.REHEARSAL_VOICE_PROFILES[spk]["voice"], "hi-IN-MadhurNeural")
+
 
 if __name__ == "__main__":
     unittest.main()

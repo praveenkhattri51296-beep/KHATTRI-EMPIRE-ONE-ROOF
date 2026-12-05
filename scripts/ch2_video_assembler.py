@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""CH2 Toonbaazi motion-comic & animatic MP4 assembler (V3).
+"""CH2 Toonbaazi cinema motion-comic & animatic MP4 assembler (V5).
 
 Builds a 1920x1080 16:9 render plan (and renders MP4 via imageio-ffmpeg / ffmpeg
-+ Pillow + viseme_timing_engine when available) from:
++ Pillow + viseme_timing_engine) from:
   - active-animatic-plan.json (42 shots, 510s)
   - active-dialogue-cues.json (47 cues: speaker + Hinglish dialogue)
-  - char-trio-v4-owner-selection.json (owner-selected title card + keyframes + Trio DNA)
-  - table-read-samples/*.mp3 (real cue audio, plus optional --rehearsal-tts via edge-tts)
-  - viseme_timing_engine (live mouth-shape cues per shot) + gentle procedural café ambience bed
+  - char-trio-v4-owner-selection.json (owner-selected title card + keyframes)
+  - voice-cues/{cue_id}.{wav,mp3} (Chatterbox cloned locked voices, when present)
+  - animated-cues/{cue_id}.mp4 (MuseTalk/LivePortrait clips, when present)
+  - table-read-samples/*.mp3 (recorded cue audio when rehearsal_tts=False)
 
-Supports:
-  --plan-only      Write deterministic render manifest without invoking ffmpeg.
-  --sample-clip    Limit render to the first ~35 seconds (for owner EP01 clip review).
-  --rehearsal-tts  Synthesize rehearsal scratch voice for unrecorded cues via edge-tts
-                   (strictly rehearsal_only; never claims commercial voice approval).
-  --out <path>     Output MP4 path (validated post-render by ch2_render_technical_qc).
+V5 upgrades over V3/V4:
+  - Zero per-cue fade-to-black flashes (continuous anime cuts; fade only at
+    episode start/end).
+  - 4x Lanczos super-sampled smooth camera motion (no integer zoompan jitter
+    and no wrong-corner blind speaker crops).
+  - Procedural atmospheric overlays (scrolling monsoon rain streaks + lightning
+    flash in S01, warm rising chai/dust bokeh in S02+) so frames stay alive.
+  - Consistent per-character Hindi neural voices (hi-IN-MadhurNeural with
+    character pitch/rate separation; never randomly splices mismatched scratch
+    MP3s mid-scene during rehearsal mode).
+  - Continuous single-pass final audio master (soft monsoon/lofi bed + speech
+    compression + one-pass -14 LUFS loudnorm, zero segment-splice AAC pops).
 
 Zero paid APIs, zero publish authority.
 """
@@ -24,6 +31,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import random
+import re
 import shutil
 import subprocess
 import sys
@@ -46,11 +55,16 @@ DEFAULT_HEIGHT = 1080
 DEFAULT_FPS = 30
 SAMPLE_CLIP_MAX_SECONDS = 35
 
-REHEARSAL_VOICES = {
-    "ROCKY": "en-IN-PrabhatNeural",
-    "GOLU": "hi-IN-MadhurNeural",
-    "KHATTRI": "en-IN-PrabhatNeural",
-    "PROFESSOR": "en-IN-NeerjaNeural",
+# Consistent Hindi neural voice profiles (distinct pitch/pace per character)
+# used ONLY when locked Chatterbox voice-cues/{cue_id}.wav are not present yet.
+REHEARSAL_VOICE_PROFILES: dict[str, dict[str, str]] = {
+    "ROCKY": {"voice": "hi-IN-MadhurNeural", "rate": "+3%", "pitch": "-5Hz"},
+    "GOLU": {"voice": "hi-IN-MadhurNeural", "rate": "+7%", "pitch": "+7Hz"},
+    "KHATTRI": {"voice": "hi-IN-MadhurNeural", "rate": "-6%", "pitch": "-12Hz"},
+    "PROFESSOR": {"voice": "hi-IN-MadhurNeural", "rate": "-3%", "pitch": "+1Hz"},
+}
+REHEARSAL_VOICES: dict[str, str] = {
+    k: v["voice"] for k, v in REHEARSAL_VOICE_PROFILES.items()
 }
 
 
@@ -70,18 +84,27 @@ def _load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _rel_str(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(ROOT.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def build_render_plan(
     episode_dir: Path,
     *,
     sample_clip: bool = False,
     sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
 ) -> dict[str, Any]:
-    plan_doc = _load_json(episode_dir / "active-animatic-plan.json")
-    cues_path = episode_dir / "active-dialogue-cues.json"
+    ep_dir = episode_dir.resolve()
+    plan_doc = _load_json(ep_dir / "active-animatic-plan.json")
+    cues_path = ep_dir / "active-dialogue-cues.json"
     cues_doc = _load_json(cues_path) if cues_path.is_file() else {}
     cue_map = {str(c.get("id")): c for c in (cues_doc.get("cues") or []) if c.get("id")}
 
-    sel_path = episode_dir / "generated-concepts" / "char-trio-v4-owner-selection.json"
+    sel_path = ep_dir / "generated-concepts" / "char-trio-v4-owner-selection.json"
     selection = _load_json(sel_path) if sel_path.is_file() else {}
 
     fallback_rel = (selection.get("selected_artifact") or {}).get(
@@ -96,7 +119,7 @@ def build_render_plan(
             keyframe_by_shot[sid] = rel
 
     title_card_rel = ((selection.get("selected_branding") or {}).get("ep01_title_card") or {}).get("path")
-    samples_dir = episode_dir / "table-read-samples"
+    samples_dir = ep_dir / "table-read-samples"
     sample_audio_files = sorted(samples_dir.glob("*.mp3")) if samples_dir.is_dir() else []
 
     motion_styles = ("zoom_in_slow", "pan_right", "zoom_out_slow", "pan_left")
@@ -150,7 +173,7 @@ def build_render_plan(
                 )
             sample_mp3 = samples_dir / f"{cid}.mp3"
             if audio_sample_rel is None and sample_mp3.is_file():
-                audio_sample_rel = str(sample_mp3.relative_to(ROOT))
+                audio_sample_rel = _rel_str(sample_mp3)
 
         img_rel = keyframe_by_shot.get(sid, fallback_rel)
         entries.append(
@@ -168,19 +191,19 @@ def build_render_plan(
         )
         total_dur += dur
 
-    srt_path = episode_dir / "active-subtitles.srt"
+    srt_path = ep_dir / "active-subtitles.srt"
     return {
         "schema": "CH2_VIDEO_ASSEMBLER_PLAN_V3",
-        "episode": str(plan_doc.get("episode") or episode_dir.name),
+        "episode": str(plan_doc.get("episode") or ep_dir.name),
         "sample_clip_mode": sample_clip,
         "resolution": f"{DEFAULT_WIDTH}x{DEFAULT_HEIGHT}",
         "fps": DEFAULT_FPS,
         "total_duration_seconds": total_dur,
         "shot_count": len(entries),
-        "quality_tier": "10X_POLISHED_V4_CPU_PLUS_COLAB_GPU_HOOKS",
+        "quality_tier": "10X_POLISHED_V5_CINEMA_CONTINUOUS",
         "owner_keyframe_hits": sum(1 for e in entries if e["owner_selected_keyframe"]),
         "audio_sample_hits": sum(1 for e in entries if e["audio_sample"]),
-        "subtitle_srt": str(srt_path.relative_to(ROOT)) if srt_path.is_file() else None,
+        "subtitle_srt": _rel_str(srt_path) if srt_path.is_file() else None,
         "audio_samples_found": len(sample_audio_files),
         "title_card_present": bool(title_card_rel and (ROOT / str(title_card_rel)).is_file()),
         "shots": entries,
@@ -200,8 +223,7 @@ def _probe_audio_seconds(ffmpeg: str, audio_path: Path) -> float:
         text=True,
         check=False,
     )
-    import re as _re
-    m = _re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr or "")
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", proc.stderr or "")
     if not m:
         return 3.0
     h, mins, secs = int(m.group(1)), int(m.group(2)), float(m.group(3))
@@ -216,9 +238,8 @@ def _render_subtitle_overlay_png(
     width: int = DEFAULT_WIDTH,
     height: int = DEFAULT_HEIGHT,
 ) -> Path | None:
-    """Render a rock-steady transparent PNG with a subtle bottom gradient scrim
-    and crisp Crunchyroll/Netflix-style cinema subtitles (no smiley circle,
-    no solid box, no corner watermark covering the artwork)."""
+    """Render a transparent PNG with a subtle bottom gradient scrim and crisp
+    Crunchyroll-style cinema subtitles that never obscure character faces."""
     if not dialogue.strip():
         return None
     try:
@@ -229,44 +250,43 @@ def _render_subtitle_overlay_png(
     overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
 
-    # Subtle bottom gradient scrim (bottom 18% fades gently from 0 -> 170 alpha)
-    scrim_top = int(height * 0.80)
+    scrim_top = int(height * 0.83)
     scrim_h = height - scrim_top
     for row in range(scrim_h):
-        alpha = int(175 * ((row / max(1, scrim_h - 1)) ** 1.4))
-        draw.line([(0, scrim_top + row), (width, scrim_top + row)], fill=(6, 8, 14, alpha))
+        alpha = int(155 * ((row / max(1, scrim_h - 1)) ** 1.5))
+        draw.line([(0, scrim_top + row), (width, scrim_top + row)], fill=(5, 7, 13, alpha))
 
     try:
-        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(22, int(height * 0.024)))
-        font_body = ImageFont.truetype("DejaVuSans-Bold.ttf", max(28, int(height * 0.032)))
+        font_speaker = ImageFont.truetype("DejaVuSans-Bold.ttf", max(20, int(height * 0.021)))
+        font_body = ImageFont.truetype("DejaVuSans-Bold.ttf", max(26, int(height * 0.028)))
     except Exception:
         font_speaker = ImageFont.load_default()
         font_body = ImageFont.load_default()
 
     speaker_colors = {
         "ROCKY": (255, 209, 102, 255),
-        "GOLU": (76, 201, 240, 255),
-        "KHATTRI": (255, 159, 28, 255),
-        "PROFESSOR": (199, 125, 255, 255),
+        "GOLU": (86, 207, 244, 255),
+        "KHATTRI": (255, 169, 48, 255),
+        "PROFESSOR": (205, 145, 255, 255),
     }
     spk_key = speaker.strip().upper()
     spk_color = speaker_colors.get(spk_key, (255, 212, 82, 255))
 
-    wrapped = textwrap.fill(dialogue.strip(), width=56)
+    wrapped = textwrap.fill(dialogue.strip(), width=58)
     lines = wrapped.splitlines()[:3]
-    line_step = max(36, int(height * 0.041))
-    block_bottom = height - int(height * 0.045)
+    line_step = max(32, int(height * 0.036))
+    block_bottom = height - int(height * 0.042)
     first_y = block_bottom - len(lines) * line_step
 
     if spk_key and spk_key != "TOONBAAZI EP01":
         draw.text(
-            (width // 2, first_y - max(30, int(height * 0.031))),
+            (width // 2, first_y - max(26, int(height * 0.027))),
             spk_key,
             fill=spk_color,
             font=font_speaker,
             anchor="mm",
             stroke_width=3,
-            stroke_fill=(8, 10, 16, 245),
+            stroke_fill=(8, 10, 16, 240),
         )
 
     for i, line in enumerate(lines):
@@ -285,15 +305,78 @@ def _render_subtitle_overlay_png(
     return dst_img
 
 
-async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path) -> bool:
+def _render_atmosphere_tile_png(
+    dst_img: Path,
+    mode: str,
+    *,
+    width: int = DEFAULT_WIDTH,
+    height: int = DEFAULT_HEIGHT,
+) -> Path | None:
+    """Create a tiling vertical overlay (monsoon rain streaks for S01, or warm
+    subtle cafe dust/steam bokeh for S02+) scrolled smoothly across frames."""
+    try:
+        from PIL import Image, ImageDraw  # type: ignore
+    except Exception:
+        return None
+
+    tile_h = height * 2
+    layer = Image.new("RGBA", (width, tile_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    rng = random.Random(20261205 if mode == "rain" else 20261206)
+
+    if mode == "rain":
+        for _ in range(210):
+            x = rng.randint(0, width - 1)
+            y = rng.randint(0, tile_h - 1)
+            length = rng.randint(28, 72)
+            dx = -int(length * 0.22)
+            alpha = rng.randint(24, 62)
+            w = 2 if length > 52 else 1
+            for dy_off in (0, -tile_h, tile_h):
+                draw.line(
+                    [(x, y + dy_off), (x + dx, y + length + dy_off)],
+                    fill=(195, 222, 255, alpha),
+                    width=w,
+                )
+    else:
+        for _ in range(42):
+            x = rng.randint(40, width - 40)
+            y = rng.randint(40, tile_h - 40)
+            r = rng.randint(2, 6)
+            alpha = rng.randint(18, 44)
+            for dy_off in (0, -tile_h, tile_h):
+                draw.ellipse(
+                    (x - r, y - r + dy_off, x + r, y + r + dy_off),
+                    fill=(255, 214, 145, alpha),
+                )
+
+    layer.save(dst_img, format="PNG")
+    return dst_img
+
+
+async def _synthesize_edge_tts(
+    text: str,
+    voice: str,
+    out_mp3: Path,
+    *,
+    rate: str = "+0%",
+    pitch: str = "+0Hz",
+) -> bool:
     try:
         import edge_tts  # type: ignore
 
-        comm = edge_tts.Communicate(text, voice)
+        comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
         await comm.save(str(out_mp3))
         return out_mp3.is_file() and out_mp3.stat().st_size > 0
     except Exception:
         return False
+
+
+def _prepare_tts_text(dialogue: str) -> str:
+    """Normalize punctuation gently so Hindi neural TTS reads Hinglish naturally."""
+    txt = dialogue.strip()
+    txt = txt.replace("…", ", ").replace("—", ", ")
+    return txt
 
 
 def _resolve_cue_audio(
@@ -307,10 +390,10 @@ def _resolve_cue_audio(
     rehearsal_tts: bool,
 ) -> tuple[Path | None, bool, str]:
     """Resolve cue audio with strict priority:
-    1. voice-cues/{cue_id}.{wav,mp3,m4a} (Chatterbox cloned locked voices / studio takes)
-    2. table-read-samples/{cue_id}.mp3 (recorded table-read sample)
-    3. edge-tts rehearsal fallback ONLY if rehearsal_tts=True
-    Returns (path, is_rehearsal, source_kind).
+    1. voice-cues/{cue_id}.{wav,mp3,m4a} (Chatterbox cloned locked voices)
+    2. If rehearsal_tts=True: consistent per-character Hindi neural TTS
+       (never mixes incompatible scratch MP3s with TTS mid-scene!)
+    3. Otherwise table-read-samples/{cue_id}.mp3 when present.
     """
     voice_cues_dir = episode_dir / "voice-cues"
     for ext in ("wav", "mp3", "m4a"):
@@ -318,32 +401,45 @@ def _resolve_cue_audio(
         if cand.is_file() and cand.stat().st_size > 0:
             return cand, False, "voice_cue_locked"
 
+    if rehearsal_tts and dialogue.strip():
+        profile = REHEARSAL_VOICE_PROFILES.get(
+            speaker.strip().upper(),
+            {"voice": "hi-IN-MadhurNeural", "rate": "+0%", "pitch": "+0Hz"},
+        )
+        tts_mp3 = tmp_dir / f"tts_{tag}.mp3"
+        spoken_text = _prepare_tts_text(dialogue)
+        if asyncio.run(
+            _synthesize_edge_tts(
+                spoken_text,
+                profile["voice"],
+                tts_mp3,
+                rate=profile["rate"],
+                pitch=profile["pitch"],
+            )
+        ):
+            return tts_mp3, True, "rehearsal_tts_hindi_consistent"
+
     sample_mp3 = episode_dir / "table-read-samples" / f"{cue_id}.mp3"
     if sample_mp3.is_file() and sample_mp3.stat().st_size > 0:
         return sample_mp3, False, "table_read_sample"
 
-    if rehearsal_tts and dialogue.strip():
-        voice = REHEARSAL_VOICES.get(speaker.strip().upper(), "en-IN-PrabhatNeural")
-        tts_mp3 = tmp_dir / f"tts_{tag}.mp3"
-        if asyncio.run(_synthesize_edge_tts(dialogue.strip(), voice, tts_mp3)):
-            return tts_mp3, True, "rehearsal_tts"
-
     return None, False, "silent"
 
 
-def _master_cue_audio(
+def _master_cue_audio_wav(
     ffmpeg: str,
     src_audio: Path | None,
     dur: float,
     tmp_dir: Path,
     tag: str,
 ) -> tuple[Path, str, list[dict[str, Any]]]:
-    """Master clean 48kHz stereo -14 LUFS audio (NO pink-noise static hiss)."""
-    out_audio = tmp_dir / f"aud_{tag}.m4a"
-    wav_probe = tmp_dir / f"aud_{tag}.wav"
+    """Normalize cleanly into lossless 48kHz stereo WAV (no per-2s loudnorm
+    pumping and no lossy AAC re-concat clicks)."""
+    out_wav = tmp_dir / f"aud_{tag}.wav"
+    wav_probe = tmp_dir / f"probe_{tag}.wav"
 
     if src_audio is not None and src_audio.is_file():
-        fade_out_st = max(0.0, dur - 0.04)
+        fade_out_st = max(0.0, dur - 0.03)
         cmd = [
             ffmpeg,
             "-y",
@@ -352,17 +448,14 @@ def _master_cue_audio(
             "-af",
             f"aformat=sample_rates=48000:channel_layouts=stereo,"
             f"apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
-            f"afade=t=in:st=0:d=0.02,afade=t=out:st={fade_out_st:.3f}:d=0.04,"
-            f"loudnorm=I=-14:TP=-1.5:LRA=11",
+            f"afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_st:.3f}:d=0.03",
             "-ar",
             "48000",
             "-ac",
             "2",
             "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            str(out_audio),
+            "pcm_s16le",
+            str(out_wav),
         ]
     else:
         cmd = [
@@ -377,10 +470,8 @@ def _master_cue_audio(
             "-ac",
             "2",
             "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            str(out_audio),
+            "pcm_s16le",
+            str(out_wav),
         ]
     subprocess.run(cmd, capture_output=True, text=True, check=True)
 
@@ -403,60 +494,59 @@ def _master_cue_audio(
             except Exception:
                 dominant_mouth = "D"
 
-    return out_audio, dominant_mouth, mouth_cues
+    return out_wav, dominant_mouth, mouth_cues
 
 
-def _speaker_focus_motion(speaker: str, default_motion: str) -> str:
-    spk = speaker.strip().upper()
-    if spk == "GOLU":
-        return "focus_left"
-    if spk == "ROCKY":
-        return "focus_center"
-    if spk == "KHATTRI":
-        return "focus_right"
-    return default_motion
-
-
-def _ken_burns_filter(motion: str, frames: int, width: int, height: int, fps: int, dur: float) -> str:
-    n = max(frames, 1)
+def _ken_burns_filter(
+    motion: str,
+    frames: int,
+    width: int,
+    height: int,
+    fps: int,
+    dur: float,
+    *,
+    is_first: bool = False,
+    is_last: bool = False,
+    lightning_flash: bool = False,
+) -> str:
+    """Silky 4x super-sampled camera motion with ZERO per-cue black fades."""
+    n = max(frames - 1, 1)
     ease = f"(0.5-0.5*cos(PI*on/{n}))"
-    if motion == "focus_left":
-        z_expr = f"1.04+0.12*{ease}"
-        x_expr = "iw*0.24-(iw/zoom/2)"
-        y_expr = "ih*0.44-(ih/zoom/2)"
-    elif motion == "focus_right":
-        z_expr = f"1.04+0.12*{ease}"
-        x_expr = "iw*0.76-(iw/zoom/2)"
-        y_expr = "ih*0.44-(ih/zoom/2)"
-    elif motion == "focus_center":
-        z_expr = f"1.03+0.12*{ease}"
-        x_expr = "iw*0.50-(iw/zoom/2)"
-        y_expr = "ih*0.42-(ih/zoom/2)"
-    elif motion == "zoom_in_slow":
-        z_expr = f"1.0+0.10*{ease}"
-        x_expr = "iw/2-(iw/zoom/2)"
-        y_expr = "ih/2-(ih/zoom/2)"
-    elif motion == "zoom_out_slow":
-        z_expr = f"1.10-0.10*{ease}"
+    if motion == "zoom_out_slow":
+        z_expr = f"1.07-0.06*{ease}"
         x_expr = "iw/2-(iw/zoom/2)"
         y_expr = "ih/2-(ih/zoom/2)"
     elif motion == "pan_right":
-        z_expr = "1.07"
-        x_expr = f"(iw-iw/zoom)*{ease}"
+        z_expr = "1.05"
+        x_expr = f"(iw-iw/zoom)*(0.25+0.50*{ease})"
         y_expr = "ih/2-(ih/zoom/2)"
-    else:  # pan_left
-        z_expr = "1.07"
-        x_expr = f"(iw-iw/zoom)*(1-{ease})"
+    elif motion == "pan_left":
+        z_expr = "1.05"
+        x_expr = f"(iw-iw/zoom)*(0.75-0.50*{ease})"
         y_expr = "ih/2-(ih/zoom/2)"
-    fade_out_st = max(0.0, float(dur) - 0.18)
-    return (
-        f"scale={width*2}:{height*2}:force_original_aspect_ratio=increase,"
-        f"crop={width*2}:{height*2},"
-        f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps},"
-        f"vignette=PI/7,"
-        f"fade=t=in:st=0:d=0.18,fade=t=out:st={fade_out_st:.2f}:d=0.18,"
-        f"format=yuv420p"
-    )
+    else:  # zoom_in_slow / balanced center push
+        z_expr = f"1.01+0.06*{ease}"
+        x_expr = "iw/2-(iw/zoom/2)"
+        y_expr = "ih*0.47-(ih/zoom/2)"
+
+    up_w = width * 4
+    up_h = height * 4
+    parts = [
+        f"scale={up_w}:{up_h}:flags=lanczos:force_original_aspect_ratio=increase",
+        f"crop={up_w}:{up_h}",
+        f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps}",
+        "eq=contrast=1.03:saturation=1.06",
+        "vignette=PI/8",
+    ]
+    if lightning_flash:
+        parts.append("eq=brightness='if(between(t,0.25,0.42),0.20,0)':eval=frame")
+    if is_first:
+        parts.append("fade=t=in:st=0:d=0.25")
+    if is_last:
+        fade_out_st = max(0.0, float(dur) - 0.30)
+        parts.append(f"fade=t=out:st={fade_out_st:.2f}:d=0.30")
+    parts.append("format=yuv420p")
+    return ",".join(parts)
 
 
 def _expand_render_units(
@@ -469,11 +559,11 @@ def _expand_render_units(
     rehearsal_tts: bool,
     sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
 ) -> list[dict[str, Any]]:
-    """Expand blueprint shots into tightly-paced per-cue render units so
-    every spoken dialogue line gets its own synced subtitle + dynamic speaker
-    framing and zero dead silence."""
+    """Expand blueprint shots into tightly-paced per-cue render units with
+    consistent voice selection and zero dead silence."""
     units: list[dict[str, Any]] = []
     elapsed = 0.0
+    cycle_motions = ("zoom_in_slow", "pan_right", "zoom_out_slow", "pan_left")
     for shot in full_plan.get("shots") or []:
         if sample_clip and shot.get("shot_id") == "TITLE-CARD":
             continue
@@ -490,21 +580,23 @@ def _expand_render_units(
             )
             if src_aud is not None:
                 spoken_sec = _probe_audio_seconds(ffmpeg, src_aud)
-                dur = round(max(1.8, spoken_sec + 0.40), 2)
+                dur = round(max(1.6, spoken_sec + 0.32), 2)
             else:
                 dur = float(max(2, int(shot.get("duration_seconds") or 3)))
                 if sample_clip:
                     dur = min(dur, 3.0)
             if sample_clip and elapsed > 0 and elapsed + dur > sample_seconds + 2.0:
                 return units
+            motion = cycle_motions[len(units) % len(cycle_motions)]
             units.append(
                 {
                     "shot_id": shot["shot_id"],
+                    "scene": str(shot.get("scene") or ""),
                     "cue_id": cid,
                     "speaker": speaker,
                     "dialogue": dialogue,
                     "image": shot["image"],
-                    "motion_effect": _speaker_focus_motion(speaker, str(shot.get("motion_effect") or "zoom_in_slow")),
+                    "motion_effect": motion,
                     "duration_seconds": dur,
                     "src_audio": src_aud,
                     "rehearsal_tts": is_reh,
@@ -527,8 +619,9 @@ def render_mp4(
     height: int = DEFAULT_HEIGHT,
     fps: int = DEFAULT_FPS,
 ) -> dict[str, Any]:
-    plan = build_render_plan(episode_dir, sample_clip=sample_clip)
-    full_plan = build_render_plan(episode_dir, sample_clip=False) if sample_clip else plan
+    ep_dir = episode_dir.resolve()
+    plan = build_render_plan(ep_dir, sample_clip=sample_clip)
+    full_plan = build_render_plan(ep_dir, sample_clip=False) if sample_clip else plan
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
         return {
@@ -548,24 +641,36 @@ def render_mp4(
     voice_sources: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
+        rain_tile = _render_atmosphere_tile_png(
+            tmp_dir / "rain_tile.png", "rain", width=width, height=height
+        )
+        motes_tile = _render_atmosphere_tile_png(
+            tmp_dir / "motes_tile.png", "motes", width=width, height=height
+        )
+
         units = _expand_render_units(
             ffmpeg,
-            episode_dir,
+            ep_dir,
             full_plan,
             tmp_dir,
             sample_clip=sample_clip,
             rehearsal_tts=rehearsal_tts,
         )
-        segment_paths: list[Path] = []
+        video_segments: list[Path] = []
+        audio_segments: list[Path] = []
+        total_units = len(units)
+        total_dur = sum(float(u["duration_seconds"]) for u in units)
+
         for idx, unit in enumerate(units):
             src_img = ROOT / unit["image"]
             if not src_img.is_file():
                 return {"ok": False, "reason": f"missing_image:{unit['image']}", "plan": plan}
             dur = float(unit["duration_seconds"])
             tag = f"{idx:03d}"
-            aud_path, mouth_shape, _mouth_cues = _master_cue_audio(
+            aud_wav, mouth_shape, _mouth_cues = _master_cue_audio_wav(
                 ffmpeg, unit["src_audio"], dur, tmp_dir, tag
             )
+            audio_segments.append(aud_wav)
             rehearsal_tts_used = rehearsal_tts_used or bool(unit["rehearsal_tts"])
             visemes_used.append(mouth_shape)
             voice_sources.append(str(unit["audio_kind"]))
@@ -578,107 +683,205 @@ def render_mp4(
                 height=height,
             )
 
-            seg = tmp_dir / f"seg_{idx:03d}.mp4"
+            seg_vid = tmp_dir / f"vseg_{idx:03d}.mp4"
             frames = max(1, int(round(dur * fps)))
-            animated_clip = episode_dir / "animated-cues" / f"{unit['cue_id']}.mp4"
+            animated_clip = ep_dir / "animated-cues" / f"{unit['cue_id']}.mp4"
             has_neural_clip = animated_clip.is_file() and animated_clip.stat().st_size > 1024
+            is_first = idx == 0
+            is_last = idx == total_units - 1
+            is_rain = unit["scene"] == "S01"
+            is_lightning = unit["shot_id"] == "S01-B"
+
             if has_neural_clip:
-                fade_out_st = max(0.25, dur - 0.18)
                 vid_in_flags = ["-stream_loop", "-1", "-i", str(animated_clip)]
-                vf_bg = (
-                    f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height},fps={fps},vignette=PI/7,"
-                    f"fade=t=in:st=0:d=0.18,fade=t=out:st={fade_out_st:.2f}:d=0.18,"
-                    f"format=yuv420p"
-                )
+                vf_parts = [
+                    f"scale={width}:{height}:force_original_aspect_ratio=increase",
+                    f"crop={width}:{height}",
+                    f"fps={fps}",
+                    "vignette=PI/8",
+                ]
+                if is_first:
+                    vf_parts.append("fade=t=in:st=0:d=0.25")
+                if is_last:
+                    vf_parts.append(f"fade=t=out:st={max(0.0, dur - 0.30):.2f}:d=0.30")
+                vf_parts.append("format=yuv420p")
+                vf_bg = ",".join(vf_parts)
             else:
                 vid_in_flags = ["-loop", "1", "-i", str(src_img)]
-                vf_bg = _ken_burns_filter(unit["motion_effect"], frames, width, height, fps, dur)
+                vf_bg = _ken_burns_filter(
+                    unit["motion_effect"],
+                    frames,
+                    width,
+                    height,
+                    fps,
+                    dur,
+                    is_first=is_first,
+                    is_last=is_last,
+                    lightning_flash=is_lightning,
+                )
+
+            atmo_tile = rain_tile if is_rain else motes_tile
+            inputs = [*vid_in_flags]
+            filter_chains = [f"[0:v]{vf_bg}[bg0]"]
+            last_label = "[bg0]"
+            in_idx = 1
+
+            if atmo_tile is not None and atmo_tile.is_file():
+                inputs.extend(["-loop", "1", "-i", str(atmo_tile)])
+                scroll_px = 520 if is_rain else 45
+                dy_expr = (
+                    f"mod(t*{scroll_px},{height})-{height}"
+                    if is_rain
+                    else f"-mod(t*{scroll_px},{height})"
+                )
+                filter_chains.append(
+                    f"{last_label}[{in_idx}:v]overlay=x=0:y='{dy_expr}':shortest=1[bg1]"
+                )
+                last_label = "[bg1]"
+                in_idx += 1
 
             if sub_png is not None and sub_png.is_file():
-                cmd = [
-                    ffmpeg,
-                    "-y",
-                    *vid_in_flags,
-                    "-loop",
-                    "1",
-                    "-i",
-                    str(sub_png),
-                    "-i",
-                    str(aud_path),
-                    "-t",
-                    f"{dur:.3f}",
-                    "-filter_complex",
-                    f"[0:v]{vf_bg}[bg];[bg][1:v]overlay=0:0:shortest=1,format=yuv420p[v]",
-                    "-map",
-                    "[v]",
-                    "-map",
-                    "2:a",
-                    "-c:v",
-                    "libx264",
-                    "-crf",
-                    "18",
-                    "-preset",
-                    "medium",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-c:a",
-                    "aac",
-                    "-shortest",
-                    str(seg),
-                ]
-            else:
-                cmd = [
-                    ffmpeg,
-                    "-y",
-                    *vid_in_flags,
-                    "-i",
-                    str(aud_path),
-                    "-t",
-                    f"{dur:.3f}",
-                    "-vf",
-                    vf_bg,
-                    "-c:v",
-                    "libx264",
-                    "-crf",
-                    "18",
-                    "-preset",
-                    "medium",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-c:a",
-                    "aac",
-                    "-shortest",
-                    str(seg),
-                ]
+                inputs.extend(["-loop", "1", "-i", str(sub_png)])
+                filter_chains.append(
+                    f"{last_label}[{in_idx}:v]overlay=0:0:shortest=1[vout]"
+                )
+                last_label = "[vout]"
+                in_idx += 1
+
+            filter_chains.append(f"{last_label}format=yuv420p[vfinal]")
+            cmd = [
+                ffmpeg,
+                "-y",
+                *inputs,
+                "-t",
+                f"{dur:.3f}",
+                "-filter_complex",
+                ";".join(filter_chains),
+                "-map",
+                "[vfinal]",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "18",
+                "-preset",
+                "medium",
+                "-pix_fmt",
+                "yuv420p",
+                str(seg_vid),
+            ]
             proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
             if proc.returncode != 0:
                 return {"ok": False, "reason": f"ffmpeg_segment_failed:{proc.stderr[-300:]}", "plan": plan}
-            segment_paths.append(seg)
+            video_segments.append(seg_vid)
 
-        concat_txt = tmp_dir / "concat.txt"
-        concat_txt.write_text(
-            "".join(f"file '{p.as_posix()}'\n" for p in segment_paths),
+        vconcat_txt = tmp_dir / "vconcat.txt"
+        vconcat_txt.write_text(
+            "".join(f"file '{p.as_posix()}'\n" for p in video_segments),
             encoding="utf-8",
         )
-        mux_cmd = [
+        full_video = tmp_dir / "full_video.mp4"
+        v_mux = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(vconcat_txt),
+                "-c:v",
+                "copy",
+                str(full_video),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if v_mux.returncode != 0:
+            return {"ok": False, "reason": f"ffmpeg_vconcat_failed:{v_mux.stderr[-300:]}", "plan": plan}
+
+        aconcat_txt = tmp_dir / "aconcat.txt"
+        aconcat_txt.write_text(
+            "".join(f"file '{p.as_posix()}'\n" for p in audio_segments),
+            encoding="utf-8",
+        )
+        speech_wav = tmp_dir / "speech_full.wav"
+        a_mux = subprocess.run(
+            [
+                ffmpeg,
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                str(aconcat_txt),
+                "-c:a",
+                "pcm_s16le",
+                str(speech_wav),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if a_mux.returncode != 0:
+            return {"ok": False, "reason": f"ffmpeg_aconcat_failed:{a_mux.stderr[-300:]}", "plan": plan}
+
+        # Mix speech cleanly with soft warm monsoon/cafe pad bed -> single continuous AAC master
+        master_cmd = [
             ffmpeg,
             "-y",
-            "-f",
-            "concat",
-            "-safe",
-            "0",
             "-i",
-            str(concat_txt),
-            "-c",
+            str(full_video),
+            "-i",
+            str(speech_wav),
+            "-f",
+            "lavfi",
+            "-t",
+            f"{max(1.0, total_dur):.3f}",
+            "-i",
+            f"sine=frequency=146.83:sample_rate=48000",
+            "-f",
+            "lavfi",
+            "-t",
+            f"{max(1.0, total_dur):.3f}",
+            "-i",
+            f"sine=frequency=220.00:sample_rate=48000",
+            "-f",
+            "lavfi",
+            "-t",
+            f"{max(1.0, total_dur):.3f}",
+            "-i",
+            f"anoisesrc=color=pink:amplitude=0.04:sample_rate=48000",
+            "-filter_complex",
+            "[2:a][3:a]amix=inputs=2:duration=shortest,lowpass=f=320,volume=0.055[pad];"
+            "[4:a]lowpass=f=480,highpass=f=90,volume=0.14[rain];"
+            "[pad][rain]amix=inputs=2:duration=shortest,aformat=sample_rates=48000:channel_layouts=stereo,"
+            "afade=t=in:st=0:d=0.5,afade=t=out:st="
+            f"{max(0.5, total_dur - 0.6):.2f}:d=0.6[bed];"
+            "[1:a]acompressor=threshold=-18dB:ratio=3:attack=15:release=180,volume=1.15[vox];"
+            "[vox][bed]amix=inputs=2:duration=first:weights=1.0 0.25:normalize=0,"
+            "loudnorm=I=-14:TP=-1.5:LRA=11[aout]",
+            "-map",
+            "0:v",
+            "-map",
+            "[aout]",
+            "-c:v",
             "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
             "-movflags",
             "+faststart",
             str(out_path),
         ]
-        proc = subprocess.run(mux_cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(master_cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0:
-            return {"ok": False, "reason": f"ffmpeg_mux_failed:{proc.stderr[-300:]}", "plan": plan}
+            return {"ok": False, "reason": f"ffmpeg_master_failed:{proc.stderr[-300:]}", "plan": plan}
 
     qc_bounds = {"min_duration_sec": 20.0, "max_duration_sec": 60.0} if sample_clip else {}
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
@@ -686,7 +889,7 @@ def render_mp4(
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
         "ok": bool(qc.get("ok")),
         "output": str(out_path),
-        "render_tier": "V4_CLEAN_CINEMA_CUT_SUBTITLES_NO_HUD_CLUTTER",
+        "render_tier": "V5_CINEMA_NO_BLACK_FLASH_HINDI_VOICES_ATMO_MASTER",
         "cues_rendered": len(voice_sources),
         "voice_sources": voice_sources,
         "rehearsal_only": bool(rehearsal_tts_used),

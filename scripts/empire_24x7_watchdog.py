@@ -75,18 +75,21 @@ AUTO_HEAL_WORKFLOWS = frozenset({
 TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
 
+_AUTO_EMOJIS = ("🛸", "⚡", "🚀", "🔥", "⚙️", "📡")
+_MATRIX_EMOJIS = ("📡", "🎯", "🛰️", "🧭")
+
 _GREEN_LINES = (
-    "Auto-system full speed par — sirf dekhne ke liye update, koi manual kaam nahi ⚡",
-    "Sab pipelines green & zero manual — Sovereign Army 24×7 khud sambhal rahi hai 🛸",
-    "Har pillar ka real score & live sync tight hai — tension free raho 🔥",
-    "Zero manual, full auto — research se render & audit tak sab smooth chal raha hai ⚙️",
-    "Live heartbeat OK — sirf glance karo, baaki sab 24×7 auto chal raha hai ✅",
-    "Clean, tested & auto-audited — har lane apni real progress report kar rahi hai 📡",
+    "Sirf dekhne ke liye — sab 24×7 auto chal raha hai",
+    "Zero manual — Sovereign Army sab auto sambhal rahi hai",
+    "Real score live & tight — bilkul tension free raho",
+    "Auto-clean, test & sync sab green chal raha hai",
+    "24×7 live heartbeat OK — bas glance karo & relax karo",
+    "Har lane auto-ready — zero manual action required",
 )
 
 _HEALED_LINES = (
-    "Chhota issue aaya tha, Sovereign Army ne khud auto-heal karke pehle se bhi tagda green kar diya — zero manual ⚡",
-    "Transient glitch auto-fixed by Sovereign Army — system wapas pehle se bhi tagda aur full speed par hai 🛠️",
+    "Sovereign Army ne auto-heal karke pehle se bhi tagda green kar diya",
+    "Glitch auto-fixed by Sovereign Army — wapas pehle se bhi tagda speed",
 )
 
 
@@ -533,44 +536,47 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         else "Read-Only Ready"
     )
     lines = [
-        f"🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD* (`{ov_pct}%` `{ov_lvl}`)",
+        f"{_AUTO_EMOJIS[seed % len(_AUTO_EMOJIS)]} *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD* • `{ov_pct}%` `{ov_lvl}`",
         status_note,
-        f"⚡ *Worker:* {render_badge}{heal_tag} (`{cloud_line}`) • *CI:* `{wf_line}` • *Tokens:* `{tok_line}`",
+        f"{render_badge}{heal_tag} • *CI:* `{wf_line}` • *Tok:* `{tok_line}` • `{cloud_line}`",
         f"🔄 *Auto-Update:* `{upd_line}` • *Free GPU:* `{gpu_line}`",
         f"📈 *Analytics:* `{an_line}` • *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}`",
-        f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
+        f"🧠 *Team Research:* `{str(intel.get('research_highlight', 'Active'))[:58]}`",
         "",
-        f"📡 *PILLAR RATING MATRIX* (`Avg {prod_pct}%`)",
-        _pillar_line("CH1", "CH1"),
-        _pillar_line("CH3", "CH3"),
-        _pillar_line("IG", "Instagram"),
-        _pillar_line("FB", "Facebook"),
-        _pillar_line("CH2", "CH2"),
-        _pillar_line("TRD", "Trading"),
-        f"🔖 `View-Only • Zero Manual` • `{mode}` • `SIG:{snapshot.get('fingerprint', '0000')}`",
+        f"{_MATRIX_EMOJIS[seed % len(_MATRIX_EMOJIS)]} *PILLAR RATING MATRIX* (`Avg {prod_pct}%`)",
+        (
+            f"🏆 `CH1 {pillars['CH1']['percent']}% {pillars['CH1']['level']}` • "
+            f"`CH3 {pillars['CH3']['percent']}% {pillars['CH3']['level']}` • "
+            f"`IG {pillars['Instagram']['percent']}% {pillars['Instagram']['level']}`"
+        ),
+        (
+            f"💎 `FB {pillars['Facebook']['percent']}% {pillars['Facebook']['level']}` • "
+            f"`CH2 {pillars['CH2']['percent']}% {pillars['CH2']['level']} ({pillars['CH2']['note'].split(' + ')[0]})` • "
+            f"🔒 `TRD {pillars['Trading']['percent']}% {pillars['Trading']['level']}`"
+        ),
+        f"👁️ `View-Only • Zero Manual` • `{mode}` • `SIG:{snapshot.get('fingerprint', '0000')}`",
     ]
     return "\n".join(lines)
 
 
 def build_separate_pillar_notifications(snapshot: dict[str, Any]) -> list[str]:
-    """Short varied view-only alerts with real percentages & levels."""
+    """Ultra-short varied view-only alerts with auto-emoji, real % & level."""
     intel = snapshot.get("sovereign_intel") or {}
     prog = intel.get("empire_progress") or {}
     growth = intel.get("growth_repair_loop") or {}
     treasury = intel.get("treasury_vault") or {}
     hiring = intel.get("hiring") or {}
     seed = int((snapshot.get("fingerprint") or "0")[:4], 16)
-    salutation = ("Bhai", "Owner", "Update")[seed % 3]
+    salutation = ("Bhai", "Owner", "Auto")[seed % 3]
+    ico = _AUTO_EMOJIS[seed % len(_AUTO_EMOJIS)]
     alerts = [
         (
-            f"📊 *{salutation} // View-Only Tight QC:* "
-            f"`{prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}` • "
-            f"`{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)}` "
-            f"(Repaired:{growth.get('repaired_and_passed', 0)} • Purged:{growth.get('purged_trash', 0)})"
+            f"{ico} *{salutation} • Tight QC:* `{prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}` "
+            f"`{growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)}` (Fix:{growth.get('repaired_and_passed', 0)}/Del:{growth.get('purged_trash', 0)}) • _View-Only_"
         ),
         (
-            f"🏦 *{salutation} // {treasury.get('empire_total_layers', 170)}-Layer Vault:* "
-            f"`LOCKED` • `{hiring.get('total_empire_workforce', 200)} Vetted Crew` • _Zero manual action needed_"
+            f"🏦 *{salutation} • {treasury.get('empire_total_layers', 170)}-Layer Vault:* `LOCKED` • "
+            f"`{hiring.get('total_empire_workforce', 200)} Crew` • _Zero Manual_"
         ),
     ]
     for u_msg in (growth.get("unlist_notifications") or []):

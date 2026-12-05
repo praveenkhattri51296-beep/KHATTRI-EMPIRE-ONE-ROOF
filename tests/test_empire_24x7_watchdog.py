@@ -48,7 +48,7 @@ class Empire24x7WatchdogTests(unittest.TestCase):
         self.assertIn("Monetization:", hud)
         self.assertGreaterEqual(len(watchdog.WATCHED_WORKFLOWS), 12)
         self.assertIn("Team Research:", hud)
-        self.assertLessEqual(len(hud.splitlines()), 18)
+        self.assertLessEqual(len(hud.splitlines()), 12)
 
         healed_snap = dict(snap, render={"ok": True, "healed": True, "cloud_percent": 80})
         healed_hud = watchdog.format_scifi_hud(healed_snap)

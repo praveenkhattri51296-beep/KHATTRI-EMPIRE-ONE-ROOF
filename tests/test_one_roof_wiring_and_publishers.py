@@ -74,6 +74,14 @@ class OneRoofWiringAndPublishersTests(unittest.TestCase):
             with self.assertRaises(facebook_graph_publish.FacebookPublishRefused):
                 facebook_graph_publish.publish_video(video, dry_run=False)
 
+        with patch.dict(os.environ, {"IG_GRAPH_ACCESS_TOKEN": "", "IG_BUSINESS_ACCOUNT_ID": ""}, clear=False):
+            with self.assertRaises(instagram_graph_publish.InstagramPublishRefused):
+                instagram_graph_publish.verify_credentials()
+
+        with patch.dict(os.environ, {"FB_PAGE_ACCESS_TOKEN": "", "FB_PAGE_ID": ""}, clear=False):
+            with self.assertRaises(facebook_graph_publish.FacebookPublishRefused):
+                facebook_graph_publish.verify_credentials()
+
     def test_one_roof_gmail_notifier_sanitized_dry_run_and_missing_creds(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             state_file = Path(tmp) / "gmail_state.json"

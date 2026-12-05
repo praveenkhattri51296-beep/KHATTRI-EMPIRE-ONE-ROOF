@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T09:08:08+00:00",
+  "updated_at_utc": "2026-12-05T09:17:18+00:00",
   "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -64,7 +64,7 @@
     },
     {
       "source": "BBC Technology",
-      "title": "Meet the face behind a viral AI chatbot"
+      "title": "Anthropic investor warns of 'human extinction' threat from AI"
     },
     {
       "source": "Hacker News",

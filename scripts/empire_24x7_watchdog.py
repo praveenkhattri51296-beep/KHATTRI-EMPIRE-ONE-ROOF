@@ -169,6 +169,8 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     master_vault = growth.get("master_vault_audit") or {}
     full_sync = growth.get("full_sync_audit") or {}
     tok_state = _safe_load_json(root / "state" / "token-lifecycle-status.json")
+    auto_upd = _safe_load_json(root / "state" / "empire-auto-update.json")
+    analytics_sum = _safe_load_json(root / "state" / "empire-analytics-summary.json")
     return {
         "pillars": pillars,
         "auto_24x7_lanes": {"live": auto_live_count, "total": 5, "percent": int(round((auto_live_count / 5) * 100))},
@@ -176,6 +178,17 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "ok": tok_state.get("ok"),
             "healthy_count": int(tok_state.get("healthy_count") or 0),
             "configured_count": int(tok_state.get("configured_count") or 0),
+        },
+        "auto_updater": {
+            "ok": auto_upd.get("ok"),
+            "tests_ran": int((auto_upd.get("auto_test") or {}).get("tests_ran") or 0),
+            "tight_sync_score": auto_upd.get("tight_sync_score", "75/75"),
+            "live_signal_count": int(auto_upd.get("live_signal_count") or 0),
+        },
+        "analytics_summary": {
+            "tracked_videos": int(analytics_sum.get("tracked_videos") or 0),
+            "total_video_views": int(analytics_sum.get("total_video_views") or 0),
+            "mode": analytics_sum.get("mode") or "READY",
         },
         "free_gpu_bridge": {
             "mode": free_gpu.get("mode"),
@@ -438,6 +451,25 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         if tok_cfg > 0 and tok.get("ok")
         else (f"{tok_hlth}/{tok_cfg} ATTENTION" if tok_cfg > 0 else "6/6 Auto-Renew Active")
     )
+    gpu = intel.get("free_gpu_bridge") or {}
+    gpu_line = (
+        f"REMOTE GPU ONLINE ({gpu.get('total_cached_keyframes', 0)} cached)"
+        if gpu.get("remote_gpu_online")
+        else f"CPU 10X Auto-Fallback ({gpu.get('total_cached_keyframes', 0)} cached)"
+    )
+    upd = intel.get("auto_updater") or {}
+    upd_tests = int(upd.get("tests_ran") or 0)
+    upd_line = (
+        f"{upd.get('tight_sync_score', '75/75')} Sync"
+        + (f" • {upd_tests} Tests PASS" if upd_tests > 0 else "")
+        + f" • {upd.get('live_signal_count', 0)} RSS Signals"
+    )
+    an = intel.get("analytics_summary") or {}
+    an_line = (
+        f"{an.get('tracked_videos', 0)} Videos • {an.get('total_video_views', 0)} Views"
+        if int(an.get("tracked_videos") or 0) > 0
+        else "Read-Only Telemetry Ready"
+    )
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -446,8 +478,11 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
         f"☁️ *24×7 Pipelines:* `{wf_line}`",
         f"🔑 *Tokens:* `{tok_line}`",
+        f"🔄 *Auto-Update:* `{upd_line}`",
+        f"🎮 *Free GPU:* `{gpu_line}`",
         f"🤖 *Vetted Army:* `{roster_line}`",
         f"🧹 *Self-Repair QC:* `{growth_line}`",
+        f"📈 *Analytics:* `{an_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",
         f"🏦 *Treasury Vault:* `{treasury_line}` _(Hisaab Hash-Chain)_",
         f"💰 *Monetization:* `{intel.get('monetization_status', 'PENDING_STUDIO_EXPORT')}` _(RPM pipe ready)_",

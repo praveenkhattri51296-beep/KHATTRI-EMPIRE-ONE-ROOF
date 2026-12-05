@@ -1,16 +1,16 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T03:16:52+00:00",
+  "updated_at_utc": "2026-12-05T03:24:45+00:00",
   "ok": true,
   "auto_clean": {
     "ok": true,
     "removed_files": 0,
-    "removed_dirs": 0
+    "removed_dirs": 6
   },
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 56,
+    "tests_ran": 77,
     "returncode": 0
   },
   "tight_sync_score": "75/75",
@@ -28,29 +28,13 @@
     "healthy_count": 6,
     "configured_count": 6
   },
-  "live_signal_count": 5,
-  "top_live_signals": [
-    {
-      "source": "NASA Breaking",
-      "title": "Sols 5091-5096: The Little Camera That Could"
-    },
-    {
-      "source": "NASA Breaking",
-      "title": "Artemis III Crew Inspects Orion"
-    },
-    {
-      "source": "NASA Breaking",
-      "title": "NASA, Italy to Provide Update on Moon Base Plans"
-    },
-    {
-      "source": "NASA Breaking",
-      "title": "NASA Volunteers Tracked Artemis II, Could Help Future Missions"
-    },
-    {
-      "source": "NASA Breaking",
-      "title": "APOD: 2026 December 4 \u2013 Northern Mercury from BepiColombo"
-    }
-  ],
+  "analytics_summary": {
+    "mode": "OFFLINE_CACHED",
+    "tracked_videos": 0,
+    "total_video_views": 0
+  },
+  "live_signal_count": 0,
+  "top_live_signals": [],
   "honesty_boundaries": {
     "exposes_secrets": false,
     "authorizes_publish": false,

@@ -48,8 +48,19 @@ class EmpireAutoUpdaterTests(unittest.TestCase):
             self.assertTrue(doc["panel_ok"])
             self.assertGreaterEqual(doc["ig_topic_count"], 18)
             self.assertGreaterEqual(doc["ch3_feed_count"], 7)
+            self.assertIn("analytics_summary", doc)
             self.assertFalse(doc["honesty_boundaries"]["exposes_secrets"])
             self.assertFalse(doc["honesty_boundaries"]["authorizes_publish"])
+
+    def test_diverse_top_signals_picks_unique_sources_first(self) -> None:
+        items = [
+            {"source_name": "NASA Breaking", "title": "N1"},
+            {"source_name": "NASA Breaking", "title": "N2"},
+            {"source_name": "BBC Technology", "title": "B1"},
+            {"source_name": "Hacker News", "title": "H1"},
+        ]
+        top = updater._diverse_top_signals(items, limit=3)
+        self.assertEqual([t["source"] for t in top], ["NASA Breaking", "BBC Technology", "Hacker News"])
 
 
 if __name__ == "__main__":

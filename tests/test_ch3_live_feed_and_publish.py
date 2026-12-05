@@ -62,6 +62,16 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             self.assertEqual(draft1["edition_index"], 1)
             self.assertEqual(draft2["edition_index"], 2)
 
+    def test_interleave_by_source_rotates_all_feeds_fairly(self) -> None:
+        raw = [
+            {"source_name": "NASA Breaking", "title": "N1", "url": "https://nasa.gov/1", "summary": "a"},
+            {"source_name": "NASA Breaking", "title": "N2", "url": "https://nasa.gov/2", "summary": "b"},
+            {"source_name": "BBC Technology", "title": "B1", "url": "https://bbc.co.uk/1", "summary": "c"},
+            {"source_name": "Hacker News", "title": "H1", "url": "https://hn.org/1", "summary": "d"},
+        ]
+        mixed = ch3_live_feed.interleave_by_source(raw)
+        self.assertEqual([m["title"] for m in mixed], ["N1", "B1", "H1", "N2"])
+
     def test_ch3_youtube_publish_preflight_passes_with_loaded_voice_identity(self) -> None:
         items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")
         with tempfile.TemporaryDirectory() as tmp:

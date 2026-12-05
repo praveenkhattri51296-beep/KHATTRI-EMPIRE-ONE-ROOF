@@ -82,6 +82,33 @@ def parse_rss_items(xml_bytes: bytes, source_name: str) -> list[dict[str, str]]:
     return items
 
 
+def interleave_by_source(items: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Round-robin interleave items across source_name so every feed gets rotated."""
+    if len(items) <= 1:
+        return list(items)
+    buckets: dict[str, list[dict[str, str]]] = {}
+    order: list[str] = []
+    for item in items:
+        src = str(item.get("source_name") or "")
+        if src not in buckets:
+            buckets[src] = []
+            order.append(src)
+        buckets[src].append(item)
+    interleaved: list[dict[str, str]] = []
+    idx = 0
+    while True:
+        added = False
+        for src in order:
+            bucket = buckets[src]
+            if idx < len(bucket):
+                interleaved.append(bucket[idx])
+                added = True
+        if not added:
+            break
+        idx += 1
+    return interleaved
+
+
 def fetch_live_items(feeds: tuple[tuple[str, str], ...] = LIVE_FEEDS, timeout: int = 12) -> list[dict[str, str]]:
     collected: list[dict[str, str]] = []
     headers = {"User-Agent": "DeepTraceResearchDesk/1.0 (+https://github.com/praveenkhattri51296-beep/youtube-uploader)"}
@@ -93,7 +120,7 @@ def fetch_live_items(feeds: tuple[tuple[str, str], ...] = LIVE_FEEDS, timeout: i
             collected.extend(parse_rss_items(raw, name))
         except Exception:  # noqa: BLE001
             continue
-    return collected
+    return interleave_by_source(collected)
 
 
 def _split_sentences(text: str) -> list[str]:

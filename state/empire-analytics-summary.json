@@ -1,0 +1,23 @@
+{
+  "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
+  "updated_at_utc": "2026-12-05T03:24:45+00:00",
+  "ok": true,
+  "mode": "OFFLINE_CACHED",
+  "tracked_videos": 0,
+  "total_video_views": 0,
+  "total_likes": 0,
+  "channels": {},
+  "self_improve": {
+    "evaluated_count": 0,
+    "masterpieces": 0,
+    "underperformer_unlist_candidates": 0,
+    "measured_for_quorum": 0,
+    "quorum_unlist_candidates": 0
+  },
+  "honesty_boundaries": {
+    "read_only": true,
+    "exposes_secrets": false,
+    "auto_unlist_live_youtube": false,
+    "authorizes_publish": false
+  }
+}

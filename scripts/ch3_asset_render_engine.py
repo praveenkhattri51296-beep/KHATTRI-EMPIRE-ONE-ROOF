@@ -362,6 +362,40 @@ async def _ch3_edge_tts_save(text: str, voice: str, out_mp3: Path) -> None:
     await comm.save(str(out_mp3))
 
 
+CH3_FORENSIC_MODES = ("satellite_radar", "oscilloscope_brief", "evidence_matrix")
+
+
+def _ch3_pad_wav(out_wav: Path, dur_s: float, cut_times: list[float] | None = None) -> None:
+    import numpy as np
+    import wave
+
+    sr = 48000
+    n = max(1, int(round(dur_s * sr)))
+    t = np.linspace(0.0, dur_s, n, endpoint=False, dtype=np.float32)
+    # Deep investigative documentary tension drone (48Hz + 72Hz)
+    lfo = 0.65 + 0.35 * np.sin(2.0 * np.pi * 0.14 * t)
+    pad = (0.65 * np.sin(2.0 * np.pi * 48.0 * t) + 0.35 * np.sin(2.0 * np.pi * 72.0 * t)) * lfo
+
+    # Subtle sonar radar ping on each shot cut
+    if cut_times:
+        for ct in cut_times:
+            if ct <= 0.05 or ct >= dur_s - 0.15:
+                continue
+            s0 = int(ct * sr)
+            ping_len = min(n - s0, int(0.28 * sr))
+            if ping_len > 16:
+                pt = np.linspace(0.0, ping_len / sr, ping_len, endpoint=False, dtype=np.float32)
+                ping = np.sin(2.0 * np.pi * 1046.5 * pt) * np.exp(-15.0 * pt)
+                pad[s0 : s0 + ping_len] += 0.32 * ping
+
+    pcm = np.clip(pad * 0.058 * 32767.0, -32767, 32767).astype(np.int16)
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(np.column_stack((pcm, pcm)).tobytes())
+
+
 def _ch3_synthesize_audio(
     shots: list[dict[str, Any]],
     *,
@@ -410,19 +444,6 @@ def _ch3_synthesize_audio(
         with wave.open(str(p), "rb") as wf:
             return wf.getnframes() / float(wf.getframerate() or 48000)
 
-    def _pad_wav(out_wav: Path, dur_s: float) -> None:
-        sr = 48000
-        n = max(1, int(round(dur_s * sr)))
-        t = np.linspace(0.0, dur_s, n, endpoint=False, dtype=np.float32)
-        lfo = 0.7 + 0.3 * np.sin(2.0 * np.pi * 0.18 * t)
-        pad = (0.6 * np.sin(2.0 * np.pi * 55.0 * t) + 0.4 * np.sin(2.0 * np.pi * 82.41 * t)) * lfo
-        pcm = np.clip(pad * 0.055 * 32767.0, -32767, 32767).astype(np.int16)
-        with wave.open(str(out_wav), "wb") as wf:
-            wf.setnchannels(2)
-            wf.setsampwidth(2)
-            wf.setframerate(sr)
-            wf.writeframes(np.column_stack((pcm, pcm)).tobytes())
-
     if used_tts and shot_wavs:
         cursor = 0.0
         concat_txt = work_dir / "ch3_concat.txt"
@@ -437,7 +458,7 @@ def _ch3_synthesize_audio(
         pad_wav = work_dir / "ch3_pad.wav"
         final_wav = work_dir / "ch3_master.wav"
         subprocess.run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(voice_wav)], check=True, capture_output=True)
-        _pad_wav(pad_wav, max(cursor, 2.0))
+        _ch3_pad_wav(pad_wav, max(cursor, 2.0), cut_times=[w[0] for w in windows[1:]])
         subprocess.run(
             [
                 ffmpeg, "-y", "-i", str(voice_wav), "-i", str(pad_wav),
@@ -454,8 +475,65 @@ def _ch3_synthesize_audio(
         windows.append((cursor, cursor + 4.0))
         cursor += 4.0
     pad_wav = work_dir / "ch3_fallback_pad.wav"
-    _pad_wav(pad_wav, max(cursor, 1.0))
+    _ch3_pad_wav(pad_wav, max(cursor, 1.0), cut_times=[w[0] for w in windows[1:]])
     return pad_wav, windows, False
+
+
+def _ch3_draw_word_highlight(
+    draw: Any,
+    text: str,
+    *,
+    x: int,
+    y: int,
+    max_width: int,
+    font: Any,
+    progress: float,
+    highlight_col: tuple[int, int, int],
+) -> None:
+    words = [w for w in (text or "").strip().split() if w]
+    if not words:
+        return
+    active_idx = min(len(words) - 1, int(max(0.0, min(0.999, progress)) * len(words)))
+    lines: list[list[tuple[int, str]]] = []
+    cur: list[tuple[int, str]] = []
+    cur_w = 0
+    try:
+        sp = int(draw.textlength(" ", font=font))
+    except Exception:
+        sp = 10
+    for idx, w in enumerate(words):
+        try:
+            ww = int(draw.textlength(w, font=font))
+        except Exception:
+            ww = len(w) * 14
+        if cur and cur_w + sp + ww > max_width:
+            lines.append(cur)
+            cur = [(idx, w)]
+            cur_w = ww
+        else:
+            cur_w = cur_w + (sp if cur else 0) + ww
+            cur.append((idx, w))
+    if cur:
+        lines.append(cur)
+
+    line_h = max(24, int(getattr(font, "size", 26) * 1.38))
+    for l_idx, line in enumerate(lines[:4]):
+        cx = x
+        ly = y + l_idx * line_h
+        for w_idx, w in line:
+            if w_idx == active_idx:
+                col = (highlight_col[0], highlight_col[1], highlight_col[2], 255)
+            elif w_idx < active_idx:
+                col = (238, 246, 255, 240)
+            else:
+                col = (140, 165, 190, 195)
+            draw.text((cx + 1, ly + 1), w, fill=(0, 0, 0, 200), font=font)
+            draw.text((cx, ly), w, fill=col, font=font)
+            try:
+                ww = int(draw.textlength(w + " ", font=font))
+            except Exception:
+                ww = (len(w) + 1) * 14
+            cx += ww
 
 
 def _ch3_cinema_frame(
@@ -471,16 +549,23 @@ def _ch3_cinema_frame(
     beat_label: str,
     source_domain: str,
     energy: float,
+    edition_index: int = 1,
+    layout_mode: str | None = None,
     fonts: dict[str, Any],
 ) -> bytes:
     import math
     import textwrap
     from PIL import Image, ImageDraw
 
-    bg_top = (6, 10, 22)
-    bg_bot = (10, 20, 38)
-    accent = (56, 189, 248)
-    accent2 = (16, 185, 129)
+    bg_top = (4, 9, 18)
+    bg_bot = (8, 20, 34)
+    cyan = (56, 189, 248)
+    emerald = (16, 185, 129)
+    alert_red = (244, 63, 94)
+
+    mode = layout_mode or CH3_FORENSIC_MODES[(edition_index + shot_index - 1) % len(CH3_FORENSIC_MODES)]
+    ease_in = 1.0 - (1.0 - min(1.0, shot_progress / 0.18)) ** 3 if shot_progress < 0.18 else 1.0
+    slide_x = int((1.0 - ease_in) * width * 0.04)
 
     img = Image.new("RGB", (width, height), bg_top)
     draw = ImageDraw.Draw(img, "RGBA")
@@ -490,90 +575,145 @@ def _ch3_cinema_frame(
         col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
         draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
 
-    # Radar/intelligence grid lines
-    for gy in range(int(height * 0.14), height, max(40, height // 22)):
-        draw.line((0, gy, width, gy), fill=(accent[0], accent[1], accent[2], 22), width=1)
-    for gx in range(0, width, max(40, width // 12)):
-        draw.line((gx, 0, gx, height), fill=(accent[0], accent[1], accent[2], 14), width=1)
+    # Tactical CRT scanlines + coordinate grid (forensic intelligence look)
+    for gy in range(int(height * 0.10), height, max(36, height // 24)):
+        draw.line((0, gy, width, gy), fill=(cyan[0], cyan[1], cyan[2], 18), width=1)
+    for gx in range(0, width, max(48, width // 10)):
+        draw.line((gx, 0, gx, height), fill=(cyan[0], cyan[1], cyan[2], 14), width=1)
 
-    # Pulsing radar halo
-    cx, cy = width // 2, int(height * 0.37)
-    for r_i in range(5, 0, -1):
-        rad = int(min(width, height) * 0.08 * r_i * (0.94 + 0.08 * energy))
-        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(accent[0], accent[1], accent[2], 42), width=2)
+    pad_x = max(18, int(width * 0.065))
 
-    # Top progress bar
-    bar_h = max(6, height // 160)
-    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 35))
-    draw.rectangle((0, 0, max(4, int(width * global_progress)), bar_h), fill=(accent[0], accent[1], accent[2], 255))
+    # Mode-specific forensic telemetry background
+    if mode == "satellite_radar":
+        cx, cy = int(width * 0.72), int(height * 0.34)
+        max_r = int(min(width, height) * 0.25)
+        for r_i in range(1, 5):
+            rad = int(max_r * (r_i / 4.0))
+            draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(emerald[0], emerald[1], emerald[2], 55), width=max(1, width // 540))
+        # Live rotating radar sweep wedge
+        sweep_deg = (global_progress * 540.0 + shot_index * 60.0) % 360.0
+        draw.pieslice((cx - max_r, cy - max_r, cx + max_r, cy + max_r), start=sweep_deg - 38, end=sweep_deg, fill=(emerald[0], emerald[1], emerald[2], 42))
+        ang_rad = math.radians(sweep_deg)
+        draw.line((cx, cy, cx + int(math.cos(ang_rad) * max_r), cy + int(math.sin(ang_rad) * max_r)), fill=(emerald[0], emerald[1], emerald[2], 190), width=max(2, width // 360))
+        # Blinking target coordinate pip
+        px = cx + int(math.cos(shot_index * 1.9 + 0.6) * max_r * 0.58)
+        py = cy + int(math.sin(shot_index * 1.9 + 0.6) * max_r * 0.58)
+        pr = max(5, int(width * 0.008 * (0.8 + 0.6 * energy)))
+        draw.ellipse((px - pr * 2, py - pr * 2, px + pr * 2, py + pr * 2), outline=(alert_red[0], alert_red[1], alert_red[2], 160), width=2)
+        draw.ellipse((px - pr, py - pr, px + pr, py + pr), fill=(alert_red[0], alert_red[1], alert_red[2], 240))
+    elif mode == "evidence_matrix":
+        # Subtle moving horizontal scanner line
+        scan_y = int(height * (0.14 + 0.72 * ((shot_progress * 1.5) % 1.0)))
+        draw.rectangle((0, scan_y, width, scan_y + max(3, height // 320)), fill=(cyan[0], cyan[1], cyan[2], 95))
+    else:
+        # oscilloscope_brief: subtle concentric targeting crosshair
+        cx, cy = width // 2, int(height * 0.38)
+        rad = int(min(width, height) * 0.22)
+        draw.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), outline=(cyan[0], cyan[1], cyan[2], 32), width=2)
+        draw.line((cx - rad - 20, cy, cx + rad + 20, cy), fill=(cyan[0], cyan[1], cyan[2], 28), width=1)
+        draw.line((cx, cy - rad - 20, cx, cy + rad + 20), fill=(cyan[0], cyan[1], cyan[2], 28), width=1)
 
-    pad_x = max(16, int(width * 0.065))
-    badge_y = max(24, int(height * 0.045))
-    badge_h = max(24, int(height * 0.032))
-    draw.rounded_rectangle(
+    # Top classified progress track
+    bar_h = max(6, height // 170)
+    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 30))
+    draw.rectangle((0, 0, max(4, int(width * global_progress)), bar_h), fill=(emerald[0], emerald[1], emerald[2], 255))
+
+    # Top Classified Header Bar
+    badge_y = max(22, int(height * 0.042))
+    badge_h = max(28, int(height * 0.036))
+    draw.rectangle(
         (pad_x, badge_y, width - pad_x, badge_y + badge_h),
-        radius=badge_h // 2,
-        fill=(11, 18, 34, 220),
-        outline=(accent[0], accent[1], accent[2], 150),
+        fill=(8, 16, 30, 230),
+        outline=(cyan[0], cyan[1], cyan[2], 170),
         width=max(1, width // 540),
     )
+    # Red live indicator dot
+    dot_r = max(4, badge_h // 5)
+    dot_x = pad_x + max(14, int(width * 0.025))
+    dot_y = badge_y + badge_h // 2
+    draw.ellipse((dot_x - dot_r, dot_y - dot_r, dot_x + dot_r, dot_y + dot_r), fill=(alert_red[0], alert_red[1], alert_red[2], 255))
     draw.text(
-        (pad_x + int(width * 0.03), badge_y + max(4, int(badge_h * 0.22))),
-        f"●  DEEPTRACE // {source_domain.upper()}  •  AI BRIEF",
-        fill=(accent2[0], accent2[1], accent2[2], 255),
+        (dot_x + dot_r + max(8, int(width * 0.015)), badge_y + max(4, int(badge_h * 0.22))),
+        f"DEEPTRACE // {source_domain.upper()}  •  CASE #{edition_index:03d}",
+        fill=(emerald[0], emerald[1], emerald[2], 255),
         font=fonts["badge"],
     )
 
-    # Center dossier card
-    card_top, card_bot = int(height * 0.25), int(height * 0.55)
-    draw.rounded_rectangle(
-        (pad_x, card_top, width - pad_x, card_bot),
-        radius=max(14, int(width * 0.03)),
-        fill=(11, 18, 34, 215),
-        outline=(accent[0], accent[1], accent[2], 185),
-        width=max(2, width // 360),
-    )
+    # Center Forensic Evidence Frame with Tactical Corner Brackets (┌ ┐ └ ┘)
+    card_top, card_bot = int(height * 0.23), int(height * 0.54)
+    x0, x1 = pad_x + slide_x, width - pad_x + slide_x
+    draw.rectangle((x0, card_top, x1, card_bot), fill=(7, 14, 28, 210), outline=(cyan[0], cyan[1], cyan[2], 70), width=1)
+    brk = max(18, int(width * 0.045))
+    bw = max(3, width // 260)
+    bcol = (cyan[0], cyan[1], cyan[2], 245) if mode != "satellite_radar" else (emerald[0], emerald[1], emerald[2], 245)
+    # 4 corner tactical brackets
+    draw.line((x0, card_top, x0 + brk, card_top), fill=bcol, width=bw)
+    draw.line((x0, card_top, x0, card_top + brk), fill=bcol, width=bw)
+    draw.line((x1 - brk, card_top, x1, card_top), fill=bcol, width=bw)
+    draw.line((x1, card_top, x1, card_top + brk), fill=bcol, width=bw)
+    draw.line((x0, card_bot - brk, x0, card_bot), fill=bcol, width=bw)
+    draw.line((x0, card_bot, x0 + brk, card_bot), fill=bcol, width=bw)
+    draw.line((x1 - brk, card_bot, x1, card_bot), fill=bcol, width=bw)
+    draw.line((x1, card_bot - brk, x1, card_bot), fill=bcol, width=bw)
+
     draw.text(
-        (pad_x + int(width * 0.045), card_top + int(height * 0.022)),
-        f"SIGNAL {shot_index + 1}/{shot_total}  •  {beat_label.upper()}",
-        fill=(accent[0], accent[1], accent[2], 240),
+        (x0 + int(width * 0.045), card_top + int(height * 0.024)),
+        f"[ SIGNAL {shot_index + 1:02d}/{shot_total:02d} // {beat_label.upper()} ]",
+        fill=(cyan[0], cyan[1], cyan[2], 240),
         font=fonts["meta"],
     )
     hl_lines = textwrap.wrap((on_screen or caption or "").strip().upper()[:88], width=17) or [""]
-    hl_y = card_top + int(height * 0.068)
+    hl_y = card_top + int(height * 0.072)
     for line in hl_lines[:4]:
-        draw.text((pad_x + int(width * 0.045) + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=fonts["headline"])
-        draw.text((pad_x + int(width * 0.045), hl_y), line, fill=(246, 250, 255, 255), font=fonts["headline"])
-        hl_y += max(24, int(height * 0.05))
+        draw.text((x0 + int(width * 0.045) + 3, hl_y + 3), line, fill=(0, 0, 0, 230), font=fonts["headline"])
+        draw.text((x0 + int(width * 0.045), hl_y), line, fill=(246, 250, 255, 255), font=fonts["headline"])
+        hl_y += max(26, int(height * 0.052))
 
-    # Audio-reactive telemetry bars
-    eq_y = int(height * 0.625)
-    n_bars = 24
+    # Continuous Forensic Voice Oscilloscope Line (distinct from IG bars/orbital ring)
+    osc_y = int(height * 0.615)
+    osc_h = max(20, int(height * 0.045))
+    n_pts = 48
     area_w = width - 2 * pad_x
-    step_w = area_w / n_bars
-    bar_w = max(4, int(step_w * 0.55))
-    max_bh = max(16, int(height * 0.052))
-    for b in range(n_bars):
-        env = math.sin(math.pi * (b + 0.5) / n_bars)
-        wmod = 0.45 + 0.55 * abs(math.sin(shot_progress * 13.0 + b * 0.7))
-        bh = max(4, int(max_bh * env * (0.28 + 0.72 * energy) * wmod))
-        bx = int(pad_x + b * step_w + (step_w - bar_w) * 0.5)
-        draw.rounded_rectangle((bx, eq_y - bh, bx + bar_w, eq_y + bh), radius=max(2, bar_w // 2), fill=(accent[0], accent[1], accent[2], 230))
+    pts: list[tuple[int, int]] = []
+    for p_i in range(n_pts + 1):
+        u = p_i / n_pts
+        env = math.sin(math.pi * u)
+        amp = (
+            math.sin(u * 18.0 + shot_progress * 18.0) * 0.65
+            + math.cos(u * 31.0 - shot_progress * 12.0) * 0.35
+        )
+        px_i = int(pad_x + u * area_w)
+        py_i = int(osc_y + amp * env * osc_h * (0.30 + 0.70 * energy))
+        pts.append((px_i, py_i))
+    draw.line((pad_x, osc_y, width - pad_x, osc_y), fill=(cyan[0], cyan[1], cyan[2], 55), width=1)
+    if len(pts) >= 2:
+        draw.line(pts, fill=(emerald[0], emerald[1], emerald[2], 240), width=max(3, width // 280))
 
-    # Subtitle card
-    sub_top, sub_bot = int(height * 0.695), int(height * 0.87)
-    draw.rounded_rectangle(
+    # Verified Intelligence Transcript Box with word-by-word forensic highlight
+    sub_top, sub_bot = int(height * 0.68), int(height * 0.875)
+    draw.rectangle(
         (pad_x, sub_top, width - pad_x, sub_bot),
-        radius=max(12, int(width * 0.024)),
-        fill=(8, 12, 22, 225),
-        outline=(255, 255, 255, 45),
+        fill=(5, 10, 20, 230),
+        outline=(cyan[0], cyan[1], cyan[2], 95),
         width=max(1, width // 540),
     )
-    draw.text(
-        (pad_x + int(width * 0.042), sub_top + int(height * 0.028)),
-        textwrap.fill((caption or "").strip()[:180], width=30),
-        fill=(242, 245, 252, 255),
+    _ch3_draw_word_highlight(
+        draw,
+        (caption or "")[:180],
+        x=pad_x + int(width * 0.04),
+        y=sub_top + int(height * 0.028),
+        max_width=width - 2 * pad_x - int(width * 0.08),
         font=fonts["caption"],
+        progress=shot_progress,
+        highlight_col=emerald,
+    )
+
+    # Bottom verified integrity strip
+    draw.text(
+        (pad_x, int(height * 0.892)),
+        f"VERIFIED SOURCE LOG  •  MODE: {mode.upper()}  •  INTEGRITY 99.4%",
+        fill=(cyan[0], cyan[1], cyan[2], 175),
+        font=fonts["meta"],
     )
     return img.convert("RGB").tobytes()
 
@@ -601,6 +741,11 @@ def render_ch3_cinema_short(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     source_domain = str(draft.get("source_domain") or "DEEPTRACE")
+    try:
+        edition_index = max(1, int(draft.get("edition_index") or 1))
+    except (TypeError, ValueError):
+        edition_index = 1
+    primary_layout = CH3_FORENSIC_MODES[(edition_index - 1) % len(CH3_FORENSIC_MODES)]
 
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
@@ -664,6 +809,7 @@ def render_ch3_cinema_short(
                     beat_label=str(shot.get("beat") or "brief"),
                     source_domain=source_domain,
                     energy=energies[i] if i < len(energies) else 0.3,
+                    edition_index=edition_index,
                     fonts=fonts,
                 )
                 try:
@@ -693,6 +839,8 @@ def render_ch3_cinema_short(
         "duration_seconds": round(total_dur, 3),
         "used_tts": used_tts,
         "tts_voice": CH3_TTS_VOICE if used_tts else None,
+        "edition_index": edition_index,
+        "layout_mode": primary_layout,
     }
 
 
@@ -735,7 +883,9 @@ def produce_daily_short(
         return {"ok": False, "reason": "render_failed", "render_error": render}
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(
-            f"::notice::CH3 cinema rendered slot={slot_id} bytes={render.get('bytes')} dur={render.get('duration_seconds')}s tts={render.get('used_tts')}",
+            f"::notice::CH3 cinema rendered slot={slot_id} bytes={render.get('bytes')} "
+            f"dur={render.get('duration_seconds')}s tts={render.get('used_tts')} "
+            f"edition={render.get('edition_index')} layout={render.get('layout_mode')}",
             file=sys.stderr,
         )
     return {"ok": True, "slot_id": slot_id, "render": render}

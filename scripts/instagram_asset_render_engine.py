@@ -145,25 +145,48 @@ def _wav_duration_seconds(wav_path: Path) -> float:
         return frames / float(rate)
 
 
-def _generate_ambient_pad_wav(out_wav: Path, duration_s: float, sample_rate: int = 48000) -> None:
-    """Create a subtle warm cinematic sub-pad WAV in pure numpy so reels have rich floor audio."""
+IG_DIRECTOR_MODES = ("editorial_split", "keynote_spotlight", "obsidian_prism")
+
+
+def _generate_ambient_pad_wav(
+    out_wav: Path,
+    duration_s: float,
+    sample_rate: int = 48000,
+    cut_times: list[float] | None = None,
+) -> None:
+    """Create a warm luxury Fmaj9 studio chord bed + subtle crystalline cut chimes."""
     import numpy as np
 
     n = max(1, int(round(duration_s * sample_rate)))
     t = np.linspace(0.0, duration_s, n, endpoint=False, dtype=np.float32)
-    # Warm root + fifth harmonic pad with slow breathing LFO
-    lfo = 0.72 + 0.28 * np.sin(2.0 * np.pi * 0.22 * t)
+    # Warm Fmaj9 harmonic chord pad (F2, C3, E3, G3, A3) with slow velvet LFO
+    lfo = 0.70 + 0.30 * np.sin(2.0 * np.pi * 0.18 * t)
     pad = (
-        0.55 * np.sin(2.0 * np.pi * 65.41 * t)
-        + 0.30 * np.sin(2.0 * np.pi * 98.00 * t)
-        + 0.15 * np.sin(2.0 * np.pi * 130.81 * t)
+        0.42 * np.sin(2.0 * np.pi * 87.31 * t)
+        + 0.24 * np.sin(2.0 * np.pi * 130.81 * t)
+        + 0.14 * np.sin(2.0 * np.pi * 164.81 * t)
+        + 0.12 * np.sin(2.0 * np.pi * 196.00 * t)
+        + 0.08 * np.sin(2.0 * np.pi * 220.00 * t)
     ) * lfo
-    # Gentle fade-in / fade-out
+
+    # Subtle crystalline shimmer hit at each shot cut (0.25s exponential decay)
+    if cut_times:
+        for ct in cut_times:
+            if ct <= 0.05 or ct >= duration_s - 0.15:
+                continue
+            s0 = int(ct * sample_rate)
+            hit_len = min(n - s0, int(0.32 * sample_rate))
+            if hit_len > 16:
+                ht = np.linspace(0.0, hit_len / sample_rate, hit_len, endpoint=False, dtype=np.float32)
+                env = np.exp(-12.0 * ht)
+                chime = (0.6 * np.sin(2.0 * np.pi * 523.25 * ht) + 0.4 * np.sin(2.0 * np.pi * 783.99 * ht)) * env
+                pad[s0 : s0 + hit_len] += 0.38 * chime
+
     fade = min(n // 4, int(0.4 * sample_rate))
     if fade > 0:
         pad[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
         pad[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
-    pcm = np.clip(pad * 0.065 * 32767.0, -32767, 32767).astype(np.int16)
+    pcm = np.clip(pad * 0.068 * 32767.0, -32767, 32767).astype(np.int16)
     stereo = np.column_stack((pcm, pcm)).tobytes()
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
@@ -274,7 +297,7 @@ def _synthesize_reel_audio(
             capture_output=True,
         )
         total_dur = max(cursor, 2.0)
-        _generate_ambient_pad_wav(pad_wav, total_dur)
+        _generate_ambient_pad_wav(pad_wav, total_dur, cut_times=[w[0] for w in windows[1:]])
         subprocess.run(
             [
                 ffmpeg, "-y",
@@ -295,7 +318,7 @@ def _synthesize_reel_audio(
         windows.append((cursor, cursor + default_seconds_per_shot))
         cursor += default_seconds_per_shot
     pad_wav = work_dir / "fallback_pad.wav"
-    _generate_ambient_pad_wav(pad_wav, max(cursor, 1.0))
+    _generate_ambient_pad_wav(pad_wav, max(cursor, 1.0), cut_times=[w[0] for w in windows[1:]])
     return pad_wav, windows, False
 
 
@@ -317,6 +340,72 @@ def _load_keyframe_image(root: Path, topic_id: str | None, shot_index: int, shot
     return None
 
 
+def _draw_karaoke_caption(
+    draw: Any,
+    text: str,
+    *,
+    x: int,
+    y: int,
+    max_width: int,
+    font: Any,
+    progress: float,
+    accent: tuple[int, int, int],
+    centered: bool = False,
+) -> None:
+    """Draw word-by-word kinetic karaoke highlight synced to shot progress."""
+    words = [w for w in (text or "").strip().split() if w]
+    if not words:
+        return
+    active_idx = min(len(words) - 1, int(max(0.0, min(0.999, progress)) * len(words)))
+
+    # Wrap words into lines fitting max_width
+    lines: list[list[tuple[int, str]]] = []
+    cur_line: list[tuple[int, str]] = []
+    cur_w = 0
+    try:
+        space_w = int(draw.textlength(" ", font=font))
+    except Exception:
+        space_w = 10
+    for idx, w in enumerate(words):
+        try:
+            ww = int(draw.textlength(w, font=font))
+        except Exception:
+            ww = len(w) * 14
+        if cur_line and cur_w + space_w + ww > max_width:
+            lines.append(cur_line)
+            cur_line = [(idx, w)]
+            cur_w = ww
+        else:
+            cur_w = cur_w + (space_w if cur_line else 0) + ww
+            cur_line.append((idx, w))
+    if cur_line:
+        lines.append(cur_line)
+
+    line_h = max(24, int(getattr(font, "size", 28) * 1.38))
+    for l_idx, line in enumerate(lines[:4]):
+        line_str = " ".join(w for _, w in line)
+        try:
+            total_lw = int(draw.textlength(line_str, font=font))
+        except Exception:
+            total_lw = len(line_str) * 14
+        cursor_x = x + (max_width - total_lw) // 2 if centered else x
+        ly = y + l_idx * line_h
+        for w_idx, w in line:
+            if w_idx == active_idx:
+                col = (accent[0], accent[1], accent[2], 255)
+            elif w_idx < active_idx:
+                col = (248, 250, 255, 245)
+            else:
+                col = (165, 172, 190, 200)
+            draw.text((cursor_x + 1, ly + 1), w, fill=(0, 0, 0, 180), font=font)
+            draw.text((cursor_x, ly), w, fill=col, font=font)
+            try:
+                ww = int(draw.textlength(w + " ", font=font))
+            except Exception:
+                ww = (len(w) + 1) * 14
+            cursor_x += ww
+
+
 def _render_cinema_frame(
     *,
     width: int,
@@ -332,9 +421,11 @@ def _render_cinema_frame(
     energy: float,
     keyframe_img: Any = None,
     brand_tag: str = "VELOCE DESK",
+    edition_index: int = 1,
+    layout_mode: str | None = None,
     fonts: dict[str, Any] | None = None,
 ) -> bytes:
-    """Render one 1080x1920 RGB24 cinema Reel frame."""
+    """Render one 1080x1920 RGB24 Veloce Desk luxury editorial frame."""
     from PIL import Image, ImageDraw
 
     theme = THEMES.get(theme_name, THEMES["cyber_gold"])
@@ -344,17 +435,22 @@ def _render_cinema_frame(
     bg_bot = theme["bg_bot"]
     card_col = theme["card"]
 
+    mode = layout_mode or IG_DIRECTOR_MODES[(edition_index + shot_index - 1) % len(IG_DIRECTOR_MODES)]
+    ease_in = 1.0 - (1.0 - min(1.0, shot_progress / 0.22)) ** 3 if shot_progress < 0.22 else 1.0
+    slide_y = int((1.0 - ease_in) * height * 0.025)
+
     if fonts is None:
         fonts = {
-            "badge": _load_font(max(12, int(height * 0.017))),
-            "headline": _load_font(max(18, int(height * 0.044))),
-            "caption": _load_font(max(14, int(height * 0.026))),
-            "meta": _load_font(max(11, int(height * 0.016))),
+            "badge": _load_font(max(12, int(height * 0.016))),
+            "headline": _load_font(max(20, int(height * 0.048))),
+            "caption": _load_font(max(14, int(height * 0.025))),
+            "meta": _load_font(max(11, int(height * 0.015))),
+            "numeral": _load_font(max(44, int(height * 0.16))),
         }
 
-    # 1. Background layer: either GPU keyframe w/ Ken Burns zoom or procedural Cyber Studio
+    # 1. Background layer: GPU keyframe w/ Ken Burns OR Luxury Architectural Gradient + Studio Light
     if keyframe_img is not None:
-        zoom = 1.0 + 0.08 * max(0.0, min(1.0, shot_progress))
+        zoom = 1.0 + 0.09 * max(0.0, min(1.0, shot_progress))
         kw, kh = keyframe_img.size
         crop_w = int(kw / zoom)
         crop_h = int(kh / zoom)
@@ -363,13 +459,12 @@ def _render_cinema_frame(
         cropped = keyframe_img.crop((pan_x, pan_y, pan_x + crop_w, pan_y + crop_h))
         img = cropped.resize((width, height), Image.Resampling.BICUBIC)
         draw = ImageDraw.Draw(img, "RGBA")
-        # Dark gradient scrim so typography stays razor-sharp
-        draw.rectangle((0, 0, width, int(height * 0.24)), fill=(bg_top[0], bg_top[1], bg_top[2], 150))
-        draw.rectangle((0, int(height * 0.52), width, height), fill=(bg_top[0], bg_top[1], bg_top[2], 205))
+        draw.rectangle((0, 0, width, int(height * 0.25)), fill=(bg_top[0], bg_top[1], bg_top[2], 165))
+        draw.rectangle((0, int(height * 0.48), width, height), fill=(bg_top[0], bg_top[1], bg_top[2], 215))
     else:
         img = Image.new("RGB", (width, height), bg_top)
         draw = ImageDraw.Draw(img, "RGBA")
-        steps = min(height, 64)
+        steps = min(height, 72)
         for step in range(steps):
             t = step / max(steps - 1, 1)
             col = tuple(int(bg_top[c] + (bg_bot[c] - bg_top[c]) * t) for c in range(3))
@@ -377,124 +472,176 @@ def _render_cinema_frame(
             y1 = int((step + 1) * height / steps) + 1
             draw.rectangle((0, y0, width, y1), fill=col)
 
-        # Subtle perspective horizon grid
-        grid_col = (accent[0], accent[1], accent[2], 26)
-        horizon_y = int(height * 0.56)
-        for gy in range(horizon_y, height, max(24, height // 24)):
-            draw.line((0, gy, width, gy), fill=grid_col, width=1)
-        cx_vanish = width // 2
-        for k in range(-5, 6):
-            bx = cx_vanish + int(k * width * 0.24)
-            draw.line((cx_vanish, horizon_y - int(height * 0.14), bx, height), fill=grid_col, width=1)
+        if mode == "keynote_spotlight":
+            # Sweeping studio softbox light cone from top
+            sweep = math.sin(shot_progress * math.pi * 1.4 + edition_index) * width * 0.14
+            cone = [
+                (int(width * 0.5 + sweep * 0.4), 0),
+                (int(width * 0.05 + sweep), int(height * 0.78)),
+                (int(width * 0.95 + sweep), int(height * 0.78)),
+            ]
+            draw.polygon(cone, fill=(accent_soft[0], accent_soft[1], accent_soft[2], 24))
+            gx, gy = int(width * 0.5 + sweep * 0.35), int(height * 0.37)
+            for ring in range(6, 0, -1):
+                r = int(min(width, height) * 0.09 * ring * (0.95 + 0.08 * energy))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent[0], accent[1], accent[2], max(4, 20 - ring * 3)))
+        elif mode == "obsidian_prism":
+            # Diagonal refractive luxury prism shards
+            shift = int(shot_progress * width * 0.18)
+            for b_i in range(3):
+                bx = int(-width * 0.2 + b_i * width * 0.42 + shift)
+                poly = [
+                    (bx, 0),
+                    (bx + int(width * 0.22), 0),
+                    (bx + int(width * 0.62), height),
+                    (bx + int(width * 0.40), height),
+                ]
+                draw.polygon(poly, fill=(accent[0], accent[1], accent[2], 14 + b_i * 5))
+        else:
+            # editorial_split: soft asymmetric glow + colossal translucent step numeral
+            gx, gy = int(width * 0.78), int(height * 0.34)
+            for ring in range(5, 0, -1):
+                r = int(min(width, height) * 0.10 * ring * (0.95 + 0.06 * energy))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(5, 22 - ring * 3)))
 
-        # Concentric soft ambient glow
-        gx, gy = width // 2, int(height * 0.38)
-        for ring in range(6, 0, -1):
-            r = int(min(width, height) * 0.08 * ring * (0.95 + 0.08 * energy))
-            alpha = max(6, 28 - ring * 3)
-            draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], alpha))
+    pad_x = max(20, int(width * 0.072))
 
-        # Drifting bokeh particles
-        for p_idx in range(10):
-            phase = p_idx * 0.77 + shot_index * 1.1 + shot_progress * 2.2
-            px = int((0.1 + 0.8 * ((math.sin(phase * 1.3) + 1.0) * 0.5)) * width)
-            py = int((0.12 + 0.72 * ((math.cos(phase * 0.9) + 1.0) * 0.5)) * height)
-            pr = max(3, int(min(width, height) * (0.006 + 0.004 * (p_idx % 3))))
-            draw.ellipse((px - pr, py - pr, px + pr, py + pr), fill=(accent[0], accent[1], accent[2], 42))
+    # 2. Sleek segmented chapter progress pips along top edge (instead of single bar)
+    pip_y = max(16, int(height * 0.022))
+    pip_h = max(5, height // 240)
+    gap = max(6, width // 90)
+    usable_w = width - 2 * pad_x - gap * max(0, shot_total - 1)
+    pip_w = max(12, usable_w // max(1, shot_total))
+    for p_i in range(shot_total):
+        px = pad_x + p_i * (pip_w + gap)
+        draw.rounded_rectangle((px, pip_y, px + pip_w, pip_y + pip_h), radius=pip_h // 2, fill=(255, 255, 255, 42))
+        if p_i < shot_index:
+            draw.rounded_rectangle((px, pip_y, px + pip_w, pip_y + pip_h), radius=pip_h // 2, fill=(accent[0], accent[1], accent[2], 240))
+        elif p_i == shot_index:
+            fill_pw = max(4, int(pip_w * max(0.05, min(1.0, shot_progress))))
+            draw.rounded_rectangle((px, pip_y, px + fill_pw, pip_y + pip_h), radius=pip_h // 2, fill=(accent[0], accent[1], accent[2], 255))
 
-    # 2. Top glowing progress bar
-    bar_h = max(6, height // 160)
-    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 35))
-    fill_w = max(4, int(width * max(0.02, min(1.0, global_progress))))
-    draw.rectangle((0, 0, fill_w, bar_h), fill=(accent[0], accent[1], accent[2], 255))
+    # 3. Minimalist Editorial Masthead (no boxy pill — crisp luxury wordmark + edition tag)
+    mast_y = max(36, int(height * 0.052))
+    draw.text((pad_x, mast_y), brand_tag.upper(), fill=(248, 250, 255, 235), font=fonts["badge"])
+    ed_str = f"ED.{edition_index:02d}  •  {beat_label.upper()}"
+    try:
+        ed_w = int(draw.textlength(ed_str, font=fonts["meta"]))
+    except Exception:
+        ed_w = len(ed_str) * 10
+    draw.text((width - pad_x - ed_w, mast_y + 2), ed_str, fill=(accent[0], accent[1], accent[2], 220), font=fonts["meta"])
+    draw.line((pad_x, mast_y + max(24, int(height * 0.028)), width - pad_x, mast_y + max(24, int(height * 0.028))), fill=(accent[0], accent[1], accent[2], 95), width=max(1, width // 540))
 
-    # 3. Top disclosed-AI studio pill badge
-    pad_x = max(16, int(width * 0.065))
-    badge_y = max(24, int(height * 0.045))
-    badge_txt = f"●  {brand_tag.upper()}"
-    badge_w = min(width - 2 * pad_x, max(180, int(width * 0.56)))
-    badge_h = max(24, int(height * 0.032))
-    draw.rounded_rectangle(
-        (pad_x, badge_y, pad_x + badge_w, badge_y + badge_h),
-        radius=badge_h // 2,
-        fill=(card_col[0], card_col[1], card_col[2], 215),
-        outline=(accent[0], accent[1], accent[2], 140),
-        width=max(1, width // 540),
-    )
-    draw.text(
-        (pad_x + max(10, int(width * 0.025)), badge_y + max(4, int(badge_h * 0.22))),
-        badge_txt,
-        fill=(accent[0], accent[1], accent[2], 255),
-        font=fonts["badge"],
-    )
-
-    # 4. Frosted center showcase card + Hormozi bold kinetic headline
-    card_top = int(height * 0.26)
-    card_bot = int(height * 0.55)
-    draw.rounded_rectangle(
-        (pad_x, card_top, width - pad_x, card_bot),
-        radius=max(14, int(width * 0.032)),
-        fill=(card_col[0], card_col[1], card_col[2], 185 if keyframe_img is not None else 210),
-        outline=(accent[0], accent[1], accent[2], 175),
-        width=max(2, width // 360),
-    )
-
-    # Beat tag inside card
-    beat_txt = f"STEP {shot_index + 1}/{shot_total}  •  {beat_label.upper()}"
-    draw.text(
-        (pad_x + int(width * 0.045), card_top + int(height * 0.022)),
-        beat_txt,
-        fill=(accent[0], accent[1], accent[2], 235),
-        font=fonts["meta"],
-    )
-
-    # Bold kinetic headline wrapped cleanly with drop shadow
+    # 4. Layout-specific Hero Typography + Audio Visualizer (100% distinct from CH3)
     headline_str = (on_screen or caption or "").strip().upper()[:84]
-    headline_lines = textwrap.wrap(headline_str, width=16) or [headline_str]
-    hl_y = card_top + int(height * 0.068)
-    line_step = max(24, int(height * 0.052))
-    shadow_off = max(2, width // 280)
-    for line in headline_lines[:4]:
-        draw.text((pad_x + int(width * 0.045) + shadow_off, hl_y + shadow_off), line, fill=(0, 0, 0, 220), font=fonts["headline"])
-        draw.text((pad_x + int(width * 0.045), hl_y), line, fill=(250, 251, 255, 255), font=fonts["headline"])
-        hl_y += line_step
+    headline_lines = textwrap.wrap(headline_str, width=14 if mode == "editorial_split" else 15) or [headline_str]
+    line_step = max(28, int(height * 0.056))
+    shadow_off = max(2, width // 260)
 
-    # 5. Live audio-reactive equalizer waveform bars
-    eq_y_center = int(height * 0.625)
-    n_bars = 24
-    bar_area_w = width - 2 * pad_x
-    step_w = bar_area_w / n_bars
-    bar_w = max(4, int(step_w * 0.56))
-    max_bar_h = max(18, int(height * 0.055))
-    for b in range(n_bars):
-        # Bell curve + harmonic motion driven by real audio RMS energy
-        env = math.sin(math.pi * (b + 0.5) / n_bars)
-        wave_mod = 0.45 + 0.55 * abs(math.sin(shot_progress * 14.0 + b * 0.65))
-        bh = max(max(4, height // 240), int(max_bar_h * env * (0.28 + 0.72 * energy) * wave_mod))
-        bx = int(pad_x + b * step_w + (step_w - bar_w) * 0.5)
+    if mode == "editorial_split":
+        # Colossal translucent chapter numeral on left + vertical gold hairline spine
+        num_txt = f"{shot_index + 1:02d}"
+        draw.text((pad_x - 6, int(height * 0.145) + slide_y // 2), num_txt, fill=(accent[0], accent[1], accent[2], 42), font=fonts["numeral"])
+        spine_x = pad_x + max(12, int(width * 0.02))
+        hl_start_y = int(height * 0.30) + slide_y
+        hl_end_y = hl_start_y + len(headline_lines[:4]) * line_step + int(height * 0.015)
+        draw.rectangle((spine_x, hl_start_y, spine_x + max(4, width // 180), hl_end_y), fill=(accent[0], accent[1], accent[2], 245))
+        text_x = spine_x + max(18, int(width * 0.042))
+        hl_y = hl_start_y
+        for line in headline_lines[:4]:
+            draw.text((text_x + shadow_off, hl_y + shadow_off), line, fill=(0, 0, 0, 210), font=fonts["headline"])
+            draw.text((text_x, hl_y), line, fill=(252, 252, 255, 255), font=fonts["headline"])
+            hl_y += line_step
+
+        # Subtle horizontal voice energy ribbon
+        rib_y = int(height * 0.61)
+        rib_w = int((width - 2 * pad_x) * (0.25 + 0.75 * energy))
+        draw.rounded_rectangle((pad_x, rib_y, width - pad_x, rib_y + max(6, height // 240)), radius=3, fill=(255, 255, 255, 30))
+        draw.rounded_rectangle((pad_x, rib_y, pad_x + rib_w, rib_y + max(6, height // 240)), radius=3, fill=(accent[0], accent[1], accent[2], 235))
+
+    elif mode == "obsidian_prism":
+        # Orbital circular audio ring centered behind/above hero text
+        ocx, ocy = width // 2, int(height * 0.28)
+        base_r = max(42, int(min(width, height) * 0.095))
+        spokes = 36
+        for sp in range(spokes):
+            ang = (2.0 * math.pi * sp / spokes) + shot_progress * 1.2
+            pulse = 0.35 + 0.65 * abs(math.sin(shot_progress * 12.0 + sp * 0.5))
+            sp_len = int(base_r * (0.18 + 0.55 * energy * pulse))
+            x0 = ocx + int(math.cos(ang) * base_r)
+            y0 = ocy + int(math.sin(ang) * base_r)
+            x1 = ocx + int(math.cos(ang) * (base_r + sp_len))
+            y1 = ocy + int(math.sin(ang) * (base_r + sp_len))
+            draw.line((x0, y0, x1, y1), fill=(accent[0], accent[1], accent[2], 220), width=max(2, width // 260))
+        draw.ellipse((ocx - base_r + 6, ocy - base_r + 6, ocx + base_r - 6, ocy + base_r - 6), fill=(card_col[0], card_col[1], card_col[2], 220), outline=(accent[0], accent[1], accent[2], 180), width=max(2, width // 360))
+        num_s = f"{shot_index + 1:02d}"
+        try:
+            nw = int(draw.textlength(num_s, font=fonts["caption"]))
+        except Exception:
+            nw = 30
+        draw.text((ocx - nw // 2, ocy - max(12, int(height * 0.015))), num_s, fill=(accent[0], accent[1], accent[2], 255), font=fonts["caption"])
+
+        hl_y = int(height * 0.43) + slide_y
+        for line in headline_lines[:4]:
+            try:
+                lw = int(draw.textlength(line, font=fonts["headline"]))
+            except Exception:
+                lw = len(line) * 28
+            lx = max(pad_x, (width - lw) // 2)
+            draw.text((lx + shadow_off, hl_y + shadow_off), line, fill=(0, 0, 0, 215), font=fonts["headline"])
+            draw.text((lx, hl_y), line, fill=(252, 252, 255, 255), font=fonts["headline"])
+            hl_y += line_step
+
+    else:
+        # keynote_spotlight: Floating frosted luxury glass plinth centered under softbox
+        card_top = int(height * 0.25) + slide_y
+        card_bot = int(height * 0.56) + slide_y
         draw.rounded_rectangle(
-            (bx, eq_y_center - bh, bx + bar_w, eq_y_center + bh),
-            radius=max(2, bar_w // 2),
-            fill=(accent[0], accent[1], accent[2], 230),
+            (pad_x, card_top, width - pad_x, card_bot),
+            radius=max(18, int(width * 0.036)),
+            fill=(card_col[0], card_col[1], card_col[2], 175),
+            outline=(accent[0], accent[1], accent[2], 145),
+            width=max(2, width // 420),
         )
+        hl_y = card_top + int(height * 0.055)
+        for line in headline_lines[:4]:
+            try:
+                lw = int(draw.textlength(line, font=fonts["headline"]))
+            except Exception:
+                lw = len(line) * 28
+            lx = max(pad_x + 12, (width - lw) // 2)
+            draw.text((lx + shadow_off, hl_y + shadow_off), line, fill=(0, 0, 0, 220), font=fonts["headline"])
+            draw.text((lx, hl_y), line, fill=(252, 252, 255, 255), font=fonts["headline"])
+            hl_y += line_step
 
-    # 6. Lower-third crisp subtitle pill
-    sub_top = int(height * 0.695)
-    sub_bot = int(height * 0.865)
+    # 5. Kinetic Word-by-Word Karaoke Subtitle Strip (clean editorial lower-third)
+    sub_y = int(height * 0.675)
     draw.rounded_rectangle(
-        (pad_x, sub_top, width - pad_x, sub_bot),
-        radius=max(12, int(width * 0.025)),
-        fill=(10, 12, 20, 220),
-        outline=(255, 255, 255, 45),
+        (pad_x, sub_y - int(height * 0.02), width - pad_x, int(height * 0.875)),
+        radius=max(14, int(width * 0.028)),
+        fill=(8, 10, 18, 190),
+        outline=(accent[0], accent[1], accent[2], 65),
         width=max(1, width // 540),
     )
-    cap_wrapped = textwrap.fill((caption or "").strip()[:180], width=30)
-    draw.text(
-        (pad_x + int(width * 0.042), sub_top + int(height * 0.028)),
-        cap_wrapped,
-        fill=(242, 245, 252, 255),
+    _draw_karaoke_caption(
+        draw,
+        (caption or "")[:180],
+        x=pad_x + int(width * 0.045),
+        y=sub_y + int(height * 0.012),
+        max_width=width - 2 * pad_x - int(width * 0.09),
         font=fonts["caption"],
+        progress=shot_progress,
+        accent=accent,
+        centered=(mode != "editorial_split"),
     )
+
+    # 6. Cinematic directional light-sweep flash on shot entry (first 0.18 of shot)
+    if shot_progress < 0.18:
+        sweep_t = shot_progress / 0.18
+        alpha = int(55 * (1.0 - sweep_t))
+        sx = int(width * sweep_t)
+        sw = max(40, int(width * 0.25))
+        draw.rectangle((sx - sw, 0, sx + sw, height), fill=(accent[0], accent[1], accent[2], alpha))
 
     return img.convert("RGB").tobytes()
 
@@ -530,6 +677,11 @@ def render_cinema_reel(
 
     topic_id = str(draft.get("topic_id") or "")
     theme_name = str(draft.get("visual_theme") or "cyber_gold")
+    try:
+        edition_index = max(1, int(draft.get("edition_index") or 1))
+    except (TypeError, ValueError):
+        edition_index = 1
+    primary_layout = IG_DIRECTOR_MODES[(edition_index - 1) % len(IG_DIRECTOR_MODES)]
     voice = _resolve_tts_voice(root)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -553,10 +705,11 @@ def render_cinema_reel(
             for idx, shot in enumerate(shots)
         ]
         fonts = {
-            "badge": _load_font(max(12, int(height * 0.017))),
-            "headline": _load_font(max(18, int(height * 0.044))),
-            "caption": _load_font(max(14, int(height * 0.026))),
-            "meta": _load_font(max(11, int(height * 0.016))),
+            "badge": _load_font(max(12, int(height * 0.016))),
+            "headline": _load_font(max(20, int(height * 0.048))),
+            "caption": _load_font(max(14, int(height * 0.025))),
+            "meta": _load_font(max(11, int(height * 0.015))),
+            "numeral": _load_font(max(44, int(height * 0.16))),
         }
 
         cmd = [
@@ -602,6 +755,7 @@ def render_cinema_reel(
                     beat_label=str(shot.get("beat") or "beat"),
                     energy=energies[i] if i < len(energies) else 0.3,
                     keyframe_img=keyframes[s_idx] if s_idx < len(keyframes) else None,
+                    edition_index=edition_index,
                     fonts=fonts,
                 )
                 try:
@@ -633,6 +787,8 @@ def render_cinema_reel(
         "tts_voice": voice if used_tts else None,
         "used_gpu_keyframes": any(k is not None for k in keyframes),
         "theme": theme_name,
+        "edition_index": edition_index,
+        "layout_mode": primary_layout,
     }
 
 
@@ -720,7 +876,8 @@ def produce_cinema_post(
         print(
             f"::notice::IG cinema rendered slot={slot_id} topic={draft.get('topic_id')} "
             f"bytes={render.get('bytes')} dur={render.get('duration_seconds')}s "
-            f"tts={render.get('used_tts')} theme={render.get('theme')}",
+            f"tts={render.get('used_tts')} theme={render.get('theme')} "
+            f"edition={render.get('edition_index')} layout={render.get('layout_mode')}",
             file=sys.stderr,
         )
     return {"ok": True, "slot_id": slot_id, "topic_id": draft.get("topic_id"), "render": render}

@@ -129,6 +129,25 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             mark_done.assert_called_once()
             self.assertTrue(any("rupload.facebook.com" in u for _, u in calls))
 
+    def test_edition_progression_and_disjoint_director_modes(self) -> None:
+        from scripts import ch3_asset_render_engine, instagram_asset_render_engine, instagram_content_pipeline
+
+        # Zero visual overlap between IG luxury editorial and CH3 forensic documentary modes
+        self.assertTrue(set(instagram_asset_render_engine.IG_DIRECTOR_MODES).isdisjoint(set(ch3_asset_render_engine.CH3_FORENSIC_MODES)))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            for fname in ("instagram-persona-strategy.json", "instagram-topic-bank.json"):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+
+            d1 = instagram_content_pipeline.build_daily_production_draft(root, advance_rotation=True)
+            d2 = instagram_content_pipeline.build_daily_production_draft(root, advance_rotation=True)
+            self.assertEqual(d1["asset"]["edition_index"], 1)
+            self.assertEqual(d2["asset"]["edition_index"], 2)
+            self.assertEqual(d1["asset"]["studio_brand"], "VELOCE DESK")
+
 
 if __name__ == "__main__":
     unittest.main()

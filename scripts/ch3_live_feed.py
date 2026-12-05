@@ -185,9 +185,16 @@ def build_ch3_draft_from_item(
         "#Shorts #DeepTrace #TechNews #ScienceBrief"
     )
 
+    edition_index = 1
+    try:
+        edition_index = max(1, int(item.get("edition_index") or 1))
+    except (TypeError, ValueError):
+        edition_index = 1
+
     draft = {
         "slot_id": slot_id,
         "topic_id": content_sha256[:12],
+        "edition_index": edition_index,
         "title": short_title,
         "source_domain": domain,
         "generated_by": "ch3_live_feed_v1",
@@ -232,15 +239,22 @@ def pick_unseen_item(items: list[dict[str, str]], root: Path = ROOT, *, advance_
         return None
     rot_path = root / ROTATION_STATE_REL
     used: list[str] = []
+    prev_edition = 0
     if rot_path.is_file():
         try:
             doc = json.loads(rot_path.read_text(encoding="utf-8"))
-            if isinstance(doc, dict) and isinstance(doc.get("used_urls"), list):
-                used = [str(u) for u in doc["used_urls"]]
+            if isinstance(doc, dict):
+                if isinstance(doc.get("used_urls"), list):
+                    used = [str(u) for u in doc["used_urls"]]
+                prev_edition = int(doc.get("edition_index") or len(used))
         except Exception:
             used = []
+            prev_edition = 0
     unseen = [it for it in items if it["url"] not in used]
     chosen = unseen[0] if unseen else items[0]
+    next_edition = max(1, prev_edition + 1)
+    chosen_with_ed = dict(chosen)
+    chosen_with_ed["edition_index"] = str(next_edition)
     if advance_rotation:
         rot_path.parent.mkdir(parents=True, exist_ok=True)
         next_used = ([u for u in used if u != chosen["url"]] + [chosen["url"]])[-100:]
@@ -248,6 +262,7 @@ def pick_unseen_item(items: list[dict[str, str]], root: Path = ROOT, *, advance_
             json.dumps(
                 {
                     "schema": "CH3_TOPIC_ROTATION_V1",
+                    "edition_index": next_edition,
                     "last_url": chosen["url"],
                     "used_urls": next_used,
                     "updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
@@ -257,7 +272,7 @@ def pick_unseen_item(items: list[dict[str, str]], root: Path = ROOT, *, advance_
             + "\n",
             encoding="utf-8",
         )
-    return chosen
+    return chosen_with_ed
 
 
 def run_live(

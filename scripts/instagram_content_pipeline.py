@@ -108,6 +108,7 @@ def build_daily_production_draft(
         return None
 
     rotation = _load_json(root / ROTATION_STATE_REL) or {"used_topic_ids": []}
+    edition_index = max(1, int(rotation.get("edition_index") or len(rotation.get("used_topic_ids") or [])) + 1)
     topic, next_used = _select_next_topic(topics, rotation, requested_topic_id=topic_id)
 
     shots = topic.get("shots")
@@ -117,6 +118,8 @@ def build_daily_production_draft(
     asset = {
         "slot_id": slot_id,
         "topic_id": str(topic["id"]),
+        "edition_index": edition_index,
+        "studio_brand": "VELOCE DESK",
         "title": str(topic.get("title") or topic["id"]),
         "visual_theme": str(topic.get("visual_theme") or "cyber_gold"),
         "hook": str(topic.get("hook") or ""),
@@ -134,6 +137,7 @@ def build_daily_production_draft(
         rot_path.parent.mkdir(parents=True, exist_ok=True)
         rot_doc = {
             "schema": "INSTAGRAM_TOPIC_ROTATION_V1",
+            "edition_index": edition_index,
             "last_topic_id": str(topic["id"]),
             "used_topic_ids": next_used,
             "updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),

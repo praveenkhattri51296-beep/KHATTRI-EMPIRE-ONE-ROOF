@@ -1,6 +1,14 @@
 {
   "ch2_autonomy_unlocked": false,
   "requests": {
+    "5e2a980584195870c0d721ecc5a854720505d16dea75ffb083929c16af0edd16": {
+      "clip_seconds": 35,
+      "episode": "tb-s01e01",
+      "message_id": 98,
+      "reference": "tb-s01e01-sample-clip.mp4",
+      "requested_at": 1796462146,
+      "status": "pending"
+    },
     "b087e6ef5660126349616fc2ca3a92aca3869418dbca5e3345d7ba95e34ec1dc": {
       "clip_seconds": 35,
       "episode": "tb-s01e01",

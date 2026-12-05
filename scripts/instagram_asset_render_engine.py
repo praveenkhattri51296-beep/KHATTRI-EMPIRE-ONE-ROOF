@@ -331,7 +331,7 @@ def _render_cinema_frame(
     beat_label: str,
     energy: float,
     keyframe_img: Any = None,
-    brand_tag: str = "DISCLOSED AI STUDIO",
+    brand_tag: str = "VELOCE DESK",
     fonts: dict[str, Any] | None = None,
 ) -> bytes:
     """Render one 1080x1920 RGB24 cinema Reel frame."""

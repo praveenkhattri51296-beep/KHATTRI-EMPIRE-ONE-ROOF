@@ -266,7 +266,7 @@ def render_facebook_variant(
             _write_brand_overlay(overlay_path)
             subtitles_filter = (
                 f"subtitles=filename='{_escape_filter_path(captions_srt)}':"
-                "force_style='FontName=Arial,FontSize=28,Outline=3,Shadow=1,"
+                "force_style='FontName=DejaVu Sans,FontSize=30,Outline=3,Shadow=1,"
                 "BorderStyle=1,Alignment=2,MarginV=230,PrimaryColour=&H00FFFFFF,"
                 "OutlineColour=&H00000000,BackColour=&H80000000'"
             )
@@ -281,7 +281,7 @@ def render_facebook_variant(
                 "-loop", "1", "-i", str(overlay_path),
                 "-filter_complex", filter_complex,
                 "-map", "[vout]", "-map", "0:a?",
-                "-c:v", "libx264", "-preset", "medium", "-crf", "19",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                 "-movflags", "+faststart", "-shortest", str(temp_output),
             ]

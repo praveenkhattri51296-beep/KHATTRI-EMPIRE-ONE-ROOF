@@ -125,6 +125,11 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     studio_status = monetization.get("studio_status") or "PENDING_STUDIO_EXPORT"
     ch2_checks_done = ch2_review.get("passed_count") or ch2_review.get("checks_passed")
 
+    ch3_live_wired = (root / "scripts" / "ch3_live_feed.py").is_file()
+    ig_bank_wired = (root / "config" / "instagram-topic-bank.json").is_file()
+    fb_release_ready = (root / "toonbaazi" / "production" / "episodes" / "tb-s01e01" / "facebook-source-release.json").is_file()
+    auto_live_count = 1 + (1 if ch3_live_wired and ch3_pct >= 100 else 0) + (1 if ig_bank_wired and ig_pct >= 100 else 0)
+
     pillars = {
         "CH1": {
             "tier": _tier_from_pct(100, live_auto=True),
@@ -136,15 +141,15 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         },
         "CH3": {
             "tier": _tier_from_pct(ch3_pct),
-            "note": f"{ch3_pct}/100 ({ch3.get('state', 'READY')})",
+            "note": f"{ch3_pct}/100 ({'24/7 Live RSS + Cinema TTS' if ch3_live_wired else ch3.get('state', 'READY')})",
         },
         "Instagram": {
             "tier": _tier_from_pct(ig_pct),
-            "note": f"{ig_pct}/100 ({ig.get('state', 'READY')})",
+            "note": f"{ig_pct}/100 ({'24/7 Cinema TTS + Resumable' if ig_bank_wired else ig.get('state', 'READY')})",
         },
         "Facebook": {
             "tier": _tier_from_pct(fb_pct),
-            "note": f"{fb_pct}/100 ({fb.get('state', 'IN_PROGRESS')})",
+            "note": f"{fb_pct}/100 ({'CH2 Release Ready' if fb_release_ready else 'Awaiting CH2 EP01 Release'})",
         },
         "Trading": {
             "tier": "LOCKED",
@@ -159,7 +164,8 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     full_sync = growth.get("full_sync_audit") or {}
     return {
         "pillars": pillars,
-        "research_highlight": top_research or "CH3/IG/CH2 pipelines aligned & QC-gated",
+        "auto_24x7_lanes": {"live": auto_live_count, "total": 5, "percent": int(round((auto_live_count / 5) * 100))},
+        "research_highlight": top_research or "CH3 Live RSS + IG Cinema + CH2 Studio active",
         "monetization_status": studio_status,
         "treasury_vault": {
             "ok": bool(treasury.get("ok")),

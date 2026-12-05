@@ -396,6 +396,202 @@
         }
       ],
       "caption": "How we keep a 24/7 publishing pipeline fail-closed, deduplicated, and self-healing.\n\nDisclosed AI automation desk by Veloce Desk.\n\nSave this & follow for daily architecture drops.\n\n#VeloceDesk #AIAutomation #24x7Systems #TechStack #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-09",
+      "title": "How One Solo Creator Runs a 5-Channel Media Desk With Code",
+      "visual_theme": "cyber_gold",
+      "hook": "Why manual posting caps your growth — and how code turns one desk into five channels.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "ONE DESK. FIVE CHANNELS.",
+          "caption": "Manual creators burn out at one upload a day. Code runs five lanes nonstop.",
+          "narration": "Manual creators burn out at one post a day, while automated pipelines run five separate lanes around the clock.",
+          "image_prompt": "Dark architectural command desk with five glowing champagne gold vertical glass screens, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "STRICT BRAND AIR-GAP",
+          "caption": "Each channel keeps its own voice, color palette, and topic engine.",
+          "narration": "Every channel stays completely isolated with its own voice, visual style, and audience promise.",
+          "image_prompt": "Five distinct luxury monoliths glowing softly in dark obsidian hall, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "AUTOMATED QUALITY CHECKS",
+          "caption": "Weak hooks and duplicate topics get blocked before rendering even starts.",
+          "narration": "Automated quality gates inspect hooks, loudness, and originality before rendering a single frame.",
+          "image_prompt": "Minimalist golden optical scanner verifying clean typographic layout on black glass, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "CLOUD CRON EXECUTION",
+          "caption": "Fresh videos render, master to -14 LUFS, and publish every few hours.",
+          "narration": "Cloud runners render crisp vertical video, master audio, and publish directly on schedule.",
+          "image_prompt": "Sleek glowing gold telemetry ribbon streaming into cloud horizon, dark luxury aesthetic, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "SAVE & FOLLOW VELOCE DESK",
+          "caption": "Follow Veloce Desk for daily automation architecture drops.",
+          "narration": "Save this breakdown and follow Veloce Desk for daily automation drops.",
+          "image_prompt": "Minimalist gold crest illuminated inside dark brushed steel frame, 9:16"
+        }
+      ],
+      "caption": "How modern media desks scale output without sacrificing visual polish or brand separation.\n\nCrafted by Veloce Desk with disclosed AI production tools.\n\nSave & follow for daily blueprints.\n\n#VeloceDesk #CreatorSystems #MediaAutomation #FacelessStudio #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-10",
+      "title": "The 3-Second Visual Rule Behind 10M-View Tech Reels",
+      "visual_theme": "cobalt_neural",
+      "hook": "If your Reel looks identical at second 3, the scroll already won.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "WIN THE FIRST 3 SECONDS",
+          "caption": "Every frame must earn the next second through contrast and motion.",
+          "narration": "If your Reel looks frozen in the first three seconds, viewers swipe before hearing your point.",
+          "image_prompt": "Electric cobalt studio spotlight slicing across sleek dark obsidian monolith, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "DYNAMIC CAMERA MODES",
+          "caption": "Rotate editorial split, keynote spotlight, and prism compositions.",
+          "narration": "Rotate distinct layout compositions across beats so every scene feels freshly directed.",
+          "image_prompt": "Three floating cobalt architectural glass frames arranged in perspective depth, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "LIVE KARAOKE WORD SYNC",
+          "caption": "Highlighting the active spoken word locks eyes onto your story.",
+          "narration": "Highlighting each spoken word in real time guides the viewer eye effortlessly through the story.",
+          "image_prompt": "Glowing cobalt typographic line illuminating word by word in dark studio, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "LIGHT SWEEP TRANSITIONS",
+          "caption": "Crisp audio chimes plus directional light sweeps keep pacing snappy.",
+          "narration": "Subtle crystalline audio chimes and light sweeps turn simple cuts into studio transitions.",
+          "image_prompt": "Clean cobalt light beam sweeping diagonally across dark mirror glass, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "SAVE THIS RETENTION PLAY",
+          "caption": "Save this Reel & follow Veloce Desk for daily creator upgrades.",
+          "narration": "Save this retention playbook and follow Veloce Desk for daily upgrades.",
+          "image_prompt": "Minimalist cobalt emblem glowing softly in dark tech atelier, 9:16"
+        }
+      ],
+      "caption": "Why top faceless tech Reels hold attention past 100% completion — motion, typography, and audio sync.\n\nProduced by Veloce Desk (disclosed AI studio).\n\nSave & follow for Part 2.\n\n#VeloceDesk #ReelsGrowth #RetentionDesign #TechReels #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-11",
+      "title": "Why Multi-Platform Token Auto-Renewal Saves Your Pipeline",
+      "visual_theme": "crimson_studio",
+      "hook": "Most automations die quietly on day 60 when an expired token locks the door.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "EXPIRED TOKENS KILL MOMENTUM",
+          "caption": "One silent OAuth expiry can pause weeks of consistent growth.",
+          "narration": "Most creator automations break silently on day sixty when an unmonitored access token expires.",
+          "image_prompt": "Dramatic crimson laser lock glowing over dark obsidian vault terminal, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "12-HOUR TOKEN HEARTBEAT",
+          "caption": "Proactive refresh jobs exercise OAuth grants twice every day.",
+          "narration": "A twelve-hour token heartbeat exercises every OAuth grant proactively before any upload starts.",
+          "image_prompt": "Glowing crimson and ivory telemetry pulse line inside dark glass monitor, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "PERMANENT PAGE TOKENS",
+          "caption": "Meta Graph debug probes verify permanent lifetime status automatically.",
+          "narration": "Automated token inspection verifies lifetime status and flags expiring credentials weeks ahead.",
+          "image_prompt": "Sleek crimson shield badge certifying verified cloud token integrity, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "INSTANT DUAL ALERTS",
+          "caption": "Real-time Telegram and email pings keep you informed zero-manual.",
+          "narration": "And instant dual alerts notify you immediately on Telegram and email if anything needs attention.",
+          "image_prompt": "Minimalist crimson notification ribbon floating over dark architectural desk, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "FOLLOW FOR SYSTEM BLUEPRINTS",
+          "caption": "Follow Veloce Desk for resilient 24/7 automation systems.",
+          "narration": "Save this architecture note and follow Veloce Desk for resilient automation blueprints.",
+          "image_prompt": "Minimalist crimson geometric monolith in sleek dark studio, 9:16"
+        }
+      ],
+      "caption": "How resilient 24/7 media pipelines prevent silent OAuth and Meta token failures before they ever affect uploads.\n\nCrafted by Veloce Desk with disclosed AI production tools.\n\nSave & follow for daily systems.\n\n#VeloceDesk #AutomationEngineering #CloudOps #CreatorTech #DisclosedAI"
+    },
+    {
+      "id": "ig-ai-workflow-12",
+      "title": "From Zero Followers to Compounding Reach With Daily Systems",
+      "visual_theme": "amber_horizon",
+      "hook": "Algorithms reward consistency plus watch time — systems deliver both on autopilot.",
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "hook",
+          "on_screen": "SYSTEMS BEAT MOTIVATION",
+          "caption": "Consistency compounds when production runs on schedule, not mood.",
+          "narration": "Motivation fades in a week. Automated creative systems compound every single day.",
+          "image_prompt": "Warm amber horizon beam illuminating sleek dark obsidian staircase rising upward, 9:16"
+        },
+        {
+          "shot_id": 2,
+          "beat": "reveal",
+          "on_screen": "PROGRESSIVE EDITION POLISH",
+          "caption": "Every episode rotates layout presets and tightens visual rhythm.",
+          "narration": "Each new edition rotates fresh camera lighting and tighter pacing so your feed never feels stale.",
+          "image_prompt": "Glowing amber architectural frames stepping upward in clean dark gallery, 9:16"
+        },
+        {
+          "shot_id": 3,
+          "beat": "proof",
+          "on_screen": "ZERO DUPLICATE GUARANTEE",
+          "caption": "Cryptographic content hashes block accidental double-posts forever.",
+          "narration": "Cryptographic hashes track every uploaded file so zero duplicates ever slip through.",
+          "image_prompt": "Minimalist amber cryptographic seal hovering above dark glass Reel frame, 9:16"
+        },
+        {
+          "shot_id": 4,
+          "beat": "payoff",
+          "on_screen": "COMPOUNDING DISCOVERY",
+          "caption": "Every 4-hour cycle adds another clean asset to the discovery graph.",
+          "narration": "Every scheduled cycle adds another polished asset working for your brand around the clock.",
+          "image_prompt": "Warm amber constellation of glowing vertical video nodes in dark space, 9:16"
+        },
+        {
+          "shot_id": 5,
+          "beat": "cta",
+          "on_screen": "SAVE & FOLLOW VELOCE DESK",
+          "caption": "Follow Veloce Desk to watch this autonomous studio scale live.",
+          "narration": "Save this Reel and follow Veloce Desk to watch this autonomous studio scale live.",
+          "image_prompt": "Sleek amber spotlight illuminating minimalist dark luxury desk, 9:16"
+        }
+      ],
+      "caption": "Why consistent, progressively upgraded short-form systems win over random viral chases.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily drops.\n\n#VeloceDesk #GrowthSystems #ContentEngine #AIWorkflow #DisclosedAI"
     }
   ]
 }

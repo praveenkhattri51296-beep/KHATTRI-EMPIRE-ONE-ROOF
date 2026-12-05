@@ -47,17 +47,57 @@ from scripts import (  # noqa: E402
 DEFAULT_STATE_PATH = ROOT / "state" / "empire-auto-update.json"
 CORE_TEST_MODULES: tuple[str, ...] = (
     "tests/test_repository_hygiene.py",
+    "tests/test_storage_hygiene_gate.py",
+    "tests/test_master_control_panel_gate.py",
     "tests/test_empire_analytics_sync.py",
     "tests/test_empire_growth_self_repair_loop.py",
     "tests/test_treasury_and_self_improver.py",
     "tests/test_ch2_automated_animatic_qc.py",
     "tests/test_empire_token_lifecycle.py",
     "tests/test_one_roof_wiring_and_publishers.py",
+    "tests/test_one_roof_ch1_isolation.py",
+    "tests/test_one_roof_lane_status.py",
+    "tests/test_one_roof_safe_paths.py",
+    "tests/test_one_roof_github_summary.py",
+    "tests/test_one_roof_publish_outbox.py",
+    "tests/test_ch3_readiness_gate.py",
+    "tests/test_ch3_fact_check_gate.py",
+    "tests/test_ch3_quality_gate.py",
+    "tests/test_ch3_publish_authority_gate.py",
     "tests/test_ch3_live_feed_and_publish.py",
+    "tests/test_instagram_readiness_gate.py",
+    "tests/test_instagram_quality_gate.py",
+    "tests/test_instagram_posting_automation.py",
     "tests/test_instagram_cinema_and_resumable.py",
+    "tests/test_facebook_readiness_gate.py",
+    "tests/test_facebook_quality_gate.py",
+    "tests/test_facebook_posting_automation.py",
     "tests/test_empire_free_gpu_and_notifier.py",
     "tests/test_empire_24x7_watchdog.py",
 )
+AUDITED_WORKFLOWS: tuple[str, ...] = (
+    "ch1-daily-produce.yml",
+    "ch1-publish-approved.yml",
+    "ch2-daily-produce.yml",
+    "ch3-daily-produce.yml",
+    "instagram-daily-produce.yml",
+    "facebook-daily-produce.yml",
+    "empire-auto-update.yml",
+    "empire-24x7-watchdog.yml",
+    "empire-token-lifecycle.yml",
+    "one-roof-cloud-keepalive.yml",
+    "non-ch1-channel-kit-operations.yml",
+)
+REBASE_PUSH_WORKFLOWS: frozenset[str] = frozenset({
+    "ch2-daily-produce.yml",
+    "ch3-daily-produce.yml",
+    "instagram-daily-produce.yml",
+    "empire-auto-update.yml",
+    "empire-24x7-watchdog.yml",
+    "empire-token-lifecycle.yml",
+})
+_USES_PIN_RE = re.compile(r"uses:\s*([^\s#]+)")
+_SHA40_RE = re.compile(r"@[0-9a-f]{40}$")
 _TESTS_RAN_RE = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+")
 
 
@@ -110,12 +150,23 @@ def auto_clean_residue(root: Path = ROOT, *, max_age_hours: float = 48.0) -> dic
             except OSError:
                 continue
 
-    for cache_dir in root.glob("**/__pycache__"):
-        if ".git" in cache_dir.parts:
+    for cache_name in ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"):
+        for cache_dir in root.glob(f"**/{cache_name}"):
+            if ".git" in cache_dir.parts or ".venv" in cache_dir.parts:
+                continue
+            try:
+                shutil.rmtree(cache_dir, ignore_errors=True)
+                removed_dirs += 1
+            except OSError:
+                continue
+
+    for stray in root.rglob("*"):
+        if ".git" in stray.parts or ".venv" in stray.parts:
             continue
         try:
-            shutil.rmtree(cache_dir, ignore_errors=True)
-            removed_dirs += 1
+            if stray.is_file() and (stray.suffix in {".pyc", ".pyo"} or stray.name == ".DS_Store"):
+                stray.unlink(missing_ok=True)
+                removed_files += 1
         except OSError:
             continue
 
@@ -123,6 +174,66 @@ def auto_clean_residue(root: Path = ROOT, *, max_age_hours: float = 48.0) -> dic
         "ok": True,
         "removed_files": removed_files,
         "removed_dirs": removed_dirs,
+    }
+
+
+def audit_ci_and_state_contracts(root: Path = ROOT) -> dict[str, Any]:
+    """Read-only self-audit of operational workflows, push-retry safety, state JSONs, and CH1 protection."""
+    wf_dir = root / ".github" / "workflows"
+    missing_workflows: list[str] = []
+    unpinned_actions: list[str] = []
+    missing_rebase_loops: list[str] = []
+    checked_workflows = 0
+
+    for wf in AUDITED_WORKFLOWS:
+        wf_path = wf_dir / wf
+        if not wf_path.is_file():
+            missing_workflows.append(wf)
+            continue
+        checked_workflows += 1
+        text = wf_path.read_text(encoding="utf-8")
+        for ref in _USES_PIN_RE.findall(text):
+            if not _SHA40_RE.search(ref):
+                unpinned_actions.append(f"{wf}:{ref}")
+        if wf in REBASE_PUSH_WORKFLOWS and "git pull --rebase" not in text:
+            missing_rebase_loops.append(wf)
+
+    invalid_json_files: list[str] = []
+    for rel in (
+        "state/token-lifecycle-status.json",
+        "state/watchdog-heartbeat.json",
+        "state/empire-analytics-summary.json",
+        "config/instagram-topic-bank.json",
+    ):
+        p = root / rel
+        if p.is_file():
+            try:
+                json.loads(p.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                invalid_json_files.append(rel)
+
+    ch1_protected_intact = all(
+        (root / rel).is_file() and (root / rel).stat().st_size > 0
+        for rel in ("config/ch1-control-contract.json", "scripts/ch1_secrets_dropbox_sync.py")
+    )
+
+    ok = (
+        not missing_workflows
+        and not unpinned_actions
+        and not missing_rebase_loops
+        and not invalid_json_files
+        and ch1_protected_intact
+    )
+    return {
+        "ok": ok,
+        "workflows_checked": checked_workflows,
+        "workflows_total": len(AUDITED_WORKFLOWS),
+        "rebase_loops_verified": len(REBASE_PUSH_WORKFLOWS) - len(missing_rebase_loops),
+        "missing_workflows": missing_workflows,
+        "unpinned_actions": unpinned_actions,
+        "missing_rebase_loops": missing_rebase_loops,
+        "invalid_json_files": invalid_json_files,
+        "ch1_protected_intact": ch1_protected_intact,
     }
 
 
@@ -172,6 +283,7 @@ def run_auto_update(
     sync = empire_full_sync_audit.evaluate(root)
     growth = empire_growth_self_repair_loop.evaluate(root)
     panel = master_control_panel_gate.evaluate(root)
+    ci_audit = audit_ci_and_state_contracts(root)
 
     hygiene_ok = True
     if root == ROOT:
@@ -208,6 +320,7 @@ def run_auto_update(
     overall_ok = (
         bool(test_res.get("ok"))
         and bool(sync.get("ok"))
+        and bool(ci_audit.get("ok"))
         and bool(hygiene_ok)
         and bool(panel.get("ok", True))
         and bool(analytics.get("ok", True))
@@ -218,6 +331,7 @@ def run_auto_update(
         "ok": overall_ok,
         "auto_clean": clean_res,
         "auto_test": test_res,
+        "ci_contract_audit": ci_audit,
         "tight_sync_score": sync.get("tight_sync_score", "75/75"),
         "allocated_crew_sum": int(sync.get("allocated_crew_sum") or 200),
         "hygiene_ok": bool(hygiene_ok),

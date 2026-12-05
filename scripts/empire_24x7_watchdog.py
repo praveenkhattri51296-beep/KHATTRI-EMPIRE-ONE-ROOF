@@ -57,6 +57,8 @@ WATCHED_WORKFLOWS = (
     "non-ch1-channel-kit-operations.yml",
     "empire-token-lifecycle.yml",
     "empire-auto-update.yml",
+    "envcheck.yml",
+    "channel-readiness-notify.yml",
 )
 AUTO_HEAL_WORKFLOWS = frozenset({
     "ch1-daily-produce.yml",
@@ -68,6 +70,7 @@ AUTO_HEAL_WORKFLOWS = frozenset({
     "non-ch1-channel-kit-operations.yml",
     "empire-token-lifecycle.yml",
     "empire-auto-update.yml",
+    "channel-readiness-notify.yml",
 })
 TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
@@ -171,6 +174,14 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     tok_state = _safe_load_json(root / "state" / "token-lifecycle-status.json")
     auto_upd = _safe_load_json(root / "state" / "empire-auto-update.json")
     analytics_sum = _safe_load_json(root / "state" / "empire-analytics-summary.json")
+    if not top_research:
+        live_sigs = auto_upd.get("top_live_signals") or []
+        if isinstance(live_sigs, list) and live_sigs and isinstance(live_sigs[0], dict):
+            src = str(live_sigs[0].get("source") or "").strip()
+            ttl = str(live_sigs[0].get("title") or "").strip()
+            if src and ttl:
+                top_research = f"[{src}] {ttl}"[:72]
+    ci_audit = auto_upd.get("ci_contract_audit") or {}
     return {
         "pillars": pillars,
         "auto_24x7_lanes": {"live": auto_live_count, "total": 5, "percent": int(round((auto_live_count / 5) * 100))},
@@ -184,6 +195,9 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "tests_ran": int((auto_upd.get("auto_test") or {}).get("tests_ran") or 0),
             "tight_sync_score": auto_upd.get("tight_sync_score", "75/75"),
             "live_signal_count": int(auto_upd.get("live_signal_count") or 0),
+            "ci_workflows_checked": int(ci_audit.get("workflows_checked") or 0),
+            "ci_workflows_total": int(ci_audit.get("workflows_total") or 0),
+            "ci_ok": ci_audit.get("ok"),
         },
         "analytics_summary": {
             "tracked_videos": int(analytics_sum.get("tracked_videos") or 0),
@@ -459,9 +473,12 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
     )
     upd = intel.get("auto_updater") or {}
     upd_tests = int(upd.get("tests_ran") or 0)
+    ci_tot = int(upd.get("ci_workflows_total") or 0)
+    ci_chk = int(upd.get("ci_workflows_checked") or 0)
     upd_line = (
         f"{upd.get('tight_sync_score', '75/75')} Sync"
         + (f" • {upd_tests} Tests PASS" if upd_tests > 0 else "")
+        + (f" • {ci_chk}/{ci_tot} CI Pinned" if ci_tot > 0 else "")
         + f" • {upd.get('live_signal_count', 0)} RSS Signals"
     )
     an = intel.get("analytics_summary") or {}

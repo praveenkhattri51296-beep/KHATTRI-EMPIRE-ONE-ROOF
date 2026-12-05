@@ -136,7 +136,16 @@ def fetch_youtube_lane_metrics(
 
     ch_code, ch_doc = _yt_get_json("channels", {"part": "contentDetails,statistics", "mine": "true"}, access_tok)
     if ch_code != 200 or not ch_doc:
-        return {"lane": lane, "status": f"YT_API_HTTP_{ch_code}" if ch_code else "YT_API_NETWORK_ERROR", "videos": [], "channel_views": 0, "subscribers": 0}
+        out: dict[str, Any] = {
+            "lane": lane,
+            "status": f"YT_API_HTTP_{ch_code}" if ch_code else "YT_API_NETWORK_ERROR",
+            "videos": [],
+            "channel_views": 0,
+            "subscribers": 0,
+        }
+        if ch_code == 403:
+            out["scope_note"] = "token_refreshed_upload_scope_only"
+        return out
     items = ch_doc.get("items") or []
     if not items:
         return {"lane": lane, "status": "NO_CHANNEL_FOUND", "videos": [], "channel_views": 0, "subscribers": 0}
@@ -282,7 +291,7 @@ def sync_analytics(
             vids = res.get("videos") or []
             all_videos.extend(vids)
             top_vid = max(vids, key=lambda v: int(v.get("views") or 0)) if vids else None
-            channels_summary[lane] = {
+            lane_entry: dict[str, Any] = {
                 "status": res["status"],
                 "tracked_videos": len(vids),
                 "channel_views": int(res.get("channel_views") or 0),
@@ -290,6 +299,9 @@ def sync_analytics(
                 "top_video_title": top_vid.get("title") if top_vid else None,
                 "top_video_views": int(top_vid.get("views") or 0) if top_vid else 0,
             }
+            if res.get("scope_note"):
+                lane_entry["scope_note"] = str(res["scope_note"])
+            channels_summary[lane] = lane_entry
         ig_res = fetch_instagram_metrics()
         ig_vids = ig_res.get("videos") or []
         all_videos.extend(ig_vids)

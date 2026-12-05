@@ -86,6 +86,37 @@ class EmpireAnalyticsSyncTests(unittest.TestCase):
             self.assertEqual(res["self_improve"]["quorum_unlist_candidates"], 0)
             self.assertTrue((root / "runtime" / "analytics" / "video-metrics.json").is_file())
 
+    def test_upload_only_403_adds_honest_scope_note(self) -> None:
+        creds = json.dumps({"installed": {"client_id": "cid-1", "client_secret": "csec-1"}})
+        tok = json.dumps({"refresh_token": "rtok-1"})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "YT_CREDENTIALS": creds,
+                    "YT_TOKENS_MAIN": tok,
+                    "CH1_YT_CREDENTIALS": "",
+                    "CH1_YT_TOKENS_MAIN": "",
+                    "CH2_YT_CREDENTIALS": "",
+                    "CH2_YT_TOKENS_MAIN": "",
+                    "CH3_YT_CREDENTIALS": "",
+                    "CH3_YT_TOKENS_MAIN": "",
+                    "IG_GRAPH_ACCESS_TOKEN": "",
+                    "IG_BUSINESS_ACCOUNT_ID": "",
+                },
+                clear=False,
+            ), mock.patch(
+                "scripts.empire_analytics_sync._refresh_access_token",
+                return_value="ya29.fake",
+            ), mock.patch(
+                "scripts.empire_analytics_sync._yt_get_json",
+                return_value=(403, None),
+            ):
+                res = analytics_sync.sync_analytics(root, skip_network=False, write_runtime=False, write_summary=False)
+            self.assertEqual(res["channels"]["CH1"]["status"], "YT_API_HTTP_403")
+            self.assertEqual(res["channels"]["CH1"]["scope_note"], "token_refreshed_upload_scope_only")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,7 +45,14 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _send_telegram_fyi(text: str) -> None:
+def _send_telegram_fyi(text: str, *, lane: str = "FACEBOOK", event: str = "80% L3 SOLID • Video") -> None:
+    try:
+        from scripts import empire_event_notifier
+
+        empire_event_notifier.notify_event(lane=lane, event=event, summary=text, status="OK")
+        return
+    except Exception:  # noqa: BLE001
+        pass
     bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not bot or not chat:

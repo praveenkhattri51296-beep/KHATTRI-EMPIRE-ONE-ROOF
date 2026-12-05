@@ -42,10 +42,10 @@ META_GRAPH_BASE = "https://graph.facebook.com/v21.0"
 DEFAULT_METRICS_PATH = ROOT / "runtime" / "analytics" / "video-metrics.json"
 DEFAULT_SUMMARY_PATH = ROOT / "state" / "empire-analytics-summary.json"
 
-YT_LANES: tuple[tuple[str, str, str], ...] = (
-    ("CH1", "CH1_YT_CREDENTIALS", "CH1_YT_TOKENS_MAIN"),
-    ("CH2", "CH2_YT_CREDENTIALS", "CH2_YT_TOKENS_MAIN"),
-    ("CH3", "CH3_YT_CREDENTIALS", "CH3_YT_TOKENS_MAIN"),
+YT_LANES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("CH1", ("YT_CREDENTIALS", "CH1_YT_CREDENTIALS"), ("YT_TOKENS_MAIN", "CH1_YT_TOKENS_MAIN")),
+    ("CH2", ("CH2_YT_CREDENTIALS",), ("CH2_YT_TOKENS_MAIN",)),
+    ("CH3", ("CH3_YT_CREDENTIALS",), ("CH3_YT_TOKENS_MAIN",)),
 )
 
 
@@ -102,16 +102,26 @@ def _age_hours_from_iso(iso_ts: str, now_dt: datetime) -> float:
         return 0.0
 
 
+def _first_env(names: tuple[str, ...] | str) -> str:
+    if isinstance(names, str):
+        return os.environ.get(names, "")
+    for name in names:
+        val = os.environ.get(name, "")
+        if val.strip():
+            return val
+    return ""
+
+
 def fetch_youtube_lane_metrics(
     lane: str,
-    creds_env: str,
-    tok_env: str,
+    creds_env: tuple[str, ...] | str,
+    tok_env: tuple[str, ...] | str,
     *,
     max_videos: int = 15,
     now_dt: datetime | None = None,
 ) -> dict[str, Any]:
-    creds_raw = os.environ.get(creds_env, "")
-    tok_raw = os.environ.get(tok_env, "")
+    creds_raw = _first_env(creds_env)
+    tok_raw = _first_env(tok_env)
     if not creds_raw.strip() or not tok_raw.strip():
         return {"lane": lane, "status": "NOT_CONFIGURED", "videos": [], "channel_views": 0, "subscribers": 0}
 

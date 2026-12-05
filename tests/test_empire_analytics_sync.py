@@ -59,6 +59,8 @@ class EmpireAnalyticsSyncTests(unittest.TestCase):
                 {
                     "CH3_YT_CREDENTIALS": creds,
                     "CH3_YT_TOKENS_MAIN": tok,
+                    "YT_CREDENTIALS": "",
+                    "YT_TOKENS_MAIN": "",
                     "CH1_YT_CREDENTIALS": "",
                     "CH1_YT_TOKENS_MAIN": "",
                     "CH2_YT_CREDENTIALS": "",

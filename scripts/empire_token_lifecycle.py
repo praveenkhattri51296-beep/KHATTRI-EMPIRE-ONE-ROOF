@@ -51,9 +51,13 @@ def _redact(text: str, secrets: list[str]) -> str:
 
 
 def _decode_json_object(raw: str) -> dict[str, Any] | None:
+    import ast
+
     s = (raw or "").strip()
     if not s:
         return None
+    # Normalize iOS/Notes smart quotes if pasted from iPhone
+    s = s.replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
     # Unwrap accidental outer quotes
     if len(s) >= 2 and s[0] == s[-1] and s[0] in ('"', "'"):
         inner = s[1:-1].strip()
@@ -66,6 +70,14 @@ def _decode_json_object(raw: str) -> dict[str, Any] | None:
             return doc
     except Exception:
         pass
+    # Try Python dict literal (single quotes)
+    if s.startswith("{"):
+        try:
+            doc = ast.literal_eval(s)
+            if isinstance(doc, dict):
+                return doc
+        except Exception:
+            pass
     # Try base64-encoded JSON
     try:
         decoded = base64.b64decode(s, validate=True).decode("utf-8").strip()
@@ -113,7 +125,19 @@ def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any
 
     parsed, parse_diag = _parse_yt_creds(creds_raw, tok_raw)
     if not parsed:
-        return {"lane": lane, "ok": False, "configured": True, "mode": parse_diag}
+        return {
+            "lane": lane,
+            "ok": False,
+            "configured": True,
+            "mode": parse_diag,
+            "shape": {
+                "creds_len": len(creds_raw.strip()),
+                "creds_is_json_like": creds_raw.strip().lstrip("\u201c\"'").startswith("{"),
+                "creds_looks_client_id": ".apps.googleusercontent.com" in creds_raw,
+                "tok_len": len(tok_raw.strip()),
+                "tok_is_json_like": tok_raw.strip().startswith("{"),
+            },
+        }
 
     cid, csec, rtok = parsed
     secrets = [cid, csec, rtok]
@@ -335,6 +359,8 @@ def evaluate_all() -> dict[str, Any]:
             if c.get("mode") == "EXPIRING_SOON":
                 level = "warning"
             extra = f" days_left={c['days_left']}" if c.get("days_left") is not None else ""
+            if c.get("shape"):
+                extra += f" shape={json.dumps(c['shape'])}"
             print(f"::{level}::TokenLifecycle {c['lane']} configured={c['configured']} mode={c['mode']}{extra}", file=sys.stderr)
 
     return {

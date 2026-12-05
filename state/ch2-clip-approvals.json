@@ -23,7 +23,7 @@
       "message_id": 112,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796470767,
-      "status": "pending"
+      "status": "rejected"
     },
     "89d04d34f13a5db30ba4950997d9dee9ebc048b6b3dc12ea2c1528c42f7095df": {
       "clip_seconds": 35,

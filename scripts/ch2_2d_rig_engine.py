@@ -139,10 +139,11 @@ def build_puppet_mesh_quads(
     - Upper background subtly parallax-shifts with 2.5D camera drift.
     """
     spk_ax, spk_ay = CHARACTER_ANCHORS.get(speaker.upper(), (0.50, 0.36))
-    impact_amp = 1.35 if emotion in ("shocked", "excited") else 1.0
-    nod_dy = speech_energy * 8.5 * impact_amp * math.sin(t_sec * 13.0)
-    lean_dx = speech_energy * 4.5 * math.sin(t_sec * 6.5)
-    parallax_dx = math.sin(t_sec * 1.1) * 7.0
+    impact_amp = 1.15 if emotion in ("shocked", "excited") else 1.0
+    # Keep motion subtle and non-jelly so straight café walls & character faces stay sharp
+    nod_dy = speech_energy * 2.2 * impact_amp * math.sin(t_sec * 11.0)
+    lean_dx = speech_energy * 1.1 * math.sin(t_sec * 5.5)
+    parallax_dx = math.sin(t_sec * 0.9) * 2.5
 
     vx: list[list[float]] = []
     vy: list[list[float]] = []
@@ -157,9 +158,9 @@ def build_puppet_mesh_quads(
             sx = nx * width
             sy = ny * height
 
-            # 2.5D depth parallax: background upper band drifts slightly opposite to foreground
+            # Subtle 2.5D depth parallax without distorting vertical architecture
             is_fg = 0.10 <= nx <= 0.90 and 0.16 <= ny <= 0.78
-            dx = (-parallax_dx * 0.65 if is_fg else parallax_dx * 0.45) * table_pin
+            dx = (-parallax_dx * 0.45 if is_fg else parallax_dx * 0.30) * table_pin
             dy = 0.0
 
             # Gentle breathing across all 3 character zones
@@ -169,14 +170,11 @@ def build_puppet_mesh_quads(
                 dist2 = ((nx - cx) / 0.18) ** 2 + ((ny - cy) / 0.28) ** 2
                 w = math.exp(-dist2) * table_pin
                 phase = 0.0 if cname == "GOLU" else (1.7 if cname == "ROCKY" else 3.1)
-                breath = math.sin(t_sec * 2.5 + phase) * 3.8
+                breath = math.sin(t_sec * 2.2 + phase) * 1.4
                 dy -= breath * w
                 if cname == speaker.upper():
-                    # Active syllable head-nod + expressive lean
                     dy -= nod_dy * w
                     dx -= lean_dx * w
-                    # Micro squash/stretch around speaker center
-                    dx -= (nx - cx) * speech_energy * 14.0 * w
 
             # Fallback speaker motion if speaker is PROFESSOR or custom
             if speaker.upper() not in ("GOLU", "ROCKY", "KHATTRI"):
@@ -255,34 +253,24 @@ def _apply_scene_atmosphere(
             ry = (r_i * 89 + int(t_sec * 690)) % int(height * 0.78)
             draw.line([(rx, ry), (rx - 15, ry + 54)], fill=(195, 224, 255, 52), width=2)
 
-        # Warm flickering lantern pulse around table lantern (~0.53, 0.74)
-        pulse = int(20 + 16 * math.sin(t_sec * 8.5))
+        # Soft warm lantern pulse without harsh geometric edge rectangles
+        pulse = int(14 + 10 * math.sin(t_sec * 6.5))
         lx, ly = int(width * 0.53), int(height * 0.74)
-        draw.ellipse((lx - 95, ly - 78, lx + 95, ly + 78), fill=(255, 182, 72, max(8, pulse)))
-
-        # Cool edge depth-shadow framing
-        draw.rectangle((0, 0, int(width * 0.04), height), fill=(8, 14, 28, 36))
-        draw.rectangle((int(width * 0.96), 0, width, height), fill=(8, 14, 28, 36))
+        draw.ellipse((lx - 80, ly - 64, lx + 80, ly + 64), fill=(255, 182, 72, max(6, pulse)))
 
         # S01-B dramatic lightning flash
         if shot_id == "S01-B" and 0.22 <= (t_sec % 3.5) <= 0.40:
-            bright = ImageEnhance.Brightness(frame.convert("RGB")).enhance(1.32).convert("RGBA")
+            bright = ImageEnhance.Brightness(frame.convert("RGB")).enhance(1.24).convert("RGBA")
             frame.paste(bright, (0, 0))
     else:
-        # Warm golden cafe key-light pulse + rising chai-steam / dust bokeh
+        # Subtle warm cafe dust/steam motes only — no artificial top blobs or edge bars
         is_climax = sc_upper in ("S11", "S12", "S13", "S14")
-        mote_col = (255, 198, 128, 38) if is_climax else (255, 224, 165, 34)
-        for m_i in range(28):
-            mx = (m_i * 71 + int(math.sin(t_sec * 0.9 + m_i) * 18)) % width
-            my = (m_i * 53 - int(t_sec * 36)) % int(height * 0.80)
+        mote_col = (255, 198, 128, 30) if is_climax else (255, 224, 165, 26)
+        for m_i in range(24):
+            mx = (m_i * 71 + int(math.sin(t_sec * 0.9 + m_i) * 16)) % width
+            my = (m_i * 53 - int(t_sec * 34)) % int(height * 0.80)
             mr = 2 + (m_i % 3)
             draw.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=mote_col)
-
-        # Soft warm overhead key glow + gentle bottom-corner shadow depth
-        warm_a = int(12 + 8 * math.sin(t_sec * 2.2))
-        draw.ellipse((int(width * 0.25), -int(height * 0.15), int(width * 0.75), int(height * 0.35)), fill=(255, 210, 140, max(4, warm_a)))
-        draw.rectangle((0, 0, int(width * 0.03), height), fill=(16, 12, 10, 28))
-        draw.rectangle((int(width * 0.97), 0, width, height), fill=(16, 12, 10, 28))
 
 
 def render_rigged_segment(

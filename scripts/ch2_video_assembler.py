@@ -380,6 +380,14 @@ async def _synthesize_edge_tts(
         return False
 
 
+GTTS_SPEAKER_FILTERS: dict[str, str] = {
+    "ROCKY": "asetrate=24000*0.86,aresample=48000,atempo=1.18",
+    "GOLU": "asetrate=24000*1.04,aresample=48000,atempo=1.06",
+    "KHATTRI": "asetrate=24000*0.79,aresample=48000,atempo=1.14",
+    "PROFESSOR": "asetrate=24000*0.83,aresample=48000,atempo=1.12",
+}
+
+
 def _synthesize_gtts(text: str, out_mp3: Path, *, lang: str = "hi") -> bool:
     try:
         from gtts import gTTS  # type: ignore
@@ -390,6 +398,23 @@ def _synthesize_gtts(text: str, out_mp3: Path, *, lang: str = "hi") -> bool:
     except Exception as exc:
         print(f"[ch2_video_assembler] gTTS failed: {exc}", file=sys.stderr)
         return False
+
+
+def _apply_speaker_pitch_filter(audio_mp3: Path, speaker: str) -> None:
+    """Give each speaker a distinct vocal pitch/formant on generic gTTS fallback."""
+    filt = GTTS_SPEAKER_FILTERS.get(speaker.strip().upper())
+    ffmpeg = _ffmpeg_exe()
+    if not (filt and ffmpeg and audio_mp3.is_file()):
+        return
+    tuned = audio_mp3.with_name(f"{audio_mp3.stem}_tuned.mp3")
+    proc = subprocess.run(
+        [ffmpeg, "-y", "-i", str(audio_mp3), "-af", filt, "-ar", "48000", str(tuned)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode == 0 and tuned.is_file() and tuned.stat().st_size > 0:
+        tuned.replace(audio_mp3)
 
 
 def _prepare_tts_text(dialogue: str) -> str:
@@ -447,6 +472,7 @@ def _resolve_cue_audio(
         if edge_ok:
             return tts_mp3, True, "rehearsal_tts_hindi_consistent"
         if _synthesize_gtts(spoken_text, tts_mp3, lang="hi"):
+            _apply_speaker_pitch_filter(tts_mp3, speaker)
             return tts_mp3, True, "rehearsal_tts_gtts_fallback"
 
     sample_mp3 = episode_dir / "table-read-samples" / f"{cue_id}.mp3"

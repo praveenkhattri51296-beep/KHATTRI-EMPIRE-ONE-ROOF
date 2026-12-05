@@ -339,6 +339,8 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--request-clip", metavar="MP4_PATH", help="Send one idempotent Telegram Accept/Reject button for a sample clip file")
+    parser.add_argument("--send-preview", metavar="MP4_PATH", help="Send a plain preview video to Telegram without touching approval state")
+    parser.add_argument("--caption", default="", help="Optional caption for --send-preview")
     parser.add_argument("--episode", default="tb-s01e01", help="Episode identifier for --request-clip (default: tb-s01e01)")
     parser.add_argument("--clip-seconds", type=int, default=35, help="Sample clip length in seconds (default: 35)")
     parser.add_argument("--poll", action="store_true", help="Check Telegram for a new owner tap")
@@ -347,6 +349,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if args.send_preview:
+        clip_path = Path(args.send_preview)
+        if not clip_path.is_file():
+            print(json.dumps({"ok": False, "reason": f"clip_not_found:{clip_path}"}))
+            return 1
+        if not token or not chat_id:
+            print(json.dumps({"ok": False, "reason": "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID not set"}))
+            return 1
+        cap = args.caption or f"CH2 Preview: {clip_path.name}"
+        res = _telegram_send_video(token, chat_id, clip_path, caption=cap, reply_markup={})
+        print(json.dumps({"ok": res is not None, "file": clip_path.name}))
+        return 0 if res is not None else 1
     if args.request_clip:
         clip_path = Path(args.request_clip)
         if not clip_path.is_file():

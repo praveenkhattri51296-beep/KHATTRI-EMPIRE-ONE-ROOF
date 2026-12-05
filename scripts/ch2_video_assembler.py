@@ -56,7 +56,7 @@ DEFAULT_WIDTH = 1920
 DEFAULT_HEIGHT = 1080
 DEFAULT_FPS = 24
 SAMPLE_CLIP_MAX_SECONDS = 35
-VALID_ENGINES = ("auto", "rig2d", "blender3d", "keyframes")
+VALID_ENGINES = ("auto", "rig2d", "blender3d", "blender_rig", "keyframes")
 
 # Consistent Hindi neural voice profiles (distinct pitch/pace per character)
 # used ONLY when locked Chatterbox voice-cues/{cue_id}.wav are not present yet.
@@ -622,8 +622,8 @@ def _can_use_rig2d() -> bool:
 
 def resolve_animation_engine(requested: str = "auto") -> str:
     req = (requested or "auto").strip().lower()
-    if req == "blender3d":
-        return "blender3d" if rig3d_engine.detect_blender_exe() else ("rig2d" if _can_use_rig2d() else "keyframes")
+    if req in ("blender3d", "blender_rig"):
+        return req if rig3d_engine.detect_blender_exe() else ("rig2d" if _can_use_rig2d() else "keyframes")
     if req == "rig2d":
         return "rig2d" if _can_use_rig2d() else "keyframes"
     if req == "keyframes":
@@ -640,6 +640,7 @@ def render_mp4(
     out_path: Path,
     *,
     sample_clip: bool = False,
+    sample_seconds: int = SAMPLE_CLIP_MAX_SECONDS,
     rehearsal_tts: bool = False,
     engine: str = "auto",
     width: int = DEFAULT_WIDTH,
@@ -648,7 +649,7 @@ def render_mp4(
 ) -> dict[str, Any]:
     ep_dir = episode_dir.resolve()
     active_engine = resolve_animation_engine(engine)
-    plan = build_render_plan(ep_dir, sample_clip=sample_clip)
+    plan = build_render_plan(ep_dir, sample_clip=sample_clip, sample_seconds=sample_seconds)
     full_plan = build_render_plan(ep_dir, sample_clip=False) if sample_clip else plan
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
@@ -684,6 +685,7 @@ def render_mp4(
             full_plan,
             tmp_dir,
             sample_clip=sample_clip,
+            sample_seconds=sample_seconds,
             rehearsal_tts=rehearsal_tts,
         )
         video_segments: list[Path] = []
@@ -715,12 +717,15 @@ def render_mp4(
 
         full_video = tmp_dir / "full_video.mp4"
         rendered_full_3d = False
-        if active_engine == "blender3d":
-            plan_3d = rig3d_engine.build_3d_scene_plan([u for u, _, _, _ in prepared_units], fps=fps)
+        if active_engine in ("blender3d", "blender_rig"):
+            b_mode = "cutout_rig" if active_engine == "blender_rig" else "projection"
+            plan_3d = rig3d_engine.build_3d_scene_plan(
+                [u for u, _, _, _ in prepared_units], fps=fps, mode=b_mode
+            )
             ok_3d, _msg_3d = rig3d_engine.render_3d_video(plan_3d, full_video, tmp_dir=tmp_dir)
             if ok_3d:
                 rendered_full_3d = True
-                engines_used.append("blender3d")
+                engines_used.append(active_engine)
             else:
                 active_engine = "rig2d" if _can_use_rig2d() else "keyframes"
 
@@ -957,7 +962,7 @@ def render_mp4(
         if proc.returncode != 0:
             return {"ok": False, "reason": f"ffmpeg_master_failed:{proc.stderr[-300:]}", "plan": plan}
 
-    qc_bounds = {"min_duration_sec": 20.0, "max_duration_sec": 60.0} if sample_clip else {}
+    qc_bounds = {"min_duration_sec": 8.0, "max_duration_sec": 60.0} if sample_clip else {}
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
@@ -985,13 +990,14 @@ def render_mp4(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CH2 Toonbaazi rigged 2D/3D cartoon MP4 assembler.")
     parser.add_argument("--episode", default=DEFAULT_EPISODE)
-    parser.add_argument("--sample-clip", action="store_true", help="Assemble ~35s sample clip only")
+    parser.add_argument("--sample-clip", action="store_true", help="Assemble short sample clip only")
+    parser.add_argument("--sample-seconds", type=int, default=SAMPLE_CLIP_MAX_SECONDS, help="Target sample clip duration in seconds")
     parser.add_argument("--rehearsal-tts", action="store_true", help="Use edge-tts rehearsal fallback for unrecorded cues")
     parser.add_argument(
         "--engine",
         default="auto",
         choices=list(VALID_ENGINES),
-        help="Animation engine: auto (default rig2d / blender3d if opted-in), rig2d, blender3d, or keyframes",
+        help="Animation engine: auto, rig2d, blender3d, blender_rig, or keyframes",
     )
     parser.add_argument("--plan-only", action="store_true", help="Print deterministic render plan without ffmpeg")
     parser.add_argument("--out", type=Path, help="Output MP4 path")
@@ -999,7 +1005,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ep_dir = EPISODES_ROOT / args.episode
     if args.plan_only:
-        plan = build_render_plan(ep_dir, sample_clip=args.sample_clip)
+        plan = build_render_plan(ep_dir, sample_clip=args.sample_clip, sample_seconds=args.sample_seconds)
         print(json.dumps(plan, indent=2))
         return 0
 
@@ -1014,6 +1020,7 @@ def main(argv: list[str] | None = None) -> int:
         ep_dir,
         out,
         sample_clip=args.sample_clip,
+        sample_seconds=args.sample_seconds,
         rehearsal_tts=args.rehearsal_tts,
         engine=args.engine,
     )

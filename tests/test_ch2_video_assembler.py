@@ -134,7 +134,26 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
             with mock.patch.object(rig3d, "detect_blender_exe", return_value=None):
                 self.assertEqual(assembler.resolve_animation_engine("auto"), "rig2d")
                 self.assertEqual(assembler.resolve_animation_engine("blender3d"), "rig2d")
+                self.assertEqual(assembler.resolve_animation_engine("blender_rig"), "rig2d")
                 self.assertEqual(assembler.resolve_animation_engine("keyframes"), "keyframes")
+            with mock.patch.object(rig3d, "detect_blender_exe", return_value="/usr/bin/blender"):
+                self.assertEqual(assembler.resolve_animation_engine("blender3d"), "blender3d")
+                self.assertEqual(assembler.resolve_animation_engine("blender_rig"), "blender_rig")
+
+        plan_rig = rig3d.build_3d_scene_plan(
+            [
+                {
+                    "cue_id": "S01-001",
+                    "speaker": "ROCKY",
+                    "scene": "S01",
+                    "duration_seconds": 3.0,
+                    "image": "toonbaazi/production/episodes/tb-s01e01/generated-concepts/EP01_S01_A_KEYFRAME.png",
+                }
+            ],
+            fps=24,
+            mode="cutout_rig",
+        )
+        self.assertEqual(plan_rig["mode"], "cutout_rig")
 
     def test_neural_animation_plan_and_colab_liveportrait_musetalk_wiring(self) -> None:
         self.assertLess(neural_anim.SPEAKER_FOCUS_BOXES["GOLU"][0], neural_anim.SPEAKER_FOCUS_BOXES["ROCKY"][0])

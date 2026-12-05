@@ -1,9 +1,10 @@
 {
   "schema": "INSTAGRAM_TOPIC_ROTATION_V1",
-  "edition_index": 1,
-  "last_topic_id": "ig-ai-workflow-01",
+  "edition_index": 2,
+  "last_topic_id": "ig-ai-workflow-02",
   "used_topic_ids": [
-    "ig-ai-workflow-01"
+    "ig-ai-workflow-01",
+    "ig-ai-workflow-02"
   ],
-  "updated_at": "2026-12-05T12:19:57+00:00"
+  "updated_at": "2026-12-05T12:35:06+00:00"
 }

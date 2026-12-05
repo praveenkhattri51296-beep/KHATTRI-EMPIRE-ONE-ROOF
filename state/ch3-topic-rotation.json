@@ -1,9 +1,10 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 1,
-  "last_url": "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
+  "edition_index": 2,
+  "last_url": "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
   "used_urls": [
-    "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/"
+    "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
+    "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss"
   ],
-  "updated_at": "2026-12-05T12:02:25+00:00"
+  "updated_at": "2026-12-05T12:32:33+00:00"
 }

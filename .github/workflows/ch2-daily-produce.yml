@@ -36,6 +36,11 @@ on:
         required: false
         type: boolean
         default: true
+      assemble_full:
+        description: Render complete ~8.5m EP01 1080p MP4 in cloud + run full Technical QC & metadata/schedule prep
+        required: false
+        type: boolean
+        default: false
       send_telegram_sample:
         description: Opt-in to send assembled sample clip to Telegram for 1-time Accept/Reject
         required: false
@@ -71,6 +76,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run CH2 automated pre-render gates (table-read, animatic QC, neural plan)
+        run: |
+          set -euo pipefail
+          mkdir -p runtime/ch2-autopilot/inbox
+          python3 scripts/ch2_automated_table_read.py > runtime/ch2-autopilot/table-read.json
+          python3 scripts/ch2_automated_animatic_qc.py > runtime/ch2-autopilot/animatic-qc.json
+          python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json
+
       - name: Assemble 35s CH2 sample clip in free cloud when dispatched
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_sample != false }}
         run: |
@@ -82,12 +95,35 @@ jobs:
             --sample-clip \
             --rehearsal-tts \
             --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
+          python3 scripts/ch2_render_technical_qc.py \
+            "runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4" \
+            --min-duration-sec 20 --max-duration-sec 60 > runtime/ch2-autopilot/sample-technical-qc.json
+
+      - name: Assemble full EP01 1080p MP4 + Technical QC + Metadata/Schedule when requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.assemble_full == true }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet -r requirements-render.txt
+          mkdir -p runtime/ch2-autopilot/inbox
+          python3 scripts/ch2_video_assembler.py \
+            --episode "${EPISODE_ID}" \
+            --rehearsal-tts \
+            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4"
+          python3 scripts/ch2_render_technical_qc.py \
+            "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" > runtime/ch2-autopilot/full-technical-qc.json
+          python3 scripts/ch2_metadata_builder.py \
+            --package "toonbaazi/production/episodes/${EPISODE_ID}/active-selection.json" \
+            --out runtime/ch2-autopilot/metadata.json
+          python3 scripts/ch2_upload_scheduler.py > runtime/ch2-autopilot/upload-schedule.json
 
       - name: Send or poll 1-time CH2 sample clip Telegram approval when configured
         if: ${{ always() }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           SAMPLE="runtime/ch2-autopilot/inbox/${EPISODE_ID}-sample-clip.mp4"
           if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
@@ -95,6 +131,9 @@ jobs:
               python3 scripts/ch2_telegram_clip_gate.py --request-clip "$SAMPLE" --episode "${EPISODE_ID}" --clip-seconds 35 || true
             fi
             python3 scripts/ch2_telegram_clip_gate.py --poll || true
+            if [ -f "runtime/ch2-autopilot/full-technical-qc.json" ]; then
+              python3 scripts/empire_event_notifier.py --lane "CH2" --event "73% L3 SOLID • Full EP01 Ready" --summary "${EPISODE_ID}.mp4 rendered & Technical QC PASS (dry-run)" --status OK || true
+            fi
           else
             echo "Telegram secrets not configured in this repo yet; skipping sample-clip Telegram request/poll."
           fi

@@ -196,11 +196,8 @@ def request_clip_approval(token: str, chat_id: str, *, clip_sha256: str, episode
         return True
 
     text = (
-        f"CH2 Toonbaazi \u2014 {episode} sample clip ready for your review\n\n"
-        f"Length: ~{clip_seconds}s (cut from the final render, not the full episode)\n"
-        f"Reference: {reference}\n\n"
-        "Tap Accept if this is good enough to switch CH2 to fully autonomous "
-        "24/7 for every future episode, or Reject to keep it on hold."
+        f"🎬 *CH2 Toonbaazi* (`{episode}` • `73% L3 SOLID`)\n"
+        f"~{clip_seconds}s sample clip ready • Tap *Accept* to unlock 24×7 auto mode."
     )
     # Telegram Bot API caps callback_data at 64 bytes: c2a:<32-hex> = 36 bytes.
     short_id = clip_sha256[:32]

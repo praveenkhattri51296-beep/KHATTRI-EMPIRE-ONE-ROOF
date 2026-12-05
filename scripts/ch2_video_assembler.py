@@ -619,7 +619,9 @@ def _calibrate_expanded_durations(
         if u.get("cut_role") in ("title_intro", "speaker_lipsync")
     )
     beat_indices = [
-        i for i, u in enumerate(units) if u.get("cut_role") in ("establish_parallax", "reaction_pause")
+        i
+        for i, u in enumerate(units)
+        if u.get("cut_role") in ("establish_parallax", "reaction_pause", "visual_action_push")
     ]
     if beat_indices:
         desired_beats_total = max(
@@ -687,7 +689,46 @@ def plan_expanded_cuts(
 
         lines = list(shot.get("dialogue_lines") or [])
         if not lines:
-            lines = [{"cue_id": sid, "speaker": "TOONBAAZI", "dialogue": ""}]
+            # Visual storytelling beat (e.g. saucer experiment, phones-face-down, samosa split)
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": f"{sid}_EST",
+                    "base_cue_id": None,
+                    "speaker": "TOONBAAZI",
+                    "focus_character": "CENTER",
+                    "dialogue": "",
+                    "image": shot["image"],
+                    "cut_role": "establish_parallax",
+                    "camera_shot": "CAM_WIDE",
+                    "camera_move": pan_moves[s_idx % 2],
+                    "motion_effect": "pan_right" if s_idx % 2 == 0 else "pan_left",
+                    "lighting_mood": mood,
+                    "depth_layers": depth,
+                    "duration_seconds": 2.4,
+                }
+            )
+            units.append(
+                {
+                    "shot_id": sid,
+                    "scene": scene,
+                    "cue_id": f"{sid}_ACT",
+                    "base_cue_id": None,
+                    "speaker": "TOONBAAZI",
+                    "focus_character": "ROCKY" if s_idx % 2 == 0 else "KHATTRI",
+                    "dialogue": "",
+                    "image": shot["image"],
+                    "cut_role": "visual_action_push",
+                    "camera_shot": "CAM_WIDE",
+                    "camera_move": "dolly_push_in",
+                    "motion_effect": "zoom_in_slow",
+                    "lighting_mood": mood,
+                    "depth_layers": depth,
+                    "duration_seconds": 2.6,
+                }
+            )
+            continue
         for l_idx, line in enumerate(lines):
             cid = str(line.get("cue_id") or f"{sid}-{l_idx}")
             speaker = str(line.get("speaker") or "ROCKY").strip().upper()

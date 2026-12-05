@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.git_persist_state import persist_state
+
+
+def _git(cmd: list[str], cwd: Path) -> str:
+    proc = subprocess.run(["git", *cmd], cwd=str(cwd), capture_output=True, text=True, check=True)
+    return proc.stdout.strip()
+
+
+class GitPersistStateTests(unittest.TestCase):
+    def test_concurrent_shared_dedup_state_merges_without_losing_either_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bare = root / "remote.git"
+            bare.mkdir()
+            _git(["init", "--bare", "-b", "main"], bare)
+
+            seed = root / "seed"
+            _git(["clone", str(bare), str(seed)], root)
+            _git(["config", "user.name", "Test"], seed)
+            _git(["config", "user.email", "test@example.com"], seed)
+            (seed / "state").mkdir()
+            (seed / "state" / "telegram-event-dedup.json").write_text(
+                json.dumps({"version": 1, "recent": {"k0": {"ts": 100.0, "lane": "CH1"}}}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            (seed / "state" / "telegram-render-dedup.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "sent_renders": [{"channel": "ch2", "script_id": "s0", "video_sha256": "h0", "recorded_at_utc": "t0"}],
+                        "blocked_attempts": [],
+                        "rejected_video_sha256s": ["r0"],
+                    },
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            (seed / "state" / "ch3-topic-rotation.json").write_text(
+                json.dumps({"edition_index": 1, "used_urls": ["https://a.example"], "last_url": "https://a.example"}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            _git(["add", "."], seed)
+            _git(["commit", "-m", "init"], seed)
+            _git(["push", "origin", "main"], seed)
+
+            # Two concurrent clones from the same base commit
+            c1 = root / "clone1"
+            c2 = root / "clone2"
+            _git(["clone", str(bare), str(c1)], root)
+            _git(["clone", str(bare), str(c2)], root)
+
+            # Clone 1 updates event-dedup + pushes first
+            (c1 / "state" / "telegram-event-dedup.json").write_text(
+                json.dumps(
+                    {"version": 1, "recent": {"k0": {"ts": 100.0}, "k1": {"ts": 200.0, "lane": "AUTO"}}},
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            res1 = persist_state(
+                cwd=c1,
+                branch="main",
+                message="clone1 persist",
+                files=["state/telegram-event-dedup.json"],
+                sleep_seconds=0.0,
+            )
+            self.assertTrue(res1["ok"] and res1["committed"], res1)
+
+            # Clone 2 concurrently modifies BOTH shared telegram-event-dedup AND ch3-topic-rotation & render-dedup
+            (c2 / "state" / "telegram-event-dedup.json").write_text(
+                json.dumps(
+                    {"version": 1, "recent": {"k0": {"ts": 100.0}, "k2": {"ts": 250.0, "lane": "CH3"}}},
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            (c2 / "state" / "telegram-render-dedup.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "sent_renders": [
+                            {"channel": "ch2", "script_id": "s0", "video_sha256": "h0", "recorded_at_utc": "t0"},
+                            {"channel": "ch3", "script_id": "s1", "video_sha256": "h1", "recorded_at_utc": "t1"},
+                        ],
+                        "blocked_attempts": [],
+                        "rejected_video_sha256s": ["r0"],
+                    },
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            (c2 / "state" / "ch3-topic-rotation.json").write_text(
+                json.dumps(
+                    {
+                        "edition_index": 2,
+                        "used_urls": ["https://a.example", "https://b.example"],
+                        "last_url": "https://b.example",
+                    },
+                    indent=2,
+                ) + "\n",
+                encoding="utf-8",
+            )
+            res2 = persist_state(
+                cwd=c2,
+                branch="main",
+                message="clone2 persist",
+                files=[
+                    "state/ch3-topic-rotation.json",
+                    "state/telegram-render-dedup.json",
+                    "state/telegram-event-dedup.json",
+                ],
+                sleep_seconds=0.0,
+            )
+            self.assertTrue(res2["ok"] and res2["committed"], res2)
+
+            # Verify final remote main has BOTH k1 AND k2, PLUS ch3 rotation AND render dedup!
+            verify = root / "verify"
+            _git(["clone", str(bare), str(verify)], root)
+            ev = json.loads((verify / "state" / "telegram-event-dedup.json").read_text(encoding="utf-8"))
+            self.assertIn("k1", ev["recent"])
+            self.assertIn("k2", ev["recent"])
+            rd = json.loads((verify / "state" / "telegram-render-dedup.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(rd["sent_renders"]), 2)
+            rot = json.loads((verify / "state" / "ch3-topic-rotation.json").read_text(encoding="utf-8"))
+            self.assertEqual(rot["edition_index"], 2)
+            self.assertEqual(rot["used_urls"], ["https://a.example", "https://b.example"])
+
+    def test_all_persist_workflows_use_conflict_safe_persister(self) -> None:
+        repo_root = Path(__file__).resolve().parents[1]
+        workflows = [
+            "ch1-daily-produce.yml",
+            "ch1-publish-approved.yml",
+            "ch2-daily-produce.yml",
+            "ch3-daily-produce.yml",
+            "instagram-daily-produce.yml",
+            "facebook-daily-produce.yml",
+            "empire-24x7-watchdog.yml",
+            "empire-auto-update.yml",
+            "empire-token-lifecycle.yml",
+        ]
+        for wf in workflows:
+            text = (repo_root / ".github" / "workflows" / wf).read_text(encoding="utf-8")
+            self.assertIn("scripts/git_persist_state.py", text, f"{wf} missing conflict-safe persister")
+            self.assertNotIn("git pull --rebase \"https://", text, f"{wf} still has raw rebase-or-true loop")
+
+
+if __name__ == "__main__":
+    unittest.main()

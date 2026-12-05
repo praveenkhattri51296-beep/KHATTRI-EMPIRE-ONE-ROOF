@@ -1,0 +1,41 @@
+{
+  "schema": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
+  "checked_at_utc": "2026-12-05T03:02:55+00:00",
+  "ok": true,
+  "configured_count": 6,
+  "healthy_count": 6,
+  "failed_count": 0,
+  "expiring_count": 0,
+  "lanes": {
+    "CH1": {
+      "ok": true,
+      "configured": true,
+      "mode": "ACTIVE_REFRESHED"
+    },
+    "CH2": {
+      "ok": true,
+      "configured": true,
+      "mode": "ACTIVE_REFRESHED"
+    },
+    "CH3": {
+      "ok": true,
+      "configured": true,
+      "mode": "ACTIVE_REFRESHED"
+    },
+    "Instagram": {
+      "ok": true,
+      "configured": true,
+      "mode": "PERMANENT_LIFETIME"
+    },
+    "Facebook": {
+      "ok": true,
+      "configured": true,
+      "mode": "PERMANENT_LIFETIME"
+    },
+    "Telegram": {
+      "ok": true,
+      "configured": true,
+      "mode": "BOT_ALIVE"
+    }
+  }
+}

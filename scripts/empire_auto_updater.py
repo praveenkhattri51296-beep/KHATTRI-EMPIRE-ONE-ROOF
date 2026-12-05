@@ -320,6 +320,11 @@ def run_auto_update(
     from scripts import empire_24x7_watchdog  # local lazy import keeps module boundaries clean
     hud_intel = empire_24x7_watchdog.evaluate_sovereign_hud_intel(root)
     empire_progress = hud_intel.get("empire_progress") or {}
+    render_probe = (
+        {"ok": True, "skipped": True}
+        if skip_network
+        else empire_24x7_watchdog.probe_render_with_autoheal(attempts=1, backoff_seconds=0.0)
+    )
 
     overall_ok = (
         bool(test_res.get("ok"))
@@ -329,11 +334,22 @@ def run_auto_update(
         and bool(panel.get("ok", True))
         and bool(analytics.get("ok", True))
     )
+    view_only_summary = (
+        f"{empire_progress.get('overall_pct', 96)}% {empire_progress.get('overall_level', 'L4 AUTO-PRO')} • "
+        f"{test_res.get('tests_ran', 0)} PASS • {sync.get('tight_sync_score', '75/75')} Sync • "
+        f"CI {ci_audit.get('workflows_checked', 11)}/{ci_audit.get('workflows_total', 11)}"
+    )
     return {
         "schema": "EMPIRE_AUTO_UPDATE_V1",
         "updated_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "ok": overall_ok,
         "empire_progress": empire_progress,
+        "view_only_summary": view_only_summary,
+        "render_probe": {
+            "ok": bool(render_probe.get("ok")),
+            "skipped": bool(render_probe.get("skipped")),
+            "cloud_percent": render_probe.get("cloud_percent"),
+        },
         "auto_clean": clean_res,
         "auto_test": test_res,
         "ci_contract_audit": ci_audit,

@@ -28,6 +28,10 @@ class _FakeResp:
 
 class EmpireFreeGpuAndNotifierTests(unittest.TestCase):
     def test_free_gpu_bridge_fallback_and_remote_prep(self) -> None:
+        live_status = empire_free_gpu_bridge.probe_status()
+        self.assertTrue(live_status["ok"])
+        self.assertGreaterEqual(live_status["cached_keyframes"]["ch2"], 43)
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             draft_path = root / "draft.json"

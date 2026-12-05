@@ -30,6 +30,15 @@ CHANNEL_KEYFRAME_DIRS: dict[str, Path] = {
     "instagram": Path("instagram/production/keyframes"),
 }
 
+CACHED_KEYFRAME_SCAN_DIRS: dict[str, tuple[Path, ...]] = {
+    "ch2": (
+        Path("toonbaazi/production/episodes/tb-s01e01/generated-concepts"),
+        Path("toonbaazi/production/episodes/tb-s01e01/keyframes"),
+    ),
+    "ch3": (Path("ch3/production/keyframes"),),
+    "instagram": (Path("instagram/production/keyframes"),),
+}
+
 
 def probe_status(root: Path = ROOT, *, timeout: float = 3.0) -> dict[str, Any]:
     endpoint = os.environ.get("FREE_GPU_ENDPOINT_URL", "").strip().rstrip("/")
@@ -49,12 +58,17 @@ def probe_status(root: Path = ROOT, *, timeout: float = 3.0) -> dict[str, Any]:
             remote_detail = f"OFFLINE_FALLBACK ({type(exc).__name__})"
 
     cached_counts: dict[str, int] = {}
-    for ch, rel in CHANNEL_KEYFRAME_DIRS.items():
-        d = root / rel
-        if d.is_dir():
-            cached_counts[ch] = sum(1 for p in d.rglob("*") if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg"))
-        else:
-            cached_counts[ch] = 0
+    for ch, rels in CACHED_KEYFRAME_SCAN_DIRS.items():
+        count = 0
+        for rel in rels:
+            d = root / rel
+            if d.is_dir():
+                count += sum(
+                    1
+                    for p in d.rglob("*")
+                    if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg")
+                )
+        cached_counts[ch] = count
 
     mode = (
         "REMOTE_FREE_GPU_LIVE"

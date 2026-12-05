@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,6 +37,11 @@ from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
+
+
+def _outbox_root() -> Path:
+    custom = os.environ.get("ONE_ROOF_OUTBOX_DIR", "").strip()
+    return Path(custom) if custom else (Path(tempfile.gettempdir()) / "one-roof-publish-outbox")
 
 
 class Ch3PublishRefused(Exception):
@@ -179,7 +185,8 @@ def publish_video(
     draft = pre["draft"]
     digest = pre["video_sha256"]
 
-    intent = outbox.record_intent("CH3", "ch3-youtube", digest)
+    outbox_root = _outbox_root()
+    intent = outbox.record_intent(outbox_root, "CH3", "ch3-youtube", digest)
     intent_id = intent["intent_id"]
 
     try:
@@ -218,10 +225,10 @@ def publish_video(
         expected_ch = os.environ.get("CH3_EXPECTED_CHANNEL_ID", "").strip()
         actual_ch = str((resp_json.get("snippet") or {}).get("channelId") or "")
         if expected_ch and actual_ch and actual_ch != expected_ch:
-            outbox.mark_uncertain("CH3", intent_id, reason="channel_id_mismatch")
+            outbox.mark_uncertain(outbox_root, "CH3", "ch3-youtube", digest, "channel_id_mismatch")
             raise Ch3PublishRefused(f"channel mismatch: expected {expected_ch}, got {actual_ch}")
 
-        outbox.mark_completed("CH3", intent_id, external_ref=f"yt:{video_id}")
+        outbox.mark_completed(outbox_root, "CH3", "ch3-youtube", digest, f"yt:{video_id}")
         _send_telegram_fyi(f"📡 CH3 Research Desk uploaded: https://youtu.be/{video_id} ({privacy})")
         return {
             "schema": "CH3_YOUTUBE_PUBLISH_RESULT_V1",
@@ -236,14 +243,19 @@ def publish_video(
             err_msg = exc.read().decode("utf-8", errors="replace")[:400]
         except Exception:
             err_msg = str(exc)
-        outbox.mark_definitive_failure("CH3", intent_id, reason=f"http_{exc.code}")
+        outbox.mark_definitive_failure(outbox_root, "CH3", "ch3-youtube", digest, f"http_{exc.code}")
         raise Ch3PublishRefused(f"YouTube API HTTP {exc.code}: {err_msg}") from None
     except (urllib.error.URLError, TimeoutError) as exc:
-        outbox.mark_uncertain("CH3", intent_id, reason=f"network:{type(exc).__name__}")
+        outbox.mark_uncertain(outbox_root, "CH3", "ch3-youtube", digest, f"network:{type(exc).__name__}")
         raise Ch3PublishRefused(f"network/upload uncertain: {type(exc).__name__}") from exc
     except Exception as exc:
         if not isinstance(exc, Ch3PublishRefused):
-            outbox.mark_definitive_failure("CH3", intent_id, reason=f"error:{type(exc).__name__}")
+            outbox.mark_definitive_failure(outbox_root, "CH3", "ch3-youtube", digest, f"error:{type(exc).__name__}")
+        else:
+            try:
+                outbox.mark_definitive_failure(outbox_root, "CH3", "ch3-youtube", digest, str(exc)[:200])
+            except outbox.OutboxError:
+                pass
         raise
 
 

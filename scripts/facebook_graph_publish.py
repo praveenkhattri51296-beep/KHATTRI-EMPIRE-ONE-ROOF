@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -31,6 +32,11 @@ from scripts import facebook_readiness_gate  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 
 GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0"
+
+
+def _outbox_root() -> Path:
+    custom = os.environ.get("ONE_ROOF_OUTBOX_DIR", "").strip()
+    return Path(custom) if custom else (Path(tempfile.gettempdir()) / "one-roof-publish-outbox")
 
 
 class FacebookPublishRefused(Exception):
@@ -107,7 +113,8 @@ def publish_video(
         raise FacebookPublishRefused("missing FB_PAGE_ACCESS_TOKEN or FB_PAGE_ID")
 
     digest = sha256_file(video_path)
-    intent = outbox.record_intent("FACEBOOK", "fb-page", digest)
+    outbox_root = _outbox_root()
+    intent = outbox.record_intent(outbox_root, "FACEBOOK", "fb-page", digest)
     intent_id = intent["intent_id"]
 
     boundary = f"----KhattriFB{uuid.uuid4().hex}"
@@ -138,9 +145,9 @@ def publish_video(
         with urllib.request.urlopen(req, timeout=180) as resp:
             video_id = str(json.loads(resp.read().decode("utf-8")).get("id") or "")
         if not video_id:
-            outbox.mark_uncertain("FACEBOOK", intent_id, reason="missing_video_id")
+            outbox.mark_uncertain(outbox_root, "FACEBOOK", "fb-page", digest, "missing_video_id")
             raise FacebookPublishRefused("Facebook video upload returned no id")
-        outbox.mark_completed("FACEBOOK", intent_id, external_ref=f"fb:{video_id}")
+        outbox.mark_completed(outbox_root, "FACEBOOK", "fb-page", digest, f"fb:{video_id}")
         _send_telegram_fyi(f"📘 Facebook Page video published: video_id={video_id}")
         return {
             "schema": "FACEBOOK_GRAPH_PUBLISH_RESULT_V1",
@@ -154,14 +161,19 @@ def publish_video(
             err_msg = exc.read().decode("utf-8", errors="replace")[:400]
         except Exception:
             err_msg = str(exc)
-        outbox.mark_definitive_failure("FACEBOOK", intent_id, reason=f"http_{exc.code}")
+        outbox.mark_definitive_failure(outbox_root, "FACEBOOK", "fb-page", digest, f"http_{exc.code}")
         raise FacebookPublishRefused(f"Facebook Graph HTTP {exc.code}: {err_msg}") from None
     except (urllib.error.URLError, TimeoutError) as exc:
-        outbox.mark_uncertain("FACEBOOK", intent_id, reason=f"network:{type(exc).__name__}")
+        outbox.mark_uncertain(outbox_root, "FACEBOOK", "fb-page", digest, f"network:{type(exc).__name__}")
         raise FacebookPublishRefused(f"network/upload uncertain: {type(exc).__name__}") from exc
     except Exception as exc:
         if not isinstance(exc, FacebookPublishRefused):
-            outbox.mark_definitive_failure("FACEBOOK", intent_id, reason=f"error:{type(exc).__name__}")
+            outbox.mark_definitive_failure(outbox_root, "FACEBOOK", "fb-page", digest, f"error:{type(exc).__name__}")
+        else:
+            try:
+                outbox.mark_definitive_failure(outbox_root, "FACEBOOK", "fb-page", digest, str(exc)[:200])
+            except outbox.OutboxError:
+                pass
         raise
 
 

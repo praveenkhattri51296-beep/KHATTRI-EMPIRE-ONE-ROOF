@@ -122,6 +122,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            outbox_dir = Path(tempfile.mkdtemp(prefix="ig-outbox-test-"))
             with patch.dict(
                 os.environ,
                 {
@@ -129,18 +130,17 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                     "IG_GRAPH_ACCESS_TOKEN": "tok_abc",
                     "IG_BUSINESS_ACCOUNT_ID": "ig_123",
                     "IG_VIDEO_PUBLIC_URL": "",
+                    "ONE_ROOF_OUTBOX_DIR": str(outbox_dir),
                 },
                 clear=False,
-            ), patch("scripts.instagram_graph_publish.outbox.record_intent", return_value={"intent_id": "int_1"}), \
-               patch("scripts.instagram_graph_publish.outbox.mark_completed") as mark_done, \
-               patch("scripts.instagram_graph_publish.urllib.request.urlopen", side_effect=fake_urlopen):
+            ), patch("scripts.instagram_graph_publish.urllib.request.urlopen", side_effect=fake_urlopen):
                 res = instagram_graph_publish.publish_reel(draft_path, video_path, dry_run=False, root=root)
 
             self.assertTrue(res["ok"])
             self.assertTrue(res["published"])
             self.assertEqual(res["media_id"], "media_777")
             self.assertEqual(res["upload_mode"], "resumable_binary")
-            mark_done.assert_called_once()
+            self.assertTrue((outbox_dir / "INSTAGRAM.json").is_file())
             self.assertTrue(any("rupload.facebook.com" in u for _, u in calls))
 
     def test_edition_progression_and_disjoint_director_modes(self) -> None:

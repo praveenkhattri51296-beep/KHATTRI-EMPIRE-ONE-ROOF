@@ -243,6 +243,20 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             3,
         )
 
+        # 5. Verify CH3 & IG audio synthesis call synthesize_studio_speech with valid kwargs
+        import inspect
+
+        sig = inspect.signature(empire_studio_assets.synthesize_studio_speech)
+        for ch_mod, fn_name in (
+            (ch3_asset_render_engine, "_ch3_synthesize_audio"),
+            (instagram_asset_render_engine, "_synthesize_reel_audio"),
+        ):
+            src = inspect.getsource(getattr(ch_mod, fn_name))
+            self.assertIn("synthesize_studio_speech", src)
+            self.assertNotIn("ffmpeg_exe=", src)
+            self.assertNotIn("edge_voice=", src)
+            self.assertIn("edge_voices", sig.parameters)
+
     def test_instagram_pipeline_skips_topics_already_in_render_dedup(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

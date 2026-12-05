@@ -183,27 +183,34 @@ def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Pat
 
     width, height = size
     allow_remote = min(width, height) >= 700
-    imgs: list[Any] = []
+    specs: list[dict[str, Any]] = []
     for idx, scene_text in enumerate(scenes):
         base_prompt = CH1_NOIR_BACKDROPS[idx % len(CH1_NOIR_BACKDROPS)]
         topic_hint = studio.smart_clip(scene_text, 70)
         prompt = f"{base_prompt}, dark psychology visual metaphor for: {topic_hint}"
         h = hashlib.sha256(f"{width}x{height}:{prompt}".encode("utf-8")).hexdigest()[:12]
-        cache_png = cache_dir / f"scene_{idx:02d}_{h}.png"
+        specs.append(
+            {
+                "prompt": prompt,
+                "out_path": cache_dir / f"scene_{idx:02d}_{h}.png",
+                "seed": 1000 + idx * 17,
+            }
+        )
+
+    results = (
+        studio.fetch_cinematic_visuals_batch(specs, width=width, height=height, max_workers=4)
+        if allow_remote
+        else [{"ok": False} for _ in specs]
+    )
+    imgs: list[Any] = []
+    for idx, (spec, res) in enumerate(zip(specs, results)):
         loaded = None
-        if allow_remote:
-            res = studio.fetch_cinematic_visual(
-                prompt,
-                cache_png,
-                width=width,
-                height=height,
-                seed=1000 + idx * 17,
-            )
-            if res.get("ok") and cache_png.is_file():
-                try:
-                    loaded = Image.open(cache_png).convert("RGB")
-                except Exception:
-                    loaded = None
+        cache_png = Path(spec["out_path"])
+        if res.get("ok") and cache_png.is_file():
+            try:
+                loaded = Image.open(cache_png).convert("RGB")
+            except Exception:
+                loaded = None
         if loaded is None:
             loaded = _procedural_noir_scene(size, idx)
         imgs.append(loaded)

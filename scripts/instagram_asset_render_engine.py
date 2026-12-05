@@ -271,9 +271,8 @@ def _synthesize_reel_audio(
                     text,
                     raw_wav,
                     channel="instagram",
-                    edge_voice=voice,
+                    edge_voices=tuple(dict.fromkeys([voice, "en-US-AvaMultilingualNeural", "en-IN-NeerjaNeural"])),
                     allow_gtts=False,
-                    ffmpeg_exe=ffmpeg,
                 )
                 if not res.get("ok") or not raw_wav.is_file():
                     raise RuntimeError(str(res.get("reason") or "tts_failed"))
@@ -688,17 +687,22 @@ def render_cinema_reel(
         energies = _compute_frame_energies(audio_wav, fps, total_duration) if audio_wav else []
         n_frames = max(1, int(round(total_duration * fps)))
 
-        # Load cached GPU keyframe OR fetch bespoke high-res AI image from shot.image_prompt
+        # Load cached GPU keyframe OR fetch bespoke high-res AI images concurrently
         allow_remote = min(width, height) >= 500 and studio is not None
         kf_dir = root / "instagram" / "production" / "keyframes" / topic_id
-        keyframes: list[Any] = []
-        visual_sources: list[str] = []
+        keyframes: list[Any] = [None] * len(shots)
+        visual_sources: list[str] = ["procedural_studio"] * len(shots)
+        pending_specs: list[dict[str, Any]] = []
+        pending_indices: list[int] = []
         for idx, shot in enumerate(shots):
             s_dict = shot if isinstance(shot, dict) else {}
             sid = s_dict.get("shot_id", idx + 1)
             kf = _load_keyframe_image(root, topic_id, idx, sid)
-            src_kind = "gpu_keyframe" if kf is not None else "procedural_studio"
-            if kf is None and allow_remote:
+            if kf is not None:
+                keyframes[idx] = kf
+                visual_sources[idx] = "gpu_keyframe"
+                continue
+            if allow_remote:
                 prompt = str(
                     s_dict.get("image_prompt")
                     or s_dict.get("caption")
@@ -706,22 +710,24 @@ def render_cinema_reel(
                     or "luxury futuristic tech studio"
                 )
                 seed_val = int(hashlib.sha256(f"{topic_id}:{sid}".encode("utf-8")).hexdigest()[:8], 16)
-                kf_path = kf_dir / f"shot_{sid}.png"
-                vres = studio.fetch_cinematic_visual(
-                    prompt,
-                    kf_path,
-                    width=width,
-                    height=height,
-                    seed=seed_val,
-                )
+                pending_specs.append({"prompt": prompt, "out_path": kf_dir / f"shot_{sid}.png", "seed": seed_val})
+                pending_indices.append(idx)
+
+        if pending_specs and studio is not None:
+            batch_fn = getattr(studio, "fetch_cinematic_visuals_batch", None)
+            batch_res = (
+                batch_fn(pending_specs, width=width, height=height, max_workers=4)
+                if callable(batch_fn)
+                else [studio.fetch_cinematic_visual(**sp, width=width, height=height) for sp in pending_specs]
+            )
+            for idx, sp, vres in zip(pending_indices, pending_specs, batch_res):
+                kf_path = Path(sp["out_path"])
                 if vres.get("ok") and kf_path.is_file():
                     try:
-                        kf = Image.open(kf_path).convert("RGB")
-                        src_kind = str(vres.get("source") or "remote_ai")
+                        keyframes[idx] = Image.open(kf_path).convert("RGB")
+                        visual_sources[idx] = str(vres.get("source") or "remote_ai")
                     except Exception:
-                        kf = None
-            keyframes.append(kf)
-            visual_sources.append(src_kind)
+                        pass
 
         shot_cues: list[list[dict[str, Any]]] = []
         if studio is not None:

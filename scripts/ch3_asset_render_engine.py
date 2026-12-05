@@ -772,11 +772,13 @@ def render_ch3_cinema_short(
         total_dur = max(windows[-1][1] if windows else 1.0, 1.0)
         n_frames = max(1, int(round(total_dur * fps)))
 
-        # Prepare real editorial / AI imagery for each shot (with multi-layered studio fallback)
+        # Prepare real editorial / AI imagery for each shot concurrently
         allow_remote = min(width, height) >= 500 and studio is not None
         kf_dir = ROOT / "ch3" / "production" / "keyframes" / topic_id
-        shot_imgs: list[Any] = []
-        visual_sources: list[str] = []
+        shot_imgs: list[Any] = [None] * len(shots)
+        visual_sources: list[str] = ["procedural_studio"] * len(shots)
+        pending_specs: list[dict[str, Any]] = []
+        pending_indices: list[int] = []
         for idx, shot in enumerate(shots):
             s_dict = shot if isinstance(shot, dict) else {}
             sid = s_dict.get("shot_id", idx + 1)
@@ -788,34 +790,44 @@ def render_ch3_cinema_short(
                 or "futuristic science research lab"
             )
             ed_query = str(s_dict.get("editorial_query") or draft.get("title") or "").strip() or None
-            loaded = None
-            src_kind = "procedural_studio"
             if kf_path.is_file() and kf_path.stat().st_size > 10_000:
                 try:
-                    loaded = Image.open(kf_path).convert("RGB")
-                    src_kind = "cached_keyframe"
+                    shot_imgs[idx] = Image.open(kf_path).convert("RGB")
+                    visual_sources[idx] = "cached_keyframe"
+                    continue
                 except Exception:
-                    loaded = None
-            if loaded is None and allow_remote:
+                    pass
+            if allow_remote:
                 seed_val = int(hashlib.sha256(f"{topic_id}:{sid}".encode("utf-8")).hexdigest()[:8], 16)
-                vres = studio.fetch_cinematic_visual(
-                    prompt,
-                    kf_path,
-                    width=width,
-                    height=height,
-                    seed=seed_val,
-                    editorial_query=ed_query,
+                pending_specs.append(
+                    {
+                        "prompt": prompt,
+                        "out_path": kf_path,
+                        "seed": seed_val,
+                        "editorial_query": ed_query,
+                    }
                 )
+                pending_indices.append(idx)
+
+        if pending_specs and studio is not None:
+            batch_fn = getattr(studio, "fetch_cinematic_visuals_batch", None)
+            batch_res = (
+                batch_fn(pending_specs, width=width, height=height, max_workers=4)
+                if callable(batch_fn)
+                else [studio.fetch_cinematic_visual(**sp, width=width, height=height) for sp in pending_specs]
+            )
+            for idx, sp, vres in zip(pending_indices, pending_specs, batch_res):
+                kf_path = Path(sp["out_path"])
                 if vres.get("ok") and kf_path.is_file():
                     try:
-                        loaded = Image.open(kf_path).convert("RGB")
-                        src_kind = str(vres.get("source") or "remote_ai")
+                        shot_imgs[idx] = Image.open(kf_path).convert("RGB")
+                        visual_sources[idx] = str(vres.get("source") or "remote_ai")
                     except Exception:
-                        loaded = None
-            if loaded is None:
-                loaded = _ch3_procedural_backdrop(width, height, idx, edition_index)
-            shot_imgs.append(loaded)
-            visual_sources.append(src_kind)
+                        pass
+
+        for idx in range(len(shots)):
+            if shot_imgs[idx] is None:
+                shot_imgs[idx] = _ch3_procedural_backdrop(width, height, idx, edition_index)
 
         # Build speech-weighted 3–4 word viral caption cues aligned to exact shot audio windows
         shot_cues: list[list[dict[str, Any]]] = []

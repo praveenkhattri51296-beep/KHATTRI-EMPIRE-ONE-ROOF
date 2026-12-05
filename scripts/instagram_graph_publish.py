@@ -167,16 +167,45 @@ def publish_reel(
         raise
 
 
+def verify_credentials() -> dict[str, Any]:
+    token = os.environ.get("IG_GRAPH_ACCESS_TOKEN", "").strip()
+    ig_user_id = os.environ.get("IG_BUSINESS_ACCOUNT_ID", "").strip()
+    if not token or not ig_user_id:
+        raise InstagramPublishRefused("missing IG_GRAPH_ACCESS_TOKEN or IG_BUSINESS_ACCOUNT_ID")
+    req = urllib.request.Request(
+        f"{GRAPH_BASE}/{ig_user_id}?fields=id,username&access_token={urllib.parse.quote(token)}"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err = exc.read().decode("utf-8", errors="replace")
+        raise InstagramPublishRefused(f"IG credential check HTTP {exc.code}: {err[:300]}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise InstagramPublishRefused(f"IG credential check network error: {type(exc).__name__}") from exc
+    if not payload.get("id"):
+        raise InstagramPublishRefused("IG credential check returned no id")
+    return {
+        "schema": "INSTAGRAM_CREDENTIAL_CHECK_V1",
+        "ok": True,
+        "ig_id": str(payload.get("id")),
+        "username": str(payload.get("username") or ""),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Instagram Reels fail-closed Meta Graph publisher")
     parser.add_argument("--draft", default="instagram/production/drafts/IG-DRAFT-001.json")
     parser.add_argument("--video", default="instagram/production/rendered/IG-DRAFT-001.mp4")
     parser.add_argument("--video-url", default="")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--verify-creds", action="store_true")
     args = parser.parse_args(argv)
 
     try:
         res = publish_reel(ROOT / args.draft, ROOT / args.video, video_url=args.video_url, dry_run=args.dry_run)
+        if args.verify_creds:
+            res["credential_check"] = verify_credentials()
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     except (InstagramPublishRefused, outbox.OutboxError) as exc:

@@ -151,16 +151,45 @@ def publish_video(
         raise
 
 
+def verify_credentials() -> dict[str, Any]:
+    token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
+    page_id = os.environ.get("FB_PAGE_ID", "").strip()
+    if not token or not page_id:
+        raise FacebookPublishRefused("missing FB_PAGE_ACCESS_TOKEN or FB_PAGE_ID")
+    req = urllib.request.Request(
+        f"https://graph.facebook.com/v21.0/{page_id}?fields=id,name&access_token={urllib.parse.quote(token)}"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err = exc.read().decode("utf-8", errors="replace")
+        raise FacebookPublishRefused(f"FB credential check HTTP {exc.code}: {err[:300]}") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise FacebookPublishRefused(f"FB credential check network error: {type(exc).__name__}") from exc
+    if not payload.get("id"):
+        raise FacebookPublishRefused("FB credential check returned no id")
+    return {
+        "schema": "FACEBOOK_CREDENTIAL_CHECK_V1",
+        "ok": True,
+        "page_id": str(payload.get("id")),
+        "page_name": str(payload.get("name") or ""),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Facebook Page fail-closed Graph publisher")
     parser.add_argument("--video", default="facebook/production/variants/FB-NATIVE-001.mp4")
     parser.add_argument("--title", default="Toonbaazi Official Clip")
     parser.add_argument("--description", default="Original AI-animated Hindi comedy story.")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--verify-creds", action="store_true")
     args = parser.parse_args(argv)
 
     try:
         res = publish_video(ROOT / args.video, title=args.title, description=args.description, dry_run=args.dry_run)
+        if args.verify_creds:
+            res["credential_check"] = verify_credentials()
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     except (FacebookPublishRefused, outbox.OutboxError) as exc:

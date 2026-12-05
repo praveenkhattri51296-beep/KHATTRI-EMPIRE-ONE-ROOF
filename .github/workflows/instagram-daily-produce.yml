@@ -75,10 +75,16 @@ jobs:
           cat runtime/instagram-autopilot/render.json
 
       - name: Run Instagram posting automation gate (fail-closed)
+        env:
+          IG_PUBLISH_AUTHORIZED: ${{ vars.IG_PUBLISH_AUTHORIZED }}
+          IG_GRAPH_ACCESS_TOKEN: ${{ secrets.IG_GRAPH_ACCESS_TOKEN }}
+          IG_BUSINESS_ACCOUNT_ID: ${{ secrets.IG_BUSINESS_ACCOUNT_ID }}
+          IG_VIDEO_PUBLIC_URL: ${{ vars.IG_VIDEO_PUBLIC_URL }}
         run: |
           python3 scripts/instagram_posting_automation.py > runtime/instagram-autopilot/posting.json
-          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --dry-run > runtime/instagram-autopilot/publish-preflight.json
+          python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --dry-run --verify-creds > runtime/instagram-autopilot/publish-preflight.json
           cat runtime/instagram-autopilot/posting.json
+          cat runtime/instagram-autopilot/publish-preflight.json
 
       - name: Publish Instagram Reel via Meta Graph API (only when dry_run == false & IG_PUBLISH_AUTHORIZED == true)
         if: ${{ steps.gates.outputs.ready == 'true' && inputs.dry_run == false && vars.IG_PUBLISH_AUTHORIZED == 'true' }}

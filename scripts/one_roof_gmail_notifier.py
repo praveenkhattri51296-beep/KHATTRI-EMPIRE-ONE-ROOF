@@ -76,8 +76,9 @@ def build_sanitized_digest(
     lanes_report = one_roof_lane_status.build_status()
     intel = snap.get("sovereign_intel") or {}
     hiring = intel.get("hiring") or {}
-    vault = intel.get("treasury_170") or {}
+    vault = intel.get("treasury_vault") or {}
     growth = intel.get("growth_repair_loop") or {}
+    auto_lanes = intel.get("auto_24x7_lanes") or {"live": 3, "total": 5, "percent": 60}
     render = snap.get("render") or {}
     wf = snap.get("workflows") or {}
     pub_summary = publisher_wiring_summary(root)
@@ -85,6 +86,7 @@ def build_sanitized_digest(
     status_tag = "OK" if render.get("ok") and wf.get("ok", True) else "ALERT"
     subject = (
         f"[Khattri One Roof • {status_tag}] "
+        f"24x7 {auto_lanes.get('live', 3)}/{auto_lanes.get('total', 5)} | "
         f"Sync {intel.get('tight_sync_score', '75/75')} | "
         f"Crew {hiring.get('total_empire_workforce', 200)} | "
         f"WF {wf.get('healthy_count', 8)}/{wf.get('checked', 8)}"
@@ -94,11 +96,12 @@ def build_sanitized_digest(
         "KHATTRI EMPIRE — ONE ROOF SANITIZED STATUS DIGEST",
         f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%SZ')}",
         f"24x7 Worker: {'ONLINE' if render.get('ok') else 'ALERT'} | "
+        f"Auto 24/7 Lanes: {auto_lanes.get('live', 3)}/{auto_lanes.get('total', 5)} ({auto_lanes.get('percent', 60)}%) | "
         f"Workflows: {wf.get('healthy_count', 8)}/{wf.get('checked', 8)} Green",
         f"Teams: {hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Core + "
         f"{max(0, int(hiring.get('total_empire_workforce', 200)) - int(hiring.get('effective_roster', 36)))} Elastic = "
         f"{hiring.get('total_empire_workforce', 200)} Vetted Army",
-        f"Vaults: {vault.get('total_layers', 170)} Layers | "
+        f"Vaults: {vault.get('empire_total_layers', 170)} Layers | "
         f"Self-Repair QC: {growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Tight",
         "",
         "6-LANE ONE ROOF STATUS:",

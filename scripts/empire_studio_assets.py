@@ -519,6 +519,39 @@ def fetch_cinematic_visuals_batch(
         return list(pool.map(_one, specs))
 
 
+_SCRIM_CACHE: dict[tuple[int, int, float, float], Any] = {}
+
+
+def _get_scrim_overlay(width: int, height: int, darken_top: float, darken_bottom: float):
+    from PIL import Image, ImageDraw
+
+    key = (width, height, round(float(darken_top), 3), round(float(darken_bottom), 3))
+    cached = _SCRIM_CACHE.get(key)
+    if cached is not None:
+        return cached
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    top_h = int(height * 0.28)
+    for step in range(24):
+        u = 1.0 - (step / 23.0)
+        a = int(255 * darken_top * (u ** 1.4))
+        y_a = int(step * top_h / 24)
+        y_b = int((step + 1) * top_h / 24) + 1
+        odraw.rectangle((0, y_a, width, y_b), fill=(6, 8, 14, a))
+
+    bot_start = int(height * 0.54)
+    bot_h = height - bot_start
+    for step in range(28):
+        u = step / 27.0
+        a = int(255 * darken_bottom * (u ** 1.25))
+        y_a = bot_start + int(step * bot_h / 28)
+        y_b = bot_start + int((step + 1) * bot_h / 28) + 1
+        odraw.rectangle((0, y_a, width, y_b), fill=(6, 8, 14, a))
+
+    _SCRIM_CACHE[key] = overlay
+    return overlay
+
+
 def render_ken_burns_frame(
     img: Any,
     *,
@@ -529,11 +562,10 @@ def render_ken_burns_frame(
     darken_top: float = 0.35,
     darken_bottom: float = 0.62,
 ):
-    """Apply smooth 24fps Lanczos sub-pixel zoom/pan + cinema gradient scrims."""
-    from PIL import Image, ImageDraw
+    """Apply smooth 24fps sub-pixel zoom/pan + cached cinema gradient scrims."""
+    from PIL import Image
 
     t = max(0.0, min(1.0, float(progress)))
-    # Smooth ease-in-out motion so cuts feel filmic, alternating zoom direction
     ease = 0.5 - 0.5 * math.cos(math.pi * t)
     zoom = (1.02 + 0.11 * ease) if (shot_index % 2 == 0) else (1.13 - 0.11 * ease)
 
@@ -553,29 +585,10 @@ def render_ken_burns_frame(
         resample=Image.Resampling.BILINEAR if min(width, height) >= 900 else Image.Resampling.BICUBIC,
     )
 
-    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    # Top editorial scrim
-    top_h = int(height * 0.28)
-    for step in range(24):
-        u = 1.0 - (step / 23.0)
-        a = int(255 * darken_top * (u ** 1.4))
-        y_a = int(step * top_h / 24)
-        y_b = int((step + 1) * top_h / 24) + 1
-        odraw.rectangle((0, y_a, width, y_b), fill=(6, 8, 14, a))
-
-    # Bottom caption readability scrim
-    bot_start = int(height * 0.54)
-    bot_h = height - bot_start
-    for step in range(28):
-        u = step / 27.0
-        a = int(255 * darken_bottom * (u ** 1.25))
-        y_a = bot_start + int(step * bot_h / 28)
-        y_b = bot_start + int((step + 1) * bot_h / 28) + 1
-        odraw.rectangle((0, y_a, width, y_b), fill=(6, 8, 14, a))
-
-    composited = Image.alpha_composite(frame.convert("RGBA"), overlay)
-    return composited.convert("RGBA")
+    overlay = _get_scrim_overlay(width, height, darken_top, darken_bottom)
+    frame_rgba = frame.convert("RGBA")
+    frame_rgba.alpha_composite(overlay)
+    return frame_rgba
 
 
 def build_word_timed_captions(

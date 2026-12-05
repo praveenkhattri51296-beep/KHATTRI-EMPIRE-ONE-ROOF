@@ -293,92 +293,93 @@ def assemble_video(
             "[2:a]volume=0.045,afade=t=in:st=0:d=0.6[pad];"
             "[v][pad]amix=inputs=2:duration=first[aout]",
             "-map", "0:v", "-map", "[aout]",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
             "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart", "-shortest",
             str(out_path),
         ]
-        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        try:
-            for f_i in range(n_frames):
-                t = f_i / fps
-                s_idx = len(scene_windows) - 1
-                for idx, (t0, t1) in enumerate(scene_windows):
-                    if t < t1:
-                        s_idx = idx
-                        break
-                t0, t1 = scene_windows[s_idx]
-                s_prog = (t - t0) / max(t1 - t0, 0.01)
+        err_log = Path(tmp) / "ffmpeg_err.log"
+        with err_log.open("wb") as err_f:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err_f)
+            try:
+                for f_i in range(n_frames):
+                    t = f_i / fps
+                    s_idx = len(scene_windows) - 1
+                    for idx, (t0, t1) in enumerate(scene_windows):
+                        if t < t1:
+                            s_idx = idx
+                            break
+                    t0, t1 = scene_windows[s_idx]
+                    s_prog = (t - t0) / max(t1 - t0, 0.01)
 
-                base_rgba = studio.render_ken_burns_frame(
-                    scene_imgs[s_idx],
-                    width=width,
-                    height=height,
-                    progress=s_prog,
-                    shot_index=s_idx,
-                    darken_top=0.30,
-                    darken_bottom=0.68,
-                )
-
-                # Smooth cross-dissolve across scene cut boundaries
-                if s_idx > 0 and (t - t0) < fade_s:
-                    prev_t0, prev_t1 = scene_windows[s_idx - 1]
-                    prev_rgba = studio.render_ken_burns_frame(
-                        scene_imgs[s_idx - 1],
+                    base_rgba = studio.render_ken_burns_frame(
+                        scene_imgs[s_idx],
                         width=width,
                         height=height,
-                        progress=1.0,
-                        shot_index=s_idx - 1,
+                        progress=s_prog,
+                        shot_index=s_idx,
                         darken_top=0.30,
                         darken_bottom=0.68,
                     )
-                    alpha = max(0.0, min(1.0, (t - t0) / fade_s))
-                    base_rgba = Image.blend(prev_rgba, base_rgba, alpha)
 
-                draw = ImageDraw.Draw(base_rgba, "RGBA")
-                # Minimalist top progress hairline
-                bar_h = max(4, height // 240)
-                draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 30))
-                draw.rectangle((0, 0, max(4, int(width * (t / duration))), bar_h), fill=(*ACCENT_COLOR, 245))
+                    # Smooth cross-dissolve across scene cut boundaries
+                    if s_idx > 0 and (t - t0) < fade_s:
+                        prev_rgba = studio.render_ken_burns_frame(
+                            scene_imgs[s_idx - 1],
+                            width=width,
+                            height=height,
+                            progress=1.0,
+                            shot_index=s_idx - 1,
+                            darken_top=0.30,
+                            darken_bottom=0.68,
+                        )
+                        alpha = max(0.0, min(1.0, (t - t0) / fade_s))
+                        base_rgba = Image.blend(prev_rgba, base_rgba, alpha)
 
-                # Subtle brand watermark at top-center
+                    draw = ImageDraw.Draw(base_rgba, "RGBA")
+                    # Minimalist top progress hairline
+                    bar_h = max(4, height // 240)
+                    draw.rectangle((0, 0, width, bar_h), fill=(255, 255, 255, 30))
+                    draw.rectangle((0, 0, max(4, int(width * (t / duration))), bar_h), fill=(*ACCENT_COLOR, 245))
+
+                    # Subtle brand watermark at top-center
+                    try:
+                        bw = int(draw.textlength(CHANNEL_WORDMARK, font=brand_font))
+                    except Exception:
+                        bw = len(CHANNEL_WORDMARK) * 10
+                    draw.text(
+                        ((width - bw) // 2, max(16, int(height * (0.06 if is_vertical else 0.045)))),
+                        CHANNEL_WORDMARK,
+                        font=brand_font,
+                        fill=(235, 235, 242, 175),
+                    )
+
+                    # Viral 3–4 word speech-synced subtitles in safe zone
+                    cap_y = int(height * (0.72 if is_vertical else 0.78))
+                    studio.draw_viral_captions(
+                        draw,
+                        cues,
+                        t,
+                        width=width,
+                        y_center=cap_y,
+                        font=caption_font,
+                        highlight_rgb=GOLD_ACCENT if is_vertical else ACCENT_COLOR,
+                        base_rgb=(255, 255, 255),
+                    )
+
+                    try:
+                        proc.stdin.write(base_rgba.convert("RGB").tobytes())
+                    except BrokenPipeError:
+                        break
                 try:
-                    bw = int(draw.textlength(CHANNEL_WORDMARK, font=brand_font))
-                except Exception:
-                    bw = len(CHANNEL_WORDMARK) * 10
-                draw.text(
-                    ((width - bw) // 2, max(16, int(height * (0.06 if is_vertical else 0.045)))),
-                    CHANNEL_WORDMARK,
-                    font=brand_font,
-                    fill=(235, 235, 242, 175),
-                )
-
-                # Viral 3–4 word speech-synced subtitles in safe zone
-                cap_y = int(height * (0.72 if is_vertical else 0.78))
-                studio.draw_viral_captions(
-                    draw,
-                    cues,
-                    t,
-                    width=width,
-                    y_center=cap_y,
-                    font=caption_font,
-                    highlight_rgb=GOLD_ACCENT if is_vertical else ACCENT_COLOR,
-                    base_rgb=(255, 255, 255),
-                )
-
-                try:
-                    proc.stdin.write(base_rgba.convert("RGB").tobytes())
-                except BrokenPipeError:
-                    break
-            try:
-                proc.stdin.close()
-            except (BrokenPipeError, OSError):
-                pass
-            err = proc.stderr.read()
-            proc.wait(timeout=600)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            raise AssemblyError("ffmpeg encode timed out")
+                    proc.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
+                proc.wait(timeout=600)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                raise AssemblyError("ffmpeg encode timed out")
+        err = err_log.read_bytes() if err_log.is_file() else b""
 
     if proc.returncode != 0 or not out_path.exists() or out_path.stat().st_size == 0:
         raise AssemblyError(f"ffmpeg failed ({proc.returncode}): {err.decode('utf-8', 'replace')[-800:]}")

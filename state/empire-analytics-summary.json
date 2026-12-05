@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-05T03:27:37+00:00",
+  "updated_at_utc": "2026-12-05T03:35:17+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
   "tracked_videos": 0,
@@ -8,7 +8,7 @@
   "total_likes": 0,
   "channels": {
     "CH1": {
-      "status": "NOT_CONFIGURED",
+      "status": "YT_API_HTTP_403",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,

@@ -105,6 +105,72 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 pre = ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
             self.assertEqual(pre["readiness_score"], "100/100")
 
+    def test_ch3_youtube_publish_records_real_outbox_on_resumable_upload(self) -> None:
+        class _Resp:
+            def __init__(self, data: dict, headers: dict | None = None) -> None:
+                self._raw = json.dumps(data).encode("utf-8")
+                self.headers = headers or {}
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        items = ch3_live_feed.parse_rss_items(SAMPLE_RSS, "NASA Breaking")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "scripts").mkdir()
+            (root / "ch3" / "production").mkdir(parents=True)
+            for fname in (
+                "ch3-content-direction.json",
+                "ch3-voice-identity.json",
+                "ch3-asset-rights-ledger.json",
+                "owner-khattri-priority-loyalty-charter.json",
+            ):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+            for sname in ("ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py"):
+                (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
+                (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)
+            draft_path = root / res["draft_path"]
+            video_path = root / "short.mp4"
+            video_path.write_bytes(b"fake-mp4-binary-payload-ch3")
+            outbox_dir = Path(tempfile.mkdtemp(prefix="ch3-outbox-test-"))
+
+            def fake_urlopen(req, timeout=30):
+                url = req.full_url if hasattr(req, "full_url") else str(req)
+                if "oauth2.googleapis.com/token" in url:
+                    return _Resp({"access_token": "tok_ch3"})
+                if "uploadType=resumable" in url:
+                    return _Resp({}, headers={"Location": "https://upload.example.invalid/session1"})
+                if "upload.example.invalid/session1" in url:
+                    return _Resp({"id": "yt_short_999", "snippet": {"channelId": "UC_CH3"}})
+                raise AssertionError(f"Unexpected URL: {url}")
+
+            env = {
+                "CH3_PUBLISH_AUTHORIZED": "true",
+                "CH3_YT_CREDENTIALS": json.dumps({"client_id": "cid", "client_secret": "csec"}),
+                "CH3_YT_TOKENS_MAIN": "rtok",
+                "CH3_EXPECTED_CHANNEL_ID": "UC_CH3",
+                "ONE_ROOF_OUTBOX_DIR": str(outbox_dir),
+            }
+            with patch.dict(os.environ, env, clear=False), \
+                 patch("scripts.ch3_youtube_publish.urllib.request.urlopen", side_effect=fake_urlopen):
+                out = ch3_youtube_publish.publish_video(draft_path, video_path, dry_run=False, privacy="public", root=root)
+            self.assertTrue(out["ok"])
+            self.assertTrue(out["published"])
+            self.assertEqual(out["video_id"], "yt_short_999")
+            self.assertTrue((outbox_dir / "CH3.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

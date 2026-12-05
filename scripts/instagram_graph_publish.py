@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -39,6 +40,11 @@ from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
 RUPLOAD_BASE = "https://rupload.facebook.com/ig-api-upload/v21.0"
+
+
+def _outbox_root() -> Path:
+    custom = os.environ.get("ONE_ROOF_OUTBOX_DIR", "").strip()
+    return Path(custom) if custom else (Path(tempfile.gettempdir()) / "one-roof-publish-outbox")
 
 
 class InstagramPublishRefused(Exception):
@@ -132,7 +138,8 @@ def publish_reel(
         raise InstagramPublishRefused("IG_VIDEO_PUBLIC_URL must start with https:// when set")
 
     digest = sha256_file(video_path)
-    intent = outbox.record_intent("INSTAGRAM", "ig-reels", digest)
+    outbox_root = _outbox_root()
+    intent = outbox.record_intent(outbox_root, "INSTAGRAM", "ig-reels", digest)
     intent_id = intent["intent_id"]
     caption = str(draft.get("caption") or draft.get("hook") or "AI-created visual reel.")[:2200]
     upload_mode = "video_url" if public_url else "resumable_binary"
@@ -187,7 +194,7 @@ def publish_reel(
                 raise InstagramPublishRefused(f"Instagram container processing {final_status}: {st_payload}")
             time.sleep(5)
         if final_status != "FINISHED":
-            outbox.mark_uncertain("INSTAGRAM", intent_id, reason=f"container_timeout:{final_status}")
+            outbox.mark_uncertain(outbox_root, "INSTAGRAM", "ig-reels", digest, f"container_timeout:{final_status}")
             raise InstagramPublishRefused(f"Instagram media container did not finish in time (status={final_status})")
 
         pub_body = urllib.parse.urlencode({"creation_id": container_id, "access_token": token}).encode("utf-8")
@@ -195,10 +202,10 @@ def publish_reel(
         with urllib.request.urlopen(pub_req, timeout=30) as pub_resp:
             media_id = str(json.loads(pub_resp.read().decode("utf-8")).get("id") or "")
         if not media_id:
-            outbox.mark_uncertain("INSTAGRAM", intent_id, reason="missing_media_id")
+            outbox.mark_uncertain(outbox_root, "INSTAGRAM", "ig-reels", digest, "missing_media_id")
             raise InstagramPublishRefused("media_publish returned no id")
 
-        outbox.mark_completed("INSTAGRAM", intent_id, external_ref=f"ig:{media_id}")
+        outbox.mark_completed(outbox_root, "INSTAGRAM", "ig-reels", digest, f"ig:{media_id}")
         _send_telegram_fyi(f"📸 Instagram Reel published: media_id={media_id} ({upload_mode})")
         return {
             "schema": "INSTAGRAM_GRAPH_PUBLISH_RESULT_V1",
@@ -210,14 +217,19 @@ def publish_reel(
         }
     except urllib.error.HTTPError as exc:
         err_msg = _read_http_error(exc)
-        outbox.mark_definitive_failure("INSTAGRAM", intent_id, reason=f"http_{exc.code}")
+        outbox.mark_definitive_failure(outbox_root, "INSTAGRAM", "ig-reels", digest, f"http_{exc.code}")
         raise InstagramPublishRefused(f"Instagram Graph HTTP {exc.code}: {err_msg}") from None
     except (urllib.error.URLError, TimeoutError) as exc:
-        outbox.mark_uncertain("INSTAGRAM", intent_id, reason=f"network:{type(exc).__name__}")
+        outbox.mark_uncertain(outbox_root, "INSTAGRAM", "ig-reels", digest, f"network:{type(exc).__name__}")
         raise InstagramPublishRefused(f"network/publish uncertain: {type(exc).__name__}") from exc
     except Exception as exc:
         if not isinstance(exc, InstagramPublishRefused):
-            outbox.mark_definitive_failure("INSTAGRAM", intent_id, reason=f"error:{type(exc).__name__}")
+            outbox.mark_definitive_failure(outbox_root, "INSTAGRAM", "ig-reels", digest, f"error:{type(exc).__name__}")
+        else:
+            try:
+                outbox.mark_definitive_failure(outbox_root, "INSTAGRAM", "ig-reels", digest, str(exc)[:200])
+            except outbox.OutboxError:
+                pass
         raise
 
 

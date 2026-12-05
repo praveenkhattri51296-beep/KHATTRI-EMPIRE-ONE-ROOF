@@ -18,6 +18,7 @@ class TestInstagramReadinessGate(unittest.TestCase):
         # scripts/instagram_asset_render_engine.py.
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "Instagram")
+        self.assertTrue(report["ok"])
         self.assertEqual(report["possible"], 100)
         self.assertEqual(report["earned"], 100)
         self.assertEqual(report["state"], "GOD_TIER_100")
@@ -42,6 +43,7 @@ class TestInstagramReadinessGate(unittest.TestCase):
                 })
             )
             report = gate.evaluate(root)
+            self.assertFalse(report["ok"])
             self.assertEqual(report["earned"], 20)
             self.assertEqual(report["state"], "IN_PROGRESS")
 

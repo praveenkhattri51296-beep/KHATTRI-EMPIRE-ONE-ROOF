@@ -16,6 +16,7 @@ class TestFacebookReadinessGate(unittest.TestCase):
         # the first-post manifest (blocked on CH2's real rights clearance).
         report = gate.evaluate(gate.ROOT)
         self.assertEqual(report["channel"], "Facebook")
+        self.assertFalse(report["ok"])
         self.assertEqual(report["possible"], 100)
         self.assertEqual(report["earned"], 80)
         self.assertEqual(report["state"], "IN_PROGRESS")
@@ -72,6 +73,7 @@ class TestFacebookReadinessGate(unittest.TestCase):
                 json.dumps({"post_id": "p1", "produced_by": "pipeline", "qc_state": "pass"})
             )
             report = gate.evaluate(root)
+            self.assertTrue(report["ok"])
             self.assertEqual(report["earned"], 100)
             self.assertEqual(report["state"], "GOD_TIER_100")
 

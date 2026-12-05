@@ -107,6 +107,21 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                     return _FakeResponse({"id": "media_777"})
                 raise AssertionError(f"Unexpected URL: {url}")
 
+            # Populate real Instagram readiness artifacts in tmp root so real instagram_readiness_gate.evaluate passes unmocked
+            (root / "config").mkdir()
+            (root / "config" / "instagram-persona-strategy.json").write_text(
+                (ROOT / "config" / "instagram-persona-strategy.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "scripts").mkdir()
+            for sname in ("instagram_content_pipeline.py", "instagram_posting_automation.py", "instagram_quality_gate.py"):
+                (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "instagram" / "production").mkdir(parents=True)
+            (root / "instagram" / "production" / "first-post-manifest.json").write_text(
+                (ROOT / "instagram" / "production" / "first-post-manifest.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+
             with patch.dict(
                 os.environ,
                 {
@@ -116,8 +131,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                     "IG_VIDEO_PUBLIC_URL": "",
                 },
                 clear=False,
-            ), patch("scripts.instagram_graph_publish.instagram_readiness_gate.evaluate", return_value={"ok": True, "earned": 100, "possible": 100}), \
-               patch("scripts.instagram_graph_publish.outbox.record_intent", return_value={"intent_id": "int_1"}), \
+            ), patch("scripts.instagram_graph_publish.outbox.record_intent", return_value={"intent_id": "int_1"}), \
                patch("scripts.instagram_graph_publish.outbox.mark_completed") as mark_done, \
                patch("scripts.instagram_graph_publish.urllib.request.urlopen", side_effect=fake_urlopen):
                 res = instagram_graph_publish.publish_reel(draft_path, video_path, dry_run=False, root=root)

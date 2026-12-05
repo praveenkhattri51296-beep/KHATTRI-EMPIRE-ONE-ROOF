@@ -214,6 +214,216 @@
       ],
       "real_world_cue": "If 'everyone is doing it' is the main argument, the argument itself is worth examining.",
       "cta_line": "Popularity is a data point, not a verdict -- it still needs to be checked against your own judgment."
+    },
+    {
+      "id": "door-in-the-face",
+      "title": "The Door-in-the-Face Technique",
+      "hook": "Why an outrageous first request is often just setup for the real ask.",
+      "core_concept": "The door-in-the-face technique is a compliance strategy where someone opens with an extreme request they expect you to refuse, so that their smaller follow-up request -- the one they actually wanted -- feels like a fair compromise.",
+      "mechanism_points": [
+        "The first demand is deliberately unreasonable enough to trigger a clear refusal.",
+        "Once you say no, the other person appears to back down and meet you halfway.",
+        "Social reciprocity makes refusing a second, smaller ask feel uncomfortable or uncooperative.",
+        "The concession is only an illusion if the smaller request was the real target from the start."
+      ],
+      "real_world_cue": "When a sudden compromise still asks for more than you would ever agree to cold, check what the anchor was.",
+      "cta_line": "Saying no to an unreasonable demand does not obligate you to say yes to the backup offer."
+    },
+    {
+      "id": "guilt-tripping",
+      "title": "Guilt-Tripping",
+      "hook": "How unearned guilt quietly turns someone else's boundary problem into your responsibility.",
+      "core_concept": "Guilt-tripping is a manipulation pattern where someone induces guilt or obligation -- often by exaggerating personal sacrifice or distress -- to steer another person's decision without making a direct request.",
+      "mechanism_points": [
+        "Past favors are brought up selectively right when a new boundary is set.",
+        "Disappointment is framed as proof that you are uncaring, rather than as a normal difference in needs.",
+        "The request stays indirect so you feel like you are volunteering, even when pressured.",
+        "Over time, you start pre-emptively abandoning your own boundaries just to avoid the emotional fallout."
+      ],
+      "real_world_cue": "If saying a polite no leaves you feeling like you owe a formal apology, look closely at who supplied the guilt.",
+      "cta_line": "Healthy boundaries can disappoint someone without making you the villain of the story."
+    },
+    {
+      "id": "silent-treatment",
+      "title": "Stonewalling and the Silent Treatment",
+      "hook": "Why sudden cold silence is often used as leverage rather than space to cool down.",
+      "core_concept": "The silent treatment is the deliberate withholding of communication, acknowledgment, or responsiveness as a way to punish, regain control, or force the other person to chase resolution.",
+      "mechanism_points": [
+        "Unlike taking healthy space with a clear return time, the silent treatment leaves the other person guessing indefinitely.",
+        "Ambiguity creates anxiety, pushing the target to over-apologize just to restore normal contact.",
+        "The original topic of disagreement disappears because restoring basic communication becomes the new priority.",
+        "Silence shifts the power balance toward whoever is willing to hold out longest."
+      ],
+      "real_world_cue": "Notice the difference between 'I need an hour to calm down' and disappearing until you apologize.",
+      "cta_line": "Taking space comes with clarity; using silence as a weapon leaves only confusion."
+    },
+    {
+      "id": "bystander-effect",
+      "title": "The Bystander Effect",
+      "hook": "Why a room full of witnesses makes each individual less likely to step in.",
+      "core_concept": "The bystander effect is a documented social-psychology phenomenon where individuals are less likely to offer help in an emergency or clear problem when other people are present, due to diffused responsibility and looking to others for cues.",
+      "mechanism_points": [
+        "Responsibility feels divided across everyone watching, so no single person feels it rests on them.",
+        "People look at calm faces around them and misread hesitation as proof that nothing serious is happening.",
+        "Fear of misjudging the situation in public freezes action.",
+        "Directing a specific request to one specific person breaks the diffusion immediately."
+      ],
+      "real_world_cue": "In a crowd, asking 'someone do something' rarely works compared to pointing and naming one person.",
+      "cta_line": "If everyone waits for someone else to act first, nobody moves -- break the script by going first or naming one person."
+    },
+    {
+      "id": "fundamental-attribution-error",
+      "title": "The Fundamental Attribution Error",
+      "hook": "Why we blame other people's character for mistakes we excuse as bad luck in ourselves.",
+      "core_concept": "The fundamental attribution error is the cognitive tendency to overemphasize personality or character explanations for other people's behavior while underestimating situational factors -- and doing the exact opposite for ourselves.",
+      "mechanism_points": [
+        "When you are late, you think about traffic; when someone else is late, you think they are careless.",
+        "You have full visibility into your own circumstances and almost none into anyone else's.",
+        "Quick character labels feel decisive and save mental effort.",
+        "Manipulative narratives exploit this by highlighting one slip as permanent proof of someone's character."
+      ],
+      "real_world_cue": "Before labeling a single moment as someone's permanent personality, ask what context you cannot see.",
+      "cta_line": "Give others a sliver of the situational nuance you automatically give yourself."
+    },
+    {
+      "id": "halo-effect",
+      "title": "The Halo Effect",
+      "hook": "How one impressive trait quietly tricks your brain into trusting everything else about a person.",
+      "core_concept": "The halo effect is a cognitive bias where an overall positive impression in one area -- such as charm, appearance, status, or eloquence -- causes us to assume competence, honesty, or goodwill in completely unrelated areas.",
+      "mechanism_points": [
+        "Confidence and polish register faster than technical accuracy or integrity.",
+        "Once a person earns a positive halo, warning signs get filtered out as harmless quirks.",
+        "Con artists and polished presenters deliberately over-invest in first impressions for this exact reason.",
+        "Separating presentation from verifiable substance breaks the illusion."
+      ],
+      "real_world_cue": "Notice when 'they seem so put-together' is substituting for actual evidence of trustworthiness.",
+      "cta_line": "Presentation tells you how well someone performs -- only track record tells you who they are."
+    },
+    {
+      "id": "spotlight-effect",
+      "title": "The Spotlight Effect",
+      "hook": "Why you feel watched by everyone in the room when almost nobody is keeping score.",
+      "core_concept": "The spotlight effect is the psychological tendency to overestimate how much other people notice, remember, or scrutinize our appearance, mistakes, and behavior.",
+      "mechanism_points": [
+        "You experience every detail of your own slip-up from the inside, making it feel huge.",
+        "Everyone else is mostly preoccupied with their own internal spotlight and worries.",
+        "Shame and social pressure thrive when you assume an invisible audience is tracking every flaw.",
+        "Realizing how brief others' attention actually is frees you from performative hesitation."
+      ],
+      "real_world_cue": "Next time a small mistake replays in your head, ask how many of someone else's small mistakes you remember from last week.",
+      "cta_line": "Most people are far too busy living under their own spotlight to stay fixated on yours."
+    },
+    {
+      "id": "loss-aversion",
+      "title": "Loss Aversion",
+      "hook": "Why losing something hurts roughly twice as much as gaining the exact same thing feels good.",
+      "core_concept": "Loss aversion, established in behavioral economics, describes how the psychological pain of losing something is systematically stronger than the pleasure of gaining an equivalent amount.",
+      "mechanism_points": [
+        "Threats of losing status, money, or access trigger faster action than promises of equal gain.",
+        "Phrasing an offer around 'what you will lose by waiting' bypasses calm comparison.",
+        "People often stay in bad setups just to avoid making a paper loss feel final.",
+        "Reframing the choice as 'would I buy into this fresh today' strips away the fear bias."
+      ],
+      "real_world_cue": "Whenever someone leans hard on 'don't miss out on losing this', test what you would choose starting from zero.",
+      "cta_line": "Do not let the fear of letting go lock you into keeping something that no longer serves you."
+    },
+    {
+      "id": "reciprocity-trap",
+      "title": "The Reciprocity Principle",
+      "hook": "Why an unsolicited favor can quietly buy compliance you never meant to give.",
+      "core_concept": "The reciprocity principle is the strong social norm to return a favor, gift, or concession -- even when the initial gesture was unrequested and disproportionate to what is later asked back.",
+      "mechanism_points": [
+        "An uninvited small gift creates an immediate psychological debt.",
+        "Refusing the later request feels like breaking an unwritten social rule.",
+        "The value of the initial favor is often tiny compared to the favor extracted afterward.",
+        "Recognizing a strategic gift as a sales tactic, not friendship, removes the hidden obligation."
+      ],
+      "real_world_cue": "When an unexpected gift is followed closely by an ask, treat the gift and the ask as two separate decisions.",
+      "cta_line": "Kindness with a hidden invoice attached was never a gift -- it was an opening bid."
+    },
+    {
+      "id": "availability-heuristic",
+      "title": "The Availability Heuristic",
+      "hook": "Why the examples that come to mind fastest feel like the most common reality.",
+      "core_concept": "The availability heuristic is a mental shortcut where people judge the likelihood or frequency of an event based on how easily vivid examples come to mind, rather than actual base rates.",
+      "mechanism_points": [
+        "Dramatic stories stick in memory far better than quiet, everyday outcomes.",
+        "Repeated headlines or feeds make rare events feel constant and imminent.",
+        "Vivid anecdotes easily override calm probability when making decisions under stress.",
+        "Asking 'how often does this actually happen outside my feed' restores perspective."
+      ],
+      "real_world_cue": "If a fear feels overwhelming right after scrolling dramatic clips, check whether availability is distorting the odds.",
+      "cta_line": "What is easiest to picture is not automatically what is most likely to happen."
+    },
+    {
+      "id": "framing-effect",
+      "title": "The Framing Effect",
+      "hook": "How identical facts can push you toward opposite choices based purely on wording.",
+      "core_concept": "The framing effect is a cognitive bias where people react differently to the exact same factual information depending on whether it is presented as a gain, a loss, a risk, or a baseline norm.",
+      "mechanism_points": [
+        "The underlying numbers or facts stay identical while the emotional label flips.",
+        "A positive frame invites risk-avoidance; a negative frame triggers urgent action.",
+        "Persuaders choose the frame that triggers the emotional reflex they want before you compare options.",
+        "Rewriting the statement in plain neutral terms reveals whether the choice still makes sense."
+      ],
+      "real_world_cue": "Before deciding on a pitch, mentally rewrite the exact same numbers in the opposite frame.",
+      "cta_line": "If changing the wording changes your mind while the facts stay identical, the frame made the choice."
+    },
+    {
+      "id": "moving-the-goalposts",
+      "title": "Moving the Goalposts",
+      "hook": "Why clearing every requirement still isn't enough when the target keeps shifting.",
+      "core_concept": "Moving the goalposts is a rhetorical and relational tactic where, after one party meets the stated standard or proves a point, the other party silently raises or swaps the requirement to avoid conceding.",
+      "mechanism_points": [
+        "The original standard sounded clear and achievable when it was set.",
+        "As soon as you meet it, a brand-new condition suddenly becomes the 'real' test.",
+        "The target stays in perpetual motion so full approval or resolution never arrives.",
+        "The point of the game is keeping you proving yourself rather than reaching an agreement."
+      ],
+      "real_world_cue": "If meeting yesterday's condition only unlocks a stricter condition today, stop running toward a moving line.",
+      "cta_line": "Write down the agreed standard up front -- if it changes after you deliver, name the shift."
+    },
+    {
+      "id": "false-dichotomy",
+      "title": "The False Dilemma",
+      "hook": "Why forcing a complex problem into just two extreme choices is a classic pressure move.",
+      "core_concept": "A false dilemma -- or false dichotomy -- is an argument or manipulation tactic that presents only two extreme options as possible when practical middle grounds or third paths clearly exist.",
+      "mechanism_points": [
+        "By making one option sound absurd or cruel, the speaker herds you into the only other door.",
+        "Urgency discourages you from pausing long enough to invent option three.",
+        "Real life almost always contains boundaries, timelines, and partial steps between extremes.",
+        "Simply asking 'what are the other options not on this list' breaks the trap."
+      ],
+      "real_world_cue": "Whenever someone says 'either you do this right now or you never cared', look for option three.",
+      "cta_line": "Anytime you are handed only two extreme doors, assume someone is hiding the third hallway."
+    },
+    {
+      "id": "trauma-bonding",
+      "title": "Trauma Bonding",
+      "hook": "Why cycles of intense tension and sudden relief create loyalty harder to break than steady peace.",
+      "core_concept": "Trauma bonding is a strong emotional attachment formed through repeated cycles of distress, devaluation, or crisis followed by intense affection, relief, and reconciliation.",
+      "mechanism_points": [
+        "Stress hormones spike during conflict, making the eventual comfort feel dramatically relieving.",
+        "The person who caused the pain becomes the same person who relieves it, fusing threat and safety.",
+        "Outsiders see only the chaos, while the person inside clings to the rare highs.",
+        "Breaking the cycle starts with recognizing that relief after hurt is not the same thing as safety."
+      ],
+      "real_world_cue": "If the deepest closeness only happens right after the worst emotional crashes, examine the cycle itself.",
+      "cta_line": "Real care feels steady on ordinary days, not only dramatic after a storm."
+    },
+    {
+      "id": "ben-franklin-effect",
+      "title": "The Ben Franklin Effect",
+      "hook": "Why someone often likes you more after doing you a small favor -- not the other way around.",
+      "core_concept": "The Ben Franklin effect is a psychological finding where someone who does you a small favor becomes more likely to view you favorably afterward, because their mind rationalizes helping someone they must like.",
+      "mechanism_points": [
+        "Actions often reshape attitudes faster than attitudes reshape actions.",
+        "Asking for low-stakes advice or a small favor invites investment without pressure.",
+        "Cognitive consistency encourages the helper to see you as worth helping.",
+        "It works constructively in everyday rapport -- and can also be misused to pull people into escalating commitments."
+      ],
+      "real_world_cue": "Notice how quickly mutual respect builds when someone shares genuine advice -- and stay mindful when small favors start stacking.",
+      "cta_line": "Small moments of genuine contribution build real connection; just keep your boundaries clear as requests grow."
     }
   ]
 }

@@ -1,25 +1,17 @@
 #!/usr/bin/env python3
-"""CH2 Toonbaazi 2.5D Keyframe Puppet & Depth Rig Animation Engine (V2).
+"""CH2 Toonbaazi 2.5D Keyframe Motion-Comic Fallback Engine (V2, Honest CPU Tier).
 
-Animates the ACTUAL 43 V4 Disney/Anime keyframe images
-(`EP01_S01_A_KEYFRAME.png` .. `EP01_S14_C_KEYFRAME.png`) — preserving 100% of
-the studio artwork while bringing characters and scenes alive at 24fps:
-  - 2D Piecewise Mesh Puppet Rigging (`PIL.Image.Transform.MESH` C-accelerated
-    16x9 control grid):
-      * Syllable-synced head/upper-body nod & squash-stretch driven frame-by-
-        frame by `viseme_timing_engine` speech energy on the speaking character
-      * Gentle sinusoidal breathing sway on non-speaking characters
-      * Bottom table/foreground pin (`y >= 0.78`) so cafe tables & cups stay
-        rock-solid anchored
-  - 2.5D Depth-Parallax Drift:
-      * Background café edge shifts relative to foreground character silhouette
-        for subtle 3D depth separation (not flat 2D sticker zoom)
-  - Dynamic Speaker-Focused Cinema Cuts:
-      * Alternates smoothly between Full Trio Establishing Shot and safe
-        Speaker-Centered Push-In (`GOLU` left, `ROCKY` center, `KHATTRI` right)
-        without chopping off heads
-  - Atmospheric Scene Lighting:
-      * Warm cafe lantern pulse + monsoon rain streaks + `S01-B` lightning
+Honest boundary:
+  - The 43 V4 keyframes (`EP01_S01_A_KEYFRAME.png` .. `EP01_S14_C_KEYFRAME.png`)
+    are single-layer flattened PNG paintings (NOT layered PSD/Spine rigs and
+    NOT 3D `.blend`/`.glb` character models).
+  - On CPU alone (GitHub Actions without a GPU), `PIL.Image.Transform.MESH`
+    cannot hallucinate opening mouths, blinking eyes, or moving separate limbs.
+    It provides subtle 2.5D depth-parallax, breathing sway, dynamic speaker-side
+    framing, lantern glow, and monsoon rain over the intact V4 artwork.
+  - Real blinking, head turns, and lip-sync on these 43 flat PNGs require the
+    GPU neural pass in `scripts/ch2_neural_animate.py` + `toonbaazi/colab/ch2_free_gpu_studio.ipynb`
+    (LivePortrait + MuseTalk), OR dedicated layered PSD / 3D character models.
 
 Zero paid APIs, zero ugly geometric replacement characters, zero publish authority.
 """

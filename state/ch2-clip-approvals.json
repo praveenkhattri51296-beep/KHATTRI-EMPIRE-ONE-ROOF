@@ -7,7 +7,7 @@
       "message_id": 107,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796465231,
-      "status": "pending"
+      "status": "rejected"
     },
     "5e2a980584195870c0d721ecc5a854720505d16dea75ffb083929c16af0edd16": {
       "clip_seconds": 35,
@@ -15,7 +15,7 @@
       "message_id": 98,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796462146,
-      "status": "pending"
+      "status": "rejected"
     },
     "89d04d34f13a5db30ba4950997d9dee9ebc048b6b3dc12ea2c1528c42f7095df": {
       "clip_seconds": 35,
@@ -23,7 +23,7 @@
       "message_id": 106,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796463236,
-      "status": "pending"
+      "status": "rejected"
     },
     "9447a4ada4edffbf7406df00388a5482bc01d08a4c97ed59806575214c121847": {
       "clip_seconds": 35,
@@ -31,7 +31,7 @@
       "message_id": 108,
       "reference": "tb-s01e01-sample-clip.mp4",
       "requested_at": 1796465641,
-      "status": "pending"
+      "status": "rejected"
     },
     "b087e6ef5660126349616fc2ca3a92aca3869418dbca5e3345d7ba95e34ec1dc": {
       "clip_seconds": 35,

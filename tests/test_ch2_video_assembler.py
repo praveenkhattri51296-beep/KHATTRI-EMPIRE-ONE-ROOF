@@ -7,6 +7,7 @@ from unittest import mock
 
 from scripts import ch2_2d_rig_engine as rig2d
 from scripts import ch2_3d_blender_rig as rig3d
+from scripts import ch2_neural_animate as neural_anim
 from scripts import ch2_video_assembler as assembler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +135,18 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
                 self.assertEqual(assembler.resolve_animation_engine("auto"), "rig2d")
                 self.assertEqual(assembler.resolve_animation_engine("blender3d"), "rig2d")
                 self.assertEqual(assembler.resolve_animation_engine("keyframes"), "keyframes")
+
+    def test_neural_animation_plan_and_colab_liveportrait_musetalk_wiring(self) -> None:
+        self.assertLess(neural_anim.SPEAKER_FOCUS_BOXES["GOLU"][0], neural_anim.SPEAKER_FOCUS_BOXES["ROCKY"][0])
+        self.assertLess(neural_anim.SPEAKER_FOCUS_BOXES["ROCKY"][0], neural_anim.SPEAKER_FOCUS_BOXES["KHATTRI"][0])
+        plan = neural_anim.build_animation_plan(EP01_DIR)
+        self.assertEqual(plan["schema"], "CH2_NEURAL_ANIMATION_PLAN_V1")
+        self.assertGreaterEqual(plan["total_cues"], 40)
+        self.assertTrue(all(c["keyframe_exists"] for c in plan["cues"]))
+        nb_text = COLAB_NB.read_text(encoding="utf-8")
+        self.assertIn("LivePortrait", nb_text)
+        self.assertIn("MuseTalk", nb_text)
+        self.assertIn("lbpcascade_animeface.xml", nb_text)
 
 
 if __name__ == "__main__":

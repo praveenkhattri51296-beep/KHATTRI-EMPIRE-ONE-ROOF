@@ -87,6 +87,15 @@ jobs:
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           cat runtime/instagram-autopilot/preflight.json
 
+      - name: Auto-wire Free GPU Bridge for IG keyframes (falls back to 10x CPU Cinema)
+        if: steps.gates.outputs.ready == 'true'
+        env:
+          FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}
+          FREE_GPU_AUTH_TOKEN: ${{ secrets.FREE_GPU_AUTH_TOKEN }}
+        run: |
+          python3 scripts/empire_free_gpu_bridge.py --prepare --channel instagram --draft "$DRAFT_PATH" > runtime/instagram-autopilot/gpu-bridge.json
+          cat runtime/instagram-autopilot/gpu-bridge.json
+
       - name: Render 1080x1920 24fps Cinema Reel with neural voiceover
         if: steps.gates.outputs.ready == 'true'
         run: |
@@ -114,9 +123,24 @@ jobs:
           IG_VIDEO_PUBLIC_URL: ${{ vars.IG_VIDEO_PUBLIC_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           python3 scripts/instagram_graph_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" > runtime/instagram-autopilot/publish-result.json
           cat runtime/instagram-autopilot/publish-result.json
+          python3 scripts/empire_event_notifier.py --lane "INSTAGRAM (@veloce_desk)" --event "24x7 Reel Auto-Published" --summary "Bhai Veloce Desk ka naya 10x Cinema Reel auto-upload ho gaya!" --status OK
+
+      - name: Notify owner immediately on Instagram pipeline error
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          python3 scripts/empire_event_notifier.py --lane "INSTAGRAM (@veloce_desk)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog auto-heal check kar raha hai." --status ERROR
 
       - name: Persist Instagram topic rotation state
         if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}

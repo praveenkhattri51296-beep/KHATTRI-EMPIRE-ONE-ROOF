@@ -381,20 +381,21 @@ def evaluate_all() -> dict[str, Any]:
 def _send_alert_if_needed(report: dict[str, Any]) -> None:
     if report.get("ok") and report.get("expiring_count", 0) == 0:
         return
-    bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not (bot and chat):
-        return
-    lines = ["⚠️ *KHATTRI EMPIRE // TOKEN LIFECYCLE ALERT*"]
+    parts: list[str] = []
     for c in report.get("lanes", []):
         if not c.get("configured"):
             continue
         if not c.get("ok") or c.get("mode") == "EXPIRING_SOON":
-            lines.append(f"• *{c['lane']}:* `{c['mode']}` (days_left={c.get('days_left')})")
-    payload = urllib.parse.urlencode({"chat_id": chat, "text": "\n".join(lines), "parse_mode": "Markdown"}).encode("utf-8")
+            parts.append(f"• {c['lane']}: {c['mode']} (days_left={c.get('days_left')})")
     try:
-        with urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{bot}/sendMessage", data=payload, method="POST"), timeout=15):
-            pass
+        from scripts import empire_event_notifier
+
+        empire_event_notifier.notify_event(
+            lane="TOKEN LIFECYCLE",
+            event="Token Check / Renewal Alert",
+            summary="\n".join(parts) or "One or more channel tokens require attention.",
+            status="ERROR" if not report.get("ok") else "WARN",
+        )
     except Exception:
         pass
 

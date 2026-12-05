@@ -80,6 +80,15 @@ jobs:
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           cat runtime/ch3-autopilot/preflight.json
 
+      - name: Auto-wire Free GPU Bridge for CH3 frames (falls back to 10x CPU Forensic Cinema)
+        if: steps.gates.outputs.ready == 'true'
+        env:
+          FREE_GPU_ENDPOINT_URL: ${{ vars.FREE_GPU_ENDPOINT_URL }}
+          FREE_GPU_AUTH_TOKEN: ${{ secrets.FREE_GPU_AUTH_TOKEN }}
+        run: |
+          python3 scripts/empire_free_gpu_bridge.py --prepare --channel ch3 --draft "$DRAFT_PATH" > runtime/ch3-autopilot/gpu-bridge.json
+          cat runtime/ch3-autopilot/gpu-bridge.json
+
       - name: Render 1080x1920 24fps DeepTrace Short with Edge-TTS narration
         if: steps.gates.outputs.ready == 'true'
         run: |
@@ -105,9 +114,24 @@ jobs:
           CH3_EXPECTED_CHANNEL_ID: ${{ vars.CH3_EXPECTED_CHANNEL_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           python3 scripts/ch3_youtube_publish.py --draft "$DRAFT_PATH" --video "$VIDEO_PATH" --privacy public > runtime/ch3-autopilot/publish-result.json
           cat runtime/ch3-autopilot/publish-result.json
+          python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "24x7 Short Auto-Published" --summary "Bhai DeepTrace ka naya sourced Short auto-upload ho gaya!" --status OK
+
+      - name: Notify owner immediately on CH3 pipeline error
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          python3 scripts/empire_event_notifier.py --lane "CH3 (DeepTrace)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog auto-heal check kar raha hai." --status ERROR
 
       - name: Persist CH3 topic rotation state
         if: ${{ always() && (github.event_name == 'schedule' || inputs.dry_run == false) }}

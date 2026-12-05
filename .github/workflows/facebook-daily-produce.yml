@@ -79,9 +79,24 @@ jobs:
           FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
         run: |
           python3 scripts/facebook_graph_publish.py > runtime/facebook-autopilot/publish-result.json
           cat runtime/facebook-autopilot/publish-result.json
+          python3 scripts/empire_event_notifier.py --lane "FACEBOOK (Toonbaazi)" --event "24x7 Video Auto-Published" --summary "Bhai Facebook Page par naya CH2 native video auto-publish ho gaya!" --status OK
+
+      - name: Notify owner immediately on Facebook pipeline error
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          python3 scripts/empire_event_notifier.py --lane "FACEBOOK (Toonbaazi)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog check kar raha hai." --status ERROR
 
       - name: Upload Facebook autopilot artifacts
         if: always()

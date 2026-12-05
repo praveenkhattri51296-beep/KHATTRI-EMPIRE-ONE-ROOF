@@ -54,6 +54,17 @@ jobs:
         run: |
           python3 scripts/ch1_daily_autopilot.py --publish-approved
 
+      - name: Notify owner immediately on CH1 pipeline error
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
+        run: |
+          python3 scripts/empire_event_notifier.py --lane "CH1 (Unfortunately Human)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog check kar raha hai." --status ERROR
+
       - name: Upload rendered videos as a workflow artifact (owner review copy)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

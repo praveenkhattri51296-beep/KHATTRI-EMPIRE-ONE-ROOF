@@ -205,10 +205,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         res = publish_reel(ROOT / args.draft, ROOT / args.video, video_url=args.video_url, dry_run=args.dry_run)
         if args.verify_creds:
-            res["credential_check"] = verify_credentials()
+            cred_check = verify_credentials()
+            res["credential_check"] = cred_check
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                print(
+                    f"::notice::IG verified id={cred_check['ig_id']} username=@{cred_check['username']}",
+                    file=sys.stderr,
+                )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     except (InstagramPublishRefused, outbox.OutboxError) as exc:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::error::{exc}", file=sys.stderr)
         print(json.dumps({"ok": False, "published": False, "refused_reason": str(exc)}, indent=2))
         return 1
 

@@ -189,10 +189,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         res = publish_video(ROOT / args.video, title=args.title, description=args.description, dry_run=args.dry_run)
         if args.verify_creds:
-            res["credential_check"] = verify_credentials()
+            cred_check = verify_credentials()
+            res["credential_check"] = cred_check
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                print(
+                    f"::notice::FB verified page_id={cred_check['page_id']} page_name={cred_check['page_name']}",
+                    file=sys.stderr,
+                )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
     except (FacebookPublishRefused, outbox.OutboxError) as exc:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::error::{exc}", file=sys.stderr)
         print(json.dumps({"ok": False, "published": False, "refused_reason": str(exc)}, indent=2))
         return 1
 

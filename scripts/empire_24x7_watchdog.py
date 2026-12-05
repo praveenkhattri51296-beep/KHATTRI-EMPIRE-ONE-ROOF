@@ -54,6 +54,7 @@ WATCHED_WORKFLOWS = (
     "facebook-daily-produce.yml",
     "one-roof-cloud-keepalive.yml",
     "non-ch1-channel-kit-operations.yml",
+    "empire-token-lifecycle.yml",
 )
 AUTO_HEAL_WORKFLOWS = frozenset({
     "ch1-daily-produce.yml",
@@ -63,6 +64,7 @@ AUTO_HEAL_WORKFLOWS = frozenset({
     "facebook-daily-produce.yml",
     "one-roof-cloud-keepalive.yml",
     "non-ch1-channel-kit-operations.yml",
+    "empire-token-lifecycle.yml",
 })
 TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")

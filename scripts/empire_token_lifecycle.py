@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""24/7 Lifetime Token Auto-Renewal & Multi-Platform Health Heartbeat.
+
+Proactively exercises & audits ALL 5 channel lanes + comms:
+  - YouTube OAuth (`CH1`, `CH2`, `CH3`): calls `oauth2.googleapis.com/token`
+    (`grant_type=refresh_token`) to keep every refresh token permanently warm
+    and catch revocation before any upload fails.
+  - Meta Graph API (`Instagram`, `Facebook`): inspects token expiry via
+    `/debug_token` (or profile probe), certifies `PERMANENT_LIFETIME` when
+    `expires_at == 0`, and attempts `fb_exchange_token` / `ig_refresh_token`
+    when `days_left <= 20` (with optional GitHub Secret auto-rotation when
+    `GH_SECRETS_SYNC_TOKEN` + `PyNaCl` are present).
+  - Telegram Bot (`getMe` only — NEVER `getUpdates`) & Gmail config check.
+
+Security invariant: NEVER prints, logs, or persists any token, client_secret,
+or credential string anywhere in stdout, stderr, or output JSON.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+YT_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+META_GRAPH_BASE = "https://graph.facebook.com/v21.0"
+IG_REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
+TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
+
+
+def _redact(text: str, secrets: list[str]) -> str:
+    out = text
+    for sec in secrets:
+        s = (sec or "").strip()
+        if len(s) >= 6:
+            out = out.replace(s, "[REDACTED]")
+    return out[:300]
+
+
+def _parse_yt_creds(creds_raw: str, tok_raw: str) -> tuple[str, str, str] | None:
+    c_raw = (creds_raw or "").strip()
+    t_raw = (tok_raw or "").strip()
+    if not c_raw or not t_raw:
+        return None
+    try:
+        creds = json.loads(c_raw)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(creds, dict):
+        return None
+    if isinstance(creds.get("installed"), dict):
+        creds = creds["installed"]
+    elif isinstance(creds.get("web"), dict):
+        creds = creds["web"]
+    cid = str(creds.get("client_id") or "").strip()
+    csec = str(creds.get("client_secret") or "").strip()
+    rtok = t_raw
+    if t_raw.startswith("{"):
+        try:
+            rtok = str(json.loads(t_raw).get("refresh_token") or "").strip()
+        except json.JSONDecodeError:
+            return None
+    if not (cid and csec and rtok):
+        return None
+    return cid, csec, rtok
+
+
+def check_youtube_lane(lane: str, creds_env: str, tok_env: str) -> dict[str, Any]:
+    creds_raw = os.environ.get(creds_env, "")
+    tok_raw = os.environ.get(tok_env, "")
+    if not creds_raw.strip() or not tok_raw.strip():
+        return {"lane": lane, "ok": True, "configured": False, "mode": "NOT_CONFIGURED"}
+
+    parsed = _parse_yt_creds(creds_raw, tok_raw)
+    if not parsed:
+        return {"lane": lane, "ok": False, "configured": True, "mode": "INVALID_CREDS_JSON"}
+
+    cid, csec, rtok = parsed
+    secrets = [cid, csec, rtok]
+    body = urllib.parse.urlencode(
+        {"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"}
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        YT_TOKEN_ENDPOINT,
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("access_token"):
+            return {
+                "lane": lane,
+                "ok": True,
+                "configured": True,
+                "mode": "ACTIVE_REFRESHED",
+                "expires_in_seconds": int(payload.get("expires_in") or 3600),
+            }
+        return {"lane": lane, "ok": False, "configured": True, "mode": "NO_ACCESS_TOKEN"}
+    except urllib.error.HTTPError as exc:
+        detail = _redact(exc.read().decode("utf-8", errors="replace"), secrets)
+        return {"lane": lane, "ok": False, "configured": True, "mode": f"HTTP_{exc.code}", "detail": detail}
+    except Exception as exc:  # noqa: BLE001
+        return {"lane": lane, "ok": False, "configured": True, "mode": "NETWORK_ERROR", "detail": _redact(str(exc), secrets)}
+
+
+def _http_get_json(url: str, secrets: list[str]) -> tuple[int, dict[str, Any]]:
+    req = urllib.request.Request(url, method="GET", headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raw = _redact(exc.read().decode("utf-8", errors="replace"), secrets)
+        return exc.code, {"error": raw}
+    except Exception as exc:  # noqa: BLE001
+        return 0, {"error": _redact(str(exc), secrets)}
+
+
+def _sync_github_secret(repo: str, pat: str, secret_name: str, secret_value: str) -> bool:
+    """Optionally update a GitHub Actions repository secret when PyNaCl + PAT are present."""
+    if not (repo and pat and secret_name and secret_value):
+        return False
+    try:
+        from nacl import encoding, public  # type: ignore
+    except Exception:
+        return False
+
+    headers = {
+        "Authorization": f"Bearer {pat}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "khattri-empire-token-lifecycle/1.0",
+    }
+    try:
+        req_k = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/actions/secrets/public-key",
+            headers=headers,
+            method="GET",
+        )
+        with urllib.request.urlopen(req_k, timeout=15) as resp:
+            pk = json.loads(resp.read().decode("utf-8"))
+        pub = public.PublicKey(pk["key"].encode("utf-8"), encoding.Base64Encoder())
+        sealed = public.SealedBox(pub).encrypt(secret_value.encode("utf-8"))
+        body = json.dumps(
+            {"encrypted_value": base64.b64encode(sealed).decode("utf-8"), "key_id": pk["key_id"]}
+        ).encode("utf-8")
+        req_u = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/actions/secrets/{secret_name}",
+            data=body,
+            headers={**headers, "Content-Type": "application/json"},
+            method="PUT",
+        )
+        with urllib.request.urlopen(req_u, timeout=15) as resp:
+            return resp.status in (201, 204)
+    except Exception:
+        return False
+
+
+def check_meta_lane(
+    lane: str,
+    *,
+    token_env: str,
+    account_id_env: str,
+    profile_fields: str,
+) -> dict[str, Any]:
+    token = os.environ.get(token_env, "").strip()
+    acct_id = os.environ.get(account_id_env, "").strip()
+    if not token or not acct_id:
+        return {"lane": lane, "ok": True, "configured": False, "mode": "NOT_CONFIGURED"}
+
+    app_id = os.environ.get("META_APP_ID", "").strip()
+    app_secret = os.environ.get("META_APP_SECRET", "").strip()
+    gh_pat = os.environ.get("GH_SECRETS_SYNC_TOKEN", "").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "praveenkhattri51296-beep/youtube-uploader").strip()
+    secrets = [token, app_secret, gh_pat]
+
+    # 1. Live profile verification
+    p_qs = urllib.parse.urlencode({"fields": profile_fields, "access_token": token})
+    p_status, p_data = _http_get_json(f"{META_GRAPH_BASE}/{acct_id}?{p_qs}", secrets)
+    if p_status != 200 or not p_data.get("id"):
+        return {
+            "lane": lane,
+            "ok": False,
+            "configured": True,
+            "mode": f"PROFILE_VERIFY_FAILED_HTTP_{p_status}",
+            "detail": _redact(json.dumps(p_data), secrets),
+        }
+
+    # 2. Inspect expiry via /debug_token (uses app token if available, else self-inspect)
+    inspect_tok = f"{app_id}|{app_secret}" if (app_id and app_secret) else token
+    d_qs = urllib.parse.urlencode({"input_token": token, "access_token": inspect_tok})
+    d_status, d_payload = _http_get_json(f"{META_GRAPH_BASE}/debug_token?{d_qs}", secrets)
+    d_data = d_payload.get("data") if isinstance(d_payload.get("data"), dict) else {}
+
+    expires_at = d_data.get("expires_at")
+    if d_status == 200 and d_data:
+        if d_data.get("is_valid") is False:
+            return {"lane": lane, "ok": False, "configured": True, "mode": "TOKEN_INVALID"}
+        if expires_at == 0:
+            return {
+                "lane": lane,
+                "ok": True,
+                "configured": True,
+                "mode": "PERMANENT_LIFETIME",
+                "expires_at": 0,
+                "days_left": None,
+            }
+        if isinstance(expires_at, (int, float)) and expires_at > 0:
+            days_left = round((float(expires_at) - time.time()) / 86400.0, 1)
+            if days_left <= 0:
+                return {"lane": lane, "ok": False, "configured": True, "mode": "EXPIRED", "days_left": days_left}
+
+            # Attempt proactive renewal when <= 20 days remain
+            renewed_synced = False
+            if days_left <= 20.0:
+                new_tok = ""
+                if app_id and app_secret:
+                    r_qs = urllib.parse.urlencode(
+                        {
+                            "grant_type": "fb_exchange_token",
+                            "client_id": app_id,
+                            "client_secret": app_secret,
+                            "fb_exchange_token": token,
+                        }
+                    )
+                    r_st, r_pl = _http_get_json(f"{META_GRAPH_BASE}/oauth/access_token?{r_qs}", secrets)
+                    if r_st == 200 and r_pl.get("access_token"):
+                        new_tok = str(r_pl["access_token"]).strip()
+                if not new_tok and lane == "Instagram":
+                    ig_qs = urllib.parse.urlencode({"grant_type": "ig_refresh_token", "access_token": token})
+                    r_st, r_pl = _http_get_json(f"{IG_REFRESH_URL}?{ig_qs}", secrets)
+                    if r_st == 200 and r_pl.get("access_token"):
+                        new_tok = str(r_pl["access_token"]).strip()
+                if new_tok and gh_pat:
+                    renewed_synced = _sync_github_secret(repo, gh_pat, token_env, new_tok)
+
+                return {
+                    "lane": lane,
+                    "ok": renewed_synced or days_left > 10.0,
+                    "configured": True,
+                    "mode": "AUTO_RENEWED_AND_SYNCED" if renewed_synced else "EXPIRING_SOON",
+                    "days_left": days_left,
+                    "auto_synced": renewed_synced,
+                }
+
+            return {
+                "lane": lane,
+                "ok": True,
+                "configured": True,
+                "mode": "LONG_LIVED_VALID",
+                "days_left": days_left,
+            }
+
+    # Live verified even if debug_token requires app access token
+    return {
+        "lane": lane,
+        "ok": True,
+        "configured": True,
+        "mode": "LIVE_VERIFIED",
+        "days_left": None,
+    }
+
+
+def check_telegram() -> dict[str, Any]:
+    bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not bot or not chat:
+        return {"lane": "Telegram", "ok": True, "configured": False, "mode": "NOT_CONFIGURED"}
+    if not TOKEN_RE.fullmatch(bot):
+        return {"lane": "Telegram", "ok": False, "configured": True, "mode": "INVALID_BOT_FORMAT"}
+    st, data = _http_get_json(f"https://api.telegram.org/bot{bot}/getMe", [bot])
+    if st == 200 and data.get("ok"):
+        return {"lane": "Telegram", "ok": True, "configured": True, "mode": "BOT_ALIVE"}
+    return {"lane": "Telegram", "ok": False, "configured": True, "mode": f"HTTP_{st}"}
+
+
+def evaluate_all() -> dict[str, Any]:
+    checks = [
+        check_youtube_lane("CH1", "YT_CREDENTIALS", "YT_TOKENS_MAIN"),
+        check_youtube_lane("CH2", "CH2_YT_CREDENTIALS", "CH2_YT_TOKENS_MAIN"),
+        check_youtube_lane("CH3", "CH3_YT_CREDENTIALS", "CH3_YT_TOKENS_MAIN"),
+        check_meta_lane("Instagram", token_env="IG_GRAPH_ACCESS_TOKEN", account_id_env="IG_BUSINESS_ACCOUNT_ID", profile_fields="id,username"),
+        check_meta_lane("Facebook", token_env="FB_PAGE_ACCESS_TOKEN", account_id_env="FB_PAGE_ID", profile_fields="id,name"),
+        check_telegram(),
+    ]
+    configured = [c for c in checks if c.get("configured")]
+    failed = [c for c in configured if not c.get("ok")]
+    expiring = [c for c in configured if c.get("mode") == "EXPIRING_SOON"]
+
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for c in checks:
+            level = "notice" if c.get("ok") else "error"
+            if c.get("mode") == "EXPIRING_SOON":
+                level = "warning"
+            extra = f" days_left={c['days_left']}" if c.get("days_left") is not None else ""
+            print(f"::{level}::TokenLifecycle {c['lane']} configured={c['configured']} mode={c['mode']}{extra}", file=sys.stderr)
+
+    return {
+        "schema": "EMPIRE_TOKEN_LIFECYCLE_V1",
+        "checked_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "ok": len(failed) == 0,
+        "configured_count": len(configured),
+        "failed_count": len(failed),
+        "expiring_count": len(expiring),
+        "lanes": checks,
+        "honesty_boundaries": {
+            "exposes_secrets": False,
+            "calls_telegram_get_updates": False,
+        },
+    }
+
+
+def _send_alert_if_needed(report: dict[str, Any]) -> None:
+    if report.get("ok") and report.get("expiring_count", 0) == 0:
+        return
+    bot = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not (bot and chat):
+        return
+    lines = ["⚠️ *KHATTRI EMPIRE // TOKEN LIFECYCLE ALERT*"]
+    for c in report.get("lanes", []):
+        if not c.get("configured"):
+            continue
+        if not c.get("ok") or c.get("mode") == "EXPIRING_SOON":
+            lines.append(f"• *{c['lane']}:* `{c['mode']}` (days_left={c.get('days_left')})")
+    payload = urllib.parse.urlencode({"chat_id": chat, "text": "\n".join(lines), "parse_mode": "Markdown"}).encode("utf-8")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"https://api.telegram.org/bot{bot}/sendMessage", data=payload, method="POST"), timeout=15):
+            pass
+    except Exception:
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="24/7 Lifetime Token Auto-Renew & Health Heartbeat")
+    parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--notify", action="store_true")
+    args = parser.parse_args(argv)
+
+    report = evaluate_all()
+    if args.notify:
+        _send_alert_if_needed(report)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return 0 if report.get("ok") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -127,7 +127,18 @@ def build_ch3_draft_from_item(
             voice_id_doc = {}
     host_name = str(voice_id_doc.get("host_name") or "CH3 RESEARCH DESK")
 
-    hook = f"You need to see what {source_name} just flagged: {title[:64]}"
+    edition_index = 1
+    try:
+        edition_index = max(1, int(item.get("edition_index") or 1))
+    except (TypeError, ValueError):
+        edition_index = 1
+
+    hook_templates = (
+        f"You need to see what {source_name} just documented: {title[:64]}",
+        f"Here is what you probably missed from {source_name}: {title[:56]}",
+        f"What {domain} just confirmed changes how you view this: {title[:54]}",
+    )
+    hook = hook_templates[(edition_index - 1) % len(hook_templates)]
     if len(hook) > 120:
         hook = hook[:117].rstrip() + "..."
 
@@ -137,7 +148,7 @@ def build_ch3_draft_from_item(
             "beat": "cold_open_hook",
             "on_screen": title[:68],
             "caption": hook[:140],
-            "narration": f"You need to see this new signal flagged by {source_name}: {title}.",
+            "narration": f"{hook}",
         },
         {
             "shot_id": 2,
@@ -182,14 +193,8 @@ def build_ch3_draft_from_item(
         f"{summary}\n\n"
         f"Source: {url}\n"
         "Produced by DeepTrace (CH3 Research Desk) using disclosed AI narration & automated source logging.\n"
-        "#Shorts #DeepTrace #TechNews #ScienceBrief"
+        "#Shorts #DeepTrace #Science #TechNews #Documentary #VerifiedSource"
     )
-
-    edition_index = 1
-    try:
-        edition_index = max(1, int(item.get("edition_index") or 1))
-    except (TypeError, ValueError):
-        edition_index = 1
 
     draft = {
         "slot_id": slot_id,

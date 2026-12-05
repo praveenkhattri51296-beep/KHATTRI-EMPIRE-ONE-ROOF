@@ -1,5 +1,7 @@
 # Rendering only. Control-plane core uses Python standard library.
-edge-tts==7.3.1
+edge-tts>=7.4.2
+kokoro-onnx>=0.4.9
+soundfile>=0.12.1
 gTTS>=2.5.0
 
 # CH3/Instagram/Facebook asset-render pipeline (scripts/viseme_timing_engine.py,

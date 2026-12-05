@@ -2,9 +2,10 @@
   "schema": "INSTAGRAM_VOICE_IDENTITY_V1",
   "channel": "Instagram",
   "host_name": "VELOCE_DESK_IG_REELS_HOST",
-  "voice_id": "ig-reels-disclosed-ai-hi-en-v1",
-  "tts_engine_cpu_fallback": "en-IN-NeerjaExpressiveNeural",
-  "tts_engine_gpu_studio": "chatterbox-tts-hinglish-snappy",
+  "voice_id": "ig-reels-disclosed-ai-studio-v2",
+  "tts_engine_kokoro": "af_bella",
+  "tts_engine_cpu_fallback": "en-US-AvaMultilingualNeural",
+  "tts_engine_gpu_studio": "chatterbox-tts-luxury-editorial",
   "identity_state": "SYSTEM_LOCKED_DISCLOSED_AI_AIRGAPPED",
   "airgap_rule": "RULE_15_ZERO_MIX_NEVER_REUSE_CH1_CH2_CH3_FB_VOICES",
   "audio_mastering": {

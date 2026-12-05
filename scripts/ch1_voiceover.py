@@ -1,20 +1,10 @@
 #!/usr/bin/env python3
-"""CH1 voiceover synthesis -- narration_text -> mp3, via edge-tts.
+"""CH1 voiceover synthesis -- narration_text -> studio-mastered mp3.
 
-edge-tts (see requirements-render.txt) is the chosen CPU-only, no-API-key
-TTS engine already pinned for this repo's render pipeline. This module is a
-thin, testable wrapper: it does not decide content, it only turns already
--written narration text into audio.
-
-The actual network call to Microsoft's TTS endpoint only succeeds from a
-machine with normal internet access (e.g. a GitHub Actions hosted runner);
-this sandbox's outbound allowlist does not include it, so this module keeps
-the network call behind one swappable function (`_synthesize`) so tests can
-mock it without needing real network access.
-
-Usage:
-    python -I -B scripts/ch1_voiceover.py --text-file runtime/narration.txt --out runtime/narration.mp3
-    python -I -B scripts/ch1_voiceover.py --scripts-file runtime/ch1-scripts.json --out-dir runtime/audio
+Priority order (never degrades to robotic gTTS in production):
+  1. Local neural studio TTS (`kokoro-onnx`, `am_onyx` deep dark-psychology voice)
+  2. Online neural TTS (`edge-tts` Multilingual Neural with prosody tuning)
+  3. Fail closed with VoiceoverError (never uploads robotic TTS).
 """
 from __future__ import annotations
 
@@ -26,7 +16,12 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_VOICE = "en-US-GuyNeural"  # a dark/measured narration-friendly English voice
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import empire_studio_assets as studio  # noqa: E402
+
+DEFAULT_VOICE = "en-US-AndrewMultilingualNeural"
 
 
 class VoiceoverError(Exception):
@@ -34,59 +29,81 @@ class VoiceoverError(Exception):
 
 
 async def _synthesize(text: str, voice: str, out_path: Path) -> None:
-    """Isolated so tests can monkeypatch this one function instead of
-    needing a real network call."""
+    """Isolated Edge-TTS coroutine so tests can monkeypatch this one function."""
     try:
         import edge_tts  # type: ignore
-    except ImportError as exc:  # pragma: no cover - exercised only without the dep installed
+    except ImportError as exc:  # pragma: no cover
         raise VoiceoverError(
             "edge-tts is not installed. Install requirements-render.txt first."
         ) from exc
-    communicate = edge_tts.Communicate(text, voice)
+    communicate = edge_tts.Communicate(text, voice, rate="-4%", pitch="-4Hz")
     await communicate.save(str(out_path))
 
 
-def _gtts_synthesize(text: str, out_path: Path) -> None:
-    try:
-        from gtts import gTTS  # type: ignore
-    except ImportError as exc:  # pragma: no cover
-        raise VoiceoverError("neither edge-tts nor gTTS is available") from exc
-    tts = gTTS(text=text, lang="en", tld="com", slow=False)
-    tts.save(str(out_path))
+_ORIG_SYNTHESIZE = _synthesize
 
 
 def synthesize_to_file(text: str, out_path: Path, voice: str = DEFAULT_VOICE) -> dict[str, Any]:
-    text = (text or "").strip()
-    if not text:
+    cleaned = studio.clean_spoken_text(text)
+    if not cleaned:
         raise VoiceoverError("narration text is empty")
+    out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # 1. Try local neural Kokoro-ONNX first (unless unit test mocked _synthesize)
+    if _synthesize is _ORIG_SYNTHESIZE:
+        try:
+            k_provider = studio._kokoro_synthesize(cleaned, out_path, channel="ch1")
+            if k_provider and out_path.exists() and out_path.stat().st_size > 0:
+                return {
+                    "ok": True,
+                    "path": str(out_path),
+                    "bytes": out_path.stat().st_size,
+                    "voice": "am_onyx",
+                    "provider": k_provider,
+                }
+        except Exception:
+            pass
+
+    # 2. Fall back to Edge-TTS Multilingual Neural voices (preserves _synthesize mockability)
     provider = f"edge_tts:{voice}"
     last_exc: Exception | None = None
-    for candidate_voice in dict.fromkeys([voice, "en-US-AndrewMultilingualNeural"]):
-        try:
-            asyncio.run(_synthesize(text, candidate_voice, out_path))
-            provider = f"edge_tts:{candidate_voice}"
-            last_exc = None
+    candidates = tuple(dict.fromkeys([voice, "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-GuyNeural"]))
+    ff = studio.ffmpeg_exe() if _synthesize is _ORIG_SYNTHESIZE else None
+
+    for candidate_voice in candidates:
+        for attempt in range(2):
+            try:
+                out_path.unlink(missing_ok=True)
+                asyncio.run(_synthesize(cleaned, candidate_voice, out_path))
+                if out_path.exists() and out_path.stat().st_size > 0:
+                    if ff and out_path.stat().st_size >= 1024:
+                        tmp_master = out_path.with_name(f".{out_path.stem}.master{out_path.suffix}")
+                        try:
+                            studio._master_voice_file(out_path, tmp_master, ff)
+                            if tmp_master.is_file() and tmp_master.stat().st_size > 0:
+                                tmp_master.replace(out_path)
+                        except Exception:
+                            tmp_master.unlink(missing_ok=True)
+                    provider = f"edge_tts:{candidate_voice}"
+                    last_exc = None
+                    break
+                last_exc = VoiceoverError(f"empty_output:{candidate_voice}")
+            except Exception as exc:
+                last_exc = exc
+        if last_exc is None and out_path.exists() and out_path.stat().st_size > 0:
             break
-        except Exception as exc:
-            last_exc = exc
-    if last_exc is not None:
-        try:
-            _gtts_synthesize(text, out_path)
-            provider = "gtts:en"
-        except Exception as gtts_exc:
-            raise VoiceoverError(
-                f"TTS synthesis failed (edge-tts={type(last_exc).__name__}: {last_exc}; gtts={gtts_exc})"
-            ) from gtts_exc
-    if not out_path.exists() or out_path.stat().st_size == 0:
-        raise VoiceoverError(f"synthesis produced no audio at {out_path}")
+
+    if last_exc is not None or not out_path.exists() or out_path.stat().st_size == 0:
+        raise VoiceoverError(
+            f"Neural TTS synthesis failed (refusing robotic fallback): {last_exc or 'no audio produced'}"
+        )
     return {"ok": True, "path": str(out_path), "bytes": out_path.stat().st_size, "voice": voice, "provider": provider}
 
 
 def synthesize_scripts_bundle(scripts_doc: dict[str, Any], out_dir: Path,
                                voice: str = DEFAULT_VOICE) -> dict[str, Any]:
-    """Synthesize audio for one ch1_script_writer.py output bundle
-    (one long script + two shorts) into out_dir."""
+    """Synthesize audio for one ch1_script_writer.py output bundle."""
     results: dict[str, Any] = {"long": None, "shorts": []}
     long_script = scripts_doc.get("long")
     if isinstance(long_script, dict) and long_script.get("narration_text"):

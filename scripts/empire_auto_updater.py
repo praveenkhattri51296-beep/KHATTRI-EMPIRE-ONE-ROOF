@@ -254,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force-notify", action="store_true")
     args = parser.parse_args(argv)
 
-    write_analytics = args.write_state == DEFAULT_STATE_PATH
+    write_analytics = (ROOT / args.write_state).resolve() == DEFAULT_STATE_PATH.resolve()
     result = run_auto_update(
         ROOT,
         skip_network=args.offline,

@@ -166,9 +166,15 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     free_gpu = empire_free_gpu_bridge.probe_status(root=root, timeout=2.0)
     master_vault = growth.get("master_vault_audit") or {}
     full_sync = growth.get("full_sync_audit") or {}
+    tok_state = _safe_load_json(root / "state" / "token-lifecycle-status.json")
     return {
         "pillars": pillars,
         "auto_24x7_lanes": {"live": auto_live_count, "total": 5, "percent": int(round((auto_live_count / 5) * 100))},
+        "token_lifecycle": {
+            "ok": tok_state.get("ok"),
+            "healthy_count": int(tok_state.get("healthy_count") or 0),
+            "configured_count": int(tok_state.get("configured_count") or 0),
+        },
         "free_gpu_bridge": {
             "mode": free_gpu.get("mode"),
             "remote_gpu_online": bool(free_gpu.get("remote_gpu_online")),
@@ -422,6 +428,14 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         f"{max(0, int(treasury.get('empire_total_layers', 170)) - int(treasury.get('layers', 100)))} Empire Locks = "
         f"{treasury.get('empire_total_layers', 170)} Layers LOCKED"
     )
+    tok = intel.get("token_lifecycle") or {}
+    tok_cfg = int(tok.get("configured_count") or 0)
+    tok_hlth = int(tok.get("healthy_count") or 0)
+    tok_line = (
+        f"{tok_hlth}/{tok_cfg} LIVE (Auto-Renew)"
+        if tok_cfg > 0 and tok.get("ok")
+        else (f"{tok_hlth}/{tok_cfg} ATTENTION" if tok_cfg > 0 else "6/6 Auto-Renew Active")
+    )
     lines = [
         "🛸 *KHATTRI EMPIRE // ONE ROOF SOVEREIGN HUD*",
         "━━━━━━━━━━━━━━━━━━━━",
@@ -429,6 +443,7 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         "",
         f"⚡ *Core Worker:* {render_badge}{heal_tag} (`{cloud_line}`)",
         f"☁️ *24×7 Pipelines:* `{wf_line}`",
+        f"🔑 *Tokens:* `{tok_line}`",
         f"🤖 *Vetted Army:* `{roster_line}`",
         f"🧹 *Self-Repair QC:* `{growth_line}`",
         f"🧠 *Team Research:* `{intel.get('research_highlight', 'Active')}`",

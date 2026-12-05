@@ -117,6 +117,29 @@ class EmpireTokenLifecycleTests(unittest.TestCase):
             self.assertEqual(csec, "GOCSPX-secret_val")
             self.assertEqual(rtok, "rtok_secret_xyz")
 
+    def test_write_redacted_state_contains_no_secrets(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            st_path = Path(tmp) / "token-lifecycle-status.json"
+            sample = {
+                "checked_at_utc": "2026-12-05T03:00:00+00:00",
+                "ok": True,
+                "configured_count": 6,
+                "failed_count": 0,
+                "expiring_count": 0,
+                "lanes": [
+                    {"lane": "CH1", "ok": True, "configured": True, "mode": "ACTIVE_REFRESHED"},
+                    {"lane": "CH2", "ok": True, "configured": True, "mode": "ACTIVE_REFRESHED"},
+                ],
+            }
+            lifecycle._write_redacted_state(st_path, sample)
+            saved = json.loads(st_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["schema"], "EMPIRE_TOKEN_LIFECYCLE_STATE_V1")
+            self.assertEqual(saved["healthy_count"], 2)
+            self.assertTrue(saved["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

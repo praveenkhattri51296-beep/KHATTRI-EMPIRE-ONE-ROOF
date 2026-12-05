@@ -70,16 +70,32 @@ def pick_pose_and_emotion(cue_id: str, speaker: str, dialogue: str) -> tuple[str
     return "point", "smug"
 
 
-def pick_camera_shot(idx: int, speaker: str, cue_id: str) -> dict[str, Any]:
-    """Select dynamic cinema framing: wide trio establishing or speaker push-in."""
-    spk = speaker.strip().upper()
+def pick_camera_shot(
+    idx: int,
+    speaker: str,
+    cue_id: str,
+    *,
+    cut_role: str = "",
+    camera_move: str = "",
+    focus_override: str = "",
+) -> dict[str, Any]:
+    """Select dynamic cinema framing: wide trio establishing, speaker push-in, or listener reaction."""
+    spk = (focus_override or speaker).strip().upper()
+    role = (cut_role or "").strip().lower()
+    if role == "establish_parallax":
+        return {"mode": "wide_trio", "zoom": 1.03, "focus": "CENTER", "move": camera_move or "parallax_pan_right"}
+    if role == "reaction_pause":
+        other = "KHATTRI" if spk == "GOLU" else ("GOLU" if spk == "ROCKY" else "ROCKY")
+        return {"mode": "closeup", "zoom": 1.18, "focus": focus_override.strip().upper() or other, "move": camera_move or "dolly_pull_out"}
+    if role == "speaker_lipsync" and spk in ("GOLU", "ROCKY", "KHATTRI", "PROFESSOR"):
+        return {"mode": "closeup", "zoom": 1.25, "focus": spk, "move": camera_move or "dolly_push_in"}
     if idx == 0 or (cue_id.endswith("-001") and idx % 4 == 0):
-        return {"mode": "wide_trio", "zoom": 1.03, "focus": "CENTER"}
+        return {"mode": "wide_trio", "zoom": 1.03, "focus": "CENTER", "move": camera_move or "dolly_push_in"}
     if spk in ("GOLU", "ROCKY", "KHATTRI", "PROFESSOR"):
         if idx % 3 == 2:
-            return {"mode": "wide_trio", "zoom": 1.06, "focus": spk}
-        return {"mode": "closeup", "zoom": 1.24, "focus": spk}
-    return {"mode": "wide_trio", "zoom": 1.04, "focus": "CENTER"}
+            return {"mode": "wide_trio", "zoom": 1.06, "focus": spk, "move": camera_move or "parallax_pan_left"}
+        return {"mode": "closeup", "zoom": 1.24, "focus": spk, "move": camera_move or "dolly_push_in"}
+    return {"mode": "wide_trio", "zoom": 1.04, "focus": "CENTER", "move": camera_move or "dolly_push_in"}
 
 
 def viseme_at_time(mouth_cues: list[dict[str, Any]], t_sec: float) -> str:
@@ -225,12 +241,14 @@ def _apply_scene_atmosphere(
     shot_id: str,
     t_sec: float,
 ) -> None:
-    """Add subtle living rain streaks, warm lantern shimmer, and S01-B lightning
+    """Add living atmospheric lighting, shadows, rain streaks (S01), warm
+    cafe chai-steam/dust bokeh (S02-S10), and climax rim contrast (S11+)
     directly over the painted keyframe without obscuring faces."""
     from PIL import Image, ImageDraw, ImageEnhance  # type: ignore
 
-    if scene == "S01":
-        draw = ImageDraw.Draw(frame, "RGBA")
+    draw = ImageDraw.Draw(frame, "RGBA")
+    sc_upper = scene.strip().upper()
+    if sc_upper == "S01":
         # Animated monsoon rain streaks in upper/outer window area
         for r_i in range(55):
             rx = (r_i * 43 - int(t_sec * 185)) % width
@@ -240,12 +258,31 @@ def _apply_scene_atmosphere(
         # Warm flickering lantern pulse around table lantern (~0.53, 0.74)
         pulse = int(20 + 16 * math.sin(t_sec * 8.5))
         lx, ly = int(width * 0.53), int(height * 0.74)
-        draw.ellipse((lx - 90, ly - 75, lx + 90, ly + 75), fill=(255, 182, 72, max(8, pulse)))
+        draw.ellipse((lx - 95, ly - 78, lx + 95, ly + 78), fill=(255, 182, 72, max(8, pulse)))
+
+        # Cool edge depth-shadow framing
+        draw.rectangle((0, 0, int(width * 0.04), height), fill=(8, 14, 28, 36))
+        draw.rectangle((int(width * 0.96), 0, width, height), fill=(8, 14, 28, 36))
 
         # S01-B dramatic lightning flash
         if shot_id == "S01-B" and 0.22 <= (t_sec % 3.5) <= 0.40:
             bright = ImageEnhance.Brightness(frame.convert("RGB")).enhance(1.32).convert("RGBA")
             frame.paste(bright, (0, 0))
+    else:
+        # Warm golden cafe key-light pulse + rising chai-steam / dust bokeh
+        is_climax = sc_upper in ("S11", "S12", "S13", "S14")
+        mote_col = (255, 198, 128, 38) if is_climax else (255, 224, 165, 34)
+        for m_i in range(28):
+            mx = (m_i * 71 + int(math.sin(t_sec * 0.9 + m_i) * 18)) % width
+            my = (m_i * 53 - int(t_sec * 36)) % int(height * 0.80)
+            mr = 2 + (m_i % 3)
+            draw.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=mote_col)
+
+        # Soft warm overhead key glow + gentle bottom-corner shadow depth
+        warm_a = int(12 + 8 * math.sin(t_sec * 2.2))
+        draw.ellipse((int(width * 0.25), -int(height * 0.15), int(width * 0.75), int(height * 0.35)), fill=(255, 210, 140, max(4, warm_a)))
+        draw.rectangle((0, 0, int(width * 0.03), height), fill=(16, 12, 10, 28))
+        draw.rectangle((int(width * 0.97), 0, width, height), fill=(16, 12, 10, 28))
 
 
 def render_rigged_segment(
@@ -281,7 +318,14 @@ def render_rigged_segment(
     shot_id = str(unit.get("shot_id") or "")
 
     _pose, emotion = pick_pose_and_emotion(cue_id, speaker, dialogue)
-    cam = pick_camera_shot(unit_idx, speaker, cue_id)
+    cam = pick_camera_shot(
+        unit_idx,
+        speaker,
+        cue_id,
+        cut_role=str(unit.get("cut_role") or ""),
+        camera_move=str(unit.get("camera_move") or ""),
+        focus_override=str(unit.get("focus_character") or ""),
+    )
     base_img = _prepare_keyframe_canvas(src_img, width, height)
     sub_img = Image.open(sub_png).convert("RGBA") if (sub_png and sub_png.is_file()) else None
 
@@ -345,9 +389,14 @@ def render_rigged_segment(
             )
             _apply_scene_atmosphere(frame, width, height, scene, shot_id, t_sec)
 
-            # Smooth cinema push-in around speaking character or establishing trio
+            # Smooth cinema camera move (dolly push-in/pull-out or parallax pan)
             progress = t_sec / max(0.1, dur)
-            z = float(cam["zoom"]) + 0.04 * (0.5 - 0.5 * math.cos(math.pi * progress))
+            ease = 0.5 - 0.5 * math.cos(math.pi * progress)
+            move = str(cam.get("move") or "dolly_push_in")
+            if move == "dolly_pull_out":
+                z = float(cam["zoom"]) + 0.05 * (1.0 - ease)
+            else:
+                z = float(cam["zoom"]) + 0.05 * ease
             if cam["mode"] == "closeup" and cam["focus"] in CHARACTER_ANCHORS:
                 ax, ay = CHARACTER_ANCHORS[cam["focus"]]
                 fx = width * (0.5 + (ax - 0.5) * 0.72)
@@ -355,6 +404,10 @@ def render_rigged_segment(
             else:
                 fx = width * 0.50
                 fy = height * 0.49
+            if move == "parallax_pan_right":
+                fx += width * 0.025 * (ease - 0.5)
+            elif move == "parallax_pan_left":
+                fx -= width * 0.025 * (ease - 0.5)
 
             cw = int(width / z)
             ch = int(height / z)

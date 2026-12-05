@@ -8,6 +8,7 @@ from unittest import mock
 from scripts import ch2_2d_rig_engine as rig2d
 from scripts import ch2_3d_blender_rig as rig3d
 from scripts import ch2_neural_animate as neural_anim
+from scripts import ch2_shorts_extractor as shorts_ext
 from scripts import ch2_video_assembler as assembler
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -166,6 +167,48 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertIn("LivePortrait", nb_text)
         self.assertIn("MuseTalk", nb_text)
         self.assertIn("lbpcascade_animeface.xml", nb_text)
+
+    def test_expanded_7_to_8_min_100_plus_cuts_flow_and_3d_rig_wiring(self) -> None:
+        expanded = assembler.plan_expanded_cuts(EP01_DIR)
+        self.assertEqual(expanded["schema"], "CH2_FULL_EPISODE_EXPANDED_FLOW_V1")
+        self.assertEqual(expanded["base_images_count"], 43)
+        self.assertGreaterEqual(expanded["cut_count"], 100)
+        self.assertTrue(expanded["meets_100_plus_cuts"])
+        self.assertGreaterEqual(expanded["total_duration_seconds"], 420.0)
+        self.assertLessEqual(expanded["total_duration_seconds"], 480.0)
+        self.assertTrue(expanded["within_7_to_8_min_target"])
+
+        roles = {c["cut_role"] for c in expanded["cuts"]}
+        self.assertTrue({"title_intro", "establish_parallax", "speaker_lipsync", "reaction_pause"}.issubset(roles))
+        moods = {c["lighting_mood"] for c in expanded["cuts"]}
+        self.assertTrue({"monsoon_noir_lantern", "warm_cafe_golden", "climax_high_contrast"}.issubset(moods))
+
+        plan_3d = rig3d.build_3d_scene_plan(expanded["cuts"], fps=24, mode="cutout_rig")
+        self.assertEqual(len(plan_3d["shots"]), expanded["cut_count"])
+        cams = {s["camera"] for s in plan_3d["shots"]}
+        self.assertTrue({"CAM_WIDE", "CAM_GOLU", "CAM_ROCKY", "CAM_KHATTRI"}.issubset(cams))
+        moves = {s["camera_move"] for s in plan_3d["shots"]}
+        self.assertIn("dolly_push_in", moves)
+        self.assertIn("dolly_pull_out", moves)
+
+    def test_ch2_shorts_extractor_canon_lock_and_fail_closed_behavior(self) -> None:
+        locks = shorts_ext.inspect_shorts_locks()
+        self.assertTrue(locks["canon_lock_present"])
+        self.assertEqual(locks["series_canon_shorts_rule"], "derived_only_after_finished_episode")
+        self.assertTrue(locks["channel_dna_shorts_are_derived"])
+
+        plan = shorts_ext.build_shorts_plan(EP01_DIR)
+        self.assertEqual(plan["schema"], "CH2_SHORTS_EXTRACTOR_PLAN_V1")
+        self.assertGreaterEqual(plan["shorts_count"], 3)
+        for sh in plan["shorts"]:
+            self.assertEqual(sh["resolution"], "1080x1920")
+            self.assertGreaterEqual(sh["duration_seconds"], 15.0)
+            self.assertLessEqual(sh["duration_seconds"], 45.0)
+        self.assertIs(plan["honesty_boundaries"]["authorizes_publish"], False)
+
+        res = shorts_ext.extract_shorts(EP01_DIR, Path("/tmp/nonexistent-ep01.mp4"), Path("/tmp/shorts-out"))
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["reason"], "finished_episode_required_before_shorts")
 
 
 if __name__ == "__main__":

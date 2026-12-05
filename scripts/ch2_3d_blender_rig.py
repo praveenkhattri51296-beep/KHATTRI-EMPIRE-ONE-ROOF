@@ -73,28 +73,50 @@ def build_3d_scene_plan(
     fps: int = 24,
     mode: str = "projection",
 ) -> dict[str, Any]:
-    """Deterministic 3D choreography plan referencing the actual keyframes."""
+    """Deterministic 3D choreography plan referencing the actual keyframes,
+    with dynamic camera moves, cut roles, and scene-aware lighting moods."""
     timeline: list[dict[str, Any]] = []
     cursor_frame = 1
     for idx, u in enumerate(units):
         dur = float(u.get("duration_seconds") or 3.0)
         n_frames = max(1, int(round(dur * fps)))
         speaker = str(u.get("speaker") or "ROCKY").strip().upper()
+        cut_role = str(u.get("cut_role") or ("title_intro" if idx == 0 else "speaker_lipsync"))
+        focus_char = str(u.get("focus_character") or speaker).strip().upper()
+        scene_id = str(u.get("scene") or "S01").strip().upper()
         img_rel = str(u.get("image") or "")
+
+        if cut_role in ("title_intro", "establish_parallax") or idx == 0:
+            cam = "CAM_WIDE"
+        elif focus_char in ("GOLU", "ROCKY", "KHATTRI"):
+            cam = f"CAM_{focus_char}"
+        elif speaker in ("GOLU", "ROCKY", "KHATTRI"):
+            cam = f"CAM_{speaker}"
+        else:
+            cam = "CAM_WIDE"
+
+        lighting_mood = str(
+            u.get("lighting_mood")
+            or (
+                "monsoon_noir_lantern"
+                if scene_id == "S01"
+                else ("climax_high_contrast" if scene_id in ("S11", "S12", "S13", "S14") else "warm_cafe_golden")
+            )
+        )
         timeline.append(
             {
                 "index": idx,
                 "cue_id": str(u.get("cue_id") or f"CUE-{idx}"),
                 "speaker": speaker,
-                "scene": str(u.get("scene") or "S01"),
+                "focus_character": focus_char,
+                "cut_role": cut_role,
+                "camera_move": str(u.get("camera_move") or ("dolly_pull_out" if cut_role == "reaction_pause" else "dolly_push_in")),
+                "lighting_mood": lighting_mood,
+                "scene": scene_id,
                 "image_abs": str((ROOT / img_rel).resolve()) if img_rel else "",
                 "start_frame": cursor_frame,
                 "end_frame": cursor_frame + n_frames - 1,
-                "camera": (
-                    "CAM_WIDE"
-                    if (idx == 0 or speaker not in ("GOLU", "ROCKY", "KHATTRI"))
-                    else f"CAM_{speaker}"
-                ),
+                "camera": cam,
                 "mouth_cues": list(u.get("mouth_cues") or []),
             }
         )
@@ -350,11 +372,32 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
         cams[cname] = cobj
     scene.camera = cams["CAM_WIDE"]
 
-    # Warm flickering cafe lantern light
+    # Warm flickering cafe lantern light + scene-aware shadow key
     bpy.ops.object.light_add(type="POINT", location=(0.15, -1.6, -0.7))
     lantern = bpy.context.active_object
     lantern.data.energy = 110.0
     lantern.data.color = (1.0, 0.72, 0.32)
+    if hasattr(lantern.data, "use_shadow"):
+        lantern.data.use_shadow = not is_cpu_headless
+
+    def _keyframe_cam(cam_obj: Any, base_loc: list[float], sf: int, ef: int, move_style: str, amp: float) -> None:
+        if move_style == "dolly_pull_out":
+            cam_obj.location = (base_loc[0] + 0.08 * amp, base_loc[1] + 0.34 * amp, base_loc[2] + 0.02)
+            cam_obj.keyframe_insert(data_path="location", frame=sf)
+            cam_obj.location = (base_loc[0] - 0.06 * amp, base_loc[1], base_loc[2])
+        elif move_style == "parallax_pan_right":
+            cam_obj.location = (base_loc[0] - 0.22 * amp, base_loc[1] + 0.08 * amp, base_loc[2])
+            cam_obj.keyframe_insert(data_path="location", frame=sf)
+            cam_obj.location = (base_loc[0] + 0.24 * amp, base_loc[1] + 0.14 * amp, base_loc[2] + 0.01)
+        elif move_style == "parallax_pan_left":
+            cam_obj.location = (base_loc[0] + 0.22 * amp, base_loc[1] + 0.08 * amp, base_loc[2])
+            cam_obj.keyframe_insert(data_path="location", frame=sf)
+            cam_obj.location = (base_loc[0] - 0.24 * amp, base_loc[1] + 0.14 * amp, base_loc[2] + 0.01)
+        else:  # dolly_push_in / orbit_subtle
+            cam_obj.location = (base_loc[0] - 0.14 * amp, base_loc[1], base_loc[2])
+            cam_obj.keyframe_insert(data_path="location", frame=sf)
+            cam_obj.location = (base_loc[0] + 0.16 * amp, base_loc[1] + 0.36 * amp, base_loc[2] + 0.03)
+        cam_obj.keyframe_insert(data_path="location", frame=ef)
 
     shots = plan.get("shots") or []
 
@@ -450,11 +493,7 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
             m.camera = cam_obj
 
             # Smooth 3D dolly/pan on camera so parallax between table / chars / BG pops clearly
-            base_loc = list(cam_obj.location)
-            cam_obj.location = (base_loc[0] - 0.16, base_loc[1], base_loc[2])
-            cam_obj.keyframe_insert(data_path="location", frame=sf)
-            cam_obj.location = (base_loc[0] + 0.18, base_loc[1] + 0.38, base_loc[2] + 0.03)
-            cam_obj.keyframe_insert(data_path="location", frame=ef)
+            _keyframe_cam(cam_obj, list(cam_obj.location), sf, ef, str(shot.get("camera_move") or "dolly_push_in"), 1.0)
 
             # Sample every 2 frames for lively, expressive bone + jaw animation
             for f in range(sf, ef + 1, 2):
@@ -532,11 +571,10 @@ def _run_inside_blender(plan_path: Path, frames_dir: Path) -> None:
             m = scene.timeline_markers.new(f"cut_{sf}", frame=sf)
             m.camera = cam_obj
 
-            base_loc = list(cam_obj.location)
-            cam_obj.location = (base_loc[0] - 0.08, base_loc[1], base_loc[2])
-            cam_obj.keyframe_insert(data_path="location", frame=sf)
-            cam_obj.location = (base_loc[0] + 0.12, base_loc[1] + 0.32, base_loc[2] + 0.02)
-            cam_obj.keyframe_insert(data_path="location", frame=ef)
+            _keyframe_cam(cam_obj, list(cam_obj.location), sf, ef, str(shot.get("camera_move") or "dolly_push_in"), 0.85)
+            mood = str(shot.get("lighting_mood") or "monsoon_noir_lantern")
+            lantern.data.energy = 145.0 if mood == "climax_high_contrast" else (120.0 + 35.0 * math.sin(sf * 0.5))
+            lantern.data.keyframe_insert(data_path="energy", frame=sf)
 
             for p_img, plane in plane_by_img.items():
                 vis = p_img == img_abs

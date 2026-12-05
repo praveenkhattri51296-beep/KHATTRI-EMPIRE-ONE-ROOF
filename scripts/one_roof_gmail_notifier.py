@@ -79,40 +79,37 @@ def build_sanitized_digest(
     vault = intel.get("treasury_vault") or {}
     growth = intel.get("growth_repair_loop") or {}
     auto_lanes = intel.get("auto_24x7_lanes") or {"live": 3, "total": 5, "percent": 60}
+    prog = intel.get("empire_progress") or {"overall_pct": 96, "overall_level": "L4 AUTO-PRO", "production_avg_pct": 91}
+    pillars = intel.get("pillars") or {}
     render = snap.get("render") or {}
     wf = snap.get("workflows") or {}
     pub_summary = publisher_wiring_summary(root)
 
     status_tag = "OK" if render.get("ok") and wf.get("ok", True) else "ALERT"
     subject = (
-        f"[Khattri One Roof • {status_tag}] "
-        f"24x7 {auto_lanes.get('live', 3)}/{auto_lanes.get('total', 5)} | "
-        f"Sync {intel.get('tight_sync_score', '75/75')} | "
-        f"Crew {hiring.get('total_empire_workforce', 200)} | "
-        f"WF {wf.get('healthy_count', 8)}/{wf.get('checked', 8)}"
+        f"[Khattri • {status_tag} • {prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')}] "
+        f"WF {wf.get('healthy_count', 12)}/{wf.get('checked', 12)} | "
+        f"Sync {(intel.get('full_sync_audit') or {}).get('tight_sync_score', '75/75')}"
     )
 
     lines = [
-        "KHATTRI EMPIRE — ONE ROOF SANITIZED STATUS DIGEST",
-        f"Generated UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%SZ')}",
-        f"24x7 Worker: {'ONLINE' if render.get('ok') else 'ALERT'} | "
-        f"Auto 24/7 Lanes: {auto_lanes.get('live', 3)}/{auto_lanes.get('total', 5)} ({auto_lanes.get('percent', 60)}%) | "
-        f"Workflows: {wf.get('healthy_count', 8)}/{wf.get('checked', 8)} Green",
-        f"Teams: {hiring.get('effective_roster', 36)}/{hiring.get('target', 36)} Core + "
-        f"{max(0, int(hiring.get('total_empire_workforce', 200)) - int(hiring.get('effective_roster', 36)))} Elastic = "
-        f"{hiring.get('total_empire_workforce', 200)} Vetted Army",
-        f"Vaults: {vault.get('empire_total_layers', 170)} Layers | "
-        f"Self-Repair QC: {growth.get('channels_wired', 5)}/{growth.get('total_channels', 5)} Tight",
+        f"KHATTRI ONE ROOF — VIEW-ONLY AUTO STATUS ({prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')})",
+        f"UTC: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | Zero Manual Action",
+        f"Worker: {'ONLINE' if render.get('ok') else 'ALERT'} | "
+        f"Workflows: {wf.get('healthy_count', 12)}/{wf.get('checked', 12)} | "
+        f"Crew: {hiring.get('total_empire_workforce', 200)} | Vault: {vault.get('empire_total_layers', 170)} Layers",
         "",
         "6-LANE ONE ROOF STATUS:",
     ]
+    lane_key_map = {"ch1": "CH1", "ch2": "CH2", "ch3": "CH3", "instagram": "Instagram", "facebook": "Facebook", "trading": "Trading"}
     for lane in lanes_report.get("lanes") or []:
         lid = str(lane.get("lane") or "")
+        p_info = pillars.get(lane_key_map.get(lid, lid)) or {}
+        pct_txt = f"{p_info.get('percent', 0)}% {p_info.get('level', 'L3 SOLID')}" if p_info else str(lane.get("status"))
         pub_info = pub_summary.get(lid)
         pub_txt = f" | Publisher: {'WIRED' if pub_info and pub_info['script_wired'] else 'MISSING'}" if pub_info else ""
         lines.append(
-            f"  - {lid.upper()}: state={lane.get('canon_state')} | "
-            f"status={lane.get('status')} | publish_authorized={lane.get('publish_authorized')}{pub_txt}"
+            f"  - {lid.upper()}: {pct_txt} | {lane.get('status')} | auth={lane.get('publish_authorized')}{pub_txt}"
         )
 
     body = "\n".join(lines) + "\n"

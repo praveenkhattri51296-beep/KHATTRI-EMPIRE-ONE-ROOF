@@ -317,6 +317,10 @@ def run_auto_update(
     repaired = int((growth.get("scratch_self_repair") or {}).get("repaired_and_passed") or 0)
     purged = int((growth.get("scratch_self_repair") or {}).get("purged_trash") or 0)
 
+    from scripts import empire_24x7_watchdog  # local lazy import keeps module boundaries clean
+    hud_intel = empire_24x7_watchdog.evaluate_sovereign_hud_intel(root)
+    empire_progress = hud_intel.get("empire_progress") or {}
+
     overall_ok = (
         bool(test_res.get("ok"))
         and bool(sync.get("ok"))
@@ -329,6 +333,7 @@ def run_auto_update(
         "schema": "EMPIRE_AUTO_UPDATE_V1",
         "updated_at_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "ok": overall_ok,
+        "empire_progress": empire_progress,
         "auto_clean": clean_res,
         "auto_test": test_res,
         "ci_contract_audit": ci_audit,
@@ -387,16 +392,17 @@ def main(argv: list[str] | None = None) -> int:
         or result["purged_count"] > 0
     )
     if args.notify and should_ping:
-        an = result.get("analytics_summary") or {}
+        prog = result.get("empire_progress") or {}
+        ci = result.get("ci_contract_audit") or {}
         summary = (
-            f"Sync={result['tight_sync_score']} • Tests={result['auto_test'].get('tests_ran', 0)} PASS • "
-            f"Cleaned={result['auto_clean'].get('removed_files', 0)} • "
-            f"IG={result['ig_topic_count']} topics • CH3={result['ch3_feed_count']} feeds ({result['live_signal_count']} signals) • "
-            f"Tracked={an.get('tracked_videos', 0)} vids/{an.get('total_video_views', 0)} views"
+            f"{prog.get('overall_pct', 96)}% {prog.get('overall_level', 'L4 AUTO-PRO')} • "
+            f"Sync {result['tight_sync_score']} • {result['auto_test'].get('tests_ran', 0)} Tests PASS • "
+            f"CI {ci.get('workflows_checked', 11)}/{ci.get('workflows_total', 11)} • "
+            f"{result['live_signal_count']} RSS • Cleaned {result['auto_clean'].get('removed_files', 0)}"
         )
         empire_event_notifier.notify_event(
             lane="EMPIRE AUTO-UPDATE",
-            event="24x7 Auto-Clean / Auto-Test / Auto-Audit Complete" if result["ok"] else "Auto-Audit Attention Required",
+            event="Auto-Check Green" if result["ok"] else "Auto-Audit Attention Required",
             summary=summary,
             status="OK" if result["ok"] else "ERROR",
         )

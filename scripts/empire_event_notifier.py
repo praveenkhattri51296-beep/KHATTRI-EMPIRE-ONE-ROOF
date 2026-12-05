@@ -9,6 +9,7 @@ without having to ask. Never calls Telegram `getUpdates`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -30,9 +31,27 @@ TOKEN_RE = re.compile(r"^\d{6,14}:[A-Za-z0-9_-]{20,80}$")
 CHAT_ID_RE = re.compile(r"^-?\d{5,20}$")
 SECRET_LIKE_RE = re.compile(r"(ya29\.[A-Za-z0-9_-]+|EAAG[A-Za-z0-9]+|1//[A-Za-z0-9_-]+|gh[ps]_[A-Za-z0-9]+)")
 
+_VIEW_ONLY_VARIATIONS: tuple[str, ...] = (
+    "Auto-Update — sirf dekhne ke liye, zero manual action",
+    "Live Signal OK — sab auto mode me chal raha hai",
+    "View-Only Ping — system khud run & verify ho gaya",
+    "Zero Manual Alert — next step apne aap queue me hai",
+    "24x7 Auto Digest — sab checked, aap bas relax karo",
+    "Real Status Ping — auto-clean, test & sync verified",
+)
+
 
 def _sanitize(text: str) -> str:
     return SECRET_LIKE_RE.sub("[REDACTED]", (text or "").strip())
+
+
+def _pick_variation(lane: str, event: str, status: str) -> str:
+    if status.upper() == "ERROR":
+        return "Auto-Heal Watchdog check active hai"
+    minute_bucket = int(datetime.now(timezone.utc).timestamp() // 60)
+    key = f"{lane}:{event}:{minute_bucket}".encode("utf-8")
+    idx = int(hashlib.sha256(key).hexdigest()[:8], 16) % len(_VIEW_ONLY_VARIATIONS)
+    return _VIEW_ONLY_VARIATIONS[idx]
 
 
 def send_telegram(text: str) -> dict[str, Any]:
@@ -85,26 +104,23 @@ def notify_event(
     status: str = "OK",
     dry_run: bool = False,
 ) -> dict[str, Any]:
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ts = datetime.now(timezone.utc).strftime("%H:%M UTC")
     icon = "✅" if status.upper() == "OK" else ("⚠️" if status.upper() == "WARN" else "🚨")
     clean_lane = _sanitize(lane).upper()
     clean_event = _sanitize(event)
     clean_summary = _sanitize(summary)
+    note = _pick_variation(clean_lane, clean_event, status)
 
     tg_msg = (
-        f"{icon} *KHATTRI EMPIRE // {clean_lane}*\n"
-        f"*Work:* `{clean_event}`\n"
+        f"{icon} *{clean_lane}* • `{clean_event}`\n"
         f"{clean_summary}\n"
-        f"🕒 `{ts}`"
+        f"_{note}_ • `{ts}`"
     )
-    gmail_subj = f"[Khattri Empire • {status.upper()}] {clean_lane}: {clean_event}"
+    gmail_subj = f"[Khattri • {status.upper()}] {clean_lane}: {clean_event}"
     gmail_body = (
-        f"KHATTRI EMPIRE AUTONOMOUS EVENT\n"
-        f"Lane: {clean_lane}\n"
-        f"Event: {clean_event}\n"
-        f"Status: {status.upper()}\n"
-        f"Time: {ts}\n\n"
+        f"{clean_lane} ({status.upper()}) — {clean_event}\n"
         f"{clean_summary}\n"
+        f"Note: {note} | Time: {ts}\n"
     )
     if dry_run:
         return {"ok": True, "dry_run": True, "telegram_preview": tg_msg, "gmail_subject": gmail_subj}

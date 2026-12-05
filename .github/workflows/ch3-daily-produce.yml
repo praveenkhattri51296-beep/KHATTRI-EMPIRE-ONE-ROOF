@@ -8,7 +8,7 @@ name: CH3 Shorts daily autopilot (fail-closed)
 
 on:
   schedule:
-    - cron: "15 */6 * * *"
+    - cron: "15 */4 * * *"
   workflow_dispatch:
     inputs:
       draft_path:

@@ -120,17 +120,32 @@ def _ffmpeg_exe() -> str | None:
         return None
 
 
+def _load_fb_font(size: int):
+    from PIL import ImageFont
+
+    for candidate in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ):
+        if os.path.isfile(candidate):
+            try:
+                return ImageFont.truetype(candidate, size=size)
+            except OSError:
+                continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
 def _write_brand_overlay(path: Path) -> None:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
     image = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    try:
-        font = ImageFont.load_default(size=34)
-        sub_font = ImageFont.load_default(size=28)
-    except TypeError:
-        font = ImageFont.load_default()
-        sub_font = ImageFont.load_default()
+    font = _load_fb_font(34)
+    sub_font = _load_fb_font(28)
     # Facebook-specific warm amber/coral bands intentionally differ from
     # CH2's source frame; captions are separately burned from the verified SRT.
     draw.rounded_rectangle((28, 28, 1052, 162), radius=30, fill=(108, 52, 22, 232), outline=(255, 196, 61, 230), width=3)

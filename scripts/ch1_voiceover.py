@@ -46,15 +46,41 @@ async def _synthesize(text: str, voice: str, out_path: Path) -> None:
     await communicate.save(str(out_path))
 
 
+def _gtts_synthesize(text: str, out_path: Path) -> None:
+    try:
+        from gtts import gTTS  # type: ignore
+    except ImportError as exc:  # pragma: no cover
+        raise VoiceoverError("neither edge-tts nor gTTS is available") from exc
+    tts = gTTS(text=text, lang="en", tld="com", slow=False)
+    tts.save(str(out_path))
+
+
 def synthesize_to_file(text: str, out_path: Path, voice: str = DEFAULT_VOICE) -> dict[str, Any]:
     text = (text or "").strip()
     if not text:
         raise VoiceoverError("narration text is empty")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    asyncio.run(_synthesize(text, voice, out_path))
+    provider = f"edge_tts:{voice}"
+    last_exc: Exception | None = None
+    for candidate_voice in dict.fromkeys([voice, "en-US-AndrewMultilingualNeural"]):
+        try:
+            asyncio.run(_synthesize(text, candidate_voice, out_path))
+            provider = f"edge_tts:{candidate_voice}"
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+    if last_exc is not None:
+        try:
+            _gtts_synthesize(text, out_path)
+            provider = "gtts:en"
+        except Exception as gtts_exc:
+            raise VoiceoverError(
+                f"TTS synthesis failed (edge-tts={type(last_exc).__name__}: {last_exc}; gtts={gtts_exc})"
+            ) from gtts_exc
     if not out_path.exists() or out_path.stat().st_size == 0:
         raise VoiceoverError(f"synthesis produced no audio at {out_path}")
-    return {"ok": True, "path": str(out_path), "bytes": out_path.stat().st_size, "voice": voice}
+    return {"ok": True, "path": str(out_path), "bytes": out_path.stat().st_size, "voice": voice, "provider": provider}
 
 
 def synthesize_scripts_bundle(scripts_doc: dict[str, Any], out_dir: Path,

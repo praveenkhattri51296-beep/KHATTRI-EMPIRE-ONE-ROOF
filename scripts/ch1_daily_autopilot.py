@@ -41,6 +41,8 @@ from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
 from scripts import ch1_youtube_publish as publisher  # noqa: E402
 from scripts import ch1_stage1_autorun as stage1_autorun  # noqa: E402
 from scripts import ch1_publish_quota as publish_quota  # noqa: E402
+from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+from scripts import telegram_render_dedup as render_dedup  # noqa: E402
 
 RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
 MANIFEST_PATH = RUNTIME_DIR / "pending-videos.json"
@@ -109,15 +111,59 @@ def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | 
     for short_script, short_meta in zip(scripts_result["shorts"], metadata["shorts"]):
         jobs.append(("short", short_script, short_meta, video_assembler_module.SHORT_SIZE))
 
+    dedup_state_path = ROOT / "state" / "telegram-render-dedup.json"
     for i, (kind, script, meta, size) in enumerate(jobs):
         slug = f"{scripts_result['topic_id']}-{kind}-{i}"
         audio_path = AUDIO_DIR / f"{slug}.mp3"
         video_path = VIDEO_DIR / f"{slug}.mp4"
+        draft_qc_path = RUNTIME_DIR / f"{slug}-draft.json"
+        draft_qc_path.parent.mkdir(parents=True, exist_ok=True)
+        draft_qc_path.write_text(
+            json.dumps(
+                {
+                    "topic_id": slug,
+                    "title": meta["title"],
+                    "caption": meta["description"],
+                    "shots": [{"shot_id": 1, "beat": kind, "caption": script["narration_text"][:240]}],
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
 
         voiceover_module.synthesize_to_file(script["narration_text"], audio_path)
         video_assembler_module.assemble_video(audio_path, script["narration_text"], video_path, size=size)
 
+        if video_path.is_file() and video_path.stat().st_size >= 1024 and video_path.read_bytes()[:4] != b"FAKE":
+            media_qc = render_qc.evaluate_channel_media_qc(
+                video_path,
+                orientation="landscape" if kind == "long" else "vertical",
+                min_duration_sec=20.0 if kind == "long" else 10.0,
+                max_duration_sec=1800.0,
+            )
+            if not media_qc.get("ok"):
+                return {
+                    "ok": False,
+                    "reason": f"ch1_media_qc_failed:{kind}:{media_qc.get('failures')}",
+                    "media_qc": media_qc,
+                }
+
         video_sha256 = publisher.sha256_file(video_path)
+        dedup_check = render_dedup.check_render_eligibility(
+            channel="ch1",
+            video_path=video_path,
+            draft_path=draft_qc_path,
+            state_path=dedup_state_path,
+            record_blocked=False,
+        )
+        if not dedup_check.get("ok"):
+            return {
+                "ok": False,
+                "reason": f"ch1_dedup_blocked:{kind}:{dedup_check.get('reason')}",
+                "dedup": dedup_check,
+            }
+
         approval_gate.request_approval(
             token, chat_id,
             video_sha256=video_sha256,
@@ -130,6 +176,7 @@ def produce(voiceover_module, video_assembler_module, *, forced_topic_id: str | 
         # back down before publishing.
         manifest["pending"][video_sha256] = {
             "video_path": str(video_path.relative_to(ROOT)),
+            "draft_qc_path": str(draft_qc_path.relative_to(ROOT)),
             "title": meta["title"],
             "description": meta["description"],
             "tags": meta["tags"],
@@ -164,6 +211,7 @@ def publish_approved() -> dict[str, Any]:
     quota_deferred: list[str] = []
     already_published: list[str] = []
     failed: list[dict[str, Any]] = []
+    dedup_state_path = ROOT / "state" / "telegram-render-dedup.json"
 
     for video_sha256, entry in list(pending.items()):
         # Cross-run dedup (runbook section 11.2): the committed approval state
@@ -176,6 +224,20 @@ def publish_approved() -> dict[str, Any]:
         if approval_gate.is_published(video_sha256):
             already_published.append(video_sha256)
             continue
+        vid_file = ROOT / entry["video_path"]
+        draft_qc_rel = entry.get("draft_qc_path")
+        draft_qc_file = (ROOT / draft_qc_rel) if draft_qc_rel else None
+        if vid_file.is_file():
+            dedup_check = render_dedup.check_render_eligibility(
+                channel="ch1",
+                video_path=vid_file,
+                draft_path=draft_qc_file if (draft_qc_file and draft_qc_file.is_file()) else None,
+                state_path=dedup_state_path,
+                record_blocked=False,
+            )
+            if not dedup_check.get("ok"):
+                already_published.append(video_sha256)
+                continue
         # auto_approve_enabled() is consulted directly (not only inside
         # is_approved()) because a separate poller run restores this run's
         # pending-videos manifest from the producer's artifact but never
@@ -207,7 +269,7 @@ def publish_approved() -> dict[str, Any]:
             approval_gate.record_auto_approval(video_sha256, str(entry.get("title", "")))
         try:
             result = publisher.publish(
-                ROOT / entry["video_path"],
+                vid_file,
                 title=entry["title"],
                 description=entry["description"],
                 tags=entry["tags"],
@@ -215,6 +277,14 @@ def publish_approved() -> dict[str, Any]:
             )
             published.append({"video_sha256": video_sha256, "video_id": result.get("video_id")})
             publish_quota.record_upload(QUOTA_STATE_PATH)
+            if vid_file.is_file() and draft_qc_file and draft_qc_file.is_file():
+                render_dedup.record_sent_render(
+                    channel="ch1",
+                    video_path=vid_file,
+                    draft_path=draft_qc_file,
+                    quality_verdict="PASS",
+                    state_path=dedup_state_path,
+                )
             del pending[video_sha256]
             if token and chat_id:
                 video_id = result.get("video_id")

@@ -1,0 +1,230 @@
+"""Regression tests verifying cross-channel anti-duplicate & strict media quality gates."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from scripts import (
+    ch1_daily_autopilot,
+    ch1_metadata_builder,
+    ch1_voiceover,
+    ch2_render_technical_qc,
+    ch3_asset_render_engine,
+    ch3_live_feed,
+    ch3_youtube_publish,
+    facebook_graph_publish,
+    instagram_asset_render_engine,
+    instagram_content_pipeline,
+    instagram_graph_publish,
+    telegram_render_dedup,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class CrossChannelQualityAndDedupTests(unittest.TestCase):
+    def test_ch3_live_feed_refuses_repeat_when_all_urls_exhausted(self) -> None:
+        items = [
+            {"source_name": "NASA", "title": "Signal A", "url": "https://nasa.gov/a", "summary": "First brief."},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            for fname in ("ch3-content-direction.json", "ch3-voice-identity.json", "ch3-asset-rights-ledger.json"):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+
+            first = ch3_live_feed.run_live(root=root, items=items, advance_rotation=True)
+            self.assertTrue(first["ok"])
+            second = ch3_live_feed.run_live(root=root, items=items, advance_rotation=True)
+            self.assertFalse(second["ok"])
+            self.assertEqual(second["reason"], "no_unseen_live_feed_items")
+
+    def test_ch3_live_feed_also_skips_urls_already_in_telegram_render_dedup(self) -> None:
+        items = [
+            {"source_name": "NASA", "title": "Already Sent", "url": "https://nasa.gov/sent", "summary": "Sent."},
+            {"source_name": "NASA", "title": "Fresh Item", "url": "https://nasa.gov/fresh", "summary": "Fresh."},
+        ]
+        sent_topic_id = hashlib.sha256(b"https://nasa.gov/sent").hexdigest()[:12]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "state").mkdir()
+            (root / "state" / "telegram-render-dedup.json").write_text(
+                json.dumps({"sent_renders": [{"channel": "ch3", "script_id": f"{sent_topic_id}:abc"}]}),
+                encoding="utf-8",
+            )
+            chosen = ch3_live_feed.pick_unseen_item(items, root=root, advance_rotation=True)
+            self.assertIsNotNone(chosen)
+            self.assertEqual(chosen["url"], "https://nasa.gov/fresh")
+
+    def test_ch3_and_ig_cinema_fail_closed_when_tts_unavailable(self) -> None:
+        sample_draft = {
+            "slot_id": "TEST-FAIL-TTS",
+            "topic_id": "test-topic",
+            "edition_index": 1,
+            "shots": [{"shot_id": 1, "beat": "hook", "caption": "Real test line", "narration": "Real test line"}],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            out_ch3 = Path(tmp) / "ch3.mp4"
+            out_ig = Path(tmp) / "ig.mp4"
+            with mock.patch.object(ch3_asset_render_engine, "_ffmpeg_exe", return_value="ffmpeg"), \
+                 mock.patch.object(ch3_asset_render_engine, "_ch3_synthesize_audio", return_value=(None, [(0.0, 4.0)], False, "none")):
+                res_ch3 = ch3_asset_render_engine.render_ch3_cinema_short(sample_draft, out_ch3, enable_tts=True)
+            self.assertFalse(res_ch3["ok"])
+            self.assertEqual(res_ch3["reason"], "tts_required_but_unavailable")
+
+            with mock.patch.object(instagram_asset_render_engine, "_ffmpeg_exe", return_value="ffmpeg"), \
+                 mock.patch.object(instagram_asset_render_engine, "_synthesize_reel_audio", return_value=(None, [(0.0, 4.0)], False, "none")):
+                res_ig = instagram_asset_render_engine.render_cinema_reel(sample_draft, out_ig, enable_tts=True)
+            self.assertFalse(res_ig["ok"])
+            self.assertEqual(res_ig["reason"], "tts_required_but_unavailable")
+
+    def test_publishers_refuse_corrupt_video_and_persistent_duplicate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "scripts").mkdir()
+            (root / "ch3" / "production").mkdir(parents=True)
+            (root / "instagram" / "production").mkdir(parents=True)
+            for fname in (
+                "ch3-content-direction.json",
+                "ch3-voice-identity.json",
+                "ch3-asset-rights-ledger.json",
+                "owner-khattri-priority-loyalty-charter.json",
+                "instagram-persona-strategy.json",
+            ):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+            for sname in (
+                "ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py",
+                "instagram_content_pipeline.py", "instagram_posting_automation.py", "instagram_quality_gate.py",
+            ):
+                (root / "scripts" / sname).write_text((ROOT / "scripts" / sname).read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "ch3" / "production" / "first-asset-manifest.json").write_text(
+                (ROOT / "ch3" / "production" / "first-asset-manifest.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "instagram" / "production" / "first-post-manifest.json").write_text(
+                (ROOT / "instagram" / "production" / "first-post-manifest.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+
+            items = [{"source_name": "NASA", "title": "Signal Z", "url": "https://nasa.gov/z", "summary": "Test summary."}]
+            res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)
+            ch3_draft = root / res["draft_path"]
+            ig_draft = root / "ig_draft.json"
+            ig_draft.write_text(
+                json.dumps({"slot_id": "IG-Z", "topic_id": "ig-z", "draft_placeholder": False, "disclosed_as_ai": True, "caption": "Test AI Reel."}),
+                encoding="utf-8",
+            )
+            bad_video = root / "bad.mp4"
+            bad_video.write_bytes(b"corrupt-tiny-video")
+
+            # 1. Strict media QC refuses corrupt MP4 by default
+            with mock.patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
+                with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused) as ctx_ch3:
+                    ch3_youtube_publish.publish_video(ch3_draft, bad_video, root=root)
+                self.assertIn("strict_media_qc_failed", str(ctx_ch3.exception))
+
+            with mock.patch.dict(
+                os.environ,
+                {"IG_PUBLISH_AUTHORIZED": "true", "IG_GRAPH_ACCESS_TOKEN": "t", "IG_BUSINESS_ACCOUNT_ID": "id"},
+                clear=False,
+            ):
+                with self.assertRaises(instagram_graph_publish.InstagramPublishRefused) as ctx_ig:
+                    instagram_graph_publish.publish_reel(ig_draft, bad_video, root=root)
+                self.assertIn("strict_media_qc_failed", str(ctx_ig.exception))
+
+            # 2. Persistent dedup blocks already-sent video SHA-256 on CH3, IG, and FB
+            telegram_render_dedup.record_sent_render(
+                channel="ch3", video_path=bad_video, draft_path=ch3_draft, state_path=root / "state" / "telegram-render-dedup.json"
+            )
+            telegram_render_dedup.record_sent_render(
+                channel="instagram", video_path=bad_video, draft_path=ig_draft, state_path=root / "state" / "telegram-render-dedup.json"
+            )
+            with mock.patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
+                with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused) as ctx_dup_ch3:
+                    ch3_youtube_publish.check_preflight(ch3_draft, bad_video, root=root)
+                self.assertIn("persistent_dedup_blocked", str(ctx_dup_ch3.exception))
+
+            with mock.patch.dict(
+                os.environ,
+                {"IG_PUBLISH_AUTHORIZED": "true", "IG_GRAPH_ACCESS_TOKEN": "t", "IG_BUSINESS_ACCOUNT_ID": "id"},
+                clear=False,
+            ):
+                with self.assertRaises(instagram_graph_publish.InstagramPublishRefused) as ctx_dup_ig:
+                    instagram_graph_publish.publish_reel(ig_draft, bad_video, root=root)
+                self.assertIn("persistent_dedup_blocked", str(ctx_dup_ig.exception))
+
+            with mock.patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}), \
+                 mock.patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "true"}, clear=False):
+                with self.assertRaises(facebook_graph_publish.FacebookPublishRefused) as ctx_dup_fb:
+                    facebook_graph_publish.publish_video(bad_video, root=root)
+                self.assertIn("persistent_dedup_blocked", str(ctx_dup_fb.exception))
+
+    def test_ch1_short_titles_are_unique_and_voiceover_falls_back_to_gtts_on_403(self) -> None:
+        doc = {
+            "topic_id": "darvo",
+            "topic_title": "DARVO",
+            "long": {"kind": "long", "title": "DARVO", "narration_text": "..."},
+            "shorts": [{"index": 0, "narration_text": "p1"}, {"index": 1, "narration_text": "p2"}],
+        }
+        topic = {
+            "id": "darvo",
+            "hook": "Deny, Attack, Reverse Victim and Offender.",
+            "cta_line": "Name the pattern.",
+            "mechanism_points": ["Deny: behavior is rejected.", "Attack: credibility is challenged."],
+        }
+        bundle = ch1_metadata_builder.build_metadata_bundle(doc, topic)
+        self.assertNotEqual(bundle["shorts"][0]["title"], bundle["shorts"][1]["title"])
+        self.assertIn("#shorts", bundle["shorts"][0]["title"])
+        self.assertIn("#shorts", bundle["shorts"][1]["title"])
+
+        async def _raise_403(*args, **kwargs):
+            raise RuntimeError("403 Forbidden")
+
+        def _fake_gtts(text: str, out_path: Path) -> None:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(b"GTTS-AUDIO-OK")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "voice.mp3"
+            with mock.patch.object(ch1_voiceover, "_synthesize", _raise_403), \
+                 mock.patch.object(ch1_voiceover, "_gtts_synthesize", _fake_gtts):
+                res = ch1_voiceover.synthesize_to_file("Test line.", out)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["provider"], "gtts:en")
+            self.assertTrue(out.is_file())
+
+    def test_instagram_pipeline_skips_topics_already_in_render_dedup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            for fname in ("instagram-persona-strategy.json", "instagram-topic-bank.json"):
+                (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
+            (root / "state" / "telegram-render-dedup.json").write_text(
+                json.dumps({"sent_renders": [{"channel": "instagram", "script_id": "ig-ai-workflow-01:abc"}]}),
+                encoding="utf-8",
+            )
+            res = instagram_content_pipeline.build_daily_production_draft(root, advance_rotation=False)
+            self.assertIsNotNone(res)
+            self.assertNotEqual(res["topic_id"], "ig-ai-workflow-01")
+
+    def test_workflows_enforce_dedup_and_media_qc_without_ignoring_failures(self) -> None:
+        for wf_rel in (".github/workflows/ch3-daily-produce.yml", ".github/workflows/instagram-daily-produce.yml"):
+            text = (ROOT / wf_rel).read_text(encoding="utf-8")
+            self.assertIn("--channel-media-qc", text)
+            self.assertIn("steps.render_dedup.outputs.eligible == 'true'", text)
+            for line in text.splitlines():
+                if "telegram_render_dedup.py --check" in line:
+                    self.assertNotIn("|| true", line, f"|| true found on dedup check in {wf_rel}")
+
+
+if __name__ == "__main__":
+    unittest.main()

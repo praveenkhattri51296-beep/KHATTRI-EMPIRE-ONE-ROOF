@@ -50,10 +50,23 @@ def build_long_metadata(topic_title: str, topic_id: str, hook: str, cta_line: st
     }
 
 
-def build_short_metadata(topic_title: str, topic_id: str, hook: str, index: int) -> dict[str, Any]:
-    title = _clip(f"{topic_title} #shorts", MAX_TITLE_CHARS)
+def build_short_metadata(
+    topic_title: str,
+    topic_id: str,
+    hook: str,
+    index: int,
+    mechanism_point: str | None = None,
+) -> dict[str, Any]:
+    angle = (mechanism_point or "").strip().rstrip(".")
+    if angle:
+        short_angle = _clip(angle, 48)
+        title = _clip(f"{topic_title}: {short_angle} #shorts", MAX_TITLE_CHARS)
+        desc_lead = f"{hook}\n\nKey Sign #{index + 1}: {angle}."
+    else:
+        title = _clip(f"{topic_title} (Sign #{index + 1}) #shorts", MAX_TITLE_CHARS)
+        desc_lead = hook
     description = _clip(
-        f"{hook}\n\n#Shorts #{CHANNEL_TAG.replace(' ', '')} #DarkPsychology",
+        f"{desc_lead}\n\n#Shorts #{CHANNEL_TAG.replace(' ', '')} #DarkPsychology #{topic_id.replace('-', '')}",
         MAX_DESCRIPTION_CHARS,
     )
     tags = list(dict.fromkeys(BASE_TAGS + ["shorts", topic_title.lower()]))
@@ -73,6 +86,7 @@ def build_metadata_bundle(scripts_doc: dict[str, Any], topic: dict[str, Any] | N
     long_script = scripts_doc.get("long") or {}
     hook = (topic or {}).get("hook") or long_script.get("title", topic_title)
     cta_line = (topic or {}).get("cta_line", "")
+    mech_points = (topic or {}).get("mechanism_points") or []
 
     bundle = {
         "schema": "KHATTRI_CH1_METADATA_V1",
@@ -83,8 +97,10 @@ def build_metadata_bundle(scripts_doc: dict[str, Any], topic: dict[str, Any] | N
     for short in scripts_doc.get("shorts", []):
         if not isinstance(short, dict):
             continue
+        idx = int(short.get("index", len(bundle["shorts"])))
+        point = mech_points[idx] if isinstance(mech_points, list) and 0 <= idx < len(mech_points) else None
         bundle["shorts"].append(
-            build_short_metadata(topic_title, topic_id, hook, short.get("index", len(bundle["shorts"])))
+            build_short_metadata(topic_title, topic_id, hook, idx, mechanism_point=point)
         )
     return bundle
 

@@ -27,9 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import facebook_crosspost_engine  # noqa: E402
 from scripts import facebook_readiness_gate  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
+from scripts import telegram_render_dedup  # noqa: E402
 
 GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0"
 
@@ -84,6 +86,7 @@ def publish_video(
     description: str = "Original AI-animated Hindi comedy story.",
     dry_run: bool = False,
     root: Path = ROOT,
+    require_strict_qc: bool = True,
 ) -> dict[str, Any]:
     readiness = facebook_readiness_gate.evaluate(root)
     crosspost = facebook_crosspost_engine.build_manifest(root)
@@ -107,12 +110,26 @@ def publish_video(
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise FacebookPublishRefused(f"rendered video missing or empty: {video_path}")
 
+    digest = sha256_file(video_path)
+    dedup_state_path = root / "state" / "telegram-render-dedup.json"
+    dedup_state = telegram_render_dedup.load_state(dedup_state_path)
+    if digest in set(dedup_state.get("rejected_video_sha256s") or []):
+        raise FacebookPublishRefused("persistent_dedup_blocked:rejected_video_sha256_blocked")
+    if any(isinstance(r, dict) and r.get("video_sha256") == digest for r in (dedup_state.get("sent_renders") or [])):
+        raise FacebookPublishRefused("persistent_dedup_blocked:duplicate_video_sha256")
+
+    if require_strict_qc:
+        media_qc = ch2_render_technical_qc.evaluate_channel_media_qc(
+            video_path, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+        )
+        if not media_qc.get("ok"):
+            raise FacebookPublishRefused(f"strict_media_qc_failed:{media_qc.get('failures')}")
+
     token = os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip()
     page_id = os.environ.get("FB_PAGE_ID", "").strip()
     if not token or not page_id:
         raise FacebookPublishRefused("missing FB_PAGE_ACCESS_TOKEN or FB_PAGE_ID")
 
-    digest = sha256_file(video_path)
     outbox_root = _outbox_root()
     intent = outbox.record_intent(outbox_root, "FACEBOOK", "fb-page", digest)
     intent_id = intent["intent_id"]
@@ -148,6 +165,12 @@ def publish_video(
             outbox.mark_uncertain(outbox_root, "FACEBOOK", "fb-page", digest, "missing_video_id")
             raise FacebookPublishRefused("Facebook video upload returned no id")
         outbox.mark_completed(outbox_root, "FACEBOOK", "fb-page", digest, f"fb:{video_id}")
+        telegram_render_dedup.record_sent_render(
+            channel="facebook",
+            video_path=video_path,
+            quality_verdict="PASS",
+            state_path=dedup_state_path,
+        )
         _send_telegram_fyi(f"📘 Facebook Page video published: video_id={video_id}")
         return {
             "schema": "FACEBOOK_GRAPH_PUBLISH_RESULT_V1",

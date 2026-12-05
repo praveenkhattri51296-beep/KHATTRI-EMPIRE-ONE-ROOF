@@ -165,7 +165,9 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             }
             with patch.dict(os.environ, env, clear=False), \
                  patch("scripts.ch3_youtube_publish.urllib.request.urlopen", side_effect=fake_urlopen):
-                out = ch3_youtube_publish.publish_video(draft_path, video_path, dry_run=False, privacy="public", root=root)
+                out = ch3_youtube_publish.publish_video(
+                    draft_path, video_path, dry_run=False, privacy="public", root=root, require_strict_qc=False
+                )
             self.assertTrue(out["ok"])
             self.assertTrue(out["published"])
             self.assertEqual(out["video_id"], "yt_short_999")

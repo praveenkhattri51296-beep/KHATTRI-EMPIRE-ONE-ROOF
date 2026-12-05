@@ -79,10 +79,46 @@ def _scan_mp4_boxes(path: Path) -> tuple[bool, list[str]]:
     return has_ftyp, boxes
 
 
+def _probe_via_ffmpeg(path: Path) -> dict[str, Any] | None:
+    ffmpeg = _ffmpeg_bin()
+    if not ffmpeg:
+        return None
+    proc = subprocess.run(
+        [ffmpeg, "-i", str(path)],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    err = proc.stderr or ""
+    m_dur = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err)
+    m_vid = re.search(r"Stream\s+#\d+:\d+[^:]*:\s*Video:\s*([a-zA-Z0-9_]+).*?,\s*(\d{2,5})x(\d{2,5})", err)
+    m_aud = re.search(r"Stream\s+#\d+:\d+[^:]*:\s*Audio:\s*([a-zA-Z0-9_]+)", err)
+    if not (m_dur or m_vid or m_aud):
+        return {"ffprobe_error": err.strip()[-200:] or "ffmpeg_probe_unreadable"}
+    streams: list[dict[str, Any]] = []
+    if m_vid:
+        streams.append(
+            {
+                "codec_type": "video",
+                "codec_name": m_vid.group(1).lower(),
+                "width": int(m_vid.group(2)),
+                "height": int(m_vid.group(3)),
+            }
+        )
+    if m_aud:
+        streams.append({"codec_type": "audio", "codec_name": m_aud.group(1).lower()})
+    dur_s = 0.0
+    if m_dur:
+        h, m, s = m_dur.groups()
+        dur_s = int(h) * 3600 + int(m) * 60 + float(s)
+    return {"streams": streams, "format": {"duration": str(dur_s)}}
+
+
 def _run_ffprobe(path: Path) -> dict[str, Any] | None:
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
-        return None
+        return _probe_via_ffmpeg(path)
     proc = subprocess.run(
         [
             ffprobe,
@@ -113,6 +149,8 @@ def evaluate_video(
     min_duration_sec: float = MIN_DURATION_SEC,
     max_duration_sec: float = MAX_DURATION_SEC,
     min_bytes: int = MIN_FILE_BYTES,
+    min_width: int = MIN_WIDTH,
+    min_height: int = MIN_HEIGHT,
 ) -> dict[str, Any]:
     failures: list[str] = []
     if not video_path.is_file():
@@ -159,8 +197,8 @@ def evaluate_video(
                 height = int(vs.get("height") or 0)
                 codec = str(vs.get("codec_name") or "").lower()
                 probe_meta.update({"width": width, "height": height, "video_codec": codec})
-                if width < MIN_WIDTH or height < MIN_HEIGHT:
-                    failures.append(f"resolution_below_720p:{width}x{height}")
+                if width < min_width or height < min_height:
+                    failures.append(f"resolution_below_minimum:{width}x{height}<{min_width}x{min_height}")
                 if codec and codec not in ALLOWED_VIDEO_CODECS:
                     failures.append(f"unsupported_video_codec:{codec}")
             if not audio_streams:
@@ -344,6 +382,8 @@ def evaluate_strict_quality_gate(
     render_result: dict[str, Any] | None = None,
     min_duration_sec: float = MIN_DURATION_SEC,
     max_duration_sec: float = MAX_DURATION_SEC,
+    min_width: int = MIN_WIDTH,
+    min_height: int = MIN_HEIGHT,
     require_neural_lipsync: bool = True,
 ) -> dict[str, Any]:
     """Strict pre-Telegram quality gate verifying resolution, audio loudness,
@@ -352,6 +392,8 @@ def evaluate_strict_quality_gate(
         video_path,
         min_duration_sec=min_duration_sec,
         max_duration_sec=max_duration_sec,
+        min_width=min_width,
+        min_height=min_height,
     )
     failures = list(base.get("failures") or [])
     probe = dict(base.get("probe") or {})
@@ -410,16 +452,86 @@ def evaluate_strict_quality_gate(
     }
 
 
+def evaluate_channel_media_qc(
+    video_path: Path,
+    *,
+    orientation: str = "vertical",
+    min_duration_sec: float = 10.0,
+    max_duration_sec: float = 180.0,
+    min_audio_mean_db: float = -34.0,
+    min_audio_max_db: float = -18.0,
+    min_motion: float = 0.75,
+    min_scene_diversity: float = 1.2,
+    min_contrast_std: float = 10.0,
+) -> dict[str, Any]:
+    """Fail-closed MP4 technical, audio loudness, and visual motion QC for
+    CH1, CH3, Instagram, and Facebook renders before any upload/publish."""
+    if orientation == "landscape":
+        min_w, min_h = 1280, 720
+    else:
+        min_w, min_h = 720, 1280
+
+    base = evaluate_video(
+        video_path,
+        min_duration_sec=min_duration_sec,
+        max_duration_sec=max_duration_sec,
+        min_width=min_w,
+        min_height=min_h,
+    )
+    failures = list(base.get("failures") or [])
+    probe = dict(base.get("probe") or {})
+    dur = float(probe.get("duration_seconds") or min_duration_sec)
+    ffmpeg = _ffmpeg_bin()
+    audio_stats: dict[str, Any] = {}
+    motion_stats: dict[str, Any] = {}
+    if ffmpeg and video_path.is_file():
+        audio_stats = _measure_audio_stats(video_path, ffmpeg)
+        if audio_stats["mean_volume_db"] < min_audio_mean_db:
+            failures.append(f"audio_mean_too_quiet:{audio_stats['mean_volume_db']:.1f}dB<{min_audio_mean_db:.1f}dB")
+        if audio_stats["max_volume_db"] < min_audio_max_db:
+            failures.append(f"audio_peak_too_low:{audio_stats['max_volume_db']:.1f}dB<{min_audio_max_db:.1f}dB")
+        motion_stats = _measure_video_motion_and_depth(video_path, dur, ffmpeg)
+        if motion_stats["interframe_motion_variance"] < min_motion:
+            failures.append(f"low_motion_variance:{motion_stats['interframe_motion_variance']}<{min_motion}")
+        if motion_stats["scene_diversity_variance"] < min_scene_diversity:
+            failures.append(f"low_scene_diversity:{motion_stats['scene_diversity_variance']}<{min_scene_diversity}")
+        if motion_stats["depth_contrast_std"] < min_contrast_std:
+            failures.append(f"low_depth_contrast:{motion_stats['depth_contrast_std']}<{min_contrast_std}")
+    else:
+        failures.append("ffmpeg_unavailable_for_media_qc")
+
+    ok = len(failures) == 0
+    return {
+        **base,
+        "schema": "CHANNEL_MEDIA_QC_V1",
+        "orientation": orientation,
+        "ok": ok,
+        "verdict": "PASS_CHANNEL_MEDIA_QC" if ok else "FAIL_CHANNEL_MEDIA_QC",
+        "audio_stats": audio_stats,
+        "motion_and_depth": motion_stats,
+        "failures": failures,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run deterministic CH2 render technical QC.")
     parser.add_argument("video", type=Path, help="Path to candidate CH2 MP4 render")
     parser.add_argument("--min-duration-sec", type=float, default=MIN_DURATION_SEC)
     parser.add_argument("--max-duration-sec", type=float, default=MAX_DURATION_SEC)
     parser.add_argument("--strict", action="store_true", help="Enforce strict pre-Telegram audio/motion/lipsync gate")
+    parser.add_argument("--channel-media-qc", action="store_true", help="Enforce cross-channel media/audio/motion QC")
+    parser.add_argument("--orientation", choices=["vertical", "landscape"], default="vertical")
     parser.add_argument("--episode-dir", type=Path, default=None)
     parser.add_argument("--allow-non-neural-lipsync", action="store_true")
     args = parser.parse_args(argv)
-    if args.strict:
+    if args.channel_media_qc:
+        report = evaluate_channel_media_qc(
+            args.video,
+            orientation=args.orientation,
+            min_duration_sec=args.min_duration_sec,
+            max_duration_sec=args.max_duration_sec,
+        )
+    elif args.strict:
         report = evaluate_strict_quality_gate(
             args.video,
             episode_dir=args.episode_dir,

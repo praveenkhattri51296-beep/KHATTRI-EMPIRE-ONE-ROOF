@@ -29,11 +29,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import ch3_fact_check_gate  # noqa: E402
 from scripts import ch3_quality_gate  # noqa: E402
 from scripts import ch3_readiness_gate  # noqa: E402
 from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
+from scripts import telegram_render_dedup  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
@@ -152,10 +154,22 @@ def check_preflight(draft_path: Path, video_path: Path, *, root: Path = ROOT) ->
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise Ch3PublishRefused(f"rendered video missing or empty: {video_path}")
 
+    dedup_state = root / "state" / "telegram-render-dedup.json"
+    dedup = telegram_render_dedup.check_render_eligibility(
+        channel="ch3",
+        video_path=video_path,
+        draft_path=draft_path,
+        state_path=dedup_state,
+        record_blocked=False,
+    )
+    if not dedup.get("ok"):
+        raise Ch3PublishRefused(f"persistent_dedup_blocked:{dedup.get('reason')}")
+
     return {
         "draft": draft,
         "video_sha256": sha256_file(video_path),
         "readiness_score": f"{readiness.get('earned')}/{readiness.get('possible')}",
+        "dedup": dedup,
     }
 
 
@@ -166,6 +180,7 @@ def publish_video(
     dry_run: bool = False,
     privacy: str = "unlisted",
     root: Path = ROOT,
+    require_strict_qc: bool = True,
 ) -> dict[str, Any]:
     if dry_run:
         readiness = ch3_readiness_gate.evaluate(root)
@@ -181,6 +196,12 @@ def publish_video(
         }
 
     pre = check_preflight(draft_path, video_path, root=root)
+    if require_strict_qc:
+        media_qc = ch2_render_technical_qc.evaluate_channel_media_qc(
+            video_path, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+        )
+        if not media_qc.get("ok"):
+            raise Ch3PublishRefused(f"strict_media_qc_failed:{media_qc.get('failures')}")
     client_id, client_secret, refresh_token = _parse_oauth_env()
     draft = pre["draft"]
     digest = pre["video_sha256"]

@@ -396,6 +396,13 @@ def _ch3_pad_wav(out_wav: Path, dur_s: float, cut_times: list[float] | None = No
         wf.writeframes(np.column_stack((pcm, pcm)).tobytes())
 
 
+def _ch3_gtts_save(text: str, out_mp3: Path) -> None:
+    from gtts import gTTS  # type: ignore
+
+    tts = gTTS(text=text, lang="en", tld="com", slow=False)
+    tts.save(str(out_mp3))
+
+
 def _ch3_synthesize_audio(
     shots: list[dict[str, Any]],
     *,
@@ -403,42 +410,88 @@ def _ch3_synthesize_audio(
     voice: str,
     work_dir: Path,
     enable_tts: bool = True,
-) -> tuple[Path | None, list[tuple[float, float]], bool]:
+) -> tuple[Path | None, list[tuple[float, float]], bool, str]:
     import asyncio
+    import time
     import wave
     import numpy as np
 
     windows: list[tuple[float, float]] = []
     shot_wavs: list[Path] = []
     used_tts = False
+    tts_provider = "none"
 
     if enable_tts:
-        try:
-            for idx, shot in enumerate(shots):
-                text = str(shot.get("narration") or shot.get("caption") or "").strip()
-                if not text:
-                    raise RuntimeError("empty_shot_narration")
-                mp3_path = work_dir / f"ch3_shot_{idx}.mp3"
-                raw_wav = work_dir / f"ch3_shot_{idx}_raw.wav"
-                padded_wav = work_dir / f"ch3_shot_{idx}.wav"
-                asyncio.run(_ch3_edge_tts_save(text, voice, mp3_path))
-                if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
-                    raise RuntimeError("empty_tts_output")
-                subprocess.run(
-                    [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
-                    check=True,
-                    capture_output=True,
-                )
-                subprocess.run(
-                    [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
-                    check=True,
-                    capture_output=True,
-                )
-                shot_wavs.append(padded_wav)
-            used_tts = True
-        except Exception:
-            shot_wavs = []
-            used_tts = False
+        voices_to_try = list(dict.fromkeys([voice, "en-US-AndrewMultilingualNeural", "en-US-BrianNeural"]))
+        for engine_name in ("edge_tts", "gtts"):
+            if engine_name == "edge_tts":
+                for candidate_voice in voices_to_try:
+                    for attempt in range(2):
+                        try:
+                            candidate_wavs: list[Path] = []
+                            for idx, shot in enumerate(shots):
+                                text = str(shot.get("narration") or shot.get("caption") or "").strip()
+                                if not text:
+                                    raise RuntimeError("empty_shot_narration")
+                                mp3_path = work_dir / f"ch3_shot_{idx}.mp3"
+                                raw_wav = work_dir / f"ch3_shot_{idx}_raw.wav"
+                                padded_wav = work_dir / f"ch3_shot_{idx}.wav"
+                                asyncio.run(_ch3_edge_tts_save(text, candidate_voice, mp3_path))
+                                if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
+                                    raise RuntimeError("empty_tts_output")
+                                subprocess.run(
+                                    [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
+                                    check=True,
+                                    capture_output=True,
+                                )
+                                subprocess.run(
+                                    [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
+                                    check=True,
+                                    capture_output=True,
+                                )
+                                candidate_wavs.append(padded_wav)
+                            shot_wavs = candidate_wavs
+                            used_tts = True
+                            tts_provider = f"edge_tts:{candidate_voice}"
+                            break
+                        except Exception:
+                            shot_wavs = []
+                            if attempt == 0:
+                                time.sleep(0.5)
+                    if used_tts:
+                        break
+            else:
+                try:
+                    candidate_wavs = []
+                    for idx, shot in enumerate(shots):
+                        text = str(shot.get("narration") or shot.get("caption") or "").strip()
+                        if not text:
+                            raise RuntimeError("empty_shot_narration")
+                        mp3_path = work_dir / f"ch3_gtts_shot_{idx}.mp3"
+                        raw_wav = work_dir / f"ch3_gtts_shot_{idx}_raw.wav"
+                        padded_wav = work_dir / f"ch3_gtts_shot_{idx}.wav"
+                        _ch3_gtts_save(text, mp3_path)
+                        if not mp3_path.is_file() or mp3_path.stat().st_size == 0:
+                            raise RuntimeError("empty_gtts_output")
+                        subprocess.run(
+                            [ffmpeg, "-y", "-i", str(mp3_path), "-ar", "48000", "-ac", "2", str(raw_wav)],
+                            check=True,
+                            capture_output=True,
+                        )
+                        subprocess.run(
+                            [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.30", "-ar", "48000", "-ac", "2", str(padded_wav)],
+                            check=True,
+                            capture_output=True,
+                        )
+                        candidate_wavs.append(padded_wav)
+                    shot_wavs = candidate_wavs
+                    used_tts = True
+                    tts_provider = "gtts:en"
+                except Exception:
+                    shot_wavs = []
+                    used_tts = False
+            if used_tts:
+                break
 
     def _wav_dur(p: Path) -> float:
         with wave.open(str(p), "rb") as wf:
@@ -468,7 +521,7 @@ def _ch3_synthesize_audio(
             check=True,
             capture_output=True,
         )
-        return final_wav, windows, True
+        return final_wav, windows, True, tts_provider
 
     cursor = 0.0
     for _ in shots:
@@ -476,7 +529,7 @@ def _ch3_synthesize_audio(
         cursor += 4.0
     pad_wav = work_dir / "ch3_fallback_pad.wav"
     _ch3_pad_wav(pad_wav, max(cursor, 1.0), cut_times=[w[0] for w in windows[1:]])
-    return pad_wav, windows, False
+    return pad_wav, windows, False, "none"
 
 
 def _ch3_draw_word_highlight(
@@ -726,10 +779,10 @@ def render_ch3_cinema_short(
     height: int = DEFAULT_HEIGHT,
     fps: int = CH3_CINEMA_FPS,
     enable_tts: bool = True,
+    require_tts: bool | None = None,
 ) -> dict[str, Any]:
     import tempfile
     import wave
-    import numpy as np
 
     ffmpeg = _ffmpeg_exe()
     if not ffmpeg:
@@ -738,6 +791,7 @@ def render_ch3_cinema_short(
     if not isinstance(shots, list) or not shots:
         return {"ok": False, "reason": "no_shots_in_draft"}
 
+    must_have_tts = enable_tts if require_tts is None else bool(require_tts)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     source_domain = str(draft.get("source_domain") or "DEEPTRACE")
@@ -749,13 +803,19 @@ def render_ch3_cinema_short(
 
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
-        audio_wav, windows, used_tts = _ch3_synthesize_audio(shots, ffmpeg=ffmpeg, voice=CH3_TTS_VOICE, work_dir=work_dir, enable_tts=enable_tts)
+        audio_wav, windows, used_tts, tts_provider = _ch3_synthesize_audio(
+            shots, ffmpeg=ffmpeg, voice=CH3_TTS_VOICE, work_dir=work_dir, enable_tts=enable_tts
+        )
+        if must_have_tts and not used_tts:
+            return {"ok": False, "reason": "tts_required_but_unavailable", "used_tts": False}
         total_dur = max(windows[-1][1] if windows else 1.0, 1.0)
         n_frames = max(1, int(round(total_dur * fps)))
 
         energies = [0.3] * n_frames
         if audio_wav and audio_wav.is_file():
             try:
+                import numpy as np
+
                 with wave.open(str(audio_wav), "rb") as wf:
                     ch, rate = wf.getnchannels(), wf.getframerate()
                     samples = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32)
@@ -838,6 +898,7 @@ def render_ch3_cinema_short(
         "fps": fps,
         "duration_seconds": round(total_dur, 3),
         "used_tts": used_tts,
+        "tts_provider": tts_provider,
         "tts_voice": CH3_TTS_VOICE if used_tts else None,
         "edition_index": edition_index,
         "layout_mode": primary_layout,
@@ -881,6 +942,13 @@ def produce_daily_short(
     render = render_ch3_cinema_short(draft, target, enable_tts=enable_tts)
     if not render.get("ok"):
         return {"ok": False, "reason": "render_failed", "render_error": render}
+    if enable_tts:
+        media_qc_mod = _load_sibling("ch2_render_technical_qc.py")
+        media_qc = media_qc_mod.evaluate_channel_media_qc(
+            target, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
+        )
+        if not media_qc.get("ok"):
+            return {"ok": False, "reason": "media_qc_failed", "media_qc": media_qc, "render": render}
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(
             f"::notice::CH3 cinema rendered slot={slot_id} bytes={render.get('bytes')} "

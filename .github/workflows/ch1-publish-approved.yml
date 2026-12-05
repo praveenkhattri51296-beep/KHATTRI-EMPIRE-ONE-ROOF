@@ -131,5 +131,5 @@ jobs:
           # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
-            --message "CH1 poller: persist publish-quota/approval state [skip ci]" \
-            --files state/ch1-publish-quota.json state/ch1-publish-approvals.json
+            --message "CH1 poller: persist publish-quota/approval/dedup state [skip ci]" \
+            --files state/ch1-publish-quota.json state/ch1-publish-approvals.json state/telegram-render-dedup.json

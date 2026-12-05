@@ -97,5 +97,5 @@ jobs:
           # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
-            --message "CH1 autopilot: persist topic-rotation/publish-quota state [skip ci]" \
-            --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/telegram-event-dedup.json
+            --message "CH1 autopilot: persist topic-rotation/publish-quota/dedup state [skip ci]" \
+            --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/telegram-render-dedup.json state/telegram-event-dedup.json

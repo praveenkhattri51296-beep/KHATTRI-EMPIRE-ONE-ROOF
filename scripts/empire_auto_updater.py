@@ -76,6 +76,7 @@ CORE_TEST_MODULES: tuple[str, ...] = (
     "tests/test_empire_24x7_watchdog.py",
     "tests/test_ch2_autonomy_dedup_and_strict_qc.py",
     "tests/test_git_persist_state.py",
+    "tests/test_cross_channel_quality_and_dedup.py",
 )
 AUDITED_WORKFLOWS: tuple[str, ...] = (
     "ch1-daily-produce.yml",

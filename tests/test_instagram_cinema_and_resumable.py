@@ -134,7 +134,9 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                 },
                 clear=False,
             ), patch("scripts.instagram_graph_publish.urllib.request.urlopen", side_effect=fake_urlopen):
-                res = instagram_graph_publish.publish_reel(draft_path, video_path, dry_run=False, root=root)
+                res = instagram_graph_publish.publish_reel(
+                    draft_path, video_path, dry_run=False, root=root, require_strict_qc=False
+                )
 
             self.assertTrue(res["ok"])
             self.assertTrue(res["published"])

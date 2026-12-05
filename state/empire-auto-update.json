@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-05T03:35:19+00:00",
+  "updated_at_utc": "2026-12-05T03:46:19+00:00",
   "ok": true,
   "auto_clean": {
     "ok": true,
@@ -10,8 +10,19 @@
   "auto_test": {
     "ok": true,
     "skipped": false,
-    "tests_ran": 77,
+    "tests_ran": 216,
     "returncode": 0
+  },
+  "ci_contract_audit": {
+    "ok": true,
+    "workflows_checked": 11,
+    "workflows_total": 11,
+    "rebase_loops_verified": 6,
+    "missing_workflows": [],
+    "unpinned_actions": [],
+    "missing_rebase_loops": [],
+    "invalid_json_files": [],
+    "ch1_protected_intact": true
   },
   "tight_sync_score": "75/75",
   "allocated_crew_sum": 200,
@@ -36,10 +47,6 @@
   "live_signal_count": 7,
   "top_live_signals": [
     {
-      "source": "NASA Breaking",
-      "title": "Sols 5091-5096: The Little Camera That Could"
-    },
-    {
       "source": "BBC Technology",
       "title": "The biggest revelations of Jensen Huang's week in Washington"
     },
@@ -60,8 +67,12 @@
       "title": "A tiny electronic device that learns like the brain could transform AI"
     },
     {
-      "source": "NASA Breaking",
-      "title": "Artemis III Crew Inspects Orion"
+      "source": "BBC Technology",
+      "title": "Nvidia shares tumble and US markets slide on ongoing AI concerns"
+    },
+    {
+      "source": "Hacker News",
+      "title": "How to find and upgrade SSH and PGP keys using P\u2011256, ED25519, and Curve25519"
     }
   ],
   "honesty_boundaries": {

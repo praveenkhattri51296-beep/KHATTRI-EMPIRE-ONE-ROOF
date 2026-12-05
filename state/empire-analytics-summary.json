@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-05T03:35:17+00:00",
+  "updated_at_utc": "2026-12-05T03:46:18+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
   "tracked_videos": 0,
@@ -13,7 +13,8 @@
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "CH2": {
       "status": "YT_API_HTTP_403",
@@ -21,7 +22,8 @@
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "CH3": {
       "status": "YT_API_HTTP_403",
@@ -29,7 +31,8 @@
       "channel_views": 0,
       "subscribers": 0,
       "top_video_title": null,
-      "top_video_views": 0
+      "top_video_views": 0,
+      "scope_note": "token_refreshed_upload_scope_only"
     },
     "Instagram": {
       "status": "OK",

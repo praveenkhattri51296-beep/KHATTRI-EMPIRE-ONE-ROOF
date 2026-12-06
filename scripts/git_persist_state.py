@@ -106,6 +106,29 @@ def _merge_json(rel_path: str, remote_raw: bytes | None, local_raw: bytes) -> by
         out["edition_index"] = max(int(remote_doc.get("edition_index") or 0), int(local_doc.get("edition_index") or 0))
         return (json.dumps(out, indent=2) + "\n").encode("utf-8")
 
+    if name == "premium-audit.json":
+        # Concurrent produce runs (CH1/CH3/IG) each record gate entries; the
+        # audit is an append-only history, so union both sides by channel +
+        # graded_at_utc instead of letting the last writer erase the others.
+        seen: set[tuple[str, str]] = set()
+        merged_entries: list[dict[str, Any]] = []
+        for row in list(remote_doc.get("entries") or []) + list(local_doc.get("entries") or []):
+            if not isinstance(row, dict):
+                continue
+            key = (str(row.get("channel") or ""), str(row.get("graded_at_utc") or row.get("recorded_at_utc") or ""))
+            if key in seen:
+                continue
+            seen.add(key)
+            merged_entries.append(row)
+        merged_entries.sort(key=lambda r: str(r.get("graded_at_utc") or r.get("recorded_at_utc") or ""))
+        if len(merged_entries) > 200:
+            del merged_entries[:-200]
+        out: dict[str, Any] = {"version": int(local_doc.get("version") or remote_doc.get("version") or 1), "entries": merged_entries}
+        stamp = max(str(local_doc.get("updated_at_utc") or ""), str(remote_doc.get("updated_at_utc") or ""))
+        if stamp:
+            out["updated_at_utc"] = stamp
+        return (json.dumps(out, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+
     if name == "ch1-publish-quota.json":
         if remote_doc.get("date") == local_doc.get("date"):
             out = dict(local_doc)

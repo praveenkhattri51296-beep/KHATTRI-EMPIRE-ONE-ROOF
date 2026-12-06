@@ -31,6 +31,14 @@
       "reason": "duplicate_script_and_base_image_reuse",
       "script_id": "tb-s01e01:9b5fc3b9a947",
       "video_sha256": ""
+    },
+    {
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "blocked_at_utc": "2026-12-06T04:24:56.118442+00:00",
+      "channel": "ch2",
+      "reason": "duplicate_script_and_base_image_reuse",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "video_sha256": ""
     }
   ],
   "rejected_video_sha256s": [

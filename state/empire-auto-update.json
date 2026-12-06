@@ -1,14 +1,14 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-06T07:41:14+00:00",
-  "ok": false,
+  "updated_at_utc": "2026-12-06T08:33:32+00:00",
+  "ok": true,
   "empire_progress": {
     "production_avg_pct": 91,
-    "infra_pct": 84,
-    "overall_pct": 88,
+    "infra_pct": 100,
+    "overall_pct": 96,
     "overall_level": "L4 AUTO-PRO"
   },
-  "view_only_summary": "88% L4 AUTO-PRO \u2022 236 PASS \u2022 75/75 Sync \u2022 CI 11/11",
+  "view_only_summary": "96% L4 AUTO-PRO \u2022 236 PASS \u2022 75/75 Sync \u2022 CI 11/11",
   "render_probe": {
     "ok": true,
     "skipped": false,
@@ -20,10 +20,10 @@
     "removed_dirs": 0
   },
   "auto_test": {
-    "ok": false,
+    "ok": true,
     "skipped": false,
     "tests_ran": 236,
-    "returncode": 1
+    "returncode": 0
   },
   "ci_contract_audit": {
     "ok": true,
@@ -47,8 +47,8 @@
   "ch3_feed_count": 7,
   "free_gpu_mode": "CACHED_GPU_KEYFRAMES",
   "token_lifecycle": {
-    "ok": false,
-    "healthy_count": 4,
+    "ok": true,
+    "healthy_count": 6,
     "configured_count": 6
   },
   "analytics_summary": {

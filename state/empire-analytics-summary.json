@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_ANALYTICS_SUMMARY_V1",
-  "updated_at_utc": "2026-12-06T07:41:05+00:00",
+  "updated_at_utc": "2026-12-06T08:33:30+00:00",
   "ok": true,
   "mode": "LIVE_READONLY_SYNC",
   "tracked_videos": 0,
@@ -35,7 +35,7 @@
       "scope_note": "token_refreshed_upload_scope_only"
     },
     "Instagram": {
-      "status": "FETCH_ERROR",
+      "status": "OK",
       "tracked_videos": 0,
       "channel_views": 0,
       "subscribers": 0,

@@ -2,6 +2,37 @@
  "schema": "IG_REEL_PLAYBOOK_V1",
  "source": "Owner-shared viral reel framework (45.4K likes / 90.3K comments / 3.85K shares / 63.8K sends, ChatGPT Instagram growth prompt niche, Dec 2026)",
  "truth": "Playbook is content-shaping guidance only. It neither upgrades scores nor bypasses any gate.",
+ "visual_disclosure_policy": {
+  "allowed_disclosure_surfaces": ["caption", "description", "metadata"],
+  "forbid_ai_disclosure_in_rendered_text": true,
+  "watermark_policy": "CHANNEL_BRANDING_ONLY",
+  "channel_brand": "VELOCE DESK",
+  "raster_ocr_claimed": false,
+  "visual_prompt_negative": "no visible text, no letters, no AI labels, no logos, no watermark; channel masthead is added separately by renderer; no desi motifs or elements"
+ },
+ "text_card_style": {
+  "enabled": true,
+  "duration_seconds": 3.0,
+  "beat_labels": {
+   "hook": "HOOK",
+   "reveal": "VALUE",
+   "proof": "VALUE",
+   "payoff": "SOLUTION",
+   "solution": "SOLUTION",
+   "cta": "CTA"
+  },
+  "theme_colors": "derived_from_visual_theme",
+  "font_weight": "bold",
+  "gradient": true,
+  "glow": true,
+  "safe_zone_percent": {
+   "horizontal_margin": 7,
+   "top": 16,
+   "bottom": 46
+  },
+  "caption_safe_y_percent": 72,
+  "bottom_ui_boundary_percent": 88
+ },
  "structure": [
   "HOOK: grab attention immediately",
   "VALUE: explain the problem/mistake/insight, make the viewer feel understood, useful info not filler",

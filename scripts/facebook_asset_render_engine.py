@@ -144,14 +144,11 @@ def _write_brand_overlay(path: Path) -> None:
 
     image = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    font = _load_fb_font(34)
-    sub_font = _load_fb_font(28)
-    # Facebook-specific warm amber/coral bands intentionally differ from
-    # CH2's source frame; captions are separately burned from the verified SRT.
-    draw.rounded_rectangle((28, 28, 1052, 162), radius=30, fill=(108, 52, 22, 232), outline=(255, 196, 61, 230), width=3)
-    draw.text((66, 72), "TOONBAAZI  /  FACEBOOK NATIVE CUT", font=font, fill=(255, 245, 220, 255))
-    draw.rounded_rectangle((28, 1750, 1052, 1888), radius=28, fill=(28, 22, 20, 228), outline=(255, 168, 92, 220), width=3)
-    draw.text((66, 1798), "Hinglish Animation  •  Sound-Off Captions", font=sub_font, fill=(255, 234, 197, 255))
+    font = _load_fb_font(42)
+    # Premium, restrained amber/coral channel mark; no extra slogan, watermark,
+    # AI label, or cultural motif is rendered over the CH2 source.
+    draw.rounded_rectangle((28, 28, 1052, 150), radius=30, fill=(34, 28, 26, 220), outline=(235, 190, 116, 220), width=2)
+    draw.text((66, 67), "TOONBAAZI", font=font, fill=(255, 245, 220, 255))
     image.save(path, format="PNG", optimize=True)
 
 
@@ -206,6 +203,24 @@ def render_facebook_variant(
         or captions_hash != source.get("captions_srt_sha256")
     ):
         return {"ok": False, "state": "BLOCKED_SOURCE_HASH_MISMATCH", "rendered": False}
+    try:
+        if captions_srt.stat().st_size > 5 * 1024 * 1024:
+            raise ValueError("captions file exceeds visual gate limit")
+        captions_srt_text = captions_srt.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError, ValueError):
+        return {"ok": False, "state": "BLOCKED_CAPTION_TEXT_UNREADABLE", "rendered": False}
+    visual_text_gate = facebook_quality_gate.evaluate_visible_text(
+        {"watermark_text": "TOONBAAZI"},
+        captions_srt_text=captions_srt_text,
+    )
+    if visual_text_gate.get("ok") is not True:
+        return {
+            "ok": False,
+            "state": "BLOCKED_VISUAL_TEXT_GATE",
+            "rendered": False,
+            "visual_text_gate": visual_text_gate,
+            "publishing_performed": False,
+        }
 
     requested_output = Path(output_path) if output_path is not None else (
         root / VARIANTS_DIR_REL / f"{source['episode']}-facebook-native.mp4"
@@ -344,10 +359,12 @@ def render_facebook_variant(
         "rendered_video_sha256": rendered_hash,
         "captions_srt_path": source["captions_srt_path"],
         "captions_srt_sha256": captions_hash,
+        "visual_text_gate": visual_text_gate,
         "presentation_profile": PROFILE,
         "presentation_differs_from_source": True,
         "edits_applied": list(REQUIRED_EDITS),
         "captions_attached": True,
+        "watermark_text": "TOONBAAZI",
         "page_post_text": source_page_post_text,
         "facebook_copy_recommendation": copy_recommendation,
         "caption_seo": caption_seo,
@@ -357,7 +374,12 @@ def render_facebook_variant(
         # an ungraded source honestly fails the gate here (fail-closed).
         "page_post_hook": copy_recommendation.get("hook"),
         "muted_hook": copy_recommendation.get("hook"),
-        "premium_graded": source.get("premium_graded") is True,
+        "premium_score": source.get("premium_score"),
+        "premium_graded": (
+            source.get("premium_graded") is True
+            and type(source.get("premium_score")) is int
+            and source.get("premium_score") == 100
+        ),
     }
     qc = facebook_quality_gate.evaluate_asset(manifest)
     if not qc.get("ok"):

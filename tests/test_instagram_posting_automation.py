@@ -19,6 +19,7 @@ PASSING_ASSET = {
     "caption": "Behind the scenes: this is an AI-animated short.",
     "disclosed_as_ai": True,
     "draft_placeholder": False,
+    "shots": [{"beat": "hook", "on_screen": "A CLEANER CREATOR STORY", "caption": "A sharper studio workflow."}],
 }
 FAILING_ASSET = {"slot_id": "IG-DRAFT-002", "caption": "New clip!", "disclosed_as_ai": False}
 

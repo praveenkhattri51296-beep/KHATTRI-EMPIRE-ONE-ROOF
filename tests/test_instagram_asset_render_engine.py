@@ -44,6 +44,12 @@ def _passing_draft(slot_id="IG-TEST-PASS"):
             "short from our studio, made with disclosed AI tools. More clips coming soon."
         ),
         "disclosed_as_ai": True,
+        "shots": [{
+            "beat": "hook",
+            "on_screen": "A CLEANER CREATOR STORY",
+            "caption": "A sharper visual story from the studio.",
+            "narration": "A sharper visual story from the studio.",
+        }],
     }
 
 

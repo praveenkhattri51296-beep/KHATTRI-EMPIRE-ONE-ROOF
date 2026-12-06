@@ -132,6 +132,12 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                     "disclosed_as_ai": True,
                     "caption": ig_caption_seo["caption"],
                     "caption_seo": ig_caption_seo,
+                    "shots": [{
+                        "beat": "hook",
+                        "on_screen": "A sharper creator story",
+                        "caption": "A sharper creator story with clear word-synced captions.",
+                        "narration": "A sharper creator story with clear word-synced captions.",
+                    }],
                 }),
                 encoding="utf-8",
             )

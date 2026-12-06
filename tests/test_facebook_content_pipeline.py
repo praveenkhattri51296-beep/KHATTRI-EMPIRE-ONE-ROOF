@@ -85,6 +85,8 @@ class TestFacebookContentPipeline(unittest.TestCase):
             self.assertEqual(decision["asset"]["muted_hook"], recommendation["hook"])
             self.assertEqual(recommendation["hook"], release["facebook_post_text"].split(".", 1)[0] + ".")
             self.assertTrue(decision["asset"]["captions_attached"])
+            self.assertFalse(decision["asset"]["premium_graded"])
+            self.assertLess(decision["asset"]["premium_score"], 100)
             seo = decision["asset"]["caption_seo"]
             self.assertEqual(seo["channel_id"], "Facebook")
             self.assertEqual(seo["source_channel"], "CH2")

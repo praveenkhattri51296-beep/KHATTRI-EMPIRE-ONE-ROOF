@@ -110,12 +110,22 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             return original_frame(**kwargs)
 
         with tempfile.TemporaryDirectory() as tmp:
-            output = Path(tmp) / "nostalgia-preview.mp4"
-            with patch.object(instagram_asset_render_engine, "_render_cinema_frame", side_effect=capture_frame):
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "ig-reel-playbook.json").write_text(
+                (ROOT / "config" / "ig-reel-playbook.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            output = root / "nostalgia-preview.mp4"
+            windows = [(i * 5.2, (i + 1) * 5.2) for i in range(len(asset["shots"]))]
+            with (
+                patch.object(instagram_asset_render_engine, "_synthesize_reel_audio", return_value=(None, windows, False, "none")),
+                patch.object(instagram_asset_render_engine, "_render_cinema_frame", side_effect=capture_frame),
+            ):
                 rendered = instagram_asset_render_engine.render_cinema_reel(
                     asset,
                     output,
-                    root=Path(tmp),
+                    root=root,
                     width=160,
                     height=284,
                     fps=2,
@@ -138,6 +148,64 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             self.assertTrue(all(call["on_screen"] == "" for call in later_shots))
             self.assertTrue(all(not call["one_line_title"] for call in later_shots))
             self.assertTrue(all(call["motion_style"] == "slow_dreamy" for call in frame_calls))
+
+    def test_reel_uses_configured_three_second_text_cards_and_safe_zones(self) -> None:
+        from scripts import instagram_asset_render_engine
+
+        if instagram_asset_render_engine._ffmpeg_exe() is None:
+            self.skipTest("ffmpeg is unavailable")
+        frame_calls: list[dict] = []
+        original_frame = instagram_asset_render_engine._render_cinema_frame
+
+        def capture_frame(**kwargs):
+            frame_calls.append(kwargs)
+            return original_frame(**kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "config" / "ig-reel-playbook.json").write_text(
+                (ROOT / "config" / "ig-reel-playbook.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            draft = {
+                "slot_id": "IG-TEXT-CARD-TEST",
+                "topic_id": "ig-text-card-test",
+                "show_captions": False,
+                "voiceover_mode": "music_only",
+                "shots": [{
+                    "shot_id": 1,
+                    "beat": "hook",
+                    "on_screen": "BUILD A BETTER REEL",
+                    "caption": "Build a clearer visual story.",
+                }],
+            }
+            output = root / "card-preview.mp4"
+            with (
+                patch.object(instagram_asset_render_engine, "_synthesize_reel_audio", return_value=(None, [(0.0, 4.0)], False, "none")),
+                patch.object(instagram_asset_render_engine, "_render_cinema_frame", side_effect=capture_frame),
+            ):
+                rendered = instagram_asset_render_engine.render_cinema_reel(
+                    draft,
+                    output,
+                    root=root,
+                    width=160,
+                    height=284,
+                    fps=1,
+                    enable_tts=False,
+                    seconds_per_shot=4.0,
+                )
+                output_exists = output.is_file()
+
+        self.assertTrue(rendered["ok"], rendered)
+        self.assertTrue(output_exists)
+        self.assertTrue(rendered["design_cards_enabled"])
+        self.assertEqual(rendered["design_card_duration_seconds"], 3.0)
+        self.assertEqual(rendered["design_card_color_source"], "derived_from_visual_theme")
+        self.assertEqual([call["card_label"] for call in frame_calls], ["HOOK", "HOOK", "HOOK", ""])
+        self.assertEqual([call["on_screen"] for call in frame_calls], ["BUILD A BETTER REEL"] * 3 + [""])
+        self.assertTrue(all(call["text_card_style"]["safe_zone_percent"] == {"horizontal_margin": 7.0, "top": 16.0, "bottom": 46.0} for call in frame_calls))
+        self.assertFalse(rendered["authorizes_publish"])
 
     def test_daily_production_draft_rotates_and_wraps_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,6 +258,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                         "disclosed_as_ai": True,
                         "caption": caption_seo["caption"],
                         "caption_seo": caption_seo,
+                        "shots": [{"beat": "hook", "on_screen": "A CLEANER CREATOR STORY", "caption": "A clearer, calmer visual story."}],
                     }
                 ),
                 encoding="utf-8",
@@ -268,6 +337,7 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                     "draft_placeholder": False,
                     "disclosed_as_ai": True,
                     "caption": "An original AI-generated visual story.",
+                    "shots": [{"beat": "hook", "on_screen": "A CLEANER CREATOR STORY", "caption": "A clearer, calmer visual story."}],
                 }),
                 encoding="utf-8",
             )

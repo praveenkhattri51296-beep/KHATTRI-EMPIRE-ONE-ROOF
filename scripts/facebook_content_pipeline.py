@@ -106,7 +106,11 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
         "failed_criteria": [b["criterion"] for b in premium.get("breakdown", []) if not b["passed"]],
     })
     asset["premium_score"] = premium.get("score")
-    asset["premium_graded"] = True
+    asset["premium_graded"] = (
+        premium.get("ok") is True
+        and type(premium.get("score")) is int
+        and premium.get("score") == 100
+    )
 
     qc = evaluate_asset(asset)
     return {"asset": asset, "qc": qc}

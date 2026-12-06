@@ -98,7 +98,7 @@ def eligible_variants(root: Path = ROOT) -> list[dict[str, Any]]:
             variant = json.loads(resolved_manifest.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, RuntimeError):
             continue
-        if not isinstance(variant, dict) or not evaluate_asset(variant).get("ok"):
+        if not isinstance(variant, dict):
             continue
         source = eligible_sources.get(variant.get("source_video_sha256"))
         if source is None or source.get("source_release_path") != variant.get("source_release_path"):
@@ -127,6 +127,15 @@ def eligible_variants(root: Path = ROOT) -> list[dict[str, Any]]:
                 files_ok = False
                 break
         if files_ok:
+            captions_path = _safe_file(root, variant.get("captions_srt_path"))
+            try:
+                if captions_path is None or captions_path.stat().st_size > 5 * 1024 * 1024:
+                    continue
+                captions_srt_text = captions_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            if not evaluate_asset(variant, captions_srt_text=captions_srt_text).get("ok"):
+                continue
             eligible.append({
                 "manifest_path": str(resolved_manifest.relative_to(root)).replace("\\", "/"),
                 "variant": variant,

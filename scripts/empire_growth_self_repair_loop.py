@@ -187,8 +187,10 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "evaluated_count": perf_summary["evaluated_count"],
             "masterpieces": perf_summary["masterpieces"],
             "unlist_candidates": perf_summary["underperformer_unlist_candidates"],
+            "would_unlist_in_dry_run": unlist_quorum["would_unlist_count"],
             "auto_unlisted_by_200_team": unlist_quorum["auto_unlisted_count"],
             "unlist_notifications": unlist_quorum["notifications"],
+            "unlist_quorum_mode": unlist_quorum["mode"],
         },
         "master_vault_audit": {
             "ok": vault_summary.get("ok"),
@@ -197,6 +199,7 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
         "honesty_boundaries": {
             "deletes_tracked_or_approved_files": False,
             "claims_live_rpm_numbers": False,
+            "unlist_is_dry_run_only": True,
             "authorizes_publish": False,
         },
     }

@@ -7,7 +7,7 @@
   "topics": [
     {
       "id": "ig-ai-workflow-01",
-      "title": "3 Free AI Tools Replacing $500 Video Agencies",
+      "title": "3 Free Creator Tools Replacing $500 Video Agencies",
       "visual_theme": "cyber_gold",
       "hook": "Stop paying $500 per video when three free AI workflows run in minutes.",
       "shots": [
@@ -15,8 +15,8 @@
           "shot_id": 1,
           "beat": "hook",
           "on_screen": "STOP PAYING $500 PER VIDEO",
-          "caption": "Three free AI workflows build studio-grade Reels in minutes.",
-          "narration": "Stop paying five hundred dollars per video when three free AI workflows build studio reels in minutes.",
+          "caption": "Three free creator workflows build studio-grade Reels in minutes.",
+          "narration": "Stop paying five hundred dollars per video when three free creator workflows build studio reels in minutes.",
           "image_prompt": "Futuristic dark minimalist AI editing studio desk with glowing golden holographic timeline floating in mid-air, ultra sharp 9:16 vertical cinema lighting"
         },
         {
@@ -64,7 +64,7 @@
           "shot_id": 1,
           "beat": "hook",
           "on_screen": "ZERO CAMERA. DAILY REELS.",
-          "caption": "How a faceless AI pipeline runs 24/7 from the cloud.",
+          "caption": "How a faceless content pipeline runs 24/7 from the cloud.",
           "narration": "Zero camera and zero studio lights, yet crisp reels ship every single day automatically.",
           "image_prompt": "Dark futuristic control room with floating cobalt blue vertical video screens running autonomously, 9:16 cinema photography"
         },
@@ -105,7 +105,7 @@
     },
     {
       "id": "ig-ai-workflow-03",
-      "title": "Why 90% of AI Reels Fail in the First 2 Seconds",
+      "title": "Why Most Reels Lose Viewers Before Second 3",
       "visual_theme": "crimson_studio",
       "hook": "90% of AI Reels get skipped in two seconds — here is the exact fix.",
       "shots": [
@@ -114,7 +114,7 @@
           "beat": "hook",
           "on_screen": "90% SKIP IN 2 SECONDS",
           "caption": "Static slides kill retention before your message even starts.",
-          "narration": "Ninety percent of AI reels get swiped away in two seconds, and here is why.",
+          "narration": "Many short reels get swiped away in two seconds; here is why.",
           "image_prompt": "Dramatic crimson backlit dark studio with shattered glass clock floating in slow motion, ultra crisp 9:16"
         },
         {
@@ -162,14 +162,14 @@
           "shot_id": 1,
           "beat": "hook",
           "on_screen": "ZERO EXPENSIVE PC NEEDED",
-          "caption": "Run open-weight AI visual models on free cloud GPUs.",
-          "narration": "You do not need a three thousand dollar PC to render cinema-grade AI visuals.",
+          "caption": "Run open-weight visual models on free cloud GPUs.",
+          "narration": "You do not need a three thousand dollar PC to render cinema-grade visual stories.",
           "image_prompt": "Sleek dark obsidian desk with glowing emerald holographic GPU chip hovering in air, 9:16 cinema render"
         },
         {
           "shot_id": 2,
           "beat": "reveal",
-          "on_screen": "OPEN-WEIGHT AI MODELS",
+          "on_screen": "OPEN-WEIGHT VISUAL MODELS",
           "caption": "Generate crisp 9:16 keyframe art in batches on cloud T4 GPUs.",
           "narration": "Free cloud GPUs can batch-generate razor sharp vertical keyframes in minutes.",
           "image_prompt": "Glowing emerald neural network lattice projecting crisp sci-fi landscape frames, dark studio, 9:16"
@@ -186,8 +186,8 @@
           "shot_id": 4,
           "beat": "payoff",
           "on_screen": "100% BRANDED IDENTITY",
-          "caption": "Consistent palette, disclosed AI tag, and clean studio design.",
-          "narration": "Every post carries one unified brand style, clear AI disclosure, and crisp typography.",
+          "caption": "Consistent palette, clear post disclosure, and clean studio design.",
+          "narration": "Every post carries one unified brand style, clear post disclosure, and crisp typography.",
           "image_prompt": "Luxury dark emerald glass brand badge glowing in minimalist studio light, 9:16"
         },
         {
@@ -252,16 +252,16 @@
     },
     {
       "id": "ig-ai-workflow-06",
-      "title": "Audio Mastering Trick That Makes AI Voices Sound Studio-Real",
+      "title": "Audio Mastering Trick That Makes Synthetic Voices Sound Studio-Real",
       "visual_theme": "cobalt_neural",
       "hook": "Why robotic TTS fails — and the three-step FFmpeg audio polish.",
       "shots": [
         {
           "shot_id": 1,
           "beat": "hook",
-          "on_screen": "FIX ROBOTIC AI AUDIO",
+          "on_screen": "FIX ROBOTIC VOICE AUDIO",
           "caption": "Great visuals still flop if the voice sounds thin or flat.",
-          "narration": "Even stunning visuals flop if your AI voice sounds thin, quiet, or robotic.",
+          "narration": "Even stunning visuals flop if your synthetic voice sounds thin, quiet, or robotic.",
           "image_prompt": "Close-up of futuristic glowing cobalt studio condenser capsule in dark acoustic foam room, 9:16"
         },
         {
@@ -1134,7 +1134,7 @@
     },
     {
       "id": "ig-ai-workflow-24",
-      "title": "The 5-Beat Script Template Behind High-Save AI Reels",
+      "title": "The 5-Beat Script Template Behind High-Save Reels",
       "visual_theme": "cyber_gold",
       "hook": "Random AI prompts ramble. Five tight beats turn complex ideas into instant saves.",
       "shots": [

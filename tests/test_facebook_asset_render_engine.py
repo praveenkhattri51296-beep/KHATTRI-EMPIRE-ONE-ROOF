@@ -34,6 +34,7 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             "source_release_sha256": hashlib.sha256(release_bytes).hexdigest(),
             "facebook_post_text": "Toonbaazi ka Facebook-native cut: EP01 premium variant.",
             "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+            "premium_score": 100,
             "premium_graded": True,
             "rights_cleared": True,
             "source_qc_state": "pass",
@@ -48,6 +49,26 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             self.assertEqual(result["state"], "BLOCKED_NO_VERIFIED_CH2_SOURCE")
             self.assertFalse(result["rendered"])
             self.assertFalse((root / "facebook" / "production" / "rendered").exists())
+
+    def test_ai_text_in_source_caption_track_blocks_before_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = self._source(root)
+            captions = root / source["captions_srt_path"]
+            captions.write_text("1\n00:00:00,000 --> 00:00:01,000\nAI-generated disclosure\n", encoding="utf-8")
+            source["captions_srt_sha256"] = hashlib.sha256(captions.read_bytes()).hexdigest()
+            with (
+                patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]),
+                patch.object(renderer, "_ffmpeg_exe") as mock_ffmpeg,
+                patch.object(renderer.subprocess, "run") as mock_run,
+            ):
+                result = renderer.render_facebook_variant(root=root)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["state"], "BLOCKED_VISUAL_TEXT_GATE")
+            self.assertFalse(result["rendered"])
+            self.assertTrue(any("on_screen_ai_text" in failure for failure in result["visual_text_gate"]["failures"]))
+            mock_ffmpeg.assert_not_called()
+            mock_run.assert_not_called()
 
     def test_successful_render_is_a_distinct_qc_pass_local_variant(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,6 +103,9 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             manifest_doc = json.loads(manifest.read_text(encoding="utf-8"))
             recommendation = manifest_doc["facebook_copy_recommendation"]
             self.assertEqual(manifest_doc["page_post_text"], source["facebook_post_text"])
+            self.assertEqual(manifest_doc["watermark_text"], "TOONBAAZI")
+            self.assertTrue(manifest_doc["visual_text_gate"]["ok"])
+            self.assertFalse(manifest_doc["visual_text_gate"]["raster_ocr_claimed"])
             self.assertEqual(recommendation["post_text"].splitlines()[0], recommendation["hook"])
             self.assertEqual(manifest_doc["page_post_hook"], recommendation["hook"])
             self.assertEqual(manifest_doc["muted_hook"], recommendation["hook"])

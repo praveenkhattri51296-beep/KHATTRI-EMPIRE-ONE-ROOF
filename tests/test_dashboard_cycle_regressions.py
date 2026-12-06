@@ -431,6 +431,20 @@ class DashboardCycleSafetyTests(unittest.TestCase):
             self.assertIn('headers:window.dashboardAccess.headers()', page)
             self.assertIn('dashboardAccessForm', page)
 
+    def test_watchdog_pipeline_and_comment_cards_fail_closed_on_missing_evidence(self):
+        root = Path(__file__).resolve().parents[1]
+        page = (root / "dashboard" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="weeklyPipelineCard"', page)
+        self.assertIn('id="weeklyPipelineSummary"', page)
+        self.assertIn('id="commentTriageCard"', page)
+        self.assertIn("renderWeeklyPipeline(hud.pipeline_progress)", page)
+        self.assertIn("renderCommentTriage(hud.comment_triage)", page)
+        self.assertIn("progress.overall_percent", page)
+        self.assertIn("summary.textContent = progress.summary", page)
+        self.assertIn("Not reported (views or channel median missing)", page)
+        self.assertIn("No comments API, classifier", page)
+        self.assertNotIn("innerHTML", page)
+
 
 if __name__ == "__main__":
     unittest.main()

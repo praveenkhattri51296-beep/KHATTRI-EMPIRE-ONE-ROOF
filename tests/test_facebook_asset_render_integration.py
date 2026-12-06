@@ -68,6 +68,7 @@ def test_synthetic_ch2_fixture_renders_a_real_local_facebook_variant(tmp_path):
         "source_release_sha256": _sha256(release),
         "facebook_post_text": "Synthetic render test only; no real CH2 release.",
         "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+        "premium_score": 100,
         "premium_graded": True,
     }
 

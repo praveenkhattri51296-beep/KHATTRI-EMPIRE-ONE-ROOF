@@ -62,3 +62,13 @@ class TestInstagramContentPipeline(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_daily_draft_carries_playbook_goal_and_cta_directive(self):
+        # Owner-shared viral-reel playbook (config/ig-reel-playbook.json):
+        # every daily reel declares ONE goal and its matching CTA directive.
+        built = engine.build_daily_production_draft(engine.ROOT, advance_rotation=False)
+        self.assertIsNotNone(built)
+        asset = built["asset"]
+        self.assertIn(asset["reel_goal"], {"followers", "comments", "saves", "shares", "leads_sales"})
+        self.assertTrue(asset["cta_directive"].strip())
+        self.assertTrue(built["qc"]["ok"])

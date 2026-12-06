@@ -1,0 +1,29 @@
+{
+ "schema": "IG_REEL_PLAYBOOK_V1",
+ "source": "Owner-shared viral reel framework (45.4K likes / 90.3K comments / 3.85K shares / 63.8K sends, ChatGPT Instagram growth prompt niche, Dec 2026)",
+ "truth": "Playbook is content-shaping guidance only. It neither upgrades scores nor bypasses any gate.",
+ "structure": [
+  "HOOK: grab attention immediately",
+  "VALUE: explain the problem/mistake/insight, make the viewer feel understood, useful info not filler",
+  "SOLUTION: one clear actionable solution with steps/framework/examples",
+  "CTA: exactly ONE clear next action, matched to the reel goal"
+ ],
+ "cta_by_goal": {
+  "followers": "Give one compelling reason to follow (what drops daily and why it is worth the follow).",
+  "comments": "Ask one easy but meaningful question the viewer can answer in a few words.",
+  "saves": "Make the reel worth revisiting and say exactly that: save this for later.",
+  "shares": "Name who should receive it: send this to the one person who needs it.",
+  "leads_sales": "Create a natural next step without sounding desperate."
+ },
+ "default_goal": "saves",
+ "audience_research_checklist": [
+  "10 common problems",
+  "10 frustrations",
+  "10 desired outcomes",
+  "10 repeated questions",
+  "10 common mistakes",
+  "10 objections or limiting beliefs",
+  "Emotional reasons behind these problems",
+  "Likely phrases/language the audience uses"
+ ]
+}

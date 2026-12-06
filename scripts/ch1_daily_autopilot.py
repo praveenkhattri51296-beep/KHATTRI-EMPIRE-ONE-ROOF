@@ -143,7 +143,35 @@ def produce(
         )
 
         voiceover_module.synthesize_to_file(script["narration_text"], audio_path)
-        video_assembler_module.assemble_video(audio_path, script["narration_text"], video_path, size=size)
+        assembly = video_assembler_module.assemble_video(audio_path, script["narration_text"], video_path, size=size)
+
+        # Upgrade the draft QC doc with the real per-scene image prompts and
+        # content hashes used by the assembler, so the render dedup engine can
+        # tell videos apart by actual imagery (a constant placeholder id made
+        # every ch1 fingerprint identical and blocked the second render).
+        scene_prompts = assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None
+        scene_hashes = assembly.get("scene_image_sha256s") if isinstance(assembly, dict) else None
+        if isinstance(scene_prompts, list) and scene_prompts:
+            draft_qc_path.write_text(
+                json.dumps(
+                    {
+                        "topic_id": slug,
+                        "title": meta["title"],
+                        "caption": meta["description"],
+                        "shots": [
+                            {
+                                "shot_id": i + 1,
+                                "beat": kind,
+                                "caption": script["narration_text"][:240],
+                                "image": f"scene_{i}:{str(scene_hashes[i])[:16] if isinstance(scene_hashes, list) and i < len(scene_hashes) else 'na'}",
+                                "image_prompt": p,
+                            }
+                            for i, p in enumerate(scene_prompts)
+                        ],
+                    },
+                    indent=2,
+                )
+            )
 
         if video_path.is_file() and video_path.stat().st_size >= 1024 and video_path.read_bytes()[:4] != b"FAKE":
             media_qc = render_qc.evaluate_channel_media_qc(

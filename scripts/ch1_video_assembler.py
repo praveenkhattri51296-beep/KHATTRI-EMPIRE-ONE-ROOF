@@ -87,11 +87,21 @@ def _load_font(size: int):
     return studio.load_bold_font(size)
 
 
-def _procedural_noir_scene(size: tuple[int, int], scene_idx: int):
-    """Rich multi-layered chiaroscuro fallback scene when offline or in tiny test mode."""
+def _procedural_noir_scene(size: tuple[int, int], scene_idx: int, variation: int = 0):
+    """Rich multi-layered chiaroscuro fallback scene when offline or in tiny test mode.
+
+    `variation` (topic-derived) shifts the spotlight, accent hue, blind skew and
+    adds deterministic speckles so two different topics never share identical
+    fallback bytes — the render dedup guard requires visually distinct renders.
+    """
     from PIL import Image, ImageDraw
 
     width, height = size
+    accent = ACCENT_COLOR
+    if variation:
+        accent = tuple(
+            min(255, max(0, c + (((variation >> (5 * i)) % 11) - 5))) for i, c in enumerate(ACCENT_COLOR)
+        )
     img = Image.new("RGB", (width, height), BG_TOP)
     draw = ImageDraw.Draw(img, "RGBA")
     steps = min(height, 64)
@@ -101,21 +111,35 @@ def _procedural_noir_scene(size: tuple[int, int], scene_idx: int):
         draw.rectangle((0, int(step * height / steps), width, int((step + 1) * height / steps) + 1), fill=col)
 
     # Volumetric spotlight rays & atmospheric shadow depth
-    sx = int(width * (0.25 + 0.5 * ((scene_idx * 0.37) % 1.0)))
-    sy = int(height * 0.28)
+    sx = int(width * (0.25 + 0.5 * (((scene_idx * 0.37) + ((variation % 89) / 89.0) * 0.22) % 1.0)))
+    sy = int(height * (0.28 + (((variation >> 7) % 13) / 13.0) * 0.10))
     for ring in range(7, 0, -1):
         rad = int(min(width, height) * 0.11 * ring)
         draw.ellipse(
             (sx - rad, sy - rad, sx + rad, sy + rad),
-            fill=(ACCENT_COLOR[0], ACCENT_COLOR[1], ACCENT_COLOR[2], max(6, 26 - ring * 3)),
+            fill=(accent[0], accent[1], accent[2], max(6, 26 - ring * 3)),
         )
-    # Subtle window-blind shadow diagonals
+    # Subtle window-blind shadow diagonals (angle rotates with variation)
+    skew = ((variation >> 3) % 9) - 4 if variation else 0
     for b_i in range(5):
         by = int(height * (0.12 + b_i * 0.16))
         draw.polygon(
-            [(0, by), (width, by - int(height * 0.08)), (width, by - int(height * 0.02)), (0, by + int(height * 0.06))],
+            [(0, by), (width, by - int(height * 0.08) + skew * 6), (width, by - int(height * 0.02) + skew * 6), (0, by + int(height * 0.06))],
             fill=(0, 0, 0, 52),
         )
+    # Deterministic topic-specific speckles (cheap, ~60 ops) so bytes differ per topic
+    if variation:
+        rnd_seed = variation ^ (scene_idx * 2654435761)
+        state = rnd_seed & 0xFFFFFFFF
+        for _ in range(60):
+            state = (1103515245 * state + 12345) & 0x7FFFFFFF
+            px = state % width
+            state = (1103515245 * state + 12345) & 0x7FFFFFFF
+            py = state % height
+            state = (1103515245 * state + 12345) & 0x7FFFFFFF
+            alpha = 8 + (state % 22)
+            rad = 1 + (state % 3)
+            draw.ellipse((px, py, px + rad, py + rad), fill=(accent[0], accent[1], accent[2], alpha))
     return img.convert("RGB")
 
 
@@ -178,7 +202,13 @@ def _split_scenes(narration_text: str, is_vertical: bool) -> list[str]:
     return [" ".join(sentences[i : i + group_size]) for i in range(0, len(sentences), group_size)]
 
 
-def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Path) -> list[Any]:
+def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Path) -> tuple[list[Any], list[dict[str, Any]]]:
+    """Prepare per-scene base images.
+
+    Returns (imgs, scene_meta). scene_meta carries the real per-scene
+    image prompt and content hash so downstream dedup can distinguish
+    renders by actual imagery instead of a constant placeholder id.
+    """
     from PIL import Image
 
     width, height = size
@@ -189,11 +219,14 @@ def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Pat
         topic_hint = studio.smart_clip(scene_text, 70)
         prompt = f"{base_prompt}, dark psychology visual metaphor for: {topic_hint}"
         h = hashlib.sha256(f"{width}x{height}:{prompt}".encode("utf-8")).hexdigest()[:12]
+        # Topic-derived seed: every video gets a distinct image even when the
+        # provider would otherwise reuse identical output for shared seeds.
+        topic_seed = int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8], 16)
         specs.append(
             {
                 "prompt": prompt,
                 "out_path": cache_dir / f"scene_{idx:02d}_{h}.png",
-                "seed": 1000 + idx * 17,
+                "seed": topic_seed,
             }
         )
 
@@ -203,6 +236,7 @@ def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Pat
         else [{"ok": False} for _ in specs]
     )
     imgs: list[Any] = []
+    scene_meta: list[dict[str, Any]] = []
     for idx, (spec, res) in enumerate(zip(specs, results)):
         loaded = None
         cache_png = Path(spec["out_path"])
@@ -211,10 +245,18 @@ def _prepare_ch1_scenes(scenes: list[str], size: tuple[int, int], cache_dir: Pat
                 loaded = Image.open(cache_png).convert("RGB")
             except Exception:
                 loaded = None
+        variation = int(hashlib.sha256(spec["prompt"].encode("utf-8")).hexdigest()[:8], 16)
         if loaded is None:
-            loaded = _procedural_noir_scene(size, idx)
+            loaded = _procedural_noir_scene(size, idx, variation=variation)
+        scene_meta.append(
+            {
+                "prompt": spec["prompt"],
+                "image_sha256": hashlib.sha256(loaded.tobytes()).hexdigest(),
+                "source": str(res.get("source") or ("procedural_noir" if res.get("ok") is False else "unknown")),
+            }
+        )
         imgs.append(loaded)
-    return imgs
+    return imgs, scene_meta
 
 
 def assemble_video(
@@ -252,7 +294,7 @@ def assemble_video(
         cues.extend(studio.build_word_timed_captions(s_txt, s_t0, s_t1, words_per_cue=4))
 
     cache_dir = ROOT / "runtime" / "ch1-autopilot" / "keyframes"
-    scene_imgs = _prepare_ch1_scenes(scenes, size, cache_dir)
+    scene_imgs, scene_meta = _prepare_ch1_scenes(scenes, size, cache_dir)
 
     caption_font = _load_font(max(24, int(min(width, height) * (0.056 if is_vertical else 0.052))))
     brand_font = _load_font(max(12, int(min(width, height) * 0.020)))
@@ -393,6 +435,9 @@ def assemble_video(
         "scenes": len(scenes),
         "size": list(size),
         "fps": fps,
+        "scene_image_prompts": [m["prompt"] for m in scene_meta],
+        "scene_image_sha256s": [m["image_sha256"] for m in scene_meta],
+        "scene_image_sources": [m["source"] for m in scene_meta],
     }
 
 

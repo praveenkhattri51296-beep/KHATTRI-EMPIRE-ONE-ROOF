@@ -1,0 +1,26 @@
+{
+  "schema": "CHANNEL_CAPTION_SEO_PROFILE_V1",
+  "version": 1,
+  "profile_id": "CH3_RESEARCH_DESK_YOUTUBE_SEO_V1",
+  "channel_id": "CH3",
+  "brand_name": "CH3 Research Desk",
+  "platform": "YouTube Shorts",
+  "locale": "en-IN",
+  "allowed_source_channels": ["CH3"],
+  "require_source_channel": true,
+  "seed_keywords": [
+    "CH3 Research Desk",
+    "source-led explainer",
+    "short-form analysis",
+    "research commentary"
+  ],
+  "brand_hashtags": ["#CH3ResearchDesk", "#Explainer", "#ResearchDesk"],
+  "default_cta": "What would you check next? Share your question below.",
+  "disclosure_line": "AI-assisted CH3 Research Desk commentary.",
+  "max_search_terms": 12,
+  "max_hashtags": 4,
+  "max_caption_chars": 5000,
+  "append_cta_when_missing": true,
+  "append_disclosure_when_missing": true,
+  "append_hashtags_to_caption": true
+}

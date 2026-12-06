@@ -48,9 +48,20 @@ EXPECTED_PILLAR_WORK_QUEUES = {
 }
 EXPECTED_PILLAR_PUBLISHERS = {
     "CH2": None,
-    "FACEBOOK": None,
-    "INSTAGRAM": None,
-    "CH3": None,
+    "FACEBOOK": "scripts/facebook_graph_publish.py",
+    "INSTAGRAM": "scripts/instagram_graph_publish.py",
+    "CH3": "scripts/ch3_youtube_publish.py",
+}
+EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS = {
+    "CH2": "scripts/ch2_youtube_publish.py",
+    "FACEBOOK": "scripts/facebook_graph_publish.py",
+    "INSTAGRAM": "scripts/instagram_graph_publish.py",
+    "CH3": "scripts/ch3_youtube_publish.py",
+}
+EXPECTED_PUBLISHER_PIPELINE_MODES = {
+    "FACEBOOK": "LOCAL_PIPELINE_AND_QUEUE_WITH_FAIL_CLOSED_GRAPH_API_PUBLISHER_CODE_UNBOUND",
+    "INSTAGRAM": "LOCAL_PIPELINE_AND_QUEUE_WITH_FAIL_CLOSED_GRAPH_API_PUBLISHER_CODE_UNBOUND",
+    "CH3": "LOCAL_HASH_BOUND_SIGNAL_VALIDATOR_AND_TEXT_PREVIEW_WITH_FAIL_CLOSED_YOUTUBE_PUBLISHER_CODE_UNBOUND_NO_LIVE_FEED",
 }
 EXPECTED_SUPPORT_COMPONENT_PATHS = {
     "single_channel_control_config": ("config/control-plane.json",),
@@ -873,6 +884,20 @@ def evaluate(
         failures.append("Instagram must not receive cross-pillar inputs by default")
     if pipelines_by_id.get("CH3", {}).get("source_channels") != ["CH3"]:
         failures.append("CH3 must remain source-isolated")
+    for pillar_id, expected_path in EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS.items():
+        pipeline = pipelines_by_id.get(pillar_id, {})
+        if pipeline.get("publisher_code_path") != expected_path:
+            failures.append(f"{pillar_id} publisher code inventory must match its existing local entrypoint")
+        if pipeline.get("publisher_enabled_by_master") is not False:
+            failures.append(f"{pillar_id} publisher must remain disabled by the master map")
+        path_state = _repository_file_state(root, expected_path)
+        if path_state == "UNSAFE":
+            failures.append(f"{pillar_id} publisher code path is unsafe")
+        elif path_state == "MISSING":
+            implementation_gaps.append(f"{pillar_id} publisher code is not present: {expected_path}")
+    for pillar_id, expected_mode in EXPECTED_PUBLISHER_PIPELINE_MODES.items():
+        if pipelines_by_id.get(pillar_id, {}).get("mode") != expected_mode:
+            failures.append(f"{pillar_id} pipeline mode must distinguish publisher code from owner authorization")
     ch2_queue = pipelines_by_id.get("CH2", {}).get("work_queue", {})
     if (
         not isinstance(ch2_queue, dict)
@@ -1083,6 +1108,13 @@ def evaluate(
                 "source_channels": row.get("source_channels"),
                 "production_team_boundary": row.get("production_team_boundary"),
                 "work_queue": row.get("work_queue"),
+                "publisher_code_path": row.get("publisher_code_path"),
+                "publisher_code_present": (
+                    _repository_file_state(root, EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS[row.get("id")]) == "PRESENT"
+                    if isinstance(row.get("id"), str) and row.get("id") in EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS
+                    else False
+                ),
+                "publisher_enabled_by_master": row.get("publisher_enabled_by_master"),
                 "cross_run_publish_reconciliation": row.get("cross_run_publish_reconciliation"),
             }
             for row in pipeline_rows if isinstance(row, dict)

@@ -1,0 +1,26 @@
+{
+  "schema": "CHANNEL_CAPTION_SEO_PROFILE_V1",
+  "version": 1,
+  "profile_id": "TOONBAAZI_YOUTUBE_SEO_V1",
+  "channel_id": "CH2",
+  "brand_name": "Toonbaazi",
+  "platform": "YouTube",
+  "locale": "hi-IN-Hinglish",
+  "allowed_source_channels": ["CH2"],
+  "require_source_channel": true,
+  "seed_keywords": [
+    "Toonbaazi",
+    "Hindi animation",
+    "Hinglish animated comedy",
+    "Indian animated series"
+  ],
+  "brand_hashtags": ["#Toonbaazi", "#HindiAnimation", "#HinglishComedy"],
+  "default_cta": "Which Toonbaazi moment stood out to you? Share your favorite beat in the comments.",
+  "disclosure_line": "",
+  "max_search_terms": 12,
+  "max_hashtags": 5,
+  "max_caption_chars": 5000,
+  "append_cta_when_missing": true,
+  "append_disclosure_when_missing": false,
+  "append_hashtags_to_caption": true
+}

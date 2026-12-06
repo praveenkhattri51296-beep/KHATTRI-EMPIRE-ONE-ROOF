@@ -50,11 +50,13 @@ unsynced nonce storage holds the approval.
 The verifier is deliberately **not wired into a publisher yet**. CH2's existing
 owner-approved autonomy contract says one accepted sample clip removes the
 per-episode human tap; requiring a fresh artifact signature would change that
-contract. Facebook and Instagram currently have no external publisher, and
-CH3 has no publisher. The new primitives do not silently override the CH2
-autonomy grant or invent a publisher. A decision to supersede that grant and
-wire release signatures into the CH2 uploader needs explicit owner direction,
-per-pillar trust enrollment, and a production replay store.
+contract. Facebook, Instagram and CH3 have channel-specific fail-closed
+publisher code, but the account/channel bindings and owner authorization remain
+unprovisioned; this Ed25519 verifier is not part of those flows. The new
+primitives do not silently override the CH2 autonomy grant or grant authority
+to another pillar. A decision to supersede that grant and wire release
+signatures into the CH2 uploader needs explicit owner direction, per-pillar
+trust enrollment, and a production replay store.
 
 ### Owner-operated flow (not run in this repository or agent sandbox)
 

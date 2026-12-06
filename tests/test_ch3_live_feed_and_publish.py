@@ -48,6 +48,10 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             self.assertIn("artemis-ii", res1["source_url"])
 
             draft1 = json.loads((root / res1["draft_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(draft1["caption"].splitlines()[0], draft1["hook"])
+            self.assertIn("report", draft1["hook"].casefold())
+            self.assertIn("Artemis II", draft1["hook"])
+            self.assertNotIn("you need to see", draft1["hook"].casefold())
             fc = ch3_fact_check_gate.evaluate_asset(draft1)
             self.assertTrue(fc["ok"], fc)
             vi = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))

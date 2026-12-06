@@ -1,4 +1,5 @@
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -25,6 +26,11 @@ class TestChannelKitOperationsGate(unittest.TestCase):
             "kits": kit_paths,
             "runtime_truth": "No live runtime is inferred.",
         }), encoding="utf-8")
+        for relative in ["config/viral-caption-seo-policy.json", *gate.CAPTION_SEO_PROFILES.values()]:
+            source_path = gate.ROOT / relative
+            target_path = root / relative
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_text(source_path.read_text(encoding="utf-8"), encoding="utf-8")
         release_contract = json.loads(
             (gate.ROOT / "config/facebook-source-release-contract.json").read_text(encoding="utf-8")
         )
@@ -59,6 +65,7 @@ class TestChannelKitOperationsGate(unittest.TestCase):
         (root / "scripts").mkdir()
         (root / "scripts" / "entry.py").write_text("# entry\n", encoding="utf-8")
         (root / "scripts" / "gate.py").write_text("# gate\n", encoding="utf-8")
+        (root / gate.CAPTION_SEO_FRAMEWORK).write_text("# caption and SEO fixture\n", encoding="utf-8")
 
         identity_specs = {
             "CH2": ("channel_identity", "Toonbaazi"),
@@ -91,7 +98,27 @@ class TestChannelKitOperationsGate(unittest.TestCase):
                 "security_gates": ["scripts/gate.py"],
                 "scheduler": {"workflow": "workflows/ops.yml"},
                 "publishing": {"default_enabled": False, "required_environment_names": ["CHANNEL_TEST_TOKEN"]},
+                "caption_seo": {
+                    "framework": gate.CAPTION_SEO_FRAMEWORK,
+                    "policy": "config/viral-caption-seo-policy.json",
+                    "profile": gate.CAPTION_SEO_PROFILES[channel],
+                    "output_field": "caption_seo",
+                    "viral_outcome_guaranteed": False,
+                    "publishing_enabled": False,
+                },
             }
+            if channel in gate.PROFILE_PICTURE_PATHS:
+                picture_path = root / gate.PROFILE_PICTURE_PATHS[channel]
+                picture_path.parent.mkdir(parents=True, exist_ok=True)
+                picture_path.write_bytes(
+                    b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 1024, 1024)
+                )
+                manifest["branding"] = {
+                    "profile_picture": gate.PROFILE_PICTURE_PATHS[channel],
+                    "format": "PNG",
+                    "dimensions": [1024, 1024],
+                    "crop_safe": "Centered mark inside the circular-crop-safe area.",
+                }
             kit_path.write_text(json.dumps(manifest), encoding="utf-8")
 
     def test_current_repo_defines_four_separate_kits_and_keeps_ch1_excluded(self):
@@ -103,6 +130,19 @@ class TestChannelKitOperationsGate(unittest.TestCase):
         self.assertEqual(report["external_network_calls"], 0)
         self.assertFalse(report["owner_credentials_read"])
         self.assertFalse(report["publishing_performed"])
+
+    def test_ch3_and_instagram_profile_pictures_are_real_square_pngs(self):
+        for channel in ("CH3", "Instagram"):
+            kit_path = gate.ROOT / f"channel-kits/{channel.lower()}/kit.json"
+            manifest = json.loads(kit_path.read_text(encoding="utf-8"))
+            issues, gaps = gate._branding_contract(gate.ROOT, manifest, channel)
+            with self.subTest(channel=channel):
+                self.assertEqual(issues, [])
+                self.assertEqual(gaps, [])
+                self.assertEqual(
+                    gate._png_dimensions(gate.ROOT / gate.PROFILE_PICTURE_PATHS[channel]),
+                    (1024, 1024),
+                )
 
     def test_owner_confirmed_instagram_and_facebook_team_boundaries_are_explicit(self):
         instagram = json.loads((gate.ROOT / "channel-kits/instagram/kit.json").read_text(encoding="utf-8"))
@@ -173,7 +213,11 @@ class TestChannelKitOperationsGate(unittest.TestCase):
         self.assertEqual(facebook["preparation_state"], "PREPARED_FOR_PLATFORM_SETUP")
         self.assertEqual(facebook["activation_state"], "NOT_LIVE")
         self.assertFalse(facebook["implementation_gaps"])
-        self.assertTrue(any("publisher" in item.casefold() for item in facebook["operational_blockers"]))
+        self.assertFalse(any("publisher entrypoint is not implemented" in item for item in facebook["operational_blockers"]))
+        self.assertTrue(any("owner-approved Page binding" in item for item in facebook["operational_blockers"]))
+        instagram = next(row for row in report["channels"] if row["channel"] == "Instagram")
+        self.assertFalse(any("publisher entrypoint is not implemented" in item for item in instagram["operational_blockers"]))
+        self.assertTrue(any("owner-approved account binding" in item for item in instagram["operational_blockers"]))
         self.assertIn("CH2", report["prepared_for_platform_setup_channels"])
         self.assertIn("Facebook", report["prepared_for_platform_setup_channels"])
         self.assertIn("Instagram", report["prepared_for_platform_setup_channels"])

@@ -11,11 +11,15 @@ This account-independent kit prepares a distinct, disclosed-AI research desk. It
 - `scripts/ch3_independent_review_handoff.py` prepares a claim/source/hash-bound review packet after citation coverage; it never assigns a reviewer or returns a factual verdict.
 - `scripts/ch3_readiness_gate.py` inventories local preparation without credentials, network, publishing, or writes.
 
+## Caption/SEO and branding
+
+The live-feed producer adds a CH3-bound `caption_seo` package; CH3 quality/publish preflight validates it, and the YouTube publisher uses its title, caption, and source-derived search terms. This is packaging only—not factual verification, live trend analytics, guaranteed reach, or publish approval. The original 1024×1024 circular-crop-safe profile-picture proposal is `channel-kits/ch3/branding/profile-picture.png`.
+
 ## Explicit current state
 
 - Trend feed and source-snapshot folder are empty; no live trend research is claimed.
 - Draft, voice identity, and exact-asset rights ledger are templates; no claims, voice, or assets have been cleared.
-- Independent fact-check authority and CH3-specific YouTube publisher/channel binding are not implemented.
+- Independent fact-check authority is not provisioned. `scripts/ch3_youtube_publish.py` consumes the validated SEO package, but no owner-approved YouTube channel-ID binding or publishing authorization is configured.
 - There is no production voiceover render, durable queue, or independently attested always-on host.
 
 Do not publish or treat a local preview as verified research. Run the read-only inventory with:

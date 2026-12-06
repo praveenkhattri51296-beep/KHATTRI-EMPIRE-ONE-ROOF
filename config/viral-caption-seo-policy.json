@@ -1,0 +1,25 @@
+{
+  "schema": "VIRAL_CAPTION_SEO_POLICY_V1",
+  "version": 1,
+  "supported_channels": ["CH2", "Facebook", "CH3", "Instagram"],
+  "approach": "source-grounded hooks, readable captions, channel-specific search terms, and restrained hashtags",
+  "guardrails": {
+    "viral_outcome_guaranteed": false,
+    "external_trend_data_used": false,
+    "analytics_used": false,
+    "external_network_calls": false,
+    "publish_authorized": false,
+    "invented_statistics_or_currentness_claims": false,
+    "channel_profile_required": true,
+    "cross_channel_source_reuse_allowed": false,
+    "human_fact_and_rights_review_replaced": false
+  },
+  "limits": {
+    "max_search_terms": 25,
+    "max_hashtags": 8,
+    "max_hook_chars": 120,
+    "max_title_chars": 100,
+    "max_caption_chars": 5000
+  },
+  "truth": "This is a deterministic packaging helper, not a virality predictor, fact-check, rights clearance, trend feed, analytics system, or publish authorization. It may use only the selected channel profile and the text supplied by that channel's producer."
+}

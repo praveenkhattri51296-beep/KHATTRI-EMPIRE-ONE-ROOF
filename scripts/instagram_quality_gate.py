@@ -25,8 +25,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
     from scripts.content_safety_checks import fearbait_terms
+    from scripts.viral_caption_seo_framework import validate_caption_seo_package
 except ModuleNotFoundError:
     from content_safety_checks import fearbait_terms
+    from viral_caption_seo_framework import validate_caption_seo_package
 
 
 def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
@@ -58,6 +60,14 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
 
     if asset.get("source_channel") is not None:
         failures.append("Instagram source policy allows original Instagram assets only; cross-channel reuse is blocked")
+
+    if "caption_seo" in asset:
+        seo_report = validate_caption_seo_package(
+            asset.get("caption_seo"),
+            expected_channel="Instagram",
+            expected_caption=caption if isinstance(caption, str) else None,
+        )
+        failures.extend(f"caption_seo: {failure}" for failure in seo_report["failures"])
 
     return {"ok": not failures, "failures": failures}
 

@@ -37,7 +37,7 @@ REQUIRED_EDITS = [
 VARIANTS_DIR_REL = Path("facebook/production/variants")
 FIRST_POST_MANIFEST_REL = Path("facebook/production/first-post-manifest.json")
 sys.path.insert(0, str(ROOT))
-from scripts import facebook_crosspost_engine, facebook_quality_gate  # noqa: E402
+from scripts import facebook_crosspost_engine, facebook_quality_gate, viral_caption_seo_framework  # noqa: E402
 
 
 def _load_sibling(name: str):
@@ -317,11 +317,21 @@ def render_facebook_variant(
         out_path.unlink(missing_ok=True)
         return {"ok": False, "state": "REJECTED_IDENTICAL_OUTPUT", "rendered": False}
 
+    source_page_post_text = str(source.get("facebook_post_text") or "")
+    # Keep any Facebook-native first-line suggestion outside the exact CH2 copy.
+    copy_recommendation = viral_caption_seo_framework.build_facebook_post_recommendation(source_page_post_text)
+    caption_seo = viral_caption_seo_framework.build_caption_seo(
+        "Facebook",
+        hook=source_page_post_text,
+        body=source_page_post_text,
+        caption=source_page_post_text,
+        source_channel="CH2",
+    )
     post_id = f"FB-{source['episode']}-NATIVE"
     manifest = {
         "schema": "FACEBOOK_NATIVE_VARIANT_V1",
         "post_id": post_id,
-        "generated_by": "facebook_asset_render_engine_v1",
+        "generated_by": "facebook_asset_render_engine_v2_caption_seo",
         "draft_placeholder": False,
         "source_channel": "CH2",
         "source_rights_cleared": True,
@@ -338,11 +348,15 @@ def render_facebook_variant(
         "presentation_differs_from_source": True,
         "edits_applied": list(REQUIRED_EDITS),
         "captions_attached": True,
-        "page_post_text": source["facebook_post_text"],
+        "page_post_text": source_page_post_text,
+        "facebook_copy_recommendation": copy_recommendation,
+        "caption_seo": caption_seo,
+        "caption_seo_state": "SEO_RECOMMENDATION_ONLY_RELEASE_COPY_PRESERVED",
         # Premium gate binding (owner rule: 100/100 or it does not advance).
         # The local variant inherits the upstream pipeline's premium grade;
         # an ungraded source honestly fails the gate here (fail-closed).
-        "page_post_hook": source.get("page_post_hook", ""),
+        "page_post_hook": caption_seo["hook"],
+        "muted_hook": caption_seo["hook"],
         "premium_graded": source.get("premium_graded") is True,
     }
     qc = facebook_quality_gate.evaluate_asset(manifest)

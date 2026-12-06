@@ -137,15 +137,48 @@ class ChannelKitLaneGateTests(unittest.TestCase):
             self.assertIs(row["publishing_performed"], False, channel)
             self.assertIs(row["ok"], False, channel)
             self.assertTrue(row["state"].startswith("BLOCKED_"), channel)
+            if channel != "CH2":
+                self.assertIs(row["publisher_entrypoint_present"], True, channel)
 
     def test_classify_maps_upstream_source_before_generic_blockers(self) -> None:
         import channel_kit_lane_gate as kit_gate  # noqa: E402
 
         state, count = kit_gate.classify(
-            {"operational_blockers": ["Facebook blocked upstream: CH2 review checks"]}
+            "Facebook",
+            {"operational_blockers": ["Facebook blocked upstream: CH2 review checks"]},
         )
-        self.assertEqual(state, "BLOCKED_UPSTREAM_SOURCE")
+        self.assertEqual(state, "BLOCKED_NO_VERIFIED_CH2_RELEASE")
         self.assertEqual(count, 1)
+
+    def test_classify_distinguishes_publisher_code_from_binding_and_runtime(self) -> None:
+        import channel_kit_lane_gate as kit_gate  # noqa: E402
+
+        bound_blockers = {
+            "operational_blockers": [
+                "Facebook owner-approved Page binding is not enabled in the kit",
+                "24/7 runtime is not independently attested by a live host heartbeat",
+            ]
+        }
+        state, count = kit_gate.classify("Facebook", bound_blockers)
+        self.assertEqual(state, "BLOCKED_PUBLISHER_BINDING_OR_AUTHORIZATION")
+        self.assertEqual(count, 2)
+
+        missing_code = {
+            "operational_blockers": [
+                "Facebook Graph API publisher entrypoint is not implemented",
+                "24/7 runtime is not independently attested by a live host heartbeat",
+            ]
+        }
+        state, _ = kit_gate.classify("Facebook", missing_code)
+        self.assertEqual(state, "BLOCKED_PUBLISHER_IMPLEMENTATION_MISSING")
+
+        runtime_only = {
+            "operational_blockers": [
+                "24/7 runtime is not independently attested by a live host heartbeat",
+            ]
+        }
+        state, _ = kit_gate.classify("Facebook", runtime_only)
+        self.assertEqual(state, "BLOCKED_RUNTIME_NOT_ATTESTED")
 
     def test_unknown_channel_is_refused_by_cli_choices(self) -> None:
         import channel_kit_lane_gate as kit_gate  # noqa: E402

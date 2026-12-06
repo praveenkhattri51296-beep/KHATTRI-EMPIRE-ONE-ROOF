@@ -30,8 +30,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
     from scripts.instagram_quality_gate import evaluate_asset
+    from scripts.viral_caption_seo_framework import build_caption_seo
 except ModuleNotFoundError:
     from instagram_quality_gate import evaluate_asset
+    from viral_caption_seo_framework import build_caption_seo
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -51,16 +53,24 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
 
     disclosed = bool(persona.get("disclosed_as_ai") is True)
     caption = (
-        "Inside Khattri Visual Desk \u2014 an original AI-animated visual story "
-        "crafted independently by our studio using disclosed AI tools. Fresh drops daily."
+        "Inside Veloce Desk \u2014 an original AI-animated visual story "
+        "crafted independently using disclosed AI tools."
         if disclosed else
-        "New original visual story from Khattri Visual Desk."
+        "New original visual story from Veloce Desk."
+    )
+    caption_seo = build_caption_seo(
+        "Instagram",
+        title="Veloce Desk visual story",
+        hook=caption,
+        body=caption,
+        caption=caption,
     )
     asset = {
         "slot_id": slot_id,
         "generated_by": "instagram_content_pipeline_v1",
         "draft_placeholder": True,
-        "caption": caption,
+        "caption": caption_seo["caption"],
+        "caption_seo": caption_seo,
         "disclosed_as_ai": disclosed,
     }
     qc = evaluate_asset(asset)
@@ -143,18 +153,35 @@ def build_daily_production_draft(
     reel_goal = str(topic.get("goal") or playbook.get("default_goal") or "saves")
     cta_directive = str(cta_by_goal.get(reel_goal) or cta_by_goal.get("saves") or "")
 
+    title = str(topic.get("title") or topic["id"])
+    hook = str(topic.get("hook") or "")
+    source_caption = str(topic.get("caption") or "")
+    story_text = " ".join(
+        str(shot.get("narration") or shot.get("caption") or "").strip()
+        for shot in shots
+        if isinstance(shot, dict) and (shot.get("narration") or shot.get("caption"))
+    )
+    caption_seo = build_caption_seo(
+        "Instagram",
+        title=title,
+        hook=hook,
+        body=story_text,
+        caption=source_caption,
+        cta=cta_directive,
+    )
     asset = {
         "slot_id": slot_id,
         "topic_id": str(topic["id"]),
         "edition_index": edition_index,
         "studio_brand": "VELOCE DESK",
-        "title": str(topic.get("title") or topic["id"]),
+        "title": title,
         "visual_theme": str(topic.get("visual_theme") or "cyber_gold"),
-        "hook": str(topic.get("hook") or ""),
+        "hook": hook,
         "generated_by": "instagram_content_pipeline_v2_daily",
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "draft_placeholder": False,
-        "caption": str(topic.get("caption") or ""),
+        "caption": caption_seo["caption"],
+        "caption_seo": caption_seo,
         "shots": shots,
         # Declared render format: the IG cinema pipeline always renders
         # 1080x1920 vertical (verified again by the render step's media QC).

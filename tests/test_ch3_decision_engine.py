@@ -103,12 +103,17 @@ class TestCh3DecisionEngine(unittest.TestCase):
             decision = engine.decide_next_draft(root)
             self.assertFalse(decision["asset"]["rights_cleared"])
 
-    def test_hook_passes_ch1_style_you_addressing_check(self):
+    def test_hook_is_specific_curiosity_led_and_first_in_caption(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             _write_direction(root, niche="mystery shorts", style="fast-cut")
             decision = engine.decide_next_draft(root)
-            self.assertIn("you", decision["asset"]["hook"].casefold())
+            hook = decision["asset"]["hook"]
+            self.assertIn("you", hook.casefold())
+            self.assertIn("signal a trend", hook)
+            self.assertIn("source", hook)
+            self.assertEqual(decision["asset"]["caption"].splitlines()[0], hook)
+            self.assertNotIn("what can you verify about this topic", hook.casefold())
 
     def test_run_writes_draft_file_and_exits_nonzero_when_qc_fails(self):
         with tempfile.TemporaryDirectory() as tmp:

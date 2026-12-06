@@ -2,11 +2,17 @@
 """Fail-closed Meta Facebook Page Graph API Video/Reels publisher.
 
 Strictly isolated to Facebook Page credentials (`FB_PAGE_ACCESS_TOKEN`,
-`FB_PAGE_ID`) and verified CH2 crosspost outputs.
+`FB_PAGE_ID`) and separately released CH2 sources. A live post uses exactly one
+hash-verified Facebook-native variant. The Facebook SEO title may populate the
+video title, while the Graph description remains the exact CH2 release-bound
+`page_post_text`; a recommended caption is never silently substituted.
 Refuses unless ALL hold:
-  1. `scripts/facebook_crosspost_engine.py` finds >= 1 eligible verified source OR `--video` + `--manifest` pass `facebook_quality_gate`.
+  1. `facebook_crosspost_engine` verifies an eligible CH2 source and
+     `facebook_posting_automation` verifies the selected native variant, its
+     exact source-copy binding, and the channel-bound SEO recommendation.
   2. `FB_PUBLISH_AUTHORIZED == "true"` AND `FB_PAGE_ACCESS_TOKEN` + `FB_PAGE_ID` exist.
-  3. Rendered MP4 exists on disk and `one_roof_publish_outbox` permits a new `(FACEBOOK, fb-page, sha256)` intent.
+  3. The rendered MP4 still matches its manifest hash and `one_roof_publish_outbox`
+     permits a new `(FACEBOOK, fb-page, sha256)` intent.
 """
 from __future__ import annotations
 
@@ -20,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,9 +35,11 @@ if str(ROOT) not in sys.path:
 
 from scripts import ch2_render_technical_qc  # noqa: E402
 from scripts import facebook_crosspost_engine  # noqa: E402
+from scripts import facebook_posting_automation  # noqa: E402
 from scripts import facebook_readiness_gate  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 from scripts import telegram_render_dedup  # noqa: E402
+from scripts.viral_caption_seo_framework import build_caption_seo, validate_caption_seo_package  # noqa: E402
 
 GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0"
 
@@ -51,6 +59,162 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _owner_page_binding_approved(root: Path) -> bool:
+    """Read the explicit local owner-binding gate without following links."""
+    relative = PurePosixPath("channel-kits", "facebook", "kit.json")
+    try:
+        resolved_root = root.resolve(strict=True)
+        cursor = resolved_root
+        for part in relative.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                return False
+        path = cursor.resolve(strict=True)
+        if not path.is_relative_to(resolved_root) or not path.is_file():
+            return False
+        kit = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, RuntimeError, ValueError):
+        return False
+    publishing = kit.get("publishing") if isinstance(kit, dict) else None
+    return (
+        isinstance(kit, dict)
+        and kit.get("schema") == "CHANNEL_PRODUCTION_KIT_V1"
+        and kit.get("channel_id") == "Facebook"
+        and isinstance(publishing, dict)
+        and publishing.get("publisher") == "scripts/facebook_graph_publish.py"
+        and publishing.get("default_enabled") is False
+        and publishing.get("owner_approved_page_binding") is True
+    )
+
+
+def _normalise_variant_path(
+    value: str | Path | None,
+    *,
+    root: Path,
+    suffix: str,
+) -> tuple[str, Path] | None:
+    """Accept a real, repo-local Facebook variant path without symlinks."""
+    if value is None:
+        return None
+    raw_text = str(value)
+    if not raw_text or chr(92) in raw_text or "\x00" in raw_text:
+        return None
+    raw = Path(raw_text)
+    if ".." in raw.parts:
+        return None
+    try:
+        resolved_root = root.resolve(strict=True)
+        candidate = raw if raw.is_absolute() else resolved_root / raw
+        candidate = Path(os.path.abspath(candidate))
+        relative = candidate.relative_to(resolved_root)
+        pure = PurePosixPath(*relative.parts)
+        if (
+            pure.parent != PurePosixPath("facebook", "production", "variants")
+            or pure.suffix.casefold() != suffix.casefold()
+        ):
+            return None
+        cursor = resolved_root
+        for part in pure.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                return None
+        resolved = cursor.resolve(strict=True)
+        if not resolved.is_relative_to(resolved_root) or not resolved.is_file():
+            return None
+        return pure.as_posix(), resolved
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def _select_publish_variant(
+    *,
+    root: Path,
+    video_path: Path | None,
+    manifest_path: Path | None,
+) -> tuple[dict[str, Any], Path, str]:
+    requested_video = _normalise_variant_path(video_path, root=root, suffix=".mp4")
+    if video_path is not None and requested_video is None:
+        raise FacebookPublishRefused("requested video must be a safe repository-local Facebook variant MP4")
+    requested_manifest = _normalise_variant_path(manifest_path, root=root, suffix=".json")
+    if manifest_path is not None and requested_manifest is None:
+        raise FacebookPublishRefused("requested manifest must be a safe repository-local Facebook variant JSON")
+
+    try:
+        candidates = facebook_posting_automation.eligible_variants(root)
+    except Exception as exc:  # noqa: BLE001 - publisher holds on verifier failure
+        raise FacebookPublishRefused(f"Facebook variant verifier failed: {type(exc).__name__}") from exc
+
+    matches: list[tuple[dict[str, Any], Path, str]] = []
+    for row in candidates:
+        if not isinstance(row, dict) or not isinstance(row.get("variant"), dict):
+            continue
+        variant = row["variant"]
+        candidate_manifest = _normalise_variant_path(
+            row.get("manifest_path"), root=root, suffix=".json"
+        )
+        candidate_video = _normalise_variant_path(
+            variant.get("rendered_video_path"), root=root, suffix=".mp4"
+        )
+        if candidate_manifest is None or candidate_video is None:
+            continue
+        if requested_manifest is not None and candidate_manifest[0] != requested_manifest[0]:
+            continue
+        if requested_video is not None and candidate_video[0] != requested_video[0]:
+            continue
+        matches.append((row, candidate_video[1], candidate_manifest[0]))
+
+    if not matches:
+        raise FacebookPublishRefused(
+            "no eligible Facebook-native variant matches the requested video/manifest"
+        )
+    if len(matches) != 1:
+        raise FacebookPublishRefused(
+            "multiple eligible Facebook variants match; provide an exact --video and/or --manifest"
+        )
+    return matches[0]
+
+
+def _upload_metadata(variant: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
+    """Apply only the SEO title; keep the CH2 release-bound post copy exact."""
+    if variant.get("caption_seo_state") != "SEO_RECOMMENDATION_ONLY_RELEASE_COPY_PRESERVED":
+        raise FacebookPublishRefused("Facebook variant does not declare the release-copy preservation contract")
+    page_post_text = variant.get("page_post_text")
+    if not isinstance(page_post_text, str) or not page_post_text.strip():
+        raise FacebookPublishRefused("Facebook variant is missing its exact CH2 page_post_text")
+    if len(page_post_text) > 2000:
+        raise FacebookPublishRefused("CH2 page_post_text exceeds the Graph description limit; refusing to truncate release copy")
+
+    package = variant.get("caption_seo")
+    report = validate_caption_seo_package(package, expected_channel="Facebook")
+    if not report.get("ok"):
+        raise FacebookPublishRefused(
+            "Facebook caption/SEO package failed validation: " + "; ".join(report.get("failures") or [])
+        )
+    try:
+        expected_package = build_caption_seo(
+            "Facebook",
+            title=page_post_text,
+            hook=page_post_text,
+            body=page_post_text,
+            caption=page_post_text,
+            source_channel="CH2",
+        )
+    except Exception as exc:  # noqa: BLE001 - unavailable policy/profile is a hold
+        raise FacebookPublishRefused(
+            f"Facebook caption/SEO package cannot be recomputed: {type(exc).__name__}"
+        ) from exc
+    if package != expected_package:
+        raise FacebookPublishRefused(
+            "Facebook caption/SEO recommendation is not bound to the exact CH2 page_post_text"
+        )
+    title = package.get("seo_title")
+    if not isinstance(title, str) or not title.strip() or len(title) > 255:
+        raise FacebookPublishRefused("Facebook SEO title is missing or exceeds the Graph title limit")
+    # caption_seo.caption is a recommendation and can add CTA/hashtags. It is
+    # not substituted for CH2's released copy without a separate copy review.
+    return title, page_post_text, package
 
 
 def _send_telegram_fyi(text: str, *, lane: str = "FACEBOOK", event: str = "80% L3 SOLID • Video") -> None:
@@ -80,17 +244,63 @@ def _send_telegram_fyi(text: str, *, lane: str = "FACEBOOK", event: str = "80% L
 
 
 def publish_video(
-    video_path: Path,
+    video_path: Path | None = None,
     *,
-    title: str = "Toonbaazi Official Clip",
-    description: str = "Original AI-animated Hindi comedy story.",
+    manifest_path: Path | None = None,
+    title: str | None = None,
+    description: str | None = None,
     dry_run: bool = False,
     root: Path = ROOT,
     require_strict_qc: bool = True,
 ) -> dict[str, Any]:
+    root = Path(root).resolve()
     readiness = facebook_readiness_gate.evaluate(root)
     crosspost = facebook_crosspost_engine.build_manifest(root)
     if dry_run:
+        binding_approved = _owner_page_binding_approved(root)
+        preview: dict[str, Any] = {
+            "state": "NO_ELIGIBLE_VARIANT",
+            "owner_approved_page_binding": binding_approved,
+        }
+        selected_video: Path | None = None
+        try:
+            row, selected_video, selected_manifest = _select_publish_variant(
+                root=root,
+                video_path=video_path,
+                manifest_path=manifest_path,
+            )
+            seo_title, exact_copy, package = _upload_metadata(row["variant"])
+            auth_and_credentials_present = (
+                os.environ.get("FB_PUBLISH_AUTHORIZED", "").strip().lower() == "true"
+                and bool(os.environ.get("FB_PAGE_ACCESS_TOKEN", "").strip())
+                and bool(os.environ.get("FB_PAGE_ID", "").strip())
+            )
+            if not binding_approved:
+                live_publish_state = "BLOCKED_OWNER_PAGE_BINDING"
+            elif not auth_and_credentials_present:
+                live_publish_state = "BLOCKED_AUTHORIZATION_OR_CREDENTIALS"
+            else:
+                live_publish_state = "PUBLISHER_PREFLIGHT_READY"
+            preview = {
+                "state": "READY_FOR_REVIEW",
+                "owner_approved_page_binding": binding_approved,
+                "live_publish_state": live_publish_state,
+                "video_path": selected_video.relative_to(root).as_posix(),
+                "manifest_path": selected_manifest,
+                "seo_title": seo_title,
+                "recommended_caption": package["caption"],
+                "page_post_text_preserved": True,
+                "recommended_caption_applied": False,
+                "search_terms": package["search_terms"],
+                "hashtags": package["hashtags"],
+                "page_post_text_sha256": hashlib.sha256(exact_copy.encode("utf-8")).hexdigest(),
+            }
+        except FacebookPublishRefused as exc:
+            preview = {
+                "state": "BLOCKED",
+                "reason": str(exc),
+                "owner_approved_page_binding": binding_approved,
+            }
         return {
             "schema": "FACEBOOK_GRAPH_PUBLISH_RESULT_V1",
             "ok": True,
@@ -100,17 +310,35 @@ def publish_video(
             "eligible_crosspost_count": crosspost.get("eligible_count", 0),
             "authorized_env": os.environ.get("FB_PUBLISH_AUTHORIZED", "").strip().lower() == "true",
             "creds_present": bool(os.environ.get("FB_PAGE_ACCESS_TOKEN") and os.environ.get("FB_PAGE_ID")),
-            "video_exists": video_path.is_file(),
+            "video_exists": selected_video.is_file() if selected_video is not None else bool(video_path and video_path.is_file()),
+            "variant_preview": preview,
         }
 
     if crosspost.get("eligible_count", 0) < 1:
         raise FacebookPublishRefused("facebook_crosspost_engine reports 0 eligible verified CH2 sources")
     if os.environ.get("FB_PUBLISH_AUTHORIZED", "").strip().lower() != "true":
         raise FacebookPublishRefused("FB_PUBLISH_AUTHORIZED is not 'true' (fail-closed)")
+    if not _owner_page_binding_approved(root):
+        raise FacebookPublishRefused(
+            "owner-approved Facebook Page binding is not explicitly enabled in channel-kits/facebook/kit.json"
+        )
+
+    selected_row, video_path, selected_manifest = _select_publish_variant(
+        root=root,
+        video_path=video_path,
+        manifest_path=manifest_path,
+    )
+    upload_title, upload_description, caption_seo = _upload_metadata(selected_row["variant"])
+    if title is not None and title != upload_title:
+        raise FacebookPublishRefused("title override does not match the verified Facebook SEO recommendation")
+    if description is not None and description != upload_description:
+        raise FacebookPublishRefused("description override would change the exact CH2 release-bound page_post_text")
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise FacebookPublishRefused(f"rendered video missing or empty: {video_path}")
 
     digest = sha256_file(video_path)
+    if digest != selected_row["variant"].get("rendered_video_sha256"):
+        raise FacebookPublishRefused("rendered variant hash changed after manifest verification")
     dedup_state_path = root / "state" / "telegram-render-dedup.json"
     dedup_state = telegram_render_dedup.load_state(dedup_state_path)
     if digest in set(dedup_state.get("rejected_video_sha256s") or []):
@@ -135,7 +363,7 @@ def publish_video(
     intent_id = intent["intent_id"]
 
     boundary = f"----KhattriFB{uuid.uuid4().hex}"
-    fields = {"access_token": token, "title": title[:255], "description": description[:2000]}
+    fields = {"access_token": token, "title": upload_title, "description": upload_description}
     parts: list[bytes] = []
     for k, v in fields.items():
         parts.append(
@@ -178,6 +406,16 @@ def publish_video(
             "published": True,
             "video_id": video_id,
             "intent_id": intent_id,
+            "video_sha256": digest,
+            "manifest_path": selected_manifest,
+            "seo_title": upload_title,
+            "seo_profile_id": caption_seo["profile_id"],
+            "seo_source_sha256": caption_seo["source_sha256"],
+            "seo_search_terms": caption_seo["search_terms"],
+            "seo_hashtags": caption_seo["hashtags"],
+            "page_post_text_preserved": True,
+            "page_post_text_sha256": hashlib.sha256(upload_description.encode("utf-8")).hexdigest(),
+            "recommended_caption_applied": False,
         }
     except urllib.error.HTTPError as exc:
         try:
@@ -228,15 +466,22 @@ def verify_credentials() -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Facebook Page fail-closed Graph publisher")
-    parser.add_argument("--video", default="facebook/production/variants/FB-NATIVE-001.mp4")
-    parser.add_argument("--title", default="Toonbaazi Official Clip")
-    parser.add_argument("--description", default="Original AI-animated Hindi comedy story.")
+    parser.add_argument("--video", help="exact eligible Facebook-native variant MP4; inferred when omitted")
+    parser.add_argument("--manifest", help="exact eligible Facebook-native variant manifest JSON")
+    parser.add_argument("--title", help="accepted only when it exactly matches the verified SEO title")
+    parser.add_argument("--description", help="accepted only when it exactly matches the CH2 release-bound page copy")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--verify-creds", action="store_true")
     args = parser.parse_args(argv)
 
     try:
-        res = publish_video(ROOT / args.video, title=args.title, description=args.description, dry_run=args.dry_run)
+        res = publish_video(
+            Path(args.video) if args.video else None,
+            manifest_path=Path(args.manifest) if args.manifest else None,
+            title=args.title,
+            description=args.description,
+            dry_run=args.dry_run,
+        )
         if args.verify_creds:
             cred_check = verify_credentials()
             res["credential_check"] = cred_check

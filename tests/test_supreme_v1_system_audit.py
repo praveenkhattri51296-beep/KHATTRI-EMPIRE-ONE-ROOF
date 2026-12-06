@@ -51,6 +51,11 @@ class SupremeV1SystemAuditTests(unittest.TestCase):
                     destination = target / resource
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(source, destination)
+        for relative in audit.EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS.values():
+            source = ROOT / relative
+            destination = target / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, destination)
         for paths in audit.EXPECTED_SUPPORT_COMPONENT_PATHS.values():
             for relative in paths:
                 source = ROOT / relative
@@ -101,9 +106,9 @@ class SupremeV1SystemAuditTests(unittest.TestCase):
         self.assertEqual(report["vision"]["security_layer_target"], 26)
         self.assertEqual(report["vision"]["security_layer_inventory_count"], 26)
         self.assertEqual(report["vision"]["agent_inventory"]["configured_name_total"], 34)
-        self.assertEqual(report["vision"]["production_team_role_count"], 21)
-        self.assertEqual(report["vision"]["configured_team_tool_entrypoint_count"], 21)
-        self.assertEqual(report["vision"]["implemented_team_tool_entrypoint_count"], 21)
+        self.assertEqual(report["vision"]["production_team_role_count"], 24)
+        self.assertEqual(report["vision"]["configured_team_tool_entrypoint_count"], 24)
+        self.assertEqual(report["vision"]["implemented_team_tool_entrypoint_count"], 24)
         self.assertEqual(report["vision"]["unconfigured_production_roles"], 0)
         self.assertEqual(report["vision"]["unimplemented_production_roles"], 0)
         self.assertEqual(report["implementation_gaps"], [])
@@ -134,6 +139,16 @@ class SupremeV1SystemAuditTests(unittest.TestCase):
             for role in json.loads((ROOT / "channel-kits/ch3/kit.json").read_text(encoding="utf-8"))["production_team"]
         ])
         self.assertTrue(all(row["publisher_disabled_by_default"] for row in teams))
+        self.assertEqual(
+            {row["pillar"]: row["publisher"] for row in teams},
+            {
+                "CH2": None,
+                "FACEBOOK": "scripts/facebook_graph_publish.py",
+                "INSTAGRAM": "scripts/instagram_graph_publish.py",
+                "CH3": "scripts/ch3_youtube_publish.py",
+            },
+        )
+        self.assertTrue(all(row["publisher_implemented"] for row in teams if row["pillar"] != "CH2"))
         self.assertEqual(
             [row["id"] for row in report["pillars"]],
             ["CH1", "CH2", "FACEBOOK", "INSTAGRAM", "CH3", "TRADING"],
@@ -214,6 +229,12 @@ class SupremeV1SystemAuditTests(unittest.TestCase):
         self.assertEqual(source_boundaries["INSTAGRAM"], [])
         self.assertEqual(source_boundaries["CH3"], ["CH3"])
         self.assertEqual(source_boundaries["TRADING"], [])
+        pipeline_by_id = {row["id"]: row for row in topology["pillar_pipelines"]}
+        for pillar_id, code_path in audit.EXPECTED_PIPELINE_PUBLISHER_CODE_PATHS.items():
+            with self.subTest(publisher_pillar=pillar_id):
+                self.assertEqual(pipeline_by_id[pillar_id]["publisher_code_path"], code_path)
+                self.assertTrue(pipeline_by_id[pillar_id]["publisher_code_present"])
+                self.assertFalse(pipeline_by_id[pillar_id]["publisher_enabled_by_master"])
         self.assertFalse(topology["global_rules"]["credentials_shared_between_pillars"])
         self.assertFalse(topology["global_rules"]["queues_shared_between_pillars"])
         self.assertFalse(topology["global_rules"]["master_plane_can_publish"])

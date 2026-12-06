@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import struct
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -27,6 +28,18 @@ from scripts.ch3_quality_gate import evaluate_asset as _evaluate_ch3_asset  # no
 
 REGISTRY_REL = Path("config/channel-kit-registry.json")
 EXPECTED_CHANNELS = ("CH2", "Facebook", "CH3", "Instagram")
+CAPTION_SEO_FRAMEWORK = "scripts/viral_caption_seo_framework.py"
+CAPTION_SEO_POLICY = "config/viral-caption-seo-policy.json"
+CAPTION_SEO_PROFILES = {
+    "CH2": "config/ch2-caption-seo-profile.json",
+    "Facebook": "config/facebook-caption-seo-profile.json",
+    "CH3": "config/ch3-caption-seo-profile.json",
+    "Instagram": "config/instagram-caption-seo-profile.json",
+}
+PROFILE_PICTURE_PATHS = {
+    "CH3": "channel-kits/ch3/branding/profile-picture.png",
+    "Instagram": "channel-kits/instagram/branding/profile-picture.png",
+}
 ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{1,79}$")
 FACEBOOK_SOURCE_RELEASE_REL = "config/facebook-source-release-contract.json"
 FACEBOOK_RECEIPT_REL = "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json"
@@ -219,6 +232,117 @@ def _media_exists_from_manifest(root: Path, manifest_rel: str) -> bool:
         return False
 
 
+def _caption_seo_contract(
+    root: Path,
+    manifest: dict[str, Any],
+    channel_id: str,
+) -> tuple[list[str], list[str]]:
+    issues: list[str] = []
+    implementation_gaps: list[str] = []
+    binding = manifest.get("caption_seo")
+    expected = {
+        "framework": CAPTION_SEO_FRAMEWORK,
+        "policy": CAPTION_SEO_POLICY,
+        "profile": CAPTION_SEO_PROFILES[channel_id],
+        "output_field": "caption_seo",
+    }
+    if not isinstance(binding, dict):
+        return ["channel caption_seo framework binding is missing or invalid"], implementation_gaps
+    for field, value in expected.items():
+        if binding.get(field) != value:
+            issues.append(f"caption_seo {field} must be bound to {value}")
+    if binding.get("viral_outcome_guaranteed") is not False or binding.get("publishing_enabled") is not False:
+        issues.append("caption_seo must disclaim virality and remain non-publishing")
+
+    for rel in (expected["framework"], expected["policy"], expected["profile"]):
+        safe = _safe_repo_path(rel)
+        if safe is None:
+            issues.append(f"caption_seo path is unsafe: {rel}")
+        elif not _exists(root, safe):
+            implementation_gaps.append(f"caption_seo component is not present: {rel}")
+
+    policy = _read_repo_json(root, expected["policy"])
+    if policy is not None:
+        if (
+            policy.get("schema") != "VIRAL_CAPTION_SEO_POLICY_V1"
+            or policy.get("supported_channels") != list(EXPECTED_CHANNELS)
+        ):
+            issues.append("caption_seo policy must cover exactly the four managed non-CH1 kits")
+        guardrails = policy.get("guardrails")
+        if (
+            not isinstance(guardrails, dict)
+            or guardrails.get("viral_outcome_guaranteed") is not False
+            or guardrails.get("external_network_calls") is not False
+            or guardrails.get("publish_authorized") is not False
+            or guardrails.get("cross_channel_source_reuse_allowed") is not False
+        ):
+            issues.append("caption_seo policy has missing or unsafe guardrails")
+    else:
+        implementation_gaps.append(f"caption_seo policy is unreadable: {expected['policy']}")
+
+    profile = _read_repo_json(root, expected["profile"])
+    if profile is not None:
+        allowed_sources = {
+            "CH2": ["CH2"],
+            "Facebook": ["CH2"],
+            "CH3": ["CH3"],
+            "Instagram": [],
+        }[channel_id]
+        if (
+            profile.get("schema") != "CHANNEL_CAPTION_SEO_PROFILE_V1"
+            or profile.get("channel_id") != channel_id
+            or profile.get("allowed_source_channels") != allowed_sources
+        ):
+            issues.append(f"{channel_id} caption_seo profile identity or source boundary is invalid")
+    else:
+        implementation_gaps.append(f"caption_seo profile is unreadable: {expected['profile']}")
+    return issues, implementation_gaps
+
+
+def _png_dimensions(path: Path) -> tuple[int, int] | None:
+    try:
+        with path.open("rb") as handle:
+            header = handle.read(24)
+    except OSError:
+        return None
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", header[16:24])
+    return (width, height) if width > 0 and height > 0 else None
+
+
+def _branding_contract(
+    root: Path,
+    manifest: dict[str, Any],
+    channel_id: str,
+) -> tuple[list[str], list[str]]:
+    if channel_id not in PROFILE_PICTURE_PATHS:
+        return [], []
+    issues: list[str] = []
+    gaps: list[str] = []
+    branding = manifest.get("branding")
+    expected_path = PROFILE_PICTURE_PATHS[channel_id]
+    if not isinstance(branding, dict):
+        return [f"{channel_id} profile-picture branding binding is missing"], gaps
+    if (
+        branding.get("profile_picture") != expected_path
+        or branding.get("format") != "PNG"
+        or branding.get("dimensions") != [1024, 1024]
+        or not isinstance(branding.get("crop_safe"), str)
+        or "circular-crop-safe" not in branding.get("crop_safe", "")
+    ):
+        issues.append(f"{channel_id} profile-picture contract must use its square PNG and circular safe zone")
+    safe = _safe_file_path(root, expected_path)
+    if safe is None:
+        if _safe_repo_path(expected_path) is None:
+            issues.append(f"{channel_id} profile-picture path is unsafe")
+        else:
+            gaps.append(f"{channel_id} profile picture is not present: {expected_path}")
+    elif _png_dimensions(safe) != (1024, 1024):
+        issues.append(f"{channel_id} profile picture must be a valid 1024x1024 PNG")
+    return issues, gaps
+
+
 def _check_team_and_contract(root: Path, manifest: dict[str, Any], expected_id: str) -> tuple[list[str], list[str]]:
     issues: list[str] = []
     implementation_gaps: list[str] = []
@@ -226,6 +350,13 @@ def _check_team_and_contract(root: Path, manifest: dict[str, Any], expected_id: 
         issues.append("kit schema is not CHANNEL_PRODUCTION_KIT_V1")
     if manifest.get("channel_id") != expected_id:
         issues.append(f"kit channel_id must be {expected_id}")
+
+    seo_issues, seo_gaps = _caption_seo_contract(root, manifest, expected_id)
+    issues.extend(seo_issues)
+    implementation_gaps.extend(seo_gaps)
+    branding_issues, branding_gaps = _branding_contract(root, manifest, expected_id)
+    issues.extend(branding_issues)
+    implementation_gaps.extend(branding_gaps)
 
     team = manifest.get("production_team")
     if not isinstance(team, list) or not team:
@@ -385,8 +516,15 @@ def _operational_blockers(root: Path, channel_id: str, manifest: dict[str, Any])
             blockers.append("Facebook native video renderer is not implemented")
         if not _exists(root, "scripts/facebook_posting_automation.py"):
             blockers.append("Facebook local posting gate/queue is not implemented")
-        if publishing.get("publisher") is None:
-            blockers.append("Facebook Graph API publisher and owner-approved Page binding are not implemented")
+        publisher_path = publishing.get("publisher")
+        if (
+            not isinstance(publisher_path, str)
+            or _safe_repo_path(publisher_path) is None
+            or not _exists(root, publisher_path)
+        ):
+            blockers.append("Facebook Graph API publisher entrypoint is not implemented")
+        if publishing.get("owner_approved_page_binding") is not True:
+            blockers.append("Facebook owner-approved Page binding is not enabled in the kit; credential values are intentionally not inspected")
 
     elif channel_id == "CH3":
         direction = _read_repo_json(root, "config/ch3-content-direction.json") or {}
@@ -409,8 +547,15 @@ def _operational_blockers(root: Path, channel_id: str, manifest: dict[str, Any])
         blockers.append("CH3 citation coverage is not fact verification; independent fact-check approval is unavailable")
         if not _media_exists_from_manifest(root, "ch3/production/first-asset-manifest.json"):
             blockers.append("CH3 rendered video referenced by its manifest is absent from this runtime")
-        if publishing.get("publisher") is None:
-            blockers.append("CH3 channel-scoped YouTube publisher and channel-ID binding are not implemented")
+        publisher_path = publishing.get("publisher")
+        if (
+            not isinstance(publisher_path, str)
+            or _safe_repo_path(publisher_path) is None
+            or not _exists(root, publisher_path)
+        ):
+            blockers.append("CH3 YouTube publisher entrypoint is not implemented")
+        if publishing.get("owner_approved_channel_binding") is not True:
+            blockers.append("CH3 owner-approved YouTube channel-ID binding is not enabled in the kit; credential values are intentionally not inspected")
 
     elif channel_id == "Instagram":
         persona = _read_repo_json(root, "config/instagram-persona-strategy.json") or {}
@@ -424,8 +569,15 @@ def _operational_blockers(root: Path, channel_id: str, manifest: dict[str, Any])
             blockers.append("Instagram rendered video referenced by its manifest is absent from this runtime")
         if not _exists(root, "instagram/production/rights-ledger.json"):
             blockers.append("Instagram's own exact-asset rights ledger is not implemented")
-        if publishing.get("publisher") is None:
-            blockers.append("Instagram Graph API publisher and account binding are not implemented")
+        publisher_path = publishing.get("publisher")
+        if (
+            not isinstance(publisher_path, str)
+            or _safe_repo_path(publisher_path) is None
+            or not _exists(root, publisher_path)
+        ):
+            blockers.append("Instagram Graph API publisher entrypoint is not implemented")
+        if publishing.get("owner_approved_account_binding") is not True:
+            blockers.append("Instagram owner-approved account binding is not enabled in the kit; credential values are intentionally not inspected")
 
     # A config file or a scheduled GitHub job is not proof of an installed,
     # healthy always-on host. No independent runtime probe exists yet.

@@ -349,6 +349,36 @@ class PillarControlPlaneReportTests(unittest.TestCase):
         self.assertEqual(ch3["state"], "BLOCKED_CH3_PREREQUISITES")
         self.assertFalse(report["readiness_achieved"])
 
+    def test_publisher_code_and_authorization_states_are_distinct_and_allowlisted(self):
+        cases = (
+            ("facebook_preflight", "FACEBOOK", "BLOCKED_PUBLISHER_IMPLEMENTATION_MISSING"),
+            ("facebook_preflight", "FACEBOOK", "BLOCKED_PUBLISHER_BINDING_OR_AUTHORIZATION"),
+            ("facebook_preflight", "FACEBOOK", "BLOCKED_RUNTIME_NOT_ATTESTED"),
+            ("instagram_preflight", "INSTAGRAM", "GATES_READY_PUBLISH_NOT_RUN"),
+            ("ch3_preflight", "CH3", "BLOCKED_PUBLISHER_BINDING_OR_AUTHORIZATION"),
+        )
+        for job_name, pillar_id, state in cases:
+            with self.subTest(pillar=pillar_id, state=state):
+                needs = _needs()
+                needs[job_name]["outputs"]["state"] = state
+                report = build_report(needs, now=NOW)
+                row = next(item for item in report["pillars"] if item["id"] == pillar_id)
+                self.assertEqual(row["state"], state)
+
+        stale_labels = (
+            ("facebook_preflight", "BLOCKED_NO_FACEBOOK_PUBLISHER"),
+            ("instagram_preflight", "BLOCKED_NO_INSTAGRAM_PUBLISHER"),
+            ("ch3_preflight", "BLOCKED_NO_CH3_PUBLISHER"),
+        )
+        for job_name, state in stale_labels:
+            with self.subTest(job=job_name, stale_state=state):
+                needs = _needs()
+                needs[job_name]["outputs"]["state"] = state
+                report = build_report(needs, now=NOW)
+                pillar_id = {"facebook_preflight": "FACEBOOK", "instagram_preflight": "INSTAGRAM", "ch3_preflight": "CH3"}[job_name]
+                row = next(item for item in report["pillars"] if item["id"] == pillar_id)
+                self.assertEqual(row["state"], "UNKNOWN")
+
     def test_failed_jobs_and_unrecognized_outputs_are_unknown_without_echoing_them(self):
         needs = _needs()
         needs["ch2_preflight"] = {

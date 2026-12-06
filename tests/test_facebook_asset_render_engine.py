@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -78,6 +79,11 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             self.assertTrue(output.is_file())
             manifest = root / result["variant_manifest_path"]
             self.assertTrue(manifest.is_file())
+            manifest_doc = json.loads(manifest.read_text(encoding="utf-8"))
+            recommendation = manifest_doc["facebook_copy_recommendation"]
+            self.assertEqual(manifest_doc["page_post_text"], source["facebook_post_text"])
+            self.assertEqual(recommendation["post_text"].splitlines()[0], recommendation["hook"])
+            self.assertTrue(recommendation["page_post_text_preserved"])
             self.assertNotEqual(result["video_sha256"], source["source_video_sha256"])
             self.assertTrue((root / "facebook/production/first-post-manifest.json").is_file())
 

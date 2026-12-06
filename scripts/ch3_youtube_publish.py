@@ -36,6 +36,7 @@ from scripts import ch3_readiness_gate  # noqa: E402
 from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 from scripts import telegram_render_dedup  # noqa: E402
+from scripts.viral_caption_seo_framework import validate_caption_seo_package  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
@@ -146,6 +147,15 @@ def check_preflight(draft_path: Path, video_path: Path, *, root: Path = ROOT) ->
     )
     if not qg.get("ok"):
         raise Ch3PublishRefused(f"ch3_quality_gate failed: {qg.get('failures')}")
+    seo_report = validate_caption_seo_package(
+        draft.get("caption_seo"),
+        expected_channel="CH3",
+        expected_caption=draft.get("caption") if isinstance(draft.get("caption"), str) else None,
+    )
+    if not seo_report.get("ok"):
+        raise Ch3PublishRefused(f"CH3 caption/SEO package failed: {seo_report.get('failures')}")
+    if draft.get("title") and draft.get("title") != draft["caption_seo"].get("seo_title"):
+        raise Ch3PublishRefused("CH3 title does not match the source-bound SEO title")
 
     if not (root / "config" / "owner-khattri-priority-loyalty-charter.json").is_file():
         raise Ch3PublishRefused("owner loyalty charter missing")
@@ -212,10 +222,12 @@ def publish_video(
 
     try:
         access_token = _refresh_access_token(client_id, client_secret, refresh_token)
-        title = str(draft.get("title") or draft.get("topic") or "Khattri Research Desk Short")[:100]
-        description = str(draft.get("caption") or draft.get("script") or "AI-assisted research desk video.")[:5000]
+        caption_seo = draft["caption_seo"]
+        title = str(caption_seo.get("seo_title") or draft.get("title") or "CH3 Research Desk Short")[:100]
+        description = str(caption_seo["caption"])[:5000]
+        tags = [str(term) for term in caption_seo["search_terms"]]
         metadata = {
-            "snippet": {"title": title, "description": description, "categoryId": "27"},
+            "snippet": {"title": title, "description": description, "tags": tags, "categoryId": "27"},
             "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
         }
         init_req = urllib.request.Request(

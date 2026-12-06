@@ -42,12 +42,18 @@ The scheduled workflow `.github/workflows/non-ch1-channel-kit-operations.yml` ru
 ## Safety and identity boundaries
 
 - CH2 has its own Toonbaazi story, identity, exact-asset rights gate, owner control gate and channel-bound YouTube publisher. The current rights, branding and sample-clip checkpoints remain blocking; this kit never completes them.
-- Facebook can only use CH2 assets. It must wait for exact CH2 clearance and a hash-bound source-release receipt, then make a visibly distinct Facebook-native edit. It cannot use CH3 or Instagram content and cannot bypass CH2 rights. Its posting script is read-only by default; `QUEUE_LOCAL_ONLY` can create a local record after all gates pass, never a Meta post.
-- CH3 remains a standalone disclosed-AI research desk with its own voice/rights identity. Its citation-coverage gate verifies fresh HTTPS source snapshots, hashes and claim references only; `scripts/ch3_independent_review_handoff.py` prepares a reviewer packet but does not fact-check it. The local kit is structurally prepared even without a channel account; a live trend feed, independent fact-check authority/receipt and CH3-specific YouTube publisher are still missing.
-- Instagram keeps its separate persona and disclosure policy. Its current posting script only queues locally after an explicit `QUEUE_LOCAL_ONLY` request; the default is read-only. A real rendered Reel, exact-asset rights ledger, Meta account binding and authorized publisher are still required.
+- Facebook can only use CH2 assets. It must wait for exact CH2 clearance and a hash-bound source-release receipt, then make a visibly distinct Facebook-native edit. It cannot use CH3 or Instagram content or bypass CH2 rights. `scripts/facebook_posting_automation.py` only creates a local queue record after all gates pass; the separate `scripts/facebook_graph_publish.py` adapter requires an exact verified variant, explicit authorization and Page credentials. The kit does not have an owner-approved Page binding, so operation remains blocked.
+- CH3 remains a standalone disclosed-AI research desk with its own voice/rights identity. Its citation-coverage gate verifies fresh HTTPS source snapshots, hashes and claim references only; `scripts/ch3_independent_review_handoff.py` prepares a reviewer packet but does not fact-check it. The YouTube publisher code consumes validated SEO metadata, but the current kit has no owner-approved channel-ID binding; a live trend feed and independent fact-check authority/receipt are also missing.
+- Instagram keeps its separate persona and disclosure policy. `scripts/instagram_graph_publish.py` validates the draft's exact channel-bound SEO package and still requires explicit authorization and account credentials. A real rendered Reel, exact-asset rights ledger and owner-approved account binding are still required before operation.
 
-The Facebook and Instagram local-queue controls are not publishing permissions. No API call, remote post, or account mutation is available in either script.
+The Facebook and Instagram local-queue controls are not publishing permissions. Separate Graph adapters exist, but external publishing remains disabled by default and the read-only audit requires owner-approved account bindings. No API call, remote post or account mutation was performed by this work.
 - External publishing is off by default in every kit. No owner credentials or tokens belong in these manifests or in Git.
+
+## Caption/SEO and avatar assets
+
+The four kits share `scripts/viral_caption_seo_framework.py` but each uses its own profile and source boundary: CH2 metadata packages feed the CH2 autopilot; Facebook native-variant manifests carry Facebook/CH2-bound recommendations while preserving the exact released CH2 post copy; CH3 live-feed/decision drafts carry CH3-bound packages and the YouTube publisher consumes the validated title, caption, and search terms; Instagram daily drafts carry original-only packages and the publisher refuses a missing or mismatched package. This is deterministic source-text packaging, not a viral predictor, live trend/analytics feed, fact-check, rights clearance, or publish authorization. Human review remains required.
+
+The CH3 and Instagram kit manifests bind their original 1024×1024 PNG profile-picture proposals under each kit's `branding/` folder. They are designed for circular crops; Instagram's asset remains a proposal while its persona canon is pending.
 
 ## What “ready for 24/7” still means
 

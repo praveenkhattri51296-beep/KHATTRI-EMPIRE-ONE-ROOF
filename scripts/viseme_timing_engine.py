@@ -170,6 +170,27 @@ def generate_viseme_timing(wav_path: Path) -> dict[str, Any]:
     }
 
 
+def extract_visemes(wav_path: Path) -> dict[str, Any]:
+    """Caller-friendly adapter: WAV path -> rhubarb-shaped mapping.
+
+    `scripts/ch2_video_assembler.py` (`_master_cue_audio_wav`) and the CH2
+    flap2d animator expect a mapping with a literal ``mouthCues`` key, while
+    the single source of truth ``generate_viseme_timing`` returns ``cues``.
+    Before this adapter existed the assembler's ``viseme_engine.extract_visemes``
+    call raised AttributeError inside its own try/except, so ``mouth_cues``
+    was ALWAYS empty and the rig2d puppet received zero speech energy (no
+    visible mouth/head motion at all). Never raises for missing/unreadable
+    files -- check the ``ok`` key.
+    """
+    res = generate_viseme_timing(wav_path)
+    return {
+        "ok": bool(res.get("ok")),
+        "mouthCues": list(res.get("cues") or []),
+        "reason": res.get("reason"),
+        "duration_seconds": res.get("duration_seconds"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 1:

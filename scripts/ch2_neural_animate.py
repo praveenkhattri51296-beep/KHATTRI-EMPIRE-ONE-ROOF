@@ -259,6 +259,157 @@ def _crop_speaker_image(
         return keyframe, None
 
 
+def _face_animation_zones(
+    face_box_px: tuple[int, int, int, int],
+    image_size: tuple[int, int],
+) -> dict[str, tuple[int, int, int, int]]:
+    """Derive mouth + eye-band rectangles (x0, y0, x1, y1) from the detected
+    speaker face box. flap2d stretches ONLY these zones so the rest of the
+    painted keyframe stays perfectly still (no full-frame wobble/"hilna")."""
+    bx, by, bw, bh = face_box_px
+    ih, iw = image_size
+    mouth = (
+        max(0, bx + int(bw * 0.20)),
+        max(0, by + int(bh * 0.52)),
+        min(iw, bx + int(bw * 0.80)),
+        min(ih, by + int(bh * 1.04)),
+    )
+    eyes = (
+        max(0, bx + int(bw * 0.14)),
+        max(0, by + int(bh * 0.24)),
+        min(iw, bx + int(bw * 0.86)),
+        min(ih, by + int(bh * 0.46)),
+    )
+    return {"mouth": mouth, "eyes": eyes}
+
+
+def _blink_times(cue_id: str, duration_sec: float) -> list[float]:
+    """Deterministic per-cue blink schedule (~every 2.2-3.4s, 0.14s squash)."""
+    seed = sum(ord(ch) for ch in cue_id) % 17
+    times: list[float] = []
+    t = 0.7 + (seed % 10) * 0.12
+    while t < max(0.0, duration_sec - 0.25):
+        times.append(t)
+        t += 2.2 + ((seed + len(times) * 5) % 13) * 0.1
+    return times
+
+
+def _zone_stretch_frame(frame: Any, zone: tuple[int, int, int, int], scale_y: float, *, feather_px: int = 13) -> Any:
+    """Vertically stretch `zone` about its center inside `frame` using a
+    feathered alpha mask (no hard rectangular seam). scale_y 1.0 = unchanged.
+
+    Uses a padded reflect-border affine warp so the stretched pixels never
+    smear outside the face region, then alpha-blends back with a Gaussian-
+    feathered mask. Pure local operation: background/art stays pixel-identical.
+    """
+    import cv2
+    import numpy as np
+
+    x0, y0, x1, y1 = zone
+    if x1 - x0 < 8 or y1 - y0 < 8 or abs(scale_y - 1.0) < 0.01:
+        return frame
+    pad = 18
+    zx0, zy0 = max(0, x0 - pad), max(0, y0 - pad)
+    zx1, zy1 = min(frame.shape[1], x1 + pad), min(frame.shape[0], y1 + pad)
+    region = frame[zy0:zy1, zx0:zx1].astype(np.float32)
+    rh, rw = zy1 - zy0, zx1 - zx0
+    cy = (y0 + y1) / 2.0 - zy0
+    mat = np.float32([[1.0, 0.0, 0.0], [0.0, scale_y, cy * (1.0 - scale_y)]])
+    warped = cv2.warpAffine(region, mat, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    mask = np.zeros((rh, rw), np.float32)
+    mask[y0 - zy0 : y1 - zy0, x0 - zx0 : x1 - zx0] = 1.0
+    k = feather_px * 2 + 1
+    mask = cv2.GaussianBlur(mask, (k, k), 0)[..., None]
+    blended = warped * mask + region * (1.0 - mask)
+    out = frame.copy()
+    out[zy0:zy1, zx0:zx1] = np.clip(blended, 0, 255).astype(frame.dtype)
+    return out
+
+
+def _run_flap2d_cue(
+    cue: dict[str, Any],
+    tmp_dir: Path,
+    anime_cascade_path: Path | None = None,
+    fps: int = 30,
+) -> tuple[bool, str]:
+    """Deterministic CPU 'puppet flap' lip-sync painted directly onto the
+    1920x1080 keyframe: audio-viseme-driven mouth-zone stretch + periodic eye
+    blinks. No model downloads and no human-face detectors -- works on anime
+    keyframes where MuseTalk (human-face lipsync) reliably fails.
+
+    Mouth opens/closes EXACTLY with the dialogue audio's amplitude visemes
+    (scripts/viseme_timing_engine.py) and stays closed during silences, so
+    perceived timing/lip-sync matches the cloned voice.
+    """
+    try:
+        import cv2  # noqa: F401
+        import numpy  # noqa: F401
+    except Exception:
+        return False, "flap2d_missing_cv2"
+    from scripts import viseme_timing_engine as vte
+    from scripts.ch2_2d_rig_engine import viseme_at_time, viseme_energy
+
+    del tmp_dir  # flap2d works in-memory; kept for runner signature parity
+    keyframe = ROOT / cue["keyframe"]
+    audio_rel = cue.get("audio_path")
+    out_mp4 = ROOT / cue["output_mp4"]
+    if not keyframe.is_file():
+        return False, "missing_keyframe"
+    if not audio_rel or not (ROOT / audio_rel).is_file():
+        return False, "missing_audio_file"
+    audio_abs = ROOT / audio_rel
+
+    ffmpeg = ch2_video_assembler._ffmpeg_exe()
+    dur = ch2_video_assembler._probe_audio_seconds(ffmpeg, audio_abs) if ffmpeg else 0.0
+    if dur <= 0.2:
+        dur = 3.0
+
+    vis = vte.extract_visemes(audio_abs)
+    mouth_cues = list(vis.get("mouthCues") or [])
+
+    img = cv2.imread(str(keyframe))
+    if img is None:
+        return False, "unreadable_keyframe"
+    ih, iw = img.shape[:2]
+
+    fallback_box = tuple(cue.get("speaker_focus_box") or (0.25, 0.10, 0.45, 0.60))
+    fx, fy, fw, fh = _detect_speaker_crop_box(
+        keyframe,
+        str(cue.get("speaker") or "ROCKY"),
+        fallback_box,  # type: ignore[arg-type]
+        anime_cascade_path=anime_cascade_path,
+    )
+    face_px = (int(fx * iw), int(fy * ih), int(fw * iw), int(fh * ih))
+    zones = _face_animation_zones(face_px, (ih, iw))
+
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    frames = max(2, int(round(dur * fps)))
+    blinks = _blink_times(str(cue["cue_id"]), dur)
+    smoothed = 0.0
+    writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (iw, ih))
+    if not writer.isOpened():
+        return False, "flap2d_videowriter_failed"
+    try:
+        for f_idx in range(frames):
+            t_sec = f_idx / fps
+            raw = viseme_energy(viseme_at_time(mouth_cues, t_sec))
+            smoothed = 0.50 * raw + 0.50 * smoothed
+            frame = _zone_stretch_frame(img, zones["mouth"], 1.0 + 0.30 * smoothed)
+            blink_scale = 1.0
+            for bt in blinks:
+                dt = t_sec - bt
+                if -0.07 <= dt <= 0.07:
+                    blink_scale = min(blink_scale, 1.0 - 0.14 * (1.0 - abs(dt) / 0.07))
+            if blink_scale < 0.999:
+                frame = _zone_stretch_frame(frame, zones["eyes"], blink_scale)
+            writer.write(frame)
+    finally:
+        writer.release()
+    if not (out_mp4.is_file() and out_mp4.stat().st_size > 1024):
+        return False, "flap2d_empty_output"
+    return True, "flap2d_lipsync_ok"
+
+
 def _run_musetalk_cue(
     cue: dict[str, Any],
     musetalk_dir: Path,
@@ -412,6 +563,35 @@ def animate_episode(
     engines = plan["engines"]
     has_mt = bool(engines["musetalk_installed"])
     has_lp = bool(engines["liveportrait_installed"])
+
+    # flap2d needs no external GPU repos: deterministic viseme-driven mouth/eye
+    # animation painted onto the keyframes (works on anime faces, no downloads).
+    if engine == "flap2d":
+        tmp_dir = episode_dir / "animated-cues" / "_tmp"
+        tmp_dir.mkdir(parents=True, exist_ok=True)
+        cascade_path = Path(engines["anime_cascade_path"])
+        targets = [c for c in plan["cues"] if c["audio_path"] and c["keyframe_exists"]]
+        if limit > 0:
+            targets = targets[:limit]
+        animated = 0
+        skipped: list[dict[str, str]] = []
+        for cue in targets:
+            ok, reason = _run_flap2d_cue(cue, tmp_dir, anime_cascade_path=cascade_path)
+            if ok:
+                animated += 1
+            else:
+                skipped.append({"cue_id": cue["cue_id"], "reason": reason})
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        return {
+            "schema": "CH2_NEURAL_ANIMATION_RESULT_V1",
+            "ok": True,
+            "mode": "flap2d",
+            "animated_count": animated,
+            "skipped_count": len(skipped),
+            "skipped": skipped[:10],
+            "plan_path": str(plan_out.relative_to(ROOT)),
+        }
+
     if (engine == "musetalk" and not has_mt) or (engine == "liveportrait" and not has_lp) or (
         engine == "auto" and not (has_mt or has_lp)
     ):
@@ -465,7 +645,7 @@ def animate_episode(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CH2 neural animation runner (LivePortrait + MuseTalk)")
     parser.add_argument("--episode", default="tb-s01e01")
-    parser.add_argument("--engine", default="auto", choices=["auto", "musetalk", "liveportrait"])
+    parser.add_argument("--engine", default="auto", choices=["auto", "flap2d", "musetalk", "liveportrait"])
     parser.add_argument("--plan-only", action="store_true")
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args(argv)

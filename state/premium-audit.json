@@ -16,16 +16,19 @@
    ]
   },
   {
-   "channel": "Instagram",
+   "channel": "CH3",
    "ok": false,
-   "score": 80,
-   "verdict": "NOT_PREMIUM_80",
-   "graded_at_utc": "2026-12-06T16:06:30.294279+00:00",
-   "subject": "IG-DAILY-LATEST",
+   "score": 15,
+   "verdict": "NOT_PREMIUM_15",
+   "graded_at_utc": "2026-12-06T16:06:32.799723+00:00",
+   "subject": "draft",
    "failed_criteria": [
-    "vertical_reel_format"
+    "base_quality_gate_pass",
+    "source_citations_present",
+    "hook_and_cta_structure",
+    "length_fit_shorts"
    ]
   }
  ],
- "updated_at_utc": "2026-12-06T16:06:30.294338+00:00"
+ "updated_at_utc": "2026-12-06T16:06:32.799800+00:00"
 }

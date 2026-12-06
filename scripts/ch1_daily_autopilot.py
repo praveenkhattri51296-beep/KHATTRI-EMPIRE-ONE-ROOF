@@ -42,6 +42,7 @@ from scripts import ch1_youtube_publish as publisher  # noqa: E402
 from scripts import ch1_stage1_autorun as stage1_autorun  # noqa: E402
 from scripts import ch1_publish_quota as publish_quota  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+from scripts import empire_premium_grade_gate as premium_grade_gate  # noqa: E402
 from scripts import telegram_render_dedup as render_dedup  # noqa: E402
 
 RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
@@ -116,6 +117,7 @@ def produce(
 
     manifest = _load_manifest()
     requested: list[dict[str, Any]] = []
+    premium_blocked: list[dict[str, Any]] = []
 
     jobs = [("long", scripts_result["long"], metadata["long"], video_assembler_module.LONG_SIZE)]
     for short_script, short_meta in zip(scripts_result["shorts"], metadata["shorts"]):
@@ -187,6 +189,37 @@ def produce(
                     "media_qc": media_qc,
                 }
 
+        # LAST AUTO STEP: premium grade gate (owner rule: 100/100 or it does
+        # not advance to approval). Fail-closed: below-100 renders are recorded
+        # and skipped, never sent for approval.
+        premium_report = premium_grade_gate.evaluate(
+            "CH1",
+            video_path=video_path if video_path.is_file() else None,
+            draft=json.loads(draft_qc_path.read_text(encoding="utf-8")) if draft_qc_path.is_file() else None,
+            extra={
+                "scene_image_prompts": assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None,
+                "narration_text": script["narration_text"],
+                "title": meta["title"],
+                "description": meta["description"],
+                "tags": (meta.get("tags") if isinstance(meta, dict) else None) or [],
+                "caption_chunks": assembly.get("chunks") if isinstance(assembly, dict) else None,
+            },
+        )
+        premium_grade_gate.record_audit({
+            "channel": "CH1",
+            "ok": premium_report.get("ok"),
+            "score": premium_report.get("score"),
+            "verdict": premium_report.get("verdict"),
+            "graded_at_utc": premium_report.get("graded_at_utc"),
+            "subject": slug,
+            "failed_criteria": [b["criterion"] for b in premium_report.get("breakdown", []) if not b["passed"]],
+        })
+        if not premium_report.get("ok"):
+            premium_blocked.append({"slug": slug, "score": premium_report.get("score"),
+                                    "failed": premium_report.get("breakdown") and [
+                                        b["criterion"] for b in premium_report["breakdown"] if not b["passed"]]})
+            continue  # not premium: no approval request for this video
+
         video_sha256 = publisher.sha256_file(video_path)
         dedup_check = render_dedup.check_render_eligibility(
             channel="ch1",
@@ -231,6 +264,7 @@ def produce(
         "dry_run": dry_run,
         "topic_id": scripts_result["topic_id"],
         "requested": requested,
+        "premium_blocked": premium_blocked,
         "stage1": stage1_result,
     }
 

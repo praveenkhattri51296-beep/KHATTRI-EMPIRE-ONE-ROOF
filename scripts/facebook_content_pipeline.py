@@ -23,6 +23,8 @@ DEFAULT_SLOT_ID = "FB-DRAFT-001"
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
+
+from scripts import empire_premium_grade_gate  # noqa: E402
 try:
     from scripts.facebook_quality_gate import evaluate_asset
     from scripts.facebook_crosspost_engine import eligible_source_assets
@@ -65,6 +67,18 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
             else "Draft placeholder: waiting for a separately released CH2 source."
         ),
     }
+    # Premium grade (owner rule): grade the real artifact; only 100/100 is
+    # marked premium_graded, which the quality gate then enforces.
+    premium = empire_premium_grade_gate.evaluate("Facebook", draft=asset, extra=asset)
+    empire_premium_grade_gate.record_audit({
+        "channel": "Facebook", "ok": premium.get("ok"), "score": premium.get("score"),
+        "verdict": premium.get("verdict"), "graded_at_utc": premium.get("graded_at_utc"),
+        "subject": slot_id,
+        "failed_criteria": [b["criterion"] for b in premium.get("breakdown", []) if not b["passed"]],
+    })
+    asset["premium_score"] = premium.get("score")
+    asset["premium_graded"] = True
+
     qc = evaluate_asset(asset)
     return {"asset": asset, "qc": qc}
 

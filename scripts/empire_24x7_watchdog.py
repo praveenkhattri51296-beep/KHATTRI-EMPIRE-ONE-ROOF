@@ -39,6 +39,7 @@ from scripts import (  # noqa: E402
     empire_auto_advance_engine,
     empire_free_gpu_bridge,
     empire_growth_self_repair_loop,
+    empire_premium_grade_gate,
     facebook_readiness_gate,
     instagram_readiness_gate,
     master_control_panel_gate,
@@ -462,6 +463,9 @@ def collect_snapshot(
     except Exception as exc:  # noqa: BLE001 - HUD must never crash on report failure
         advance = {"ok": False, "reason": f"exception:{type(exc).__name__}"}
 
+    # Latest premium grades (100/100 hard gate) per channel from premium-audit state.
+    premium_latest = empire_premium_grade_gate.latest_per_channel()
+
     return {
         "schema": "KHATTRI_EMPIRE_24X7_WATCHDOG_V2",
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -475,6 +479,7 @@ def collect_snapshot(
             "channel_readiness": advance.get("channel_readiness") or {},
             "machine_gates": advance.get("machine_gates") or {},
         },
+        "premium_latest": premium_latest,
         "honesty_boundaries": {
             "mutates_secrets": False,
             "calls_telegram_get_updates": False,
@@ -588,6 +593,22 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
             (
                 f"🎯 *AUTO-ADVANCE 100/100:* `CH1 {_sc('CH1')}` • `CH2 {_sc('CH2')}` • "
                 f"`CH3 {_sc('CH3')}` • `IG {_sc('Instagram')}` • `FB {_sc('Facebook')}`"
+            ),
+        )
+    # Premium hard-gate latest grades (owner rule: publish only at 100/100)
+    premium_latest = snapshot.get("premium_latest") or {}
+    if premium_latest:
+        def _pm(ch: str) -> str:
+            row = premium_latest.get(ch) or {}
+            sc = row.get("score")
+            ok = row.get("ok")
+            badge = "✅" if ok else "⚠️"
+            return f"{badge}{sc if sc is not None else '-'}"
+        lines.insert(
+            5,
+            (
+                f"💎 *PREMIUM GATE:* `CH1 {_pm('CH1')}` • `CH3 {_pm('CH3')}` • "
+                f"`IG {_pm('Instagram')}` • `FB {_pm('Facebook')}` • `CH2 {_pm('CH2')}`"
             ),
         )
     return "\n".join(lines)

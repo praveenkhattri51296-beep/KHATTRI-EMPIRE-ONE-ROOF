@@ -1,0 +1,20 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "channel": "Facebook",
+   "ok": false,
+   "score": 10,
+   "verdict": "NOT_PREMIUM_10",
+   "graded_at_utc": "2026-12-06T14:45:01.743057+00:00",
+   "subject": "FB-DRAFT-001",
+   "failed_criteria": [
+    "base_quality_gate_pass",
+    "muted_autoplay_hook_text",
+    "source_rights_cleared",
+    "ai_disclosure_present"
+   ]
+  }
+ ],
+ "updated_at_utc": "2026-12-06T14:45:01.743088+00:00"
+}

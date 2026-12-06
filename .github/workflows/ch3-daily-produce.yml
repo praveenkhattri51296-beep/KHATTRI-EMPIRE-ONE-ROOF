@@ -77,10 +77,12 @@ jobs:
           draft = sys.argv[1]
           fc = subprocess.run(["python3", "scripts/ch3_fact_check_gate.py", draft], capture_output=True, text=True)
           qg = subprocess.run(["python3", "scripts/ch3_quality_gate.py", draft], capture_output=True, text=True)
+          pg = subprocess.run(["python3", "scripts/empire_premium_grade_gate.py", "--channel", "CH3", "--draft", draft, "--record"], capture_output=True, text=True)
           fc_json = json.loads(fc.stdout) if fc.stdout.strip().startswith("{") else {"ok": False}
           qg_json = json.loads(qg.stdout) if qg.stdout.strip().startswith("{") else {"ok": False}
-          ready = bool(fc_json.get("ok") and qg_json.get("ok"))
-          print(json.dumps({"draft": draft, "ready_to_render": ready, "fact_check": fc_json, "quality_gate": qg_json}, indent=2))
+          pg_json = json.loads(pg.stdout) if pg.stdout.strip().startswith("{") else {"ok": False}
+          ready = bool(fc_json.get("ok") and qg_json.get("ok") and pg_json.get("ok"))
+          print(json.dumps({"draft": draft, "ready_to_render": ready, "fact_check": fc_json, "quality_gate": qg_json, "premium": pg_json}, indent=2))
           PY
           READY=$(python3 -c 'import json; print("true" if json.load(open("runtime/ch3-autopilot/preflight.json")).get("ready_to_render") else "false")')
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
@@ -170,7 +172,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "CH3 autopilot: persist topic rotation & dedup state [skip ci]" \
-            --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json
+            --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
 
       - name: Upload CH3 autopilot artifacts
         if: always()

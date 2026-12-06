@@ -16,19 +16,38 @@
    ]
   },
   {
-   "channel": "CH3",
+   "channel": "CH1",
    "ok": false,
-   "score": 15,
-   "verdict": "NOT_PREMIUM_15",
-   "graded_at_utc": "2026-12-06T16:06:32.799723+00:00",
-   "subject": "draft",
+   "score": 85,
+   "verdict": "NOT_PREMIUM_85",
+   "graded_at_utc": "2026-12-06T16:10:04.560802+00:00",
+   "subject": "dunning-kruger-long-0",
    "failed_criteria": [
-    "base_quality_gate_pass",
-    "source_citations_present",
-    "hook_and_cta_structure",
-    "length_fit_shorts"
+    "dark_psychology_script_structure"
+   ]
+  },
+  {
+   "channel": "CH1",
+   "ok": false,
+   "score": 85,
+   "verdict": "NOT_PREMIUM_85",
+   "graded_at_utc": "2026-12-06T16:11:11.721324+00:00",
+   "subject": "dunning-kruger-short-1",
+   "failed_criteria": [
+    "dark_psychology_script_structure"
+   ]
+  },
+  {
+   "channel": "CH1",
+   "ok": false,
+   "score": 85,
+   "verdict": "NOT_PREMIUM_85",
+   "graded_at_utc": "2026-12-06T16:12:26.299640+00:00",
+   "subject": "dunning-kruger-short-2",
+   "failed_criteria": [
+    "dark_psychology_script_structure"
    ]
   }
  ],
- "updated_at_utc": "2026-12-06T16:06:32.799800+00:00"
+ "updated_at_utc": "2026-12-06T16:12:26.299733+00:00"
 }

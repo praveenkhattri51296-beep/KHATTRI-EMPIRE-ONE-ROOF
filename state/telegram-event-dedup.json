@@ -72,6 +72,12 @@
       "status": "OK",
       "ts": 1796515828.719124
     },
+    "80f065f5d3da6b490d5c77c9": {
+      "event": "Pipeline Error",
+      "lane": "INSTAGRAM (@VELOCE_DESK)",
+      "status": "ERROR",
+      "ts": 1796525351.14541
+    },
     "855fcaa6ecc8915ae77b061d": {
       "event": "24x7 Reel Auto-Published",
       "lane": "INSTAGRAM (@VELOCE_DESK)",

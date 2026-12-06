@@ -36,8 +36,10 @@ if str(ROOT) not in sys.path:
 from scripts import (  # noqa: E402
     agent_hiring_board,
     ch3_readiness_gate,
+    empire_auto_advance_engine,
     empire_free_gpu_bridge,
     empire_growth_self_repair_loop,
+    empire_premium_grade_gate,
     facebook_readiness_gate,
     instagram_readiness_gate,
     master_control_panel_gate,
@@ -259,6 +261,15 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "total_video_views": int(analytics_sum.get("total_video_views") or 0),
             "mode": analytics_sum.get("mode") or "READY",
         },
+        "unlist_quorum": {
+            "armed": True,
+            "tracked_videos": int(analytics_sum.get("tracked_videos") or 0),
+            "mode": (
+                "ACTIVE_METRICS_MODE"
+                if int(analytics_sum.get("tracked_videos") or 0) > 0
+                else "ARMED_WAITING_LIVE_METRICS"
+            ),
+        },
         "free_gpu_bridge": {
             "mode": free_gpu.get("mode"),
             "remote_gpu_online": bool(free_gpu.get("remote_gpu_online")),
@@ -444,6 +455,17 @@ def collect_snapshot(
     }
     fingerprint = hashlib.sha256(json.dumps(state_core, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
+    # Live auto-advance scores (100/100 per channel) wiring.
+    # Read-only: reports built-engine results inside the watchdog HUD; never
+    # authorizes publish or mutates state.
+    try:
+        advance = empire_auto_advance_engine.evaluate()
+    except Exception as exc:  # noqa: BLE001 - HUD must never crash on report failure
+        advance = {"ok": False, "reason": f"exception:{type(exc).__name__}"}
+
+    # Latest premium grades (100/100 hard gate) per channel from premium-audit state.
+    premium_latest = empire_premium_grade_gate.latest_per_channel()
+
     return {
         "schema": "KHATTRI_EMPIRE_24X7_WATCHDOG_V2",
         "checked_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -452,6 +474,12 @@ def collect_snapshot(
         "workflows": workflows_status,
         "sovereign_intel": intel,
         "panel_ok": state_core["panel_ok"],
+        "auto_advance_scores": {
+            "ok": bool(advance.get("ok")),
+            "channel_readiness": advance.get("channel_readiness") or {},
+            "machine_gates": advance.get("machine_gates") or {},
+        },
+        "premium_latest": premium_latest,
         "honesty_boundaries": {
             "mutates_secrets": False,
             "calls_telegram_get_updates": False,
@@ -553,6 +581,36 @@ def format_scifi_hud(snapshot: dict[str, Any], *, mode: str = "AUTO_WATCHDOG") -
         ),
         f"👁️ `View-Only • Zero Manual` • `{mode}` • `SIG:{snapshot.get('fingerprint', '0000')}`",
     ]
+    # Live 100/100 auto-advance scores (built engine, wired into HUD)
+    adv = snapshot.get("auto_advance_scores") or {}
+    adv_ready = adv.get("channel_readiness") or {}
+    if adv.get("ok") and adv_ready:
+        def _sc(ch: str) -> str:
+            row = adv_ready.get(ch) or {}
+            return str(row.get("score") or row.get("state") or "-")
+        lines.insert(
+            4,
+            (
+                f"🎯 *AUTO-ADVANCE 100/100:* `CH1 {_sc('CH1')}` • `CH2 {_sc('CH2')}` • "
+                f"`CH3 {_sc('CH3')}` • `IG {_sc('Instagram')}` • `FB {_sc('Facebook')}`"
+            ),
+        )
+    # Premium hard-gate latest grades (owner rule: publish only at 100/100)
+    premium_latest = snapshot.get("premium_latest") or {}
+    if premium_latest:
+        def _pm(ch: str) -> str:
+            row = premium_latest.get(ch) or {}
+            sc = row.get("score")
+            ok = row.get("ok")
+            badge = "✅" if ok else "⚠️"
+            return f"{badge}{sc if sc is not None else '-'}"
+        lines.insert(
+            5,
+            (
+                f"💎 *PREMIUM GATE:* `CH1 {_pm('CH1')}` • `CH3 {_pm('CH3')}` • "
+                f"`IG {_pm('Instagram')}` • `FB {_pm('Facebook')}` • `CH2 {_pm('CH2')}`"
+            ),
+        )
     return "\n".join(lines)
 
 

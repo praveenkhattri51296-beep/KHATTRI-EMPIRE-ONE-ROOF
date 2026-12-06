@@ -56,6 +56,15 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
     if isinstance(text, str) and fearbait_terms(text):
         failures.append("page post text contains a banned fear/diagnosis-bait term")
 
+    # Premium additions (owner rule: 100/100 or it does not advance).
+    post_text = asset.get("page_post_text")
+    if not isinstance(post_text, str) or len(post_text.strip()) < 40:
+        failures.append("premium: page post text too thin for a premium first post")
+    if not isinstance(asset.get("page_post_hook"), str) or not asset.get("page_post_hook", "").strip():
+        failures.append("premium: no muted-autoplay 3s hook line present")
+    if asset.get("premium_graded") is not True:
+        failures.append("premium: asset has not been graded by empire_premium_grade_gate")
+
     return {"ok": not failures, "failures": failures}
 
 

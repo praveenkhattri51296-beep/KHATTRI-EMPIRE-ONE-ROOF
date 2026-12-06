@@ -2,9 +2,11 @@
   "slot_id": "FB-DRAFT-001",
   "generated_by": "facebook_content_pipeline_v1",
   "draft_placeholder": true,
-  "source_channel": "CH2",
+  "source_channel": null,
   "source_rights_cleared": false,
   "source_qc_state": "pending",
-  "captions_attached": true,
-  "page_post_text": "New clip from CH2 — watch now."
+  "captions_attached": false,
+  "page_post_text": "Draft placeholder: waiting for a separately released CH2 source.",
+  "premium_score": 10,
+  "premium_graded": true
 }

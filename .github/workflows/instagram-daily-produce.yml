@@ -78,10 +78,18 @@ jobs:
           import json, sys
           from pathlib import Path
           from scripts import instagram_quality_gate
+          from scripts import empire_premium_grade_gate
           draft_path = Path(sys.argv[1])
           draft = json.loads(draft_path.read_text(encoding="utf-8"))
           qg = instagram_quality_gate.evaluate_asset(draft)
-          print(json.dumps({"draft": str(draft_path), "ready_to_render": bool(qg.get("ok")), "quality_gate": qg}, indent=2))
+          premium = empire_premium_grade_gate.evaluate("Instagram", draft=draft, extra=draft)
+          empire_premium_grade_gate.record_audit({
+              "channel": "Instagram", "ok": premium.get("ok"), "score": premium.get("score"),
+              "verdict": premium.get("verdict"), "graded_at_utc": premium.get("graded_at_utc"),
+              "subject": str(draft.get("slot_id") or draft_path.stem),
+              "failed_criteria": [b["criterion"] for b in premium.get("breakdown", []) if not b["passed"]],
+          })
+          print(json.dumps({"draft": str(draft_path), "ready_to_render": bool(qg.get("ok")) and bool(premium.get("ok")), "quality_gate": qg, "premium": premium}, indent=2))
           PY
           READY=$(python3 -c 'import json; print("true" if json.load(open("runtime/instagram-autopilot/preflight.json")).get("ready_to_render") else "false")')
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
@@ -174,7 +182,7 @@ jobs:
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
             --message "Instagram autopilot: persist topic rotation & dedup state [skip ci]" \
-            --files state/instagram-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json
+            --files state/instagram-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
 
       - name: Upload Instagram autopilot artifacts
         if: always()

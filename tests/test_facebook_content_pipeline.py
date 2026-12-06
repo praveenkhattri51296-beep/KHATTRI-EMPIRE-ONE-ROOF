@@ -81,6 +81,8 @@ class TestFacebookContentPipeline(unittest.TestCase):
             self.assertTrue(recommendation["review_required"])
             self.assertTrue(recommendation["page_post_text_preserved"])
             self.assertEqual(recommendation["post_text"].splitlines()[0], recommendation["hook"])
+            self.assertEqual(decision["asset"]["page_post_hook"], recommendation["hook"])
+            self.assertEqual(decision["asset"]["muted_hook"], recommendation["hook"])
             self.assertEqual(recommendation["hook"], release["facebook_post_text"].split(".", 1)[0] + ".")
             self.assertTrue(decision["asset"]["captions_attached"])
             seo = decision["asset"]["caption_seo"]

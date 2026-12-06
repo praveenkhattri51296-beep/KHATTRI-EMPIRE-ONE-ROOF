@@ -52,6 +52,12 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             self.assertIn("report", draft1["hook"].casefold())
             self.assertIn("Artemis II", draft1["hook"])
             self.assertNotIn("you need to see", draft1["hook"].casefold())
+            seo = draft1["caption_seo"]
+            self.assertEqual(seo["channel_id"], "CH3")
+            self.assertEqual(seo["source_channel"], "CH3")
+            self.assertEqual(seo["seo_title"], draft1["title"])
+            self.assertEqual(seo["caption"], draft1["caption"])
+            self.assertIn("Artemis", " ".join(seo["search_terms"]))
             fc = ch3_fact_check_gate.evaluate_asset(draft1)
             self.assertTrue(fc["ok"], fc)
             vi = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))
@@ -109,6 +115,26 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 pre = ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
             self.assertEqual(pre["readiness_score"], "100/100")
 
+            valid_draft = json.loads(draft_path.read_text(encoding="utf-8"))
+            wrong_channel_draft = {
+                **valid_draft,
+                "caption_seo": {**valid_draft["caption_seo"], "source_channel": "CH2"},
+            }
+            voice_identity = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))
+            wrong_channel_report = ch3_quality_gate.evaluate_asset(
+                wrong_channel_draft,
+                voice_identity=voice_identity,
+                root=root,
+            )
+            self.assertFalse(wrong_channel_report["ok"])
+            self.assertTrue(any("caption_seo" in failure and "source-channel" in failure for failure in wrong_channel_report["failures"]))
+
+            missing_seo_draft = dict(valid_draft)
+            missing_seo_draft.pop("caption_seo")
+            draft_path.write_text(json.dumps(missing_seo_draft), encoding="utf-8")
+            with self.assertRaisesRegex(ch3_youtube_publish.Ch3PublishRefused, "caption/SEO package failed"):
+                ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
+
     def test_ch3_youtube_publish_records_real_outbox_on_resumable_upload(self) -> None:
         class _Resp:
             def __init__(self, data: dict, headers: dict | None = None) -> None:
@@ -149,12 +175,17 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             video_path = root / "short.mp4"
             video_path.write_bytes(b"fake-mp4-binary-payload-ch3")
             outbox_dir = Path(tempfile.mkdtemp(prefix="ch3-outbox-test-"))
+            uploaded_metadata: list[dict] = []
 
             def fake_urlopen(req, timeout=30):
                 url = req.full_url if hasattr(req, "full_url") else str(req)
                 if "oauth2.googleapis.com/token" in url:
                     return _Resp({"access_token": "tok_ch3"})
                 if "uploadType=resumable" in url:
+                    body = getattr(req, "data", None)
+                    if not isinstance(body, bytes):
+                        raise AssertionError("YouTube resumable metadata request did not contain JSON bytes")
+                    uploaded_metadata.append(json.loads(body.decode("utf-8")))
                     return _Resp({}, headers={"Location": "https://upload.example.invalid/session1"})
                 if "upload.example.invalid/session1" in url:
                     return _Resp({"id": "yt_short_999", "snippet": {"channelId": "UC_CH3"}})
@@ -176,6 +207,16 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             self.assertTrue(out["published"])
             self.assertEqual(out["video_id"], "yt_short_999")
             self.assertTrue((outbox_dir / "CH3.json").is_file())
+
+            self.assertEqual(len(uploaded_metadata), 1)
+            uploaded_snippet = uploaded_metadata[0]["snippet"]
+            uploaded_draft = json.loads(draft_path.read_text(encoding="utf-8"))
+            seo = uploaded_draft["caption_seo"]
+            self.assertEqual(seo["channel_id"], "CH3")
+            self.assertEqual(seo["source_channel"], "CH3")
+            self.assertEqual(uploaded_snippet["title"], seo["seo_title"])
+            self.assertEqual(uploaded_snippet["description"], seo["caption"])
+            self.assertEqual(uploaded_snippet["tags"], seo["search_terms"])
 
 
 if __name__ == "__main__":

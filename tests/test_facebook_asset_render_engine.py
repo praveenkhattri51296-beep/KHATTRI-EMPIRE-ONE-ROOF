@@ -83,6 +83,8 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             recommendation = manifest_doc["facebook_copy_recommendation"]
             self.assertEqual(manifest_doc["page_post_text"], source["facebook_post_text"])
             self.assertEqual(recommendation["post_text"].splitlines()[0], recommendation["hook"])
+            self.assertEqual(manifest_doc["page_post_hook"], recommendation["hook"])
+            self.assertEqual(manifest_doc["muted_hook"], recommendation["hook"])
             self.assertTrue(recommendation["page_post_text_preserved"])
             self.assertNotEqual(result["video_sha256"], source["source_video_sha256"])
             self.assertTrue((root / "facebook/production/first-post-manifest.json").is_file())

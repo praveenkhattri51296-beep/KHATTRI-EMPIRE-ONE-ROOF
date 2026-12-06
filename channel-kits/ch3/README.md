@@ -13,7 +13,7 @@ This account-independent kit prepares a distinct, disclosed-AI research desk. It
 
 ## Caption/SEO and branding
 
-The live-feed producer adds a CH3-bound `caption_seo` package; CH3 quality/publish preflight validates it, and the YouTube publisher uses its title, caption, and source-derived search terms. This is packaging only—not factual verification, live trend analytics, guaranteed reach, or publish approval. The original 1024×1024 circular-crop-safe profile-picture proposal is `channel-kits/ch3/branding/profile-picture.png`.
+The live-feed producer adds a CH3-bound `caption_seo` package; CH3 quality/publish preflight validates it, and the YouTube publisher uses its title, caption, and source-derived search terms. This is packaging only—not factual verification, live trend analytics, guaranteed reach, or publish approval. The owner-selected DeepTrace profile picture is staged at `channel-kits/ch3/branding/profile-picture.png` (1024×1024) and channel banner at `channel-kits/ch3/branding/channel-banner.png` (2048×1152). The owner reports applying them to CH3; this checkout cannot independently verify the live channel state. The kit records the owner-reported status in `branding.asset_state`.
 
 ## Explicit current state
 

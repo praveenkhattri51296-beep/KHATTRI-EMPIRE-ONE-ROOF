@@ -355,8 +355,8 @@ def render_facebook_variant(
         # Premium gate binding (owner rule: 100/100 or it does not advance).
         # The local variant inherits the upstream pipeline's premium grade;
         # an ungraded source honestly fails the gate here (fail-closed).
-        "page_post_hook": caption_seo["hook"],
-        "muted_hook": caption_seo["hook"],
+        "page_post_hook": copy_recommendation.get("hook"),
+        "muted_hook": copy_recommendation.get("hook"),
         "premium_graded": source.get("premium_graded") is True,
     }
     qc = facebook_quality_gate.evaluate_asset(manifest)

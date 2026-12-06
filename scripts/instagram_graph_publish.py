@@ -39,6 +39,7 @@ from scripts import instagram_quality_gate  # noqa: E402
 from scripts import instagram_readiness_gate  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
 from scripts import telegram_render_dedup  # noqa: E402
+from scripts.viral_caption_seo_framework import validate_caption_seo_package  # noqa: E402
 
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
 RUPLOAD_BASE = "https://rupload.facebook.com/ig-api-upload/v21.0"
@@ -126,6 +127,13 @@ def publish_reel(
     qg = instagram_quality_gate.evaluate_asset(draft)
     if not qg.get("ok"):
         raise InstagramPublishRefused(f"instagram_quality_gate failed: {qg.get('failures')}")
+    seo_report = validate_caption_seo_package(
+        draft.get("caption_seo"),
+        expected_channel="Instagram",
+        expected_caption=draft.get("caption") if isinstance(draft.get("caption"), str) else None,
+    )
+    if not seo_report.get("ok"):
+        raise InstagramPublishRefused(f"Instagram caption/SEO package failed: {seo_report.get('failures')}")
     if draft.get("disclosed_as_ai") is not True:
         raise InstagramPublishRefused("disclosed_as_ai must be true")
     if os.environ.get("IG_PUBLISH_AUTHORIZED", "").strip().lower() != "true":

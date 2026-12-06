@@ -64,14 +64,30 @@ class TestFacebookContentPipeline(unittest.TestCase):
                 "source_channel": "CH2",
                 "rights_cleared": True,
                 "source_qc_state": "pass",
-                "facebook_post_text": "Released Facebook post copy.",
+                "facebook_post_text": (
+                    "Toonbaazi ki monsoon mystery mein Golu ko ek secret chunna hai. "
+                    "Aapko pehla clue kaunsa dikha?"
+                ),
             }
             with patch.object(engine, "eligible_source_assets", return_value=[release]):
                 decision = engine.build_draft(root)
             self.assertTrue(decision["asset"]["source_rights_cleared"])
             self.assertEqual(decision["asset"]["source_channel"], "CH2")
             self.assertEqual(decision["asset"]["page_post_text"], release["facebook_post_text"])
+            self.assertEqual(decision["asset"]["source_page_post_text"], release["facebook_post_text"])
+            recommendation = decision["asset"]["facebook_copy_recommendation"]
+            self.assertEqual(recommendation["state"], "READY_FOR_REVIEW")
+            self.assertTrue(recommendation["recommendation_only"])
+            self.assertTrue(recommendation["review_required"])
+            self.assertTrue(recommendation["page_post_text_preserved"])
+            self.assertEqual(recommendation["post_text"].splitlines()[0], recommendation["hook"])
+            self.assertEqual(recommendation["hook"], release["facebook_post_text"].split(".", 1)[0] + ".")
             self.assertTrue(decision["asset"]["captions_attached"])
+            seo = decision["asset"]["caption_seo"]
+            self.assertEqual(seo["channel_id"], "Facebook")
+            self.assertEqual(seo["source_channel"], "CH2")
+            self.assertTrue(seo["seo_title"])
+            self.assertNotEqual(seo["caption"], decision["asset"]["page_post_text"])
             self.assertFalse(decision["qc"]["ok"])  # it is still a draft placeholder
 
     def test_run_writes_draft_file(self):

@@ -27,8 +27,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
     from scripts.content_safety_checks import fearbait_terms
+    from scripts.viral_caption_seo_framework import validate_caption_seo_package
 except ModuleNotFoundError:
     from content_safety_checks import fearbait_terms
+    from viral_caption_seo_framework import validate_caption_seo_package
 
 
 def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
@@ -64,6 +66,13 @@ def evaluate_asset(asset: dict[str, Any]) -> dict[str, Any]:
         failures.append("premium: no muted-autoplay 3s hook line present")
     if asset.get("premium_graded") is not True:
         failures.append("premium: asset has not been graded by empire_premium_grade_gate")
+
+    if "caption_seo" in asset:
+        seo_report = validate_caption_seo_package(
+            asset.get("caption_seo"),
+            expected_channel="Facebook",
+        )
+        failures.extend(f"caption_seo: {failure}" for failure in seo_report["failures"])
 
     return {"ok": not failures, "failures": failures}
 

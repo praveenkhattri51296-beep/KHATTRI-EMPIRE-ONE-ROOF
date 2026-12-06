@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import ch3_fact_check_gate, ch3_quality_gate  # noqa: E402
+from scripts import ch3_fact_check_gate, ch3_quality_gate, viral_caption_seo_framework  # noqa: E402
 from scripts.content_safety_checks import fearbait_terms  # noqa: E402
 
 ROTATION_STATE_REL = Path("state/ch3-topic-rotation.json")
@@ -178,11 +178,13 @@ def build_ch3_draft_from_item(
     except (TypeError, ValueError):
         edition_index = 1
 
-    clean_title_short = _smart_cut(title, 62)
+    clean_title_short = _smart_cut(title, 32)
+    clean_source_short = _smart_cut(source_name, 16)
+    clean_detail = _smart_cut(fact_1, 40)
     hook_templates = (
-        f"You need to see what {source_name} just revealed: {clean_title_short}.",
-        f"Here is what you probably missed from {source_name}: {clean_title_short}.",
-        f"Look closely at what you are about to see from {source_name}: {clean_title_short}.",
+        f"What can you infer from {clean_source_short}'s report on {clean_title_short}? {clean_detail}",
+        f"What should you look for in {clean_title_short}? {clean_source_short} reports: {clean_detail}",
+        f"What would you verify first in {clean_title_short}? {clean_source_short} reports: {clean_detail}",
     )
     hook = _smart_cut(hook_templates[(edition_index - 1) % len(hook_templates)], 120)
     fact_4 = _smart_cut(
@@ -239,9 +241,9 @@ def build_ch3_draft_from_item(
         {
             "shot_id": 6,
             "beat": "takeaway",
-            "on_screen": "FOLLOW DEEPTRACE",
-            "caption": "Follow DeepTrace for daily breakthroughs in science and tech.",
-            "narration": "Follow DeepTrace for daily breakthroughs in science and technology.",
+            "on_screen": "FOLLOW CH3 DESK",
+            "caption": "Follow CH3 Research Desk for source-led explainers.",
+            "narration": "Follow CH3 Research Desk for source-led explainers.",
             "image_prompt": f"Minimalist dark research desk overlooking glowing starfield or skyline representing {title}, cinematic 9:16",
             "editorial_query": title,
         },
@@ -249,11 +251,23 @@ def build_ch3_draft_from_item(
 
     short_title = f"{_smart_cut(title, 88)} #Shorts"
     caption = (
-        f"{title}\n\n"
+        f"{hook}\n\n"
         f"{summary}\n\n"
         f"Source: {url}\n"
-        "Produced by DeepTrace (CH3 Research Desk) using disclosed AI narration & automated source logging.\n"
-        "#Shorts #DeepTrace #Science #TechNews #Documentary #VerifiedSource"
+        "Produced by CH3 Research Desk using disclosed AI narration and automated source logging.\n"
+        "#Shorts #CH3ResearchDesk #Science #TechNews #Explainer"
+    )
+    logline = (
+        f"AI-assisted CH3 Research Desk briefing summarizing primary-source reporting "
+        f"from {source_name} on: {title}. Source coverage is provided; factual accuracy still needs independent review."
+    )
+    caption_seo = viral_caption_seo_framework.build_caption_seo(
+        "CH3",
+        title=short_title,
+        hook=hook,
+        body=summary,
+        caption=caption,
+        source_channel="CH3",
     )
 
     draft = {
@@ -266,11 +280,10 @@ def build_ch3_draft_from_item(
         "generated_at": now_dt.isoformat(),
         "draft_placeholder": False,
         "hook": hook,
-        "logline": (
-            f"DeepTrace Research Desk AI-narrated briefing summarizing primary source reporting "
-            f"from {source_name} on: {title}."
-        ),
-        "caption": caption,
+        "logline": logline,
+        "caption": caption_seo["caption"],
+        "caption_seo": caption_seo,
+        "cta": caption_seo["cta"],
         "shots": shots,
         "voice_roles": [host_name],
         "rights_cleared": True,

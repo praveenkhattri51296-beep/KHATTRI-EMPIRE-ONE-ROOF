@@ -154,13 +154,14 @@ jobs:
               "control_gate_state": control["overall"],
               "publish_gate_state": authority["state"],
               "blocker_count": len(blockers),
+              "publisher_adapter_code_present": (root / "scripts/ch2_youtube_publish.py").is_file(),
               "publish_authorized": False,
               "publishing_performed": False,
           }))
           PY
 
   facebook_preflight:
-    name: Facebook separate-team CH2-release preflight (no Meta publisher)
+    name: Facebook separate-team CH2-release preflight (publisher code; binding/authorization off)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -186,6 +187,7 @@ jobs:
           import os
           from pathlib import Path
           from scripts.channel_kit_operations_gate import evaluate
+          from scripts.channel_kit_lane_gate import classify
           report = evaluate(Path.cwd(), channel="Facebook")
           if report.get("contracts_valid") is not True:
               raise SystemExit("Facebook team/source-release contracts are invalid; see the roof audit")
@@ -194,27 +196,26 @@ jobs:
               raise SystemExit("Facebook kit status is missing or ambiguous")
           row = rows[0]
           issues = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
-          text = " ".join(str(item).casefold() for item in issues)
-          if any(term in text for term in ("source-release", "blocked upstream", "ch2 review", "rights gate")):
-              state = "BLOCKED_NO_VERIFIED_CH2_RELEASE"
-          elif any("publisher" not in str(item).casefold() and "24/7 runtime" not in str(item).casefold() for item in issues):
-              state = "BLOCKED_FACEBOOK_PRODUCTION_NOT_READY"
-          else:
-              state = "BLOCKED_NO_FACEBOOK_PUBLISHER"
+          state, blocker_count = classify("Facebook", row)
+          publisher_entrypoint_present = not any(
+              "facebook graph api publisher entrypoint is not implemented" in str(item).casefold()
+              for item in issues
+          )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"state={state}\n")
           print(json.dumps({
               "state": state,
               "team_boundary": "FACEBOOK_TEAM_AND_TOOLCHAIN_SEPARATE_FROM_CH2",
               "source_boundary": "CH2_HASH_BOUND_RELEASE_ONLY",
-              "blocker_count": len(issues),
+              "blocker_count": blocker_count,
+              "publisher_entrypoint_present": publisher_entrypoint_present,
               "publish_authorized": False,
               "publishing_performed": False,
           }))
           PY
 
   instagram_preflight:
-    name: Instagram independent-content preflight (no publisher)
+    name: Instagram independent-content preflight (publisher code; binding/authorization off)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -240,22 +241,32 @@ jobs:
           import os
           from pathlib import Path
           from scripts.channel_kit_operations_gate import evaluate
+          from scripts.channel_kit_lane_gate import classify
           report = evaluate(Path.cwd(), channel="Instagram")
-          row = report["channels"][0]
+          rows = [row for row in report.get("channels", []) if row.get("channel") == "Instagram"]
+          if len(rows) != 1:
+              raise SystemExit("Instagram kit status is missing or ambiguous")
+          row = rows[0]
           blockers = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
-          non_publisher_blockers = [
-              item for item in blockers
-              if "24/7 runtime" not in str(item).casefold()
-              and "graph api publisher and account binding" not in str(item).casefold()
-          ]
-          state = "BLOCKED_INDEPENDENT_CONTENT_NOT_READY" if non_publisher_blockers else "BLOCKED_NO_INSTAGRAM_PUBLISHER"
+          state, blocker_count = classify("Instagram", row)
+          publisher_entrypoint_present = not any(
+              "instagram graph api publisher entrypoint is not implemented" in str(item).casefold()
+              for item in blockers
+          )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"state={state}\n")
-          print(json.dumps({"state": state, "blocker_count": len(blockers), "source_channels": [], "publishing_performed": False}))
+          print(json.dumps({
+              "state": state,
+              "blocker_count": blocker_count,
+              "source_channels": [],
+              "publisher_entrypoint_present": publisher_entrypoint_present,
+              "publish_authorized": False,
+              "publishing_performed": False,
+          }))
           PY
 
   ch3_preflight:
-    name: CH3 independent research and fact-check preflight (no publisher)
+    name: CH3 independent research and fact-check preflight (publisher code; binding/authorization off)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -281,21 +292,28 @@ jobs:
           import os
           from pathlib import Path
           from scripts.channel_kit_operations_gate import evaluate
+          from scripts.channel_kit_lane_gate import classify
           report = evaluate(Path.cwd(), channel="CH3")
-          row = report["channels"][0]
+          rows = [row for row in report.get("channels", []) if row.get("channel") == "CH3"]
+          if len(rows) != 1:
+              raise SystemExit("CH3 kit status is missing or ambiguous")
+          row = rows[0]
           blockers = row.get("kit_issues", []) + row.get("implementation_gaps", []) + row.get("operational_blockers", [])
-          text = [str(item).casefold() for item in blockers]
-          if any("trend feed" in item or "research feed" in item for item in text):
-              state = "BLOCKED_NO_LIVE_RESEARCH_FEED"
-          elif any("fact verification" in item or "independent fact-check" in item for item in text):
-              state = "BLOCKED_INDEPENDENT_FACT_CHECK"
-          elif any("publisher" in item for item in text):
-              state = "BLOCKED_NO_CH3_PUBLISHER"
-          else:
-              state = "BLOCKED_CH3_PREREQUISITES"
+          state, blocker_count = classify("CH3", row)
+          publisher_entrypoint_present = not any(
+              "ch3 youtube publisher entrypoint is not implemented" in str(item).casefold()
+              for item in blockers
+          )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"state={state}\n")
-          print(json.dumps({"state": state, "blocker_count": len(blockers), "external_fetch_performed": False, "publishing_performed": False}))
+          print(json.dumps({
+              "state": state,
+              "blocker_count": blocker_count,
+              "publisher_entrypoint_present": publisher_entrypoint_present,
+              "publish_authorized": False,
+              "external_fetch_performed": False,
+              "publishing_performed": False,
+          }))
           PY
 
   trading_lock:

@@ -20,12 +20,14 @@
     {"role": "instagram_editorial_planner", "entrypoint": "scripts/instagram_content_pipeline.py", "responsibility": "Use Instagram's own persona and platform-native editorial calendar; do not import CH3 drafts."},
     {"role": "reels_visual_and_caption_producer", "entrypoint": "scripts/instagram_asset_render_engine.py", "responsibility": "Render an original text-only preview under the local previews directory; it is never a production Reel or rights receipt."},
     {"role": "disclosure_and_quality_guardian", "entrypoint": "scripts/instagram_quality_gate.py", "responsibility": "Validate isolated copy, visible AI disclosure, exact declared asset hashes and production render metadata; it cannot prove rights or factual accuracy."},
-    {"role": "local_queue_authority_guardian", "entrypoint": "scripts/instagram_posting_automation.py", "responsibility": "Default is read-only; explicit mode only creates a local queue after QC. No Meta API publisher or external post exists."}
+    {"role": "local_queue_authority_guardian", "entrypoint": "scripts/instagram_posting_automation.py", "responsibility": "Default is read-only; explicit mode only creates a local queue after QC and never calls Meta."},
+    {"role": "publish_authority_guardian", "entrypoint": "scripts/instagram_graph_publish.py", "responsibility": "Validate the exact caption/SEO package and require explicit authorization, real media QC and channel-scoped Instagram credentials; no account binding is provisioned."}
   ],
   "security_gates": [
     "scripts/instagram_quality_gate.py",
     "scripts/instagram_posting_automation.py",
-    "scripts/instagram_readiness_gate.py"
+    "scripts/instagram_readiness_gate.py",
+    "scripts/instagram_graph_publish.py"
   ],
   "scheduler": {
     "workflow": ".github/workflows/non-ch1-channel-kit-operations.yml",
@@ -34,16 +36,19 @@
     "workflow_scope": "periodic operations-readiness report only"
   },
   "publishing": {
-    "publisher": null,
+    "publisher": "scripts/instagram_graph_publish.py",
     "default_enabled": false,
-    "owner_authorization_contract": "not yet provisioned",
-    "required_environment_names": [],
-    "privacy_default": "local-only queue; no network publishing path exists"
+    "owner_authorization_contract": "IG_PUBLISH_AUTHORIZED must be true; an Instagram account binding still requires separate owner approval",
+    "owner_approved_account_binding": false,
+    "required_environment_names": ["IG_PUBLISH_AUTHORIZED", "IG_GRAPH_ACCESS_TOKEN", "IG_BUSINESS_ACCOUNT_ID"],
+    "privacy_default": "fail-closed; Meta Graph publisher is disabled unless explicit authorization, account binding and channel-scoped credentials are configured"
   },
   "runtime_requirements": [
     "A non-placeholder Instagram editorial source and the channel's own rights ledger.",
     "A real 1080x1920 production Reel with verified exact-asset rights; the current renderer creates previews only.",
-    "A Meta publishing adapter, owner-approved Instagram account binding and channel-scoped secrets.",
+    "The fail-closed Meta Graph adapter is implemented; an owner-approved Instagram account binding and channel-scoped credentials must still be provisioned.",
     "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
-  ]
+  ],
+  "caption_seo": {"framework": "scripts/viral_caption_seo_framework.py", "policy": "config/viral-caption-seo-policy.json", "profile": "config/instagram-caption-seo-profile.json", "output_field": "caption_seo", "viral_outcome_guaranteed": false, "publishing_enabled": false},
+  "branding": {"profile_picture": "channel-kits/instagram/branding/profile-picture.png", "format": "PNG", "dimensions": [1024, 1024], "crop_safe": "Centered mark; keep all key detail inside a 72% circular-crop-safe area."}
 }

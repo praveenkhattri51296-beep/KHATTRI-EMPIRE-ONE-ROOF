@@ -28,9 +28,11 @@ from scripts import empire_premium_grade_gate  # noqa: E402
 try:
     from scripts.facebook_quality_gate import evaluate_asset
     from scripts.facebook_crosspost_engine import eligible_source_assets
+    from scripts.viral_caption_seo_framework import build_caption_seo, build_facebook_post_recommendation
 except ModuleNotFoundError:
     from facebook_quality_gate import evaluate_asset
     from facebook_crosspost_engine import eligible_source_assets
+    from viral_caption_seo_framework import build_caption_seo, build_facebook_post_recommendation
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -54,18 +56,45 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
     source = verified_sources[0] if verified_sources else None
     source_channel = "CH2" if source is not None else None
 
+    caption_seo = None
+    source_page_post_text = None
+    page_post_hook = None
+    copy_recommendation = None
+    page_post_text = "Draft placeholder: waiting for a separately released CH2 source."
+    if source is not None:
+        source_page_post_text = str(source["facebook_post_text"])
+        # Curate a separate source-only recommendation; never rewrite the
+        # released CH2 page_post_text on Facebook's behalf.
+        copy_recommendation = build_facebook_post_recommendation(source_page_post_text)
+        caption_seo = build_caption_seo(
+            "Facebook",
+            title=source_page_post_text,
+            hook=source_page_post_text,
+            body=source_page_post_text,
+            caption=source_page_post_text,
+            source_channel="CH2",
+        )
+        page_post_hook = caption_seo["hook"]
+        # Keep the release-bound page_post_text exact. The framework's
+        # caption/hashtag/CTA variant is a Facebook-native recommendation;
+        # changing the release copy needs a separate source-contract review.
+        page_post_text = source_page_post_text
+
     asset = {
         "slot_id": slot_id,
-        "generated_by": "facebook_content_pipeline_v1",
+        "generated_by": "facebook_content_pipeline_v2_caption_seo",
         "draft_placeholder": True,
         "source_channel": source_channel,
         "source_rights_cleared": source is not None,
         "source_qc_state": "pass" if source is not None else "pending",
         "captions_attached": source is not None,
-        "page_post_text": (
-            source["facebook_post_text"] if source is not None
-            else "Draft placeholder: waiting for a separately released CH2 source."
-        ),
+        "source_page_post_text": source_page_post_text,
+        "page_post_text": page_post_text,
+        "page_post_hook": page_post_hook,
+        "muted_hook": page_post_hook,
+        "facebook_copy_recommendation": copy_recommendation,
+        "caption_seo": caption_seo,
+        "caption_seo_state": "READY_FOR_CHANNEL_QC" if caption_seo is not None else "BLOCKED_SOURCE_RELEASE_REQUIRED",
     }
     # Premium grade (owner rule): grade the real artifact; only 100/100 is
     # marked premium_graded, which the quality gate then enforces.

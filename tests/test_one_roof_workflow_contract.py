@@ -157,6 +157,29 @@ class OneRoofWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("facebook_posting_automation", block)
         self.assertNotIn("Meta API", block)
 
+    def test_publisher_entrypoints_are_not_mislabeled_as_missing(self):
+        expected = {
+            "facebook_preflight": "Facebook separate-team CH2-release preflight (publisher code; binding/authorization off)",
+            "instagram_preflight": "Instagram independent-content preflight (publisher code; binding/authorization off)",
+            "ch3_preflight": "CH3 independent research and fact-check preflight (publisher code; binding/authorization off)",
+        }
+        for job_name, title in expected.items():
+            with self.subTest(job=job_name):
+                block = self.jobs[job_name]
+                self.assertIn(f"name: {title}", block)
+                self.assertIn("from scripts.channel_kit_lane_gate import classify", block)
+                self.assertIn('"publisher_entrypoint_present": publisher_entrypoint_present', block)
+                self.assertIn('"publish_authorized": False', block)
+                self.assertIn('"publishing_performed": False', block)
+        self.assertNotIn("no Meta publisher", self.raw)
+        self.assertNotIn("preflight (no publisher)", self.raw)
+        for stale in (
+            "BLOCKED_NO_FACEBOOK_PUBLISHER",
+            "BLOCKED_NO_INSTAGRAM_PUBLISHER",
+            "BLOCKED_NO_CH3_PUBLISHER",
+        ):
+            self.assertNotIn(stale, self.raw)
+
     def test_expected_ch2_holds_are_reported_without_failing_the_workflow_job(self):
         block = self.jobs["ch2_preflight"]
         self.assertIn("from scripts.ch2_control_gate import evaluate as evaluate_control", block)
@@ -165,6 +188,7 @@ class OneRoofWorkflowContractTests(unittest.TestCase):
         self.assertIn('control.get("overall") not in {"READY", "BLOCKED"}', block)
         self.assertIn('authority.get("publish_authorized") is not False', block)
         self.assertIn('authority.get("publishing_performed") is not False', block)
+        self.assertIn('"publisher_adapter_code_present": (root / "scripts/ch2_youtube_publish.py").is_file()', block)
         self.assertIn('state = "GATES_READY_PUBLISH_NOT_RUN" if row.get("state") == "READY" else "BLOCKED"', block)
         self.assertNotIn("python3 scripts/ch2_control_gate.py", block)
         self.assertNotIn("python3 scripts/ch2_publish_authority_gate.py", block)

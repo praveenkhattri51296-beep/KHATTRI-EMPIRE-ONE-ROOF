@@ -2,8 +2,9 @@
 """Read-only guard that keeps CH3 publishing disabled until real setup exists.
 
 This is an authority preflight, not a YouTube publisher. It reads only the
-public kit contract; it never loads secrets, performs an API call, or writes a
-release. A valid local contract still reports publishing unavailable.
+public kit contract and checks the fixed local publisher entrypoint; it never
+loads secrets, performs an API call, or writes a release. Code presence does
+not imply a configured channel-ID binding or owner authorization.
 """
 from __future__ import annotations
 
@@ -46,16 +47,26 @@ def evaluate(root: Path = ROOT) -> dict[str, Any]:
             "external_network_calls": 0,
         }
     publisher = publishing.get("publisher")
+    fixed_publisher = Path(root) / "scripts" / "ch3_youtube_publish.py"
+    publisher_entrypoint_present = fixed_publisher.is_file() and not fixed_publisher.is_symlink()
+    publisher_configured = publisher == "scripts/ch3_youtube_publish.py"
+    binding_approved = publishing.get("owner_approved_channel_binding") is True
     return {
         "ok": True,
-        "state": "BLOCKED_PUBLISHER_OR_OWNER_BINDING_NOT_IMPLEMENTED",
+        "state": (
+            "BLOCKED_OWNER_BINDING_OR_AUTHORIZATION_NOT_PROVISIONED"
+            if publisher_entrypoint_present and publisher_configured
+            else "BLOCKED_PUBLISHER_ENTRYPOINT_NOT_CONFIGURED"
+        ),
         "publisher_contract_empty": publisher is None,
+        "publisher_entrypoint_present": publisher_entrypoint_present,
         "publisher_available": False,
         "owner_authorization_verified": False,
+        "channel_id_binding_declared": binding_approved,
         "channel_id_binding_verified": False,
         "publishing_performed": False,
         "external_network_calls": 0,
-        "truth": "A structurally safe contract is not a YouTube API adapter, account binding, owner grant, or live channel.",
+        "truth": "Publisher code presence does not prove an owner-approved channel-ID binding, owner grant, provisioned credentials, or a live channel.",
     }
 
 

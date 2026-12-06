@@ -8,6 +8,23 @@
   "SOLUTION: one clear actionable solution with steps/framework/examples",
   "CTA: exactly ONE clear next action, matched to the reel goal"
  ],
+ "first_line_rules": {
+  "strong_first_line_required": true,
+  "curiosity_hook_required": true,
+  "source_or_topic_specific": true,
+  "avoid_generic_openers": [
+   "In this video",
+   "Today we",
+   "Welcome back",
+   "Watch this",
+   "Check out",
+   "Here is what you missed",
+   "You need to see",
+   "You won't believe",
+   "Look closely"
+  ],
+  "truth": "Lead with a specific source-backed detail or topic tension. Do not invent facts to manufacture a hook."
+ },
  "cta_by_goal": {
   "followers": "Give one compelling reason to follow (what drops daily and why it is worth the follow).",
   "comments": "Ask one easy but meaningful question the viewer can answer in a few words.",

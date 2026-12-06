@@ -23,7 +23,8 @@
     {"role": "independent_fact_check_handoff", "entrypoint": "scripts/ch3_independent_review_handoff.py", "responsibility": "Prepare a claim/source/hash-bound reviewer packet only after citation coverage passes; no independent reviewer, factual verdict, rights clearance or publish authority is inferred."},
     {"role": "visual_preview_producer", "entrypoint": "scripts/ch3_asset_render_engine.py", "responsibility": "Render a silent procedural text preview under the preview directory only; no voiceover, rights clearance, production render or publication is claimed."},
     {"role": "rights_disclosure_and_quality_guardian", "entrypoint": "scripts/ch3_quality_gate.py", "responsibility": "Check CH3's own rights ledger, visible AI disclosure, source evidence and content quality."},
-    {"role": "publish_authority_guardian", "entrypoint": "scripts/ch3_publish_authority_gate.py", "responsibility": "Fail closed while the CH3-specific YouTube publisher, channel-ID binding and owner grant are absent; this gate cannot publish."}
+    {"role": "channel_scoped_youtube_publisher", "entrypoint": "scripts/ch3_youtube_publish.py", "responsibility": "Consume validated CH3 metadata under the isolated CH3 credential namespace; publishing remains blocked until channel binding and authorization are configured."},
+    {"role": "publish_authority_guardian", "entrypoint": "scripts/ch3_publish_authority_gate.py", "responsibility": "Read-only preflight for the absent owner-approved channel-ID binding and publishing grant; this gate cannot publish."}
   ],
   "security_gates": [
     "scripts/ch3_quality_gate.py",
@@ -31,6 +32,7 @@
     "config/ch3-asset-rights-ledger.json",
     "config/ch3-voice-identity.json",
     "scripts/ch3_readiness_gate.py",
+    "scripts/ch3_youtube_publish.py",
     "scripts/ch3_publish_authority_gate.py"
   ],
   "scheduler": {
@@ -40,17 +42,20 @@
     "workflow_scope": "periodic operations-readiness report only"
   },
   "publishing": {
-    "publisher": null,
+    "publisher": "scripts/ch3_youtube_publish.py",
     "default_enabled": false,
-    "owner_authorization_contract": "not yet provisioned",
-    "required_environment_names": [],
-    "privacy_default": "no network publishing path exists"
+    "owner_authorization_contract": "CH3_PUBLISH_AUTHORIZED and an owner-approved channel-ID binding are not provisioned",
+    "owner_approved_channel_binding": false,
+    "required_environment_names": ["CH3_PUBLISH_AUTHORIZED", "CH3_YT_CREDENTIALS", "CH3_YT_TOKENS_MAIN", "CH3_EXPECTED_CHANNEL_ID"],
+    "privacy_default": "publisher code is present but no owner-approved channel binding or publishing authorization is configured"
   },
   "runtime_requirements": [
     "Fresh, attributed trend data from a real authorized source; the current local trend feed is missing.",
     "A complete, fact-checked script rather than a placeholder outline.",
     "A real rendered video and voiceover present on the runtime, not only a manifest in Git.",
-    "A CH3-specific YouTube publisher with strict channel-ID binding and owner authorization.",
+    "The CH3 YouTube publisher code is present; an owner-approved channel-ID binding, independent authorization and scoped credentials must be provisioned before any upload.",
     "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
-  ]
+  ],
+  "caption_seo": {"framework": "scripts/viral_caption_seo_framework.py", "policy": "config/viral-caption-seo-policy.json", "profile": "config/ch3-caption-seo-profile.json", "output_field": "caption_seo", "viral_outcome_guaranteed": false, "publishing_enabled": false},
+  "branding": {"profile_picture": "channel-kits/ch3/branding/profile-picture.png", "format": "PNG", "dimensions": [1024, 1024], "crop_safe": "Centered mark; keep all key detail inside a 72% circular-crop-safe area."}
 }

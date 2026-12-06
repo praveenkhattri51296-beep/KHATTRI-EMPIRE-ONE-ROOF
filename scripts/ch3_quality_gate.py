@@ -38,9 +38,11 @@ if __package__ in (None, ""):
 try:
     from scripts.content_safety_checks import YOU_HOOK_RE, fearbait_terms
     from scripts.ch3_fact_check_gate import evaluate_asset as evaluate_source_evidence
+    from scripts.viral_caption_seo_framework import validate_caption_seo_package
 except ModuleNotFoundError:
     from content_safety_checks import YOU_HOOK_RE, fearbait_terms
     from ch3_fact_check_gate import evaluate_asset as evaluate_source_evidence
+    from viral_caption_seo_framework import validate_caption_seo_package
 
 
 def rights_ledger_cleared(ledger: Any) -> bool:
@@ -155,6 +157,14 @@ def evaluate_asset(
         failures.append("CH3's own exact-source rights ledger is missing, incomplete or not fully cleared")
     if asset.get("rights_cleared") is not True:
         failures.append("draft does not declare rights_cleared")
+
+    if "caption_seo" in asset:
+        seo_report = validate_caption_seo_package(
+            asset.get("caption_seo"),
+            expected_channel="CH3",
+            expected_caption=asset.get("caption") if isinstance(asset.get("caption"), str) else None,
+        )
+        failures.extend(f"caption_seo: {failure}" for failure in seo_report["failures"])
 
     return {
         "ok": not failures,

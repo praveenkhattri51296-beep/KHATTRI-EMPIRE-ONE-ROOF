@@ -38,8 +38,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 try:
     from scripts.ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset, rights_ledger_cleared
+    from scripts.viral_caption_seo_framework import build_caption_seo
 except ModuleNotFoundError:
     from ch3_quality_gate import ALLOWED_VOICE_IDENTITY_STATES, evaluate_asset, rights_ledger_cleared
+    from viral_caption_seo_framework import build_caption_seo
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -82,14 +84,27 @@ def decide_next_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict
     rights_cleared = _rights_cleared_from_ledger(rights_ledger)
     disclosed_as_ai = bool(direction.get("disclosed_as_ai") is True)
 
-    niche = direction.get("niche", "CH3 Research Desk")
     style = direction.get("style", "fast-cut")
+    hook = "Before you call a signal a trend, what source would you check first?"
+    logline = (
+        f"AI-assisted CH3 Research Desk draft using a {style} format; "
+        "topic-specific source evidence and factual accuracy are not yet verified."
+    )
+    caption_seo = build_caption_seo(
+        "CH3",
+        hook=hook,
+        body=logline,
+        source_channel="CH3",
+    )
     asset = {
         "slot_id": slot_id,
-        "generated_by": "ch3_decision_engine_v2",
+        "generated_by": "ch3_decision_engine_v3_caption_seo",
         "draft_placeholder": True,
-        "hook": "You won't believe why this topic is blowing up right now",
-        "logline": f"An AI-researched, {style} CH3 Research Desk short breaking down a real trending topic end-to-end.",
+        "hook": hook,
+        "logline": logline,
+        "caption": caption_seo["caption"],
+        "caption_seo": caption_seo,
+        "cta": caption_seo["cta"],
         "shots": [{"shot_id": i + 1, "beat": beat} for i, beat in enumerate(DRAFT_SHOT_TEMPLATE)],
         "voice_roles": voice_roles,
         "rights_cleared": rights_cleared,

@@ -6,8 +6,15 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs
 
-from scripts import instagram_content_pipeline, instagram_graph_publish, instagram_quality_gate
+from scripts import (
+    instagram_content_pipeline,
+    instagram_graph_publish,
+    instagram_quality_gate,
+    instagram_readiness_gate,
+    viral_caption_seo_framework,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,12 +39,19 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
         topics = bank.get("topics") or []
         self.assertGreaterEqual(len(topics), 8)
         for topic in topics:
+            caption_seo = viral_caption_seo_framework.build_caption_seo(
+                "Instagram",
+                title=topic.get("title") or topic["id"],
+                hook=topic.get("hook") or "",
+                caption=topic["caption"],
+            )
             asset = {
                 "slot_id": f"TEST-{topic['id']}",
                 "topic_id": topic["id"],
                 "draft_placeholder": False,
                 "disclosed_as_ai": True,
-                "caption": topic["caption"],
+                "caption": caption_seo["caption"],
+                "caption_seo": caption_seo,
                 "shots": topic["shots"],
             }
             qc = instagram_quality_gate.evaluate_asset(asset)
@@ -64,6 +78,10 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                 self.assertIsNotNone(res)
                 self.assertTrue(res["qc"]["ok"], res["qc"])
                 self.assertFalse(res["asset"]["draft_placeholder"])
+                package = res["asset"]["caption_seo"]
+                self.assertEqual(package["channel_id"], "Instagram")
+                self.assertEqual(package["caption"], res["asset"]["caption"])
+                self.assertTrue(package["search_terms"])
                 seen.append(res["topic_id"])
             self.assertEqual(len(set(seen[:total])), total)
             self.assertEqual(seen[-1], seen[0])
@@ -73,13 +91,19 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             root = Path(tmp)
             draft_path = root / "draft.json"
             video_path = root / "reel.mp4"
+            caption_seo = viral_caption_seo_framework.build_caption_seo(
+                "Instagram",
+                title="Automated test reel",
+                caption="Automated test reel built with disclosed AI tools.",
+            )
             draft_path.write_text(
                 json.dumps(
                     {
                         "slot_id": "IG-TEST-RESUMABLE",
                         "draft_placeholder": False,
                         "disclosed_as_ai": True,
-                        "caption": "Automated test reel built with disclosed AI tools.",
+                        "caption": caption_seo["caption"],
+                        "caption_seo": caption_seo,
                     }
                 ),
                 encoding="utf-8",
@@ -94,6 +118,8 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
                 calls.append((method, url))
                 if url.endswith("/ig_123/media"):
                     body = req.data.decode("utf-8")
+                    params = parse_qs(body)
+                    self.assertEqual(params.get("caption"), [caption_seo["caption"]])
                     self.assertIn("upload_type=resumable", body)
                     self.assertNotIn("video_url=", body)
                     return _FakeResponse({"id": "cont_999"})
@@ -144,6 +170,28 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             self.assertEqual(res["upload_mode"], "resumable_binary")
             self.assertTrue((outbox_dir / "INSTAGRAM.json").is_file())
             self.assertTrue(any("rupload.facebook.com" in u for _, u in calls))
+
+    def test_graph_publisher_refuses_drafts_without_the_caption_seo_package(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            draft_path = root / "draft.json"
+            video_path = root / "reel.mp4"
+            draft_path.write_text(
+                json.dumps({
+                    "slot_id": "IG-LEGACY-DRAFT",
+                    "draft_placeholder": False,
+                    "disclosed_as_ai": True,
+                    "caption": "An original AI-generated visual story.",
+                }),
+                encoding="utf-8",
+            )
+            video_path.write_bytes(b"synthetic test video")
+            with patch.object(instagram_readiness_gate, "evaluate", return_value={"ok": True}):
+                with self.assertRaisesRegex(
+                    instagram_graph_publish.InstagramPublishRefused,
+                    "caption/SEO package failed",
+                ):
+                    instagram_graph_publish.publish_reel(draft_path, video_path, root=root)
 
     def test_edition_progression_and_disjoint_director_modes(self) -> None:
         from scripts import ch3_asset_render_engine, instagram_asset_render_engine, instagram_content_pipeline

@@ -24,12 +24,15 @@ from scripts import ch1_youtube_publish as publisher
 
 SAMPLE_TOPIC = {
     "id": "sample-topic",
-    "title": "Sample Topic",
-    "hook": "A hook.",
-    "core_concept": "A core concept.",
-    "mechanism_points": ["Point one.", "Point two."],
-    "real_world_cue": "A cue.",
-    "cta_line": "A cta.",
+    "title": "The Foot-in-the-Door Effect",
+    "hook": "Why agreeing to one small request can make a bigger ask feel reasonable.",
+    "core_concept": "The foot-in-the-door effect describes how agreeing to a small initial request can increase willingness to consider a larger request later.",
+    "mechanism_points": [
+        "A low-cost first request can create a sense of consistency.",
+        "A later, larger request may feel like a natural next step.",
+    ],
+    "real_world_cue": "Notice when a small yes is followed by a larger request.",
+    "cta_line": "If you have noticed this pattern, take a moment to reflect on it.",
 }
 
 

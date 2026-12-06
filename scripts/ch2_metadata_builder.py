@@ -14,14 +14,19 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.viral_caption_seo_framework import build_caption_seo  # noqa: E402
+
 CHANNEL_NAME = "Toonbaazi"
 MAX_TITLE_CHARS = 100
 MAX_DESCRIPTION_CHARS = 5000
@@ -70,31 +75,141 @@ def next_upload_slot(now: datetime | None = None, hour_ist: int = DEFAULT_UPLOAD
     return candidate.isoformat()
 
 
+def _load_active_script(package: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+    """Load only the hash-bound CH2 script selected by the local receipt."""
+    value = package.get("active_script")
+    if value is None:
+        return None, None, None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("CH2 active_script path is invalid")
+    pure = PurePosixPath(value)
+    if pure.is_absolute() or ".." in pure.parts or chr(92) in value:
+        raise ValueError("CH2 active_script path is unsafe")
+    expected_hash = package.get("active_script_sha256")
+    if (
+        not isinstance(expected_hash, str)
+        or len(expected_hash) != 64
+        or any(char not in "0123456789abcdef" for char in expected_hash)
+    ):
+        raise ValueError("CH2 active_script_sha256 is missing or malformed")
+
+    try:
+        root = ROOT.resolve(strict=True)
+        candidate = root
+        for part in pure.parts:
+            candidate = candidate / part
+            if candidate.is_symlink():
+                raise ValueError("CH2 active_script path traverses a symlink")
+        resolved = candidate.resolve(strict=True)
+        if not resolved.is_relative_to(root) or not resolved.is_file():
+            raise ValueError("CH2 active_script is not a regular repo-local file")
+        raw = resolved.read_bytes()
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("CH2 active_script cannot be read safely") from exc
+
+    actual_hash = hashlib.sha256(raw).hexdigest()
+    if actual_hash != expected_hash:
+        raise ValueError("CH2 active_script_sha256 does not match the selected script bytes")
+    try:
+        script_text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("CH2 active_script is not valid UTF-8") from exc
+    return script_text, pure.as_posix(), actual_hash
+
+
+def _script_metadata(script_text: str | None) -> tuple[str, str, str]:
+    if not script_text:
+        return "", "", ""
+
+    lines = script_text.splitlines()
+    title = ""
+    for line in lines:
+        if not line.startswith("## "):
+            continue
+        heading = line[3:].strip()
+        is_scene_heading = (
+            len(heading) > 1
+            and heading[0].upper() == "S"
+            and heading[1].isdigit()
+        )
+        if heading and not is_scene_heading:
+            title = heading
+            break
+
+    hook = ""
+    opening_start = next((index for index, line in enumerate(lines) if line.startswith("## S01")), None)
+    if opening_start is not None:
+        opening_end = next(
+            (index for index in range(opening_start + 1, len(lines)) if lines[index].startswith("## S02")),
+            len(lines),
+        )
+        for line in lines[opening_start + 1 : opening_end]:
+            bold_start = line.find("**")
+            if bold_start < 0:
+                continue
+            bold_end = line.find("**", bold_start + 2)
+            if bold_end < 0:
+                continue
+            candidate = " ".join(line[bold_start + 2 : bold_end].split())
+            if candidate and len(candidate) <= 120:
+                hook = candidate
+                break
+
+    summary = ""
+    target_prefix = "**Target:**"
+    for line in lines:
+        if not line.startswith(target_prefix):
+            continue
+        segments = line[len(target_prefix) :].split("·")
+        summary = next(
+            (
+                segment.strip()
+                for segment in segments
+                if any(term in segment.casefold() for term in ("original", "mystery", "comedy", "animation", "story"))
+            ),
+            "",
+        )
+        break
+    return title, hook, summary
+
+
 def build_metadata(package: dict[str, Any]) -> dict[str, Any]:
-    episode_id = package.get("episode_id") or package.get("episode") or ""
-    episode_title = package.get("title") or package.get("episode_title") or ""
-    logline = package.get("logline") or package.get("synopsis") or ""
+    for field in ("channel_id", "source_channel"):
+        declared_channel = package.get(field)
+        if declared_channel is not None and declared_channel != "CH2":
+            raise ValueError(f"CH2 metadata builder rejects {field}={declared_channel!r}")
+    script_text, script_path, script_sha256 = _load_active_script(package)
+    script_title, script_hook, script_summary = _script_metadata(script_text)
+    episode_id = str(package.get("episode_id") or package.get("episode") or "")
+    episode_title = str(package.get("title") or package.get("episode_title") or script_title)
+    logline = str(package.get("logline") or package.get("synopsis") or script_summary)
     episode_number = package.get("episode_number")
 
     title_core = episode_title or (f"Toonbaazi Episode {episode_number}" if episode_number else episode_id)
     title = _clip(f"{CHANNEL_NAME}: {title_core}".strip(": "), MAX_TITLE_CHARS)
-    description_lines = [
-        logline or title_core,
-        "",
-        f"A {CHANNEL_NAME} original animated comedy.",
-        "",
-        "#Toonbaazi #HindiAnimation #CartoonComedy",
-    ]
-    description = _clip("\n".join(description_lines), MAX_DESCRIPTION_CHARS)
-    tags = list(dict.fromkeys(BASE_TAGS + ([title_core.lower()] if title_core else [])))
+    caption_seo = build_caption_seo(
+        "CH2",
+        title=title,
+        hook=str(package.get("hook") or script_hook or title_core),
+        body=logline or title_core,
+        caption=str(package.get("caption") or ""),
+        cta=str(package.get("cta_line") or ""),
+        source_channel="CH2",
+    )
+    description = _clip(caption_seo["caption"], MAX_DESCRIPTION_CHARS)
+    tags = list(dict.fromkeys(BASE_TAGS + caption_seo["search_terms"]))
 
     violations = title_hook_violations(title)
     bundle = {
         "schema": "TOONBAAZI_CH2_METADATA_V1",
         "episode_id": episode_id,
+        "source_script_path": script_path,
+        "source_script_sha256": script_sha256,
+        "source_script_state": "HASH_VERIFIED" if script_sha256 else "NOT_PROVIDED",
         "title": title,
         "description": description,
         "tags": tags,
+        "caption_seo": caption_seo,
         "thumbnail_text": title_core.upper() if title_core else "",
         "thumbnail_candidates_source": "owner-approved character image only -- this builder never generates a thumbnail image itself",
         "best_upload_time_ist": next_upload_slot(),

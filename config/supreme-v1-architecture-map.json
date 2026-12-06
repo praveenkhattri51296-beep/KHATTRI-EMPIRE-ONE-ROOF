@@ -178,7 +178,7 @@
       {"id": "non_ch1_owner_approval_crypto", "evidence": ["scripts/pillar_owner_approval.py", "scripts/pillar_approval_nonce_store.py", "scripts/pillar_owner_approval_cli.py", "tests/test_pillar_owner_approval.py", "config/pillar-security-contract.json"], "repository_state": "LOCAL_CRYPTO_IMPLEMENTED_TESTED_NOT_PROVISIONED", "reuse_boundary": "Ed25519 verification, exact approval bindings, and a single-host replay-store prototype are tested with synthetic keys only; independent trust roots, production nonce storage, and publisher integration are absent."},
       {"id": "pillar_security_contract_gate", "evidence": ["scripts/pillar_security_contract_gate.py", "config/pillar-security-contract.json", "tests/test_pillar_security_contract_gate.py"], "repository_state": "READ_ONLY_CONTRACT_GATE_TESTED_NOT_DEPLOYMENT", "reuse_boundary": "Checks repository declarations and prevents trust-root or managed-vault provisioning claims from being embedded there; does not contact providers, load secrets, or prove deployment."},
       {"id": "ch1_workflow_metadata_bridge", "evidence": ["scripts/ch1_workflow_status.py", "scripts/pillar_control_plane_report.py", "tests/test_ch1_workflow_status.py"], "repository_state": "LOCAL_READ_ONLY_METADATA_IMPLEMENTED_NOT_LIVE", "reuse_boundary": "Fixed allowlist, GET-only GitHub Actions run-metadata bridge is unit-tested and wired to the sanitized One Roof report. Any one-off metadata lookup is a point-in-time observation only; the report does not read platform receipts, CH1 workflow source/logs/artifacts, dispatch workflows, or attest CH1 readiness."},
-      {"id": "one_roof_master_control_panel", "evidence": ["config/master-control-panel.json", "config/pillar-brand-signature-contract.json", "config/one-roof-extension-hooks.json", "scripts/master_control_panel_gate.py", "scripts/one_roof_lane_status.py", "scripts/one_roof_safe_paths.py", "scripts/one_roof_publish_outbox.py", "scripts/pillar_control_plane_report.py", "scripts/one_roof_github_summary.py", ".github/workflows/non-ch1-channel-kit-operations.yml", "tests/test_master_control_panel_gate.py", "tests/test_one_roof_lane_status.py", "tests/test_one_roof_safe_paths.py", "tests/test_one_roof_publish_outbox.py", "tests/test_one_roof_ch1_isolation.py", "tests/test_pillar_control_plane_report.py", "tests/test_one_roof_github_summary.py", "tests/test_one_roof_workflow_contract.py", "docs/MASTER-CONTROL-PANEL.md"], "repository_state": "READ_ONLY_CONTROL_PANEL_CONTRACTS_VALID_NOT_DEPLOYED", "reuse_boundary": "Six-unit status and module contracts are locally validated; vault references are names only, visual assets are unset, plugins are disabled, cloud writes are not wired, and no publisher or 24/7 runtime is proven."}
+      {"id": "one_roof_master_control_panel", "evidence": ["config/master-control-panel.json", "config/pillar-brand-signature-contract.json", "config/one-roof-extension-hooks.json", "scripts/master_control_panel_gate.py", "scripts/one_roof_lane_status.py", "scripts/one_roof_safe_paths.py", "scripts/one_roof_publish_outbox.py", "scripts/pillar_control_plane_report.py", "scripts/one_roof_github_summary.py", ".github/workflows/non-ch1-channel-kit-operations.yml", "tests/test_master_control_panel_gate.py", "tests/test_one_roof_lane_status.py", "tests/test_one_roof_safe_paths.py", "tests/test_one_roof_publish_outbox.py", "tests/test_one_roof_ch1_isolation.py", "tests/test_pillar_control_plane_report.py", "tests/test_one_roof_github_summary.py", "tests/test_one_roof_workflow_contract.py", "docs/MASTER-CONTROL-PANEL.md"], "repository_state": "READ_ONLY_CONTROL_PANEL_CONTRACTS_VALID_NOT_DEPLOYED", "reuse_boundary": "Six-unit status and module contracts are locally validated; fail-closed publisher code and kit contracts are present for some lanes, but no live platform authorization/post or durable publisher runtime is proven. Vault references are names only, visual assets are unset, plugins are disabled and cloud writes are not wired."}
     ],
     "pillar_pipelines": [
       {
@@ -196,34 +196,41 @@
         "kit_registry_key": "CH2",
         "source_channels": ["CH2"],
         "work_queue": {"path": "runtime/ch2-autopilot/inbox", "type": "pre_rendered_video_inbox", "state": "EXPECTED_INPUT_NOT_PRESENT_NO_EPISODE_AUTHORING_OR_RENDERING", "persistence": "RUNNER_LOCAL_EPHEMERAL_NOT_CARRIED_ACROSS_RUNS"},
+        "publisher_code_path": "scripts/ch2_youtube_publish.py",
         "publisher_enabled_by_master": false,
         "cross_run_publish_reconciliation": false
       },
       {
         "id": "FACEBOOK",
-        "mode": "LOCAL_PIPELINE_AND_QUEUE_NO_GRAPH_API_PUBLISHER",
+        "mode": "LOCAL_PIPELINE_AND_QUEUE_WITH_FAIL_CLOSED_GRAPH_API_PUBLISHER_CODE_UNBOUND",
         "workflow_path": null,
         "kit_registry_key": "Facebook",
         "source_channels": ["CH2"],
         "production_team_boundary": "OWNER_CONFIRMED_FACEBOOK_TEAM_AND_TOOLCHAIN_SEPARATE_FROM_CH2; CH2_HASH_BOUND_RELEASE_IS_INPUT_ONLY",
-        "work_queue": {"path": "facebook/production/post-queue", "type": "local_post_queue", "state": "LOCAL_ONLY_NOT_POSTED"}
+        "work_queue": {"path": "facebook/production/post-queue", "type": "local_post_queue", "state": "LOCAL_ONLY_NOT_POSTED"},
+        "publisher_code_path": "scripts/facebook_graph_publish.py",
+        "publisher_enabled_by_master": false
       },
       {
         "id": "INSTAGRAM",
-        "mode": "LOCAL_PIPELINE_AND_QUEUE_NO_GRAPH_API_PUBLISHER",
+        "mode": "LOCAL_PIPELINE_AND_QUEUE_WITH_FAIL_CLOSED_GRAPH_API_PUBLISHER_CODE_UNBOUND",
         "workflow_path": null,
         "kit_registry_key": "Instagram",
         "source_channels": [],
         "work_queue": {"path": "instagram/production/post-queue", "type": "local_post_queue", "state": "LOCAL_ONLY_NOT_POSTED"},
+        "publisher_code_path": "scripts/instagram_graph_publish.py",
+        "publisher_enabled_by_master": false,
         "alignment_note": "Instagram has a distinct draft-only persona and an empty rights-ledger template. Keep cross-pillar inputs disabled; CANON-INSTAGRAM remains reserved and no identity or publishing authority is implied."
       },
       {
         "id": "CH3",
-        "mode": "LOCAL_HASH_BOUND_SIGNAL_VALIDATOR_AND_TEXT_PREVIEW_NO_LIVE_FEED_OR_PUBLISHER",
+        "mode": "LOCAL_HASH_BOUND_SIGNAL_VALIDATOR_AND_TEXT_PREVIEW_WITH_FAIL_CLOSED_YOUTUBE_PUBLISHER_CODE_UNBOUND_NO_LIVE_FEED",
         "workflow_path": null,
         "kit_registry_key": "CH3",
         "source_channels": ["CH3"],
         "work_queue": {"path": null, "type": "none", "state": "NOT_IMPLEMENTED"},
+        "publisher_code_path": "scripts/ch3_youtube_publish.py",
+        "publisher_enabled_by_master": false,
         "independent_fact_check_role": "UNASSIGNED_EXTERNAL_REVIEW_REQUIRED_HANDOFF_TOOL_PRESENT_NOT_FACT_CHECKED"
       },
       {

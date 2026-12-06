@@ -22,6 +22,7 @@ from scripts import (
     instagram_content_pipeline,
     instagram_graph_publish,
     telegram_render_dedup,
+    viral_caption_seo_framework,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,8 +119,20 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
             res = ch3_live_feed.run_live(root=root, items=items, advance_rotation=False)
             ch3_draft = root / res["draft_path"]
             ig_draft = root / "ig_draft.json"
+            ig_caption_seo = viral_caption_seo_framework.build_caption_seo(
+                "Instagram",
+                title="Test AI Reel",
+                caption="Test AI Reel with disclosed AI tools.",
+            )
             ig_draft.write_text(
-                json.dumps({"slot_id": "IG-Z", "topic_id": "ig-z", "draft_placeholder": False, "disclosed_as_ai": True, "caption": "Test AI Reel."}),
+                json.dumps({
+                    "slot_id": "IG-Z",
+                    "topic_id": "ig-z",
+                    "draft_placeholder": False,
+                    "disclosed_as_ai": True,
+                    "caption": ig_caption_seo["caption"],
+                    "caption_seo": ig_caption_seo,
+                }),
                 encoding="utf-8",
             )
             bad_video = root / "bad.mp4"
@@ -161,10 +174,50 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                     instagram_graph_publish.publish_reel(ig_draft, bad_video, root=root)
                 self.assertIn("persistent_dedup_blocked", str(ctx_dup_ig.exception))
 
+            telegram_render_dedup.record_sent_render(
+                channel="facebook", video_path=bad_video, state_path=root / "state" / "telegram-render-dedup.json"
+            )
+            fb_variants = root / "facebook" / "production" / "variants"
+            fb_variants.mkdir(parents=True, exist_ok=True)
+            fb_video = fb_variants / "dedup-native.mp4"
+            fb_video.write_bytes(bad_video.read_bytes())
+            fb_manifest_path = fb_variants / "dedup-native.json"
+            fb_manifest_path.write_text("{}\\n", encoding="utf-8")
+            fb_kit_path = root / "channel-kits" / "facebook" / "kit.json"
+            fb_kit_path.parent.mkdir(parents=True, exist_ok=True)
+            fb_kit_path.write_text(json.dumps({
+                "schema": "CHANNEL_PRODUCTION_KIT_V1",
+                "channel_id": "Facebook",
+                "publishing": {
+                    "publisher": "scripts/facebook_graph_publish.py",
+                    "default_enabled": False,
+                    "owner_approved_page_binding": True,
+                },
+            }), encoding="utf-8")
+            fb_page_copy = "Toonbaazi Facebook native release copy with a source-approved description."
+            fb_seo = viral_caption_seo_framework.build_caption_seo(
+                "Facebook",
+                title=fb_page_copy,
+                hook=fb_page_copy,
+                body=fb_page_copy,
+                caption=fb_page_copy,
+                source_channel="CH2",
+            )
+            fb_row = {
+                "manifest_path": "facebook/production/variants/dedup-native.json",
+                "variant": {
+                    "rendered_video_path": "facebook/production/variants/dedup-native.mp4",
+                    "rendered_video_sha256": hashlib.sha256(fb_video.read_bytes()).hexdigest(),
+                    "page_post_text": fb_page_copy,
+                    "caption_seo": fb_seo,
+                    "caption_seo_state": "SEO_RECOMMENDATION_ONLY_RELEASE_COPY_PRESERVED",
+                },
+            }
             with mock.patch.object(facebook_graph_publish.facebook_crosspost_engine, "build_manifest", return_value={"eligible_count": 1}), \
+                 mock.patch.object(facebook_graph_publish.facebook_posting_automation, "eligible_variants", return_value=[fb_row]), \
                  mock.patch.dict(os.environ, {"FB_PUBLISH_AUTHORIZED": "true"}, clear=False):
                 with self.assertRaises(facebook_graph_publish.FacebookPublishRefused) as ctx_dup_fb:
-                    facebook_graph_publish.publish_video(bad_video, root=root)
+                    facebook_graph_publish.publish_video(fb_video, root=root)
                 self.assertIn("persistent_dedup_blocked", str(ctx_dup_fb.exception))
 
     def test_ch1_short_titles_are_unique_and_voiceover_fails_closed_without_gtts(self) -> None:

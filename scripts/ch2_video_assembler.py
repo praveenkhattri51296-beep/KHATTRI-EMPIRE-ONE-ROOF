@@ -48,6 +48,7 @@ if str(ROOT) not in sys.path:
 from scripts import ch2_2d_rig_engine as rig2d_engine  # noqa: E402
 from scripts import ch2_3d_blender_rig as rig3d_engine  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+from scripts import empire_premium_grade_gate as premium_gate  # noqa: E402
 from scripts import viseme_timing_engine as viseme_engine  # noqa: E402
 
 DEFAULT_EPISODE = "tb-s01e01"
@@ -970,6 +971,49 @@ def _expand_render_units(
     return units
 
 
+def _dialogue_cue_source_receipt(unit: dict[str, Any], episode_dir: Path) -> dict[str, Any]:
+    """Describe one spoken cue's actual source without moving or rewriting it."""
+    source = str(unit.get("audio_kind") or "silent")
+    row: dict[str, Any] = {
+        "cue_id": str(unit.get("cue_id") or ""),
+        "speaker": str(unit.get("speaker") or ""),
+        "source": source,
+        "rehearsal_tts": unit.get("rehearsal_tts") is True,
+        "source_path": None,
+        "source_sha256": None,
+    }
+    audio_path = unit.get("src_audio")
+    if source != "voice_cue_locked" or not isinstance(audio_path, Path):
+        return row
+    voice_dir = episode_dir / "voice-cues"
+    try:
+        if (
+            voice_dir.is_symlink()
+            or audio_path.is_symlink()
+            or not audio_path.is_file()
+            or audio_path.stat().st_size <= 1024
+        ):
+            row["source"] = "unverified_voice_cue"
+            return row
+        relative = audio_path.resolve(strict=True).relative_to(episode_dir.resolve(strict=True))
+        if (
+            len(relative.parts) != 2
+            or relative.parts[0] != "voice-cues"
+            or relative.name not in {
+                f"{row['cue_id']}.wav",
+                f"{row['cue_id']}.mp3",
+                f"{row['cue_id']}.m4a",
+            }
+        ):
+            row["source"] = "unverified_voice_cue"
+            return row
+        row["source_path"] = relative.as_posix()
+        row["source_sha256"] = render_qc._sha256_file(audio_path)
+    except (OSError, RuntimeError, ValueError):
+        row["source"] = "unverified_voice_cue"
+    return row
+
+
 def _can_use_rig2d() -> bool:
     try:
         import PIL  # noqa: F401
@@ -1027,6 +1071,7 @@ def render_mp4(
     rehearsal_tts_used = False
     visemes_used: list[str] = []
     voice_sources: list[str] = []
+    dialogue_cue_sources: list[dict[str, Any]] = []
     engines_used: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -1062,6 +1107,8 @@ def render_mp4(
             rehearsal_tts_used = rehearsal_tts_used or bool(unit["rehearsal_tts"])
             visemes_used.append(mouth_shape)
             voice_sources.append(str(unit["audio_kind"]))
+            if unit.get("cut_role") == "speaker_lipsync":
+                dialogue_cue_sources.append(_dialogue_cue_source_receipt(unit, ep_dir))
             sub_png = _render_subtitle_overlay_png(
                 tmp_dir / f"sub_{idx:03d}.png",
                 unit["speaker"],
@@ -1399,8 +1446,13 @@ def render_mp4(
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
-        "ok": bool(qc.get("ok")),
+        "ok": qc.get("ok") is True,
         "output": str(out_path),
+        "episode": plan.get("episode"),
+        "output_sha256": qc.get("sha256"),
+        "dialogue_cues_sha256": render_qc._sha256_file(ep_dir / "active-dialogue-cues.json"),
+        "dialogue_cue_count": len(dialogue_cue_sources),
+        "dialogue_cue_sources": dialogue_cue_sources,
         "animation_engine": active_engine,
         "engines_used": sorted(set(engines_used)),
         "render_tier": "V6_RIGGED_2D_3D_AUTO_CARTOON",
@@ -1455,7 +1507,7 @@ def main(argv: list[str] | None = None) -> int:
         / "inbox"
         / (f"{args.episode}-sample-clip.mp4" if args.sample_clip else f"{args.episode}.mp4")
     )
-    res = render_mp4(
+    render_report = render_mp4(
         ep_dir,
         out,
         sample_clip=args.sample_clip,
@@ -1464,8 +1516,53 @@ def main(argv: list[str] | None = None) -> int:
         engine=args.engine,
         fps=max(8, int(args.fps)),
     )
+    res = render_report if isinstance(render_report, dict) else {
+        "schema": "CH2_VIDEO_RENDER_RESULT_V3",
+        "ok": False,
+        "reason": "renderer_report_invalid",
+    }
+    if res.get("ok") is True:
+        if args.sample_clip:
+            try:
+                sample_qc = render_qc.evaluate_channel_media_qc(
+                    out,
+                    orientation="landscape",
+                    min_duration_sec=5.0,
+                    max_duration_sec=60.0,
+                )
+            except Exception:
+                sample_qc = None
+            res["sample_technical_qc"] = sample_qc
+            if not render_qc.report_is_clean(sample_qc):
+                res["ok"] = False
+                res["reason"] = "sample_channel_media_qc_failed_or_invalid"
+        else:
+            try:
+                from scripts import ch2_daily_autopilot as daily_autopilot
+
+                package_path = ep_dir / "active-selection.json"
+                package = json.loads(package_path.read_text(encoding="utf-8"))
+                metadata = daily_autopilot.metadata_builder.build_metadata(package)
+                premium = daily_autopilot.evaluate_ch2_premium(
+                    package_path,
+                    out,
+                    package,
+                    metadata,
+                    render_result=res,
+                )
+            except Exception:
+                premium = {
+                    "ok": False,
+                    "score": 0,
+                    "verdict": "PREMIUM_GATE_EVALUATION_FAILED",
+                    "failures": ["premium_gate_evaluation_failed"],
+                }
+            res["premium"] = premium
+            if not premium_gate.is_ch2_premium_100(premium):
+                res["ok"] = False
+                res["reason"] = "CH2 full render blocked: premium gate must score exactly 100/100"
     print(json.dumps(res, indent=2))
-    return 0 if res.get("ok") else 1
+    return 0 if res.get("ok") is True else 1
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -10,11 +11,17 @@ from scripts import ch2_3d_blender_rig as rig3d
 from scripts import ch2_neural_animate as neural_anim
 from scripts import ch2_shorts_extractor as shorts_ext
 from scripts import ch2_video_assembler as assembler
+from scripts import empire_premium_grade_gate as premium_grade
 
 ROOT = Path(__file__).resolve().parents[1]
 EP01_DIR = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
 STACK_PATH = ROOT / "toonbaazi" / "production" / "ch2-free-animation-stack.json"
 COLAB_NB = ROOT / "toonbaazi" / "colab" / "ch2_free_gpu_studio.ipynb"
+
+
+def _premium_100_report() -> dict:
+    with mock.patch.object(premium_grade, "_evaluate_criterion", return_value=True):
+        return premium_grade.evaluate("CH2")
 
 
 class Ch2VideoAssemblerTests(unittest.TestCase):
@@ -37,6 +44,74 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertEqual(first_shot["dialogue_lines"][0]["speaker"], "ROCKY")
         self.assertTrue(str(first_shot["audio_sample"]).endswith("S01-001.mp3"))
 
+    def test_assembler_cli_returns_failure_when_final_render_qc_fails(self) -> None:
+        with mock.patch.object(assembler, "render_mp4", return_value={"ok": False, "reason": "qc_failed"}):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 1)
+
+    def test_full_assembler_cli_requires_premium_100(self) -> None:
+        from scripts import ch2_daily_autopilot
+
+        with (
+            mock.patch.object(assembler, "render_mp4", return_value={
+                "schema": "CH2_VIDEO_RENDER_RESULT_V3", "ok": True,
+            }),
+            mock.patch.object(ch2_daily_autopilot, "evaluate_ch2_premium", return_value={
+                "ok": False, "score": 85, "verdict": "NOT_PREMIUM_85",
+            }) as premium,
+        ):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 1)
+        premium.assert_called_once()
+        self.assertIn("render_result", premium.call_args.kwargs)
+
+    def test_full_assembler_cli_accepts_exact_premium_100(self) -> None:
+        from scripts import ch2_daily_autopilot
+
+        with (
+            mock.patch.object(assembler, "render_mp4", return_value={
+                "schema": "CH2_VIDEO_RENDER_RESULT_V3", "ok": True,
+            }),
+            mock.patch.object(ch2_daily_autopilot, "evaluate_ch2_premium", return_value=_premium_100_report()),
+        ):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 0)
+
+    def test_assembler_cli_blocks_malformed_renderer_report(self) -> None:
+        from scripts import ch2_daily_autopilot
+
+        with (
+            mock.patch.object(assembler, "render_mp4", return_value={"ok": 1}),
+            mock.patch.object(ch2_daily_autopilot, "evaluate_ch2_premium") as premium,
+        ):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 1)
+        premium.assert_not_called()
+
+    def test_assembler_cli_blocks_if_premium_evaluator_throws(self) -> None:
+        from scripts import ch2_daily_autopilot
+
+        with (
+            mock.patch.object(assembler, "render_mp4", return_value={"ok": True}),
+            mock.patch.object(ch2_daily_autopilot, "evaluate_ch2_premium", side_effect=RuntimeError("invalid report")),
+            mock.patch("builtins.print") as output,
+        ):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 1)
+        report = json.loads(output.call_args.args[0])
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["premium"]["verdict"], "PREMIUM_GATE_EVALUATION_FAILED")
+
+    def test_sample_assembler_cli_requires_separate_channel_media_qc(self) -> None:
+        with (
+            mock.patch.object(assembler, "render_mp4", return_value={"ok": True}),
+            mock.patch.object(assembler.render_qc, "evaluate_channel_media_qc", return_value={
+                "ok": True, "failures": ["malformed_success_report"],
+            }),
+        ):
+            result = assembler.main(["--sample-clip", "--out", "/tmp/unused-sample.mp4"])
+        self.assertEqual(result, 1)
+
     def test_render_fails_closed_without_ffmpeg(self) -> None:
         with mock.patch.object(assembler, "_ffmpeg_exe", return_value=None):
             res = assembler.render_mp4(EP01_DIR, Path("/tmp/unused-ep01.mp4"), sample_clip=True)
@@ -58,7 +133,51 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertTrue(COLAB_NB.is_file())
         nb = json.loads(COLAB_NB.read_text(encoding="utf-8"))
         self.assertEqual(nb["metadata"]["colab"]["gpuType"], "T4")
+        render_cell = next(
+            "".join(cell.get("source", []))
+            for cell in nb["cells"]
+            if cell.get("cell_type") == "code" and "# 4. Render candidate" in "".join(cell.get("source", []))
+        )
+        ast.parse(render_cell)
+        self.assertIn("ch2_daily_autopilot.py", render_cell)
+        self.assertIn("--dry-run", render_cell)
+        self.assertIn("--render-result", render_cell)
+        self.assertIn("PREMIUM_100", render_cell)
+        self.assertIn("is_ch2_premium_100", render_cell)
+        self.assertIn("--channel-media-qc", render_cell)
+        self.assertIn("check=False", render_cell)
+        self.assertIn("render_proc.returncode != 0", render_cell)
+        self.assertIn("check=True", render_cell)
+        self.assertNotIn("--expanded", render_cell)
+        self.assertLess(render_cell.index("if not is_ch2_premium_100(premium)"), render_cell.index("shutil.copy2(candidate_mp4, final_mp4)"))
+        self.assertNotIn("DONE! Saved to Drive", render_cell)
         self.assertTrue(all(v is False for v in stack["boundaries"].values()))
+
+    def test_render_receipt_hashes_locked_cue_without_rewriting_source(self) -> None:
+        import hashlib
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            episode_dir = Path(td) / "tb-s01e01"
+            voice_dir = episode_dir / "voice-cues"
+            voice_dir.mkdir(parents=True)
+            source = voice_dir / "S01-001.wav"
+            original = b"locked voice bytes" * 256
+            source.write_bytes(original)
+            row = assembler._dialogue_cue_source_receipt(
+                {
+                    "cue_id": "S01-001",
+                    "speaker": "ROCKY",
+                    "audio_kind": "voice_cue_locked",
+                    "rehearsal_tts": False,
+                    "src_audio": source,
+                },
+                episode_dir,
+            )
+            self.assertEqual(row["source"], "voice_cue_locked")
+            self.assertEqual(row["source_path"], "voice-cues/S01-001.wav")
+            self.assertEqual(row["source_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(source.read_bytes(), original)
 
     def test_v5_cinema_filter_avoids_mid_episode_black_fades_and_keeps_consistent_hindi_voices(self) -> None:
         mid_vf = assembler._ken_burns_filter("zoom_in_slow", 90, 1920, 1080, 30, 3.0, is_first=False, is_last=False)

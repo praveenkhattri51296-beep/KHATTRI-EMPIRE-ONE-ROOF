@@ -139,6 +139,7 @@ jobs:
             --process-episode \
             --package "${{ steps.find_video.outputs.package }}" \
             --video "${{ steps.find_video.outputs.video }}" \
+            --render-result runtime/ch2-autopilot/quality-gate-runner.json \
             ${{ inputs.dry_run == true && '--dry-run' || '' }} > runtime/ch2-autopilot/autopilot-result.json
           rc=$?
           set -e

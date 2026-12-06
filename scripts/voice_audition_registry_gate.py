@@ -74,6 +74,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
             "roles": {},
             "takes_present": None,
             "takes_verified": 0,
+            "verified_exact_take_roles": [],
             "rejected_voice_ids": sorted(REJECTED),
             "final_voice_score": None,
             "failures": fail,
@@ -121,7 +122,6 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
             != cast_row.get("voice_id")
             or roles.get(role, {}).get("identity_state") not in OWNER_LOCKED_STATES
             or cast_row.get("identity_state") not in OWNER_LOCKED_STATES
-            or roles.get(role, {}).get("exact_take_id") is not None
             or take_locked not in (True, False)
             or (take_locked is True and not take_evidence_ok)
         ):
@@ -131,7 +131,6 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         != cast.get("PROFESSOR", {}).get("voice_id")
         or roles.get("PROFESSOR", {}).get("identity_state") not in OWNER_LOCKED_STATES
         or cast.get("PROFESSOR", {}).get("identity_state") not in OWNER_LOCKED_STATES
-        or roles.get("PROFESSOR", {}).get("exact_take_id") is not None
     ):
         fail.append("Professor audition/take state drift")
     if set(reg.get("rejected_voice_ids", [])) != REJECTED:
@@ -155,6 +154,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         fail.append("full-cast identity scope drift")
     seen = set()
     verified = 0
+    exact_take_ids_by_role: dict[str, set[str]] = {role: set() for role in ROLES}
     for i, take in enumerate(takes):
         if not isinstance(take, dict) or required - set(take):
             fail.append(f"take {i} required fields missing")
@@ -230,7 +230,29 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
                 or take.get("commercial_rights_state") != "VERIFIED"
             ):
                 fail.append(f"take {i} exact selection lacks rights/consent")
+            role_record = roles.get(role, {}) if isinstance(role, str) else {}
+            if (
+                not isinstance(role, str)
+                or role not in ROLES
+                or not isinstance(tid, str)
+                or role_record.get("exact_take_id") != tid
+            ):
+                fail.append(f"take {i} exact selection is not bound to the role's active exact_take_id")
+            else:
+                exact_take_ids_by_role[role].add(tid)
         verified += 1
+
+    for role in ROLES:
+        registered_take_id = roles.get(role, {}).get("exact_take_id")
+        if registered_take_id is not None and (
+            not isinstance(registered_take_id, str)
+            or registered_take_id not in exact_take_ids_by_role[role]
+        ):
+            fail.append(f"{role} exact_take_id is not backed by a verified exact-take record")
+
+    verified_exact_take_roles = (
+        sorted(role for role in ROLES if exact_take_ids_by_role[role]) if not fail else []
+    )
     report = {
         "version": 1,
         "ok": not fail,
@@ -243,6 +265,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         "roles": {k: v.get("identity_state") for k, v in roles.items()},
         "takes_present": len(takes),
         "takes_verified": verified if not fail else 0,
+        "verified_exact_take_roles": verified_exact_take_roles,
         "rejected_voice_ids": sorted(REJECTED),
         "final_voice_score": None,
         "failures": fail,

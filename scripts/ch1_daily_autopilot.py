@@ -197,6 +197,7 @@ def produce(
             video_path=video_path if video_path.is_file() else None,
             draft=json.loads(draft_qc_path.read_text(encoding="utf-8")) if draft_qc_path.is_file() else None,
             extra={
+                "orientation": "landscape" if kind == "long" else "vertical",
                 "scene_image_prompts": assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None,
                 "narration_text": script["narration_text"],
                 "title": meta["title"],

@@ -263,9 +263,9 @@ def _face_animation_zones(
     face_box_px: tuple[int, int, int, int],
     image_size: tuple[int, int],
 ) -> dict[str, tuple[int, int, int, int]]:
-    """Derive mouth + eye-band rectangles (x0, y0, x1, y1) from the detected
-    speaker face box. flap2d stretches ONLY these zones so the rest of the
-    painted keyframe stays perfectly still (no full-frame wobble/"hilna")."""
+    """Derive jaw/mouth + eye-band + full-head rectangles (x0, y0, x1, y1) from
+    the detected speaker face box. flap2d transforms ONLY these zones so the
+    rest of the painted keyframe stays perfectly still (no full-frame wobble)."""
     bx, by, bw, bh = face_box_px
     ih, iw = image_size
     mouth = (
@@ -280,7 +280,13 @@ def _face_animation_zones(
         min(iw, bx + int(bw * 0.86)),
         min(ih, by + int(bh * 0.46)),
     )
-    return {"mouth": mouth, "eyes": eyes}
+    head = (
+        max(0, bx + int(bw * 0.05)),
+        max(0, by + int(bh * 0.05)),
+        min(iw, bx + int(bw * 0.95)),
+        min(ih, by + int(bh * 1.10)),
+    )
+    return {"mouth": mouth, "eyes": eyes, "head": head}
 
 
 def _blink_times(cue_id: str, duration_sec: float) -> list[float]:
@@ -294,28 +300,49 @@ def _blink_times(cue_id: str, duration_sec: float) -> list[float]:
     return times
 
 
-def _zone_stretch_frame(frame: Any, zone: tuple[int, int, int, int], scale_y: float, *, feather_px: int = 13) -> Any:
-    """Vertically stretch `zone` about its center inside `frame` using a
-    feathered alpha mask (no hard rectangular seam). scale_y 1.0 = unchanged.
-
-    Uses a padded reflect-border affine warp so the stretched pixels never
-    smear outside the face region, then alpha-blends back with a Gaussian-
-    feathered mask. Pure local operation: background/art stays pixel-identical.
-    """
+def _zone_transform_frame(
+    frame: Any,
+    zone: tuple[int, int, int, int],
+    *,
+    scale_y: float = 1.0,
+    scale_x: float = 1.0,
+    rotate_deg: float = 0.0,
+    dy: float = 0.0,
+    pivot: tuple[float, float] | None = None,
+    feather_px: int = 13,
+) -> Any:
+    """Feathered local transform of `zone` inside `frame` (stretch, squeeze,
+    rotate, shift). Everything outside the feathered mask stays pixel-identical,
+    so only the character's face/jaw moves -- the background never wobbles."""
     import cv2
     import numpy as np
 
     x0, y0, x1, y1 = zone
-    if x1 - x0 < 8 or y1 - y0 < 8 or abs(scale_y - 1.0) < 0.01:
+    if x1 - x0 < 8 or y1 - y0 < 8:
         return frame
-    pad = 18
+    if (
+        abs(scale_y - 1.0) < 0.01
+        and abs(scale_x - 1.0) < 0.01
+        and abs(rotate_deg) < 0.05
+        and abs(dy) < 0.5
+    ):
+        return frame
+    pad = 24
     zx0, zy0 = max(0, x0 - pad), max(0, y0 - pad)
     zx1, zy1 = min(frame.shape[1], x1 + pad), min(frame.shape[0], y1 + pad)
     region = frame[zy0:zy1, zx0:zx1].astype(np.float32)
     rh, rw = zy1 - zy0, zx1 - zx0
-    cy = (y0 + y1) / 2.0 - zy0
-    mat = np.float32([[1.0, 0.0, 0.0], [0.0, scale_y, cy * (1.0 - scale_y)]])
-    warped = cv2.warpAffine(region, mat, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    if pivot is None:
+        px, py = rw / 2.0, rh / 2.0
+    else:
+        px, py = pivot[0] - zx0, pivot[1] - zy0
+    mat = cv2.getRotationMatrix2D((px, py), rotate_deg, 1.0)
+    mat[0, 2] += (1.0 - scale_x) * px
+    mat[1, 2] += (1.0 - scale_y) * py + dy
+    warped = cv2.warpAffine(
+        region, mat, (rw, rh),
+        flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT,
+    )
     mask = np.zeros((rh, rw), np.float32)
     mask[y0 - zy0 : y1 - zy0, x0 - zx0 : x1 - zx0] = 1.0
     k = feather_px * 2 + 1
@@ -324,6 +351,64 @@ def _zone_stretch_frame(frame: Any, zone: tuple[int, int, int, int], scale_y: fl
     out = frame.copy()
     out[zy0:zy1, zx0:zx1] = np.clip(blended, 0, 255).astype(frame.dtype)
     return out
+
+
+def _zone_stretch_frame(frame: Any, zone: tuple[int, int, int, int], scale_y: float, *, feather_px: int = 13) -> Any:
+    """Back-compat wrapper: vertical-only zone stretch."""
+    return _zone_transform_frame(frame, zone, scale_y=scale_y, feather_px=feather_px)
+
+
+def _viseme_cues_normalized(audio_abs: Path, tmp_dir: Path) -> list[dict[str, Any]]:
+    """Viseme extraction that survives quiet/uneven cloned audio.
+
+    chatterbox output loudness varies per cue; the amplitude viseme engine has
+    fixed RMS thresholds (silence 0.015, wide 0.35). A quiet cue whose window
+    RMS never crosses 0.35 collapses to a single 'C' viseme for the whole clip
+    -> constant mouth pose -> the render looks dead again. This helper
+    peak-window-normalizes loudness (90th-percentile speech window -> 0.55)
+    before bucketing, so syllable open/close always alternates.
+    """
+    import numpy as np
+
+    from scripts import viseme_timing_engine as vte
+
+    samples = None
+    sr = None
+    try:
+        samples, sr = vte._read_wav_mono_float(audio_abs)
+    except Exception:
+        samples = None
+    if samples is None:
+        ffmpeg = ch2_video_assembler._ffmpeg_exe()
+        if ffmpeg:
+            conv = tmp_dir / f"vis_{audio_abs.stem}.wav"
+            proc = subprocess.run(
+                [ffmpeg, "-y", "-i", str(audio_abs), "-ar", "16000", "-ac", "1", str(conv)],
+                capture_output=True, text=True, check=False,
+            )
+            if proc.returncode == 0 and conv.is_file():
+                try:
+                    samples, sr = vte._read_wav_mono_float(conv)
+                except Exception:
+                    return []
+    if samples is None or sr is None or samples.size == 0:
+        return []
+
+    window_n = max(1, int(round(vte.WINDOW_SECONDS * sr)))
+    n_windows = max(1, int(np.ceil(samples.size / window_n)))
+    rms = np.array(
+        [
+            float(np.sqrt(np.mean(np.square(samples[i * window_n : (i + 1) * window_n]))))
+            for i in range(n_windows)
+        ]
+    )
+    loud = rms[rms > vte.SILENCE_RMS_FLOOR]
+    if loud.size == 0:
+        return vte.compute_viseme_cues(samples, sr)
+    target = 0.55 / max(0.02, float(np.percentile(loud, 90)))
+    scale = float(min(12.0, max(0.2, target)))
+    normalized = np.clip(samples * scale, -1.0, 1.0).astype(samples.dtype)
+    return vte.compute_viseme_cues(normalized, sr)
 
 
 def _run_flap2d_cue(
@@ -349,7 +434,6 @@ def _run_flap2d_cue(
     from scripts import viseme_timing_engine as vte
     from scripts.ch2_2d_rig_engine import viseme_at_time, viseme_energy
 
-    del tmp_dir  # flap2d works in-memory; kept for runner signature parity
     keyframe = ROOT / cue["keyframe"]
     audio_rel = cue.get("audio_path")
     out_mp4 = ROOT / cue["output_mp4"]
@@ -364,8 +448,7 @@ def _run_flap2d_cue(
     if dur <= 0.2:
         dur = 3.0
 
-    vis = vte.extract_visemes(audio_abs)
-    mouth_cues = list(vis.get("mouthCues") or [])
+    mouth_cues = _viseme_cues_normalized(audio_abs, tmp_dir)
 
     img = cv2.imread(str(keyframe))
     if img is None:
@@ -385,6 +468,8 @@ def _run_flap2d_cue(
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     frames = max(2, int(round(dur * fps)))
     blinks = _blink_times(str(cue["cue_id"]), dur)
+    head_cx = face_px[0] + face_px[2] / 2.0
+    head_pivot_y = zones["head"][3]  # neck line
     smoothed = 0.0
     writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (iw, ih))
     if not writer.isOpened():
@@ -394,14 +479,33 @@ def _run_flap2d_cue(
             t_sec = f_idx / fps
             raw = viseme_energy(viseme_at_time(mouth_cues, t_sec))
             smoothed = 0.50 * raw + 0.50 * smoothed
-            frame = _zone_stretch_frame(img, zones["mouth"], 1.0 + 0.30 * smoothed)
+            energy = min(1.0, smoothed * 1.35)  # expressive but controlled
+
+            frame = img
+            # 1) Jaw-drop lip-sync: tall+narrow open on syllables, wide+closed
+            #    on pauses -- reads clearly even in wide trio shots.
+            mouth_open = 1.0 + 0.85 * energy  # up to ~1.85x taller when speaking
+            mouth_squeeze = 1.0 - 0.16 * energy  # slight narrow while open
+            frame = _zone_transform_frame(
+                frame, zones["mouth"], scale_y=mouth_open, scale_x=mouth_squeeze, feather_px=15
+            )
+            # 2) Head acting: visible bob + tilt + slight lean-in on emphasis,
+            #    all riding the same speech energy (background stays still).
+            bob = 26.0 * energy * (0.6 + 0.4 * ((f_idx % (fps * 2)) / (fps * 2)))
+            tilt = 4.5 * energy
+            lean = 1.0 + 0.05 * energy
+            frame = _zone_transform_frame(
+                frame, zones["head"], scale_x=lean, rotate_deg=tilt, dy=bob,
+                pivot=(head_cx, head_pivot_y), feather_px=21,
+            )
+            # 3) Eye blinks (quick squash)
             blink_scale = 1.0
             for bt in blinks:
                 dt = t_sec - bt
                 if -0.07 <= dt <= 0.07:
                     blink_scale = min(blink_scale, 1.0 - 0.14 * (1.0 - abs(dt) / 0.07))
             if blink_scale < 0.999:
-                frame = _zone_stretch_frame(frame, zones["eyes"], blink_scale)
+                frame = _zone_transform_frame(frame, zones["eyes"], scale_y=blink_scale)
             writer.write(frame)
     finally:
         writer.release()

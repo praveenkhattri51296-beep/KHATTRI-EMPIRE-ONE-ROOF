@@ -1,6 +1,6 @@
 {
   "schema": "EMPIRE_AUTO_UPDATE_V1",
-  "updated_at_utc": "2026-12-06T00:10:33+00:00",
+  "updated_at_utc": "2026-12-06T07:38:12+00:00",
   "ok": false,
   "empire_progress": {
     "production_avg_pct": 91,
@@ -60,15 +60,15 @@
   "top_live_signals": [
     {
       "source": "NASA Breaking",
-      "title": "APOD: 2026 December 5 \u2013 MESSENGER\u2019s First Day"
+      "title": "APOD: 2026 December 6: Parker: Sounds of the Solar Wind"
     },
     {
       "source": "BBC Technology",
-      "title": "OpenAI and Anthropic say their discovery prompted US encryption warning"
+      "title": "Hits, misses and hidden gems - the games that made 2026"
     },
     {
       "source": "Hacker News",
-      "title": "RSS Still Works"
+      "title": "MAI Transcribe 2.5: The new frontier of speech recognition"
     },
     {
       "source": "MIT News AI & Tech",
@@ -84,7 +84,7 @@
     },
     {
       "source": "NASA Breaking",
-      "title": "Sols 5091-5096: The Little Camera That Could"
+      "title": "APOD: 2026 December 5 \u2013 MESSENGER\u2019s First Day"
     }
   ],
   "honesty_boundaries": {

@@ -78,6 +78,12 @@
       "status": "OK",
       "ts": 1796474175.810022
     },
+    "5ec1ba469464c9b598d0029a": {
+      "event": "Pipeline Error",
+      "lane": "FACEBOOK (TOONBAAZI)",
+      "status": "ERROR",
+      "ts": 1796545083.466887
+    },
     "804b2f1c3170a24722eb83f2": {
       "event": "100% L5 GOD TIER \u2022 Upload",
       "lane": "CH3",

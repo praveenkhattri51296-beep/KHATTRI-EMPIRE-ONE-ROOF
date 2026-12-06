@@ -90,6 +90,12 @@
       "status": "ERROR",
       "ts": 1796525351.14541
     },
+    "84d60d92bd1dfa3452015439": {
+      "event": "Pipeline Error",
+      "lane": "FACEBOOK (TOONBAAZI)",
+      "status": "ERROR",
+      "ts": 1796539373.608858
+    },
     "855fcaa6ecc8915ae77b061d": {
       "event": "24x7 Reel Auto-Published",
       "lane": "INSTAGRAM (@VELOCE_DESK)",

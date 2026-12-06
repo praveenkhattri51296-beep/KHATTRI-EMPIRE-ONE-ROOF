@@ -5,10 +5,11 @@ Validates a candidate CH2 video file before any upload gate:
   - file exists, is a regular file, and is non-empty
   - valid ISO BMFF / MP4 signature ('ftyp' at byte offset 4) and 'moov' atom scan
   - SHA-256 digest computed deterministically
-  - when ffprobe is available on PATH, verifies video + audio streams,
-    minimum 1280x720 resolution, and duration bounds.
+  - requires a media probe (ffprobe or ffmpeg fallback) and verifies video +
+    audio streams, minimum 1280x720 resolution, and duration bounds.
 
-Never claims visual quality, human review, or publish authority.
+Probe absence or failure is a hard QC failure. Never claims visual quality,
+human review, or publish authority.
 """
 
 from __future__ import annotations
@@ -180,7 +181,9 @@ def evaluate_video(
     sha256 = _sha256_file(video_path)
     probe_meta: dict[str, Any] = {"ffprobe_available": False}
     probe = _run_ffprobe(video_path)
-    if probe is not None:
+    if probe is None:
+        failures.append("media_probe_unavailable")
+    else:
         probe_meta["ffprobe_available"] = True
         if "ffprobe_error" in probe:
             failures.append(f"ffprobe_failed:{probe['ffprobe_error']}")

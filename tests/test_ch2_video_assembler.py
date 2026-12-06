@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import unittest
 from pathlib import Path
@@ -37,6 +38,11 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertEqual(first_shot["dialogue_lines"][0]["speaker"], "ROCKY")
         self.assertTrue(str(first_shot["audio_sample"]).endswith("S01-001.mp3"))
 
+    def test_assembler_cli_returns_failure_when_final_render_qc_fails(self) -> None:
+        with mock.patch.object(assembler, "render_mp4", return_value={"ok": False, "reason": "qc_failed"}):
+            result = assembler.main(["--out", "/tmp/unused-final.mp4"])
+        self.assertEqual(result, 1)
+
     def test_render_fails_closed_without_ffmpeg(self) -> None:
         with mock.patch.object(assembler, "_ffmpeg_exe", return_value=None):
             res = assembler.render_mp4(EP01_DIR, Path("/tmp/unused-ep01.mp4"), sample_clip=True)
@@ -58,7 +64,48 @@ class Ch2VideoAssemblerTests(unittest.TestCase):
         self.assertTrue(COLAB_NB.is_file())
         nb = json.loads(COLAB_NB.read_text(encoding="utf-8"))
         self.assertEqual(nb["metadata"]["colab"]["gpuType"], "T4")
+        render_cell = next(
+            "".join(cell.get("source", []))
+            for cell in nb["cells"]
+            if cell.get("cell_type") == "code" and "# 4. Render candidate" in "".join(cell.get("source", []))
+        )
+        ast.parse(render_cell)
+        self.assertIn("ch2_daily_autopilot.py", render_cell)
+        self.assertIn("--dry-run", render_cell)
+        self.assertIn("--render-result", render_cell)
+        self.assertIn("PREMIUM_100", render_cell)
+        self.assertIn("--channel-media-qc", render_cell)
+        self.assertIn("check=True", render_cell)
+        self.assertNotIn("--expanded", render_cell)
+        self.assertLess(render_cell.index("if not isinstance(premium"), render_cell.index("shutil.copy2(candidate_mp4, final_mp4)"))
+        self.assertNotIn("DONE! Saved to Drive", render_cell)
         self.assertTrue(all(v is False for v in stack["boundaries"].values()))
+
+    def test_render_receipt_hashes_locked_cue_without_rewriting_source(self) -> None:
+        import hashlib
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            episode_dir = Path(td) / "tb-s01e01"
+            voice_dir = episode_dir / "voice-cues"
+            voice_dir.mkdir(parents=True)
+            source = voice_dir / "S01-001.wav"
+            original = b"locked voice bytes" * 256
+            source.write_bytes(original)
+            row = assembler._dialogue_cue_source_receipt(
+                {
+                    "cue_id": "S01-001",
+                    "speaker": "ROCKY",
+                    "audio_kind": "voice_cue_locked",
+                    "rehearsal_tts": False,
+                    "src_audio": source,
+                },
+                episode_dir,
+            )
+            self.assertEqual(row["source"], "voice_cue_locked")
+            self.assertEqual(row["source_path"], "voice-cues/S01-001.wav")
+            self.assertEqual(row["source_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(source.read_bytes(), original)
 
     def test_v5_cinema_filter_avoids_mid_episode_black_fades_and_keeps_consistent_hindi_voices(self) -> None:
         mid_vf = assembler._ken_burns_filter("zoom_in_slow", 90, 1920, 1080, 30, 3.0, is_first=False, is_last=False)

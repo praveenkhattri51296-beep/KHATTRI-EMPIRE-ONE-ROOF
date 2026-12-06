@@ -970,6 +970,49 @@ def _expand_render_units(
     return units
 
 
+def _dialogue_cue_source_receipt(unit: dict[str, Any], episode_dir: Path) -> dict[str, Any]:
+    """Describe one spoken cue's actual source without moving or rewriting it."""
+    source = str(unit.get("audio_kind") or "silent")
+    row: dict[str, Any] = {
+        "cue_id": str(unit.get("cue_id") or ""),
+        "speaker": str(unit.get("speaker") or ""),
+        "source": source,
+        "rehearsal_tts": unit.get("rehearsal_tts") is True,
+        "source_path": None,
+        "source_sha256": None,
+    }
+    audio_path = unit.get("src_audio")
+    if source != "voice_cue_locked" or not isinstance(audio_path, Path):
+        return row
+    voice_dir = episode_dir / "voice-cues"
+    try:
+        if (
+            voice_dir.is_symlink()
+            or audio_path.is_symlink()
+            or not audio_path.is_file()
+            or audio_path.stat().st_size <= 1024
+        ):
+            row["source"] = "unverified_voice_cue"
+            return row
+        relative = audio_path.resolve(strict=True).relative_to(episode_dir.resolve(strict=True))
+        if (
+            len(relative.parts) != 2
+            or relative.parts[0] != "voice-cues"
+            or relative.name not in {
+                f"{row['cue_id']}.wav",
+                f"{row['cue_id']}.mp3",
+                f"{row['cue_id']}.m4a",
+            }
+        ):
+            row["source"] = "unverified_voice_cue"
+            return row
+        row["source_path"] = relative.as_posix()
+        row["source_sha256"] = render_qc._sha256_file(audio_path)
+    except (OSError, RuntimeError, ValueError):
+        row["source"] = "unverified_voice_cue"
+    return row
+
+
 def _can_use_rig2d() -> bool:
     try:
         import PIL  # noqa: F401
@@ -1027,6 +1070,7 @@ def render_mp4(
     rehearsal_tts_used = False
     visemes_used: list[str] = []
     voice_sources: list[str] = []
+    dialogue_cue_sources: list[dict[str, Any]] = []
     engines_used: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
@@ -1062,6 +1106,8 @@ def render_mp4(
             rehearsal_tts_used = rehearsal_tts_used or bool(unit["rehearsal_tts"])
             visemes_used.append(mouth_shape)
             voice_sources.append(str(unit["audio_kind"]))
+            if unit.get("cut_role") == "speaker_lipsync":
+                dialogue_cue_sources.append(_dialogue_cue_source_receipt(unit, ep_dir))
             sub_png = _render_subtitle_overlay_png(
                 tmp_dir / f"sub_{idx:03d}.png",
                 unit["speaker"],
@@ -1399,8 +1445,13 @@ def render_mp4(
     qc = render_qc.evaluate_video(out_path, **qc_bounds)
     return {
         "schema": "CH2_VIDEO_RENDER_RESULT_V3",
-        "ok": bool(qc.get("ok")),
+        "ok": qc.get("ok") is True,
         "output": str(out_path),
+        "episode": plan.get("episode"),
+        "output_sha256": qc.get("sha256"),
+        "dialogue_cues_sha256": render_qc._sha256_file(ep_dir / "active-dialogue-cues.json"),
+        "dialogue_cue_count": len(dialogue_cue_sources),
+        "dialogue_cue_sources": dialogue_cue_sources,
         "animation_engine": active_engine,
         "engines_used": sorted(set(engines_used)),
         "render_tier": "V6_RIGGED_2D_3D_AUTO_CARTOON",

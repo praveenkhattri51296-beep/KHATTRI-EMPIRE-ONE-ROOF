@@ -56,6 +56,7 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
         self.assertFalse(fail)
         self.assertEqual(report["state"], "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING")
         self.assertEqual(report["takes_present"], 0)
+        self.assertEqual(report["verified_exact_take_roles"], [])
         self.assertEqual(report["roles"]["GOLU"], "OWNER_CONFIRMED_LOCKED")
         self.assertEqual(report["roles"]["KHATTRI"], "OWNER_CONFIRMED_LOCKED")
         self.assertEqual(report["roles"]["ROCKY"], "OWNER_LOCKED_IDENTITY_CONFIRMED")
@@ -139,6 +140,34 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
             report, fail = evaluate(root)
         self.assertTrue(any("lacks rights/consent" in x for x in fail))
         self.assertFalse(report["ok"])
+        self.assertEqual(report["verified_exact_take_roles"], [])
+
+    def test_verified_exact_take_roles_require_active_id_and_cleared_take(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = self.fixture(temp, voice="voice-25")
+            registry_path = (
+                root
+                / "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json"
+            )
+            registry = json.loads(registry_path.read_text())
+            take = registry["takes"][0]
+            take.update(
+                owner_decision="EXACT_TAKE_SELECTED",
+                consent_state="VERIFIED",
+                commercial_rights_state="VERIFIED",
+            )
+            registry["roles"]["KHATTRI"]["exact_take_id"] = take["take_id"]
+            registry_path.write_text(json.dumps(registry))
+            report, fail = evaluate(root)
+            self.assertFalse(fail)
+            self.assertTrue(report["ok"])
+            self.assertEqual(report["verified_exact_take_roles"], ["KHATTRI"])
+
+            registry["roles"]["KHATTRI"]["exact_take_id"] = None
+            registry_path.write_text(json.dumps(registry))
+            report, fail = evaluate(root)
+            self.assertTrue(any("not bound to the role's active exact_take_id" in x for x in fail))
+            self.assertEqual(report["verified_exact_take_roles"], [])
 
     def test_registry_inputs_reject_ambiguous_nonfinite_and_linked_json(self):
         for filename in (
@@ -430,6 +459,7 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
                         consent_state="VERIFIED",
                         commercial_rights_state="VERIFIED",
                     )
+                    reg["roles"][role]["exact_take_id"] = reg["takes"][0]["take_id"]
                     path.write_text(json.dumps(reg))
                     report, fail = evaluate(root)
                     self.assertEqual(report["ok"], matching)

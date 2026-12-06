@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -135,7 +136,7 @@ def _check_technical_render_qc(video_path: Path | None, *, orientation: str = "l
             min_duration_sec=20.0 if orientation == "landscape" else 10.0,
             max_duration_sec=1800.0,
         )
-        return bool(report.get("ok"))
+        return report.get("ok") is True
     except Exception:
         return False
 
@@ -189,18 +190,215 @@ def _check_word_timed_captions(draft: dict[str, Any] | None, extra: dict[str, An
     return isinstance(chunks, int) and chunks > 0
 
 
-def _check_episode_cues(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
-    cues = extra.get("cues_count")
-    return isinstance(cues, int) and cues > 0
+CH2_EPISODE_DIR = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _active_ch2_cues() -> tuple[dict[str, str], list[str], str] | None:
+    """Load the exact active EP01 dialogue-cue inventory; malformed input blocks."""
+    path = CH2_EPISODE_DIR / "active-dialogue-cues.json"
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    rows = doc.get("cues") if isinstance(doc, dict) else None
+    count = doc.get("cue_count") if isinstance(doc, dict) else None
+    if not isinstance(rows, list) or not rows or type(count) is not int or count != len(rows):
+        return None
+    cues: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        cue_id, speaker = row.get("id"), row.get("speaker")
+        if (
+            not isinstance(cue_id, str)
+            or not cue_id.strip()
+            or not isinstance(speaker, str)
+            or not speaker.strip()
+            or cue_id in cues
+        ):
+            return None
+        cues[cue_id] = speaker
+    cue_digest = _sha256_file(path)
+    if not isinstance(cue_digest, str) or not SHA256_RE.fullmatch(cue_digest):
+        return None
+    return cues, sorted(set(cues.values())), cue_digest
+
+
+def _check_episode_cues(
+    draft: dict[str, Any] | None,
+    extra: dict[str, Any],
+    video_path: Path | None = None,
+) -> bool:
+    """Verify complete cue-source evidence bound to the exact rendered video.
+
+    Caller-provided counts and ``voice_sources`` summaries are not evidence.
+    The render receipt must bind the final video hash and every active dialogue
+    cue to a hash-verified, episode-local voice-cue file without rehearsal TTS.
+    """
+    if (
+        not isinstance(draft, dict)
+        or draft.get("episode") != "tb-s01e01"
+        or video_path is None
+        or video_path.is_symlink()
+        or not video_path.is_file()
+    ):
+        return False
+    # Cue audio cannot receive credit merely because a file was placed in
+    # voice-cues/ and labelled "locked". Require every active speaker's exact
+    # take to be verified by the existing owner-bound voice registry first.
+    if not _check_voice_cast_locked(draft, extra):
+        return False
+    inventory = _active_ch2_cues()
+    receipt = extra.get("render_result")
+    if inventory is None or not isinstance(receipt, dict):
+        return False
+    expected_cues, _, expected_cues_sha256 = inventory
+    try:
+        output = receipt.get("output")
+        output_path = Path(output) if isinstance(output, str) and output.strip() else None
+        if (
+            receipt.get("schema") != "CH2_VIDEO_RENDER_RESULT_V3"
+            or receipt.get("ok") is not True
+            or receipt.get("episode") != "tb-s01e01"
+            or receipt.get("rehearsal_tts_used") is not False
+            or receipt.get("dialogue_cues_sha256") != expected_cues_sha256
+            or type(receipt.get("dialogue_cue_count")) is not int
+            or receipt.get("dialogue_cue_count") != len(expected_cues)
+            or output_path is None
+            or output_path.is_symlink()
+            or output_path.resolve(strict=True) != video_path.resolve(strict=True)
+            or not isinstance(receipt.get("output_sha256"), str)
+            or not SHA256_RE.fullmatch(receipt["output_sha256"])
+            or _sha256_file(video_path) != receipt["output_sha256"]
+        ):
+            return False
+    except (OSError, RuntimeError, TypeError, ValueError):
+        return False
+
+    rows = receipt.get("dialogue_cue_sources")
+    if not isinstance(rows, list) or len(rows) != len(expected_cues):
+        return False
+    seen: set[str] = set()
+    voice_dir = CH2_EPISODE_DIR / "voice-cues"
+    if voice_dir.is_symlink() or not voice_dir.is_dir():
+        return False
+    for row in rows:
+        if not isinstance(row, dict):
+            return False
+        cue_id, speaker = row.get("cue_id"), row.get("speaker")
+        if (
+            not isinstance(cue_id, str)
+            or cue_id in seen
+            or cue_id not in expected_cues
+            or speaker != expected_cues[cue_id]
+            or row.get("source") != "voice_cue_locked"
+            or row.get("rehearsal_tts") is not False
+        ):
+            return False
+        seen.add(cue_id)
+        source_path = row.get("source_path")
+        source_sha256 = row.get("source_sha256")
+        if not isinstance(source_path, str) or not isinstance(source_sha256, str) or not SHA256_RE.fullmatch(source_sha256):
+            return False
+        rel = Path(source_path)
+        if (
+            rel.is_absolute()
+            or ".." in rel.parts
+            or len(rel.parts) != 2
+            or rel.parts[0] != "voice-cues"
+            or rel.name not in {f"{cue_id}.wav", f"{cue_id}.mp3", f"{cue_id}.m4a"}
+        ):
+            return False
+        source = CH2_EPISODE_DIR / rel
+        try:
+            if source.is_symlink() or not source.is_file() or source.stat().st_size <= 1024:
+                return False
+            if _sha256_file(source) != source_sha256:
+                return False
+        except OSError:
+            return False
+    return seen == set(expected_cues)
 
 
 def _check_voice_cast_locked(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
+    if not isinstance(draft, dict) or draft.get("episode") != "tb-s01e01":
+        return False
+    inventory = _active_ch2_cues()
+    if inventory is None:
+        return False
+    _, expected_roles, _ = inventory
     voices = extra.get("locked_voices")
-    return isinstance(voices, list) and len(voices) > 0
+    expected = extra.get("expected_voice_roles")
+    if (
+        not isinstance(voices, list)
+        or not isinstance(expected, list)
+        or not all(isinstance(role, str) and role.strip() for role in voices + expected)
+        or sorted(expected) != expected_roles
+        or len(voices) != len(set(voices))
+        or set(voices) != set(expected_roles)
+    ):
+        return False
+    try:
+        from scripts import voice_audition_registry_gate
+
+        report, failures = voice_audition_registry_gate.evaluate()
+    except Exception:
+        return False
+    if not isinstance(report, dict) or not isinstance(failures, list):
+        return False
+    allowed_states = {"OWNER_CONFIRMED_LOCKED", "OWNER_LOCKED_IDENTITY_CONFIRMED"}
+    registry_roles = report.get("roles")
+    exact_take_roles = report.get("verified_exact_take_roles")
+    takes_verified = report.get("takes_verified")
+    return (
+        not failures
+        and report.get("ok") is True
+        and report.get("state") == "AUDITIONS_VERIFIED"
+        and type(takes_verified) is int
+        and takes_verified >= len(expected_roles)
+        and isinstance(exact_take_roles, list)
+        and all(isinstance(role, str) and role.strip() for role in exact_take_roles)
+        and len(exact_take_roles) == len(set(exact_take_roles))
+        and set(exact_take_roles) == set(expected_roles)
+        and isinstance(registry_roles, dict)
+        and all(registry_roles.get(role) in allowed_states for role in expected_roles)
+    )
 
 
 def _check_rights_originality(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
-    return extra.get("originality_clean") is True
+    """Accept only the existing exact-asset rights and independent review gates.
+
+    Caller-provided ``originality_clean`` booleans are deliberately ignored.
+    """
+    if not isinstance(draft, dict) or draft.get("episode") != "tb-s01e01":
+        return False
+    try:
+        from scripts import originality_review_gate, rights_clearance_gate
+
+        rights, rights_failures = rights_clearance_gate.evaluate()
+        originality, originality_failures = originality_review_gate.evaluate()
+    except Exception:
+        return False
+    if (
+        not isinstance(rights, dict)
+        or not isinstance(rights_failures, list)
+        or not isinstance(originality, dict)
+        or not isinstance(originality_failures, list)
+    ):
+        return False
+    return (
+        not rights_failures
+        and not originality_failures
+        and rights.get("state") == "VERIFIED"
+        and rights.get("full_rights_cleared") is True
+        and rights.get("publish_authorized") is False
+        and originality.get("state") == "VERIFIED"
+        and originality.get("independent_originality_passed") is True
+        and originality.get("publish_authorized") is False
+    )
 
 
 def _check_base_gate(draft: dict[str, Any] | None, extra: dict[str, Any], channel: str) -> bool:
@@ -313,7 +511,7 @@ def _evaluate_criterion(name: str, *, channel: str, video_path: Path | None,
     if name == "word_timed_captions":
         return _check_word_timed_captions(draft, extra)
     if name == "episode_cues_present":
-        return _check_episode_cues(draft, extra)
+        return _check_episode_cues(draft, extra, video_path)
     if name == "voice_cast_locked":
         return _check_voice_cast_locked(draft, extra)
     if name == "rights_and_originality_clean":

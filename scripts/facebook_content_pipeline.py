@@ -74,7 +74,7 @@ def build_draft(root: Path = ROOT, slot_id: str = DEFAULT_SLOT_ID) -> dict[str, 
             caption=source_page_post_text,
             source_channel="CH2",
         )
-        page_post_hook = caption_seo["hook"]
+        page_post_hook = copy_recommendation.get("hook")
         # Keep the release-bound page_post_text exact. The framework's
         # caption/hashtag/CTA variant is a Facebook-native recommendation;
         # changing the release copy needs a separate source-contract review.

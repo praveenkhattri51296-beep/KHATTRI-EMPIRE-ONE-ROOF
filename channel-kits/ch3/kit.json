@@ -57,5 +57,15 @@
     "Owner-controlled always-on runtime and fresh heartbeat evidence are not present in this repository."
   ],
   "caption_seo": {"framework": "scripts/viral_caption_seo_framework.py", "policy": "config/viral-caption-seo-policy.json", "profile": "config/ch3-caption-seo-profile.json", "output_field": "caption_seo", "viral_outcome_guaranteed": false, "publishing_enabled": false},
-  "branding": {"profile_picture": "channel-kits/ch3/branding/profile-picture.png", "format": "PNG", "dimensions": [1024, 1024], "crop_safe": "Centered mark; keep all key detail inside a 72% circular-crop-safe area."}
+  "branding": {
+    "profile_picture": "channel-kits/ch3/branding/profile-picture.png",
+    "format": "PNG",
+    "dimensions": [1024, 1024],
+    "crop_safe": "Selected DeepTrace mark; keep all key detail inside a 72% circular-crop-safe area.",
+    "banner": "channel-kits/ch3/branding/channel-banner.png",
+    "banner_format": "PNG",
+    "banner_dimensions": [2048, 1152],
+    "banner_safe_area": "Keep DeepTrace title and emblem centered inside the channel-art safe area; edge texture may crop on devices.",
+    "asset_state": "OWNER_REPORTED_APPLIED_NOT_INDEPENDENTLY_VERIFIED"
+  }
 }

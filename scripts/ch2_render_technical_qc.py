@@ -144,6 +144,18 @@ def _run_ffprobe(path: Path) -> dict[str, Any] | None:
         return {"ffprobe_error": f"invalid_json:{exc}"}
 
 
+def report_is_clean(report: Any) -> bool:
+    """Return True only for an explicit success with a well-formed empty failures list."""
+    failures = report.get("failures") if isinstance(report, dict) else None
+    return (
+        isinstance(report, dict)
+        and report.get("ok") is True
+        and isinstance(failures, list)
+        and not failures
+        and all(isinstance(item, str) for item in failures)
+    )
+
+
 def evaluate_video(
     video_path: Path,
     *,

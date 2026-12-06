@@ -124,6 +124,52 @@ def _criteria() -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def is_ch2_premium_100(report: Any) -> bool:
+    """Accept only a complete, canonical CH2 100/100 report.
+
+    A bare ``{"ok": true, "score": 100}`` is not enough to authorize a
+    downstream gate: validate the report identity and every weighted criterion
+    so malformed or truncated dependency output fails closed.
+    """
+    if (
+        not isinstance(report, dict)
+        or report.get("schema") != "KHATTRI_PREMIUM_GRADE_GATE_V1"
+        or report.get("channel") != "CH2"
+        or report.get("ok") is not True
+        or type(report.get("score")) is not int
+        or report.get("score") != 100
+        or report.get("verdict") != "PREMIUM_100"
+    ):
+        return False
+    criteria = _criteria().get("CH2")
+    breakdown = report.get("breakdown")
+    if (
+        not isinstance(criteria, list)
+        or not all(
+            isinstance(row, dict)
+            and isinstance(row.get("name"), str)
+            and type(row.get("weight")) is int
+            for row in criteria
+        )
+        or sum(row["weight"] for row in criteria) != 100
+        or not isinstance(breakdown, list)
+        or len(breakdown) != len(criteria)
+    ):
+        return False
+    for actual, expected in zip(breakdown, criteria):
+        if (
+            not isinstance(actual, dict)
+            or actual.get("criterion") != expected.get("name")
+            or type(actual.get("weight")) is not int
+            or actual.get("weight") != expected.get("weight")
+            or type(actual.get("earned")) is not int
+            or actual.get("earned") != expected.get("weight")
+            or actual.get("passed") is not True
+        ):
+            return False
+    return True
+
+
 def _check_technical_render_qc(video_path: Path | None, *, orientation: str = "landscape") -> bool:
     if video_path is None or not video_path.is_file():
         return False
@@ -136,7 +182,7 @@ def _check_technical_render_qc(video_path: Path | None, *, orientation: str = "l
             min_duration_sec=20.0 if orientation == "landscape" else 10.0,
             max_duration_sec=1800.0,
         )
-        return report.get("ok") is True
+        return render_qc.report_is_clean(report)
     except Exception:
         return False
 

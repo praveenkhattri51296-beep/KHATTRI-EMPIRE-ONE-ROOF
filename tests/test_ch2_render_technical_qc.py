@@ -24,6 +24,11 @@ def _make_valid_mp4(path: Path) -> None:
     path.write_bytes(ftyp + moov + mdat)
 
 
+def _premium_100_report() -> dict:
+    with mock.patch.object(autopilot.premium_gate, "_evaluate_criterion", return_value=True):
+        return autopilot.premium_gate.evaluate("CH2")
+
+
 class Ch2RenderTechnicalQcTests(unittest.TestCase):
     def test_rejects_corrupt_or_small_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,6 +95,19 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
             self.assertFalse(res["ok"])
             self.assertEqual(res["stage"], "technical_qc")
 
+    def test_autopilot_rejects_ok_qc_report_with_nonempty_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp) / "ep.json"
+            pkg.write_text(json.dumps({"episode": "tb-s01e01"}), encoding="utf-8")
+            video = Path(tmp) / "candidate.mp4"
+            _make_valid_mp4(video)
+            with mock.patch.object(render_qc, "evaluate_video", return_value={
+                "ok": True, "failures": ["inconsistent_qc"],
+            }):
+                result = autopilot.process_episode(pkg, video, dry_run=True)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["stage"], "technical_qc")
+
     def test_autopilot_attaches_technical_qc_and_schedule_then_blocks_at_control_gate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             pkg = Path(tmp) / "ep.json"
@@ -106,7 +124,7 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
                 ],
                 "format": {"duration": "510.0"},
             }
-            premium_pass = {"ok": True, "score": 100, "verdict": "PREMIUM_100", "breakdown": []}
+            premium_pass = _premium_100_report()
             with (
                 mock.patch.object(render_qc, "_run_ffprobe", return_value=fake_probe),
                 mock.patch.object(autopilot, "evaluate_ch2_premium", return_value=premium_pass),
@@ -117,6 +135,28 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
             self.assertTrue(res["technical_qc"]["ok"])
             self.assertTrue(res["premium"]["ok"])
             self.assertEqual(res["recommended_schedule"]["schema"], "CH2_UPLOAD_SCHEDULE_V1")
+
+    def test_autopilot_blocks_malformed_premium_100_before_control_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / "ep.json"
+            package.write_text(json.dumps({"episode": "tb-s01e01"}), encoding="utf-8")
+            video = Path(tmp) / "candidate.mp4"
+            _make_valid_mp4(video)
+            malformed = {"ok": True, "score": 100, "verdict": "PREMIUM_100", "breakdown": []}
+            with (
+                mock.patch.object(render_qc, "evaluate_video", return_value={"ok": True, "failures": []}),
+                mock.patch.object(autopilot.metadata_builder, "build_metadata", return_value={
+                    "publish_eligible_on_title_policy": True,
+                    "title_policy_violations": [],
+                    "title": "Test", "description": "Test description", "tags": ["toonbaazi"],
+                }),
+                mock.patch.object(autopilot, "evaluate_ch2_premium", return_value=malformed),
+                mock.patch.object(autopilot.control_gate, "evaluate") as control,
+            ):
+                result = autopilot.process_episode(package, video, dry_run=True)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["stage"], "premium_gate")
+            control.assert_not_called()
 
     def test_autopilot_does_not_infer_rendered_cues_from_audio_filenames(self) -> None:
         package_path = ROOT / "toonbaazi/production/episodes/tb-s01e01/active-selection.json"
@@ -150,7 +190,7 @@ class Ch2RenderTechnicalQcTests(unittest.TestCase):
                 "stage": "qc_passed_ready",
                 "telegram_allowed": True,
                 "qc": {"ok": True},
-                "premium": {"ok": True, "score": 100},
+                "premium": _premium_100_report(),
                 "render_result": receipt,
             }), encoding="utf-8")
             with mock.patch.object(autopilot, "process_episode", return_value={"ok": False}) as process:

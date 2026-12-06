@@ -156,7 +156,6 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
     verified = 0
     exact_take_ids_by_role: dict[str, set[str]] = {role: set() for role in ROLES}
     for i, take in enumerate(takes):
-        take_failure_start = len(fail)
         if not isinstance(take, dict) or required - set(take):
             fail.append(f"take {i} required fields missing")
             continue

@@ -8,11 +8,12 @@ autopilot also calls a script WRITER and VIDEO ASSEMBLER, because CH1 is a
 topic-bank-driven channel that generates brand-new scripts and renders
 every day. CH2 is a serialized, hand-written story (EP01's script is
 already locked in toonbaazi/production/episodes/tb-s01e01/active-selection.json)
-with no script-writer or video-assembler script of its own yet -- CH2's
-content creation is a different, mostly-still-manual creative pipeline.
-This orchestrator therefore has ONE mode: `--process-episode`, which takes
-an ALREADY-RENDERED final video file plus its episode package and carries
-it through metadata -> CH2 premium 100/100 -> control-gate -> autonomy-gated
+with no script-writer of its own; its assembler remains a separate render
+step while script, rights, and owner-review evidence stay in a mostly-manual
+creative pipeline. This orchestrator therefore has ONE mode:
+`--process-episode`. It takes an ALREADY-RENDERED final video file plus its
+episode package and carries it through metadata -> CH2 premium 100/100 ->
+control-gate -> autonomy-gated
 approval -> publish. Missing or incomplete render/receipt evidence blocks at
 premium_gate; dry-run never publishes.
 It does not invent a video out of nothing.
@@ -225,7 +226,7 @@ def process_episode(
 
     tech_qc = render_qc.evaluate_video(video_path)
     result["technical_qc"] = tech_qc
-    if not isinstance(tech_qc, dict) or tech_qc.get("ok") is not True:
+    if not render_qc.report_is_clean(tech_qc):
         return {
             **result,
             "stage": "technical_qc",
@@ -253,7 +254,7 @@ def process_episode(
     except Exception:
         premium = premium_gate.evaluate("CH2", video_path=video_path, draft=package, extra={})
     result["premium"] = premium
-    if not isinstance(premium, dict) or premium.get("ok") is not True or premium.get("score") != 100:
+    if not premium_gate.is_ch2_premium_100(premium):
         return {
             **result,
             "stage": "premium_gate",
@@ -321,9 +322,7 @@ def main(argv: list[str] | None = None) -> int:
                     and payload.get("telegram_allowed") is True
                     and isinstance(payload.get("qc"), dict)
                     and payload["qc"].get("ok") is True
-                    and isinstance(payload.get("premium"), dict)
-                    and payload["premium"].get("ok") is True
-                    and payload["premium"].get("score") == 100
+                    and premium_gate.is_ch2_premium_100(payload.get("premium"))
                 ):
                     render_result = payload.get("render_result")
             elif isinstance(payload, dict):

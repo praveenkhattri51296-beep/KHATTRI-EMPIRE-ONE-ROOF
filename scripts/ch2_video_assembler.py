@@ -48,6 +48,7 @@ if str(ROOT) not in sys.path:
 from scripts import ch2_2d_rig_engine as rig2d_engine  # noqa: E402
 from scripts import ch2_3d_blender_rig as rig3d_engine  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
+from scripts import empire_premium_grade_gate as premium_gate  # noqa: E402
 from scripts import viseme_timing_engine as viseme_engine  # noqa: E402
 
 DEFAULT_EPISODE = "tb-s01e01"
@@ -1506,7 +1507,7 @@ def main(argv: list[str] | None = None) -> int:
         / "inbox"
         / (f"{args.episode}-sample-clip.mp4" if args.sample_clip else f"{args.episode}.mp4")
     )
-    res = render_mp4(
+    render_report = render_mp4(
         ep_dir,
         out,
         sample_clip=args.sample_clip,
@@ -1515,8 +1516,53 @@ def main(argv: list[str] | None = None) -> int:
         engine=args.engine,
         fps=max(8, int(args.fps)),
     )
+    res = render_report if isinstance(render_report, dict) else {
+        "schema": "CH2_VIDEO_RENDER_RESULT_V3",
+        "ok": False,
+        "reason": "renderer_report_invalid",
+    }
+    if res.get("ok") is True:
+        if args.sample_clip:
+            try:
+                sample_qc = render_qc.evaluate_channel_media_qc(
+                    out,
+                    orientation="landscape",
+                    min_duration_sec=5.0,
+                    max_duration_sec=60.0,
+                )
+            except Exception:
+                sample_qc = None
+            res["sample_technical_qc"] = sample_qc
+            if not render_qc.report_is_clean(sample_qc):
+                res["ok"] = False
+                res["reason"] = "sample_channel_media_qc_failed_or_invalid"
+        else:
+            try:
+                from scripts import ch2_daily_autopilot as daily_autopilot
+
+                package_path = ep_dir / "active-selection.json"
+                package = json.loads(package_path.read_text(encoding="utf-8"))
+                metadata = daily_autopilot.metadata_builder.build_metadata(package)
+                premium = daily_autopilot.evaluate_ch2_premium(
+                    package_path,
+                    out,
+                    package,
+                    metadata,
+                    render_result=res,
+                )
+            except Exception:
+                premium = {
+                    "ok": False,
+                    "score": 0,
+                    "verdict": "PREMIUM_GATE_EVALUATION_FAILED",
+                    "failures": ["premium_gate_evaluation_failed"],
+                }
+            res["premium"] = premium
+            if not premium_gate.is_ch2_premium_100(premium):
+                res["ok"] = False
+                res["reason"] = "CH2 full render blocked: premium gate must score exactly 100/100"
     print(json.dumps(res, indent=2))
-    return 0 if res.get("ok") else 1
+    return 0 if res.get("ok") is True else 1
 
 
 if __name__ == "__main__":

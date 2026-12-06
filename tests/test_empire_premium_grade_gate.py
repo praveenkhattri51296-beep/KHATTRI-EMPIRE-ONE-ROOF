@@ -61,6 +61,45 @@ class PremiumGradeGateTests(unittest.TestCase):
             "packaging_promise_complete": 10,
         })
 
+    def test_ch2_exact_100_requires_complete_canonical_breakdown(self):
+        with mock.patch.object(pg, "_evaluate_criterion", return_value=True):
+            report = pg.evaluate("CH2")
+        self.assertTrue(pg.is_ch2_premium_100(report))
+
+        for field, value in (
+            ("schema", "OTHER"),
+            ("channel", "CH3"),
+            ("ok", 1),
+            ("score", 100.0),
+            ("verdict", "NOT_PREMIUM_100"),
+            ("breakdown", []),
+        ):
+            with self.subTest(field=field):
+                self.assertFalse(pg.is_ch2_premium_100({**report, field: value}))
+
+        incomplete = [dict(row) for row in report["breakdown"]]
+        incomplete[0]["earned"] = 0
+        self.assertFalse(pg.is_ch2_premium_100({**report, "breakdown": incomplete}))
+
+    def test_ch2_technical_qc_requires_well_formed_empty_failures(self):
+        from scripts import ch2_render_technical_qc
+
+        with tempfile.TemporaryDirectory() as td:
+            video = Path(td) / "candidate.mp4"
+            video.write_bytes(b"candidate")
+            for malformed in (
+                {"ok": True},
+                {"ok": True, "failures": ["hidden failure"]},
+                {"ok": True, "failures": None},
+            ):
+                with self.subTest(report=malformed):
+                    with mock.patch.object(
+                        ch2_render_technical_qc,
+                        "evaluate_channel_media_qc",
+                        return_value=malformed,
+                    ):
+                        self.assertFalse(pg._check_technical_render_qc(video))
+
     def test_ch2_episode_cues_require_hash_bound_locked_non_rehearsal_audio(self):
         episode = {"episode": "tb-s01e01"}
         with tempfile.TemporaryDirectory() as td:

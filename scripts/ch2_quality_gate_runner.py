@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,68 @@ from scripts import ch2_video_assembler as assembler  # noqa: E402
 from scripts import telegram_render_dedup as render_dedup  # noqa: E402
 
 DEFAULT_STATE_PATH = ROOT / "state" / "ch2-autopilot-state.json"
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _dedup_report_is_fresh(report: Any, *, video_path: Path | None = None) -> bool:
+    """Accept only a complete unique-render report bound to the expected bytes."""
+    if (
+        not isinstance(report, dict)
+        or report.get("schema") != "TELEGRAM_RENDER_DEDUP_V1"
+        or report.get("ok") is not True
+        or report.get("eligible") is not True
+        or report.get("reason") != "unique_fresh_render"
+    ):
+        return False
+    fingerprints = report.get("fingerprints")
+    if (
+        not isinstance(fingerprints, dict)
+        or fingerprints.get("channel") != "ch2"
+        or not isinstance(fingerprints.get("script_id"), str)
+        or not fingerprints["script_id"].strip()
+        or not isinstance(fingerprints.get("script_sha256"), str)
+        or not SHA256_RE.fullmatch(fingerprints["script_sha256"])
+        or not isinstance(fingerprints.get("base_assets_fingerprint"), str)
+        or not SHA256_RE.fullmatch(fingerprints["base_assets_fingerprint"])
+        or not isinstance(fingerprints.get("neural_upgrade_fingerprint"), str)
+        or not SHA256_RE.fullmatch(fingerprints["neural_upgrade_fingerprint"])
+        or not isinstance(fingerprints.get("base_asset_ids"), list)
+        or not all(isinstance(item, str) for item in fingerprints["base_asset_ids"])
+        or type(fingerprints.get("base_assets_count")) is not int
+        or fingerprints["base_assets_count"] != len(fingerprints["base_asset_ids"])
+        or type(fingerprints.get("neural_cues_count")) is not int
+        or fingerprints["neural_cues_count"] < 0
+        or type(fingerprints.get("voice_cues_count")) is not int
+        or fingerprints["voice_cues_count"] < 0
+    ):
+        return False
+    video_sha256 = fingerprints.get("video_sha256")
+    if video_path is None:
+        return video_sha256 == ""
+    if not isinstance(video_sha256, str) or not SHA256_RE.fullmatch(video_sha256):
+        return False
+    try:
+        return video_path.is_file() and render_dedup.sha256_file(video_path) == video_sha256
+    except OSError:
+        return False
+
+
+def _failed_premium_criteria(report: Any) -> list[str]:
+    """Summarize a rejected premium report without trusting its shape."""
+    if not isinstance(report, dict) or not isinstance(report.get("breakdown"), list):
+        return ["premium_report_invalid"]
+    failed = [
+        str(row.get("criterion", "unknown_criterion")) if isinstance(row, dict)
+        else "premium_breakdown_row_invalid"
+        for row in report["breakdown"]
+        if not isinstance(row, dict) or row.get("passed") is not True
+    ]
+    if failed:
+        return [str(item) for item in failed]
+    score = report.get("score")
+    if type(score) is int and score != 100:
+        return [f"score_not_100:{score}"]
+    return ["premium_report_not_canonical_100"]
 
 
 def _report_reason(report: Any, fallback: str) -> str:
@@ -129,7 +192,7 @@ def run_fresh_episode_with_quality_gate(
             episode_dir=ep_dir,
             state_path=dedup_state_path,
         )
-        if not isinstance(pre_dedup, dict) or pre_dedup.get("ok") is not True:
+        if not _dedup_report_is_fresh(pre_dedup):
             dedup_report = pre_dedup if isinstance(pre_dedup, dict) else {
                 "ok": False,
                 "reason": "dedup_report_invalid_or_blocked",
@@ -207,7 +270,7 @@ def run_fresh_episode_with_quality_gate(
                     state_path=dedup_state_path,
                 )
             )
-            if not isinstance(post_dedup, dict) or post_dedup.get("ok") is not True:
+            if not allow_same_base_reuse and not _dedup_report_is_fresh(post_dedup, video_path=out_mp4):
                 dedup_report = post_dedup if isinstance(post_dedup, dict) else {
                     "ok": False,
                     "reason": "dedup_report_invalid_or_blocked",
@@ -249,12 +312,8 @@ def run_fresh_episode_with_quality_gate(
                 premium = daily_autopilot.premium_gate.evaluate(
                     "CH2", video_path=out_mp4, draft=None, extra={}
                 )
-            if not isinstance(premium, dict) or premium.get("ok") is not True or premium.get("score") != 100:
-                failed = [
-                    row.get("criterion")
-                    for row in (premium.get("breakdown") or [])
-                    if isinstance(row, dict) and row.get("passed") is not True
-                ] if isinstance(premium, dict) else ["premium_report_invalid"]
+            if not daily_autopilot.premium_gate.is_ch2_premium_100(premium):
+                failed = _failed_premium_criteria(premium)
                 report = {
                     "schema": "CH2_QUALITY_GATE_RUNNER_V1",
                     "ok": False,

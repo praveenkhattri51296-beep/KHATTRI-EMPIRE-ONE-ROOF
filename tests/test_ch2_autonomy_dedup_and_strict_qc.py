@@ -30,6 +30,12 @@ def _make_valid_mp4(path: Path, salt: bytes = b"\x00") -> None:
     path.write_bytes(ftyp + moov + mdat)
 
 
+def _premium_100_report() -> dict:
+    premium_gate = qg_runner.daily_autopilot.premium_gate
+    with mock.patch.object(premium_gate, "_evaluate_criterion", return_value=True):
+        return premium_gate.evaluate("CH2")
+
+
 class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
     def test_ch2_visual_style_locked_autonomy_unlocked_and_sample_loop_disabled(self) -> None:
         style_lock = json.loads((ROOT / "toonbaazi" / "visual-style-lock.json").read_text(encoding="utf-8"))
@@ -155,7 +161,7 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             bad_qc = {"ok": False, "failures": ["audio_mean_too_quiet:-45.0dB<-32.0dB"]}
             good_qc = {"ok": True, "failures": []}
 
-            premium_pass = {"ok": True, "score": 100, "verdict": "PREMIUM_100", "breakdown": []}
+            premium_pass = _premium_100_report()
             with (
                 mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True, "voice_sources": ["voice_cue_locked"]}),
                 mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", side_effect=[bad_qc, good_qc]),
@@ -199,15 +205,21 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
 
-            with mock.patch.object(qg_runner.render_dedup, "check_render_eligibility", return_value=None):
-                dedup_result = qg_runner.run_fresh_episode_with_quality_gate(
-                    episode="tb-s01e01",
-                    out_mp4=tmp / "dedup.mp4",
-                    state_path=tmp / "dedup-report.json",
-                )
-            self.assertFalse(dedup_result["ok"])
-            self.assertFalse(dedup_result["telegram_allowed"])
-            self.assertEqual(dedup_result["reason"], "dedup_report_invalid_or_blocked")
+            for name, dedup_payload in (("missing_dedup", None), ("truncated_dedup", {"ok": True})):
+                with self.subTest(name=name):
+                    with mock.patch.object(
+                        qg_runner.render_dedup,
+                        "check_render_eligibility",
+                        return_value=dedup_payload,
+                    ):
+                        dedup_result = qg_runner.run_fresh_episode_with_quality_gate(
+                            episode="tb-s01e01",
+                            out_mp4=tmp / f"{name}.mp4",
+                            state_path=tmp / f"{name}.json",
+                        )
+                    self.assertFalse(dedup_result["ok"])
+                    self.assertFalse(dedup_result["telegram_allowed"])
+                    self.assertEqual(dedup_result["reason"], "dedup_report_invalid_or_blocked")
 
             for name, qc_report in (("malformed_qc", None), ("inconsistent_qc", {"ok": True, "failures": ["bad"]})):
                 with self.subTest(name=name):
@@ -241,6 +253,29 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             self.assertFalse(render_result["telegram_allowed"])
             self.assertIn("renderer_report_invalid", " ".join(render_result["failures"]))
             strict_qc.assert_not_called()
+
+    def test_quality_gate_runner_blocks_malformed_premium_100_report(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            out_mp4 = tmp / "ep01.mp4"
+            _make_valid_mp4(out_mp4)
+            malformed = {"ok": True, "score": 100, "verdict": "PREMIUM_100", "breakdown": 47}
+            with (
+                mock.patch.object(qg_runner.assembler, "render_mp4", return_value={"ok": True}),
+                mock.patch.object(qg_runner.tech_qc, "evaluate_strict_quality_gate", return_value={
+                    "ok": True, "failures": [], "sha256": "a" * 64,
+                }),
+                mock.patch.object(qg_runner.daily_autopilot, "evaluate_ch2_premium", return_value=malformed),
+            ):
+                result = qg_runner.run_fresh_episode_with_quality_gate(
+                    episode="tb-s01e01",
+                    out_mp4=out_mp4,
+                    allow_same_base_reuse=True,
+                    state_path=tmp / "runner_state.json",
+                )
+            self.assertFalse(result["ok"])
+            self.assertFalse(result["telegram_allowed"])
+            self.assertEqual(result["stage"], "premium_gate")
 
     def test_quality_gate_runner_blocks_telegram_when_premium_is_below_100(self) -> None:
         with tempfile.TemporaryDirectory() as td:

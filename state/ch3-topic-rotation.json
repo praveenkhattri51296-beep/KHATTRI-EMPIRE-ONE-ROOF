@@ -1,12 +1,13 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 4,
-  "last_url": "https://www.bbc.co.uk/news/articles/cwm25d75l8gro?at_medium=RSS&at_campaign=rss",
+  "edition_index": 5,
+  "last_url": "https://science.nasa.gov/image-article/apod-2026-december-6-parker-sounds-of-the-solar-wind/",
   "used_urls": [
     "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
     "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
     "https://www.anthropic.com/news/joint-statement-cryptography",
-    "https://www.bbc.co.uk/news/articles/cwm25d75l8gro?at_medium=RSS&at_campaign=rss"
+    "https://www.bbc.co.uk/news/articles/cwm25d75l8gro?at_medium=RSS&at_campaign=rss",
+    "https://science.nasa.gov/image-article/apod-2026-december-6-parker-sounds-of-the-solar-wind/"
   ],
-  "updated_at": "2026-12-06T02:22:45+00:00"
+  "updated_at": "2026-12-06T11:59:36+00:00"
 }

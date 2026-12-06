@@ -232,8 +232,29 @@ def _check_disclosure(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bo
 
 
 def _check_citations(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
-    sources = (draft or {}).get("sources") or extra.get("sources") or []
-    return isinstance(sources, list) and len(sources) > 0
+    """Use CH3's existing hash-bound, fresh claim/source coverage gate.
+
+    A non-empty ``sources`` list is not enough: every material claim must map
+    to a preserved, fresh, HTTPS source snapshot with a matching SHA-256. The
+    delegated gate explicitly does not claim independent factual verification.
+    """
+    if not isinstance(draft, dict):
+        return False
+    evidence_draft = draft
+    if "source_evidence" not in draft and "source_evidence" in extra:
+        evidence_draft = {**draft, "source_evidence": extra["source_evidence"]}
+    try:
+        from scripts import ch3_fact_check_gate
+
+        report = ch3_fact_check_gate.evaluate_asset(evidence_draft)
+    except Exception:
+        return False
+    return (
+        isinstance(report, dict)
+        and report.get("ok") is True
+        and report.get("state") == "CITATION_COVERAGE_PASS_NOT_FACT_VERIFIED"
+        and report.get("fact_accuracy_verified") is False
+    )
 
 
 def _check_hook_cta(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:

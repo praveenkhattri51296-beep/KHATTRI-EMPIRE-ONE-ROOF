@@ -7,7 +7,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import ch3_fact_check_gate, ch3_live_feed, ch3_quality_gate, ch3_youtube_publish
+from scripts import (
+    ch3_fact_check_gate,
+    ch3_live_feed,
+    ch3_quality_gate,
+    ch3_youtube_publish,
+    empire_premium_grade_gate,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,6 +66,11 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             self.assertIn("Artemis", " ".join(seo["search_terms"]))
             fc = ch3_fact_check_gate.evaluate_asset(draft1)
             self.assertTrue(fc["ok"], fc)
+            premium = empire_premium_grade_gate.evaluate("CH3", draft=draft1)
+            citation = next(row for row in premium["breakdown"] if row["criterion"] == "source_citations_present")
+            self.assertTrue(citation["passed"], citation)
+            self.assertEqual(citation["weight"], 20)
+            self.assertFalse(premium["ok"], "citation coverage alone must not satisfy every premium gate")
             vi = json.loads((root / "config" / "ch3-voice-identity.json").read_text(encoding="utf-8"))
             qg = ch3_quality_gate.evaluate_asset(draft1, voice_identity=vi, root=root)
             self.assertTrue(qg["ok"], qg)

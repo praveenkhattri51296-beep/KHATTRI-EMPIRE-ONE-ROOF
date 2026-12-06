@@ -123,7 +123,7 @@ def _criteria() -> dict[str, list[dict[str, Any]]]:
     }
 
 
-def _check_technical_render_qc(video_path: Path | None) -> bool:
+def _check_technical_render_qc(video_path: Path | None, *, orientation: str = "landscape") -> bool:
     if video_path is None or not video_path.is_file():
         return False
     try:
@@ -131,8 +131,8 @@ def _check_technical_render_qc(video_path: Path | None) -> bool:
 
         report = render_qc.evaluate_channel_media_qc(
             video_path,
-            orientation="landscape",
-            min_duration_sec=20.0,
+            orientation=orientation,
+            min_duration_sec=20.0 if orientation == "landscape" else 10.0,
             max_duration_sec=1800.0,
         )
         return bool(report.get("ok"))
@@ -271,7 +271,8 @@ def _check_post_text(draft: dict[str, Any] | None, extra: dict[str, Any]) -> boo
 def _evaluate_criterion(name: str, *, channel: str, video_path: Path | None,
                         draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
     if name == "technical_render_qc":
-        return _check_technical_render_qc(video_path)
+        orientation = str(extra.get("orientation") or "landscape")
+        return _check_technical_render_qc(video_path, orientation=orientation)
     if name == "audio_stream_mastered":
         return _check_audio_stream_mastered(video_path)
     if name == "noir_theme_visual_metaphor":

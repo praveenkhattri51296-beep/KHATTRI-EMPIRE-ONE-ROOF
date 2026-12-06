@@ -15,6 +15,30 @@
       "reason": "duplicate_script_and_base_image_reuse",
       "script_id": "tb-s01e01:9b5fc3b9a947",
       "video_sha256": ""
+    },
+    {
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "blocked_at_utc": "2026-12-05T13:50:38.108709+00:00",
+      "channel": "ch2",
+      "reason": "duplicate_script_and_base_image_reuse",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "video_sha256": ""
+    },
+    {
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "blocked_at_utc": "2026-12-05T23:30:30.564657+00:00",
+      "channel": "ch2",
+      "reason": "duplicate_script_and_base_image_reuse",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "video_sha256": ""
+    },
+    {
+      "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+      "blocked_at_utc": "2026-12-06T04:24:56.118442+00:00",
+      "channel": "ch2",
+      "reason": "duplicate_script_and_base_image_reuse",
+      "script_id": "tb-s01e01:9b5fc3b9a947",
+      "video_sha256": ""
     }
   ],
   "rejected_video_sha256s": [
@@ -63,6 +87,45 @@
       "script_id": "ig-ai-workflow-02:594397241d41",
       "script_sha256": "594397241d41e79501607937b939ba22fcdd686a7a60490f6d9d558cd0467c61",
       "video_sha256": "e2c4bd10cc0fa1f0b262ffb9ed472e6f9d795f585c0a3d20118290ae96274d0c",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 1,
+      "base_assets_fingerprint": "2fbfd3197e97d884104a27a64fa4593c59e725a320252fc5896ab5a037a2df1a",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-05T20:16:50.266887+00:00",
+      "script_id": "triangulation-short-2:20646512e6a3",
+      "script_sha256": "20646512e6a3fff359cc3da82f8283dd9f4023fe1445d1d0dbb8159cbae764ec",
+      "video_sha256": "28fdec40125c8572a56d952b49bfde932df074c0e66add31996c6a2a82214eee",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 6,
+      "base_assets_fingerprint": "fb8f2ff34c53d1ffea9f83b5730f9da92f4d13397c6cbb65e7ef9c3a70bd78cd",
+      "channel": "ch3",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "1652257afd130dd6dd715974180c16f06a0a313278c2c3fb557293ff0d5fd6d7",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-05T20:36:46.785219+00:00",
+      "script_id": "006ccc8452cc:06ad1a785ea7",
+      "script_sha256": "06ad1a785ea70ca6c80475d6c08bed9e15c323133d2ac283148ba1d8dffbcabe",
+      "video_sha256": "25fc9c90c8f27e68da0e2f93479360c32bdf3c8b7fc95c202f6716ea8cda806c",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 6,
+      "base_assets_fingerprint": "999953b7a3e7c88bea1565c5127ce61fa8dda1e81fc236231288801a30c21481",
+      "channel": "ch3",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "1652257afd130dd6dd715974180c16f06a0a313278c2c3fb557293ff0d5fd6d7",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-06T02:25:02.258654+00:00",
+      "script_id": "f34d32b5d878:798aa4a03218",
+      "script_sha256": "798aa4a03218bac281b67508f5d768d7d7421fca14119fd1a26be2dcea6fe9e6",
+      "video_sha256": "9a0ca92a7b18632be76018805dd70351e4f2b3195d30633a6063e70281841ec6",
       "voice_cues_count": 0
     }
   ],

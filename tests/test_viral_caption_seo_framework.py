@@ -132,6 +132,29 @@ class TestViralCaptionSeoFramework(unittest.TestCase):
         self.assertIn("#VeloceDesk", package["hashtags"])
         self.assertNotIn("follow Veloce Desk", package["caption"])
 
+    def test_preferred_search_phrases_are_source_bound_and_prioritized(self):
+        context = "nostalgia POV | childhood memories | golden hour"
+        package = framework.build_caption_seo(
+            "Instagram",
+            title="A quiet summer evening",
+            hook="POV: childhood memories return at golden hour.",
+            caption="An AI-assisted nostalgia visual.",
+            search_context=context,
+            preferred_search_terms=["nostalgia POV", "childhood memories", "golden hour"],
+        )
+        self.assertEqual(
+            package["search_terms"][:3],
+            ["nostalgia POV", "childhood memories", "golden hour"],
+        )
+        with self.assertRaisesRegex(ValueError, "must occur in the supplied source text"):
+            framework.build_caption_seo(
+                "Instagram",
+                title="A quiet summer evening",
+                caption="An AI-assisted nostalgia visual.",
+                search_context=context,
+                preferred_search_terms=["unrelated trending phrase"],
+            )
+
     def test_facebook_adds_a_native_cta_and_bounded_tags_without_changing_source_binding(self):
         package = framework.build_caption_seo(
             "Facebook",

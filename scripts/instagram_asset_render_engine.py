@@ -7,13 +7,13 @@ Supports two modes while keeping all fail-closed QC contracts intact:
    `scripts/instagram_readiness_gate.py`.
 2. `render_cinema_reel(draft, out_path, ...)` / `--cinema` — renders a
    high-end 1080x1920 24fps vertical Reel with:
-     - Per-shot Edge-TTS neural voiceover + FFmpeg -14 LUFS mastering + subtle
-       cinematic sub-pad (with clean fallback if TTS network is unavailable)
-     - Optional GPU keyframes (`instagram/production/keyframes/<topic_id>/shot_<n>.png`)
-       with smooth Ken Burns zoom/pan, OR rich procedural dark cyber-studio
-       visuals (radial glow, perspective grid, drifting bokeh, frosted glass)
-     - Real audio-reactive waveform equalizer bars
-     - Bold TrueType kinetic headlines + lower-third captions + `-movflags +faststart`
+     - Per-shot neural voiceover or a locally synthesized, original soft-piano bed
+     - Optional topic-specific keyframes with Ken Burns motion, plus warm
+       golden-hour procedural styling for the nostalgia POV profile
+     - Optional word-timed captions, restrained motion, and `-movflags +faststart`
+
+Procedural music generation is not a third-party recording; this renderer does
+not assess rights clearance or authorize publication.
 """
 from __future__ import annotations
 
@@ -74,6 +74,13 @@ THEMES: dict[str, dict[str, tuple[int, int, int]]] = {
         "accent": (245, 158, 11),
         "accent_soft": (217, 119, 6),
         "card": (22, 15, 10),
+    },
+    "nostalgia_golden_hour": {
+        "bg_top": (250, 211, 164),
+        "bg_bot": (105, 68, 82),
+        "accent": (255, 231, 184),
+        "accent_soft": (226, 153, 111),
+        "card": (92, 59, 68),
     },
 }
 
@@ -160,13 +167,14 @@ def _generate_ambient_pad_wav(
     duration_s: float,
     sample_rate: int = 48000,
     cut_times: list[float] | None = None,
+    music_style: str = "ambient_pad",
 ) -> None:
-    """Create a warm luxury Fmaj9 studio chord bed + subtle crystalline cut chimes."""
+    """Create the existing ambient bed or an original, soft procedural piano motif."""
     import numpy as np
 
     n = max(1, int(round(duration_s * sample_rate)))
     t = np.linspace(0.0, duration_s, n, endpoint=False, dtype=np.float32)
-    # Warm Fmaj9 harmonic chord pad (F2, C3, E3, G3, A3) with slow velvet LFO
+    # Warm Fmaj9 harmonic chord pad (F2, C3, E3, G3, A3) with slow velvet LFO.
     lfo = 0.70 + 0.30 * np.sin(2.0 * np.pi * 0.18 * t)
     pad = (
         0.42 * np.sin(2.0 * np.pi * 87.31 * t)
@@ -176,8 +184,36 @@ def _generate_ambient_pad_wav(
         + 0.08 * np.sin(2.0 * np.pi * 220.00 * t)
     ) * lfo
 
-    # Subtle crystalline shimmer hit at each shot cut (0.25s exponential decay)
-    if cut_times:
+    if music_style == "soft_piano_lofi":
+        # Original 72-BPM arpeggio made from synthesized, low-velocity harmonics;
+        # no recording or third-party music track is used.
+        progression = (
+            (174.61, 220.00, 261.63, 329.63),  # Fmaj7
+            (146.83, 220.00, 261.63, 349.23),  # Dm7
+            (116.54, 174.61, 220.00, 293.66),  # Bbmaj7
+            (130.81, 196.00, 246.94, 329.63),  # C6
+        )
+        beat_s = 60.0 / 72.0
+        piano = np.zeros(n, dtype=np.float32)
+        note_count = int(math.ceil(duration_s / beat_s))
+        for beat_index in range(note_count):
+            start = int(beat_index * beat_s * sample_rate)
+            if start >= n:
+                break
+            note_len = min(n - start, int(1.15 * beat_s * sample_rate))
+            note_t = np.arange(note_len, dtype=np.float32) / sample_rate
+            chord = progression[(beat_index // 4) % len(progression)]
+            frequency = chord[beat_index % len(chord)]
+            envelope = (1.0 - np.exp(-42.0 * note_t)) * np.exp(-3.4 * note_t)
+            tone = (
+                np.sin(2.0 * np.pi * frequency * note_t)
+                + 0.28 * np.sin(2.0 * np.pi * frequency * 2.0 * note_t)
+                + 0.10 * np.sin(2.0 * np.pi * frequency * 3.0 * note_t)
+            )
+            piano[start : start + note_len] += 0.42 * tone * envelope
+        pad = 0.16 * pad + 0.84 * piano
+    elif cut_times:
+        # Subtle crystalline shimmer is reserved for the default ambient bed.
         for ct in cut_times:
             if ct <= 0.05 or ct >= duration_s - 0.15:
                 continue
@@ -193,7 +229,8 @@ def _generate_ambient_pad_wav(
     if fade > 0:
         pad[:fade] *= np.linspace(0.0, 1.0, fade, dtype=np.float32)
         pad[-fade:] *= np.linspace(1.0, 0.0, fade, dtype=np.float32)
-    pcm = np.clip(pad * 0.068 * 32767.0, -32767, 32767).astype(np.int16)
+    music_gain = 0.15 if music_style == "soft_piano_lofi" else 0.068
+    pcm = np.clip(pad * music_gain * 32767.0, -32767, 32767).astype(np.int16)
     stereo = np.column_stack((pcm, pcm)).tobytes()
     with wave.open(str(out_wav), "wb") as wf:
         wf.setnchannels(2)
@@ -249,6 +286,7 @@ def _synthesize_reel_audio(
     work_dir: Path,
     default_seconds_per_shot: float = 4.2,
     enable_tts: bool = True,
+    music_style: str = "ambient_pad",
 ) -> tuple[Path | None, list[tuple[float, float]], bool, str]:
     """Synthesize per-shot Kokoro/Edge-TTS neural voiceover (never gTTS) + -14 LUFS master."""
     windows: list[tuple[float, float]] = []
@@ -314,7 +352,12 @@ def _synthesize_reel_audio(
             capture_output=True,
         )
         total_dur = max(cursor, 2.0)
-        _generate_ambient_pad_wav(pad_wav, total_dur, cut_times=[w[0] for w in windows[1:]])
+        _generate_ambient_pad_wav(
+            pad_wav,
+            total_dur,
+            cut_times=[w[0] for w in windows[1:]],
+            music_style=music_style,
+        )
         subprocess.run(
             [
                 ffmpeg, "-y",
@@ -335,7 +378,12 @@ def _synthesize_reel_audio(
         windows.append((cursor, cursor + default_seconds_per_shot))
         cursor += default_seconds_per_shot
     pad_wav = work_dir / "fallback_pad.wav"
-    _generate_ambient_pad_wav(pad_wav, max(cursor, 1.0), cut_times=[w[0] for w in windows[1:]])
+    _generate_ambient_pad_wav(
+        pad_wav,
+        max(cursor, 1.0),
+        cut_times=[w[0] for w in windows[1:]],
+        music_style=music_style,
+    )
     return pad_wav, windows, False, "none"
 
 
@@ -445,6 +493,9 @@ def _render_cinema_frame(
     edition_index: int = 1,
     layout_mode: str | None = None,
     fonts: dict[str, Any] | None = None,
+    one_line_title: bool = False,
+    show_captions: bool = True,
+    motion_style: str = "standard",
 ) -> bytes:
     """Render one 1080x1920 RGB24 Veloce Desk luxury editorial frame."""
     from PIL import Image, ImageDraw
@@ -455,10 +506,13 @@ def _render_cinema_frame(
     bg_top = theme["bg_top"]
     bg_bot = theme["bg_bot"]
     studio = _ig_studio_mod()
+    is_nostalgia = theme_name == "nostalgia_golden_hour"
+    slow_dreamy = motion_style == "slow_dreamy"
 
     mode = layout_mode or IG_DIRECTOR_MODES[(edition_index + shot_index - 1) % len(IG_DIRECTOR_MODES)]
-    ease_in = 1.0 - (1.0 - min(1.0, shot_progress / 0.20)) ** 3 if shot_progress < 0.20 else 1.0
-    slide_y = int((1.0 - ease_in) * height * 0.022)
+    ease_window = 0.38 if slow_dreamy else 0.20
+    ease_in = 1.0 - (1.0 - min(1.0, shot_progress / ease_window)) ** 3 if shot_progress < ease_window else 1.0
+    slide_y = int((1.0 - ease_in) * height * (0.008 if slow_dreamy else 0.022))
 
     if fonts is None:
         fonts = {
@@ -477,8 +531,8 @@ def _render_cinema_frame(
             height=height,
             progress=shot_progress,
             shot_index=shot_index,
-            darken_top=0.45,
-            darken_bottom=0.68,
+            darken_top=0.16 if is_nostalgia else 0.45,
+            darken_bottom=0.30 if is_nostalgia else 0.68,
         )
         if prev_keyframe_img is not None and blend_alpha < 1.0:
             prev_rgba = studio.render_ken_burns_frame(
@@ -487,24 +541,28 @@ def _render_cinema_frame(
                 height=height,
                 progress=1.0,
                 shot_index=max(0, shot_index - 1),
-                darken_top=0.45,
-                darken_bottom=0.68,
+                darken_top=0.16 if is_nostalgia else 0.45,
+                darken_bottom=0.30 if is_nostalgia else 0.68,
             )
             base_rgba = Image.blend(prev_rgba, base_rgba, max(0.0, min(1.0, blend_alpha)))
         img = base_rgba
         draw = ImageDraw.Draw(img, "RGBA")
     elif keyframe_img is not None:
-        zoom = 1.0 + 0.09 * max(0.0, min(1.0, shot_progress))
+        zoom_amount = 0.035 if slow_dreamy else 0.09
+        zoom = 1.0 + zoom_amount * max(0.0, min(1.0, shot_progress))
         kw, kh = keyframe_img.size
         crop_w = int(kw / zoom)
         crop_h = int(kh / zoom)
-        pan_x = int(((kw - crop_w) * 0.5) * (0.6 + 0.4 * math.sin(shot_index + shot_progress * 2.0)))
+        pan_rate = 0.55 if slow_dreamy else 2.0
+        pan_x = int(((kw - crop_w) * 0.5) * (0.6 + 0.4 * math.sin(shot_index + shot_progress * pan_rate)))
         pan_y = max(0, (kh - crop_h) // 2)
         cropped = keyframe_img.crop((pan_x, pan_y, pan_x + crop_w, pan_y + crop_h))
         img = cropped.resize((width, height), Image.Resampling.LANCZOS).convert("RGBA")
         draw = ImageDraw.Draw(img, "RGBA")
-        draw.rectangle((0, 0, width, int(height * 0.25)), fill=(bg_top[0], bg_top[1], bg_top[2], 165))
-        draw.rectangle((0, int(height * 0.48), width, height), fill=(bg_top[0], bg_top[1], bg_top[2], 215))
+        top_alpha = 70 if is_nostalgia else 165
+        bottom_alpha = 105 if is_nostalgia else 215
+        draw.rectangle((0, 0, width, int(height * 0.25)), fill=(bg_top[0], bg_top[1], bg_top[2], top_alpha))
+        draw.rectangle((0, int(height * 0.48), width, height), fill=(bg_top[0], bg_top[1], bg_top[2], bottom_alpha))
     else:
         img = Image.new("RGBA", (width, height), (*bg_top, 255))
         draw = ImageDraw.Draw(img, "RGBA")
@@ -516,13 +574,26 @@ def _render_cinema_frame(
             y1 = int((step + 1) * height / steps) + 1
             draw.rectangle((0, y0, width, y1), fill=col)
 
-        gx = int(width * (0.35 + 0.40 * abs(math.sin(shot_progress * math.pi * 1.5))))
-        gy = int(height * (0.30 + 0.14 * math.cos(shot_progress * math.pi * 2.0)))
-        for ring in range(6, 0, -1):
-            r = int(min(width, height) * 0.11 * ring * (0.92 + 0.10 * energy))
-            draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(8, 34 - ring * 4)))
-        scan_y = int(height * (0.12 + 0.76 * ((shot_progress * 1.35 + shot_index * 0.2) % 1.0)))
-        draw.rectangle((0, scan_y, width, scan_y + max(5, height // 240)), fill=(accent[0], accent[1], accent[2], 65))
+        if is_nostalgia:
+            gx = int(width * (0.70 + 0.035 * math.sin(shot_progress * math.pi * 0.5)))
+            gy = int(height * (0.22 + 0.018 * math.cos(shot_progress * math.pi * 0.5)))
+            for ring in range(7, 0, -1):
+                r = int(min(width, height) * 0.075 * ring)
+                draw.ellipse(
+                    (gx - r, gy - r, gx + r, gy + r),
+                    fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(5, 18 - ring)),
+                )
+            # A soft, low-contrast horizon glow replaces the cyber scan line.
+            haze_y = int(height * (0.46 + 0.012 * math.sin(shot_progress * math.pi * 0.5)))
+            draw.rectangle((0, haze_y, width, haze_y + max(8, height // 90)), fill=(255, 221, 177, 18))
+        else:
+            gx = int(width * (0.35 + 0.40 * abs(math.sin(shot_progress * math.pi * 1.5))))
+            gy = int(height * (0.30 + 0.14 * math.cos(shot_progress * math.pi * 2.0)))
+            for ring in range(6, 0, -1):
+                r = int(min(width, height) * 0.11 * ring * (0.92 + 0.10 * energy))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(accent_soft[0], accent_soft[1], accent_soft[2], max(8, 34 - ring * 4)))
+            scan_y = int(height * (0.12 + 0.76 * ((shot_progress * 1.35 + shot_index * 0.2) % 1.0)))
+            draw.rectangle((0, scan_y, width, scan_y + max(5, height // 240)), fill=(accent[0], accent[1], accent[2], 65))
 
     pad_x = max(20, int(width * 0.072))
 
@@ -543,7 +614,8 @@ def _render_cinema_frame(
 
     # 3. Minimalist Editorial Masthead
     mast_y = max(34, int(height * 0.048))
-    draw.text((pad_x, mast_y), brand_tag.upper(), fill=(248, 250, 255, 235), font=fonts["badge"])
+    mast_ink = (86, 58, 60, 235) if is_nostalgia else (248, 250, 255, 235)
+    draw.text((pad_x, mast_y), brand_tag.upper(), fill=mast_ink, font=fonts["badge"])
     ed_str = f"ED.{edition_index:02d}"
     try:
         ed_w = int(draw.textlength(ed_str, font=fonts["meta"]))
@@ -554,10 +626,29 @@ def _render_cinema_frame(
     # 4. Clean Upper-Third Hero Title (leaves center 25%–62% artwork completely unobstructed!)
     raw_hl = (studio.clean_display_text(on_screen) if studio else (on_screen or "")).strip().upper()
     if raw_hl:
-        hl_lines = textwrap.wrap(raw_hl, width=16) or [raw_hl]
-        line_step = max(26, int(height * 0.049))
+        headline_font = fonts["headline"]
+        if one_line_title:
+            raw_hl = " ".join(raw_hl.split())
+            hl_lines = [raw_hl]
+            max_line_width = max(1, width - 2 * pad_x - int(width * 0.06))
+            font_size = int(getattr(headline_font, "size", max(20, int(height * 0.044))))
+            min_font_size = max(8, int(min(width, height) * 0.024))
+            while font_size > min_font_size:
+                try:
+                    text_width = float(draw.textlength(raw_hl, font=headline_font))
+                except Exception:
+                    text_width = len(raw_hl) * font_size * 0.58
+                if text_width <= max_line_width:
+                    break
+                font_size = max(min_font_size, font_size - 2)
+                headline_font = _load_font(font_size)
+        else:
+            hl_lines = textwrap.wrap(raw_hl, width=16) or [raw_hl]
+        line_step = max(26, int(height * (0.040 if one_line_title else 0.049)))
         hl_y = int(height * 0.105) + slide_y
         stroke_w = max(2, int(height * 0.003))
+        title_ink = (255, 247, 230, 255) if is_nostalgia else (252, 252, 255, 255)
+        title_stroke = (76, 48, 56, 210) if is_nostalgia else (8, 10, 18, 255)
         if mode == "editorial_split":
             draw.rectangle(
                 (pad_x, hl_y + 4, pad_x + max(5, width // 170), hl_y + len(hl_lines[:3]) * line_step - 4),
@@ -565,22 +656,22 @@ def _render_cinema_frame(
             )
             tx = pad_x + max(14, int(width * 0.03))
             for line in hl_lines[:3]:
-                draw.text((tx + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=fonts["headline"])
-                draw.text((tx, hl_y), line, fill=(252, 252, 255, 255), font=fonts["headline"], stroke_width=stroke_w, stroke_fill=(8, 10, 18, 255))
+                draw.text((tx + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=headline_font)
+                draw.text((tx, hl_y), line, fill=title_ink, font=headline_font, stroke_width=stroke_w, stroke_fill=title_stroke)
                 hl_y += line_step
         else:
             for line in hl_lines[:3]:
                 try:
-                    lw = int(draw.textlength(line, font=fonts["headline"]))
+                    lw = int(draw.textlength(line, font=headline_font))
                 except Exception:
                     lw = len(line) * 26
                 lx = max(pad_x, (width - lw) // 2)
-                draw.text((lx + 3, hl_y + 3), line, fill=(0, 0, 0, 220), font=fonts["headline"])
-                draw.text((lx, hl_y), line, fill=(252, 252, 255, 255), font=fonts["headline"], stroke_width=stroke_w, stroke_fill=(8, 10, 18, 255))
+                draw.text((lx + 3, hl_y + 3), line, fill=(0, 0, 0, 135 if is_nostalgia else 220), font=headline_font)
+                draw.text((lx, hl_y), line, fill=title_ink, font=headline_font, stroke_width=stroke_w, stroke_fill=title_stroke)
                 hl_y += line_step
 
     # 5. Viral 3–4 word speech-synced subtitles in IG Reels safe zone
-    if studio is not None and caption_cues:
+    if show_captions and studio is not None and caption_cues:
         studio.draw_viral_captions(
             draw,
             caption_cues,
@@ -591,7 +682,7 @@ def _render_cinema_frame(
             highlight_rgb=accent,
             base_rgb=(255, 255, 255),
         )
-    else:
+    elif show_captions:
         _draw_karaoke_caption(
             draw,
             (caption or "")[:180],
@@ -606,15 +697,17 @@ def _render_cinema_frame(
 
     # 5b. Sleek audio-synced spectrum bars along lower safe edge
     eq_y = int(height * 0.895)
-    eq_max_h = max(14, int(height * 0.032))
-    n_bars = 24
+    eq_max_h = max(10, int(height * (0.012 if slow_dreamy else 0.032)))
+    n_bars = 14 if slow_dreamy else 24
     eq_usable = width - 2 * pad_x
     bar_step = max(6, eq_usable // n_bars)
     bar_w = max(4, int(bar_step * 0.60))
     for b_idx in range(n_bars):
         bx = pad_x + b_idx * bar_step
-        phase = abs(math.sin(shot_progress * 18.0 + b_idx * 0.65 + global_progress * 9.0))
-        bh = max(5, int(eq_max_h * (0.22 + 0.78 * phase * (0.45 + 0.55 * energy))))
+        motion_rate = 3.5 if slow_dreamy else 18.0
+        global_rate = 2.0 if slow_dreamy else 9.0
+        phase = abs(math.sin(shot_progress * motion_rate + b_idx * 0.65 + global_progress * global_rate))
+        bh = max(4, int(eq_max_h * (0.20 + 0.55 * phase * (0.45 + 0.55 * energy))))
         draw.rounded_rectangle(
             (bx, eq_y - bh, bx + bar_w, eq_y),
             radius=max(2, bar_w // 3),
@@ -643,7 +736,26 @@ def render_cinema_reel(
     if not ffmpeg:
         return {"ok": False, "reason": "ffmpeg_unavailable"}
 
-    must_have_tts = enable_tts if require_tts is None else bool(require_tts)
+    voiceover_mode = str(draft.get("voiceover_mode") or "narration").strip().lower()
+    if voiceover_mode not in {"narration", "music_only"}:
+        voiceover_mode = "narration"
+    use_tts = enable_tts and voiceover_mode != "music_only"
+    must_have_tts = use_tts if require_tts is None else bool(require_tts)
+    render_pacing = str(draft.get("render_pacing") or "standard").strip().lower()
+    if render_pacing not in {"standard", "slow_dreamy"}:
+        render_pacing = "standard"
+    show_captions = draft.get("show_captions") is not False
+    title_card_only = draft.get("title_card_only") is True
+    title_card = str(draft.get("title_card") or draft.get("title") or "").strip()
+    requested_music_style = str(draft.get("music_style") or "ambient_pad").strip().lower()
+    music_style = requested_music_style if requested_music_style in {"ambient_pad", "soft_piano_lofi"} else "ambient_pad"
+    try:
+        effective_seconds_per_shot = float(draft.get("seconds_per_shot", seconds_per_shot))
+    except (TypeError, ValueError):
+        return {"ok": False, "reason": "invalid_seconds_per_shot"}
+    if not math.isfinite(effective_seconds_per_shot) or not 1.0 <= effective_seconds_per_shot <= 12.0:
+        return {"ok": False, "reason": "invalid_seconds_per_shot"}
+
     shots = draft.get("shots")
     if not isinstance(shots, list) or not shots:
         caption = str(draft.get("caption") or "AI Visual Story").strip()
@@ -663,7 +775,7 @@ def render_cinema_reel(
         edition_index = max(1, int(draft.get("edition_index") or 1))
     except (TypeError, ValueError):
         edition_index = 1
-    primary_layout = IG_DIRECTOR_MODES[(edition_index - 1) % len(IG_DIRECTOR_MODES)]
+    primary_layout = "keynote_spotlight" if render_pacing == "slow_dreamy" else IG_DIRECTOR_MODES[(edition_index - 1) % len(IG_DIRECTOR_MODES)]
     voice = _resolve_tts_voice(root)
     studio = _ig_studio_mod()
     out_path = Path(out_path)
@@ -676,8 +788,9 @@ def render_cinema_reel(
             ffmpeg=ffmpeg,
             voice=voice,
             work_dir=work_dir,
-            default_seconds_per_shot=seconds_per_shot,
-            enable_tts=enable_tts,
+            default_seconds_per_shot=effective_seconds_per_shot,
+            enable_tts=use_tts,
+            music_style=music_style,
         )
         if must_have_tts and not used_tts:
             return {"ok": False, "reason": "tts_required_but_unavailable", "used_tts": False}
@@ -730,7 +843,7 @@ def render_cinema_reel(
                         pass
 
         shot_cues: list[list[dict[str, Any]]] = []
-        if studio is not None:
+        if show_captions and studio is not None:
             for idx, (t0, t1) in enumerate(windows):
                 s_dict = shots[idx] if idx < len(shots) and isinstance(shots[idx], dict) else {}
                 cap_txt = str(s_dict.get("narration") or s_dict.get("caption") or "").strip()
@@ -760,7 +873,7 @@ def render_cinema_reel(
             cmd += ["-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest"]
         cmd += [str(out_path)]
 
-        fade_s = 0.30
+        fade_s = 0.80 if render_pacing == "slow_dreamy" else 0.30
         err_log = work_dir / "ffmpeg_err.log"
         frames_written = 0
         with err_log.open("wb") as err_f:
@@ -786,7 +899,11 @@ def render_cinema_reel(
                         shot_total=len(shots),
                         shot_progress=s_prog,
                         global_progress=g_prog,
-                        on_screen=str(shot.get("on_screen") or shot.get("caption") or ""),
+                        on_screen=(
+                            title_card if title_card_only and s_idx == 0
+                            else "" if title_card_only
+                            else str(shot.get("on_screen") or shot.get("caption") or "")
+                        ),
                         caption=str(shot.get("caption") or ""),
                         beat_label=str(shot.get("beat") or "beat"),
                         energy=energies[i] if i < len(energies) else 0.3,
@@ -796,7 +913,11 @@ def render_cinema_reel(
                         caption_cues=shot_cues[s_idx] if s_idx < len(shot_cues) else None,
                         current_time_s=t,
                         edition_index=edition_index,
+                        layout_mode=primary_layout if render_pacing == "slow_dreamy" else None,
                         fonts=fonts,
+                        one_line_title=title_card_only and s_idx == 0,
+                        show_captions=show_captions,
+                        motion_style=render_pacing,
                     )
                     try:
                         proc.stdin.write(frame)
@@ -829,6 +950,10 @@ def render_cinema_reel(
         "used_gpu_keyframes": any(k is not None for k in keyframes),
         "visual_sources": visual_sources,
         "theme": theme_name,
+        "music_style": music_style,
+        "voiceover_mode": voiceover_mode,
+        "render_pacing": render_pacing,
+        "title_card_only": title_card_only,
         "edition_index": edition_index,
         "layout_mode": primary_layout,
     }

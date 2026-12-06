@@ -42,5 +42,20 @@
   "10 objections or limiting beliefs",
   "Emotional reasons behind these problems",
   "Likely phrases/language the audience uses"
- ]
+ ],
+ "render_profiles": {
+  "nostalgia_pov": {
+   "pacing": "slow_dreamy",
+   "seconds_per_shot": 5.2,
+   "music_style": "soft_piano_lofi",
+   "voiceover_mode": "music_only",
+   "show_captions": false,
+   "title_card_only": true,
+   "min_search_terms": 20,
+   "max_search_terms": 25,
+   "music_source": "procedural_synth",
+   "rights_clearance": "not_assessed",
+   "creative_guardrail": "Write original scenes, story, title, and edit; reference Reels are mood-only inspiration. No rights-clearance or publishing claim."
+  }
+ }
 }

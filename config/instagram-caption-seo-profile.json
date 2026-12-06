@@ -17,7 +17,7 @@
   "brand_hashtags": ["#VeloceDesk", "#AIWorkflow", "#CreatorTools", "#DisclosedAI"],
   "default_cta": "Save this for later and follow Veloce Desk for more creator workflow notes.",
   "disclosure_line": "Made with disclosed AI tools by Veloce Desk.",
-  "max_search_terms": 12,
+  "max_search_terms": 25,
   "max_hashtags": 5,
   "max_caption_chars": 2200,
   "append_cta_when_missing": false,

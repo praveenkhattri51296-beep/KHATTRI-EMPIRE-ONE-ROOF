@@ -345,6 +345,7 @@ def build_caption_seo(
     cta: str = "",
     source_channel: str | None = None,
     search_context: str = "",
+    preferred_search_terms: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """Build a source-grounded packaging bundle for one managed channel.
 
@@ -352,8 +353,9 @@ def build_caption_seo(
     disclosure/CTA additions and the optional hashtag suffix. When it is not
     supplied, the helper assembles a caption from the source hook/body plus
     the selected profile's disclosure and CTA. `search_context`, when set,
-    supplies extra source text for keyword extraction only; it never changes
-    the caption. No facts or trend claims are authored here.
+    supplies source text for keyword extraction only; it never changes the
+    caption. `preferred_search_terms` can prioritize producer-supplied phrases,
+    but each must occur in that source text. No facts or trend claims are authored here.
     """
     policy, profile = _load_profile(channel_id)
     allowed_sources = profile.get("allowed_source_channels")
@@ -411,6 +413,20 @@ def build_caption_seo(
     source_folded = search_source.casefold()
     seed_keywords = [_collapse(item) for item in profile["seed_keywords"] if isinstance(item, str) and _collapse(item)]
     matched_seeds = [seed for seed in seed_keywords if seed.casefold() in source_folded]
+    if preferred_search_terms is None:
+        preferred_input: list[str] = []
+    elif isinstance(preferred_search_terms, str):
+        raise ValueError("preferred search terms must be a list of source-grounded phrases")
+    else:
+        try:
+            preferred_input = list(preferred_search_terms)
+        except TypeError as exc:
+            raise ValueError("preferred search terms must be a list of source-grounded phrases") from exc
+    if any(not isinstance(term, str) for term in preferred_input):
+        raise ValueError("preferred search terms must be a list of source-grounded phrases")
+    preferred_terms = _unique(preferred_input, keyword_limit)
+    if any(term.casefold() not in source_folded for term in preferred_terms):
+        raise ValueError("preferred search terms must occur in the supplied source text")
     required_search_terms = profile.get("required_search_terms", [])
     if not isinstance(required_search_terms, list) or any(not isinstance(item, str) for item in required_search_terms):
         raise ValueError(f"{channel_id} profile has invalid required search terms")
@@ -422,6 +438,7 @@ def build_caption_seo(
                 topic_keyword,
                 *required_search_terms,
                 *matched_seeds,
+                *preferred_terms,
                 *_source_phrases(search_source, max_words=3),
                 *topic_terms,
                 *seed_keywords,
@@ -430,8 +447,15 @@ def build_caption_seo(
         )
         primary_keyword = topic_keyword or (topic_terms[0] if topic_terms else seed_keywords[0])
     else:
-        search_terms = _unique([*matched_seeds, *topic_terms, *seed_keywords[:1]], keyword_limit)
-        primary_keyword = matched_seeds[0] if matched_seeds else (topic_terms[0] if topic_terms else seed_keywords[0])
+        search_terms = _unique([*matched_seeds, *preferred_terms, *topic_terms, *seed_keywords[:1]], keyword_limit)
+        if matched_seeds:
+            primary_keyword = matched_seeds[0]
+        elif preferred_terms:
+            primary_keyword = preferred_terms[0]
+        elif topic_terms:
+            primary_keyword = topic_terms[0]
+        else:
+            primary_keyword = seed_keywords[0]
     if len(search_terms) < minimum_keyword_count:
         raise ValueError(
             f"{channel_id} caption/SEO package needs at least {minimum_keyword_count} source/profile search terms; "

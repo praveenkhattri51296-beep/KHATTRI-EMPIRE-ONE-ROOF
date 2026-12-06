@@ -57,6 +57,88 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             qc = instagram_quality_gate.evaluate_asset(asset)
             self.assertTrue(qc["ok"], f"{topic['id']} failed QC: {qc['failures']}")
 
+    def test_nostalgia_pov_draft_has_original_style_and_search_package(self) -> None:
+        result = instagram_content_pipeline.build_daily_production_draft(
+            topic_id="ig-nostalgia-pov-01",
+            advance_rotation=False,
+        )
+        self.assertIsNotNone(result)
+        asset = result["asset"]
+        self.assertTrue(result["qc"]["ok"], result["qc"])
+        self.assertEqual(asset["visual_theme"], "nostalgia_golden_hour")
+        self.assertEqual(asset["render_profile"], "nostalgia_pov")
+        self.assertEqual(asset["render_pacing"], "slow_dreamy")
+        self.assertEqual(asset["seconds_per_shot"], 5.2)
+        self.assertEqual(asset["music_style"], "soft_piano_lofi")
+        self.assertEqual(asset["voiceover_mode"], "music_only")
+        self.assertFalse(asset["show_captions"])
+        self.assertTrue(asset["title_card_only"])
+        self.assertEqual(asset["title_card"], "THOSE QUIET DAYS")
+        self.assertEqual(len(asset["title_card"].splitlines()), 1)
+        self.assertEqual(asset["rights_clearance"], "not_assessed")
+        self.assertIn("mood-only inspiration", asset["creative_guardrail"])
+
+        seo = asset["caption_seo"]
+        self.assertGreaterEqual(len(seo["search_terms"]), 20)
+        self.assertLessEqual(len(seo["search_terms"]), 25)
+        self.assertEqual(seo["primary_keyword"], "nostalgia POV")
+        self.assertEqual(
+            [tag.casefold() for tag in seo["hashtags"][:4]],
+            ["#ai", "#nostalgia", "#pov", "#memories"],
+        )
+        self.assertTrue(all(tag in asset["caption"] for tag in ("#ai", "#nostalgia", "#pov", "#memories")))
+        self.assertFalse(seo["publish_authorized"])
+        self.assertTrue(seo["review_required"])
+        self.assertTrue(all("Original" in shot["image_prompt"] for shot in asset["shots"]))
+
+    def test_nostalgia_pov_renders_music_only_with_one_title_card(self) -> None:
+        from scripts import instagram_asset_render_engine
+
+        if instagram_asset_render_engine._ffmpeg_exe() is None:
+            self.skipTest("ffmpeg is unavailable")
+        result = instagram_content_pipeline.build_daily_production_draft(
+            topic_id="ig-nostalgia-pov-01",
+            advance_rotation=False,
+        )
+        self.assertIsNotNone(result)
+        asset = result["asset"]
+        frame_calls: list[dict] = []
+        original_frame = instagram_asset_render_engine._render_cinema_frame
+
+        def capture_frame(**kwargs):
+            frame_calls.append(kwargs)
+            return original_frame(**kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "nostalgia-preview.mp4"
+            with patch.object(instagram_asset_render_engine, "_render_cinema_frame", side_effect=capture_frame):
+                rendered = instagram_asset_render_engine.render_cinema_reel(
+                    asset,
+                    output,
+                    root=Path(tmp),
+                    width=160,
+                    height=284,
+                    fps=2,
+                    enable_tts=True,
+                )
+            self.assertTrue(rendered["ok"], rendered)
+            self.assertTrue(output.is_file())
+            self.assertFalse(rendered["used_tts"])
+            self.assertEqual(rendered["voiceover_mode"], "music_only")
+            self.assertEqual(rendered["music_style"], "soft_piano_lofi")
+            self.assertEqual(rendered["render_pacing"], "slow_dreamy")
+            self.assertTrue(rendered["title_card_only"])
+            self.assertGreaterEqual(rendered["duration_seconds"], 25.0)
+            self.assertTrue(frame_calls)
+            self.assertEqual(frame_calls[0]["on_screen"], asset["title_card"])
+            self.assertTrue(frame_calls[0]["one_line_title"])
+            self.assertFalse(frame_calls[0]["show_captions"])
+            later_shots = [call for call in frame_calls if call["shot_index"] > 0]
+            self.assertTrue(later_shots)
+            self.assertTrue(all(call["on_screen"] == "" for call in later_shots))
+            self.assertTrue(all(not call["one_line_title"] for call in later_shots))
+            self.assertTrue(all(call["motion_style"] == "slow_dreamy" for call in frame_calls))
+
     def test_daily_production_draft_rotates_and_wraps_cleanly(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -68,6 +150,10 @@ class InstagramCinemaAndResumableTests(unittest.TestCase):
             )
             (root / "config" / "instagram-topic-bank.json").write_text(
                 (ROOT / "config" / "instagram-topic-bank.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (root / "config" / "ig-reel-playbook.json").write_text(
+                (ROOT / "config" / "ig-reel-playbook.json").read_text(encoding="utf-8"),
                 encoding="utf-8",
             )
             seen: list[str] = []

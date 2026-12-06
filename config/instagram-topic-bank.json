@@ -1474,6 +1474,79 @@
         }
       ],
       "caption": "How a 30-topic pre-vetted bank, hash dedup, and conflict-safe state sync power a hands-free studio.\n\nDisclosed AI visual storydesk by Veloce Desk.\n\nSave & follow for daily drops.\n\n#VeloceDesk #30DayRunway #ContentAutomation #AIStudio #DisclosedAI"
+    },
+    {
+      "id": "ig-nostalgia-pov-01",
+      "title": "A Summer Evening That Feels Like a Childhood Memory",
+      "visual_theme": "nostalgia_golden_hour",
+      "render_profile": "nostalgia_pov",
+      "title_card": "THOSE QUIET DAYS",
+      "goal": "saves",
+      "hook": "POV: the last light stayed golden, and every road home felt longer.",
+      "seo_keywords": [
+        "nostalgia POV",
+        "childhood memories",
+        "golden hour",
+        "summer evening",
+        "schoolyard memories",
+        "bicycle ride",
+        "neighborhood lane",
+        "sunset walk",
+        "warm kitchen",
+        "glass of milk",
+        "jam toast",
+        "fireflies at dusk",
+        "front step memories",
+        "childhood bedroom",
+        "summer nostalgia",
+        "quiet evenings",
+        "analog film texture",
+        "slow dreamy visuals",
+        "soft piano lo-fi",
+        "memory lane",
+        "cozy golden hour",
+        "nostalgia reel",
+        "AI-assisted visual story",
+        "POV memories"
+      ],
+      "shots": [
+        {
+          "shot_id": 1,
+          "beat": "title_card",
+          "on_screen": "THOSE QUIET DAYS",
+          "caption": "POV: the school bell rings and sunlight spills across the empty courtyard.",
+          "image_prompt": "Original cinematic first-person view leaving a quiet school courtyard at late summer golden hour, a faded chalk hopscotch grid and one red ball in long honey-colored shadows, soft film grain, cozy nostalgic mood, natural warm light, vertical 9:16, no text, no logos."
+        },
+        {
+          "shot_id": 2,
+          "beat": "memory",
+          "on_screen": "",
+          "caption": "Your bicycle rolls slowly down the lane beneath leaves glowing amber.",
+          "image_prompt": "Original cinematic first-person view walking a bicycle along a peaceful neighborhood lane at sunset, amber light filtering through broad tree leaves, long gentle shadows, intimate 35mm film texture, dreamy slow-motion feeling, vertical 9:16, no text, no logos."
+        },
+        {
+          "shot_id": 3,
+          "beat": "memory",
+          "on_screen": "",
+          "caption": "At home, a warm kitchen window glows beside a glass of milk and toast.",
+          "image_prompt": "Original cozy first-person view of a simple kitchen table at golden hour, glass of milk, toast with jam, cotton curtain moving softly in a summer breeze, warm amber window light and tactile film grain, vertical 9:16, no text, no logos."
+        },
+        {
+          "shot_id": 4,
+          "beat": "memory",
+          "on_screen": "",
+          "caption": "Streetlights flicker on as tiny fireflies gather near the front steps.",
+          "image_prompt": "Original first-person view from a quiet front step at dusk, sandals at the doorway, first streetlight glowing softly and a few fireflies hovering above a small garden, warm twilight haze, gentle film grain, vertical 9:16, no text, no logos."
+        },
+        {
+          "shot_id": 5,
+          "beat": "close",
+          "on_screen": "",
+          "caption": "The ceiling fan turns, tomorrow can wait, and the whole summer still feels ahead.",
+          "image_prompt": "Original dreamy first-person view lying in a childhood bedroom at blue-gold dusk, slow ceiling-fan shadows across the wall, open window, folded book on a bedside table, the last soft orange light fading, gentle analog film texture, vertical 9:16, no text, no logos."
+        }
+      ],
+      "caption": "POV: the last light stayed golden, and every road home felt longer.\n\nAn original AI-assisted visual memory from Veloce Desk. Save this for later.\n\n#ai #nostalgia #pov #memories"
     }
   ]
 }

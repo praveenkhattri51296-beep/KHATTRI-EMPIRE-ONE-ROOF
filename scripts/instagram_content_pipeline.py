@@ -152,6 +152,11 @@ def build_daily_production_draft(
     cta_by_goal = playbook.get("cta_by_goal") if isinstance(playbook.get("cta_by_goal"), dict) else {}
     reel_goal = str(topic.get("goal") or playbook.get("default_goal") or "saves")
     cta_directive = str(cta_by_goal.get(reel_goal) or cta_by_goal.get("saves") or "")
+    render_profile_key = str(topic.get("render_profile") or "").strip()
+    render_profiles = playbook.get("render_profiles") if isinstance(playbook.get("render_profiles"), dict) else {}
+    render_profile = render_profiles.get(render_profile_key) if render_profile_key else None
+    if render_profile_key and not isinstance(render_profile, dict):
+        return None
 
     title = str(topic.get("title") or topic["id"])
     hook = str(topic.get("hook") or "")
@@ -161,6 +166,12 @@ def build_daily_production_draft(
         for shot in shots
         if isinstance(shot, dict) and (shot.get("narration") or shot.get("caption"))
     )
+    seo_keywords = topic.get("seo_keywords")
+    if seo_keywords is not None and (
+        not isinstance(seo_keywords, list) or any(not isinstance(term, str) for term in seo_keywords)
+    ):
+        return None
+    seo_context = " | ".join(seo_keywords) if isinstance(seo_keywords, list) else ""
     caption_seo = build_caption_seo(
         "Instagram",
         title=title,
@@ -168,7 +179,23 @@ def build_daily_production_draft(
         body=story_text,
         caption=source_caption,
         cta=cta_directive,
+        search_context=seo_context,
+        preferred_search_terms=seo_keywords,
     )
+    if isinstance(render_profile, dict):
+        try:
+            min_search_terms = int(render_profile.get("min_search_terms") or 1)
+            max_search_terms = min(25, int(render_profile.get("max_search_terms") or 25))
+        except (TypeError, ValueError):
+            return None
+        search_terms = caption_seo.get("search_terms")
+        if (
+            min_search_terms < 1
+            or max_search_terms < min_search_terms
+            or not isinstance(search_terms, list)
+            or not min_search_terms <= len(search_terms) <= max_search_terms
+        ):
+            return None
     asset = {
         "slot_id": slot_id,
         "topic_id": str(topic["id"]),
@@ -192,6 +219,30 @@ def build_daily_production_draft(
         "cta_directive": cta_directive,
         "disclosed_as_ai": True,
     }
+    if isinstance(render_profile, dict):
+        try:
+            seconds_per_shot = float(render_profile.get("seconds_per_shot") or 4.2)
+        except (TypeError, ValueError):
+            return None
+        if not 1.0 <= seconds_per_shot <= 12.0:
+            return None
+        asset.update(
+            {
+                "render_profile": render_profile_key,
+                "render_pacing": str(render_profile.get("pacing") or "standard"),
+                "seconds_per_shot": seconds_per_shot,
+                "music_style": str(render_profile.get("music_style") or "ambient_pad"),
+                "voiceover_mode": str(render_profile.get("voiceover_mode") or "narration"),
+                "show_captions": bool(render_profile.get("show_captions", True)),
+                "title_card_only": bool(render_profile.get("title_card_only", False)),
+                "music_source": str(render_profile.get("music_source") or "existing_ambient_pad"),
+                "rights_clearance": str(render_profile.get("rights_clearance") or "not_assessed"),
+                "creative_guardrail": str(render_profile.get("creative_guardrail") or ""),
+            }
+        )
+        title_card = str(topic.get("title_card") or "").strip()
+        if title_card:
+            asset["title_card"] = title_card
     qc = evaluate_asset(asset)
 
     if advance_rotation and qc.get("ok"):

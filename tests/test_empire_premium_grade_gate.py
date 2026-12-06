@@ -33,8 +33,8 @@ class PremiumGradeGateTests(unittest.TestCase):
         original_tech = pg._check_technical_render_qc
         original_audio = pg._check_audio_stream_mastered
         try:
-            pg._check_technical_render_qc = lambda p: True
-            pg._check_audio_stream_mastered = lambda p: True
+            pg._check_technical_render_qc = lambda p, **kw: True
+            pg._check_audio_stream_mastered = lambda p, **kw: True
             draft = {
                 "topic_id": "unit-topic",
                 "shots": [
@@ -61,8 +61,8 @@ class PremiumGradeGateTests(unittest.TestCase):
         original_tech = pg._check_technical_render_qc
         original_audio = pg._check_audio_stream_mastered
         try:
-            pg._check_technical_render_qc = lambda p: True
-            pg._check_audio_stream_mastered = lambda p: True
+            pg._check_technical_render_qc = lambda p, **kw: True
+            pg._check_audio_stream_mastered = lambda p, **kw: True
             draft = {"shots": [{"image_prompt": "generic city view"}]}
             extra = {
                 "scene_image_prompts": ["generic city view"],

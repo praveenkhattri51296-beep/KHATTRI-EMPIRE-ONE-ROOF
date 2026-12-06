@@ -160,9 +160,17 @@ def _check_script_structure(draft: dict[str, Any] | None, extra: dict[str, Any])
     if not narration:
         return False
     words = len(narration.split())
-    if not (200 <= words <= 1600):
-        return False
-    return CH1_INTRO.casefold() in narration.casefold()
+    kind = ""
+    shots = (draft or {}).get("shots")
+    if isinstance(shots, list) and shots and isinstance(shots[0], dict):
+        kind = str(shots[0].get("beat") or "")
+    if not kind:
+        kind = str(extra.get("kind") or "long")
+    if kind == "short":
+        # Shorts are hook-first by format: no channel intro, tight word band.
+        hook = str((draft or {}).get("hook") or extra.get("hook") or "")
+        return bool(hook.strip()) and 40 <= words <= 400
+    return 200 <= words <= 1600 and CH1_INTRO.casefold() in narration.casefold()
 
 
 def _check_packaging(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:

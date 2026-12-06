@@ -106,7 +106,7 @@
       "event": "Pipeline Error",
       "lane": "CH1 (UNFORTUNATELY HUMAN)",
       "status": "ERROR",
-      "ts": 1796540059.804658
+      "ts": 1796542975.875376
     },
     "aa91765485211c5cccd1e540": {
       "event": "Auto-Check Green",

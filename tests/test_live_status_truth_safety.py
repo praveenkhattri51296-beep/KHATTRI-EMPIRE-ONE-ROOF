@@ -29,7 +29,7 @@ class LiveStatusTruthSafetyTests(unittest.TestCase):
         self.assertFalse(readiness["cycle_ok"])
         self.assertFalse(readiness["bridge_contract_verified"])
         self.assertEqual(readiness["per_pillar_percent"], {
-            "ch1": 0.0, "ch2": 0.0, "ig": 0.0, "fb": 0.0, "trade": 0.0,
+            "ch1": 0.0, "ch2": 0.0, "ch3": 0.0, "ig": 0.0, "fb": 0.0, "trade": 0.0,
         })
 
     def test_worker_cycle_and_contract_do_not_prove_laptop_or_phone_reachability(self):

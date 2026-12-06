@@ -14,12 +14,18 @@
       "external_publish": false,
       "destructive_actions": false
     },
-    "ch1-produce-artifact-inspect.yml": {
-      "purpose": "read-only CH1 artifact inspection helper",
-      "schedule": null,
-      "external_publish": false,
-      "destructive_actions": false
-    },
+ "ch1-produce-artifact-inspect.yml": {
+  "purpose": "read-only CH1 artifact inspection helper",
+  "schedule": null,
+  "external_publish": false,
+  "destructive_actions": false
+ },
+ "ch1-produce-diag.yml": {
+  "purpose": "read-only CH1 produce diagnostics snapshot helper",
+  "schedule": null,
+  "external_publish": false,
+  "destructive_actions": false
+ },
     "ch1-publish-approved.yml": {
       "purpose": "CH1 publish-on-approval poller gated by Telegram approval and CH1_AUTOPILOT_PUBLISH_ENABLED",
       "schedule": "*/10 * * * *",

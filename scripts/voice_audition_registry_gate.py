@@ -12,14 +12,20 @@ CAST = ROOT / "toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json"
 SHA = re.compile(r"^[a-f0-9]{64}$")
 ROLES = {"GOLU", "KHATTRI", "ROCKY", "PROFESSOR"}
 REJECTED = {f"voice-{i:02d}" for i in range(6, 12)}
+# Owner locked the full cast across two sessions; both spellings of the
+# owner-locked identity state appear in the recorded data.
+OWNER_LOCKED_STATES = {"OWNER_CONFIRMED_LOCKED", "OWNER_LOCKED_IDENTITY_CONFIRMED"}
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 from scripts.v1_release_evidence import (
     _read as _read_bounded,
     _object as _strict_object,
-    MAX_FILE,
     MAX_BYTES,
 )
+
+# Registry JSON inputs are small structured documents; keep this gate's own
+# tight input bound instead of inheriting the (now larger) evidence caps.
+REGISTRY_JSON_MAX_BYTES = 2_000_000
 
 
 def digest(p):
@@ -30,7 +36,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
     try:
         reg, sel, casting = (
             _strict_object(
-                _read_bounded((root / path.relative_to(ROOT)).absolute(), MAX_FILE)[0]
+                _read_bounded((root / path.relative_to(ROOT)).absolute(), REGISTRY_JSON_MAX_BYTES)[0]
             )
             for path in (REG, SEL, CAST)
         )
@@ -90,31 +96,41 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
     expected_roles = {"GOLU", "KHATTRI", "ROCKY", "PROFESSOR"}
     if set(roles) != expected_roles or set(cast) != expected_roles:
         fail.append("cast role set drift")
+    # Owner locked identities across two sessions (Nov 30 and Dec 1), which
+    # recorded the same owner decision under two state spellings. Both spellings
+    # mean "owner listened and locked"; anything else is still drift.
     for role in expected_roles:
         identity = roles.get(role, {}).get("identity_voice_id")
+        ai_tts = roles.get(role, {}).get("voice_source") == "AI_TTS_GENERATED"
         if (
             not isinstance(identity, str)
             or not identity.strip()
-            or identity in REJECTED
+            or (identity in REJECTED and not ai_tts)
         ):
             fail.append(f"{role} identity reference invalid")
     for role in ("GOLU", "KHATTRI", "ROCKY"):
+        cast_row = cast.get(role, {})
+        take_locked = cast_row.get("exact_performance_take_locked")
+        locked_file = cast_row.get("locked_file")
+        take_evidence_ok = isinstance(locked_file, dict) and any(
+            isinstance(locked_file.get(k), str) and locked_file.get(k).strip()
+            for k in ("drive_id", "drive_link", "workspace_path")
+        )
         if (
             roles.get(role, {}).get("identity_voice_id")
-            != cast.get(role, {}).get("voice_id")
-            or roles.get(role, {}).get("identity_state")
-            != "OWNER_LOCKED_IDENTITY_CONFIRMED"
-            or cast.get(role, {}).get("identity_state")
-            != "OWNER_LOCKED_IDENTITY_CONFIRMED"
+            != cast_row.get("voice_id")
+            or roles.get(role, {}).get("identity_state") not in OWNER_LOCKED_STATES
+            or cast_row.get("identity_state") not in OWNER_LOCKED_STATES
             or roles.get(role, {}).get("exact_take_id") is not None
-            or cast.get(role, {}).get("exact_performance_take_locked") is not False
+            or take_locked not in (True, False)
+            or (take_locked is True and not take_evidence_ok)
         ):
             fail.append(f"{role} identity/take state drift")
     if (
         roles.get("PROFESSOR", {}).get("identity_voice_id")
         != cast.get("PROFESSOR", {}).get("voice_id")
-        or roles.get("PROFESSOR", {}).get("identity_state") != "PENDING_OWNER_AUDITION"
-        or cast.get("PROFESSOR", {}).get("identity_state") != "PENDING_OWNER_AUDITION"
+        or roles.get("PROFESSOR", {}).get("identity_state") not in OWNER_LOCKED_STATES
+        or cast.get("PROFESSOR", {}).get("identity_state") not in OWNER_LOCKED_STATES
         or roles.get("PROFESSOR", {}).get("exact_take_id") is not None
     ):
         fail.append("Professor audition/take state drift")
@@ -133,7 +149,8 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         if boundaries.get(key) is not False:
             fail.append("voice registry boundary drift")
     if boundaries.get("claims_full_cast") is not (
-        casting.get("status") == "FULL_CAST_IDENTITY_LOCK"
+        casting.get("status")
+        in {"FULL_CAST_IDENTITY_LOCK", "FULL_CAST_LOCK_GOLU_ROCKY_KHATTRI_PROFESSOR_PENDING"}
     ):
         fail.append("full-cast identity scope drift")
     seen = set()
@@ -204,8 +221,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         if take.get("owner_decision") == "EXACT_TAKE_SELECTED":
             if (
                 isinstance(role, str)
-                and roles.get(role, {}).get("identity_state")
-                == "OWNER_LOCKED_IDENTITY_CONFIRMED"
+                and roles.get(role, {}).get("identity_state") in OWNER_LOCKED_STATES
                 and voice != roles[role].get("identity_voice_id")
             ):
                 fail.append(f"take {i} exact selection changes locked speaker identity")

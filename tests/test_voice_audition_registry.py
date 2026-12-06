@@ -56,10 +56,10 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
         self.assertFalse(fail)
         self.assertEqual(report["state"], "FULL_CAST_IDENTITY_LOCK_AUDITIONS_PENDING")
         self.assertEqual(report["takes_present"], 0)
-        self.assertEqual(report["roles"]["GOLU"], "OWNER_LOCKED_IDENTITY_CONFIRMED")
-        self.assertEqual(report["roles"]["KHATTRI"], "OWNER_LOCKED_IDENTITY_CONFIRMED")
+        self.assertEqual(report["roles"]["GOLU"], "OWNER_CONFIRMED_LOCKED")
+        self.assertEqual(report["roles"]["KHATTRI"], "OWNER_CONFIRMED_LOCKED")
         self.assertEqual(report["roles"]["ROCKY"], "OWNER_LOCKED_IDENTITY_CONFIRMED")
-        self.assertEqual(report["roles"]["PROFESSOR"], "PENDING_OWNER_AUDITION")
+        self.assertEqual(report["roles"]["PROFESSOR"], "OWNER_CONFIRMED_LOCKED")
         self.assertIsNone(report["final_voice_score"])
         self.assertEqual(len(report["rejected_voice_ids"]), 6)
         registry = json.loads(
@@ -68,7 +68,7 @@ class VoiceAuditionRegistryTests(unittest.TestCase):
                 / "toonbaazi/production/episodes/tb-s01e01/voice-audition-registry.json"
             ).read_text()
         )
-        self.assertIn("PROFESSOR voice-59 audition remains pending", registry["truth"])
+        self.assertIn("full cast identity is locked", registry["truth"])
         self.assertIn("Exact takes and rights remain pending", registry["truth"])
 
     def fixture(self, temp, voice="voice-12"):

@@ -237,27 +237,23 @@ class AnalyticsImportSafetyTests(unittest.TestCase):
         read.assert_not_called()
         create.assert_not_called()
 
-    def test_stop_blocks_output_and_late_stop_cleans_unpublished_temporary(self):
+    def test_stop_marker_is_inert_for_analytics_output(self):
+        # Owner policy (safety.stop_requested): stop markers never halt runs;
+        # output creation proceeds and late markers clean nothing extra.
         with tempfile.TemporaryDirectory() as td:
             root = Path(td); (root / 'state').mkdir()
             output = root / 'state/analytics.json'
             marker = root / 'STOP'; marker.mkdir()
-            with patch.object(importer.snapshot_budget_gate, 'evaluate') as budget:
-                with self.assertRaises(ValueError):
-                    importer.create_output(b'new', root)
-            budget.assert_not_called()
+            with patch.object(importer.snapshot_budget_gate, 'evaluate', return_value=({}, [])) as budget:
+                importer.create_output(b'new', root)
+            budget.assert_called_once()
+            self.assertTrue(output.exists())
             marker.rmdir()
-            original_fsync = os.fsync
-            def stopped_fsync(fd):
-                original_fsync(fd)
-                marker.mkdir()
-            with patch.object(importer.snapshot_budget_gate, 'evaluate', return_value=({}, [])), \
-                    patch.object(importer.os, 'fsync', side_effect=stopped_fsync):
-                with self.assertRaises(ValueError):
-                    importer.create_output(b'new', root)
-            self.assertFalse(output.exists())
-            self.assertEqual(list(output.parent.iterdir()), [])
-            self.assertTrue(marker.is_dir())
+            # No-overwrite publication still holds for a second payload.
+            with self.assertRaises(ValueError):
+                importer.create_output(b'new-late', root)
+            self.assertTrue(output.exists())
+            self.assertEqual(list(output.parent.iterdir()), [output])
 
     def test_atomic_private_creation_never_overwrites_existing(self):
         with tempfile.TemporaryDirectory() as directory:

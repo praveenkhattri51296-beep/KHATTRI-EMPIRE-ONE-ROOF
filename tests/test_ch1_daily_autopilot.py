@@ -73,6 +73,23 @@ class ProduceTests(unittest.TestCase):
             mock.patch.object(autopilot, "AUDIO_DIR", self.root / "runtime" / "ch1-autopilot" / "audio"),
             mock.patch.object(autopilot, "VIDEO_DIR", self.root / "runtime" / "ch1-autopilot" / "video"),
             mock.patch.object(autopilot, "QUOTA_STATE_PATH", self.root / "state" / "ch1-publish-quota.json"),
+            # The premium hard gate grades REAL renders; these fakes write
+            # FAKE bytes, so the gate would (correctly) block every approval.
+            # Approve-flow behaviour is unit-isolated here: premium is mocked
+            # PASS and audited nowhere. The gate itself is covered by
+            # tests/test_empire_premium_grade_gate.py.
+            mock.patch.object(
+                autopilot.premium_grade_gate,
+                "evaluate",
+                lambda *a, **k: {
+                    "ok": True,
+                    "score": 100,
+                    "verdict": "PREMIUM_100",
+                    "breakdown": [],
+                    "graded_at_utc": "2026-01-01T00:00:00+00:00",
+                },
+            ),
+            mock.patch.object(autopilot.premium_grade_gate, "record_audit", lambda *a, **k: None),
         ]
         for p in self._patches:
             p.start()

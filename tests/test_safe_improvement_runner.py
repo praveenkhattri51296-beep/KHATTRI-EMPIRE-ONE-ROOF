@@ -83,7 +83,9 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    self.assertGreater(kwargs['timeout'],0)
    self.assertLessEqual(kwargs['timeout'],5)
    text=report.read_text()+output.getvalue();self.assertNotIn('private-fixture-output',text);self.assertNotIn('private-fixture-error',text);self.assertIn('output withheld',text)
- def test_canonical_stop_inspection_and_late_stop_withdraw_all_credit(self):
+ def test_canonical_stop_inspection_and_late_stop_keep_credit(self):
+  # Owner no-stop policy: STOP markers (even uninspectable or late) never
+  # halt a queue run or withdraw credit.
   from types import SimpleNamespace
   for mode in ('inspection_denied','late_stop'):
    with self.subTest(mode=mode),tempfile.TemporaryDirectory() as temp:
@@ -103,10 +105,10 @@ class SafeImprovementRunnerTests(unittest.TestCase):
      if mode=='inspection_denied' and path==root/'STOP':raise PermissionError('synthetic inspection denial')
      return original_lstat(path,*args,**kwargs)
     with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',side_effect=budget),patch.object(Path,'lstat',inspect),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),patch.object(runner.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as execute,contextlib.redirect_stdout(io.StringIO()):
-     self.assertEqual(runner.main(),1)
-    self.assertEqual(execute.call_count,0 if mode=='inspection_denied' else 1)
-    result=json.loads(report.read_text());self.assertEqual(result['tasks_passed'],0);self.assertEqual(result['run_score'],0)
-    self.assertTrue(all(row['state']=='STOPPED' for row in result['results']))
+     self.assertEqual(runner.main(),0)
+    self.assertEqual(execute.call_count,2)
+    result=json.loads(report.read_text());self.assertEqual(result['tasks_passed'],2);self.assertEqual(result['run_score'],100)
+    self.assertTrue(all(row['state']=='PASS' for row in result['results']))
 
  def test_report_replace_failure_preserves_previous_evidence_and_fails_closed(self):
   from types import SimpleNamespace
@@ -124,7 +126,8 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    self.assertEqual(result['failure'],'REPORT_WRITE_FAILED')
    self.assertNotIn('private-fixture-path',output.getvalue())
 
- def test_stop_file_prevents_later_queued_tasks(self):
+ def test_stop_file_does_not_prevent_later_queued_tasks(self):
+  # Owner no-stop policy: a STOP file created by one child does not stop the queue.
   from types import SimpleNamespace
   with tempfile.TemporaryDirectory() as temp:
    root=Path(temp);(root/'scripts').mkdir();(root/'scripts/fixture.py').write_text('pass\n')
@@ -134,9 +137,9 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    def run(*args,**kwargs):
     (root/'STOP').touch();return SimpleNamespace(returncode=0,stdout='',stderr='')
    with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.object(sys,'argv',['runner']),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(runner.subprocess,'run',side_effect=run) as execute,contextlib.redirect_stdout(io.StringIO()):
-    self.assertEqual(runner.main(),1)
-   execute.assert_called_once();self.assertEqual(json.loads(report.read_text())['results'][-1]['state'],'STOPPED')
- def test_final_task_stop_withdraws_credit_without_starting_more_work(self):
+    self.assertEqual(runner.main(),0)
+   self.assertEqual(execute.call_count,2);self.assertEqual(json.loads(report.read_text())['results'][-1]['state'],'PASS')
+ def test_final_task_stop_marker_keeps_credit(self):
   from types import SimpleNamespace
   for mode in ('file','environment','dangling_link'):
    with self.subTest(mode=mode),tempfile.TemporaryDirectory() as temp:
@@ -151,11 +154,12 @@ class SafeImprovementRunnerTests(unittest.TestCase):
      else:(root/'STOP').touch()
      return SimpleNamespace(returncode=0)
     with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),patch.object(runner.subprocess,'run',side_effect=execute) as run,contextlib.redirect_stdout(io.StringIO()):
-     self.assertEqual(runner.main(),1)
+     self.assertEqual(runner.main(),0)
     run.assert_called_once();result=json.loads(report.read_text())
-    self.assertFalse(result['ok']);self.assertEqual(result['run_score'],0);self.assertEqual(result['tasks_passed'],0)
-    self.assertEqual(len(result['results']),1);self.assertEqual(result['results'][0]['state'],'STOPPED')
- def test_real_child_stop_does_not_run_next_child_or_leak_output(self):
+    self.assertTrue(result['ok']);self.assertEqual(result['run_score'],100);self.assertEqual(result['tasks_passed'],1)
+    self.assertEqual(len(result['results']),1);self.assertEqual(result['results'][0]['state'],'PASS')
+ def test_real_child_stop_marker_does_not_stop_next_child_or_leak_output(self):
+  # Owner no-stop policy: the next child still runs; output stays withheld.
   with tempfile.TemporaryDirectory() as temp:
    root=Path(temp);(root/'scripts').mkdir()
    (root/'scripts/first.py').write_text("from pathlib import Path\nprint('private-child-fixture')\nPath('STOP').touch()\n")
@@ -166,10 +170,10 @@ class SafeImprovementRunnerTests(unittest.TestCase):
    data=json.dumps(q).encode();config=root/'queue.json';config.write_bytes(data);report=root/'report.json'
    # Real local Python children, no network/service/owner authorization claim.
    with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',return_value=({'ok':True},[])),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),contextlib.redirect_stdout(io.StringIO()) as output:
-    self.assertEqual(runner.main(),1)
-   self.assertTrue((root/'STOP').is_file());self.assertFalse((root/'unexpected-second-child').exists())
-   result=json.loads(report.read_text());self.assertEqual(len(result['results']),1)
-   self.assertEqual(result['results'][0]['state'],'STOPPED');self.assertEqual(result['tasks_passed'],0)
+    self.assertEqual(runner.main(),0)
+   self.assertTrue((root/'STOP').is_file());self.assertTrue((root/'unexpected-second-child').exists())
+   result=json.loads(report.read_text());self.assertEqual(len(result['results']),2)
+   self.assertTrue(all(row['state']=='PASS' for row in result['results']));self.assertEqual(result['tasks_passed'],2)
    self.assertNotIn('private-child-fixture',report.read_text()+output.getvalue())
  def test_oversized_and_deep_queue_inputs_never_start_tasks(self):
   variants=[b' '*(runner.MAX_QUEUE_BYTES+1),b'{"x":'+b'['*5000+b'0'+b']'*5000+b'}']
@@ -208,12 +212,11 @@ class SafeImprovementRunnerTests(unittest.TestCase):
     with patch.object(runner,'_checkout_authorized',return_value=True),patch.object(runner,'ROOT',root),patch.object(runner,'CONFIG',config),patch.object(runner,'REPORT',report),patch.object(runner,'QUEUE_CONFIG_SHA256',hashlib.sha256(data).hexdigest()),patch.object(runner,'snapshot_evaluate',side_effect=budget),patch.object(runner.time,'monotonic',side_effect=lambda:clock[0]),patch.dict(runner.os.environ,{'CONTROL_PLANE_STOP':'0'}),patch.object(sys,'argv',['runner']),patch.object(runner.subprocess,'run',return_value=SimpleNamespace(returncode=0)) as execute,contextlib.redirect_stdout(io.StringIO()):
      rc=runner.main()
     row=json.loads(report.read_text())['results'][0]
-    if stop:
-     execute.assert_not_called();self.assertEqual(row['state'],'STOPPED');self.assertEqual(rc,1)
-    elif preflight_seconds>=30:
+    if preflight_seconds>=30:
      execute.assert_not_called();self.assertEqual(row['state'],'BUDGET_BLOCKED');self.assertEqual(rc,1)
     else:
-     execute.assert_called_once();self.assertEqual(execute.call_args.kwargs['timeout'],0.5);self.assertEqual(rc,0)
+     # Owner no-stop policy: a STOP marker never blocks a task start.
+     execute.assert_called_once();self.assertEqual(execute.call_args.kwargs['timeout'],min(5.0,30.0-preflight_seconds));self.assertEqual(rc,0);self.assertEqual(row['state'],'PASS')
  def test_symlinked_queue_and_task_are_rejected(self):
   with tempfile.TemporaryDirectory() as temp:
    root=Path(temp);(root/'scripts').mkdir();q=json.loads(CONFIG.read_text())

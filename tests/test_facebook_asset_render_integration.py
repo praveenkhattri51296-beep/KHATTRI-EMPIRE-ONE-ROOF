@@ -67,6 +67,8 @@ def test_synthetic_ch2_fixture_renders_a_real_local_facebook_variant(tmp_path):
         "source_release_path": "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json",
         "source_release_sha256": _sha256(release),
         "facebook_post_text": "Synthetic render test only; no real CH2 release.",
+        "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+        "premium_graded": True,
     }
 
     with patch.object(renderer.facebook_crosspost_engine, "eligible_source_assets", return_value=[source]):

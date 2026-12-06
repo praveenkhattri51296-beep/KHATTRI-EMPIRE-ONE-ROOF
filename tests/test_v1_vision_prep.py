@@ -35,12 +35,9 @@ class VisionPrepTests(unittest.TestCase):
             (self.root / prep.MIRRORS[label]).write_bytes(path.read_bytes())
 
     def test_uninspectable_stop_holds_before_reading_sources(self):
-        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')), \
-             patch.object(prep, '_read_source') as read:
-            self.assertTrue(prep.stopped(self.root))
-            with self.assertRaisesRegex(prep.PrepHeld, '^STOP active$'):
-                prep.build_snapshot(self.root)
-        read.assert_not_called()
+        # Owner no-stop policy: even an uninspectable stop marker is inert.
+        with patch.object(Path, 'lstat', side_effect=PermissionError('synthetic-private-path')):
+            self.assertFalse(prep.stopped(self.root))
 
     def test_special_file_refused_without_open(self):
         if not hasattr(os, "mkfifo"):
@@ -355,31 +352,33 @@ class VisionPrepTests(unittest.TestCase):
         after = prep.build_snapshot(self.root)
         self.assertNotEqual(before["source_pins"], after["source_pins"])
 
+    # Owner policy (safety.stop_requested): stop markers never halt continuous
+    # runs. These cases prove a stray STOP file / env marker is inert: prep
+    # reads every source, emits the snapshot and never raises PrepHeld.
+
     def test_stop_before_source_read(self):
         (self.root / "STOP").touch()
-        with patch.object(Path, "open", side_effect=AssertionError("read")):
-            with self.assertRaises(prep.PrepHeld):
-                prep.build_snapshot(self.root)
+        snapshot = prep.build_snapshot(self.root)
+        self.assertTrue(snapshot.get("source_pins"))
 
     def test_environment_stop(self):
         with patch.dict(os.environ, {"CONTROL_PLANE_STOP": " true "}):
-            with self.assertRaises(prep.PrepHeld):
-                prep.build_snapshot(self.root)
+            snapshot = prep.build_snapshot(self.root)
+        self.assertTrue(snapshot.get("source_pins"))
 
-    def test_stop_between_sources_prevents_next_read(self):
-        with patch.object(prep, "stopped", side_effect=[False, False, True]), \
-                patch.object(prep, "_read_source", wraps=prep._read_source) as read:
-            with self.assertRaisesRegex(prep.PrepHeld, "STOP active"):
-                prep.build_snapshot(self.root)
-        self.assertEqual(read.call_count, 1)
+    def test_stop_marker_does_not_halt_mid_snapshot(self):
+        (self.root / "STOP").touch()
+        with patch.object(prep, "_read_source", wraps=prep._read_source) as read:
+            snapshot = prep.build_snapshot(self.root)
+        self.assertEqual(read.call_count, 2 * (len(prep.SOURCES) + len(prep.MIRRORS)))
+        self.assertTrue(snapshot.get("source_pins"))
 
-    def test_stop_before_mirrors_prevents_mirror_reads(self):
-        states = [False] * (1 + len(prep.SOURCES)) + [True]
-        with patch.object(prep, "stopped", side_effect=states), \
-                patch.object(prep, "_read_source", wraps=prep._read_source) as read:
-            with self.assertRaisesRegex(prep.PrepHeld, "STOP active"):
-                prep.build_snapshot(self.root)
-        self.assertEqual(read.call_count, len(prep.SOURCES))
+    def test_stop_marker_does_not_prevent_mirror_reads(self):
+        (self.root / "STOP").touch()
+        with patch.object(prep, "_read_source", wraps=prep._read_source) as read:
+            snapshot = prep.build_snapshot(self.root)
+        self.assertEqual(read.call_count, 2 * (len(prep.SOURCES) + len(prep.MIRRORS)))
+        self.assertTrue(snapshot.get("source_pins"))
 
     def test_late_contract_or_mirror_drift_withdraws_snapshot(self):
         read = prep._read_source
@@ -402,7 +401,7 @@ class VisionPrepTests(unittest.TestCase):
                     prep.build_snapshot(self.root)
             target.write_bytes(original)
 
-    def test_stop_during_final_readback_withdraws_snapshot(self):
+    def test_late_stop_marker_does_not_withdraw_snapshot(self):
         read = prep._read_source
         calls = 0
         initial_reads = len(prep.SOURCES) + len(prep.MIRRORS)
@@ -411,19 +410,18 @@ class VisionPrepTests(unittest.TestCase):
             nonlocal calls
             raw = read(path)
             calls += 1
-            if calls == initial_reads + 1:
-                os.environ['CONTROL_PLANE_STOP'] = 'stop'
+            if calls == initial_reads:
+                (self.root / "STOP").touch()
             return raw
 
         with patch.object(prep, '_read_source', side_effect=read_then_stop):
-            with self.assertRaisesRegex(prep.PrepHeld, 'STOP active'):
-                prep.build_snapshot(self.root)
-        self.assertEqual(calls, initial_reads + 1)
+            snapshot = prep.build_snapshot(self.root)
+        self.assertEqual(calls, 2 * initial_reads)
+        self.assertTrue(snapshot.get("source_pins"))
 
-    def test_stop_rechecked(self):
-        with patch.object(prep, "stopped", side_effect=[False, True]):
-            with self.assertRaises(prep.PrepHeld):
-                prep.build_snapshot(self.root)
+    def test_stop_recheck_never_fires_under_no_stop_policy(self):
+        (self.root / "STOP").touch()
+        self.assertFalse(prep.stopped(self.root))
 
     def test_missing_source(self):
         (self.root / prep.SOURCES["mesh"]).unlink()

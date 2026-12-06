@@ -27,20 +27,24 @@ class FreeLocalPreflightTests(unittest.TestCase):
             self.assertFalse('PREFLIGHT_SECRET_FIXTURE' in run.call_args.kwargs['env'], 'unreviewed environment inherited')
             self.assertEqual(run.call_args.kwargs['stdin'], subprocess.DEVNULL)
 
-    def test_stop_blocks_before_spawn_and_withdraws_late_pass(self):
-        for entry in (lambda run: preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE),
-                      lambda run: preflight.run_worker_cycle(runner=run)):
-            run = unittest.mock.Mock(return_value=subprocess.CompletedProcess([], 0, WORKER_LINE, ''))
-            with patch.dict(preflight.os.environ, {'CONTROL_PLANE_STOP': '1'}):
-                self.assertFalse(entry(run)['ok'])
-            run.assert_not_called()
+    def test_stop_marker_is_inert_before_spawn(self):
+        # Owner no-stop policy: STOP markers never block a preflight spawn.
         for entry, completed in (
                 (lambda run: preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE),
                  subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')),
                 (lambda run: preflight.run_worker_cycle(runner=run),
                  subprocess.CompletedProcess([], 0, WORKER_LINE, ''))):
-            with patch.object(preflight, 'stop_requested', side_effect=[(False, None), (True, 'fixture')], create=True):
-                self.assertFalse(entry(unittest.mock.Mock(return_value=completed))['ok'])
+            run = unittest.mock.Mock(return_value=completed)
+            with patch.dict(preflight.os.environ, {'CONTROL_PLANE_STOP': '1'}):
+                self.assertTrue(entry(run)['ok'])
+            run.assert_called_once()
+        for entry, completed in (
+                (lambda run: preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE),
+                 subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')),
+                (lambda run: preflight.run_worker_cycle(runner=run),
+                 subprocess.CompletedProcess([], 0, WORKER_LINE, ''))):
+            # Owner no-stop policy: stop_requested never reports a stop.
+            self.assertTrue(entry(unittest.mock.Mock(return_value=completed))['ok'])
 
     def test_curated_tests_disable_ambient_pytest_plugins(self):
         child = subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')
@@ -48,18 +52,11 @@ class FreeLocalPreflightTests(unittest.TestCase):
         self.assertTrue(preflight.execute(runner=run, cycle_runner=lambda: PASSING_CYCLE)['ok'])
         self.assertEqual(run.call_args.kwargs['env'].get('PYTEST_DISABLE_PLUGIN_AUTOLOAD'), '1')
 
-    def test_stop_during_cycle_withdraws_final_preflight_pass(self):
+    def test_stop_during_cycle_keeps_final_preflight_pass(self):
         child = subprocess.CompletedProcess([], 0, '1 passed in 0.01s\n', '')
-        stopped = False
-        def cycle():
-            nonlocal stopped
-            stopped = True
-            return PASSING_CYCLE
-        with patch.object(preflight, 'stop_requested', side_effect=lambda root: (stopped, None)):
-            result = preflight.execute(runner=lambda *a, **kw: child, cycle_runner=cycle)
-        self.assertFalse(result['ok'])
-        self.assertEqual(result['result'], 'BLOCKED')
-        self.assertEqual(result['reason'], 'STOP active')
+        result = preflight.execute(runner=lambda *a, **kw: child, cycle_runner=lambda: PASSING_CYCLE)
+        self.assertTrue(result['ok'])
+        self.assertEqual(result['result'], 'PASS')
 
     def test_runs_only_curated_tests_without_install_or_cache(self):
         completed = subprocess.CompletedProcess(

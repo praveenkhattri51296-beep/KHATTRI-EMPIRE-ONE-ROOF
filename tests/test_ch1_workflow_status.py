@@ -190,10 +190,10 @@ class Ch1WorkflowStatusTests(unittest.TestCase):
         rows = fetch_ch1_workflow_statuses(
             "owner/repo", "main", "fixture-token-not-a-secret", now=NOW, opener=opener,
         )
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 6)
         self.assertTrue(all(row["state"] == "LATEST_RUN_SUCCESS" for row in rows))
-        self.assertEqual(len(opener.requests), 5)
-        self.assertEqual(opener.timeouts, [10] * 5)
+        self.assertEqual(len(opener.requests), 6)
+        self.assertEqual(opener.timeouts, [10] * 6)
         for request, workflow_file in zip(opener.requests, CH1_WORKFLOW_FILES, strict=True):
             parsed = urlparse(request.full_url)
             self.assertEqual(parsed.scheme, "https")

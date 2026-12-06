@@ -19,7 +19,8 @@ class Dashboard:
         self._page_session = secrets.token_urlsafe(32)
         self.command_gate = OperatorCommandGate()
 
-    def _status_object(self, relative: str, *, limit: int = v1_release_evidence.MAX_FILE) -> dict:
+    def _status_object(self, relative: str, *, limit: int = 2_000_000) -> dict:
+        """Read fixed local status JSON inputs (tight 2MB bound, not the evidence cap)."""
         """Read fixed local status inputs without repairing or trusting claims."""
         try:
             raw, _ = v1_release_evidence._read((self.root / relative).absolute(), limit)

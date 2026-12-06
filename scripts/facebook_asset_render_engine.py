@@ -339,6 +339,11 @@ def render_facebook_variant(
         "edits_applied": list(REQUIRED_EDITS),
         "captions_attached": True,
         "page_post_text": source["facebook_post_text"],
+        # Premium gate binding (owner rule: 100/100 or it does not advance).
+        # The local variant inherits the upstream pipeline's premium grade;
+        # an ungraded source honestly fails the gate here (fail-closed).
+        "page_post_hook": source.get("page_post_hook", ""),
+        "premium_graded": source.get("premium_graded") is True,
     }
     qc = facebook_quality_gate.evaluate_asset(manifest)
     if not qc.get("ok"):

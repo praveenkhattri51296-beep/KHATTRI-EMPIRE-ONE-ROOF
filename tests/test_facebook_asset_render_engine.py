@@ -31,7 +31,9 @@ class TestFacebookAssetRenderEngine(unittest.TestCase):
             "captions_srt_sha256": hashlib.sha256(captions).hexdigest(),
             "source_release_path": "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json",
             "source_release_sha256": hashlib.sha256(release_bytes).hexdigest(),
-            "facebook_post_text": "Toonbaazi ka Facebook-native cut.",
+            "facebook_post_text": "Toonbaazi ka Facebook-native cut: EP01 premium variant.",
+            "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+            "premium_graded": True,
             "rights_cleared": True,
             "source_qc_state": "pass",
         }

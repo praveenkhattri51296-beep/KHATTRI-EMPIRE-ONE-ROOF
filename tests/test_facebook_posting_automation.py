@@ -40,7 +40,7 @@ class TestFacebookPostingAutomation(unittest.TestCase):
             "captions_srt_sha256": _sha(captions),
             "source_release_path": release_rel,
             "source_release_sha256": _sha(release_bytes),
-            "facebook_post_text": "Toonbaazi ka Facebook cut.",
+            "facebook_post_text": "Toonbaazi ka Facebook cut: EP01 ka native premium variant.",
         }
         variant = {
             "schema": "FACEBOOK_NATIVE_VARIANT_V1",
@@ -63,7 +63,9 @@ class TestFacebookPostingAutomation(unittest.TestCase):
             ],
             "captions_attached": True,
             "draft_placeholder": False,
-            "page_post_text": "Toonbaazi ka Facebook cut.",
+            "page_post_text": "Toonbaazi ka Facebook cut: EP01 ka native premium variant.",
+            "page_post_hook": "Pehle 3 second me hi twist dikh jaata hai.",
+            "premium_graded": True,
         }
         manifest_path = variant_dir / "variant.json"
         manifest_path.write_text(json.dumps(variant), encoding="utf-8")

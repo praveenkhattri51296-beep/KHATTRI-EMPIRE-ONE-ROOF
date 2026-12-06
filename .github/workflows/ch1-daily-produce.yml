@@ -108,3 +108,18 @@ jobs:
             --branch "${{ github.ref_name }}" \
             --message "CH1 autopilot: persist topic-rotation/publish-quota/dedup state [skip ci]" \
             --files state/ch1-topic-rotation.json state/ch1-publish-quota.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
+
+      # Premium audit entries MUST reach main even on workflow_dispatch dry-runs
+      # (the step above skips them: schedule || dry_run == false). Without this,
+      # every dispatched run records gate scores locally and loses them, so the
+      # HUD premium row never fills for CH1.
+      - name: Persist premium audit (always, incl. dry-run dispatches)
+        if: ${{ always() && github.ref_name == 'main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "CH1 autopilot: persist premium audit [skip ci]" \
+            --files state/premium-audit.json

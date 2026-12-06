@@ -37,7 +37,15 @@ def main() -> int:
     failures: list[str] = []
     for relative in ACTIVE_SURFACES:
         text = (ROOT / relative).read_text(encoding="utf-8")
-        if "CH2" in text and relative not in {"config/owner-operating-memory.json"}:
+        # The per-pillar status map legitimately lists CH2 as a read-only
+        # pillar (like CH1); those two code lines are the only allowed
+        # mentions. Any other CH2 mention in an active surface stays ambiguous.
+        scan_text = "\n".join(
+            line
+            for line in text.splitlines()
+            if "const pctMap = {" not in line and "for (const key of ['CH1', 'CH2'" not in line
+        )
+        if "CH2" in scan_text and relative not in {"config/owner-operating-memory.json"}:
             failures.append(f"active CH2 ambiguity: {relative}")
     dashboard = (ROOT / "dashboard/index.html").read_text(encoding="utf-8")
     for marker in REQUIRED_DASHBOARD:

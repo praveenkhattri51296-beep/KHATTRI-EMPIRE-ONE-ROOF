@@ -19,6 +19,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 PERSONA_STRATEGY_REL = Path("config/instagram-persona-strategy.json")
 TOPIC_BANK_REL = Path("config/instagram-topic-bank.json")
+PLAYBOOK_REL = Path("config/ig-reel-playbook.json")
 ROTATION_STATE_REL = Path("state/instagram-topic-rotation.json")
 DRAFTS_DIR_REL = Path("instagram/production/drafts")
 DAILY_DIR_REL = Path("instagram/production/daily")
@@ -137,6 +138,11 @@ def build_daily_production_draft(
     if not isinstance(shots, list) or not shots:
         return None
 
+    playbook = _load_json(root / PLAYBOOK_REL) or {}
+    cta_by_goal = playbook.get("cta_by_goal") if isinstance(playbook.get("cta_by_goal"), dict) else {}
+    reel_goal = str(topic.get("goal") or playbook.get("default_goal") or "saves")
+    cta_directive = str(cta_by_goal.get(reel_goal) or cta_by_goal.get("saves") or "")
+
     asset = {
         "slot_id": slot_id,
         "topic_id": str(topic["id"]),
@@ -153,6 +159,10 @@ def build_daily_production_draft(
         # Declared render format: the IG cinema pipeline always renders
         # 1080x1920 vertical (verified again by the render step's media QC).
         "size": [1080, 1920],
+        # Owner-shared viral-reel playbook: every reel declares ONE goal and
+        # carries the matching single-CTA directive (config/ig-reel-playbook.json).
+        "reel_goal": reel_goal,
+        "cta_directive": cta_directive,
         "disclosed_as_ai": True,
     }
     qc = evaluate_asset(asset)

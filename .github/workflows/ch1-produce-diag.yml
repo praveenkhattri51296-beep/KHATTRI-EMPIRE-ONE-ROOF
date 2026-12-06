@@ -1,0 +1,45 @@
+name: CH1 produce failure diagnostic (dispatch-only, read-only produce dry-run)
+
+# Runs the exact ch1-daily-produce produce step on a real runner (dry-run so
+# nothing is sent for approval) and commits the captured output tail to
+# state/ so the agent can read the true failure reason without needing
+# access to Azure log blob storage.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Install render requirements (same as produce)
+        run: pip install -r requirements-render.txt
+
+      - name: Run produce dry-run and capture output
+        run: |
+          set +e
+          python3 scripts/ch1_daily_autopilot.py --produce --dry-run > /tmp/diag.log 2>&1
+          rc=$?
+          echo "rc=$rc" >> /tmp/diag.log
+          tail -c 20000 /tmp/diag.log > state/ch1-produce-diag.txt
+          exit 0
+
+      - name: Commit diagnostic output to state/
+        run: |
+          git config user.name "ch1-diag-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add state/ch1-produce-diag.txt
+          git commit -m "diag: ch1 produce dry-run output" || echo "nothing to commit"
+          git push origin main || echo "push failed"

@@ -200,6 +200,8 @@ def produce(
                 "orientation": "landscape" if kind == "long" else "vertical",
                 "scene_image_prompts": assembly.get("scene_image_prompts") if isinstance(assembly, dict) else None,
                 "narration_text": script["narration_text"],
+                "kind": kind,
+                "hook": script.get("hook") or "",
                 "title": meta["title"],
                 "description": meta["description"],
                 "tags": (meta.get("tags") if isinstance(meta, dict) else None) or [],

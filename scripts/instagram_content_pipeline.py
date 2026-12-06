@@ -150,6 +150,9 @@ def build_daily_production_draft(
         "draft_placeholder": False,
         "caption": str(topic.get("caption") or ""),
         "shots": shots,
+        # Declared render format: the IG cinema pipeline always renders
+        # 1080x1920 vertical (verified again by the render step's media QC).
+        "size": [1080, 1920],
         "disclosed_as_ai": True,
     }
     qc = evaluate_asset(asset)

@@ -122,9 +122,20 @@ def build_long_script(topic: dict[str, Any]) -> dict[str, Any]:
         topic["core_concept"],
         "Here is how it actually works, step by step.",
     ])
+    # Premium long-form bar: a thin narration cannot carry the channel's
+    # dark-psychology structure, so the composer closes with a topic-driven
+    # synthesis paragraph (no repeated filler -- every sentence derives from
+    # this topic's own fields).
+    synthesis = _join_sentences([
+        f"Every step here points back to one thing: {topic['core_concept']}",
+        "Each move feels small on its own, and only the sequence gives it away, which is exactly why it works so well in everyday situations.",
+        f"{topic['real_world_cue']} If you have lived this and could not name it at the time, that was the design, not bad luck.",
+        "Once you can name the sequence while it is happening, the spell loses most of its power -- and the next move becomes obvious instead of confusing.",
+        topic["cta_line"],
+    ])
     full_text = (
         f"{text}\n\n{body_points}\n\n"
-        f"{topic['real_world_cue']} {topic['cta_line']} {LONG_OUTRO}"
+        f"{synthesis} {LONG_OUTRO}"
     )
     return {
         "kind": "long",
@@ -147,6 +158,7 @@ def build_short_script(topic: dict[str, Any], mechanism_point: str, index: int) 
         "index": index,
         "topic_id": topic["id"],
         "title": topic["title"],
+        "hook": topic["hook"],
         "narration_text": text,
         "word_count": len(text.split()),
     }

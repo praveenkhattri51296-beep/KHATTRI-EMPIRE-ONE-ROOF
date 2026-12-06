@@ -127,6 +127,45 @@
       "script_sha256": "798aa4a03218bac281b67508f5d768d7d7421fca14119fd1a26be2dcea6fe9e6",
       "video_sha256": "9a0ca92a7b18632be76018805dd70351e4f2b3195d30633a6063e70281841ec6",
       "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 5,
+      "base_assets_fingerprint": "23fc1e3251d984b88005ec539daf3327556c9a4b362b8ec23fdd3168f8de001e",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-06T09:49:14.960203+00:00",
+      "script_id": "confirmation-bias-short-2:1560448a17ac",
+      "script_sha256": "1560448a17ac0c3543d8b55b6bfd329c13bb62ee8e3b95d21523951520dd56eb",
+      "video_sha256": "42a5782285485e4c278c1e7e129e561fdadf6e237225526d4e328e59d4435ceb",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 5,
+      "base_assets_fingerprint": "3aac85cadee2b96f6822a51c466268034349bd6b40706f315c73ebb41bd123c3",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-06T09:49:17.629297+00:00",
+      "script_id": "confirmation-bias-short-1:e0ce8cb6547a",
+      "script_sha256": "e0ce8cb6547af3e8bf603da00cf6ad9c09d655657f7f9dc749457d3bb57ccab7",
+      "video_sha256": "a9ff0633a93294b2336cbf894d28848a77a3d2e59292f4f361e6d98909d18107",
+      "voice_cues_count": 0
+    },
+    {
+      "base_assets_count": 7,
+      "base_assets_fingerprint": "35e762b7a87288a8883bd90ded3cfb644f023902d2b3f2b28831e3806fea5008",
+      "channel": "ch1",
+      "neural_cues_count": 0,
+      "neural_upgrade_fingerprint": "ce865765a702d3c854c2253f29a71390f388650a59799859089669508bb5b6c8",
+      "quality_verdict": "PASS",
+      "recorded_at_utc": "2026-12-06T09:49:20.388929+00:00",
+      "script_id": "confirmation-bias-long-0:3708e9584ad4",
+      "script_sha256": "3708e9584ad4abbfeb21a6b912b52d4f89fe285262468369c4d3eb88b7d93166",
+      "video_sha256": "d575e876649e8cd8bad6359dfd2a3311a906128951bae0224b50223a275ea2b5",
+      "voice_cues_count": 0
     }
   ],
   "version": 1

@@ -133,11 +133,94 @@ class TreasuryAndSelfImproverTests(unittest.TestCase):
                 ],
                 learnings_path=Path(td) / "learnings.json",
             )
-            self.assertEqual(res["auto_unlisted_count"], 1)
+            self.assertTrue(res["dry_run"])
+            self.assertEqual(res["mode"], "DRY_RUN_ONLY")
+            self.assertEqual(res["would_unlist_count"], 1)
+            self.assertEqual(res["auto_unlisted_count"], 0)
             self.assertEqual(res["kept_public_count"], 1)
-            self.assertIn("Bhai ho gaya", res["notifications"][0])
+            self.assertEqual(res["notifications"], [])
+            self.assertEqual(res["decisions"][0]["decision"], "WOULD_UNLIST_DRY_RUN")
             self.assertIs(res["boundaries"]["permanent_delete_allowed"], False)
             self.assertIs(res["boundaries"]["stalls_auto_publish"], False)
+            self.assertIs(res["boundaries"]["external_unlist_performed"], False)
+            self.assertIs(res["boundaries"]["learning_write_performed"], False)
+            self.assertFalse((Path(td) / "learnings.json").exists())
+
+    def test_facebook_fallback_quorum_fake_metrics_dry_run_only_two_of_eight(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        base = {
+            "channel": "Facebook",
+            "candidate_type": "fallback",
+            "fallback_candidate": True,
+            "evidence_source": "SYNTHETIC_FAKE_METRICS_TEST_ONLY",
+            "views": 1600,
+            "age_hours": 96,
+            "ctr_pct": 1.8,
+            "avg_retention_pct": 18.0,
+            "campaign_locked": False,
+        }
+        fake_metrics = [
+            {**base, "video_id": "FAKE-FB-FALLBACK-01"},
+            {**base, "video_id": "FAKE-FB-FALLBACK-02", "views": 1200, "ctr_pct": 2.1, "avg_retention_pct": 20.0},
+            {**base, "video_id": "FAKE-FB-FALLBACK-03", "ctr_pct": 2.5},
+            {**base, "video_id": "FAKE-FB-FALLBACK-04", "avg_retention_pct": 22.0},
+            {**base, "video_id": "FAKE-FB-FALLBACK-05", "age_hours": 71.99},
+            {**base, "video_id": "FAKE-FB-FALLBACK-06", "views": 999},
+            {**base, "video_id": "FAKE-FB-FALLBACK-07", "campaign_locked": True},
+            # Recent owner-published CH3 content is deliberately outside FB fallback scope.
+            {**base, "video_id": "OWNER-PUBLISHED-CH3-RECENT", "channel": "CH3", "candidate_type": "owner_published", "fallback_candidate": False},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            learning_path = Path(td) / "learnings.json"
+            result = autonomous_unlist_quorum.run_quorum_batch(
+                fake_metrics,
+                learnings_path=learning_path,
+                channel_filter="Facebook",
+                fallback_only=True,
+            )
+            self.assertEqual(result["evaluated"], 8)
+            self.assertEqual(result["scope_filtered_count"], 1)
+            self.assertEqual(result["would_unlist_count"], 2)
+            self.assertEqual(result["auto_unlisted_count"], 0)
+            self.assertEqual(result["unlisted_count"], 0)
+            self.assertEqual(result["kept_public_count"], 6)
+            self.assertTrue(result["dry_run"])
+            self.assertEqual(result["mode"], "DRY_RUN_ONLY")
+            self.assertEqual(result["notifications"], [])
+            self.assertTrue(all(row["channel"] == "Facebook" for row in result["dry_run_candidates"]))
+            self.assertTrue(all(row["evidence_source"] == "SYNTHETIC_FAKE_METRICS_TEST_ONLY" for row in result["dry_run_candidates"]))
+            self.assertFalse(learning_path.exists())
+            self.assertFalse(result["boundaries"]["external_unlist_performed"])
+            self.assertFalse(result["boundaries"]["publishing_authorized"])
+
+    def test_unlist_quorum_rejects_coercible_or_malformed_ctr_and_retention(self) -> None:
+        base = {
+            "video_id": "FAKE-METRIC-PARSE",
+            "views": 2000,
+            "age_hours": 96,
+            "ctr_pct": 1.8,
+            "avg_retention_pct": 18.0,
+            "campaign_locked": False,
+        }
+        for invalid in ("", "   ", False, True, "1.8", float("nan"), float("inf"), -0.1, 100.1):
+            with self.subTest(metric="ctr_pct", invalid=repr(invalid)):
+                report = autonomous_unlist_quorum.evaluate_unlist_quorum({**base, "ctr_pct": invalid})
+                self.assertFalse(report["checks"]["ctr_measurement_present"])
+                self.assertFalse(report["checks"]["low_ctr_below_2_5"])
+            with self.subTest(metric="avg_retention_pct", invalid=repr(invalid)):
+                report = autonomous_unlist_quorum.evaluate_unlist_quorum({**base, "avg_retention_pct": invalid})
+                self.assertFalse(report["checks"]["retention_measurement_present"])
+                self.assertFalse(report["checks"]["low_retention_below_22"])
+        zero = autonomous_unlist_quorum.evaluate_unlist_quorum({
+            **base,
+            "ctr_pct": 0,
+            "avg_retention_pct": 0,
+        })
+        self.assertTrue(zero["checks"]["ctr_measurement_present"])
+        self.assertTrue(zero["checks"]["retention_measurement_present"])
+        self.assertIs(zero["external_unlist_performed"], False)
 
     def test_10x_theme_quality_standards_cover_all_5_channels(self) -> None:
         audit = empire_10x_quality_audit.audit_10x_standards()

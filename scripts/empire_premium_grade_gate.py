@@ -464,13 +464,23 @@ def _check_base_gate(draft: dict[str, Any] | None, extra: dict[str, Any], channe
     if not isinstance(draft, dict):
         return False
     try:
-        report = base.evaluate_asset(draft)
+        report = (
+            base.evaluate_asset(draft, require_premium_grade=False)
+            if channel == "Facebook"
+            else base.evaluate_asset(draft)
+        )
     except Exception:
         return False
     return bool(report.get("ok"))
 
 
-def _check_disclosure(draft: dict[str, Any] | None, extra: dict[str, Any]) -> bool:
+def _check_disclosure(draft: dict[str, Any] | None, extra: dict[str, Any], channel: str) -> bool:
+    if channel == "Facebook":
+        try:
+            from scripts.facebook_quality_gate import has_ai_disclosure_in_allowed_surfaces
+        except Exception:
+            return False
+        return has_ai_disclosure_in_allowed_surfaces(draft, extra)
     blob = json.dumps(draft or {}, ensure_ascii=False).casefold() + str(extra).casefold()
     return "ai" in blob and ("disclos" in blob or "disclosed" in blob or "disclosed-ai" in blob)
 
@@ -565,7 +575,7 @@ def _evaluate_criterion(name: str, *, channel: str, video_path: Path | None,
     if name == "base_quality_gate_pass":
         return _check_base_gate(draft, extra, channel)
     if name == "ai_disclosure_present":
-        return _check_disclosure(draft, extra)
+        return _check_disclosure(draft, extra, channel)
     if name == "source_citations_present":
         return _check_citations(draft, extra)
     if name == "hook_and_cta_structure":

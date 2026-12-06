@@ -51,6 +51,23 @@ class PremiumGradeGateTests(unittest.TestCase):
         for ch, rows in pg._criteria().items():
             self.assertEqual(sum(r["weight"] for r in rows), 100, ch)
 
+    def test_facebook_ai_disclosure_counts_only_in_allowed_copy_metadata(self):
+        self.assertTrue(pg._check_disclosure(
+            {"description": "This video includes AI-generated visual elements."}, {}, "Facebook"
+        ))
+        self.assertTrue(pg._check_disclosure(
+            {"metadata": {"disclosure": "AI-generated imagery is present."}}, {}, "Facebook"
+        ))
+        self.assertFalse(pg._check_disclosure(
+            {"watermark_text": "AI-generated"}, {}, "Facebook"
+        ))
+        self.assertFalse(pg._check_disclosure(
+            {"on_screen_text": "AI-generated"}, {}, "Facebook"
+        ))
+        self.assertFalse(pg._check_disclosure(
+            {"description": "Daily stories for creators."}, {}, "Facebook"
+        ))
+
     def test_ch2_premium_weights_are_unchanged(self):
         weights = {row["name"]: row["weight"] for row in pg._criteria()["CH2"]}
         self.assertEqual(weights, {

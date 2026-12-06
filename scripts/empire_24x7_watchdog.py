@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -25,7 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +128,347 @@ def _tier_from_pct(pct: int, *, live_auto: bool = False) -> str:
     return "BUILDING"
 
 
+PIPELINE_CHANNELS = ("CH1", "CH2", "CH3", "Instagram", "Facebook")
+
+
+def _safe_local_artifact(root: Path, value: Any) -> Path | None:
+    """Resolve only local artifact paths contained by the repository root."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    candidate = Path(value.strip())
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(root.resolve())
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return resolved
+
+
+def _artifact_file_exists(root: Path, value: Any) -> bool:
+    path = _safe_local_artifact(root, value)
+    try:
+        return bool(path and path.is_file() and path.stat().st_size > 0)
+    except OSError:
+        return False
+
+
+def _facebook_source_release_status(root: Path) -> dict[str, Any]:
+    """Verify the CH2 receipt through its hash/review/rights consumer gate.
+
+    File presence alone is not a release receipt. The source-release consumer
+    is deliberately read-only and returns eligible assets only after checking
+    the contract, full review hash, exact source/caption hashes, and rights gate.
+    """
+    rel = "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json"
+    if not _artifact_file_exists(root, rel):
+        return {"verified": False, "detail": "CH2 Facebook source-release receipt is not present", "evidence": None}
+    try:
+        from scripts.facebook_crosspost_engine import eligible_source_assets
+
+        assets = eligible_source_assets(root)
+    except Exception as exc:  # noqa: BLE001 - missing/unavailable verifier is a closed hold
+        return {
+            "verified": False,
+            "detail": f"CH2 Facebook source-release verifier unavailable ({type(exc).__name__})",
+            "evidence": None,
+        }
+    verified = (
+        isinstance(assets, list)
+        and len(assets) == 1
+        and isinstance(assets[0], dict)
+        and assets[0].get("source_channel") == "CH2"
+        and assets[0].get("source_release_path") == rel
+    )
+    return {
+        "verified": verified,
+        "detail": "hash-bound CH2 source release, review, and rights verified"
+        if verified
+        else "receipt file exists but hash-bound review/rights/source verification did not pass",
+        "evidence": rel if verified else None,
+    }
+
+
+def _research_status(root: Path, channel: str) -> dict[str, Any]:
+    """Summarize presence of existing research/source artifacts, not live freshness."""
+    if channel == "CH1":
+        rel = "config/ch1-topic-bank.json"
+        doc = _safe_load_json(root / rel)
+        rows = doc.get("topics") if isinstance(doc.get("topics"), list) else []
+        count = sum(1 for row in rows if isinstance(row, dict) and row.get("id"))
+        ok = count > 0
+        detail = f"{count} local topic records; live trend research not inferred"
+    elif channel == "CH2":
+        rel = "toonbaazi/production/episodes/tb-s01e01/source-provenance.json"
+        doc = _safe_load_json(root / rel)
+        foundation = doc.get("foundation") if isinstance(doc.get("foundation"), dict) else {}
+        facts = foundation.get("facts_used") if isinstance(foundation.get("facts_used"), list) else []
+        sources = doc.get("supporting_sources") if isinstance(doc.get("supporting_sources"), list) else []
+        digest = str(foundation.get("sha256") or "")
+        ok = bool(facts and sources and re.fullmatch(r"[0-9a-fA-F]{64}", digest))
+        detail = "source-provenance record present" if ok else "source-provenance evidence incomplete"
+    elif channel == "CH3":
+        rel = "config/ch3-trend-signals.json"
+        doc = _safe_load_json(root / rel)
+        signals = doc.get("signals") if isinstance(doc.get("signals"), list) else []
+        ok = bool(signals) and doc.get("feed_state") != "EMPTY_NO_LIVE_SOURCE"
+        detail = f"{len(signals)} trend signals" if ok else "no live source-attributed trend signals reported"
+    elif channel == "Instagram":
+        rel = "config/instagram-topic-bank.json"
+        doc = _safe_load_json(root / rel)
+        rows = doc.get("topics") if isinstance(doc.get("topics"), list) else []
+        count = sum(1 for row in rows if isinstance(row, dict) and row.get("id"))
+        ok = count > 0
+        detail = f"{count} local topic records; not a live trend-feed receipt"
+    else:
+        fb_status = _facebook_source_release_status(root)
+        rel = "toonbaazi/production/episodes/tb-s01e01/facebook-source-release.json"
+        ok = fb_status["verified"]
+        detail = fb_status["detail"]
+    return {
+        "status": "PRESENT" if ok else "NOT_REPORTED",
+        "mark": "✓" if ok else "—",
+        "evidence": rel if ok else None,
+        "detail": detail,
+    }
+
+
+def _script_status(root: Path, channel: str) -> dict[str, Any]:
+    if channel == "CH1":
+        rel = "runtime/ch1-autopilot/scripts.json"
+        doc = _safe_load_json(root / rel)
+        long_row = doc.get("long") if isinstance(doc.get("long"), dict) else {}
+        shorts = doc.get("shorts") if isinstance(doc.get("shorts"), list) else []
+        present = bool(long_row.get("narration_text")) and any(
+            isinstance(row, dict) and row.get("narration_text") for row in shorts
+        )
+        detail = "generated long + short scripts present" if present else "no generated CH1 script package reported"
+        placeholder = False
+    elif channel == "CH2":
+        rel = "toonbaazi/production/episodes/tb-s01e01/script-v1.md"
+        try:
+            content = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            content = ""
+        present = bool(content.strip())
+        detail = "script file present; approval/final performance are separate gates" if present else "script file not reported"
+        placeholder = False
+    else:
+        rel = {
+            "CH3": "ch3/production/drafts/CH3-DRAFT-001.json",
+            "Instagram": "instagram/production/drafts/IG-DRAFT-001.json",
+            "Facebook": "facebook/production/drafts/FB-DRAFT-001.json",
+        }[channel]
+        doc = _safe_load_json(root / rel)
+        placeholder = doc.get("draft_placeholder") is True
+        present = bool(doc) and not placeholder
+        detail = "draft placeholder only" if placeholder else ("non-placeholder draft present" if present else "draft not reported")
+    status = "PLACEHOLDER" if placeholder else ("PRESENT" if present else "NOT_REPORTED")
+    return {"status": status, "mark": "✓" if present else "—", "evidence": rel if present or placeholder else None, "detail": detail}
+
+
+def _manifest_render_status(root: Path, rel: str) -> dict[str, Any]:
+    manifest = _safe_load_json(root / rel)
+    if not manifest:
+        return {"status": "NOT_REPORTED", "completed": None, "expected": 1, "percent": None, "evidence": None, "detail": "no render manifest reported"}
+    video_rel = manifest.get("video_path")
+    present = _artifact_file_exists(root, video_rel)
+    return {
+        "status": "ARTIFACT_PRESENT" if present else "MANIFEST_TARGET_MISSING",
+        "completed": 1 if present else 0,
+        "expected": 1,
+        "percent": 100 if present else 0,
+        "evidence": rel,
+        "detail": "non-empty video file exists; media QC is not implied" if present else "manifest exists but its video file is missing or outside the repository",
+    }
+
+
+def _render_status(root: Path, channel: str) -> dict[str, Any]:
+    if channel == "CH1":
+        rel_dir = "runtime/ch1-autopilot/video"
+        directory = root / rel_dir
+        try:
+            files = [path for path in directory.glob("*.mp4") if path.is_file() and path.stat().st_size > 0]
+        except OSError:
+            files = []
+        if not directory.is_dir():
+            return {"status": "NOT_REPORTED", "completed": None, "expected": 3, "percent": None, "evidence": None, "detail": "CH1 runtime render folder is absent"}
+        completed = min(3, len(files))
+        return {"status": "LOCAL_OUTPUTS_PRESENT" if completed else "NO_LOCAL_OUTPUTS", "completed": completed, "expected": 3, "percent": round(completed * 100 / 3), "evidence": rel_dir, "detail": f"{completed}/3 local MP4 outputs; file presence only, no media-QC claim"}
+    if channel == "CH2":
+        rel_board = "toonbaazi/production/episodes/tb-s01e01/active-asset-board.json"
+        board = _safe_load_json(root / rel_board)
+        assets = board.get("assets") if isinstance(board.get("assets"), list) else []
+        if not assets:
+            return {"status": "NOT_REPORTED", "completed": None, "expected": None, "percent": None, "evidence": None, "detail": "CH2 asset board has no countable assets"}
+        complete_states = {"created", "rendered", "verified", "complete"}
+        completed = sum(
+            1 for row in assets
+            if isinstance(row, dict) and str(row.get("creation_state") or "").casefold() in complete_states
+        )
+        final_video_rel = "runtime/ch2-autopilot/inbox/tb-s01e01.mp4"
+        final_video = _artifact_file_exists(root, final_video_rel)
+        render_state = (
+            "FINAL_ARTIFACT_PRESENT" if final_video
+            else "NO_ASSETS_CREATED" if completed == 0
+            else "ASSETS_CREATED_FINAL_VIDEO_MISSING" if completed == len(assets)
+            else "ASSET_CREATION_PROGRESS"
+        )
+        return {
+            "status": render_state,
+            "completed": completed,
+            "expected": len(assets),
+            "percent": round(completed * 100 / len(assets)),
+            "final_video_present": final_video,
+            "evidence": rel_board,
+            "detail": f"{completed}/{len(assets)} planned assets marked created; final MP4 {'present' if final_video else 'absent'}",
+        }
+    manifest_path = {
+        "CH3": "ch3/production/first-asset-manifest.json",
+        "Instagram": "instagram/production/first-post-manifest.json",
+        "Facebook": "facebook/production/first-post-manifest.json",
+    }[channel]
+    return _manifest_render_status(root, manifest_path)
+
+
+def build_pipeline_progress(root: Path = ROOT, *, premium_latest: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Build a weekly, read-only card from existing local artifacts and premium-audit state."""
+    now = datetime.now(timezone.utc)
+    week_start = now.date() - timedelta(days=now.weekday())
+    premium_latest = premium_latest or empire_premium_grade_gate.latest_per_channel(
+        state_path=root / "state" / "premium-audit.json"
+    )
+    channel_data: dict[str, Any] = {}
+    progress_points = 0
+    evidence_rows = 0
+    stage_count = len(PIPELINE_CHANNELS) * 4
+    for channel in PIPELINE_CHANNELS:
+        premium = premium_latest.get(channel) if isinstance(premium_latest, dict) else None
+        if (
+            isinstance(premium, dict)
+            and type(premium.get("score")) is int
+            and 0 <= premium["score"] <= 100
+        ):
+            score = premium["score"]
+            premium_state = "PREMIUM_100" if premium.get("ok") is True and score == 100 else f"NOT_PREMIUM_{score}"
+            premium_row = {
+                "status": premium_state,
+                "score": score,
+                "possible": 100,
+                "subject": str(premium.get("subject") or ""),
+                "graded_at_utc": str(premium.get("graded_at_utc") or ""),
+            }
+        else:
+            premium_row = {"status": "NOT_REPORTED", "score": None, "possible": 100, "subject": "", "graded_at_utc": ""}
+        research_row = _research_status(root, channel)
+        script_row = _script_status(root, channel)
+        render_row = _render_status(root, channel)
+        render_percent = render_row.get("percent")
+        if type(render_percent) is not int or not 0 <= render_percent <= 100:
+            render_percent = 0
+        research_percent = 100 if research_row.get("status") == "PRESENT" else 0
+        script_percent = 100 if script_row.get("status") == "PRESENT" else 0
+        premium_percent = premium_row["score"] if type(premium_row.get("score")) is int else 0
+        percentages = {
+            "research": research_percent,
+            "script": script_percent,
+            "render": render_percent,
+            "premium": premium_percent,
+        }
+        progress_points += sum(percentages.values())
+        evidence_rows += sum((
+            research_row.get("status") != "NOT_REPORTED",
+            script_row.get("status") != "NOT_REPORTED",
+            render_row.get("status") != "NOT_REPORTED",
+            premium_row.get("status") != "NOT_REPORTED",
+        ))
+        channel_data[channel] = {
+            "research": research_row,
+            "script": script_row,
+            "render": render_row,
+            "premium": premium_row,
+            "progress_percentages": percentages,
+        }
+    overall_percent = round(progress_points / stage_count) if stage_count else 0
+    summary = (
+        f"{overall_percent}% overall · {evidence_rows}/{stage_count} stage records found; "
+        "missing stages count as incomplete. 🧭"
+    )
+    return {
+        "schema": "WATCHDOG_WEEKLY_PIPELINE_PROGRESS_V1",
+        "week_of_utc": week_start.isoformat(),
+        "captured_at_utc": now.isoformat(),
+        "channels": channel_data,
+        "overall_percent": overall_percent,
+        "reported_stages": evidence_rows,
+        "total_stages": stage_count,
+        "summary": summary,
+        "scope": "repository artifact presence and latest stored premium audit; not a week-over-week trend",
+        "honesty_boundaries": {"external_network_calls": 0, "mutates_state": False, "authorizes_publish": False},
+    }
+
+
+def _nonnegative_number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return number
+
+
+def build_comment_triage(
+    analytics_summary: dict[str, Any] | None = None,
+    *,
+    channels: tuple[str, ...] = PIPELINE_CHANNELS,
+) -> dict[str, Any]:
+    """Render only pre-existing watchdog state; never fetch or classify comments."""
+    analytics_summary = analytics_summary if isinstance(analytics_summary, dict) else {}
+    per_channel = analytics_summary.get("channels") if isinstance(analytics_summary.get("channels"), dict) else {}
+    rows: dict[str, Any] = {}
+    available = False
+    for channel in channels:
+        source = per_channel.get(channel) if isinstance(per_channel, dict) else None
+        source = source if isinstance(source, dict) else {}
+        triage = source.get("comment_triage") if isinstance(source.get("comment_triage"), dict) else {}
+        counts = {
+            key: triage.get(key) if type(triage.get(key)) is int and triage.get(key) >= 0 else None
+            for key in ("questions", "praise", "spam")
+        }
+        views = _nonnegative_number(source.get("views", source.get("top_video_views")))
+        median = _nonnegative_number(source.get("channel_median_views"))
+        virality = round(views / median, 2) if views is not None and median is not None and median > 0 else None
+        retention = _nonnegative_number(source.get("avg_retention_pct"))
+        if retention is not None and retention > 100.0:
+            retention = None
+        retention_flag = "BELOW_22_PERCENT" if retention is not None and retention < 22.0 else (
+            "AT_OR_ABOVE_22_PERCENT" if retention is not None else "NOT_REPORTED"
+        )
+        row_available = any(value is not None for value in counts.values()) or virality is not None or retention is not None
+        available = available or row_available
+        rows[channel] = {
+            **counts,
+            "views": views,
+            "channel_median_views": median,
+            "virality_index": virality,
+            "retention_pct": retention,
+            "retention_threshold_pct": 22.0,
+            "retention_flag": retention_flag,
+        }
+    return {
+        "schema": "WATCHDOG_COMMENT_TRIAGE_V1",
+        "status": "PARTIAL_STATE_DATA" if available else "NOT_REPORTED_IN_ALLOWED_STATE",
+        "channels": rows,
+        "source": "existing watchdog analytics summary only; no external source",
+        "note": "Missing fields stay Not reported; no comments API, classifier, median estimate, or retention estimate is used.",
+        "honesty_boundaries": {"external_network_calls": 0, "collector_added": False, "authorizes_publish": False},
+    }
+
+
 def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     ch3 = ch3_readiness_gate.evaluate(root)
     ig = instagram_readiness_gate.evaluate(root)
@@ -161,7 +503,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
 
     ch3_live_wired = (root / "scripts" / "ch3_live_feed.py").is_file()
     ig_bank_wired = (root / "config" / "instagram-topic-bank.json").is_file()
-    fb_release_ready = (root / "toonbaazi" / "production" / "episodes" / "tb-s01e01" / "facebook-source-release.json").is_file()
+    fb_release_ready = _facebook_source_release_status(root)["verified"]
     auto_live_count = 1 + (1 if ch3_live_wired and ch3_pct >= 100 else 0) + (1 if ig_bank_wired and ig_pct >= 100 else 0)
 
     pillars = {
@@ -193,7 +535,7 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
             "percent": fb_pct,
             "level": level_from_pct(fb_pct),
             "tier": _tier_from_pct(fb_pct),
-            "note": "CH2 Release Ready" if fb_release_ready else "Awaiting CH2 EP01",
+            "note": "Verified CH2 release receipt" if fb_release_ready else "Awaiting verified CH2 receipt",
         },
         "Trading": {
             "percent": 0,
@@ -212,6 +554,9 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     tok_state = _safe_load_json(root / "state" / "token-lifecycle-status.json")
     auto_upd = _safe_load_json(root / "state" / "empire-auto-update.json")
     analytics_sum = _safe_load_json(root / "state" / "empire-analytics-summary.json")
+    premium_latest = empire_premium_grade_gate.latest_per_channel(
+        state_path=root / "state" / "premium-audit.json"
+    )
     if not top_research:
         live_sigs = auto_upd.get("top_live_signals") or []
         if isinstance(live_sigs, list) and live_sigs and isinstance(live_sigs[0], dict):
@@ -235,6 +580,9 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
     overall_pct = round((production_avg_pct + infra_pct) / 2.0)
     return {
         "pillars": pillars,
+        "pipeline_progress": build_pipeline_progress(root, premium_latest=premium_latest),
+        "comment_triage": build_comment_triage(analytics_sum),
+        "premium_latest": premium_latest,
         "empire_progress": {
             "production_avg_pct": production_avg_pct,
             "infra_pct": infra_pct,
@@ -263,12 +611,10 @@ def evaluate_sovereign_hud_intel(root: Path = ROOT) -> dict[str, Any]:
         },
         "unlist_quorum": {
             "armed": True,
+            "dry_run_only": True,
             "tracked_videos": int(analytics_sum.get("tracked_videos") or 0),
-            "mode": (
-                "ACTIVE_METRICS_MODE"
-                if int(analytics_sum.get("tracked_videos") or 0) > 0
-                else "ARMED_WAITING_LIVE_METRICS"
-            ),
+            "would_unlist_candidates": int((analytics_sum.get("self_improve") or {}).get("would_unlist_in_dry_run") or 0),
+            "mode": "DRY_RUN_ONLY",
         },
         "free_gpu_bridge": {
             "mode": free_gpu.get("mode"),
@@ -464,7 +810,9 @@ def collect_snapshot(
         advance = {"ok": False, "reason": f"exception:{type(exc).__name__}"}
 
     # Latest premium grades (100/100 hard gate) per channel from premium-audit state.
-    premium_latest = empire_premium_grade_gate.latest_per_channel()
+    premium_latest = empire_premium_grade_gate.latest_per_channel(
+        state_path=root / "state" / "premium-audit.json"
+    )
 
     return {
         "schema": "KHATTRI_EMPIRE_24X7_WATCHDOG_V2",

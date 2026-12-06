@@ -1,0 +1,115 @@
+{
+  "schema": "OWNER_VOICE_THEME_PREFERENCES_V1",
+  "version": 1,
+  "approval_state": "PENDING_OWNER_APPROVAL",
+  "owner_approval": {
+    "approved": false,
+    "approved_by": null,
+    "approved_at_utc": null,
+    "approval_digest": null,
+    "scope": "voice identities, visual personas, bounded auto-repair, and post-repair publish eligibility"
+  },
+  "rejected_voice_ids": [
+    "voice-06",
+    "voice-07",
+    "voice-08",
+    "voice-09",
+    "voice-10",
+    "voice-11"
+  ],
+  "rejected_voice_policy": {
+    "match": "EXACT_PROVIDER_OR_LOGICAL_ID",
+    "never_enter_candidate_registry": true,
+    "never_render_or_publish": true,
+    "current_conflict": "CH3 config currently names voice-09, which is in this rejected set; it is not owner-approved."
+  },
+  "channels": {
+    "CH1": {
+      "visual_persona": "Heavy dark storyteller / DarkPsychology",
+      "voice": {
+        "approval_state": "PENDING_OWNER_APPROVAL",
+        "owner_approved_voice_id": null,
+        "proposed_voice_id_for_owner_review": "kokoro_onnx:am_onyx",
+        "alternative_voice_ids_for_owner_review": [
+          "edge_tts:en-US-AndrewMultilingualNeural",
+          "edge_tts:en-US-BrianMultilingualNeural",
+          "edge_tts:en-US-GuyNeural"
+        ],
+        "current_provider_drift": [
+          "CH1 Kokoro uses am_onyx; its Edge path permits Andrew, Brian and Guy. The proposal names one exact provider voice, but no voice is approved until the owner selects it."
+        ]
+      },
+      "visual_signature": {
+        "palette": ["#0C0D12", "#E9E2D5", "#7A2637", "#C99A56"],
+        "typography": "condensed editorial serif headlines with restrained grotesk body text",
+        "layout": "single-subject portrait on the left, dark negative space on the right, word-highlight captions in a low third",
+        "motion": "slow push-in and layered parallax, with a deliberate hard pattern interrupt every five seconds",
+        "signature": "DARK_PSYCHOLOGY_NOIR_EDITORIAL"
+      }
+    },
+    "CH3": {
+      "visual_persona": "Investigative signature / source-led research desk",
+      "voice": {
+        "approval_state": "PENDING_OWNER_APPROVAL",
+        "current_config_voice_id": "voice-09",
+        "owner_approved_voice_id": null,
+        "proposed_voice_id_for_owner_review": "kokoro_onnx:am_michael",
+        "alternative_voice_ids_for_owner_review": [
+          "edge_tts:en-US-BrianMultilingualNeural",
+          "edge_tts:en-US-GuyNeural",
+          "edge_tts:en-GB-RyanNeural"
+        ],
+        "current_provider_drift": [
+          "The existing logical identity voice-09 is rejected; the shared studio profile uses Kokoro am_michael and the current Edge profile permits Brian, Guy and Ryan. No voice is approved until the owner selects it."
+        ]
+      },
+      "visual_signature": {
+        "palette": ["#071624", "#F2F0E8", "#35B6A5", "#D98C45"],
+        "typography": "editorial sans-serif headlines paired with monospaced source IDs and timestamps",
+        "layout": "evidence-board grid with a persistent source badge, timeline rail, and separate claim/evidence cards",
+        "motion": "precise evidence-card reveals, short investigative zooms, and citation wipes; no generic color-only transitions",
+        "signature": "INVESTIGATIVE_EVIDENCE_DESK"
+      }
+    },
+    "Instagram": {
+      "visual_persona": "Cyber-gold / Veloce Desk",
+      "voice": {
+        "approval_state": "PENDING_OWNER_APPROVAL",
+        "current_logical_voice_id": "ig-reels-disclosed-ai-studio-v2",
+        "owner_approved_voice_id": null,
+        "proposed_voice_id_for_owner_review": "kokoro_onnx:af_bella",
+        "alternative_voice_ids_for_owner_review": [
+          "kokoro_onnx:af_heart",
+          "edge_tts:en-US-AvaMultilingualNeural",
+          "edge_tts:en-IN-NeerjaNeural"
+        ],
+        "current_provider_drift": [
+          "The identity file names Kokoro af_bella, the shared studio channel profile uses af_heart, and the Edge path permits Ava and Neerja. No voice is approved until the owner selects one exact provider ID."
+        ]
+      },
+      "visual_signature": {
+        "palette": ["#05070B", "#F4C451", "#7AE7FF", "#9B6CFF"],
+        "typography": "bold geometric sans with condensed numerals and stacked HOOK/VALUE/SOLUTION/CTA labels",
+        "layout": "9:16 split-screen or spotlight compositions; high-contrast text cards inside existing platform safe zones",
+        "motion": "rapid 1.5-second pattern resets, word-synced highlights, and three-second themed text cards with glow",
+        "signature": "CYBER_GOLD_NEURAL_EDITORIAL"
+      }
+    }
+  },
+  "automation_proposal": {
+    "after_owner_approval": {
+      "voice_mismatch_action": "RERENDER_WITH_EXACT_OWNER_APPROVED_PROFILE",
+      "max_repair_attempts_per_asset": 2,
+      "heal_log_path": "state/voice-theme-heal-log.json",
+      "publish_after_verified_repair": true,
+      "preserve_existing_rights_qc_originality_policy_dedup_quota_and_release_gates": true,
+      "rejected_voice_is_never_a_repair_candidate": true
+    },
+    "effective_auto_heal_enabled_now": false,
+    "effective_auto_publish_enabled_now": false,
+    "publishing_authorized_now": false,
+    "approval_is_required_before_any_workflow_or_renderer_activation": true,
+    "failure_behavior": "A failed repair or rejected/unapproved voice remains blocked; no wrong-voice publish or gate bypass."
+  },
+  "truth": "Proposal only. Exact sample IDs for owner review: CH1 kokoro_onnx:am_onyx, CH3 kokoro_onnx:am_michael, Instagram kokoro_onnx:af_bella. Alternatives and existing provider drift are recorded per channel. No owner-approved voice IDs have been set; voice-06 through voice-11 remain forbidden. Auto-heal, renderer activation, and publish-after-repair are not enabled while approval is pending. The side-by-side frame is a design-only preview, not a production asset or publish authorization."
+}

@@ -14,6 +14,16 @@
     "exact_source_copy_allowed": false,
     "source_rights_must_pass_first": true
   },
+  "visual_disclosure_policy": {
+    "allowed_disclosure_surfaces": ["caption", "description", "metadata"],
+    "forbid_ai_disclosure_in_rendered_text": true,
+    "watermark_policy": "CHANNEL_BRANDING_ONLY",
+    "channel_brand": "TOONBAAZI",
+    "premium_cinematic_style": true,
+    "prohibited_visual_elements": ["desi motifs", "rangoli", "diya", "bindi", "henna", "mehndi", "mandala", "saffron decorative elements"],
+    "raster_ocr_claimed": false,
+    "visual_prompt_negative": "premium cinematic composition and lighting; no AI labels in video; no watermark, extra logos or slogans; use only the TOONBAAZI channel mark; no desi motifs, rangoli, diya, bindi, henna, mandala, or decorative cultural elements"
+  },
   "decided_by": "system_autonomous",
   "decided_at": "2026-11-30T00:00:00Z",
   "rationale": [

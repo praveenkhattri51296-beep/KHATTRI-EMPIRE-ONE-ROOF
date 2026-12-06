@@ -28,10 +28,17 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts import ch2_automated_animatic_qc as animatic_qc  # noqa: E402
+from scripts import ch2_automated_table_read as table_read  # noqa: E402
 from scripts import ch2_daily_autopilot as daily_autopilot  # noqa: E402
+from scripts import ch2_neural_animate as neural_animate  # noqa: E402
 from scripts import ch2_render_technical_qc as tech_qc  # noqa: E402
 from scripts import ch2_video_assembler as assembler  # noqa: E402
+from scripts import originality_review_gate  # noqa: E402
+from scripts import platform_policy_review_gate  # noqa: E402
+from scripts import rights_clearance_gate  # noqa: E402
 from scripts import telegram_render_dedup as render_dedup  # noqa: E402
+from scripts import voice_audition_registry_gate  # noqa: E402
 
 DEFAULT_STATE_PATH = ROOT / "state" / "ch2-autopilot-state.json"
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -224,7 +231,7 @@ def run_fresh_episode_with_quality_gate(
                 ep_dir,
                 out_mp4,
                 sample_clip=False,
-                rehearsal_tts=True,
+                rehearsal_tts=False,
                 engine=cur_engine,
                 width=1920,
                 height=1080,
@@ -384,6 +391,266 @@ def run_fresh_episode_with_quality_gate(
     return report
 
 
+def _d14_preflight(episode_dir: Path) -> dict[str, Any]:
+    """Run the existing pre-render gates without manufacturing evidence.
+
+    Deterministic table/blueprint checks are not treated as human listening or
+    visual review. Rights, independent originality, current-policy, and exact
+    voice-take gates must be VERIFIED before neural work or rendering starts.
+    """
+    reports: dict[str, Any] = {}
+    blocked: list[str] = []
+
+    style_path = ROOT / "toonbaazi" / "visual-style-lock.json"
+    try:
+        style_lock = json.loads(style_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        style_lock = {}
+    style_ok = (
+        isinstance(style_lock, dict)
+        and style_lock.get("visual_style_locked") is True
+        and style_lock.get("sample_preview_loop_enabled") is False
+    )
+    reports["visual_style_lock"] = {
+        "ok": style_ok,
+        "visual_style_locked": style_lock.get("visual_style_locked") if isinstance(style_lock, dict) else None,
+        "sample_preview_loop_enabled": style_lock.get("sample_preview_loop_enabled") if isinstance(style_lock, dict) else None,
+    }
+    if not style_ok:
+        blocked.append("visual_style_lock")
+
+    try:
+        reports["automated_animatic_qc"] = animatic_qc.evaluate_animatic_qc(episode_dir)
+    except Exception:
+        reports["automated_animatic_qc"] = {"ok": False, "verdict": "GATE_ERROR"}
+    if reports["automated_animatic_qc"].get("ok") is not True:
+        blocked.append("automated_animatic_qc")
+
+    try:
+        reports["automated_table_read"] = table_read.evaluate()
+    except Exception:
+        reports["automated_table_read"] = {"automated_table_read_passed": False, "state": "GATE_ERROR"}
+    if reports["automated_table_read"].get("automated_table_read_passed") is not True:
+        blocked.append("automated_table_read")
+
+    try:
+        voice_report, voice_failures = voice_audition_registry_gate.evaluate()
+    except Exception:
+        voice_report, voice_failures = {"ok": False, "state": "GATE_ERROR"}, ["gate_error"]
+    reports["voice_exact_take"] = voice_report
+    try:
+        cue_doc = json.loads((episode_dir / "active-dialogue-cues.json").read_text(encoding="utf-8"))
+        cue_rows = cue_doc.get("cues") if isinstance(cue_doc, dict) else None
+        expected_roles = sorted({
+            str(row.get("speaker")).strip().upper()
+            for row in cue_rows or []
+            if isinstance(row, dict) and isinstance(row.get("speaker"), str) and row["speaker"].strip()
+        })
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+        expected_roles = []
+    verified_roles = voice_report.get("verified_exact_take_roles") if isinstance(voice_report, dict) else None
+    if (
+        voice_failures
+        or not expected_roles
+        or not isinstance(voice_report, dict)
+        or voice_report.get("ok") is not True
+        or voice_report.get("state") != "AUDITIONS_VERIFIED"
+        or not isinstance(verified_roles, list)
+        or sorted(verified_roles) != expected_roles
+    ):
+        blocked.append("voice_exact_take_coverage")
+
+    for name, evaluator in (
+        ("rights_clearance", rights_clearance_gate.evaluate),
+        ("originality_review", originality_review_gate.evaluate),
+        ("platform_policy_review", platform_policy_review_gate.evaluate),
+    ):
+        try:
+            report, failures = evaluator()
+        except Exception:
+            report, failures = {"ok": False, "state": "GATE_ERROR"}, ["gate_error"]
+        reports[name] = report
+        if failures or not isinstance(report, dict) or report.get("ok") is not True or report.get("state") != "VERIFIED":
+            blocked.append(name)
+
+    return {
+        "schema": "CH2_D14_PREFLIGHT_V1",
+        "ok": not blocked,
+        "episode": episode_dir.name,
+        "expected_voice_roles": expected_roles,
+        "verified_voice_roles": verified_roles if isinstance(verified_roles, list) else [],
+        "blocked_gates": blocked,
+        "gates": reports,
+        "boundaries": {
+            "claims_human_table_read": False,
+            "claims_human_animatic_review": False,
+            "claims_rights_without_receipt": False,
+            "authorizes_publish": False,
+        },
+    }
+
+
+def run_d14_full_auto_pipeline(
+    *,
+    episode: str = "tb-s01e01",
+    out_mp4: Path,
+    render_engine: str = "auto",
+    neural_engine: str = "flap2d",
+    fps: int = 24,
+    max_retries: int = 2,
+    state_path: Path = DEFAULT_STATE_PATH,
+    dedup_state_path: Path = render_dedup.DEFAULT_STATE_PATH,
+) -> dict[str, Any]:
+    """One-trigger CH2 render chain; every existing evidence/render gate stays on.
+
+    The function is shared by the scheduled workflow and the Colab notebook.
+    It never creates voice performances, falls back to rehearsal TTS, treats a
+    blueprint check as perceptual review, or calls a publisher. The assembler
+    owns the existing rig2d/Blender3D selection and viseme timing path.
+    """
+    base = {
+        "schema": "CH2_D14_FULL_AUTO_PIPELINE_V1",
+        "ok": False,
+        "episode": episode,
+        "publishing_enabled": False,
+        "authorizes_publish": False,
+        "publisher_invoked": False,
+        "telegram_allowed": False,
+    }
+    if (
+        not isinstance(episode, str)
+        or not episode
+        or episode != Path(episode).name
+        or episode in {".", ".."}
+        or "/" in episode
+        or "\\" in episode
+    ):
+        return {**base, "stage": "episode_lookup", "reason": "unsafe_episode_id"}
+    if episode != "tb-s01e01":
+        return {**base, "stage": "episode_lookup", "reason": "existing_preflight_gates_are_ep01_scoped"}
+
+    episodes_root = ROOT / "toonbaazi" / "production" / "episodes"
+    episode_dir = episodes_root / episode
+    try:
+        if any(path.is_symlink() for path in (ROOT / "toonbaazi", ROOT / "toonbaazi" / "production", episodes_root, episode_dir)):
+            return {**base, "stage": "episode_lookup", "reason": "symlinked_episode_path_blocked"}
+        resolved_episode = episode_dir.resolve(strict=True)
+        if not resolved_episode.is_dir() or not resolved_episode.is_relative_to(episodes_root.resolve(strict=True)):
+            return {**base, "stage": "episode_lookup", "reason": "episode_dir_outside_expected_root"}
+    except (OSError, RuntimeError, ValueError):
+        return {**base, "stage": "episode_lookup", "reason": "episode_dir_missing_or_unsafe"}
+
+    preflight = _d14_preflight(resolved_episode)
+    if preflight.get("ok") is not True:
+        return {
+            **base,
+            "stage": "pre_render_gates",
+            "reason": "existing_pre_render_gate_pending_or_failed",
+            "blocked_gates": preflight.get("blocked_gates", []),
+            "preflight": preflight,
+            "render_started": False,
+            "neural_animation_started": False,
+        }
+
+    try:
+        animation_plan = neural_animate.build_animation_plan(resolved_episode)
+    except Exception:
+        animation_plan = {"schema": "CH2_NEURAL_ANIMATION_PLAN_INVALID", "total_cues": 0, "cues": []}
+    planned_cues = animation_plan.get("cues") if isinstance(animation_plan, dict) else None
+    total_cues = animation_plan.get("total_cues") if isinstance(animation_plan, dict) else None
+    ready_cues = animation_plan.get("ready_voice_cues") if isinstance(animation_plan, dict) else None
+    if (
+        type(total_cues) is not int
+        or total_cues <= 0
+        or type(ready_cues) is not int
+        or ready_cues != total_cues
+        or not isinstance(planned_cues, list)
+        or len(planned_cues) != total_cues
+        or any(not isinstance(row, dict) or row.get("keyframe_exists") is not True for row in planned_cues)
+    ):
+        return {
+            **base,
+            "stage": "neural_animation_preflight",
+            "reason": "exact_voice_audio_or_keyframe_coverage_incomplete",
+            "animation_plan": animation_plan,
+            "preflight": preflight,
+            "render_started": False,
+            "neural_animation_started": False,
+        }
+
+    try:
+        neural_result = neural_animate.animate_episode(
+            resolved_episode,
+            engine=neural_engine,
+            plan_only=False,
+            limit=0,
+        )
+    except Exception:
+        neural_result = {"ok": False, "reason": "neural_animation_engine_error"}
+    animated_count = neural_result.get("animated_count") if isinstance(neural_result, dict) else None
+    if (
+        not isinstance(neural_result, dict)
+        or neural_result.get("ok") is not True
+        or type(animated_count) is not int
+        or animated_count != total_cues
+        or neural_result.get("skipped_count", 0) != 0
+    ):
+        return {
+            **base,
+            "stage": "neural_animation",
+            "reason": "neural_animation_incomplete_or_invalid",
+            "animation_plan": animation_plan,
+            "neural_animation": neural_result,
+            "preflight": preflight,
+            "render_started": False,
+            "neural_animation_started": True,
+        }
+
+    render = run_fresh_episode_with_quality_gate(
+        episode=episode,
+        out_mp4=out_mp4,
+        engine=render_engine,
+        fps=fps,
+        max_retries=max_retries,
+        require_neural_lipsync=True,
+        allow_same_base_reuse=False,
+        state_path=state_path,
+        dedup_state_path=dedup_state_path,
+    )
+    render_ok = isinstance(render, dict) and render.get("ok") is True
+    render_stage = render.get("stage", "render_failed") if isinstance(render, dict) else "render_report_invalid"
+    return {
+        **base,
+        "ok": render_ok,
+        "stage": "render_candidate_ready" if render_ok else render_stage,
+        "render_candidate_ready": render_ok,
+        "render_result": render,
+        "animation_plan": animation_plan,
+        "neural_animation": neural_result,
+        "preflight": preflight,
+        "render_started": True,
+        "neural_animation_started": True,
+        "engine_chain": [
+            "ch2_automated_animatic_qc",
+            "ch2_automated_table_read",
+            "voice_audition_registry_gate",
+            "rights_clearance_gate",
+            "originality_review_gate",
+            "platform_policy_review_gate",
+            "ch2_neural_animate",
+            "viseme_timing_engine_via_neural_and_assembler",
+            "ch2_video_assembler_with_rig2d_or_blender3d",
+            "strict_render_qc_and_premium_100_gate",
+        ],
+        "boundaries": {
+            "claims_human_animatic_review": False,
+            "claims_release_ready": False,
+            "claims_publish": False,
+            "authorizes_publish": False,
+        },
+    }
+
+
 def _persist_state(state_path: Path, report: dict[str, Any]) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = state_path.with_suffix(".tmp")
@@ -396,20 +663,42 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--episode", default="tb-s01e01")
     parser.add_argument("--out", type=Path, default=ROOT / "runtime" / "ch2-autopilot" / "inbox" / "tb-s01e01.mp4")
     parser.add_argument("--engine", default="rig2d")
+    parser.add_argument("--neural-engine", default="flap2d", choices=["flap2d", "auto", "musetalk", "liveportrait"])
+    parser.add_argument("--full-auto", action="store_true", help="Run D14 preflight -> neural/viseme -> rig/assembler -> strict QC in one trigger; never publishes")
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--allow-non-neural-lipsync", action="store_true")
     parser.add_argument("--allow-same-base-reuse", action="store_true")
     args = parser.parse_args(argv)
-    res = run_fresh_episode_with_quality_gate(
-        episode=args.episode,
-        out_mp4=args.out,
-        engine=args.engine,
-        fps=args.fps,
-        max_retries=args.max_retries,
-        require_neural_lipsync=not args.allow_non_neural_lipsync,
-        allow_same_base_reuse=args.allow_same_base_reuse,
-    )
+    if args.full_auto:
+        if args.allow_non_neural_lipsync or args.allow_same_base_reuse:
+            res = {
+                "schema": "CH2_D14_FULL_AUTO_PIPELINE_V1",
+                "ok": False,
+                "stage": "override_refused",
+                "reason": "full_auto_never_allows_lipsync_or_dedup_gate_bypass",
+                "publishing_enabled": False,
+                "authorizes_publish": False,
+            }
+        else:
+            res = run_d14_full_auto_pipeline(
+                episode=args.episode,
+                out_mp4=args.out,
+                render_engine=args.engine,
+                neural_engine=args.neural_engine,
+                fps=args.fps,
+                max_retries=args.max_retries,
+            )
+    else:
+        res = run_fresh_episode_with_quality_gate(
+            episode=args.episode,
+            out_mp4=args.out,
+            engine=args.engine,
+            fps=args.fps,
+            max_retries=args.max_retries,
+            require_neural_lipsync=not args.allow_non_neural_lipsync,
+            allow_same_base_reuse=args.allow_same_base_reuse,
+        )
     print(json.dumps(res, indent=2))
     return 0 if res.get("ok") else 1
 

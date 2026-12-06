@@ -200,6 +200,87 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             self.assertFalse(result["ok"])
             self.assertEqual(renderer.call_count, 1)
             self.assertNotIn("expanded", renderer.call_args.kwargs)
+            self.assertIs(renderer.call_args.kwargs["rehearsal_tts"], False)
+
+    def test_d14_pre_render_gate_blocks_all_animation_and_render_work(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with (
+                mock.patch.object(qg_runner, "_d14_preflight", return_value={
+                    "ok": False, "blocked_gates": ["rights_clearance"], "gates": {},
+                }),
+                mock.patch.object(qg_runner.neural_animate, "build_animation_plan") as plan,
+                mock.patch.object(qg_runner.neural_animate, "animate_episode") as animate,
+                mock.patch.object(qg_runner, "run_fresh_episode_with_quality_gate") as render,
+            ):
+                result = qg_runner.run_d14_full_auto_pipeline(
+                    episode="tb-s01e01", out_mp4=Path(td) / "candidate.mp4"
+                )
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["stage"], "pre_render_gates")
+            self.assertFalse(result["render_started"])
+            self.assertFalse(result["neural_animation_started"])
+            self.assertFalse(result["publishing_enabled"])
+            self.assertFalse(result["authorizes_publish"])
+            plan.assert_not_called()
+            animate.assert_not_called()
+            render.assert_not_called()
+
+    def test_d14_full_auto_chains_neural_then_strict_renderer_without_bypass(self) -> None:
+        plan_report = {
+            "schema": "CH2_NEURAL_ANIMATION_PLAN_V1",
+            "total_cues": 2,
+            "ready_voice_cues": 2,
+            "cues": [{"keyframe_exists": True}, {"keyframe_exists": True}],
+        }
+        neural_report = {"ok": True, "mode": "flap2d", "animated_count": 2, "skipped_count": 0}
+        renderer = mock.Mock(return_value={"ok": True, "telegram_allowed": True, "stage": "qc_passed_ready"})
+        with (
+            mock.patch.object(qg_runner, "_d14_preflight", return_value={"ok": True, "blocked_gates": [], "gates": {}}),
+            mock.patch.object(qg_runner.neural_animate, "build_animation_plan", return_value=plan_report),
+            mock.patch.object(qg_runner.neural_animate, "animate_episode", return_value=neural_report) as animate,
+            mock.patch.object(qg_runner, "run_fresh_episode_with_quality_gate", new=renderer),
+        ):
+            result = qg_runner.run_d14_full_auto_pipeline(
+                episode="tb-s01e01",
+                out_mp4=Path("runtime/ch2-autopilot/inbox/d14-test.mp4"),
+                render_engine="auto",
+                neural_engine="flap2d",
+            )
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["render_candidate_ready"])
+        self.assertFalse(result["telegram_allowed"])
+        self.assertFalse(result["authorizes_publish"])
+        self.assertFalse(result["publishing_enabled"])
+        self.assertEqual(animate.call_args.kwargs["engine"], "flap2d")
+        self.assertTrue(renderer.call_args.kwargs["require_neural_lipsync"])
+        self.assertFalse(renderer.call_args.kwargs["allow_same_base_reuse"])
+        self.assertEqual(
+            result["engine_chain"][-2:],
+            ["ch2_video_assembler_with_rig2d_or_blender3d", "strict_render_qc_and_premium_100_gate"],
+        )
+
+    def test_d14_neural_partial_coverage_blocks_assembler(self) -> None:
+        plan_report = {
+            "schema": "CH2_NEURAL_ANIMATION_PLAN_V1",
+            "total_cues": 2,
+            "ready_voice_cues": 2,
+            "cues": [{"keyframe_exists": True}, {"keyframe_exists": True}],
+        }
+        with (
+            mock.patch.object(qg_runner, "_d14_preflight", return_value={"ok": True, "blocked_gates": [], "gates": {}}),
+            mock.patch.object(qg_runner.neural_animate, "build_animation_plan", return_value=plan_report),
+            mock.patch.object(qg_runner.neural_animate, "animate_episode", return_value={
+                "ok": True, "mode": "flap2d", "animated_count": 1, "skipped_count": 1,
+            }),
+            mock.patch.object(qg_runner, "run_fresh_episode_with_quality_gate") as render,
+        ):
+            result = qg_runner.run_d14_full_auto_pipeline(
+                episode="tb-s01e01", out_mp4=Path("runtime/ch2-autopilot/inbox/d14-partial.mp4")
+            )
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["stage"], "neural_animation")
+        self.assertFalse(result["render_started"])
+        render.assert_not_called()
 
     def test_quality_runner_malformed_renderer_qc_and_dedup_reports_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -330,6 +411,16 @@ class Ch2AutonomyDedupStrictQcTests(unittest.TestCase):
             self.assertFalse(r1["deduplicated"])
             self.assertTrue(r2["deduplicated"])
             self.assertEqual(m_tg.call_count, 1)
+
+    def test_d14_workflow_is_one_trigger_and_has_no_publisher_wiring(self) -> None:
+        workflow = (ROOT / ".github/workflows/ch2-daily-produce.yml").read_text(encoding="utf-8")
+        self.assertIn("--full-auto", workflow)
+        self.assertIn("ch2_quality_gate_runner.py", workflow)
+        self.assertNotIn("ch2_daily_autopilot.py", workflow)
+        self.assertNotIn("ch2_youtube_publish.py", workflow)
+        self.assertNotIn("CH2_YT_CREDENTIALS", workflow)
+        self.assertNotIn("CH2_YT_TOKENS_MAIN", workflow)
+        self.assertNotIn("dry_run == false", workflow)
 
     def test_all_active_cron_workflows_pass_ci_contract_audit(self) -> None:
         audit = updater.audit_ci_and_state_contracts()

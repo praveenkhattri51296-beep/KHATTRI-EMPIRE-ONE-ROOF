@@ -1,33 +1,18 @@
-name: CH2 Toonbaazi 24x7 fresh-episode autopilot (autonomous)
+name: CH2 Toonbaazi D14 full-auto render (publishing disabled)
 
-# 24/7 hands-free CH2 Toonbaazi autopilot:
-#   1. Visual style locked (toonbaazi/visual-style-lock.json) + ch2_autonomy_unlocked=true.
-#   2. Sample preview loop DISABLED -- only produces fresh, strict-QC-passed episodes.
-#   3. Strict fail-closed pre-Telegram dedup (video SHA256 + script ID + base-image reuse)
-#      & strict quality gate (lip-sync, motion/depth variance, resolution, audio loudness)
-#      with automatic self-healing fix/retry -- low-quality/duplicate clips are NEVER sent.
-#   4. Persists cross-run state memory on main with git pull --rebase retry safety.
+# One workflow trigger runs the existing CH2 evidence -> neural/viseme -> rig/assembler -> QC chain.
+# A blocked receipt is reported cleanly. This workflow never invokes YouTube/Telegram publishing.
 
 on:
   schedule:
-    - cron: "0 */6 * * *" # every 6 hours: fresh QC-passed episode check & autopilot
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       episode:
-        description: Episode id under toonbaazi/production/episodes/ (default tb-s01e01)
+        description: Episode id under toonbaazi/production/episodes/ (currently gated EP01)
         required: false
         type: string
         default: tb-s01e01
-      assemble_full:
-        description: Render fresh full-length QC-passed episode (auto-fix & retry on failure)
-        required: false
-        type: boolean
-        default: true
-      dry_run:
-        description: Run full gate + render chain without external YouTube publish
-        required: false
-        type: boolean
-        default: true
 
 permissions:
   contents: write
@@ -40,7 +25,7 @@ jobs:
   produce:
     if: ${{ github.event_name == 'workflow_dispatch' || vars.CH2_AUTOPILOT_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       EPISODE_ID: ${{ inputs.episode || 'tb-s01e01' }}
@@ -53,139 +38,53 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run CH2 visual style lock + automated pre-render gates (with self-heal retry)
-        run: |
-          set -euo pipefail
-          mkdir -p runtime/ch2-autopilot/inbox
-          python3 -c "import json; d=json.load(open('toonbaazi/visual-style-lock.json')); assert d.get('visual_style_locked') is True and d.get('sample_preview_loop_enabled') is False"
-          for attempt in 1 2; do
-            if python3 scripts/ch2_automated_table_read.py > runtime/ch2-autopilot/table-read.json && \
-               python3 scripts/ch2_automated_animatic_qc.py > runtime/ch2-autopilot/animatic-qc.json && \
-               python3 scripts/ch2_neural_animate.py --episode "${EPISODE_ID}" --plan-only > runtime/ch2-autopilot/neural-plan.json; then
-              break
-            fi
-            [ "$attempt" -eq 2 ] && exit 1
-            sleep 3
-          done
-          git checkout -- "toonbaazi/production/episodes/${EPISODE_ID}/automated-table-read-report.json" "toonbaazi/production/episodes/${EPISODE_ID}/automated-animatic-qc-report.json" || true
+      - name: Install existing CH2 render dependencies
+        run: python3 -m pip install --quiet -r requirements-render.txt
 
-      - name: Produce fresh QC-passed CH2 episode (strict quality gate + dedup + auto-fix retry)
-        if: ${{ github.event_name == 'schedule' || inputs.assemble_full != false }}
+      - name: Run the D14 one-trigger full-auto render chain
+        id: d14
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet -r requirements-render.txt
           mkdir -p runtime/ch2-autopilot/inbox
           set +e
           python3 scripts/ch2_quality_gate_runner.py \
+            --full-auto \
             --episode "${EPISODE_ID}" \
-            --engine rig2d \
+            --engine auto \
+            --neural-engine flap2d \
             --max-retries 2 \
-            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" > runtime/ch2-autopilot/quality-gate-runner.json
-          qg_rc=$?
-          set -e
-          cat runtime/ch2-autopilot/quality-gate-runner.json
-          if [ "$qg_rc" -ne 0 ]; then
-            echo "Fresh episode blocked cleanly by strict quality gate / anti-duplicate guard -- no low-quality or duplicate video produced/sent."
-            exit 0
-          fi
-          python3 scripts/ch2_shorts_extractor.py \
-            --episode "${EPISODE_ID}" \
-            --finished-video "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" \
-            --out-dir "runtime/ch2-autopilot/shorts" > runtime/ch2-autopilot/shorts-result.json
-          python3 scripts/ch2_metadata_builder.py \
-            --package "toonbaazi/production/episodes/${EPISODE_ID}/active-selection.json" \
-            --out runtime/ch2-autopilot/metadata.json
-          python3 scripts/ch2_upload_scheduler.py > runtime/ch2-autopilot/upload-schedule.json
-
-      - name: Look for an already-rendered strict-QC-passed episode video waiting in the inbox
-        id: find_video
-        run: |
-          set -euo pipefail
-          INBOX="runtime/ch2-autopilot/inbox"
-          PACKAGE="toonbaazi/production/episodes/${EPISODE_ID}/active-selection.json"
-          mkdir -p "$INBOX"
-          VIDEO=""
-          for ext in mp4 mov mkv; do
-            CANDIDATE="$INBOX/${EPISODE_ID}.$ext"
-            if [ -f "$CANDIDATE" ]; then
-              VIDEO="$CANDIDATE"
-              break
-            fi
-          done
-          if [ -z "$VIDEO" ] || [ ! -f "$PACKAGE" ]; then
-            echo "No fresh QC-passed video waiting at $INBOX/${EPISODE_ID}.{mp4,mov,mkv} -- exiting cleanly."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Found $VIDEO and $PACKAGE"
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "video=$VIDEO" >> "$GITHUB_OUTPUT"
-            echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Process episode through the CH2 gate chain and publish
-        if: steps.find_video.outputs.ready == 'true'
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          CH2_YT_CREDENTIALS: ${{ secrets.CH2_YT_CREDENTIALS }}
-          CH2_YT_TOKENS_MAIN: ${{ secrets.CH2_YT_TOKENS_MAIN }}
-          CH2_EXPECTED_CHANNEL_ID: ${{ secrets.CH2_EXPECTED_CHANNEL_ID }}
-          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
-        run: |
-          set +e
-          python3 scripts/ch2_daily_autopilot.py \
-            --process-episode \
-            --package "${{ steps.find_video.outputs.package }}" \
-            --video "${{ steps.find_video.outputs.video }}" \
-            --render-result runtime/ch2-autopilot/quality-gate-runner.json \
-            ${{ inputs.dry_run == true && '--dry-run' || '' }} > runtime/ch2-autopilot/autopilot-result.json
+            --out "runtime/ch2-autopilot/inbox/${EPISODE_ID}.mp4" \
+            > runtime/ch2-autopilot/d14-result.json
           rc=$?
           set -e
-          cat runtime/ch2-autopilot/autopilot-result.json
-          if [ "$rc" -eq 0 ] && [ "${{ inputs.dry_run }}" != "true" ]; then
-            python3 scripts/telegram_render_dedup.py --record --channel ch2 --video "${{ steps.find_video.outputs.video }}" --episode-dir "toonbaazi/production/episodes/${EPISODE_ID}" --quality-verdict "PASS_STRICT_QUALITY_GATE" || true
-            python3 scripts/empire_event_notifier.py --lane "CH2 (Toonbaazi)" --event "Fresh QC-Passed Episode Ready" --summary "${EPISODE_ID}.mp4 strict-QC verified & processed." --status OK || true
-          fi
-          if [ "$rc" -ne 0 ] && [ "${{ inputs.dry_run }}" = "true" ]; then
-            stage=$(python3 -c "import json; d=json.load(open('runtime/ch2-autopilot/autopilot-result.json')); print(d.get('stage',''))" || true)
-            if [ "$stage" = "control_gate" ] || [ "$stage" = "autonomy_checkpoint" ]; then
-              echo "Dry-run honestly stopped at owner publish gate ($stage); technical QC and metadata passed."
+          cat runtime/ch2-autopilot/d14-result.json
+          if [ "$rc" -ne 0 ]; then
+            stage=$(python3 -c "import json; print(json.load(open('runtime/ch2-autopilot/d14-result.json')).get('stage',''))" || true)
+            if [ "$stage" = "pre_render_gates" ] || [ "$stage" = "neural_animation_preflight" ]; then
+              echo "D14 safely blocked before rendering: required exact-take/rights/review/asset evidence is pending. Publishing remains OFF."
               exit 0
             fi
+            exit "$rc"
           fi
-          exit "$rc"
 
-      - name: Upload CH2 autopilot artifacts
+      - name: Upload D14 run evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ch2-autopilot-produce-${{ github.run_id }}
+          name: ch2-d14-render-${{ github.run_id }}
           path: runtime/ch2-autopilot/
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Persist CH2 cross-run state memory (approvals, dedup, autopilot state)
+      - name: Persist CH2 cross-run state (no publishing)
         if: ${{ always() && github.event_name != 'pull_request' && github.ref_name == 'main' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # conflict-safe replacement for git pull --rebase (JSON union merge via git_persist_state.py)
+          # Conflict-safe state union; replaces a raw git pull --rebase loop.
           python3 scripts/git_persist_state.py \
             --branch "${{ github.ref_name }}" \
-            --message "CH2 autopilot: persist cross-run state, dedup & QC memory [skip ci]" \
+            --message "CH2 D14: persist gated render state [skip ci]" \
             --discard toonbaazi/ \
-            --files state/ch2-clip-approvals.json state/ch2-episode-publish-approvals.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/ch2-autopilot-state.json
-
-      - name: Notify owner immediately on CH2 pipeline error (deduplicated)
-        if: failure()
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          GMAIL_SENDER: ${{ secrets.GMAIL_SENDER }}
-          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
-          GMAIL_RECIPIENT: ${{ secrets.GMAIL_RECIPIENT }}
-        run: |
-          python3 scripts/empire_event_notifier.py --lane "CH2 (Toonbaazi)" --event "Pipeline Error" --summary "Run ${{ github.run_id }} fail hua — Watchdog check kar raha hai." --status ERROR
+            --files state/ch2-autopilot-state.json state/telegram-render-dedup.json

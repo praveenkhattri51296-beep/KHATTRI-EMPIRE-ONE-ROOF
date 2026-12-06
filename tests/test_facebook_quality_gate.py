@@ -16,6 +16,8 @@ class TestFacebookQualityGate(unittest.TestCase):
             "draft_placeholder": False,
             "page_post_text": "New Toonbaazi clip is here: EP01 premium native cut!",
             "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+            "watermark_text": "TOONBAAZI",
+            "premium_score": 100,
             "premium_graded": True,
         }
         report = qg.evaluate_asset(asset)
@@ -79,6 +81,59 @@ class TestFacebookQualityGate(unittest.TestCase):
         report = qg.evaluate_asset(asset)
         self.assertFalse(report["ok"])
         self.assertTrue(any("fear/diagnosis-bait" in f for f in report["failures"]))
+
+    def test_ai_disclosure_is_allowed_in_post_description_metadata_not_video_text(self):
+        asset = {
+            "source_channel": "CH2",
+            "source_rights_cleared": True,
+            "source_qc_state": "pass",
+            "captions_attached": True,
+            "draft_placeholder": False,
+            "page_post_text": "A premium Toonbaazi cut. AI-generated animation disclosure is included in this post caption.",
+            "description": "AI-generated animation disclosure: Toonbaazi uses generated imagery.",
+            "metadata": {"ai_disclosure": "This asset contains AI-generated visuals."},
+            "page_post_hook": "A dramatic reveal changes the entire plan.",
+            "watermark_text": "TOONBAAZI",
+            "premium_score": 100,
+            "premium_graded": True,
+        }
+        report = qg.evaluate_asset(asset)
+        self.assertTrue(report["ok"], report["failures"])
+        self.assertFalse(report["visual_text_gate"]["raster_ocr_claimed"])
+        self.assertFalse(report["publish_authorized"])
+
+        asset["on_screen_text"] = "AI-GENERATED"
+        report = qg.evaluate_asset(asset)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("on_screen_ai_text" in failure for failure in report["failures"]))
+        self.assertTrue(any("outside caption/description/metadata" in failure for failure in report["failures"]))
+
+    def test_non_channel_watermarks_and_desi_motifs_fail_visual_gate(self):
+        asset = {
+            "source_channel": "CH2",
+            "source_rights_cleared": True,
+            "source_qc_state": "pass",
+            "captions_attached": True,
+            "draft_placeholder": False,
+            "page_post_text": "A polished premium Toonbaazi cut with original animation and a clear hook.",
+            "page_post_hook": "A dramatic reveal changes the entire plan.",
+            "watermark_text": "OTHER STUDIO",
+            "visual_elements": ["cinematic lighting", "rangoli"],
+            "premium_graded": True,
+        }
+        report = qg.evaluate_asset(asset)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("unapproved_visual_branding" in failure for failure in report["failures"]))
+        self.assertTrue(any("prohibited_visual_element" in failure for failure in report["failures"]))
+
+    def test_daily_does_not_trigger_visual_ai_text_gate(self):
+        report = qg.evaluate_visible_text({
+            "on_screen_text": "Our daily stories use cinematic lighting.",
+            "watermark_text": "TOONBAAZI",
+        })
+        self.assertTrue(report["ok"], report["failures"])
+        self.assertFalse(report["raster_ocr_claimed"])
+        self.assertFalse(report["authorizes_publish"])
 
     def test_non_dict_asset_fails_closed(self):
         report = qg.evaluate_asset(42)  # type: ignore[arg-type]

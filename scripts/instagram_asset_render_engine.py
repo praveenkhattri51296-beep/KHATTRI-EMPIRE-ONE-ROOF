@@ -145,6 +145,65 @@ def _resolve_tts_voice(root: Path) -> str:
     return DEFAULT_TTS_VOICE
 
 
+DEFAULT_TEXT_CARD_STYLE: dict[str, Any] = {
+    "enabled": True,
+    "duration_seconds": 3.0,
+    "beat_labels": {"hook": "HOOK", "reveal": "VALUE", "proof": "VALUE", "payoff": "SOLUTION", "solution": "SOLUTION", "cta": "CTA"},
+    "theme_colors": "derived_from_visual_theme",
+    "font_weight": "bold",
+    "gradient": True,
+    "glow": True,
+    "safe_zone_percent": {"horizontal_margin": 7, "top": 16, "bottom": 46},
+    "caption_safe_y_percent": 72,
+    "bottom_ui_boundary_percent": 88,
+}
+
+
+def _load_text_card_style(root: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """Load design-card rules from the existing IG playbook, fail closed on drift."""
+    config_path = root / "config" / "ig-reel-playbook.json"
+    if not config_path.is_file():
+        return None, "render_style_config_missing"
+    try:
+        playbook = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None, "render_style_config_invalid"
+    style = playbook.get("text_card_style") if isinstance(playbook, dict) else None
+    if not isinstance(style, dict):
+        return None, "render_style_config_missing_text_card_style"
+    merged = {**DEFAULT_TEXT_CARD_STYLE, **style}
+    safe = merged.get("safe_zone_percent")
+    labels = merged.get("beat_labels")
+    try:
+        duration = float(merged.get("duration_seconds"))
+        margin = float(safe.get("horizontal_margin")) if isinstance(safe, dict) else -1
+        top = float(safe.get("top")) if isinstance(safe, dict) else -1
+        bottom = float(safe.get("bottom")) if isinstance(safe, dict) else -1
+        caption_y = float(merged.get("caption_safe_y_percent"))
+        ui_bottom = float(merged.get("bottom_ui_boundary_percent"))
+    except (TypeError, ValueError):
+        return None, "render_style_config_invalid"
+    if (
+        merged.get("enabled") is not True
+        or duration != 3.0
+        or merged.get("theme_colors") != "derived_from_visual_theme"
+        or merged.get("font_weight") != "bold"
+        or merged.get("gradient") is not True
+        or merged.get("glow") is not True
+        or not isinstance(labels, dict)
+        or not {"hook", "reveal", "proof", "payoff", "solution", "cta"}.issubset(labels)
+        or any(not isinstance(value, str) or value not in {"HOOK", "VALUE", "SOLUTION", "CTA"} for value in labels.values())
+        or not (3 <= margin <= 15 and 8 <= top < bottom <= 60)
+        or not (55 <= caption_y < ui_bottom <= 95)
+    ):
+        return None, "render_style_config_invalid_or_unsafe"
+    merged["duration_seconds"] = duration
+    merged["safe_zone_percent"] = {"horizontal_margin": margin, "top": top, "bottom": bottom}
+    merged["caption_safe_y_percent"] = caption_y
+    merged["bottom_ui_boundary_percent"] = ui_bottom
+    return merged, None
+
+
 async def _edge_tts_save(text: str, voice: str, out_mp3: Path) -> None:
     import edge_tts  # type: ignore
 
@@ -496,9 +555,11 @@ def _render_cinema_frame(
     one_line_title: bool = False,
     show_captions: bool = True,
     motion_style: str = "standard",
+    card_label: str = "",
+    text_card_style: dict[str, Any] | None = None,
 ) -> bytes:
     """Render one 1080x1920 RGB24 Veloce Desk luxury editorial frame."""
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageChops, ImageDraw
 
     theme = THEMES.get(theme_name, THEMES["cyber_gold"])
     accent = theme["accent"]
@@ -616,14 +677,68 @@ def _render_cinema_frame(
     mast_y = max(34, int(height * 0.048))
     mast_ink = (86, 58, 60, 235) if is_nostalgia else (248, 250, 255, 235)
     draw.text((pad_x, mast_y), brand_tag.upper(), fill=mast_ink, font=fonts["badge"])
-    ed_str = f"ED.{edition_index:02d}"
-    try:
-        ed_w = int(draw.textlength(ed_str, font=fonts["meta"]))
-    except Exception:
-        ed_w = len(ed_str) * 10
-    draw.text((width - pad_x - ed_w, mast_y + 2), ed_str, fill=(accent[0], accent[1], accent[2], 225), font=fonts["meta"])
 
-    # 4. Clean Upper-Third Hero Title (leaves center 25%–62% artwork completely unobstructed!)
+    # 4. Three-second design-grade HOOK/VALUE/SOLUTION/CTA glass card.
+    card_box: tuple[int, int, int, int] | None = None
+    if card_label and isinstance(text_card_style, dict):
+        safe = text_card_style.get("safe_zone_percent") or {}
+        margin_pct = float(safe.get("horizontal_margin", 7))
+        top_pct = float(safe.get("top", 16))
+        bottom_pct = float(safe.get("bottom", 46))
+        x0 = int(width * margin_pct / 100.0)
+        x1 = width - x0
+        y0 = int(height * top_pct / 100.0)
+        y1 = int(height * bottom_pct / 100.0)
+        card_box = (x0, y0, x1, y1)
+        radius = max(16, int(width * 0.035))
+        if text_card_style.get("glow") is True:
+            for glow in range(3, 0, -1):
+                pad = glow * max(2, int(width * 0.004))
+                alpha = 14 + (4 - glow) * 11
+                draw.rounded_rectangle(
+                    (x0 - pad, y0 - pad, x1 + pad, y1 + pad),
+                    radius=radius + pad,
+                    outline=(accent[0], accent[1], accent[2], alpha),
+                    width=max(2, pad),
+                )
+        card_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        card_draw = ImageDraw.Draw(card_layer, "RGBA")
+        if text_card_style.get("gradient") is True:
+            bands = 36
+            for band in range(bands):
+                t = band / max(1, bands - 1)
+                color = tuple(
+                    int(theme["card"][c] * (1.0 - t) + accent_soft[c] * t)
+                    for c in range(3)
+                )
+                alpha = int(232 - 26 * t)
+                by0 = y0 + int((y1 - y0) * band / bands)
+                by1 = y0 + int((y1 - y0) * (band + 1) / bands) + 1
+                card_draw.rectangle((x0, by0, x1, by1), fill=(*color, alpha))
+        else:
+            card_draw.rounded_rectangle(card_box, radius=radius, fill=(*theme["card"], 236))
+        card_mask = Image.new("L", (width, height), 0)
+        ImageDraw.Draw(card_mask).rounded_rectangle(card_box, radius=radius, fill=255)
+        card_layer.putalpha(ImageChops.multiply(card_layer.getchannel("A"), card_mask))
+        img = Image.alpha_composite(img, card_layer)
+        draw = ImageDraw.Draw(img, "RGBA")
+        draw.rounded_rectangle(
+            card_box,
+            radius=radius,
+            outline=(accent[0], accent[1], accent[2], 235),
+            width=max(2, int(width * 0.004)),
+        )
+        label_font = fonts["badge"]
+        label_x = x0 + max(18, int(width * 0.045))
+        label_y = y0 + max(16, int(height * 0.025))
+        draw.rounded_rectangle(
+            (label_x - 10, label_y - 6, label_x + int(width * 0.22), label_y + int(height * 0.045)),
+            radius=max(8, int(width * 0.02)),
+            fill=(accent[0], accent[1], accent[2], 235),
+        )
+        draw.text((label_x, label_y), card_label.upper(), fill=(8, 10, 18, 255), font=label_font)
+
+    # 5. Bold high-contrast card headline kept inside the configured UI-safe zone.
     raw_hl = (studio.clean_display_text(on_screen) if studio else (on_screen or "")).strip().upper()
     if raw_hl:
         headline_font = fonts["headline"]
@@ -645,7 +760,11 @@ def _render_cinema_frame(
         else:
             hl_lines = textwrap.wrap(raw_hl, width=16) or [raw_hl]
         line_step = max(26, int(height * (0.040 if one_line_title else 0.049)))
-        hl_y = int(height * 0.105) + slide_y
+        hl_y = (
+            card_box[1] + int((card_box[3] - card_box[1]) * 0.34) + slide_y
+            if card_box is not None
+            else int(height * 0.105) + slide_y
+        )
         stroke_w = max(2, int(height * 0.003))
         title_ink = (255, 247, 230, 255) if is_nostalgia else (252, 252, 255, 255)
         title_stroke = (76, 48, 56, 210) if is_nostalgia else (8, 10, 18, 255)
@@ -677,7 +796,7 @@ def _render_cinema_frame(
             caption_cues,
             current_time_s,
             width=width,
-            y_center=int(height * 0.72),
+            y_center=int(height * float((text_card_style or {}).get("caption_safe_y_percent", 72)) / 100.0),
             font=fonts["caption"],
             highlight_rgb=accent,
             base_rgb=(255, 255, 255),
@@ -687,7 +806,7 @@ def _render_cinema_frame(
             draw,
             (caption or "")[:180],
             x=pad_x,
-            y=int(height * 0.68),
+            y=int(height * (float((text_card_style or {}).get("caption_safe_y_percent", 72)) - 4) / 100.0),
             max_width=width - 2 * pad_x,
             font=fonts["caption"],
             progress=shot_progress,
@@ -696,7 +815,8 @@ def _render_cinema_frame(
         )
 
     # 5b. Sleek audio-synced spectrum bars along lower safe edge
-    eq_y = int(height * 0.895)
+    ui_bottom = float((text_card_style or {}).get("bottom_ui_boundary_percent", 88))
+    eq_y = int(height * min(0.86, (ui_bottom - 4) / 100.0))
     eq_max_h = max(10, int(height * (0.012 if slow_dreamy else 0.032)))
     n_bars = 14 if slow_dreamy else 24
     eq_usable = width - 2 * pad_x
@@ -736,6 +856,22 @@ def render_cinema_reel(
     if not ffmpeg:
         return {"ok": False, "reason": "ffmpeg_unavailable"}
 
+    try:
+        quality_gate = _load_sibling("instagram_quality_gate.py")
+        visual_text_gate = quality_gate.evaluate_visible_text(draft)
+    except Exception:
+        visual_text_gate = {"ok": False, "failures": ["visual_text_gate_unavailable"]}
+    if not isinstance(visual_text_gate, dict) or visual_text_gate.get("ok") is not True:
+        return {
+            "ok": False,
+            "reason": "visual_text_gate_failed",
+            "visual_text_gate": visual_text_gate,
+            "authorizes_publish": False,
+        }
+    text_card_style, style_error = _load_text_card_style(root)
+    if style_error or not isinstance(text_card_style, dict):
+        return {"ok": False, "reason": style_error or "render_style_config_invalid", "authorizes_publish": False}
+
     voiceover_mode = str(draft.get("voiceover_mode") or "narration").strip().lower()
     if voiceover_mode not in {"narration", "music_only"}:
         voiceover_mode = "narration"
@@ -758,16 +894,17 @@ def render_cinema_reel(
 
     shots = draft.get("shots")
     if not isinstance(shots, list) or not shots:
-        caption = str(draft.get("caption") or "AI Visual Story").strip()
+        caption = str(draft.get("caption") or "A visual story from Veloce Desk.").strip()
         shots = [
             {
                 "shot_id": 1,
                 "beat": "story",
-                "on_screen": str(draft.get("title") or "AI VISUAL DESK"),
-                "caption": caption,
+                "on_screen": str(draft.get("title") or "VELOCE DESK"),
+                "caption": "",
                 "narration": caption,
             }
         ]
+        show_captions = False
 
     topic_id = str(draft.get("topic_id") or "ig-topic").strip() or "ig-topic"
     theme_name = str(draft.get("visual_theme") or "cyber_gold")
@@ -816,12 +953,15 @@ def render_cinema_reel(
                 visual_sources[idx] = "gpu_keyframe"
                 continue
             if allow_remote:
-                prompt = str(
+                prompt_base = str(
                     s_dict.get("image_prompt")
                     or s_dict.get("caption")
                     or s_dict.get("on_screen")
                     or "luxury futuristic tech studio"
-                )
+                ).strip()
+                visual_policy = quality_gate._visual_policy()
+                negative_prompt = str(visual_policy.get("visual_prompt_negative") or "no text, no logos, no watermark, no desi motifs or elements")
+                prompt = f"{prompt_base}. {negative_prompt}"
                 seed_val = int(hashlib.sha256(f"{topic_id}:{sid}".encode("utf-8")).hexdigest()[:8], 16)
                 pending_specs.append({"prompt": prompt, "out_path": kf_dir / f"shot_{sid}.png", "seed": seed_val})
                 pending_indices.append(idx)
@@ -891,6 +1031,16 @@ def render_cinema_reel(
                     g_prog = t / max(total_duration, 0.01)
                     shot = shots[s_idx] if isinstance(shots[s_idx], dict) else {}
                     blend_alpha = min(1.0, (t - t0) / fade_s) if (s_idx > 0 and (t - t0) < fade_s) else 1.0
+                    beat = str(shot.get("beat") or "").strip().lower()
+                    card_label = (text_card_style.get("beat_labels") or {}).get(beat, "")
+                    card_active = bool(card_label) and (t - t0) < float(text_card_style["duration_seconds"])
+                    visible_on_screen = (
+                        title_card if title_card_only and s_idx == 0
+                        else "" if title_card_only
+                        else str(shot.get("on_screen") or shot.get("caption") or "")
+                    )
+                    if not title_card_only and beat in (text_card_style.get("beat_labels") or {}) and not card_active:
+                        visible_on_screen = ""
                     frame = _render_cinema_frame(
                         width=width,
                         height=height,
@@ -899,11 +1049,7 @@ def render_cinema_reel(
                         shot_total=len(shots),
                         shot_progress=s_prog,
                         global_progress=g_prog,
-                        on_screen=(
-                            title_card if title_card_only and s_idx == 0
-                            else "" if title_card_only
-                            else str(shot.get("on_screen") or shot.get("caption") or "")
-                        ),
+                        on_screen=visible_on_screen,
                         caption=str(shot.get("caption") or ""),
                         beat_label=str(shot.get("beat") or "beat"),
                         energy=energies[i] if i < len(energies) else 0.3,
@@ -918,6 +1064,8 @@ def render_cinema_reel(
                         one_line_title=title_card_only and s_idx == 0,
                         show_captions=show_captions,
                         motion_style=render_pacing,
+                        card_label=card_label if card_active and not title_card_only else "",
+                        text_card_style=text_card_style,
                     )
                     try:
                         proc.stdin.write(frame)
@@ -956,6 +1104,13 @@ def render_cinema_reel(
         "title_card_only": title_card_only,
         "edition_index": edition_index,
         "layout_mode": primary_layout,
+        "design_cards_enabled": text_card_style.get("enabled") is True,
+        "design_card_duration_seconds": text_card_style.get("duration_seconds"),
+        "design_card_labels": text_card_style.get("beat_labels"),
+        "design_card_safe_zone_percent": text_card_style.get("safe_zone_percent"),
+        "design_card_color_source": text_card_style.get("theme_colors"),
+        "visual_text_gate": visual_text_gate,
+        "authorizes_publish": False,
     }
 
 
@@ -986,9 +1141,20 @@ def produce_first_post(
 
     render_engine = _load_sibling("ch3_asset_render_engine.py")
     slot_id = draft.get("slot_id", "IG-ASSET")
+    shots = draft.get("shots") if isinstance(draft.get("shots"), list) else []
+    first_shot = next((row for row in shots if isinstance(row, dict)), {})
+    if draft.get("title_card_only") is True:
+        visible_copy = str(draft.get("title_card") or draft.get("title") or "VELOCE DESK")
+    else:
+        visible_copy = str(first_shot.get("on_screen") or first_shot.get("caption") or "A CREATOR STORY")
     shot_draft = {
         "slot_id": slot_id,
-        "shots": [{"shot_id": 1, "beat": "post", "caption": draft.get("caption", "")}],
+        "shots": [{
+            "shot_id": first_shot.get("shot_id", 1),
+            "beat": str(first_shot.get("beat") or "post"),
+            "on_screen": visible_copy,
+            "caption": visible_copy,
+        }],
     }
     out_video = root / "instagram" / "production" / "rendered" / f"{slot_id}.mp4"
     render = render_engine.render_shots_video(shot_draft, out_video, seconds_per_shot=seconds_per_post)

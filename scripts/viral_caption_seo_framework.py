@@ -286,7 +286,12 @@ def _compose_caption(
     if source_caption:
         text = source_caption.strip()
         disclosure_marked = bool(
-            re.search(r"\b(?:disclosed\s+ai|ai[- ]assisted|made with ai|created with ai)\b", text, re.IGNORECASE)
+            re.search(
+                r"(?<![A-Za-z0-9])(?:disclosed\s+ai|ai[- ](?:generated|assisted|created|disclosure)|"
+                r"made with ai|created with ai|ai\s+disclos(?:ure|ed))(?![A-Za-z0-9])",
+                text,
+                re.IGNORECASE,
+            )
         )
         if (
             profile.get("append_disclosure_when_missing") is True

@@ -165,6 +165,8 @@ class TestViralCaptionSeoFramework(unittest.TestCase):
         )
         self.assertIn("Tell us in the comments", package["caption"])
         self.assertIn("#Toonbaazi", package["caption"])
+        self.assertRegex(package["caption"], r"AI-generated visual elements")
+        self.assertEqual(package["caption"].count("AI-generated"), 1)
         self.assertEqual(package["source_channel"], "CH2")
         self.assertLessEqual(len(package["hashtags"]), 4)
         self.assertNotIn("#viral", [tag.casefold() for tag in package["hashtags"]])

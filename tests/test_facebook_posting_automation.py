@@ -56,15 +56,20 @@ class TestFacebookPostingAutomation(unittest.TestCase):
             "rendered_video_sha256": _sha(rendered),
             "captions_srt_path": captions_rel,
             "captions_srt_sha256": _sha(captions),
+            "visual_text_gate": qg.evaluate_visible_text(
+                {"watermark_text": "TOONBAAZI"}, captions_srt_text=captions.decode("utf-8")
+            ),
             "presentation_profile": "FACEBOOK_NATIVE_CUT_V1",
             "presentation_differs_from_source": True,
             "edits_applied": [
                 "vertical_safe_reframe", "burned_in_native_captions", "facebook_branding_overlay",
             ],
             "captions_attached": True,
+            "watermark_text": "TOONBAAZI",
             "draft_placeholder": False,
             "page_post_text": "Toonbaazi ka Facebook cut: EP01 ka native premium variant.",
             "page_post_hook": "Pehle 3 second me hi twist dikh jaata hai.",
+            "premium_score": 100,
             "premium_graded": True,
         }
         manifest_path = variant_dir / "variant.json"
@@ -193,6 +198,26 @@ class TestFacebookPostingAutomation(unittest.TestCase):
                 result = automation.schedule(root, queue_local_only=True)
             self.assertEqual(result["state"], "BLOCKED_UNSAFE_QUEUE_PATH")
             self.assertFalse(list(outside.iterdir()))
+
+    def test_caption_ai_text_blocks_local_queue_even_with_a_passing_stored_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, _ = self._write_variant(root)
+            captions_path = root / source["captions_srt_path"]
+            captions_path.write_text("1\n00:00:00,000 --> 00:00:01,000\nAI-generated label\n", encoding="utf-8")
+            captions_hash = _sha(captions_path.read_bytes())
+            source["captions_srt_sha256"] = captions_hash
+            manifest_path = next((root / automation.VARIANTS_DIR_REL).glob("*.json"))
+            variant = json.loads(manifest_path.read_text(encoding="utf-8"))
+            variant["captions_srt_sha256"] = captions_hash
+            # The manifest receipt is stale-but-passing; the local queue must
+            # rescan the hash-bound SRT rather than trust that stored claim.
+            manifest_path.write_text(json.dumps(variant), encoding="utf-8")
+            with patch.object(automation, "eligible_source_assets", return_value=[source]):
+                result = automation.schedule(root, queue_local_only=True)
+            self.assertEqual(result["eligible_found"], 0)
+            self.assertEqual(result["scheduled"], 0)
+            self.assertFalse((root / automation.QUEUE_DIR_REL).exists())
 
     def test_hash_mismatch_prevents_queueing(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -209,14 +209,17 @@ class Flap2dWiringTests:
         args = parser.parse_args(["--engine", "flap2d"])
         assert args.engine == "flap2d"
 
-    def test_colab_notebook_uses_flap2d_by_default(self):
+    def test_colab_notebook_uses_one_trigger_and_flap2d_by_default(self):
         nb_text = (ROOT / "toonbaazi" / "colab" / "ch2_free_gpu_studio.ipynb").read_text(encoding="utf-8")
-        assert "LIPSYNC_ENGINE = 'flap2d'" in nb_text
-        assert "--engine {LIPSYNC_ENGINE}" in nb_text
-        # Optional deep-neural path and face cascade stay wired for the stack contract
-        assert "LivePortrait" in nb_text
-        assert "MuseTalk" in nb_text
-        assert "lbpcascade_animeface.xml" in nb_text
+        assert "NEURAL_ENGINE = 'flap2d'" in nb_text
+        assert "--neural-engine" in nb_text
+        assert "--full-auto" in nb_text
+        assert "ch2_quality_gate_runner.py" in nb_text
+        # Existing neural engines and face-cascade fallback remain in the runner.
+        neural_text = (ROOT / "scripts" / "ch2_neural_animate.py").read_text(encoding="utf-8")
+        assert "LivePortrait" in neural_text
+        assert "MuseTalk" in neural_text
+        assert "lbpcascade_animeface.xml" in neural_text
         # Ghost-smear tblend must never come back (it caused the "hilna" wobble)
         assert "tblend" not in nb_text
 

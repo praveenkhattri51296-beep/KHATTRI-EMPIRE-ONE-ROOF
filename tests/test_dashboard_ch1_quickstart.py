@@ -140,7 +140,14 @@ const assert = require('assert');
 const release = {hidden:true}, releaseScore = {textContent:''};
 const grid = {replaceChildren(){}, append(){}};
 const errorEl = {}, statusEl = {}, timeEl = {}, refresh = {};
-const document = {createElement(){return {};}};
+const extraElements = new Map();
+const document = {
+ createElement(){return {};},
+ getElementById(id){
+  if(!extraElements.has(id)) extraElements.set(id,{hidden:false,textContent:'',replaceChildren(){}});
+  return extraElements.get(id);
+ }
+};
 const window = {dashboardAccess:{hasToken:()=>true, headers:()=>({})}};
 const refreshMs = 30000;
 let timer=null, active=null, refreshAfter=false, locked=false, mode='ok', calls=0;

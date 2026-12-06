@@ -345,7 +345,10 @@ def sync_analytics(
             "masterpieces": perf_eval["masterpieces"],
             "underperformer_unlist_candidates": perf_eval["underperformer_unlist_candidates"],
             "measured_for_quorum": len(measured_rows),
-            "quorum_unlist_candidates": quorum_eval["auto_unlisted_count"],
+            "quorum_unlist_candidates": quorum_eval["would_unlist_count"],
+            "would_unlist_in_dry_run": quorum_eval["would_unlist_count"],
+            "auto_unlisted_by_200_team": quorum_eval["auto_unlisted_count"],
+            "quorum_mode": quorum_eval["mode"],
         },
         "honesty_boundaries": {
             "read_only": True,

@@ -184,6 +184,19 @@ jobs:
             --message "Instagram autopilot: persist topic rotation & dedup state [skip ci]" \
             --files state/instagram-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
 
+      # Premium audit entries MUST reach main even on dry-run dispatches; without
+      # this the gate scores recorded by the preflight step die on the runner.
+      - name: Persist premium audit (always, incl. dry-run dispatches)
+        if: ${{ always() && github.ref_name == 'main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "Instagram autopilot: persist premium audit [skip ci]" \
+            --files state/premium-audit.json
+
       - name: Upload Instagram autopilot artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

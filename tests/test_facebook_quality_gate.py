@@ -14,10 +14,26 @@ class TestFacebookQualityGate(unittest.TestCase):
             "source_qc_state": "pass",
             "captions_attached": True,
             "draft_placeholder": False,
-            "page_post_text": "New Toonbaazi clip is here!",
+            "page_post_text": "New Toonbaazi clip is here: EP01 premium native cut!",
+            "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+            "premium_graded": True,
         }
         report = qg.evaluate_asset(asset)
         self.assertTrue(report["ok"], report["failures"])
+
+    def test_asset_without_premium_grade_is_rejected(self):
+        asset = {
+            "source_channel": "CH2",
+            "source_rights_cleared": True,
+            "source_qc_state": "pass",
+            "captions_attached": True,
+            "draft_placeholder": False,
+            "page_post_text": "New Toonbaazi clip is here: EP01 premium native cut!",
+            "page_post_hook": "Pehle 3 second me hi twist reveal hota hai.",
+        }
+        report = qg.evaluate_asset(asset)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("premium_grade_gate" in f for f in report["failures"]))
 
     def test_disallowed_source_channel_is_rejected(self):
         asset = {

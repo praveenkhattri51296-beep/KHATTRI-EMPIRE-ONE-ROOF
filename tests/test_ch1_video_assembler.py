@@ -123,7 +123,8 @@ class AssembleVideoTests(unittest.TestCase):
                 audio_path, "A short vertical caption test.", out_path,
                 size=assembler.SHORT_SIZE,
             )
-            self.assertEqual(result["resolution"], "1080x1920")
+            self.assertEqual(result["size"], [1080, 1920])
+            self.assertTrue(out_path.is_file() and out_path.stat().st_size > 0)
 
 
 if __name__ == "__main__":

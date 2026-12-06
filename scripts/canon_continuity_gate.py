@@ -123,7 +123,7 @@ def evaluate(root: Path = ROOT):
             raise ValueError('active revision conflict')
         golu_cast = casting['cast']['GOLU']
         if (voices['roles']['GOLU']['identity_voice_id'] != golu_cast['voice_id']
-                or golu_cast['identity_state'] != 'OWNER_LOCKED_IDENTITY_CONFIRMED'
+                or golu_cast['identity_state'] not in {'OWNER_CONFIRMED_LOCKED', 'OWNER_LOCKED_IDENTITY_CONFIRMED'}
                 or voices['roles']['GOLU']['exact_take_id'] is not None
                 or voices['rejected_voice_ids'] != ['voice-06', 'voice-07', 'voice-08', 'voice-09', 'voice-10', 'voice-11']
                 or voices['boundaries']['auto_select_voice'] is not False):

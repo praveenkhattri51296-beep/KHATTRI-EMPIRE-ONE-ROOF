@@ -20,6 +20,7 @@ CH1_WORKFLOW_FILES = (
     "ch1-channel-id-lookup.yml",
     "ch1-daily-produce.yml",
     "ch1-produce-artifact-inspect.yml",
+    "ch1-produce-diag.yml",
     "ch1-publish-approved.yml",
     "ch1-telegram-diagnostic.yml",
 )

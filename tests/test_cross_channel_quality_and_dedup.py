@@ -291,6 +291,10 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
                  mock.patch.object(ch1_daily_autopilot, "METADATA_PATH", root / "runtime" / "ch1-autopilot" / "metadata.json"), \
                  mock.patch.object(ch1_daily_autopilot, "AUDIO_DIR", root / "runtime" / "ch1-autopilot" / "audio"), \
                  mock.patch.object(ch1_daily_autopilot, "VIDEO_DIR", root / "runtime" / "ch1-autopilot" / "video"), \
+                 mock.patch.object(ch1_daily_autopilot.premium_grade_gate, "evaluate",
+                                   lambda *a, **k: {"ok": True, "score": 100, "verdict": "PREMIUM_100",
+                                                    "breakdown": [], "graded_at_utc": "2026-01-01T00:00:00+00:00"}), \
+                 mock.patch.object(ch1_daily_autopilot.premium_grade_gate, "record_audit", lambda *a, **k: None), \
                  mock.patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""}, clear=False):
                 res = ch1_daily_autopilot.produce(_StubVoice(), _StubVideo(), dry_run=True)
 

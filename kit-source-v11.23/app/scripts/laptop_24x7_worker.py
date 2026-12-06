@@ -3216,6 +3216,332 @@ def evaluate_khattri_vip_gate(
     }
 
 
+ONE_ROOF_PROBE_SCHEMA = "KHATTRI_ONE_ROOF_WORKER_PROBE_V1"
+
+
+def _is_regular_file(path: Path) -> bool:
+    try:
+        return not path.is_symlink() and path.is_file()
+    except OSError:
+        return False
+
+
+def probe_no_laptop_24x7(root: Path = ROOT, *, one_roof_packaged: bool | None = None) -> dict[str, Any]:
+    """Evaluate honest no-laptop 24/7 cloud readiness (GitHub, Drive, Dropbox, Telegram).
+
+    Pure read-only inspection of repository workflows, cloud-bridge scripts,
+    consolidated security evidence, and container/IaC templates. Never touches
+    network, credentials, or CH1 private state.
+    """
+    workflows_dir = root / ".github" / "workflows"
+    ch1_wf_ok = all(
+        _is_regular_file(workflows_dir / name)
+        for name in (
+            "ch1-daily-produce.yml",
+            "ch1-publish-approved.yml",
+            "channel-readiness-notify.yml",
+        )
+    )
+    roof_ch2_wf_ok = all(
+        _is_regular_file(workflows_dir / name)
+        for name in (
+            "ch2-daily-produce.yml",
+            "non-ch1-channel-kit-operations.yml",
+        )
+    )
+
+    telegram_scripts_ok = all(
+        _is_regular_file(root / rel)
+        for rel in (
+            "scripts/ch1_telegram_publish_gate.py",
+            "scripts/ch2_telegram_clip_gate.py",
+            "scripts/ch2_telegram_publish_gate.py",
+            "kit-source-v11.23/app/scripts/channel_readiness_notifier.py",
+            "kit-source-v11.23/app/scripts/telegram_status_notifier.py",
+        )
+    )
+    telegram_env_ok = bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+
+    sec_doc: dict[str, Any] = {}
+    sec_path = root / "state" / "security-control-center.json"
+    if _is_regular_file(sec_path):
+        try:
+            loaded = json.loads(sec_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                sec_doc = loaded
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            sec_doc = {}
+    services = sec_doc.get("services") if isinstance(sec_doc.get("services"), dict) else {}
+    drive_sec = services.get("google_drive") if isinstance(services.get("google_drive"), dict) else {}
+    dropbox_sec = services.get("dropbox") if isinstance(services.get("dropbox"), dict) else {}
+
+    drive_bridge_ok = (
+        _is_regular_file(root / "config" / "ch1-secrets-dropbox.json")
+        and drive_sec.get("credential_validation") == "PASS"
+        and drive_sec.get("active_bridge_laptop_matches") == 0
+    )
+    dropbox_bridge_ok = (
+        _is_regular_file(root / "scripts" / "ch1_secrets_dropbox_sync.py")
+        and dropbox_sec.get("credential_validation") == "PASS"
+        and dropbox_sec.get("active_inventory_complete") is True
+    )
+    drive_auto_sync = _is_regular_file(workflows_dir / "one-roof-drive-sync.yml")
+    dropbox_auto_sync = _is_regular_file(workflows_dir / "one-roof-dropbox-sync.yml")
+
+    worker_templates_ok = all(
+        _is_regular_file(root / rel)
+        for rel in (
+            "deployment/ch1_ch2_worker/Dockerfile",
+            "deployment/ch1_ch2_worker/Dockerfile.dockerignore",
+            "deployment/railway/ch1-ch2-worker.ts",
+            "deployment/vps/ch1-ch2-worker.service.example",
+        )
+    )
+    keepalive_wired = _is_regular_file(workflows_dir / "one-roof-cloud-keepalive.yml")
+    live_host_attested = False
+    ev_path = root / "state" / "v1-release-evidence.json"
+    if _is_regular_file(ev_path):
+        try:
+            ev_doc = json.loads(ev_path.read_text(encoding="utf-8"))
+            for cp in (ev_doc.get("checkpoints") or []) if isinstance(ev_doc, dict) else []:
+                if isinstance(cp, dict) and cp.get("id") == "verified_cutover_and_24x7_operation":
+                    live_host_attested = cp.get("state") == "VERIFIED"
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            live_host_attested = False
+
+    checkpoints = {
+        "github_ch1_and_notifier_workflows": ch1_wf_ok,
+        "github_one_roof_and_ch2_workflows": roof_ch2_wf_ok,
+        "telegram_gates_and_notifiers_wired": telegram_scripts_ok,
+        "telegram_runtime_env_present": telegram_env_ok,
+        "drive_mapping_and_security_verified": drive_bridge_ok,
+        "drive_automated_cloud_sync_wired": drive_auto_sync,
+        "dropbox_sync_and_security_verified": dropbox_bridge_ok,
+        "dropbox_automated_cloud_sync_wired": dropbox_auto_sync,
+        "cloud_worker_templates_and_healthcheck_wired": worker_templates_ok,
+        "live_cloud_host_heartbeat_attested": live_host_attested,
+    }
+    passed = sum(1 for v in checkpoints.values() if v)
+    total = len(checkpoints)
+    pct = round(100.0 * passed / total, 1) if total else 0.0
+    return {
+        "schema": "NO_LAPTOP_24X7_READINESS_V1",
+        "mode": "GITHUB_DRIVE_DROPBOX_TELEGRAM_ONLY",
+        "laptop_required": False,
+        "passed": passed,
+        "total": total,
+        "percent": pct,
+        "one_roof_packaged": one_roof_packaged,
+        "surfaces": {
+            "github_actions": {
+                "ch1_and_notifier_wired": ch1_wf_ok,
+                "one_roof_and_ch2_wired": roof_ch2_wf_ok,
+            },
+            "telegram": {
+                "scripts_wired": telegram_scripts_ok,
+                "runtime_env_present": telegram_env_ok,
+            },
+            "google_drive": {
+                "storage_and_mapping_verified": drive_bridge_ok,
+                "automated_cloud_sync_wired": drive_auto_sync,
+            },
+            "dropbox": {
+                "storage_and_sync_verified": dropbox_bridge_ok,
+                "automated_cloud_sync_wired": dropbox_auto_sync,
+            },
+            "cloud_worker": {
+                "templates_wired": worker_templates_ok,
+                "keepalive_workflow_wired": keepalive_wired,
+                "render_healthcheck_url": "https://youtube-uploader-qbs4.onrender.com/one-roof",
+                "live_host_heartbeat_attested": live_host_attested,
+            },
+        },
+        "checkpoints": checkpoints,
+        "external_network_calls": 0,
+    }
+
+
+def _load_repo_module(root: Path, rel_parts: tuple[str, ...]):
+    """Load a regular, non-symlink module strictly inside ``root``."""
+    import importlib.util
+
+    try:
+        if root.is_symlink() or not root.is_dir():
+            return None
+        root_real = root.resolve(strict=True)
+        cursor = root
+        for part in rel_parts:
+            if part in ("", ".", ".."):
+                return None
+            cursor = cursor / part
+            if cursor.is_symlink():
+                return None
+        if not cursor.is_file() or not cursor.resolve(strict=True).is_relative_to(root_real):
+            return None
+        mod_name = f"_worker_mod_{cursor.stem}"
+        spec = importlib.util.spec_from_file_location(mod_name, cursor)
+        if spec is None or spec.loader is None:
+            return None
+        root_str = str(root_real)
+        added_path = False
+        if root_str not in sys.path:
+            sys.path.insert(0, root_str)
+            added_path = True
+        try:
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[mod_name] = module
+            spec.loader.exec_module(module)
+            return module
+        finally:
+            if added_path and root_str in sys.path:
+                sys.path.remove(root_str)
+    except Exception:  # noqa: BLE001 - fail closed on unpackaged/malformed scripts
+        return None
+
+
+def probe_one_roof(root: Path = ROOT) -> dict[str, Any]:
+    """Read-only One Roof 6-pillar probe for the 24/7 worker.
+
+    Evaluates the repository's existing One Roof contracts and isolated
+    readiness gates without network calls, credential reads, CH1 mutation,
+    or Trading execution. Returns NOT_PACKAGED_IN_CONTAINER cleanly inside
+    narrow monitoring builds where the full scripts/ tree is not copied.
+    """
+    panel_mod = _load_repo_module(root, ("scripts", "master_control_panel_gate.py"))
+    ops_mod = _load_repo_module(root, ("scripts", "channel_kit_operations_gate.py"))
+    if panel_mod is None or ops_mod is None:
+        return {
+            "schema": ONE_ROOF_PROBE_SCHEMA,
+            "ok": False,
+            "state": "NOT_PACKAGED_IN_CONTAINER",
+            "contracts_valid": False,
+            "lanes": {
+                "CH1": {"state": "OWNER_PROTECTED_STATUS_ONLY", "publish_authorized": False},
+                "CH2": {"state": "NOT_PACKAGED", "publish_authorized": False},
+                "CH3": {"state": "NOT_PACKAGED", "publish_authorized": False},
+                "FACEBOOK": {"state": "NOT_PACKAGED", "publish_authorized": False},
+                "INSTAGRAM": {"state": "NOT_PACKAGED", "publish_authorized": False},
+                "TRADING": {"state": "LOCKED_CANON", "publish_authorized": False},
+            },
+            "channel_readiness_pct": {
+                "ch1": 0.0,
+                "ch2": 0.0,
+                "ch3": 0.0,
+                "fb": 0.0,
+                "ig": 0.0,
+                "trade": 0.0,
+            },
+            "no_laptop_24x7": probe_no_laptop_24x7(root, one_roof_packaged=False),
+            "publish_authorized": False,
+            "trading_unlocked": False,
+            "external_network_calls": 0,
+        }
+
+    try:
+        panel = panel_mod.evaluate(root)
+    except Exception:  # noqa: BLE001
+        panel = {"ok": False, "state": "PROBE_ERROR"}
+    try:
+        ops = ops_mod.evaluate(root)
+    except Exception:  # noqa: BLE001
+        ops = {"ok": False, "contracts_valid": False, "state": "PROBE_ERROR", "channels": []}
+
+    panel_ok = isinstance(panel, dict) and panel.get("ok") is True
+    ops_ok = (
+        isinstance(ops, dict)
+        and ops.get("ok") is True
+        and ops.get("contracts_valid") is True
+    )
+
+    def _gate_pct(filename: str) -> float:
+        mod = _load_repo_module(root, ("scripts", filename))
+        if mod is None or not hasattr(mod, "evaluate"):
+            return 0.0
+        try:
+            rep = mod.evaluate(root)
+        except Exception:  # noqa: BLE001
+            return 0.0
+        if not isinstance(rep, dict):
+            return 0.0
+        earned = rep.get("earned")
+        possible = rep.get("possible")
+        if type(earned) is int and type(possible) is int and possible > 0 and 0 <= earned <= possible:
+            return round(100.0 * earned / possible, 1)
+        return 0.0
+
+    ch2_pct = 0.0
+    review_path = root / "toonbaazi" / "production" / "episodes" / "tb-s01e01" / "review-status.json"
+    try:
+        if not review_path.is_symlink() and review_path.is_file():
+            review_doc = json.loads(review_path.read_text(encoding="utf-8"))
+            checks = review_doc.get("checks") if isinstance(review_doc, dict) else None
+            if isinstance(checks, dict) and checks:
+                passed = sum(1 for v in checks.values() if v == "pass")
+                ch2_pct = round(100.0 * passed / len(checks), 1)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        ch2_pct = 0.0
+
+    lanes: dict[str, dict[str, Any]] = {
+        "CH1": {
+            "state": "OWNER_PROTECTED_STATUS_ONLY",
+            "preparation_state": "OWNER_PROTECTED",
+            "activation_state": "NOT_MUTATED_BY_ROOF",
+            "blocker_count": 0,
+            "publish_authorized": False,
+        },
+        "TRADING": {
+            "state": "LOCKED_CANON",
+            "preparation_state": "SEALED",
+            "activation_state": "NOT_LIVE",
+            "blocker_count": 1,
+            "publish_authorized": False,
+        },
+    }
+    for row in (ops.get("channels") or []) if isinstance(ops, dict) else []:
+        if not isinstance(row, dict):
+            continue
+        ch_name = str(row.get("channel") or "").upper()
+        if ch_name not in ("CH2", "CH3", "FACEBOOK", "INSTAGRAM"):
+            continue
+        issues = (
+            list(row.get("kit_issues") or [])
+            + list(row.get("implementation_gaps") or [])
+            + list(row.get("operational_blockers") or [])
+        )
+        lanes[ch_name] = {
+            "state": str(row.get("state") or "UNKNOWN"),
+            "preparation_state": row.get("preparation_state"),
+            "activation_state": row.get("activation_state"),
+            "blocker_count": len(issues),
+            "publish_authorized": False,
+        }
+
+    contracts_valid = bool(panel_ok and ops_ok)
+    return {
+        "schema": ONE_ROOF_PROBE_SCHEMA,
+        "ok": contracts_valid,
+        "state": "ONE_ROOF_CONTRACTS_VALID_NOT_LIVE" if contracts_valid else "CONTRACT_ATTENTION_REQUIRED",
+        "contracts_valid": contracts_valid,
+        "panel_state": panel.get("state") if isinstance(panel, dict) else "UNKNOWN",
+        "operations_state": ops.get("state") if isinstance(ops, dict) else "UNKNOWN",
+        "preparation_state": ops.get("preparation_state") if isinstance(ops, dict) else None,
+        "activation_state": ops.get("activation_state") if isinstance(ops, dict) else None,
+        "lanes": lanes,
+        "channel_readiness_pct": {
+            "ch1": 0.0,
+            "ch2": ch2_pct,
+            "ch3": _gate_pct("ch3_readiness_gate.py"),
+            "fb": _gate_pct("facebook_readiness_gate.py"),
+            "ig": _gate_pct("instagram_readiness_gate.py"),
+            "trade": 0.0,
+        },
+        "no_laptop_24x7": probe_no_laptop_24x7(root, one_roof_packaged=True),
+        "publish_authorized": False,
+        "trading_unlocked": False,
+        "external_network_calls": 0,
+    }
+
+
 def evaluate_once(
     root: Path = ROOT,
     cycle: int = 1,
@@ -3238,6 +3564,7 @@ def evaluate_once(
     runtime_dir = runtime_dir or root / "runtime"
     ch1 = probe_ch1(root)
     ch2 = probe_ch2(root)
+    one_roof = probe_one_roof(root)
     contract_isolation = probe_contract_isolation(root)
     enclave = probe_hardware_enclave(root)
     vault = probe_secret_vault(vault_path, root)
@@ -3453,6 +3780,7 @@ def evaluate_once(
         },
         "ch1": ch1,
         "ch2": ch2,
+        "one_roof": one_roof,
         # Kit v11.10+: thermal-throttle backpressure state for this cycle.
         "throttled": bool(throttled),
         # Kit v11.8+: read-only Owner-review summary of the Stage-1 suite and
@@ -3684,11 +4012,19 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
         if paper_gates[key] is False
     ]
 
+    one_roof = report.get("one_roof")
+    one_roof = one_roof if isinstance(one_roof, dict) else None
+    roof_pct = (
+        one_roof.get("channel_readiness_pct")
+        if one_roof is not None and isinstance(one_roof.get("channel_readiness_pct"), dict)
+        else {}
+    )
     per_pillar = {
-        "ch1": 0.0,
-        "ch2": 0.0,
-        "ig": 0.0,
-        "fb": 0.0,
+        "ch1": float(roof_pct.get("ch1", 0.0)) if isinstance(roof_pct.get("ch1"), (int, float)) else 0.0,
+        "ch2": float(roof_pct.get("ch2", 0.0)) if isinstance(roof_pct.get("ch2"), (int, float)) else 0.0,
+        "ch3": float(roof_pct.get("ch3", 0.0)) if isinstance(roof_pct.get("ch3"), (int, float)) else 0.0,
+        "ig": float(roof_pct.get("ig", 0.0)) if isinstance(roof_pct.get("ig"), (int, float)) else 0.0,
+        "fb": float(roof_pct.get("fb", 0.0)) if isinstance(roof_pct.get("fb"), (int, float)) else 0.0,
         "trade": 0.0,
     }
 
@@ -3754,6 +4090,13 @@ def _build_live_readiness(report: dict[str, Any], cycle: int, root: Path, *,
         "pool_drives": pool_drives,
         "pool_drive_count": int(report.get("pool_drive_count", 0)),
         "per_pillar_percent": per_pillar,
+        "one_roof": one_roof if one_roof is not None else {
+            "schema": ONE_ROOF_PROBE_SCHEMA,
+            "ok": False,
+            "state": "NOT_REPORTED",
+            "publish_authorized": False,
+            "trading_unlocked": False,
+        },
         "one_tap_next_action": one_tap,
         "stage1": {
             "ch2": ch2_state,
@@ -4376,7 +4719,7 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                     self._send_hardened(503, "application/json", b"")
                 else:
                     self._send_hardened(200, "application/manifest+json", b"")
-            elif self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign") or self.path in PWA_ROUTES:
+            elif self.path in ("/", "/index.html", "/livez", "/readyz", "/inspector", "/defense", "/sovereign", "/one-roof") or self.path in PWA_ROUTES:
                 self._send_hardened(200, "application/json", b"")
             else:
                 self._send_hardened(404, "application/json", b"")
@@ -4528,9 +4871,31 @@ def _start_health_server(host: str, port: int, state_ref: dict[str, Any], lock: 
                         "ch1_queue_total": int(state_ref.get("ch1_queue_total", 0) or 0),
                         "sovereign_layers": state_ref.get("sovereign_layers", {}),
                         "trading_paper": state_ref.get("trading_paper", {}),
+                        "one_roof": state_ref.get("one_roof", {}),
                     }
                 body = (json.dumps(snap, sort_keys=True) + "\n").encode("utf-8")
                 code = 200 if snap["ok"] else 503
+            elif self.path == "/one-roof":
+                with lock:
+                    roof = state_ref.get("one_roof")
+                    payload = {
+                        "schema": ONE_ROOF_PROBE_SCHEMA,
+                        "schema_version": 11,
+                        "live": True,
+                        "ok": bool(state_ref.get("ok")),
+                        "cycle": int(state_ref.get("cycle", 0)),
+                        "one_roof": (roof if isinstance(roof, dict) else {
+                            "schema": ONE_ROOF_PROBE_SCHEMA,
+                            "ok": False,
+                            "state": "NOT_REPORTED",
+                        }),
+                        "publish_authorized": False,
+                        "trading_unlocked": False,
+                        "uploads_performed": 0,
+                        "review_only": True,
+                    }
+                body = (json.dumps(payload, sort_keys=True) + "\n").encode("utf-8")
+                code = 200
             elif self.path == "/sovereign":
                 # Unified sovereign command center (kit v11.11+): the 7
                 # infrastructure layers quoted fresh every worker cycle.
@@ -5712,6 +6077,7 @@ def main(argv: list[str] | None = None) -> int:
                 state_ref["ch1_pinned_assets"] = ch1.get("pinned_assets")
                 state_ref["ch2_state"] = ch2.get("state")
                 state_ref["ch2_episode"] = ch2.get("episode")
+                state_ref["one_roof"] = report.get("one_roof", {})
                 # Sovereign command center (kit v11.11+): quote the 7 layer
                 # sidecars fresh every cycle for /sovereign + the dashboard.
                 # Read-only bounded sidecar reads; never raises, never claims.
@@ -5769,6 +6135,7 @@ def main(argv: list[str] | None = None) -> int:
                             "auto_heal_recovered_errors": auto_heal_stats["recovered_errors"],
                             "owner_signature_bound": blind["owner_signature_bound"],
                             "publish_authorized": False,
+                            "one_roof_state": (report.get("one_roof") or {}).get("state"),
                             "stage1_suite": (report.get("stage1_ops") or {}).get("stage1_suite"),
                             "e4d_legal_hook": (report.get("stage1_ops") or {}).get("e4d_legal_hook"),
                             "e4d_executor_result": (report.get("stage1_ops") or {}).get("e4d_executor_result"),
@@ -5797,19 +6164,19 @@ def main(argv: list[str] | None = None) -> int:
                         flush=True,
                     )
 
-            # Kit v11.27: write live-readiness.json (honest, zero fake greens)
-            # for the iPhone PWA at live-status.html. Reads strictly from the
-            # current cycle report — never invents green.
+            # Kit v11.27: build in-memory live-readiness (honest, zero fake greens)
+            # every cycle so /live-readiness.json and /phone stay current even in
+            # container/VPS runs without --live-dir; write disk files only if requested.
+            readiness = _build_live_readiness(report, cycle, root, kit_version=phone_kit_version)
+            with lock:
+                state_ref["live_readiness"] = readiness
             if args.live_dir is not None:
                 try:
                     live_dir = _ensure_outside_repo(args.live_dir, root)
                     live_dir.mkdir(parents=True, exist_ok=True)
-                    readiness = _build_live_readiness(report, cycle, root, kit_version=phone_kit_version)
                     tmp = live_dir / ".live-readiness.json.tmp"
                     tmp.write_text(json.dumps(readiness, indent=2, sort_keys=True) + "\n", encoding="utf-8")
                     tmp.replace(live_dir / "live-readiness.json")
-                    with lock:
-                        state_ref["live_readiness"] = readiness
                     if not managed_windows:  # The owned scheduler writes this file.
                         _write_system_manifest(root, live_dir)
                     # The existing local runtime preview may copy the reviewed

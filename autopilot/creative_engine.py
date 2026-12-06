@@ -19,8 +19,10 @@ MAX_COMBINATIONS = 300_000
 def _load(path: Path) -> dict[str, Any]:
     # Keep source interpretation aligned with the independent verifier while
     # reusing the existing bounded, no-follow evidence reader and strict parser.
-    from scripts.v1_release_evidence import MAX_FILE, _object, _read
-    raw, _ = _read(path.absolute(), MAX_FILE)
+    from scripts.v1_release_evidence import _object, _read
+    # JSON creative-source inputs are small documents; keep a tight local cap
+    # instead of inheriting the (larger) evidence-tree file cap.
+    raw, _ = _read(path.absolute(), 2_000_000)
     return _object(raw)
 
 

@@ -2,15 +2,111 @@
   "version": 1,
   "mode": "fail-closed",
   "current_workflows": {
+    "ch1-channel-id-lookup.yml": {
+      "purpose": "read-only CH1 YouTube channel ID lookup diagnostic",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch1-daily-produce.yml": {
+      "purpose": "CH1 autonomous daily producer and Telegram approval request (publish remains gated by Telegram approval and CH1_AUTOPILOT_PUBLISH_ENABLED)",
+      "schedule": "0 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+ "ch1-produce-artifact-inspect.yml": {
+  "purpose": "read-only CH1 artifact inspection helper",
+  "schedule": null,
+  "external_publish": false,
+  "destructive_actions": false
+ },
+ "ch1-produce-diag.yml": {
+  "purpose": "read-only CH1 produce diagnostics snapshot helper",
+  "schedule": null,
+  "external_publish": false,
+  "destructive_actions": false
+ },
+    "ch1-publish-approved.yml": {
+      "purpose": "CH1 publish-on-approval poller gated by Telegram approval and CH1_AUTOPILOT_PUBLISH_ENABLED",
+      "schedule": "*/10 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch1-telegram-diagnostic.yml": {
+      "purpose": "read-only CH1 Telegram diagnostic",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch2-daily-produce.yml": {
+      "purpose": "CH2 Toonbaazi daily autopilot gated by CH2 readiness, EP01 owner gates, and CH2_PUBLISH_AUTHORIZED",
+      "schedule": "30 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch3-daily-produce.yml": {
+      "purpose": "CH3 DeepTrace Shorts fail-closed autopilot gated by CH3_AUTOPILOT_ENABLED and CH3_PUBLISH_AUTHORIZED",
+      "schedule": "15 */3 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "channel-readiness-notify.yml": {
+      "purpose": "read-only 5-channel (CH1/CH2/CH3/Instagram/Facebook) score report sent to the owner's own Telegram chat via channel_readiness_notifier.py; no repo writes, no publish-capable secret, owner-opt-in gated via the CHANNEL_READINESS_NOTIFY_ENABLED repo variable (schedule trigger is a no-op until the owner sets it; manual workflow_dispatch is always allowed as its own explicit owner action)",
+      "schedule": "*/15 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "control-plane.yml": {
       "purpose": "tests, hygiene, exact agent and team-evidence scoring, status, doctor, ultimate report and safe agent cycle",
       "schedule": "17 */6 * * *",
       "external_publish": false,
       "destructive_actions": false
     },
+    "empire-24x7-watchdog.yml": {
+      "purpose": "24/7 Watchdog monitoring 10 workflows, Free GPU bridge, 170-layer vault, and Sovereign HUD notifications",
+      "schedule": "*/15 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "empire-auto-update.yml": {
+      "purpose": "24/7 autonomous auto-updater syncing 75/75 audit, self-repair loop, live RSS signals, and telemetry snapshot",
+      "schedule": "20 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "empire-token-lifecycle.yml": {
+      "purpose": "12h 5-lane lifetime OAuth/Meta/Telegram token renewal and health probe without printing secrets",
+      "schedule": "0 */12 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "envcheck.yml": {
       "purpose": "manual secret-presence check without printing or persisting values",
       "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "facebook-daily-produce.yml": {
+      "purpose": "Facebook Native fail-closed autopilot gated by CH2 EP01 release and FB_PUBLISH_AUTHORIZED",
+      "schedule": "50 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "instagram-daily-produce.yml": {
+      "purpose": "Instagram Veloce Desk Reels fail-closed autopilot gated by IG_AUTOPILOT_ENABLED and IG_PUBLISH_AUTHORIZED",
+      "schedule": "45 */3 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "non-ch1-channel-kit-operations.yml": {
+      "purpose": "read-only One Roof status report for CH1, CH2, Facebook, Instagram, CH3 and Trading; no publishing, trading, account mutation or shared queue",
+      "schedule": "0 */6 * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "one-roof-cloud-keepalive.yml": {
+      "purpose": "read-only Render /one-roof 24/7 cloud keepalive probe",
+      "schedule": "*/10 * * * *",
       "external_publish": false,
       "destructive_actions": false
     },
@@ -61,16 +157,26 @@
     "auto_merge": false,
     "self_modification": false
   },
-  "verified_against_github_releases_at": "2026-11-11",
+  "verified_against_github_releases_at": "2026-12-05",
   "action_pins": {
     "actions/checkout": {
       "release": "v7.0.1",
       "commit": "3d3c42e5aac5ba805825da76410c181273ba90b1",
       "runtime": "node24"
     },
+    "actions/download-artifact": {
+      "release": "v8.0.2",
+      "commit": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "runtime": "node24"
+    },
     "actions/setup-python": {
       "release": "v7.1.0",
       "commit": "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+      "runtime": "node24"
+    },
+    "actions/upload-artifact": {
+      "release": "v7.0.2",
+      "commit": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
       "runtime": "node24"
     }
   }

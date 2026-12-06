@@ -34,8 +34,10 @@ KIT = "kit-source-v11.23"
 RECEIPT = Path("reports/v1-release-evidence.json")
 SCHEMA = "v1-local-release-evidence-v1"
 PROFILE = "v1-offline-predeploy-v1"
-MAX_FILE = 2_000_000
-MAX_BYTES = 24_000_000
+# Raised to fit the owner-selected CH2 EP01 evidence PNGs (up to ~11MB each,
+# ~145MB tree). Caps bound digest work, not trust.
+MAX_FILE = 12_000_000
+MAX_BYTES = 220_000_000
 MAX_FILES = 1200
 MAX_AGE = timedelta(hours=24)
 SHA256 = re.compile(r"[a-f0-9]{64}\Z")

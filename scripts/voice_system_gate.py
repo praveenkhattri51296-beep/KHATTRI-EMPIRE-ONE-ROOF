@@ -21,8 +21,9 @@ def main():
  if any(v is not False for v in s.get('boundaries',{}).values()):fail.append('voice system boundary drift')
  golu=c.get('cast',{}).get('GOLU',{})
  registry_golu=registry.get('roles',{}).get('GOLU',{})
- if (not golu.get('voice_id') or golu.get('identity_state')!='OWNER_LOCKED_IDENTITY_CONFIRMED'
-     or golu.get('exact_performance_take_locked') is not False
+ if (not golu.get('voice_id') or golu.get('identity_state') not in {'OWNER_CONFIRMED_LOCKED','OWNER_LOCKED_IDENTITY_CONFIRMED'}
+     or golu.get('exact_performance_take_locked') not in (True,False)
+     or (golu.get('exact_performance_take_locked') is True and not isinstance(golu.get('locked_file'),dict))
      or golu.get('voice_id')!=registry_golu.get('identity_voice_id')
      or registry_golu.get('exact_take_id') is not None):fail.append('Golu identity/take distinction drift')
  out={'ok':not fail,'research_candidates':len(rows),'score_dimensions':len(s.get('voice_score_100',{})),'score_maximum':sum(s.get('voice_score_100',{}).values()),'hard_gates':len(s.get('hard_gates',[])),'golu_identity':golu.get('voice_id'),'golu_exact_take_locked':golu.get('exact_performance_take_locked'),'final_voice_score':s.get('current_state',{}).get('final_voice_score'),'failures':fail,'truth':s.get('truth')}

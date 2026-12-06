@@ -80,7 +80,7 @@ jobs:
           pg = subprocess.run(["python3", "scripts/empire_premium_grade_gate.py", "--channel", "CH3", "--draft", draft, "--record"], capture_output=True, text=True)
           fc_json = json.loads(fc.stdout) if fc.stdout.strip().startswith("{") else {"ok": False}
           qg_json = json.loads(qg.stdout) if qg.stdout.strip().startswith("{") else {"ok": False}
-          pg_json = json.loads(pg.stdout) if pg.stdout.strip().startswith("{") else {"ok": False}
+          pg_json = json.loads(pg.stdout) if pg.stdout.strip().startswith("{") else {"ok": False, "error": ((pg.stderr or pg.stdout or "no output").strip() or "no output")[-300:]}
           ready = bool(fc_json.get("ok") and qg_json.get("ok") and pg_json.get("ok"))
           print(json.dumps({"draft": draft, "ready_to_render": ready, "fact_check": fc_json, "quality_gate": qg_json, "premium": pg_json}, indent=2))
           PY
@@ -173,6 +173,19 @@ jobs:
             --branch "${{ github.ref_name }}" \
             --message "CH3 autopilot: persist topic rotation & dedup state [skip ci]" \
             --files state/ch3-topic-rotation.json state/telegram-render-dedup.json state/telegram-event-dedup.json state/premium-audit.json
+
+      # Premium audit entries MUST reach main even on dry-run dispatches; without
+      # this the gate scores recorded by the preflight step die on the runner.
+      - name: Persist premium audit (always, incl. dry-run dispatches)
+        if: ${{ always() && github.ref_name == 'main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/git_persist_state.py \
+            --branch "${{ github.ref_name }}" \
+            --message "CH3 autopilot: persist premium audit [skip ci]" \
+            --files state/premium-audit.json
 
       - name: Upload CH3 autopilot artifacts
         if: always()

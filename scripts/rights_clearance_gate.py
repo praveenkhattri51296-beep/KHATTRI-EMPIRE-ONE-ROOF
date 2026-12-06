@@ -19,13 +19,17 @@ from scripts.v1_release_evidence import (
     MAX_FILE,
 )
 
+# Rights-clearance inputs are small JSON documents and inventory receipts; keep
+# the original tight bound instead of the larger evidence-tree file cap.
+RIGHTS_INPUT_MAX_BYTES = 2_000_000
+
 
 def load(p):
-    return _strict_object(_read_bounded(Path(p).absolute(), MAX_FILE)[0])
+    return _strict_object(_read_bounded(Path(p).absolute(), RIGHTS_INPUT_MAX_BYTES)[0])
 
 
 def digest(p):
-    return hashlib.sha256(_read_bounded(Path(p).absolute(), MAX_FILE)[0]).hexdigest()
+    return hashlib.sha256(_read_bounded(Path(p).absolute(), RIGHTS_INPUT_MAX_BYTES)[0]).hexdigest()
 
 
 def forbidden_keys(value: Any, forbidden: set[str]) -> set[str]:
@@ -132,7 +136,7 @@ def evaluate(root: Path = ROOT) -> tuple[dict, list[str]]:
         fail.append("final inventory missing or hash mismatch")
     else:
         try:
-            raw, _ = _read_bounded(inv_path.absolute(), MAX_FILE)
+            raw, _ = _read_bounded(inv_path.absolute(), RIGHTS_INPUT_MAX_BYTES)
             if hashlib.sha256(raw).hexdigest() != r["final_inventory_sha256"]:
                 fail.append("final inventory missing or hash mismatch")
             else:

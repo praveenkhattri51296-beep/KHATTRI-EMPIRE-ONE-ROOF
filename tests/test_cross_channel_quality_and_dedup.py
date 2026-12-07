@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import os
 import tempfile
@@ -417,3 +418,53 @@ class CrossChannelQualityAndDedupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RejectedBaselineUnblockTests(unittest.TestCase):
+    """A rejected sample must never block the re-render that rejection asked for."""
+
+    def _state(self, verdict: str) -> dict:
+        return {
+            "version": 1,
+            "sent_renders": [{
+                "recorded_at_utc": "2026-12-05T11:40:00+00:00",
+                "channel": "ch2",
+                "script_id": "tb-s01e01:9b5fc3b9a947",
+                "script_sha256": "9b5fc3b9a947a477af82a10fe1df9cff460f5aa798ff3d47faa15f9f4146e9d5",
+                "video_sha256": "71cde553d44005ed81c4c71a0656eaee94742eb7d1a6b5406a496c6098213d45",
+                "base_assets_fingerprint": "1a73752d9bb9d14e0f46ab5fe690349bdbbd3a68eefd46b8854bef98f3a4f20b",
+                "neural_upgrade_fingerprint": "5cd7306f8648165f55b86b0094ff9a5f165fd4067bdeab627618b61217ca32b5",
+                "quality_verdict": verdict,
+            }],
+            "rejected_video_sha256s": [],
+            "blocked_attempts": [],
+        }
+
+    def test_rejected_prior_render_does_not_block_rerender(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+        dedup = importlib.import_module("scripts.telegram_render_dedup")
+        ep = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
+        with tempfile.TemporaryDirectory() as tmp:
+            state = _Path(tmp) / "dedup.json"
+            state.write_text(json.dumps(self._state("REJECTED_PRIOR_CPU_SAMPLE_BASELINE")))
+            report = dedup.check_render_eligibility(
+                channel="ch2", episode_dir=ep, state_path=state,
+                clip_approvals_path=_Path(tmp) / "none.json", record_blocked=False)
+        self.assertIs(report["eligible"], True)
+        self.assertEqual(report["reason"], "unique_fresh_render")
+
+    def test_passed_prior_render_still_blocks_identical_reuse(self) -> None:
+        import tempfile
+        from pathlib import Path as _Path
+        dedup = importlib.import_module("scripts.telegram_render_dedup")
+        ep = ROOT / "toonbaazi" / "production" / "episodes" / "tb-s01e01"
+        with tempfile.TemporaryDirectory() as tmp:
+            state = _Path(tmp) / "dedup.json"
+            state.write_text(json.dumps(self._state("PASS")))
+            report = dedup.check_render_eligibility(
+                channel="ch2", episode_dir=ep, state_path=state,
+                clip_approvals_path=_Path(tmp) / "none.json", record_blocked=False)
+        self.assertIs(report["eligible"], False)
+        self.assertIn(report["reason"], (
+            "duplicate_script_and_base_image_reuse", "same_base_image_reuse_blocked"))

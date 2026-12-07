@@ -1,14 +1,15 @@
 {
   "schema": "CH3_TOPIC_ROTATION_V1",
-  "edition_index": 6,
-  "last_url": "https://www.dogatekin.com/blog/zurich-cryptogram/",
+  "edition_index": 7,
+  "last_url": "https://www.bbc.co.uk/news/articles/c54gn3mwgx8no?at_medium=RSS&at_campaign=rss",
   "used_urls": [
     "https://science.nasa.gov/image-article/apod-2011-october-8-messengers-first-day-2/",
     "https://www.bbc.co.uk/news/articles/c6wy48yv4xw7o?at_medium=RSS&at_campaign=rss",
     "https://www.anthropic.com/news/joint-statement-cryptography",
     "https://www.bbc.co.uk/news/articles/cwm25d75l8gro?at_medium=RSS&at_campaign=rss",
     "https://science.nasa.gov/image-article/apod-2026-december-6-parker-sounds-of-the-solar-wind/",
-    "https://www.dogatekin.com/blog/zurich-cryptogram/"
+    "https://www.dogatekin.com/blog/zurich-cryptogram/",
+    "https://www.bbc.co.uk/news/articles/c54gn3mwgx8no?at_medium=RSS&at_campaign=rss"
   ],
-  "updated_at": "2026-12-06T20:35:58+00:00"
+  "updated_at": "2026-12-07T02:35:26+00:00"
 }

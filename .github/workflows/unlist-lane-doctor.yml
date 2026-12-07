@@ -91,7 +91,15 @@ jobs:
               os.environ.get("EXPECTED_CHANNEL_ID", "")) else "invalid"
           out.append({"stage": "expected_channel_id_shape", "result": expected_shape})
           print(json.dumps(out, indent=2, sort_keys=True))
+
+          # Run logs are not retrievable for this repo, so surface every stage
+          # outcome as a check-run annotation (reason codes only, no values).
           failing = [row for row in out if "reason" in row]
+          for row in out:
+              if "reason" in row:
+                  print("::error title=unlist_diagnose_%s::%s" % (row["stage"], row["reason"]))
+              else:
+                  print("::notice title=unlist_diagnose_%s::ok" % row["stage"])
           if failing:
               print("read-only diagnosis: one or more stages refused", file=sys.stderr)
               sys.exit(1)

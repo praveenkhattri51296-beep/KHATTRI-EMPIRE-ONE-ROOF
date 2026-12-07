@@ -466,6 +466,9 @@ class Dashboard:
                         return self.send_json({"error": "invalid JSON"}, 400)
                     cycle_invoked = False
                     try:
+                        # Reject malformed/ambiguous intent before consulting live
+                        # cycle state; this pure validation does not claim the ID.
+                        app.command_gate.validate_envelope(envelope)
                         # Reject STOP and runtime state drift before claiming the
                         # envelope; run_once repeats the check before its first action.
                         app.controller.assert_safe_cycle()

@@ -1,0 +1,143 @@
+{
+  "generated_at_utc": "2026-12-07T21:54:10+00:00",
+  "lanes": [
+    {
+      "age_hours": 0.0,
+      "evidence": "state/premium-audit.json",
+      "fresh": true,
+      "lane": "CH1",
+      "state_hint": "present",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/ch1-daily-produce.yml"
+    },
+    {
+      "age_hours": 14.4,
+      "evidence": "state/ch1-publish-approvals.json",
+      "fresh": true,
+      "lane": "CH1-publish",
+      "state_hint": "present",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/ch1-publish-approved.yml"
+    },
+    {
+      "age_hours": 31.2,
+      "evidence": "state/ch2-autopilot-state.json",
+      "fresh": false,
+      "lane": "CH2",
+      "state_hint": "CH2_QUALITY_GATE_RUNNER_V1",
+      "status": "WIRED-IDLE",
+      "wired": true,
+      "workflow": ".github/workflows/ch2-daily-produce.yml"
+    },
+    {
+      "age_hours": 8.3,
+      "evidence": "state/ch3-topic-rotation.json",
+      "fresh": true,
+      "lane": "CH3",
+      "state_hint": "CH3_TOPIC_ROTATION_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/ch3-daily-produce.yml"
+    },
+    {
+      "age_hours": 7.6,
+      "evidence": "state/instagram-topic-rotation.json",
+      "fresh": true,
+      "lane": "INSTAGRAM",
+      "state_hint": "INSTAGRAM_TOPIC_ROTATION_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/instagram-daily-produce.yml"
+    },
+    {
+      "age_hours": 12.8,
+      "evidence": "state/facebook-autopilot-state.json",
+      "fresh": true,
+      "lane": "FACEBOOK",
+      "state_hint": "ARMED_24X7_FAIL_CLOSED",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/facebook-daily-produce.yml"
+    },
+    {
+      "age_hours": 13.5,
+      "evidence": "state/telegram-event-dedup.json",
+      "fresh": true,
+      "lane": "TELEGRAM",
+      "state_hint": "present",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/channel-readiness-notify.yml"
+    },
+    {
+      "age_hours": 0.8,
+      "evidence": "state/one-roof-live.json",
+      "fresh": true,
+      "lane": "KEEPALIVE",
+      "state_hint": "ONE_ROOF_LIVE_STATE_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/one-roof-cloud-keepalive.yml"
+    },
+    {
+      "age_hours": 0.8,
+      "evidence": "state/one-roof-live.json",
+      "fresh": true,
+      "lane": "SNAPSHOT",
+      "state_hint": "ONE_ROOF_LIVE_STATE_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/one-roof-live-snapshot.yml"
+    },
+    {
+      "age_hours": 6.5,
+      "evidence": "state/watchdog-heartbeat.json",
+      "fresh": true,
+      "lane": "WATCHDOG",
+      "state_hint": "WATCHDOG_HEARTBEAT_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/empire-24x7-watchdog.yml"
+    },
+    {
+      "age_hours": 13.1,
+      "evidence": "state/token-lifecycle-status.json",
+      "fresh": true,
+      "lane": "TOKEN",
+      "state_hint": "EMPIRE_TOKEN_LIFECYCLE_STATE_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/empire-token-lifecycle.yml"
+    },
+    {
+      "age_hours": 13.5,
+      "evidence": "state/empire-auto-update.json",
+      "fresh": true,
+      "lane": "AUTOUPDATE",
+      "state_hint": "EMPIRE_AUTO_UPDATE_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/empire-auto-update.yml"
+    },
+    {
+      "age_hours": 0.8,
+      "evidence": "state/backend-audit-receipt.json",
+      "fresh": true,
+      "lane": "CONTROL",
+      "state_hint": "BACKEND_AUDIT_RECEIPT_V1",
+      "status": "LIVE",
+      "wired": true,
+      "workflow": ".github/workflows/control-plane.yml"
+    }
+  ],
+  "lanes_passed": 12,
+  "lanes_total": 13,
+  "owner_render_click_required": true,
+  "percent": 92.3,
+  "publish_authorized": false,
+  "readonly": true,
+  "schema": "WORKFLOW_HEARTBEAT_V1",
+  "truth": "A lane counts as LIVE only when its scheduled workflow exists AND its own state file carries a timestamp from the last 24h. File mtime is never trusted, because a checkout refreshes every mtime. Scheduled-but-silent is WIRED-IDLE, never LIVE."
+}

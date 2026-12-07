@@ -44,14 +44,14 @@ CONTROL_PATHS = frozenset({
 })
 # Single-use bootstrap for the two exact owner-approved YouTube unlist paths.
 # Only this pull_request identity may add these paths and update scoped controls.
-BOOTSTRAP_PR = 411
+BOOTSTRAP_PR = 412
 BOOTSTRAP_BRANCH = 'arena/3c89366c-youtube-uploader'
-BOOTSTRAP_BASE = 'b24c2c211b7bef467262b32759f8144edf720341'
+BOOTSTRAP_BASE = 'a0d4c78707e5b000eda6658b76c77bd70cb174c9'
 BOOTSTRAP_BASE_CONTROL_BLOBS = {
-    WORKFLOW: ('100644', 'blob', '2661f9bb43dcf869f0c58f93a5f0e4961a2b1053'),
+    WORKFLOW: ('100644', 'blob', '5d8c5283d42262f19478ba816307b08d494fa226'),
     ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),
     UPLOAD_WORKFLOW: ('100644', 'blob', '8f26c8e177194e033d7e6e183a101e37045a655d'),
-    VERIFIER: ('100644', 'blob', '331cba47c2bd57c58d6022e2df940d15b685f04e'),
+    VERIFIER: ('100644', 'blob', 'ad934f18bcef3c7665562fbcf24f23045dffbb72'),
     SCANNER_REQUIREMENTS: ('100644', 'blob', '8ee83d0f7df6c49e19b2878c620d78b03a14209a'),
 }
 BOOTSTRAP_ALLOWED_CHANGES = frozenset({

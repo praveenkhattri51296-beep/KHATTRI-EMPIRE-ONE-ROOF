@@ -2000,7 +2000,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_free_tool_fallback_chains.py"
+        "test_free_tool_fallback_chains.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2017,7 +2018,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_full_inventory.py"
+        "test_full_inventory.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -2912,7 +2914,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_resume_brief_and_heartbeat.py"
+        "test_resume_brief_and_heartbeat.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {
@@ -3683,7 +3686,8 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_resume_brief_and_heartbeat.py"
+        "test_resume_brief_and_heartbeat.py",
+        "test_scoped_pr_validation.py"
       ]
     },
     {

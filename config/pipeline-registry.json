@@ -14,18 +14,18 @@
       "external_publish": false,
       "destructive_actions": false
     },
- "ch1-produce-artifact-inspect.yml": {
-  "purpose": "read-only CH1 artifact inspection helper",
-  "schedule": null,
-  "external_publish": false,
-  "destructive_actions": false
- },
- "ch1-produce-diag.yml": {
-  "purpose": "read-only CH1 produce diagnostics snapshot helper",
-  "schedule": null,
-  "external_publish": false,
-  "destructive_actions": false
- },
+    "ch1-produce-artifact-inspect.yml": {
+      "purpose": "read-only CH1 artifact inspection helper",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "ch1-produce-diag.yml": {
+      "purpose": "read-only CH1 produce diagnostics snapshot helper",
+      "schedule": null,
+      "external_publish": false,
+      "destructive_actions": false
+    },
     "ch1-publish-approved.yml": {
       "purpose": "CH1 publish-on-approval poller gated by Telegram approval and CH1_AUTOPILOT_PUBLISH_ENABLED",
       "schedule": "*/10 * * * *",
@@ -107,6 +107,12 @@
     "one-roof-cloud-keepalive.yml": {
       "purpose": "read-only Render /one-roof 24/7 cloud keepalive probe",
       "schedule": "*/10 * * * *",
+      "external_publish": false,
+      "destructive_actions": false
+    },
+    "unlist-approval.yml": {
+      "purpose": "manual owner-phrase-confirmed YouTube unlist for two pre-authorized CH1 videos (public->unlisted only; no upload/delete, no schedule)",
+      "schedule": null,
       "external_publish": false,
       "destructive_actions": false
     },

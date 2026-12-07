@@ -1,0 +1,80 @@
+name: Owner-confirmed YouTube unlist
+
+# Owner 2-tap lane for the two pre-authorized CH1 videos only.
+# Manual dispatch, exact phrase UNLIST-CONFIRM-<videoId>, dry-run first, then one
+# ETag-bound videos.update, an independent read-back, and a before/after privacy
+# receipt artifact + committed state file. No upload, no delete, no schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: Exact authorized video to move from public to unlisted
+        required: true
+        type: choice
+        options:
+          - UwPbacH_t4g
+          - F0A3hMI4J60
+      confirm_phrase:
+        description: Type exactly UNLIST-CONFIRM-<videoId> to approve this one change
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: youtube-unlist-approval
+  cancel-in-progress: false
+
+jobs:
+  unlist:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      UNLIST_VIDEO_ID: ${{ inputs.video_id }}
+      UNLIST_CONFIRM_PHRASE: ${{ inputs.confirm_phrase }}
+      UNLIST_RUN_ID: ${{ github.run_id }}
+      EXPECTED_CHANNEL_ID: ${{ secrets.EXPECTED_CHANNEL_ID }}
+      YT_CREDENTIALS: ${{ secrets.YT_CREDENTIALS }}
+      YT_TOKENS_MAIN: ${{ secrets.YT_TOKENS_MAIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Validate the chosen video and show a network-free plan
+        run: python3 scripts/youtube_unlist_executor.py "$UNLIST_VIDEO_ID"
+
+      - name: Unit tests for the executor and this lane
+        run: python3 -m unittest tests.test_youtube_unlist_executor -v
+
+      - name: Apply exact phrase-confirmed unlist and verify API read-back
+        run: >-
+          python3 scripts/youtube_unlist_executor.py "$UNLIST_VIDEO_ID"
+          --confirm-phrase "$UNLIST_CONFIRM_PHRASE"
+          --run-id "$UNLIST_RUN_ID"
+
+      - name: Upload before/after privacy receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: youtube-unlist-${{ inputs.video_id }}-${{ github.run_id }}
+          path: state/youtube-unlist-receipts/${{ inputs.video_id }}-${{ github.run_id }}.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Commit exact unlist state receipt
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 scripts/git_persist_state.py
+          --branch main
+          --message "Record YouTube unlist receipt [skip ci]"
+          --files "state/youtube-unlist-receipts/${UNLIST_VIDEO_ID}-${UNLIST_RUN_ID}.json"

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -181,6 +182,39 @@ def build_scripts_for_topic(topic: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _free_llm_polish(root: Path, script: dict[str, Any]) -> dict[str, Any]:
+    """Optional free-LLM upgrade for one script. Never required, never fatal.
+
+    The deterministic composer above stays the source of truth and the floor:
+    if no free provider is keyed, wired, or reachable this returns the script
+    unchanged with a recorded reason. `/100 lifetime free` means this hop may
+    only ever use a no-card provider, so gemini/groq/github-models only.
+    """
+    if os.environ.get("EMP_LOCAL_ONLY", "").strip().lower() in ("1", "true", "yes"):
+        return {**script, "llm": {"state": "SKIPPED_LOCAL_ONLY"}}
+    try:
+        from scripts import free_llm_adapter  # noqa: WPS433 (deliberate lazy import)
+    except ImportError:
+        return {**script, "llm": {"state": "ADAPTER_MISSING"}}
+    topic = {
+        "title": script.get("title", ""),
+        "narration": script.get("narration_text", ""),
+    }
+    prompt = (
+        "Rewrite this narration opening as two tight sentences for a dark-psychology "
+        "YouTube channel. Keep every fact, add nothing new, do not mention therapy or "
+        "diagnosis. Return plain text only.\n\n"
+        f"Title: {topic['title']}\nOpening: {topic['narration'][:600]}"
+    )
+    result = free_llm_adapter.generate(
+        prompt, system="You are a careful narration editor. Never invent facts.")
+    if not result.get("ok"):
+        return {**script, "llm": {"state": "UNAVAILABLE", "reason": result.get("reason"),
+                                  "trail": result.get("trail", [])}}
+    return {**script, "llm": {"state": "UPGRADED", "provider": result.get("provider"),
+                              "model": result.get("model"), "preview": result["text"][:280]}}
+
+
 def run(
     root: Path,
     out_rel: str,
@@ -198,6 +232,9 @@ def run(
 
     result = build_scripts_for_topic(topic)
     result["ok"] = True
+    if os.environ.get("EMP_FREE_LLM_POLISH", "").strip().lower() in ("1", "true", "yes"):
+        if isinstance(result.get("long"), dict):
+            result["long"] = _free_llm_polish(root, result["long"])
 
     out_path = root / out_rel
     out_path.parent.mkdir(parents=True, exist_ok=True)

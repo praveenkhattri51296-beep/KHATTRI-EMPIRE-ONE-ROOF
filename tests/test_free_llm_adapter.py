@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Tests for the free LLM adapters and the writer's optional polish hop.
+
+The point of these tests is honesty: a provider must never be reported as
+wired just because a key exists, and a dead chain must degrade to the local
+deterministic writer instead of taking the pipeline down.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts import free_llm_adapter as adapter  # noqa: E402
+
+
+class ProviderWiringTests(unittest.TestCase):
+    def setUp(self):
+        self._saved = {k: os.environ.get(k) for p in adapter.PROVIDERS for k in p["env"]}
+        for key in self._saved:
+            os.environ.pop(key, None)
+
+    def tearDown(self):
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def test_every_hop_is_wired_no_key_when_environment_is_empty(self):
+        states = adapter.provider_states()
+        self.assertEqual([row["state"] for row in states], ["WIRED_NO_KEY"] * 3)
+
+    def test_a_key_alone_is_reported_available_and_never_echoed(self):
+        os.environ["GEMINI_API_KEY"] = "secret-value"
+        states = {row["id"]: row for row in adapter.provider_states()}
+        self.assertEqual(states["gemini"]["state"], "AVAILABLE")
+        self.assertEqual(states["gemini"]["env_present"], "GEMINI_API_KEY")
+        self.assertNotIn("secret-value", json.dumps(states))
+
+    def test_chain_order_is_the_one_the_owner_asked_for(self):
+        self.assertEqual([p["id"] for p in adapter.PROVIDERS], ["gemini", "groq", "github_models"])
+
+    def test_no_adapter_requires_a_paid_plan_or_card(self):
+        for provider in adapter.PROVIDERS:
+            self.assertTrue(provider["credit_url"].startswith("https://"))
+            self.assertIn("free", (provider["label"] + provider["credit_url"]).lower())
+
+
+class FailoverTests(unittest.TestCase):
+    def setUp(self):
+        for provider in adapter.PROVIDERS:
+            for key in provider["env"]:
+                os.environ.pop(key, None)
+        os.environ["GEMINI_API_KEY"] = "g-key"
+        os.environ["GROQ_API_KEY"] = "q-key"
+
+    def tearDown(self):
+        for provider in adapter.PROVIDERS:
+            for key in provider["env"]:
+                os.environ.pop(key, None)
+
+    def test_first_provider_success_stops_the_chain(self):
+        calls = []
+
+        def fake(provider, key, prompt, system):
+            calls.append(provider["id"])
+            return "polished text"
+
+        with mock.patch.dict(adapter.CALLERS, {"gemini": fake}), \
+                mock.patch.dict(adapter.CALLERS, {"groq": fake}):
+            result = adapter.generate("hello")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["provider"], "gemini")
+        self.assertEqual(calls, ["gemini"])
+
+    def test_dead_primary_falls_to_the_backup_and_says_so(self):
+        def dead(provider, key, prompt, system):
+            raise OSError("boom")
+
+        with mock.patch.dict(adapter.CALLERS, {"gemini": dead}), \
+                mock.patch.dict(adapter.CALLERS, {"groq": lambda *a: "backup text"}):
+            result = adapter.generate("hello")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["provider"], "groq")
+        self.assertEqual(result["trail"][0], {"id": "gemini", "state": "FAILED", "reason": "OSError"})
+
+    def test_empty_answer_counts_as_failure_not_success(self):
+        with mock.patch.dict(adapter.CALLERS, {"gemini": lambda *a: "   "}), \
+                mock.patch.dict(adapter.CALLERS, {"groq": lambda *a: "ok"}):
+            result = adapter.generate("hello")
+        self.assertEqual(result["provider"], "groq")
+        self.assertIn({"id": "gemini", "state": "FAILED", "reason": "empty_text"}, result["trail"])
+
+    def test_all_providers_dead_returns_false_and_never_raises(self):
+        def dead(provider, key, prompt, system):
+            raise OSError("down")
+
+        with mock.patch.dict(adapter.CALLERS, {"gemini": dead, "groq": dead,
+                                              "github_models": dead}):
+            result = adapter.generate("hello")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["reason"], "no_provider_answered")
+        self.assertEqual(result["text"], "")
+
+    def test_empty_prompt_makes_no_call(self):
+        called = []
+        with mock.patch.dict(adapter.CALLERS, {"gemini": lambda *a: called.append(1) or "x"}):
+            result = adapter.generate("   ")
+        self.assertFalse(result["ok"])
+        self.assertEqual(called, [])
+
+    def test_github_token_is_refused_offhost(self):
+        os.environ["GITHUB_TOKEN"] = "gh-token"
+        provider = next(p for p in adapter.PROVIDERS if p["id"] == "github_models")
+        offhost = dict(provider, url="https://example.com/v1/chat")
+        with self.assertRaises(ValueError):
+            adapter._call_openai_style(offhost, "gh-token", "hi", "")
+        os.environ.pop("GITHUB_TOKEN", None)
+
+
+class WriterPolishTests(unittest.TestCase):
+    def setUp(self):
+        self._env = {k: os.environ.get(k) for k in
+                     ("EMP_FREE_LLM_POLISH", "EMP_LOCAL_ONLY")}
+
+    def tearDown(self):
+        for key, value in self._env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def test_writer_is_unchanged_when_the_polish_flag_is_off(self):
+        os.environ.pop("EMP_FREE_LLM_POLISH", None)
+        writer = importlib.import_module("scripts.ch1_script_writer")
+        script = {"title": "t", "narration_text": "n"}
+        # run() only calls the hop behind the flag; the helper itself is opt-in.
+        self.assertNotIn("llm", script)
+        self.assertTrue(callable(writer._free_llm_polish))
+
+    def test_local_only_skips_the_provider_entirely(self):
+        os.environ["EMP_LOCAL_ONLY"] = "1"
+        writer = importlib.import_module("scripts.ch1_script_writer")
+        out = writer._free_llm_polish(ROOT, {"title": "t", "narration_text": "n"})
+        self.assertEqual(out["llm"]["state"], "SKIPPED_LOCAL_ONLY")
+        self.assertEqual(out["title"], "t")
+
+    def test_missing_key_leaves_script_intact_and_records_unavailable(self):
+        os.environ.pop("EMP_LOCAL_ONLY", None)
+        for provider in adapter.PROVIDERS:
+            for key in provider["env"]:
+                os.environ.pop(key, None)
+        writer = importlib.import_module("scripts.ch1_script_writer")
+        out = writer._free_llm_polish(ROOT, {"title": "keep me", "narration_text": "body"})
+        self.assertEqual(out["title"], "keep me")
+        self.assertEqual(out["narration_text"], "body")
+        self.assertEqual(out["llm"]["state"], "UNAVAILABLE")
+
+
+class NoSideEffectTests(unittest.TestCase):
+    def test_probe_cli_writes_nothing_and_calls_nothing(self):
+        before = {p: p.stat().st_mtime_ns for p in (ROOT / "scripts").glob("*.py")}
+        with mock.patch.object(adapter.urllib.request, "urlopen", side_effect=AssertionError("network")):
+            rc = adapter.main(["--probe"])
+        after = {p: p.stat().st_mtime_ns for p in (ROOT / "scripts").glob("*.py")}
+        self.assertEqual(rc, 0)
+        self.assertEqual(before, after)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Free LLM adapters — the door, not the receipt.
+
+Owner rule: a key alone is nothing. A provider is *wired* only when code that
+can actually call it exists in this repository. This module is that code for
+the three free text providers the owner asked for, in fallback order:
+
+  gemini        Google AI Studio free tier   GEMINI_API_KEY    (or GOOGLE_API_KEY)
+  groq          Groq free tier               GROQ_API_KEY
+  github_models GitHub Models                GITHUB_TOKEN
+
+Design constraints (all enforced here, not in prose):
+  * standard library only — urllib.request, no SDK, no new dependency, no card
+  * key is read from the environment and never written, logged or returned
+  * every call is bounded by a timeout; a failure returns (None, reason) so the
+    caller falls to the next hop instead of raising into the pipeline
+  * .strip() the result and reject empty text — an empty answer is a failure
+  * no retry-with-pay behaviour: these providers are free tier only
+  * GITHUB_TOKEN is never sent to a non-GitHub host
+
+Read-only with respect to the repository: this module writes nothing.
+
+Usage
+-----
+    python -I -B scripts/free_llm_adapter.py --probe
+    python -I -B scripts/free_llm_adapter.py --prompt "one line about focus"
+
+`--probe` reports which providers are WIRED / AVAILABLE / WIRED_NO_KEY without
+calling any network endpoint, so it is safe to run in CI and in the heartbeat.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from typing import Any, Callable
+
+TIMEOUT_SECONDS = 20.0
+MAX_TOKENS = 700
+
+# Ordered fallback chain. `env` is the credential each hop needs; the first
+# present key wins, so a user with every key set only ever pays for the call
+# to the provider that answers.
+PROVIDERS: tuple[dict[str, Any], ...] = (
+    {
+        "id": "gemini",
+        "label": "Google AI Studio (Gemini free tier)",
+        "env": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "model": os.environ.get("FREE_LLM_GEMINI_MODEL", "gemini-2.0-flash"),
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        "credit_url": "https://aistudio.google.com/apikey",
+    },
+    {
+        "id": "groq",
+        "label": "Groq (free tier)",
+        "env": ("GROQ_API_KEY",),
+        "model": os.environ.get("FREE_LLM_GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "credit_url": "https://console.groq.com/keys",
+    },
+    {
+        "id": "github_models",
+        "label": "GitHub Models (free with a GitHub account)",
+        "env": ("GITHUB_MODELS_TOKEN", "GITHUB_TOKEN"),
+        "model": os.environ.get("FREE_LLM_GITHUB_MODEL", "gpt-4o-mini"),
+        "url": "https://models.github.ai/inference/chat/completions",
+        "credit_url": "https://github.com/settings/tokens",
+    },
+)
+
+
+def _key_for(provider: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Return (key, env_name). Never echo the key itself."""
+    for name in provider["env"]:
+        value = os.environ.get(name, "").strip()
+        if value:
+            return value, name
+    return None, None
+
+
+def provider_states() -> list[dict[str, Any]]:
+    """Static wiring report — no network, no secret material."""
+    rows = []
+    for provider in PROVIDERS:
+        key, env_name = _key_for(provider)
+        rows.append({
+            "id": provider["id"],
+            "label": provider["label"],
+            "state": "AVAILABLE" if key else "WIRED_NO_KEY",
+            "env_present": env_name,
+            "env_expected": list(provider["env"]),
+            "model": provider["model"],
+            "get_key_free": provider["credit_url"],
+        })
+    return rows
+
+
+def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
+    body = json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json", "Accept": "application/json", **headers})
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        if response.status != 200:
+            raise OSError(f"http_{response.status}")
+        return json.loads(response.read().decode("utf-8"))
+
+
+def _extract_gemini(data: dict[str, Any]) -> str:
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise ValueError("no_candidates")
+    parts = (candidates[0].get("content") or {}).get("parts") or []
+    return "".join(part.get("text", "") for part in parts)
+
+
+def _extract_openai(data: dict[str, Any]) -> str:
+    choices = data.get("choices") or []
+    if not choices:
+        raise ValueError("no_choices")
+    return (choices[0].get("message") or {}).get("content", "") or ""
+
+
+def _call_gemini(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
+    url = provider["url"].format(model=provider["model"]) + "?key=" + key
+    payload = {
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.7, "maxOutputTokens": MAX_TOKENS},
+    }
+    return _extract_gemini(_post_json(url, payload, {}))
+
+
+def _call_openai_style(provider: dict[str, Any], key: str, prompt: str, system: str) -> str:
+    # GITHUB_TOKEN must never travel to a third-party host.
+    if provider["id"] == "github_models" and not provider["url"].startswith("https://models.github.ai/"):
+        raise ValueError("refusing_offhost_github_token")
+    payload = {
+        "model": provider["model"],
+        "temperature": 0.7,
+        "max_tokens": MAX_TOKENS,
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+    }
+    return _extract_openai(_post_json(provider["url"], payload, {"Authorization": "Bearer " + key}))
+
+
+CALLERS: dict[str, Callable[[dict[str, Any], str, str, str], str]] = {
+    "gemini": _call_gemini,
+    "groq": _call_openai_style,
+    "github_models": _call_openai_style,
+}
+
+
+def generate(prompt: str, system: str = "", *, max_hops: int = 3) -> dict[str, Any]:
+    """Try each wired provider in order. Returns text plus an honest trail.
+
+    Never raises: a dead chain returns ok=False with the reason per hop, so the
+    caller can fall back to the deterministic local writer instead of crashing.
+    """
+    prompt = (prompt or "").strip()
+    if not prompt:
+        return {"ok": False, "text": "", "provider": None, "trail": [], "reason": "empty_prompt"}
+    trail: list[dict[str, Any]] = []
+    for provider in PROVIDERS[:max_hops]:
+        key, env_name = _key_for(provider)
+        if not key:
+            trail.append({"id": provider["id"], "state": "WIRED_NO_KEY"})
+            continue
+        try:
+            text = (CALLERS[provider["id"]](provider, key, prompt, system) or "").strip()
+        except urllib.error.HTTPError as exc:  # quota, 401, 429 …
+            trail.append({"id": provider["id"], "state": "FAILED", "reason": f"http_{exc.code}"})
+            continue
+        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            trail.append({"id": provider["id"], "state": "FAILED", "reason": type(exc).__name__})
+            continue
+        if not text:
+            trail.append({"id": provider["id"], "state": "FAILED", "reason": "empty_text"})
+            continue
+        trail.append({"id": provider["id"], "state": "OK", "env_present": env_name})
+        return {"ok": True, "text": text, "provider": provider["id"], "model": provider["model"],
+                "trail": trail, "paid": False}
+    return {"ok": False, "text": "", "provider": None, "trail": trail, "reason": "no_provider_answered"}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--probe", action="store_true", help="Report wiring only; no network call.")
+    parser.add_argument("--prompt", default="", help="Generate one short answer using the free chain.")
+    args = parser.parse_args(argv)
+
+    if args.probe or not args.prompt:
+        print(json.dumps({"providers": provider_states(), "network_calls": 0,
+                          "writes": 0, "paid": False}, indent=2, sort_keys=True))
+        return 0
+
+    result = generate(args.prompt)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

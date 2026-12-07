@@ -506,6 +506,10 @@ class ScopedMetadataTests(unittest.TestCase):
             'scripts/free_tool_fallback_chains.py',
             'state/free-tool-fallback-chains.json',
             'tests/test_free_tool_fallback_chains.py',
+            'scripts/free_llm_adapter.py',
+            'tests/test_free_llm_adapter.py',
+            'scripts/ch1_script_writer.py',
+            'tests/test_ch1_script_writer.py',
 
             'docs/scoped-pr-validation.md',
             'tests/test_scoped_pr_validation.py',

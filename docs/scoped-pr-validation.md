@@ -86,6 +86,30 @@ delete operation; its default is network-free dry-run, and writes require a
 private Telegram owner-chat callback bound to the exact action's SHA-256,
 followed by an ETag-bound read-before/write/read-after sequence.
 
+## Bootstrap #416 — free-LLM adapter surface
+
+PR #415 merged the free-tool fallback chains that proved three of four chains and
+honestly reported the brain chain as `WIRED_SINGLE`. This bootstrap is pinned to
+PR #416, branch `arena/3c89366c-bootstrap416`, and exact base
+`7b25d8b63148b08275d90f82fd41b027f4f498ad` (the #415 merge). It makes the brain
+chain real instead of upgrading a number:
+
+- adds `scripts/free_llm_adapter.py` — standard-library-only adapters for the
+  three free text providers the owner named (Gemini AI Studio, Groq, GitHub
+  Models), in that order, each bounded by a timeout, each requiring a real key,
+  none of them paid and none of them able to bill a card;
+- adds `tests/test_free_llm_adapter.py` — proves a key alone is not wiring, a
+  dead primary falls to the backup and records why, an empty answer is a
+  failure, and the GitHub token is refused off host;
+- adds the optional `EMP_FREE_LLM_POLISH` hop to `scripts/ch1_script_writer.py`,
+  which is off by default, skipped entirely under `EMP_LOCAL_ONLY`, and never
+  fatal: with no key the deterministic writer returns the exact same script;
+- registers both paths in the scoped allowlist so later PRs can touch them
+  without another bootstrap.
+
+The base control blobs are re-pinned to the #415 merge. No gate is relaxed, no
+protected or historical read is granted, and the adapter writes nothing.
+
 - Only the exact bootstrap `pull_request` identity may update scoped control
   files. The candidate change set is limited to the workflow, verifier, this
   document, its verifier test, and the two authorized executor paths.

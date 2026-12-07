@@ -149,13 +149,6 @@ def render() -> str:
         "",
     ]
     out += [f"{i}. {a}" for i, a in enumerate(OWNER_ONLY, 1)]
-    chains = _load("state/free-tool-fallback-chains.json")
-    if chains:
-        out += ["", "## Free-tool fallback (live -> backup)", ""]
-        for row in chains.get("chains", []):
-            backup = ", ".join(row.get("backup") or []) or "none"
-            out.append(f"- **{row['chain']}**: live `{row.get('live')}` -> backup {backup} "
-                       f"({row.get('status')})")
     out += ["", "## Last work done (newest first)", ""]
     log = recent()
     out += [f"- {line}" for line in log] if log else ["- no work log yet"]
@@ -175,7 +168,6 @@ def render() -> str:
         "| Am I live? | `state/one-roof-live.json` |",
         "| Three numbers | `state/production-readiness.json` |",
         "| Are lanes running? | `state/workflow-heartbeat.json` |",
-        "| Free tools + backups | `docs/FREE-TOOL-CHAINS.md` |",
         "| Everything built | `docs/FULL-INVENTORY.md` |",
         "| Anything done | `docs/WORK-LOG.md` |",
         "",

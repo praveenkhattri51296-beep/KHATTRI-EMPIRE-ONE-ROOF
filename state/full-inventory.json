@@ -2018,8 +2018,7 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_full_inventory.py",
-        "test_scoped_pr_validation.py"
+        "test_full_inventory.py"
       ]
     },
     {
@@ -2914,8 +2913,7 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_resume_brief_and_heartbeat.py",
-        "test_scoped_pr_validation.py"
+        "test_resume_brief_and_heartbeat.py"
       ]
     },
     {
@@ -3686,8 +3684,7 @@
       ],
       "status": "LIVE",
       "tests": [
-        "test_resume_brief_and_heartbeat.py",
-        "test_scoped_pr_validation.py"
+        "test_resume_brief_and_heartbeat.py"
       ]
     },
     {

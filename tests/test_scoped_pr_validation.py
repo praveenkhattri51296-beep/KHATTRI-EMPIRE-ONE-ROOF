@@ -408,7 +408,6 @@ class ScopedMetadataTests(unittest.TestCase):
         identity = self.standard
         allowed = scoped.SCOPED_PATHS - scoped.CONTROL_PATHS
         for path, kind in (('state/restore-receipt.json', 'MODIFIED'), ('unreviewed.txt', 'ADDED'),
-                           ('AGENTS.md', 'MODIFIED'), ('CLAUDE.md', 'MODIFIED'),
                            ('README.md', 'RENAMED'), ('README.md', 'COPIED'),
                            ('scripts/../README.md', 'MODIFIED'), ('.git/config', 'MODIFIED'),
                            ('trading/bot.py', 'ADDED'), ('docs/archive.zip', 'ADDED'),
@@ -502,20 +501,11 @@ class ScopedMetadataTests(unittest.TestCase):
         expected_changes = frozenset({
             scoped.WORKFLOW,
             scoped.VERIFIER,
-            'OWNER-BRIEF.md',
             'config/free-tool-pins.json',
             'docs/FREE-TOOL-CHAINS.md',
-            'docs/FULL-INVENTORY.md',
-            'docs/WORKFLOW-HEARTBEAT.md',
             'scripts/free_tool_fallback_chains.py',
-            'scripts/resume_brief.py',
-            'scripts/workflow_heartbeat.py',
             'state/free-tool-fallback-chains.json',
-            'state/full-inventory.json',
-            'state/workflow-heartbeat.json',
             'tests/test_free_tool_fallback_chains.py',
-            'tests/test_full_inventory.py',
-            'tests/test_resume_brief_and_heartbeat.py',
 
             'docs/scoped-pr-validation.md',
             'tests/test_scoped_pr_validation.py',

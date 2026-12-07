@@ -186,7 +186,43 @@
    "graded_at_utc": "2026-12-07T02:55:00.834284+00:00",
    "subject": "IG-DAILY-LATEST",
    "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T07:22:39.270932+00:00",
+   "subject": "zeigarnik-effect-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T07:28:06.905089+00:00",
+   "subject": "anchoring-bias-long-0",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T07:29:04.851055+00:00",
+   "subject": "anchoring-bias-short-1",
+   "failed_criteria": []
+  },
+  {
+   "channel": "CH1",
+   "ok": true,
+   "score": 100,
+   "verdict": "PREMIUM_100",
+   "graded_at_utc": "2026-12-07T07:30:07.219457+00:00",
+   "subject": "anchoring-bias-short-2",
+   "failed_criteria": []
   }
  ],
- "updated_at_utc": "2026-12-07T02:55:00.834409+00:00"
+ "updated_at_utc": "2026-12-07T07:30:07.219596+00:00"
 }

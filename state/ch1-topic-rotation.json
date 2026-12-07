@@ -9,6 +9,8 @@
     "intermittent-reinforcement",
     "negging",
     "confirmation-bias",
-    "dunning-kruger"
+    "dunning-kruger",
+    "zeigarnik-effect",
+    "anchoring-bias"
   ]
 }

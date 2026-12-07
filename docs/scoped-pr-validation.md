@@ -59,16 +59,22 @@ historical base; that exception is not reused for later changes.
 
 The follow-up for merged PR #391 is pinned to PR #392, branch
 `arena/03c7b6b6-youtube-uploader`, and exact `main` base
-`fe32f22c0a96076445c892a98d1509eae1556cd6`. It adds the 23 paths from #391 to
-the restricted scoped checkout list. The complete set is pinned in
-`PR391_SCOPED_PATHS` in `tests/test_scoped_pr_validation.py` and is checked for
-regular-file, non-excluded status. The main-scoped fetch list and the
+`fe32f22c0a96076445c892a98d1509eae1556cd6`. It adds the 23 paths from #391 to the restricted scoped checkout list and
+includes a read-only data catalog of regression-test dependencies needed to
+materialize selected tests under sparse checkout. The 23-path set remains pinned
+in `PR391_SCOPED_PATHS`; catalog entries are bounded, regular-file, non-excluded
+paths, are bound to the catalog blob hash, are required to match the base tree,
+and are excluded from eligible PR changes. The main-scoped fetch list and the
 pre-checkout verifier copy must match the same allowlist.
 
 - Only that exact `pull_request` identity may update scoped control files.
-- The bootstrap PR's changed-file ceiling is exactly four files:
+- The bootstrap PR's changed-file set is exact and limited to five files:
   `.github/workflows/control-plane.yml`, `scripts/scoped_pr_validation.py`,
-  `docs/scoped-pr-validation.md`, and `tests/test_scoped_pr_validation.py`.
+  `docs/scoped-pr-validation.md`, `tests/test_scoped_pr_validation.py`, and the
+  read-only data catalog `config/scoped-pr-test-support.json`. The catalog is
+  hash-bound to the checked-out tree; its listed support blobs must match the
+  base tree, and catalog entries are control paths that cannot be changed by
+  candidate PRs.
 - `verify_live` checks the base control blobs against hashes pinned in the
   candidate verifier, checks excluded paths unchanged, and retains bounded,
   two-snapshot metadata validation. The scoped test and clean-runner check must

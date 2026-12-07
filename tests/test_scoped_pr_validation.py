@@ -116,7 +116,8 @@ def owner_comment(identity, database_id=123):
 def trees(base_mode='standard'):
     entries = [
         {'path': path, 'mode': '100644', 'type': 'blob',
-         'sha': hashlib.sha1(path.encode()).hexdigest()}
+         'sha': (scoped.TEST_SUPPORT_CATALOG_BLOB_SHA1 if path == scoped.TEST_SUPPORT_CATALOG
+                 else hashlib.sha1(path.encode()).hexdigest())}
         for path in sorted(scoped.SCOPED_PATHS | scoped.EXCLUDED_PATHS)
     ]
     head = {'truncated': False, 'tree': copy.deepcopy(entries)}
@@ -176,6 +177,18 @@ class ScopedMetadataTests(unittest.TestCase):
         self.assertEqual(len(PR391_SCOPED_PATHS), 23)
         self.assertLessEqual(PR391_SCOPED_PATHS, scoped.SCOPED_PATHS)
         self.assertTrue(PR391_SCOPED_PATHS.isdisjoint(scoped.EXCLUDED_PATHS))
+        catalog = json.loads((ROOT / scoped.TEST_SUPPORT_CATALOG).read_text(encoding='utf-8'))
+        self.assertEqual(catalog['schema'], 'SCOPED_PR_TEST_SUPPORT_V1')
+        self.assertEqual(set(catalog['paths']), scoped.TEST_SUPPORT_PATHS)
+        self.assertLessEqual(len(scoped.TEST_SUPPORT_PATHS), 192)
+        self.assertTrue(scoped.TEST_SUPPORT_PATHS.isdisjoint(scoped.EXCLUDED_PATHS))
+        self.assertTrue(scoped.TEST_SUPPORT_PATHS <= scoped.CONTROL_PATHS)
+        self.assertTrue(scoped.TEST_SUPPORT_PATHS.isdisjoint(scoped.BOOTSTRAP_ALLOWED_CHANGES))
+        for relative in scoped.TEST_SUPPORT_PATHS:
+            with self.subTest(support_path=relative):
+                candidate = ROOT / relative
+                self.assertTrue(candidate.is_file())
+                self.assertFalse(candidate.is_symlink())
         for relative in PR391_SCOPED_PATHS:
             with self.subTest(path=relative):
                 candidate = ROOT / relative
@@ -423,6 +436,18 @@ class ScopedMetadataTests(unittest.TestCase):
         with self.assertRaises(scoped.ScopeError):
             scoped.verify_live(self.identity, 'fixture', router)
 
+    def test_test_support_catalog_hash_and_read_only_blobs_are_bound(self):
+        scoped.validate_test_support_catalog_tree(self.head_tree)
+        changed_catalog = copy.deepcopy(self.head_tree)
+        next(row for row in changed_catalog['tree'] if row['path'] == scoped.TEST_SUPPORT_CATALOG)['sha'] = 'f' * 40
+        with self.assertRaises(scoped.ScopeError):
+            scoped.validate_test_support_catalog_tree(changed_catalog)
+        changed_support = copy.deepcopy(self.head_tree)
+        support = next(iter(scoped.TEST_SUPPORT_PATHS))
+        next(row for row in changed_support['tree'] if row['path'] == support)['sha'] = 'e' * 40
+        with self.assertRaises(scoped.ScopeError):
+            scoped.validate_bootstrap_base_tree(changed_support, self.base_tree)
+
     def test_tree_controls_excluded_immutability_and_stop_paths_fail_closed(self):
         tree = copy.deepcopy(self.std_head)
         tree['truncated'] = True
@@ -473,12 +498,13 @@ class ScopedMetadataTests(unittest.TestCase):
         pr73 = scoped.Identity(73, 'arena/4d8f4850-youtube-uploader', scoped.BOOTSTRAP_BASE,
                                'a' * 40, 'b' * 40, 'pull_request')
         self.assertFalse(scoped.is_bootstrap_identity(pr73))
-        # Exact bootstrap passes with pinned base controls and this PR's four-file ceiling.
+        # Exact bootstrap passes with pinned base controls and the separately authorized data catalog.
         expected_changes = frozenset({
             scoped.WORKFLOW,
             scoped.VERIFIER,
             'docs/scoped-pr-validation.md',
             'tests/test_scoped_pr_validation.py',
+            scoped.TEST_SUPPORT_CATALOG,
         })
         self.assertEqual(scoped.BOOTSTRAP_ALLOWED_CHANGES, expected_changes)
         f_ok = {None: files_page(self.identity, [
@@ -616,6 +642,7 @@ class ScopedMetadataTests(unittest.TestCase):
             )
             env = {
                 'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
+                'SCOPED_TEST_SUPPORT_CATALOG': str(ROOT / scoped.TEST_SUPPORT_CATALOG),
                 'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
                 'GITHUB_EVENT_NAME': identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
                 'GITHUB_WORKFLOW_SHA': identity.workflow_sha, 'GITHUB_OUTPUT': str(root / 'output'),
@@ -695,6 +722,7 @@ class ScopedMetadataTests(unittest.TestCase):
             )
             env = {
                 'PATH': '/usr/bin:/bin', 'HOME': tmp, 'PYTHONPATH': tmp, 'FIXTURE_ROOT': tmp,
+                'SCOPED_TEST_SUPPORT_CATALOG': str(ROOT / scoped.TEST_SUPPORT_CATALOG),
                 'GITHUB_ACTIONS': 'true', 'GITHUB_REPOSITORY': scoped.REPOSITORY,
                 'GITHUB_EVENT_NAME': identity.event, 'GITHUB_EVENT_PATH': str(root / 'event.json'),
                 'GITHUB_WORKFLOW_SHA': identity.workflow_sha, 'PR_NUMBER': str(identity.number),

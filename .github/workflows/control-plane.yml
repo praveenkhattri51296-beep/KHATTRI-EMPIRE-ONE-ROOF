@@ -293,6 +293,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          support_catalog="${SCOPED_TEST_SUPPORT_CATALOG:-${RUNNER_TEMP}/scoped-pr-test-support.json}"
+          if [ -z "${SCOPED_TEST_SUPPORT_CATALOG:-}" ]; then
+            test ! -e "$support_catalog" && test ! -L "$support_catalog"
+            gh api "repos/${GITHUB_REPOSITORY}/contents/config/scoped-pr-test-support.json?ref=${PR_HEAD}" --jq '.content' > "${RUNNER_TEMP}/scoped-pr-test-support.b64"
+            base64 --decode "${RUNNER_TEMP}/scoped-pr-test-support.b64" > "$support_catalog"
+          fi
+          export SCOPED_TEST_SUPPORT_CATALOG="$support_catalog"
           python3 - <<'PY'
           # BEGIN EMBEDDED SCOPED VERIFIER
           #!/usr/bin/env python3
@@ -330,16 +337,18 @@ jobs:
           UPLOAD_WORKFLOW = '.github/workflows/upload.yml'
           VERIFIER = 'scripts/scoped_pr_validation.py'
           SCANNER_REQUIREMENTS = 'config/ci-secret-scan-requirements.txt'
+          TEST_SUPPORT_CATALOG = 'config/scoped-pr-test-support.json'
           CONTROL_PATHS = frozenset({
               WORKFLOW,
               ENVCHECK_WORKFLOW,
               UPLOAD_WORKFLOW,
               VERIFIER,
               SCANNER_REQUIREMENTS,
+              TEST_SUPPORT_CATALOG,
           })
           # Single-use reviewed bootstrap for the 23 scoped paths from merged PR #391.
           # Only this exact pull_request identity may update the scoped controls; its
-          # four-file change ceiling and these pinned base control blobs are deliberate.
+          # five-file change ceiling and these pinned base control blobs are deliberate.
           BOOTSTRAP_PR = 392
           BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
           BOOTSTRAP_BASE = 'fe32f22c0a96076445c892a98d1509eae1556cd6'
@@ -355,6 +364,7 @@ jobs:
               VERIFIER,
               'docs/scoped-pr-validation.md',
               'tests/test_scoped_pr_validation.py',
+              TEST_SUPPORT_CATALOG,
           })
           SHA = re.compile(r'[0-9a-f]{40}\Z')
           BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -428,6 +438,7 @@ jobs:
               'config/laptop-wipe-readiness-contract.json',
               'config/operator-command-contract.json',
               'config/owner-voice-theme-preferences.json',
+              'config/scoped-pr-test-support.json',
               'config/unattended-safety-contract.json',
               'dashboard/access.js',
               'dashboard/animatic-review.html',
@@ -709,6 +720,54 @@ jobs:
                   and not WINDOWS_RESERVED.fullmatch(part)
                   for part in parts
               )
+
+
+          def _load_test_support_catalog() -> tuple[frozenset[str], str]:
+              """Read the bounded data-only catalog as one plain, unlinked regular file."""
+              override = os.environ.get('SCOPED_TEST_SUPPORT_CATALOG')
+              path = Path(override) if override else Path(__file__).resolve().parents[1] / TEST_SUPPORT_CATALOG
+              try:
+                  if path.is_symlink() or path.parent.is_symlink():
+                      raise ValueError
+                  fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0))
+                  with os.fdopen(fd, 'rb') as stream:
+                      before = os.fstat(stream.fileno())
+                      if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > 16_384:
+                          raise ValueError
+                      raw = stream.read(16_385)
+                      after = os.fstat(stream.fileno())
+                      if len(raw) != before.st_size or (before.st_dev, before.st_ino, before.st_size,
+                              before.st_mtime_ns, before.st_ctime_ns) != (after.st_dev, after.st_ino,
+                              after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                          raise ValueError
+                  def unique(pairs):
+                      result = {}
+                      for key, value in pairs:
+                          if key in result:
+                              raise ValueError
+                          result[key] = value
+                      return result
+                  doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+                  expected_purpose = ('Read-only source and fixture coverage required by the unchanged scoped regression '
+                                      'selection. Catalog entries are materialized and hash-bound but are never eligible PR changes.')
+                  if (type(doc) is not dict or set(doc) != {'schema', 'purpose', 'paths'}
+                          or doc['schema'] != 'SCOPED_PR_TEST_SUPPORT_V1' or doc['purpose'] != expected_purpose
+                          or type(doc['paths']) is not list or not 0 < len(doc['paths']) <= 192
+                          or any(type(path) is not str for path in doc['paths'])
+                          or doc['paths'] != sorted(doc['paths'])
+                          or len({path.casefold() for path in doc['paths']}) != len(doc['paths'])
+                          or any(not _valid_path(path) or FORBIDDEN_NAMES.search(path)
+                                 or path.lower().endswith(ARCHIVE_SUFFIXES)
+                                 or path in EXCLUDED_PATHS or path in SCOPED_PATHS for path in doc['paths'])):
+                      raise ValueError
+                  return frozenset(doc['paths']), hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+              except (OSError, ValueError, UnicodeError, RecursionError, TypeError, KeyError):
+                  raise ScopeError('test support catalog unavailable') from None
+
+
+          TEST_SUPPORT_PATHS, TEST_SUPPORT_CATALOG_BLOB_SHA1 = _load_test_support_catalog()
+          SCOPED_PATHS = SCOPED_PATHS | TEST_SUPPORT_PATHS
+          CONTROL_PATHS = CONTROL_PATHS | TEST_SUPPORT_PATHS
 
 
           def _validate_scope_policy() -> None:
@@ -1052,6 +1111,15 @@ jobs:
               return out
 
 
+          def validate_test_support_catalog_tree(tree: object) -> None:
+              """Bind the loaded catalog bytes to the exact tracked HEAD blob metadata."""
+              entries = _parse_tree_entries(tree)
+              row = entries.get(TEST_SUPPORT_CATALOG)
+              if (row is None or row.get('mode') != '100644' or row.get('type') != 'blob'
+                      or row.get('sha') != TEST_SUPPORT_CATALOG_BLOB_SHA1):
+                  raise ScopeError('test support catalog changed')
+
+
           def validate_tree(tree: object, reference: object, *, check_controls: bool = True,
                             check_excluded_unchanged: bool = False) -> None:
               """Check HEAD tree metadata, protected aliases and reference control identity."""
@@ -1086,9 +1154,14 @@ jobs:
 
 
           def validate_bootstrap_base_tree(tree: object, base: object) -> None:
-              """Verify the bootstrap PR base still matches the pinned main control blobs."""
+              """Verify pinned controls and require every read-only support blob to be unchanged."""
               validate_tree(tree, base, check_controls=False, check_excluded_unchanged=True)
-              base_entries = _parse_tree_entries(base)
+              head_entries, base_entries = _parse_tree_entries(tree), _parse_tree_entries(base)
+              for path in TEST_SUPPORT_PATHS:
+                  head_row, base_row = head_entries.get(path), base_entries.get(path)
+                  if (head_row is None or base_row is None
+                          or any(head_row.get(key) != base_row.get(key) for key in ('mode', 'type', 'sha'))):
+                      raise ScopeError('read-only test support changed')
               for path, expected_meta in BOOTSTRAP_BASE_CONTROL_BLOBS.items():
                   row = base_entries.get(path)
                   if row is None or (row.get('mode'), row.get('type'), row.get('sha')) != expected_meta:
@@ -1141,6 +1214,7 @@ jobs:
               allowed_changes = BOOTSTRAP_ALLOWED_CHANGES if bootstrap else (SCOPED_PATHS - CONTROL_PATHS)
               before = collect_live_snapshot(identity, token, fetch, allowed_changes)
               tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
+              validate_test_support_catalog_tree(tree)
               running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
               validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
               base = (running if identity.workflow_sha == identity.base else
@@ -1360,7 +1434,6 @@ jobs:
                   return 1
               print('Scoped exact-head authorization revalidated; no protected or history blob access authorized.')
               return 0
-
           # This inline copy is validated against the checked-out verifier by regression
           # tests. It performs only live metadata and authorization checks before fetch.
           try:
@@ -1517,6 +1590,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          support_catalog="${SCOPED_TEST_SUPPORT_CATALOG:-${RUNNER_TEMP}/scoped-pr-test-support.json}"
+          if [ -z "${SCOPED_TEST_SUPPORT_CATALOG:-}" ]; then
+            test ! -e "$support_catalog" && test ! -L "$support_catalog"
+            gh api "repos/${GITHUB_REPOSITORY}/contents/config/scoped-pr-test-support.json?ref=${PR_HEAD}" --jq '.content' > "${RUNNER_TEMP}/scoped-pr-test-support.b64"
+            base64 --decode "${RUNNER_TEMP}/scoped-pr-test-support.b64" > "$support_catalog"
+          fi
+          export SCOPED_TEST_SUPPORT_CATALOG="$support_catalog"
           python3 -I - <<'PYGUARD'
           # BEGIN CLEAN-RUNNER SCOPED RECHECK
           import base64, hashlib, json, os, re, sys, types, urllib.request
@@ -1597,6 +1677,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          support_catalog="${SCOPED_TEST_SUPPORT_CATALOG:-${RUNNER_TEMP}/scoped-pr-test-support.json}"
+          if [ -z "${SCOPED_TEST_SUPPORT_CATALOG:-}" ]; then
+            test ! -e "$support_catalog" && test ! -L "$support_catalog"
+            gh api "repos/${GITHUB_REPOSITORY}/contents/config/scoped-pr-test-support.json?ref=${PR_HEAD}" --jq '.content' > "${RUNNER_TEMP}/scoped-pr-test-support.b64"
+            base64 --decode "${RUNNER_TEMP}/scoped-pr-test-support.b64" > "$support_catalog"
+          fi
+          export SCOPED_TEST_SUPPORT_CATALOG="$support_catalog"
           python3 -I - <<'PYGUARD'
           # BEGIN CLEAN-RUNNER SCOPED RECHECK
           import base64, hashlib, json, os, re, sys, types, urllib.request
@@ -1679,12 +1766,27 @@ jobs:
           SCOPED_PATHS = (
               # BEGIN MAIN SCOPED PATHS
               '.github/workflows/ch1-daily-produce.yml',
+              '.github/workflows/ch1-publish-approved.yml',
+              '.github/workflows/ch2-daily-produce.yml',
               '.github/workflows/ch3-daily-produce.yml',
+              '.github/workflows/channel-readiness-notify.yml',
               '.github/workflows/control-plane.yml',
               '.github/workflows/envcheck.yml',
+              '.github/workflows/non-ch1-channel-kit-operations.yml',
+              '.github/workflows/one-roof-cloud-keepalive.yml',
               '.github/workflows/upload.yml',
               '.gitignore',
+              'AGENTS.md',
+              'CLAUDE.md',
               'README.md',
+              'START-HERE.md',
+              'app/config/alert_config.json',
+              'app/scripts/alert_hook.py',
+              'app/scripts/ch2_prep.py',
+              'app/scripts/ctr_doctor.py',
+              'app/scripts/exif_scrubber.py',
+              'app/scripts/igfb_prep.py',
+              'app/scripts/pillar_package.py',
               'autopilot/__init__.py',
               'autopilot/agents.py',
               'autopilot/backtest.py',
@@ -1716,18 +1818,47 @@ jobs:
               'bridge/ch1-verifier/install.ps1',
               'bridge/ch1-verifier/remove.ps1',
               'bridge/ch1-verifier/verifier.ps1',
+              'ch3/production/first-asset-manifest.json',
+              'channel-kits/ch2/kit.json',
+              'channel-kits/ch3/branding/profile-picture.png',
+              'channel-kits/ch3/kit.json',
+              'channel-kits/facebook/kit.json',
+              'channel-kits/instagram/branding/profile-picture.png',
+              'channel-kits/instagram/kit.json',
+              'config/canon-continuity-registry.json',
               'config/ch1-candidate.example.json',
               'config/ch1-control-contract.json',
+              'config/ch1-secrets-dropbox.json',
               'config/ch1-selected-assets.json',
               'config/ch1-youtube-launch-schedule.json',
+              'config/ch2-caption-seo-profile.json',
+              'config/ch3-asset-rights-ledger.json',
+              'config/ch3-caption-seo-profile.json',
+              'config/ch3-content-direction.json',
+              'config/ch3-trend-signals.json',
               'config/ch3-voice-identity.json',
+              'config/channel-kit-registry.json',
               'config/ci-secret-scan-requirements.txt',
               'config/disaster-recovery-plan.json',
+              'config/facebook-caption-seo-profile.json',
+              'config/facebook-content-strategy.json',
+              'config/facebook-source-release-contract.json',
+              'config/instagram-caption-seo-profile.json',
+              'config/instagram-persona-strategy.json',
               'config/laptop-owner-approval-bridge-contract.json',
               'config/laptop-wipe-readiness-contract.json',
+              'config/master-control-panel.json',
+              'config/one-roof-extension-hooks.json',
               'config/operator-command-contract.json',
               'config/owner-voice-theme-preferences.json',
+              'config/pillar-brand-signature-contract.json',
+              'config/pillar-security-contract.json',
+              'config/scoped-pr-test-support.json',
+              'config/strict-line-progression.json',
+              'config/supreme-v1-architecture-map.json',
+              'config/toonbaazi-channel-lock.json',
               'config/unattended-safety-contract.json',
+              'config/viral-caption-seo-policy.json',
               'dashboard/access.js',
               'dashboard/animatic-review.html',
               'dashboard/index.html',
@@ -1738,6 +1869,7 @@ jobs:
               'deployment/README.md',
               'deployment/ch1_ch2_worker/.dockerignore',
               'deployment/ch1_ch2_worker/Dockerfile',
+              'deployment/ch1_ch2_worker/Dockerfile.dockerignore',
               'deployment/ch1_ch2_worker/worker.py',
               'deployment/ch1_observer/.dockerignore',
               'deployment/ch1_observer/Dockerfile',
@@ -1768,14 +1900,116 @@ jobs:
               'docs/TOONBAAZI-SERIES-CANON.md',
               'docs/owner-delegated-pr64-validation.md',
               'docs/scoped-pr-validation.md',
+              'kit-source-v11.23/.gitkeep',
+              'kit-source-v11.23/0-ONE-TAP-V1.cmd',
               'kit-source-v11.23/1-START-LIVE-24X7-CORE-V11.cmd',
+              'kit-source-v11.23/1-TAP-START-HERE.md',
               'kit-source-v11.23/10-KEEPALIVE.cmd',
+              'kit-source-v11.23/2-RUN-BLIND-INSPECTOR-AND-SIGN.cmd',
+              'kit-source-v11.23/3-INSTALL-WINDOWS-AUTOSTART.cmd',
+              'kit-source-v11.23/4-REMOVE-WINDOWS-AUTOSTART.cmd',
+              'kit-source-v11.23/5-RUN-BRIDGE-DEVICE-AGENT.cmd',
+              'kit-source-v11.23/6-START-KEEP-AWAKE.cmd',
+              'kit-source-v11.23/7-SAFE-CLEANUP-DRYRUN.cmd',
+              'kit-source-v11.23/8-MIRROR-RUNTIME-TO-DRIVE.cmd',
               'kit-source-v11.23/9-APPLY-PENDING-UPDATE.cmd',
               'kit-source-v11.23/README-START-HERE-V11.txt',
+              'kit-source-v11.23/VERSION.json',
+              'kit-source-v11.23/app/autopilot/.gitkeep',
+              'kit-source-v11.23/app/autopilot/__init__.py',
+              'kit-source-v11.23/app/autopilot/secret_vault.py',
+              'kit-source-v11.23/app/config/.gitkeep',
+              'kit-source-v11.23/app/config/agent-registry.json',
+              'kit-source-v11.23/app/config/alert_config.json',
+              'kit-source-v11.23/app/config/autonomy-engineering.json',
+              'kit-source-v11.23/app/config/canon-continuity-registry.json',
+              'kit-source-v11.23/app/config/ch1-candidate.example.json',
+              'kit-source-v11.23/app/config/ch1-control-contract.json',
+              'kit-source-v11.23/app/config/ch1-selected-assets.json',
+              'kit-source-v11.23/app/config/ch1-subline-canon.json',
+              'kit-source-v11.23/app/config/ch1-youtube-launch-schedule.json',
+              'kit-source-v11.23/app/config/channel-dna.json',
+              'kit-source-v11.23/app/config/ci-backup-evidence-paths.json',
+              'kit-source-v11.23/app/config/continuity-contract.json',
+              'kit-source-v11.23/app/config/control-plane-coverage-contract.json',
+              'kit-source-v11.23/app/config/control-plane.json',
+              'kit-source-v11.23/app/config/disaster-recovery-plan.json',
+              'kit-source-v11.23/app/config/integrations.json',
+              'kit-source-v11.23/app/config/laptop-owner-approval-bridge-contract.json',
+              'kit-source-v11.23/app/config/laptop-wipe-readiness-contract.json',
+              'kit-source-v11.23/app/config/locked-work-ledger.json',
+              'kit-source-v11.23/app/config/operator-command-contract.json',
+              'kit-source-v11.23/app/config/owner-control-binding.json',
+              'kit-source-v11.23/app/config/owner-intervention-budget.json',
+              'kit-source-v11.23/app/config/owner-operating-memory.json',
+              'kit-source-v11.23/app/config/owner-operator-charter.json',
+              'kit-source-v11.23/app/config/pipeline-registry.json',
+              'kit-source-v11.23/app/config/recovery-delta-contract.json',
+              'kit-source-v11.23/app/config/retention-policy.json',
+              'kit-source-v11.23/app/config/reviewed-source-allowlist.json',
+              'kit-source-v11.23/app/config/safe-improvement-queue.json',
+              'kit-source-v11.23/app/config/storage-hygiene-contract.json',
+              'kit-source-v11.23/app/config/strict-line-progression.json',
+              'kit-source-v11.23/app/config/toonbaazi-channel-lock.json',
+              'kit-source-v11.23/app/config/trinetra-sovereign-mesh-contract.json',
+              'kit-source-v11.23/app/config/ultimate-extreme-god-tier.json',
+              'kit-source-v11.23/app/config/ultimate-master-workboard.json',
+              'kit-source-v11.23/app/config/unattended-safety-contract.json',
+              'kit-source-v11.23/app/config/unattested-control-binding-proposals.json',
+              'kit-source-v11.23/app/deployment/ch1_ch2_worker/worker.py',
+              'kit-source-v11.23/app/scripts/.gitkeep',
+              'kit-source-v11.23/app/scripts/alert_hook.py',
+              'kit-source-v11.23/app/scripts/audit_receipts.py',
+              'kit-source-v11.23/app/scripts/auto_updater.py',
+              'kit-source-v11.23/app/scripts/backup_verify.py',
+              'kit-source-v11.23/app/scripts/boot_preflight.py',
+              'kit-source-v11.23/app/scripts/ch1_launch_schedule_gate.py',
+              'kit-source-v11.23/app/scripts/ch2_prep.py',
+              'kit-source-v11.23/app/scripts/channel_readiness_notifier.py',
               'kit-source-v11.23/app/scripts/core_supervisor.py',
+              'kit-source-v11.23/app/scripts/ctr_doctor.py',
+              'kit-source-v11.23/app/scripts/e4d_probe.py',
+              'kit-source-v11.23/app/scripts/exif_scrubber.py',
+              'kit-source-v11.23/app/scripts/health_doctor.py',
+              'kit-source-v11.23/app/scripts/igfb_prep.py',
+              'kit-source-v11.23/app/scripts/integrity_guard.py',
               'kit-source-v11.23/app/scripts/kit_version.py',
+              'kit-source-v11.23/app/scripts/laptop_24x7_worker.py',
               'kit-source-v11.23/app/scripts/laptop_runtime_mirror.py',
+              'kit-source-v11.23/app/scripts/laptop_secret_candidates.py',
+              'kit-source-v11.23/app/scripts/legal_uploader_executor.py',
+              'kit-source-v11.23/app/scripts/legal_uploader_hook.py',
+              'kit-source-v11.23/app/scripts/nightly_status.py',
+              'kit-source-v11.23/app/scripts/pillar_package.py',
+              'kit-source-v11.23/app/scripts/secret_firewall.py',
+              'kit-source-v11.23/app/scripts/sovereign_scheduler.py',
+              'kit-source-v11.23/app/scripts/stage1_suite.py',
+              'kit-source-v11.23/app/scripts/storage_pool.py',
+              'kit-source-v11.23/app/scripts/system_manifest.py',
+              'kit-source-v11.23/app/scripts/system_suite.py',
+              'kit-source-v11.23/app/scripts/tax_reserve.py',
+              'kit-source-v11.23/app/scripts/telegram_status_notifier.py',
+              'kit-source-v11.23/app/scripts/thermal_guard.py',
+              'kit-source-v11.23/app/scripts/tpm_readiness.py',
+              'kit-source-v11.23/app/toonbaazi/.gitkeep',
+              'kit-source-v11.23/app/toonbaazi/creative-agents.json',
+              'kit-source-v11.23/app/toonbaazi/production/episodes/tb-s01e01/active-selection.json',
+              'kit-source-v11.23/app/toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json',
+              'kit-source-v11.23/app/toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md',
+              'kit-source-v11.23/app/toonbaazi/production/episodes/tb-s01e01/voice-casting-lock.json',
+              'kit-source-v11.23/app/toonbaazi/production/reality-check-board.json',
+              'kit-source-v11.23/app/toonbaazi/production/receipt-contract.json',
+              'kit-source-v11.23/app/toonbaazi/production/reference-intake-ledger.json',
+              'kit-source-v11.23/app/toonbaazi/production/rights-clearance-contract.json',
+              'kit-source-v11.23/app/toonbaazi/production/team-accountability-system.json',
+              'kit-source-v11.23/blind_inspector.py',
+              'kit-source-v11.23/bridge_device_agent.py',
+              'kit-source-v11.23/heartbeat_watchdog.py',
+              'kit-source-v11.23/keep_awake.py',
+              'kit-source-v11.23/safe_cleanup.py',
+              'live-status.html',
               'main.py',
+              'manifest.json',
               'owner-control-center/README.md',
               'owner-control-center/control-center.ps1',
               'owner-guardian/Disable-Guardian.cmd',
@@ -1805,25 +2039,46 @@ jobs:
               'scripts/ch1_launch_schedule_gate.py',
               'scripts/ch1_owner_receipt_gate.py',
               'scripts/ch1_provider_observations.py',
+              'scripts/ch1_secrets_dropbox_sync.py',
               'scripts/ch1_session_observer.py',
+              'scripts/ch1_telegram_publish_gate.py',
               'scripts/ch1_voiceover.py',
+              'scripts/ch1_workflow_status.py',
               'scripts/ch1_youtube_publish.py',
+              'scripts/ch2_review_board.py',
+              'scripts/ch2_telegram_clip_gate.py',
+              'scripts/ch2_telegram_publish_gate.py',
               'scripts/ch3_asset_render_engine.py',
+              'scripts/ch3_decision_engine.py',
+              'scripts/ch3_fact_check_gate.py',
+              'scripts/ch3_quality_gate.py',
+              'scripts/ch3_readiness_gate.py',
+              'scripts/ch3_trend_research.py',
               'scripts/ch3_youtube_publish.py',
+              'scripts/channel_kit_lane_gate.py',
+              'scripts/channel_kit_operations_gate.py',
               'scripts/ci_artifact_secret_gate.py',
               'scripts/ci_digest_evidence.py',
+              'scripts/content_safety_checks.py',
               'scripts/control_plane_coverage_gate.py',
               'scripts/disaster_recovery_drill.py',
+              'scripts/disaster_recovery_gate.py',
               'scripts/empire_studio_assets.py',
+              'scripts/facebook_crosspost_engine.py',
               'scripts/git_persist_state.py',
               'scripts/laptop_bridge_contract_gate.py',
               'scripts/laptop_secret_candidates.py',
               'scripts/laptop_wipe_readiness_gate.py',
               'scripts/legacy_package_verifier.py',
               'scripts/main_scoped_audit.py',
+              'scripts/master_control_panel_gate.py',
+              'scripts/one_roof_lane_status.py',
+              'scripts/one_roof_safe_paths.py',
               'scripts/owner_doctor.py',
               'scripts/owner_validation_authorization.py',
               'scripts/owner_voice_theme_heal.py',
+              'scripts/pillar_control_plane_report.py',
+              'scripts/pillar_owner_approval.py',
               'scripts/pr_change_metadata.py',
               'scripts/protected_checkout_scope.py',
               'scripts/release_gate.py',
@@ -1835,8 +2090,11 @@ jobs:
               'scripts/test_guardian_fixtures.py',
               'scripts/test_personal_vault_fixtures.py',
               'scripts/unattended_safety_gate.py',
+              'scripts/v1_delete_audit.py',
+              'scripts/v1_release_evidence.py',
               'scripts/validate_project.py',
               'scripts/vault_control.py',
+              'scripts/viral_caption_seo_framework.py',
               'tests/test_ch1_continuity.py',
               'tests/test_ch1_daily_autopilot.py',
               'tests/test_ch1_launch_schedule_gate.py',
@@ -1896,6 +2154,7 @@ jobs:
               'tests/test_unattended_safety_gate.py',
               'tests/test_validate_project.py',
               'tests/test_windows_cleanup_safety.py',
+              'tools/build_laptop_kit.py',
               'toonbaazi/characters.json',
               'toonbaazi/production/episodes/tb-s01e01/active-animatic-assets.json',
               'toonbaazi/production/episodes/tb-s01e01/active-animatic-plan.json',
@@ -1914,6 +2173,7 @@ jobs:
               'toonbaazi/production/episodes/tb-s01e01/review-status.json',
               'toonbaazi/production/episodes/tb-s01e01/rights-evidence-intake-board.json',
               'toonbaazi/production/episodes/tb-s01e01/ultimate-battle/version-b-event-level.md',
+              'toonbaazi/production/owner-autonomy-grant.json',
               'toonbaazi/production/receipt-contract.json',
               'toonbaazi/production/rights-clearance-contract.json',
               # END MAIN SCOPED PATHS

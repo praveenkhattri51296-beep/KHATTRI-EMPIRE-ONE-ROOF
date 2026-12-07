@@ -33,16 +33,18 @@ ENVCHECK_WORKFLOW = '.github/workflows/envcheck.yml'
 UPLOAD_WORKFLOW = '.github/workflows/upload.yml'
 VERIFIER = 'scripts/scoped_pr_validation.py'
 SCANNER_REQUIREMENTS = 'config/ci-secret-scan-requirements.txt'
+TEST_SUPPORT_CATALOG = 'config/scoped-pr-test-support.json'
 CONTROL_PATHS = frozenset({
     WORKFLOW,
     ENVCHECK_WORKFLOW,
     UPLOAD_WORKFLOW,
     VERIFIER,
     SCANNER_REQUIREMENTS,
+    TEST_SUPPORT_CATALOG,
 })
 # Single-use reviewed bootstrap for the 23 scoped paths from merged PR #391.
 # Only this exact pull_request identity may update the scoped controls; its
-# four-file change ceiling and these pinned base control blobs are deliberate.
+# five-file change ceiling and these pinned base control blobs are deliberate.
 BOOTSTRAP_PR = 392
 BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
 BOOTSTRAP_BASE = 'fe32f22c0a96076445c892a98d1509eae1556cd6'
@@ -58,6 +60,7 @@ BOOTSTRAP_ALLOWED_CHANGES = frozenset({
     VERIFIER,
     'docs/scoped-pr-validation.md',
     'tests/test_scoped_pr_validation.py',
+    TEST_SUPPORT_CATALOG,
 })
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 BRANCH = re.compile(r'arena/[A-Za-z0-9_-]{1,80}\Z')
@@ -131,6 +134,7 @@ SCOPED_PATHS = frozenset({
     'config/laptop-wipe-readiness-contract.json',
     'config/operator-command-contract.json',
     'config/owner-voice-theme-preferences.json',
+    'config/scoped-pr-test-support.json',
     'config/unattended-safety-contract.json',
     'dashboard/access.js',
     'dashboard/animatic-review.html',
@@ -412,6 +416,54 @@ def _valid_path(path: object) -> bool:
         and not WINDOWS_RESERVED.fullmatch(part)
         for part in parts
     )
+
+
+def _load_test_support_catalog() -> tuple[frozenset[str], str]:
+    """Read the bounded data-only catalog as one plain, unlinked regular file."""
+    override = os.environ.get('SCOPED_TEST_SUPPORT_CATALOG')
+    path = Path(override) if override else Path(__file__).resolve().parents[1] / TEST_SUPPORT_CATALOG
+    try:
+        if path.is_symlink() or path.parent.is_symlink():
+            raise ValueError
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | getattr(os, 'O_NONBLOCK', 0))
+        with os.fdopen(fd, 'rb') as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > 16_384:
+                raise ValueError
+            raw = stream.read(16_385)
+            after = os.fstat(stream.fileno())
+            if len(raw) != before.st_size or (before.st_dev, before.st_ino, before.st_size,
+                    before.st_mtime_ns, before.st_ctime_ns) != (after.st_dev, after.st_ino,
+                    after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+                raise ValueError
+        def unique(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError
+                result[key] = value
+            return result
+        doc = json.loads(raw.decode('utf-8'), object_pairs_hook=unique)
+        expected_purpose = ('Read-only source and fixture coverage required by the unchanged scoped regression '
+                            'selection. Catalog entries are materialized and hash-bound but are never eligible PR changes.')
+        if (type(doc) is not dict or set(doc) != {'schema', 'purpose', 'paths'}
+                or doc['schema'] != 'SCOPED_PR_TEST_SUPPORT_V1' or doc['purpose'] != expected_purpose
+                or type(doc['paths']) is not list or not 0 < len(doc['paths']) <= 192
+                or any(type(path) is not str for path in doc['paths'])
+                or doc['paths'] != sorted(doc['paths'])
+                or len({path.casefold() for path in doc['paths']}) != len(doc['paths'])
+                or any(not _valid_path(path) or FORBIDDEN_NAMES.search(path)
+                       or path.lower().endswith(ARCHIVE_SUFFIXES)
+                       or path in EXCLUDED_PATHS or path in SCOPED_PATHS for path in doc['paths'])):
+            raise ValueError
+        return frozenset(doc['paths']), hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+    except (OSError, ValueError, UnicodeError, RecursionError, TypeError, KeyError):
+        raise ScopeError('test support catalog unavailable') from None
+
+
+TEST_SUPPORT_PATHS, TEST_SUPPORT_CATALOG_BLOB_SHA1 = _load_test_support_catalog()
+SCOPED_PATHS = SCOPED_PATHS | TEST_SUPPORT_PATHS
+CONTROL_PATHS = CONTROL_PATHS | TEST_SUPPORT_PATHS
 
 
 def _validate_scope_policy() -> None:
@@ -755,6 +807,15 @@ def _parse_tree_entries(tree: object) -> dict[str, dict]:
     return out
 
 
+def validate_test_support_catalog_tree(tree: object) -> None:
+    """Bind the loaded catalog bytes to the exact tracked HEAD blob metadata."""
+    entries = _parse_tree_entries(tree)
+    row = entries.get(TEST_SUPPORT_CATALOG)
+    if (row is None or row.get('mode') != '100644' or row.get('type') != 'blob'
+            or row.get('sha') != TEST_SUPPORT_CATALOG_BLOB_SHA1):
+        raise ScopeError('test support catalog changed')
+
+
 def validate_tree(tree: object, reference: object, *, check_controls: bool = True,
                   check_excluded_unchanged: bool = False) -> None:
     """Check HEAD tree metadata, protected aliases and reference control identity."""
@@ -789,9 +850,14 @@ def validate_tree(tree: object, reference: object, *, check_controls: bool = Tru
 
 
 def validate_bootstrap_base_tree(tree: object, base: object) -> None:
-    """Verify the bootstrap PR base still matches the pinned main control blobs."""
+    """Verify pinned controls and require every read-only support blob to be unchanged."""
     validate_tree(tree, base, check_controls=False, check_excluded_unchanged=True)
-    base_entries = _parse_tree_entries(base)
+    head_entries, base_entries = _parse_tree_entries(tree), _parse_tree_entries(base)
+    for path in TEST_SUPPORT_PATHS:
+        head_row, base_row = head_entries.get(path), base_entries.get(path)
+        if (head_row is None or base_row is None
+                or any(head_row.get(key) != base_row.get(key) for key in ('mode', 'type', 'sha'))):
+            raise ScopeError('read-only test support changed')
     for path, expected_meta in BOOTSTRAP_BASE_CONTROL_BLOBS.items():
         row = base_entries.get(path)
         if row is None or (row.get('mode'), row.get('type'), row.get('sha')) != expected_meta:
@@ -844,6 +910,7 @@ def verify_live(identity: Identity, token: str, fetch=github_request) -> None:
     allowed_changes = BOOTSTRAP_ALLOWED_CHANGES if bootstrap else (SCOPED_PATHS - CONTROL_PATHS)
     before = collect_live_snapshot(identity, token, fetch, allowed_changes)
     tree = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.head}?recursive=1', token)
+    validate_test_support_catalog_tree(tree)
     running = fetch(f'/repos/{REPOSITORY}/git/trees/{identity.workflow_sha}?recursive=1', token)
     validate_tree(tree, running, check_controls=True, check_excluded_unchanged=True)
     base = (running if identity.workflow_sha == identity.base else

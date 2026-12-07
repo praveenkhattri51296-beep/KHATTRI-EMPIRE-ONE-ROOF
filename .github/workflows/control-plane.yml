@@ -1588,7 +1588,10 @@ jobs:
               print('Sanitized scoped-test summary; full log passed offline secret scan.')
               print(ran)
               print(failed)
+              sizes = sorted({match.group(1) for line in marker_lines
+                              for match in re.finditer(r'\bsize=([0-9]{1,6})\b', line)})
               print(f'failure marker lines: {len(marker_lines)}')
+              print('subtest size values: ' + (', '.join(sizes) if sizes else 'none'))
               for case in cases[:20]:
                   print('case: ' + case)
               if len(cases) > 20:

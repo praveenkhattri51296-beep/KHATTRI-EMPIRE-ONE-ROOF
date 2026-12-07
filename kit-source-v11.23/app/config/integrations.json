@@ -1,5 +1,5 @@
 {
-  "youtube": {"mode": "official_api", "required": ["YT_CREDENTIALS", "YT_TOKENS_MAIN", "EXPECTED_CHANNEL_ID"], "scopes": ["youtube.upload", "youtube.readonly"], "enabled": false},
+  "youtube": {"mode": "official_api", "required": ["YT_CREDENTIALS", "YT_TOKENS_MAIN", "EXPECTED_CHANNEL_ID"], "scopes": ["youtube.upload", "youtube.readonly", "youtube.force-ssl"], "enabled": false},
   "instagram": {"mode": "meta_graph_api", "required": ["META_ACCESS_TOKEN", "META_IG_USER_ID"], "enabled": false},
   "dropbox": {"mode": "official_api_or_arena_connector", "required": ["DROPBOX_TOKEN"], "enabled": false},
   "google_drive": {"mode": "official_api_or_arena_connector", "required": ["GOOGLE_APPLICATION_CREDENTIALS"], "enabled": false},

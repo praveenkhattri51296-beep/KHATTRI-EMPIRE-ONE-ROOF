@@ -9,6 +9,8 @@ from scripts import youtube_unlist_executor as unlist
 VIDEO_A = "UwPbacH_t4g"
 VIDEO_B = "F0A3hMI4J60"
 CHANNEL = "UC" + "a" * 22
+PHRASE_A = "UNLIST-CONFIRM-" + VIDEO_A
+PHRASE_B = "UNLIST-CONFIRM-" + VIDEO_B
 
 
 def snapshot(video_id: str = VIDEO_A, *, channel: str = CHANNEL,
@@ -104,7 +106,7 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
 
     def test_owner_approved_public_video_is_unlisted_and_read_back(self):
         api, approval = FakeYouTube(snapshot()), FakeApproval()
-        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, timeout=30)
+        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, timeout=30, confirm_phrase=PHRASE_A)
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], "unlisted")
         self.assertEqual(result["privacy_before"], "public")
@@ -125,7 +127,7 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
 
     def test_no_telegram_tap_means_no_write(self):
         api, approval = FakeYouTube(snapshot()), FakeApproval(approved=False)
-        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, timeout=5)
+        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, timeout=5, confirm_phrase=PHRASE_A)
         self.assertFalse(result["ok"])
         self.assertEqual(result["status"], "owner_approval_not_received")
         self.assertEqual(result["writes"], 0)
@@ -136,23 +138,23 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
         api, approval = FakeYouTube(snapshot()), FakeApproval()
         api.channel_id = "UC" + "b" * 22
         with self.assertRaisesRegex(unlist.UnlistRefused, "authenticated_channel_mismatch"):
-            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL)
+            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, confirm_phrase=PHRASE_A)
         self.assertEqual(len(approval.calls), 0)
 
         api = FakeYouTube(snapshot(channel="UC" + "b" * 22))
         with self.assertRaisesRegex(unlist.UnlistRefused, "video_owned_by_different_channel"):
-            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL)
+            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, confirm_phrase=PHRASE_A)
         self.assertEqual(len(approval.calls), 0)
 
     def test_private_video_is_never_changed_and_already_unlisted_is_idempotent(self):
         api, approval = FakeYouTube(snapshot(privacy="private")), FakeApproval()
         with self.assertRaisesRegex(unlist.UnlistRefused, "video_not_public"):
-            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL)
+            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, confirm_phrase=PHRASE_A)
         self.assertNotIn("update_unlisted", [call[0] for call in api.calls])
         self.assertEqual(len(approval.calls), 0)
 
         api = FakeYouTube(snapshot(privacy="unlisted"))
-        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL)
+        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, confirm_phrase=PHRASE_A)
         self.assertEqual(result["status"], "already_unlisted")
         self.assertEqual(result["writes"], 0)
         self.assertEqual(len(approval.calls), 0)
@@ -161,7 +163,7 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
         api, approval = FakeYouTube(snapshot()), FakeApproval()
         api.change_before_second_read = True
         with self.assertRaisesRegex(unlist.UnlistRefused, "video_changed_after_approval"):
-            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL)
+            unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL, confirm_phrase=PHRASE_A)
         self.assertNotIn("update_unlisted", [call[0] for call in api.calls])
 
     def test_executor_update_uses_only_status_part_and_preserves_status_fields(self):
@@ -218,13 +220,70 @@ class YouTubeUnlistExecutorTests(unittest.TestCase):
         with self.assertRaisesRegex(unlist.UnlistRefused, "api_operation_not_allowed"):
             api._call("POST", "videos", {"part": "snippet"}, {"id": VIDEO_A})
 
+    def test_confirm_phrase_is_video_bound_and_aborts_before_any_call(self):
+        for bad in (None, "", "UNLIST-CONFIRM", "unlist-confirm-" + VIDEO_A,
+                    "UNLIST-CONFIRM-" + "abcdefghijk", PHRASE_B):
+            with self.subTest(bad=bad):
+                api, approval = FakeYouTube(snapshot()), FakeApproval()
+                with self.assertRaisesRegex(unlist.UnlistRefused, "confirm_phrase_mismatch"):
+                    unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL,
+                                          confirm_phrase=bad)
+                # Aborted before any read, any owner ping and any write.
+                self.assertEqual(api.calls, [])
+                self.assertEqual(api.current.privacy_status, "public")
+                self.assertEqual(len(approval.calls), 0)
+        self.assertEqual(unlist.expected_confirm_phrase(VIDEO_A), PHRASE_A)
+        self.assertEqual(unlist.dry_run_plan(VIDEO_B)["required_confirm_phrase"], PHRASE_B)
+        with self.assertRaisesRegex(unlist.UnlistRefused, "video_not_allowlisted"):
+            unlist.expected_confirm_phrase("abcdefghijk")
+
+    def test_privacy_state_changes_only_after_tap_and_is_never_deleted(self):
+        api = FakeYouTube(snapshot())
+        observed = []
+
+        class SpyApproval(FakeApproval):
+            def approve(self, item, channel_id, digest, *, timeout):
+                observed.append(("before", api.current.privacy_status))
+                return super().approve(item, channel_id, digest, timeout=timeout)
+
+        result = unlist.execute_unlist(VIDEO_A, api, SpyApproval(), expected_channel_id=CHANNEL,
+                                       confirm_phrase=PHRASE_A)
+        observed.append(("after", api.current.privacy_status))
+        self.assertEqual(observed, [("before", "public"), ("after", "unlisted")])
+        self.assertEqual(result["privacy_before"], "public")
+        self.assertEqual(result["privacy_after"], "unlisted")
+        self.assertNotIn("delete", json.dumps(result).lower())
+
+    def test_no_tap_reports_unchanged_privacy_before_after(self):
+        api, approval = FakeYouTube(snapshot()), FakeApproval(approved=False)
+        result = unlist.execute_unlist(VIDEO_A, api, approval, expected_channel_id=CHANNEL,
+                                       confirm_phrase=PHRASE_A, timeout=5)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["privacy_before"], "public")
+        self.assertEqual(result["privacy_after"], "public")
+        self.assertEqual(result["writes"], 0)
+
+    def test_cli_requires_confirmation_phrase_before_execute(self):
+        with patch.object(unlist, "_refresh_access_token",
+                          side_effect=AssertionError("network/credential step reached")):
+            with patch("sys.stderr", new_callable=__import__("io").StringIO):
+                code = unlist.main([VIDEO_A, "--execute"])
+        self.assertEqual(code, 2)
+        with patch.object(unlist, "_refresh_access_token",
+                          side_effect=AssertionError("network/credential step reached")):
+            with patch("sys.stderr", new_callable=__import__("io").StringIO):
+                code = unlist.main([VIDEO_A, "--execute", "--confirm", PHRASE_B])
+        self.assertEqual(code, 2)
+        self.assertEqual(unlist.main([VIDEO_A]), 0)
+        self.assertEqual(unlist.main([VIDEO_B]), 0)
+
     def test_private_chat_and_credentials_fail_closed(self):
         with self.assertRaisesRegex(unlist.UnlistRefused, "telegram_private_owner_chat_required"):
             unlist.TelegramOwnerApproval("123456:Abcdef_123", "-100123")
         with self.assertRaisesRegex(unlist.UnlistRefused, "telegram_credentials_missing"):
             unlist.TelegramOwnerApproval("", "12345")
         with self.assertRaisesRegex(unlist.UnlistRefused, "expected_channel_id_invalid"):
-            unlist.execute_unlist(VIDEO_A, FakeYouTube(snapshot()), FakeApproval(), expected_channel_id="bad")
+            unlist.execute_unlist(VIDEO_A, FakeYouTube(snapshot()), FakeApproval(), expected_channel_id="bad", confirm_phrase=PHRASE_A)
 
 
 if __name__ == "__main__":

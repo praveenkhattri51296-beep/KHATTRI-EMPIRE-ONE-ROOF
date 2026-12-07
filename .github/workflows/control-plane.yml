@@ -351,7 +351,7 @@ jobs:
           # five-file change ceiling and these pinned base control blobs are deliberate.
           BOOTSTRAP_PR = 392
           BOOTSTRAP_BRANCH = 'arena/03c7b6b6-youtube-uploader'
-          BOOTSTRAP_BASE = 'fe32f22c0a96076445c892a98d1509eae1556cd6'
+          BOOTSTRAP_BASE = '9a701048c54191ba0023f205b01b9c8f06b5a29b'
           BOOTSTRAP_BASE_CONTROL_BLOBS = {
               WORKFLOW: ('100644', 'blob', 'bfb3ddfec9fbea658f745c81c5914259b83f192b'),
               ENVCHECK_WORKFLOW: ('100644', 'blob', 'a3788eff51859968872c9fc309db692eb3d096ed'),

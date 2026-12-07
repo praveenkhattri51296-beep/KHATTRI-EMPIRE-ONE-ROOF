@@ -59,7 +59,7 @@ historical base; that exception is not reused for later changes.
 
 The follow-up for merged PR #391 is pinned to PR #392, branch
 `arena/03c7b6b6-youtube-uploader`, and exact `main` base
-`fe32f22c0a96076445c892a98d1509eae1556cd6`. It adds the 23 paths from #391 to the restricted scoped checkout list and
+`9a701048c54191ba0023f205b01b9c8f06b5a29b`. It adds the 23 paths from #391 to the restricted scoped checkout list and
 includes a read-only data catalog of regression-test dependencies needed to
 materialize selected tests under sparse checkout. The 23-path set remains pinned
 in `PR391_SCOPED_PATHS`; catalog entries are bounded, regular-file, non-excluded

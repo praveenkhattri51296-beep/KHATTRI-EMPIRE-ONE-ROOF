@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Owner-approval-gated voice-lock verification and bounded repair primitive.
 
-This module is deliberately not wired into any publisher or workflow yet.
-The preference file must carry a valid owner approval and explicit automation
-switches before this primitive can repair or publish anything. It never chooses
-a voice: repair callbacks receive only the exact owner-approved provider ID.
+Approval is channel-scoped: a partial lock can authorize selected channels
+while other channels remain explicitly pending. The module never chooses a
+voice; repair callbacks receive only the exact owner-approved provider ID.
+Channel-specific publishers remain responsible for their existing independent
+rights, QC, approval, quota, deduplication, and release gates.
 """
 from __future__ import annotations
 
@@ -103,12 +104,24 @@ def _voice_rejected(voice_id: str, rejected_ids: set[str]) -> bool:
     return candidate in rejected or bool(tokens & rejected)
 
 
+def _channel_policy_list(automation: dict[str, Any], field: str, approved_channels: list[str]) -> set[str]:
+    value = automation.get(field)
+    if (
+        not isinstance(value, list)
+        or any(not isinstance(item, str) or item not in CHANNELS.values() for item in value)
+        or len(set(value)) != len(value)
+        or not set(value) <= set(approved_channels)
+    ):
+        raise VoiceThemeLockError("CHANNEL_AUTOMATION_POLICY_INVALID", f"{field} must list only uniquely approved channels")
+    return set(value)
+
+
 def _load_approved_lock(root: Path) -> tuple[dict[str, Any], str, set[str]]:
     path = _root_file(root, PREFERENCES_REL)
     document, _raw = _read_json(path, limit=MAX_PREFERENCES_BYTES)
     if document.get("schema") != "OWNER_VOICE_THEME_PREFERENCES_V1" or type(document.get("version")) is not int:
         raise VoiceThemeLockError("LOCK_SCHEMA_INVALID", "voice/theme lock schema or version is invalid")
-    if document.get("approval_state") != "APPROVED_OWNER_LOCK":
+    if document.get("approval_state") not in {"PARTIAL_OWNER_LOCK", "APPROVED_OWNER_LOCK"}:
         raise VoiceThemeLockError("OWNER_APPROVAL_PENDING", "voice/theme preference lock is not owner-approved")
     approval = document.get("owner_approval")
     if not isinstance(approval, dict) or approval.get("approved") is not True:
@@ -133,39 +146,85 @@ def _load_approved_lock(root: Path) -> tuple[dict[str, Any], str, set[str]]:
         raise VoiceThemeLockError("REJECT_LIST_INVALID", "rejected voice ID list is missing or invalid")
     rejected = set(rejected_value)
     channels = document.get("channels")
-    if not isinstance(channels, dict):
-        raise VoiceThemeLockError("CHANNEL_LOCKS_INVALID", "channel lock map is missing")
+    if not isinstance(channels, dict) or set(channels) != set(CHANNELS.values()):
+        raise VoiceThemeLockError("CHANNEL_LOCKS_INVALID", "channel lock map is missing or has unexpected channels")
+
+    approved_channels: list[str] = []
     for channel in CHANNELS.values():
         row = channels.get(channel)
         voice = row.get("voice") if isinstance(row, dict) else None
-        voice_id = voice.get("owner_approved_voice_id") if isinstance(voice, dict) else None
-        if (
-            not isinstance(voice_id, str)
-            or not voice_id.strip()
-            or voice.get("approval_state") != "OWNER_APPROVED"
-            or _voice_rejected(voice_id, rejected)
-        ):
-            raise VoiceThemeLockError("CHANNEL_VOICE_UNAPPROVED", f"{channel} voice is missing, unapproved, or rejected")
+        if not isinstance(voice, dict):
+            raise VoiceThemeLockError("CHANNEL_LOCKS_INVALID", f"{channel} voice lock is missing")
+        state = voice.get("approval_state")
+        voice_id = voice.get("owner_approved_voice_id")
+        if state == "OWNER_APPROVED":
+            if not isinstance(voice_id, str) or not voice_id.strip() or _voice_rejected(voice_id, rejected):
+                raise VoiceThemeLockError("CHANNEL_VOICE_UNAPPROVED", f"{channel} voice is missing or rejected")
+            approved_channels.append(channel)
+        elif state == "PENDING_OWNER_APPROVAL":
+            if voice_id is not None:
+                raise VoiceThemeLockError("CHANNEL_VOICE_UNAPPROVED", f"{channel} pending voice must not carry an approved ID")
+        else:
+            raise VoiceThemeLockError("CHANNEL_VOICE_UNAPPROVED", f"{channel} voice approval state is invalid")
+
+    if not approved_channels:
+        raise VoiceThemeLockError("OWNER_APPROVAL_PENDING", "no channel has an owner-approved voice")
+    expected_state = "APPROVED_OWNER_LOCK" if len(approved_channels) == len(CHANNELS) else "PARTIAL_OWNER_LOCK"
+    if document.get("approval_state") != expected_state:
+        raise VoiceThemeLockError("LOCK_SCOPE_INVALID", "top-level lock state does not match the approved channel set")
+    approved_value = approval.get("approved_channels")
+    if (
+        not isinstance(approved_value, list)
+        or any(not isinstance(item, str) for item in approved_value)
+        or len(set(approved_value)) != len(approved_value)
+        or approved_value != approved_channels
+    ):
+        raise VoiceThemeLockError("APPROVAL_BINDING_INVALID", "approved channel list does not match channel lock rows")
+
     automation = document.get("automation_proposal")
-    automation = automation if isinstance(automation, dict) else {}
-    if automation.get("effective_auto_heal_enabled_now") is not True:
-        raise VoiceThemeLockError("AUTO_HEAL_DISABLED", "voice-lock auto-heal switch is not enabled")
-    if automation.get("effective_auto_publish_enabled_now") is not True:
-        raise VoiceThemeLockError("AUTO_PUBLISH_DISABLED", "post-repair publish switch is not enabled")
-    if automation.get("publishing_authorized_now") is not True:
-        raise VoiceThemeLockError("PUBLISH_NOT_AUTHORIZED", "voice-lock preference does not authorize post-repair publish")
+    if not isinstance(automation, dict):
+        raise VoiceThemeLockError("REPAIR_POLICY_INVALID", "voice-lock automation policy is missing")
+    # Legacy all-channel switches must remain off. Runtime authority is granted
+    # only by the explicit per-channel allowlists below.
+    for field in ("effective_auto_heal_enabled_now", "effective_auto_publish_enabled_now", "publishing_authorized_now"):
+        if automation.get(field) is not False:
+            raise VoiceThemeLockError("GLOBAL_AUTOMATION_FORBIDDEN", f"{field} must remain false; use channel-scoped policy")
+    _channel_policy_list(automation, "effective_auto_heal_channels_now", approved_channels)
+    _channel_policy_list(automation, "effective_auto_publish_channels_now", approved_channels)
+    _channel_policy_list(automation, "publishing_authorized_channels_now", approved_channels)
+
     after = automation.get("after_owner_approval")
-    after = after if isinstance(after, dict) else {}
+    if not isinstance(after, dict):
+        raise VoiceThemeLockError("REPAIR_POLICY_INVALID", "post-approval repair policy is missing")
     attempts = after.get("max_repair_attempts_per_asset")
     if type(attempts) is not int or not 1 <= attempts <= MAX_REPAIR_ATTEMPTS:
         raise VoiceThemeLockError("REPAIR_POLICY_INVALID", "repair attempt limit must be between one and two")
+    for field in ("publish_after_verified_repair", "preserve_existing_rights_qc_originality_policy_dedup_quota_and_release_gates", "rejected_voice_is_never_a_repair_candidate"):
+        if after.get(field) is not True:
+            raise VoiceThemeLockError("REPAIR_POLICY_INVALID", f"{field} must remain enabled")
     return document, digest, rejected
+
+
+def _require_channel_approval(document: dict[str, Any], channel: str) -> str:
+    approval = document.get("owner_approval")
+    approved_channels = approval.get("approved_channels") if isinstance(approval, dict) else None
+    if not isinstance(approved_channels, list) or channel not in approved_channels:
+        raise VoiceThemeLockError("CHANNEL_VOICE_UNAPPROVED", f"{channel} has no owner-approved voice lock")
+    voice = document["channels"][channel]["voice"]
+    return str(voice["owner_approved_voice_id"])
+
+
+def _require_channel_automation(document: dict[str, Any], channel: str, field: str, code: str) -> None:
+    automation = document["automation_proposal"]
+    enabled = automation.get(field)
+    if not isinstance(enabled, list) or channel not in enabled:
+        raise VoiceThemeLockError(code, f"{channel} is not enabled by {field}")
 
 
 def approved_voice_id(channel: str, *, root: Path = ROOT) -> str:
     canonical = canonical_channel(channel)
     document, _digest, _rejected = _load_approved_lock(root)
-    return str(document["channels"][canonical]["voice"]["owner_approved_voice_id"])
+    return _require_channel_approval(document, canonical)
 
 
 def _safe_video_path(root: Path, video_path: Path) -> tuple[Path, str]:
@@ -206,7 +265,7 @@ def write_voice_render_receipt(
     """Write a hash-bound receipt only for the exact approved, non-rejected voice."""
     canonical = canonical_channel(channel)
     document, digest, rejected = _load_approved_lock(root)
-    expected = str(document["channels"][canonical]["voice"]["owner_approved_voice_id"])
+    expected = _require_channel_approval(document, canonical)
     if not isinstance(actual_voice_id, str) or actual_voice_id != expected:
         raise VoiceThemeLockError("RENDERED_VOICE_MISMATCH", "renderer did not report the exact owner-approved voice")
     if _voice_rejected(actual_voice_id, rejected):
@@ -307,6 +366,115 @@ def _append_heal_event(root: Path, event: dict[str, Any]) -> None:
     _atomic_json_write(path, payload, root=Path(root).resolve(), max_bytes=MAX_LOG_BYTES)
 
 
+def _record_heal_attempt(
+    root: Path,
+    *,
+    channel: str,
+    digest: str,
+    attempt: int,
+    outcome: str,
+    video_path: Path | None,
+) -> None:
+    video_sha256: str | None = None
+    if video_path is not None:
+        try:
+            video_sha256 = _safe_video_path(root, video_path)[1]
+        except VoiceThemeLockError:
+            pass
+    _append_heal_event(root, {
+        "at_utc": datetime.now(timezone.utc).isoformat(),
+        "channel": channel,
+        "video_sha256": video_sha256,
+        "preference_digest": digest,
+        "attempt": attempt,
+        "outcome": outcome,
+    })
+
+
+def verify_voice_render(channel: str, video_path: Path, *, root: Path = ROOT) -> Path:
+    """Return a path only when its hash-bound receipt reports the exact lock ID."""
+    canonical = canonical_channel(channel)
+    document, digest, rejected = _load_approved_lock(root)
+    expected = _require_channel_approval(document, canonical)
+    ok, observed, safe_video = _read_voice_receipt(
+        canonical, video_path, root=root, lock_digest=digest, rejected=rejected
+    )
+    if not ok:
+        raise VoiceThemeLockError("VOICE_RECEIPT_INVALID", f"voice receipt is invalid: {observed}")
+    if observed != expected:
+        raise VoiceThemeLockError("RENDERED_VOICE_MISMATCH", "render receipt does not match the exact approved voice")
+    return safe_video
+
+
+def record_heal_event(
+    channel: str,
+    video_path: Path | None,
+    *,
+    attempt: int,
+    outcome: str,
+    root: Path = ROOT,
+) -> None:
+    """Append a bounded, non-secret audit event for a locked render attempt."""
+    canonical = canonical_channel(channel)
+    if type(attempt) is not int or not 1 <= attempt <= MAX_REPAIR_ATTEMPTS:
+        raise VoiceThemeLockError("REPAIR_POLICY_INVALID", "heal attempt must be one or two")
+    document, digest, _rejected = _load_approved_lock(root)
+    _require_channel_approval(document, canonical)
+    _require_channel_automation(document, canonical, "effective_auto_heal_channels_now", "AUTO_HEAL_DISABLED")
+    _record_heal_attempt(
+        root, channel=canonical, digest=digest, attempt=attempt, outcome=outcome, video_path=video_path
+    )
+
+
+def ensure_voice_locked_render(
+    channel: str,
+    video_path: Path,
+    *,
+    rerender: Callable[[str, Path], Path | dict[str, Any]] | None,
+    root: Path = ROOT,
+) -> Path:
+    """Verify an exact render receipt or repair with at most two exact-voice renders."""
+    canonical = canonical_channel(channel)
+    document, digest, rejected = _load_approved_lock(root)
+    voice_id = _require_channel_approval(document, canonical)
+    _require_channel_automation(document, canonical, "effective_auto_heal_channels_now", "AUTO_HEAL_DISABLED")
+    ok, status, safe_video = _read_voice_receipt(
+        canonical, video_path, root=root, lock_digest=digest, rejected=rejected
+    )
+    if ok and status == voice_id:
+        return safe_video
+
+    after = document["automation_proposal"]["after_owner_approval"]
+    max_attempts = after["max_repair_attempts_per_asset"]
+    if not callable(rerender):
+        raise VoiceThemeLockError("RERENDER_CALLBACK_MISSING", f"voice mismatch cannot be repaired ({status})")
+
+    for attempt in range(1, max_attempts + 1):
+        candidate_path: Path | None = None
+        try:
+            result = rerender(voice_id, safe_video)
+            candidate_path = Path(result.get("video_path")) if isinstance(result, dict) else Path(result)
+            valid, observed, verified_path = _read_voice_receipt(
+                canonical, candidate_path, root=root, lock_digest=digest, rejected=rejected
+            )
+            if valid and observed == voice_id:
+                _record_heal_attempt(
+                    root, channel=canonical, digest=digest, attempt=attempt,
+                    outcome="HEALED_EXACT_OWNER_VOICE", video_path=verified_path,
+                )
+                return verified_path
+            outcome = "RENDERED_VOICE_REJECTED" if observed == "REJECTED_RENDERED_VOICE" else "RENDER_RECEIPT_MISMATCH"
+        except VoiceThemeLockError as exc:
+            outcome = f"REPAIR_BLOCKED_{exc.code}"
+        except Exception as exc:  # noqa: BLE001 - callback failure is a logged hold
+            outcome = f"REPAIR_CALLBACK_FAILED_{type(exc).__name__}"
+        _record_heal_attempt(
+            root, channel=canonical, digest=digest, attempt=attempt,
+            outcome=outcome, video_path=candidate_path or safe_video,
+        )
+    raise VoiceThemeLockError("VOICE_REPAIR_EXHAUSTED", f"voice mismatch remained after {max_attempts} bounded repair attempts")
+
+
 def publish_after_voice_lock(
     channel: str,
     video_path: Path,
@@ -317,58 +485,18 @@ def publish_after_voice_lock(
 ) -> Any:
     """Verify, optionally repair at most twice, then invoke the existing publisher.
 
-    The function refuses while approval/automation switches are pending. A
-    successful repair is logged durably before the publisher callback runs.
+    A successful repair is logged durably before the publisher callback runs.
     The callback must still enforce all existing channel-specific rights, QC,
-    quota, deduplication, and release gates.
+    approval, quota, deduplication, and release gates.
     """
     if not callable(publish):
         raise VoiceThemeLockError("PUBLISH_CALLBACK_MISSING", "existing publisher callback is required")
     canonical = canonical_channel(channel)
-    document, digest, rejected = _load_approved_lock(root)
-    voice_id = str(document["channels"][canonical]["voice"]["owner_approved_voice_id"])
+    document, _digest, rejected = _load_approved_lock(root)
+    voice_id = _require_channel_approval(document, canonical)
     if _voice_rejected(voice_id, rejected):
         raise VoiceThemeLockError("REJECTED_APPROVED_VOICE", "owner-approved voice is on the rejected list")
-    ok, status, safe_video = _read_voice_receipt(
-        canonical, video_path, root=root, lock_digest=digest, rejected=rejected
-    )
-    if ok and status == voice_id:
-        return publish(safe_video)
-
-    automation = document["automation_proposal"]
-    after = automation["after_owner_approval"]
-    max_attempts = after["max_repair_attempts_per_asset"]
-    if not callable(rerender):
-        raise VoiceThemeLockError("RERENDER_CALLBACK_MISSING", f"voice mismatch cannot be repaired ({status})")
-
-    for attempt in range(1, max_attempts + 1):
-        try:
-            result = rerender(voice_id, safe_video)
-            candidate_path = Path(result.get("video_path")) if isinstance(result, dict) else Path(result)
-            valid, observed, verified_path = _read_voice_receipt(
-                canonical, candidate_path, root=root, lock_digest=digest, rejected=rejected
-            )
-            if valid and observed == voice_id:
-                _append_heal_event(root, {
-                    "at_utc": datetime.now(timezone.utc).isoformat(),
-                    "channel": canonical,
-                    "video_sha256": _safe_video_path(root, verified_path)[1],
-                    "preference_digest": digest,
-                    "attempt": attempt,
-                    "outcome": "HEALED_EXACT_OWNER_VOICE",
-                })
-                return publish(verified_path)
-            outcome = "RENDERED_VOICE_REJECTED" if observed == "REJECTED_RENDERED_VOICE" else "RENDER_RECEIPT_MISMATCH"
-        except VoiceThemeLockError as exc:
-            outcome = f"REPAIR_BLOCKED_{exc.code}"
-        except Exception as exc:  # noqa: BLE001 - callback failure is a logged hold
-            outcome = f"REPAIR_CALLBACK_FAILED_{type(exc).__name__}"
-        _append_heal_event(root, {
-            "at_utc": datetime.now(timezone.utc).isoformat(),
-            "channel": canonical,
-            "video_sha256": _safe_video_path(root, safe_video)[1],
-            "preference_digest": digest,
-            "attempt": attempt,
-            "outcome": outcome,
-        })
-    raise VoiceThemeLockError("VOICE_REPAIR_EXHAUSTED", f"voice mismatch remained after {max_attempts} bounded repair attempts")
+    _require_channel_automation(document, canonical, "effective_auto_publish_channels_now", "AUTO_PUBLISH_DISABLED")
+    _require_channel_automation(document, canonical, "publishing_authorized_channels_now", "PUBLISH_NOT_AUTHORIZED")
+    verified_path = ensure_voice_locked_render(canonical, video_path, rerender=rerender, root=root)
+    return publish(verified_path)

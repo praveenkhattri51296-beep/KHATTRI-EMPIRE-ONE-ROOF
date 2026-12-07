@@ -9,8 +9,8 @@ import ch3_quality_gate as qg  # noqa: E402
 
 VOICE_IDENTITY = {
     "host_name": "CH3 RESEARCH DESK",
-    "voice_id": "voice-09",
-    "identity_state": "SYSTEM_SELECTED",
+    "voice_id": "kokoro_onnx:am_michael",
+    "identity_state": "OWNER_CONFIRMED_LOCKED",
 }
 
 

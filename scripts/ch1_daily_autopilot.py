@@ -44,6 +44,7 @@ from scripts import ch1_publish_quota as publish_quota  # noqa: E402
 from scripts import ch2_render_technical_qc as render_qc  # noqa: E402
 from scripts import empire_premium_grade_gate as premium_grade_gate  # noqa: E402
 from scripts import telegram_render_dedup as render_dedup  # noqa: E402
+from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 
 RUNTIME_DIR = ROOT / "runtime" / "ch1-autopilot"
 MANIFEST_PATH = RUNTIME_DIR / "pending-videos.json"
@@ -67,6 +68,65 @@ def _load_manifest() -> dict[str, Any]:
 def _save_manifest(manifest: dict[str, Any]) -> None:
     MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST_PATH.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def _render_ch1_locked(
+    voiceover_module,
+    video_assembler_module,
+    narration_text: str,
+    audio_path: Path,
+    video_path: Path,
+    *,
+    size: tuple[int, int],
+) -> tuple[dict[str, Any], str, Path]:
+    """Render with the exact owner lock; retry only that profile at most twice."""
+    expected_voice_id = voice_theme_heal.approved_voice_id("CH1", root=ROOT)
+    last_error: Exception | None = None
+    max_repairs = voice_theme_heal.MAX_REPAIR_ATTEMPTS
+
+    for render_index in range(max_repairs + 1):
+        audio_path.unlink(missing_ok=True)
+        video_path.unlink(missing_ok=True)
+        try:
+            synth = voiceover_module.synthesize_to_file(
+                narration_text, audio_path, exact_voice_id=expected_voice_id
+            )
+            actual_voice_id = synth.get("actual_voice_id") or synth.get("provider")
+            if not isinstance(actual_voice_id, str) or actual_voice_id != expected_voice_id:
+                raise voice_theme_heal.VoiceThemeLockError(
+                    "RENDERED_VOICE_MISMATCH", "CH1 renderer did not report the exact approved provider ID"
+                )
+            assembly = video_assembler_module.assemble_video(
+                audio_path, narration_text, video_path, size=size
+            )
+            if not isinstance(assembly, dict) or assembly.get("ok") is False:
+                raise RuntimeError("CH1 video assembly failed")
+            receipt_path = voice_theme_heal.write_voice_render_receipt(
+                "CH1", video_path, actual_voice_id, root=ROOT
+            )
+            voice_theme_heal.verify_voice_render("CH1", video_path, root=ROOT)
+            if render_index:
+                voice_theme_heal.record_heal_event(
+                    "CH1", video_path, attempt=render_index,
+                    outcome="HEALED_EXACT_OWNER_VOICE", root=ROOT,
+                )
+            return assembly, actual_voice_id, receipt_path
+        except Exception as exc:  # noqa: BLE001 - retries stay within the approved profile only
+            last_error = exc
+            if render_index < max_repairs:
+                voice_theme_heal.record_heal_event(
+                    "CH1", video_path, attempt=render_index + 1,
+                    outcome=f"EXACT_VOICE_RENDER_RETRY_{type(exc).__name__}", root=ROOT,
+                )
+                continue
+            voice_theme_heal.record_heal_event(
+                "CH1", video_path, attempt=max_repairs,
+                outcome=f"VOICE_REPAIR_EXHAUSTED_{type(exc).__name__}", root=ROOT,
+            )
+
+    raise voice_theme_heal.VoiceThemeLockError(
+        "VOICE_REPAIR_EXHAUSTED", f"CH1 exact-voice render failed after {max_repairs} bounded retries"
+    ) from last_error
 
 
 def _load_topic(topic_id: str) -> dict[str, Any] | None:
@@ -144,8 +204,14 @@ def produce(
             encoding="utf-8",
         )
 
-        voiceover_module.synthesize_to_file(script["narration_text"], audio_path)
-        assembly = video_assembler_module.assemble_video(audio_path, script["narration_text"], video_path, size=size)
+        assembly, actual_voice_id, voice_receipt = _render_ch1_locked(
+            voiceover_module,
+            video_assembler_module,
+            script["narration_text"],
+            audio_path,
+            video_path,
+            size=size,
+        )
 
         # Upgrade the draft QC doc with the real per-scene image prompts and
         # content hashes used by the assembler, so the render dedup engine can
@@ -223,6 +289,11 @@ def produce(
                                         b["criterion"] for b in premium_report["breakdown"] if not b["passed"]]})
             continue  # not premium: no approval request for this video
 
+        try:
+            voice_theme_heal.verify_voice_render("CH1", video_path, root=ROOT)
+        except voice_theme_heal.VoiceThemeLockError as exc:
+            return {"ok": False, "reason": f"ch1_voice_lock_failed:{exc.code}"}
+
         video_sha256 = publisher.sha256_file(video_path)
         dedup_check = render_dedup.check_render_eligibility(
             channel="ch1",
@@ -257,6 +328,8 @@ def produce(
                 "tags": meta["tags"],
                 "kind": kind,
                 "topic_id": scripts_result["topic_id"],
+                "actual_voice_id": actual_voice_id,
+                "voice_receipt_path": str(voice_receipt.relative_to(ROOT)),
             }
         requested.append({"video_sha256": video_sha256, "kind": kind, "title": meta["title"]})
 
@@ -324,6 +397,11 @@ def publish_approved() -> dict[str, Any]:
         # anything outside the single job that both produced and polled.
         if not (approval_gate.is_approved(video_sha256) or approval_gate.auto_approve_enabled()):
             still_pending.append(video_sha256)
+            continue
+        try:
+            voice_theme_heal.verify_voice_render("CH1", vid_file, root=ROOT)
+        except voice_theme_heal.VoiceThemeLockError as exc:
+            failed.append({"video_sha256": video_sha256, "reason": f"voice_lock:{exc.code}"})
             continue
         # YouTube's default daily API quota caps uploads at ~6/day; stop
         # attempting new ones once today's safe budget is used instead of

@@ -13,6 +13,7 @@ from scripts import (
     ch3_quality_gate,
     ch3_youtube_publish,
     empire_premium_grade_gate,
+    owner_voice_theme_heal,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 "ch3-content-direction.json",
                 "ch3-voice-identity.json",
                 "ch3-asset-rights-ledger.json",
+                "owner-voice-theme-preferences.json",
             ):
                 (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -104,6 +106,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 "ch3-voice-identity.json",
                 "ch3-asset-rights-ledger.json",
                 "owner-khattri-priority-loyalty-charter.json",
+                "owner-voice-theme-preferences.json",
             ):
                 (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -112,6 +115,9 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             draft_path = root / res["draft_path"]
             video_path = root / "short.mp4"
             video_path.write_bytes(b"fake-mp4-data")
+            owner_voice_theme_heal.write_voice_render_receipt(
+                "CH3", video_path, "kokoro_onnx:am_michael", root=root
+            )
 
             with patch.dict(os.environ, {"CH3_PUBLISH_AUTHORIZED": "true"}, clear=False):
                 # Copy real CH3 readiness artifacts into tmp root so real ch3_readiness_gate.evaluate passes unmocked
@@ -146,6 +152,78 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             with self.assertRaisesRegex(ch3_youtube_publish.Ch3PublishRefused, "caption/SEO package failed"):
                 ch3_youtube_publish.check_preflight(draft_path, video_path, root=root)
 
+    def test_ch3_publisher_repairs_missing_voice_receipt_before_publish(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "config" / "owner-voice-theme-preferences.json").write_text(
+                (ROOT / "config" / "owner-voice-theme-preferences.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            draft_path = root / "draft.json"
+            draft_path.write_text("{}", encoding="utf-8")
+            video_path = root / "ch3" / "production" / "rendered" / "old.mp4"
+            video_path.parent.mkdir(parents=True)
+            video_path.write_bytes(b"old render without a voice receipt")
+            render_calls: list[Path] = []
+
+            def fake_render(_draft, *, out_video, root, enable_tts):
+                self.assertTrue(enable_tts)
+                repair_path = Path(out_video)
+                repair_path.write_bytes(b"repaired exact-voice video")
+                owner_voice_theme_heal.write_voice_render_receipt(
+                    "CH3", repair_path, "kokoro_onnx:am_michael", root=root
+                )
+                render_calls.append(repair_path)
+                return {"ok": True, "render": {"actual_voice_id": "kokoro_onnx:am_michael"}}
+
+            core_result = {"ok": True, "published": True, "video_id": "synthetic-only"}
+            with patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=fake_render), \
+                 patch("scripts.empire_premium_grade_gate.evaluate", return_value={"ok": True, "breakdown": []}), \
+                 patch("scripts.empire_premium_grade_gate.record_audit"), \
+                 patch.object(ch3_youtube_publish, "_publish_video_core", return_value=core_result) as core:
+                result = ch3_youtube_publish.publish_video(draft_path, video_path, root=root)
+
+            self.assertEqual(result["ok"], core_result["ok"])
+            self.assertEqual(result["uploaded_video_path"], str(render_calls[0]))
+            self.assertEqual(len(render_calls), 1)
+            core.assert_called_once()
+            self.assertEqual(core.call_args.args[1], render_calls[0])
+            log = json.loads((root / owner_voice_theme_heal.HEAL_LOG_REL).read_text(encoding="utf-8"))
+            self.assertEqual(log["events"][-1]["outcome"], "HEALED_EXACT_OWNER_VOICE")
+            self.assertEqual(log["events"][-1]["attempt"], 1)
+
+    def test_ch3_publisher_never_exceeds_two_voice_repair_renders(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir()
+            (root / "state").mkdir()
+            (root / "config" / "owner-voice-theme-preferences.json").write_text(
+                (ROOT / "config" / "owner-voice-theme-preferences.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            draft_path = root / "draft.json"
+            draft_path.write_text("{}", encoding="utf-8")
+            video_path = root / "ch3" / "old.mp4"
+            video_path.parent.mkdir(parents=True)
+            video_path.write_bytes(b"old render without a voice receipt")
+            render_calls: list[int] = []
+
+            def failed_render(*_args, **_kwargs):
+                render_calls.append(1)
+                return {"ok": False, "reason": "synthetic-failure"}
+
+            with patch("scripts.ch3_asset_render_engine.produce_daily_short", side_effect=failed_render), \
+                 patch.object(ch3_youtube_publish, "_publish_video_core") as core:
+                with self.assertRaises(ch3_youtube_publish.Ch3PublishRefused):
+                    ch3_youtube_publish.publish_video(draft_path, video_path, root=root)
+            self.assertEqual(len(render_calls), 2)
+            core.assert_not_called()
+            log = json.loads((root / owner_voice_theme_heal.HEAL_LOG_REL).read_text(encoding="utf-8"))
+            self.assertEqual([event["attempt"] for event in log["events"]], [1, 2])
+            self.assertTrue(all(event["outcome"].startswith("REPAIR_CALLBACK_FAILED_") for event in log["events"]))
+
     def test_ch3_youtube_publish_records_real_outbox_on_resumable_upload(self) -> None:
         class _Resp:
             def __init__(self, data: dict, headers: dict | None = None) -> None:
@@ -173,6 +251,7 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
                 "ch3-voice-identity.json",
                 "ch3-asset-rights-ledger.json",
                 "owner-khattri-priority-loyalty-charter.json",
+                "owner-voice-theme-preferences.json",
             ):
                 (root / "config" / fname).write_text((ROOT / "config" / fname).read_text(encoding="utf-8"), encoding="utf-8")
             for sname in ("ch3_trend_research.py", "ch3_decision_engine.py", "ch3_quality_gate.py"):
@@ -185,6 +264,9 @@ class Ch3LiveFeedAndPublishTests(unittest.TestCase):
             draft_path = root / res["draft_path"]
             video_path = root / "short.mp4"
             video_path.write_bytes(b"fake-mp4-binary-payload-ch3")
+            owner_voice_theme_heal.write_voice_render_receipt(
+                "CH3", video_path, "kokoro_onnx:am_michael", root=root
+            )
             outbox_dir = Path(tempfile.mkdtemp(prefix="ch3-outbox-test-"))
             uploaded_metadata: list[dict] = []
 

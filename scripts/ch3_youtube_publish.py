@@ -35,6 +35,7 @@ from scripts import ch3_quality_gate  # noqa: E402
 from scripts import ch3_readiness_gate  # noqa: E402
 from scripts import empire_token_lifecycle as token_lifecycle  # noqa: E402
 from scripts import one_roof_publish_outbox as outbox  # noqa: E402
+from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 from scripts import telegram_render_dedup  # noqa: E402
 from scripts.viral_caption_seo_framework import validate_caption_seo_package  # noqa: E402
 
@@ -123,6 +124,10 @@ def _send_telegram_fyi(text: str, *, lane: str = "CH3", event: str = "100% L5 GO
 
 
 def check_preflight(draft_path: Path, video_path: Path, *, root: Path = ROOT) -> dict[str, Any]:
+    try:
+        voice_theme_heal.verify_voice_render("CH3", video_path, root=root)
+    except voice_theme_heal.VoiceThemeLockError as exc:
+        raise Ch3PublishRefused(f"CH3 exact voice-lock verification failed: {exc.code}") from exc
     readiness = ch3_readiness_gate.evaluate(root)
     if not readiness.get("ok"):
         raise Ch3PublishRefused(f"ch3_readiness_gate failed: {readiness.get('earned')}/{readiness.get('possible')}")
@@ -183,7 +188,7 @@ def check_preflight(draft_path: Path, video_path: Path, *, root: Path = ROOT) ->
     }
 
 
-def publish_video(
+def _publish_video_core(
     draft_path: Path,
     video_path: Path,
     *,
@@ -290,6 +295,83 @@ def publish_video(
             except outbox.OutboxError:
                 pass
         raise
+
+
+def publish_video(
+    draft_path: Path,
+    video_path: Path,
+    *,
+    dry_run: bool = False,
+    privacy: str = "unlisted",
+    root: Path = ROOT,
+    require_strict_qc: bool = True,
+) -> dict[str, Any]:
+    """Voice-lock wrapper around the unchanged CH3 gates and YouTube uploader."""
+    if dry_run:
+        return _publish_video_core(
+            draft_path,
+            video_path,
+            dry_run=True,
+            privacy=privacy,
+            root=root,
+            require_strict_qc=require_strict_qc,
+        )
+    repair_count = 0
+
+    def rerender(exact_voice_id: str, old_path: Path) -> Path:
+        nonlocal repair_count
+        repair_count += 1
+        if repair_count > voice_theme_heal.MAX_REPAIR_ATTEMPTS:
+            raise Ch3PublishRefused("voice repair attempt budget exceeded")
+        repair_path = old_path.with_name(f"{old_path.stem}.voice-repair-{repair_count}.mp4")
+        from scripts import ch3_asset_render_engine, empire_premium_grade_gate
+
+        render_report = ch3_asset_render_engine.produce_daily_short(
+            draft_path,
+            out_video=repair_path,
+            root=root,
+            enable_tts=True,
+        )
+        if not render_report.get("ok"):
+            raise Ch3PublishRefused(f"CH3 exact-voice repair render failed: {render_report.get('reason')}")
+        observed = (render_report.get("render") or {}).get("actual_voice_id")
+        if observed != exact_voice_id:
+            raise Ch3PublishRefused("CH3 repair renderer did not report the exact approved voice")
+        draft = json.loads(Path(draft_path).read_text(encoding="utf-8"))
+        premium = empire_premium_grade_gate.evaluate("CH3", video_path=repair_path, draft=draft)
+        if not premium.get("ok"):
+            raise Ch3PublishRefused(f"CH3 premium gate failed after voice repair: {premium.get('failures')}")
+        empire_premium_grade_gate.record_audit({
+            "channel": "CH3",
+            "ok": premium.get("ok"),
+            "score": premium.get("score"),
+            "verdict": premium.get("verdict"),
+            "graded_at_utc": premium.get("graded_at_utc"),
+            "subject": str(draft.get("slot_id") or repair_path.name),
+            "failed_criteria": [row["criterion"] for row in premium.get("breakdown", []) if not row.get("passed")],
+        })
+        return repair_path
+
+    try:
+        return voice_theme_heal.publish_after_voice_lock(
+            "CH3",
+            video_path,
+            rerender=rerender,
+            publish=lambda locked_path: {
+                **_publish_video_core(
+                    draft_path,
+                    locked_path,
+                    dry_run=dry_run,
+                    privacy=privacy,
+                    root=root,
+                    require_strict_qc=require_strict_qc,
+                ),
+                "uploaded_video_path": str(locked_path),
+            },
+            root=root,
+        )
+    except voice_theme_heal.VoiceThemeLockError as exc:
+        raise Ch3PublishRefused(f"CH3 voice-lock gate failed: {exc.code}") from exc
 
 
 def main(argv: list[str] | None = None) -> int:

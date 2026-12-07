@@ -46,6 +46,8 @@ SECONDS_PER_SHOT = 6.0
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
+from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
+
 
 def _load_sibling(name: str):
     spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name(name))
@@ -332,7 +334,7 @@ def produce_first_asset(
     return {"ok": True, "manifest_written": True, "manifest_path": str(manifest_path), "render": render}
 
 
-CH3_TTS_VOICE = "en-US-BrianMultilingualNeural"
+CH3_TTS_VOICE = "kokoro_onnx:am_michael"
 CH3_CINEMA_FPS = 24
 CH3_FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -419,6 +421,7 @@ def _ch3_synthesize_audio(
     voice: str,
     work_dir: Path,
     enable_tts: bool = True,
+    exact_voice_id: str | None = None,
 ) -> tuple[Path | None, list[tuple[float, float]], bool, str]:
     import wave
 
@@ -443,10 +446,14 @@ def _ch3_synthesize_audio(
                     raw_wav,
                     channel="ch3",
                     allow_gtts=False,
+                    exact_provider_id=exact_voice_id,
                 )
                 if not res.get("ok") or not raw_wav.is_file():
                     raise RuntimeError(str(res.get("reason") or "tts_failed"))
-                providers_seen.append(str(res.get("provider") or "neural"))
+                provider = str(res.get("actual_voice_id") or res.get("provider") or "")
+                if exact_voice_id is not None and provider != exact_voice_id:
+                    raise RuntimeError("exact_voice_provider_mismatch")
+                providers_seen.append(provider or "neural")
                 subprocess.run(
                     [ffmpeg, "-y", "-i", str(raw_wav), "-af", "apad=pad_dur=0.22", "-ar", "48000", "-ac", "2", str(padded_wav)],
                     check=True,
@@ -738,6 +745,8 @@ def render_ch3_cinema_short(
     fps: int = CH3_CINEMA_FPS,
     enable_tts: bool = True,
     require_tts: bool | None = None,
+    exact_voice_id: str | None = None,
+    root: Path = ROOT,
 ) -> dict[str, Any]:
     import hashlib
     import tempfile
@@ -765,7 +774,12 @@ def render_ch3_cinema_short(
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
         audio_wav, windows, used_tts, tts_provider = _ch3_synthesize_audio(
-            shots, ffmpeg=ffmpeg, voice=CH3_TTS_VOICE, work_dir=work_dir, enable_tts=enable_tts
+            shots,
+            ffmpeg=ffmpeg,
+            voice=CH3_TTS_VOICE,
+            work_dir=work_dir,
+            enable_tts=enable_tts,
+            exact_voice_id=exact_voice_id,
         )
         if must_have_tts and not used_tts:
             return {"ok": False, "reason": "tts_required_but_unavailable", "used_tts": False}
@@ -776,7 +790,7 @@ def render_ch3_cinema_short(
 
         # Prepare real editorial / AI imagery for each shot concurrently
         allow_remote = min(width, height) >= 500 and studio is not None
-        kf_dir = ROOT / "ch3" / "production" / "keyframes" / topic_id
+        kf_dir = Path(root).resolve() / "ch3" / "production" / "keyframes" / topic_id
         shot_imgs: list[Any] = [None] * len(shots)
         visual_sources: list[str] = ["procedural_studio"] * len(shots)
         pending_specs: list[dict[str, Any]] = []
@@ -937,6 +951,7 @@ def render_ch3_cinema_short(
         "used_tts": used_tts,
         "tts_provider": tts_provider,
         "tts_voice": tts_provider if used_tts else None,
+        "actual_voice_id": tts_provider if used_tts else None,
         "edition_index": edition_index,
         "layout_mode": primary_layout,
         "visual_sources": visual_sources,
@@ -977,16 +992,38 @@ def produce_daily_short(
 
     slot_id = str(draft.get("slot_id") or "CH3-DAILY-LATEST")
     target = out_video or (root / "ch3" / "production" / "rendered" / f"{slot_id}.mp4")
-    render = render_ch3_cinema_short(draft, target, enable_tts=enable_tts)
+    expected_voice_id: str | None = None
+    if enable_tts:
+        try:
+            expected_voice_id = voice_theme_heal.approved_voice_id("CH3", root=root)
+        except voice_theme_heal.VoiceThemeLockError as exc:
+            return {"ok": False, "reason": f"voice_lock_blocked:{exc.code}"}
+    render = render_ch3_cinema_short(
+        draft,
+        target,
+        enable_tts=enable_tts,
+        exact_voice_id=expected_voice_id,
+        root=root,
+    )
     if not render.get("ok"):
         return {"ok": False, "reason": "render_failed", "render_error": render}
+    voice_receipt_path: Path | None = None
     if enable_tts:
+        if render.get("actual_voice_id") != expected_voice_id:
+            return {"ok": False, "reason": "rendered_voice_mismatch", "render": render}
         media_qc_mod = _load_sibling("ch2_render_technical_qc.py")
         media_qc = media_qc_mod.evaluate_channel_media_qc(
             target, orientation="vertical", min_duration_sec=10.0, max_duration_sec=180.0
         )
         if not media_qc.get("ok"):
             return {"ok": False, "reason": "media_qc_failed", "media_qc": media_qc, "render": render}
+        try:
+            voice_receipt_path = voice_theme_heal.write_voice_render_receipt(
+                "CH3", target, str(render["actual_voice_id"]), root=root
+            )
+            voice_theme_heal.verify_voice_render("CH3", target, root=root)
+        except voice_theme_heal.VoiceThemeLockError as exc:
+            return {"ok": False, "reason": f"voice_receipt_failed:{exc.code}", "render": render}
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(
             f"::notice::CH3 cinema rendered slot={slot_id} bytes={render.get('bytes')} "
@@ -994,7 +1031,13 @@ def produce_daily_short(
             f"edition={render.get('edition_index')} layout={render.get('layout_mode')}",
             file=sys.stderr,
         )
-    return {"ok": True, "slot_id": slot_id, "render": render}
+    return {
+        "ok": True,
+        "slot_id": slot_id,
+        "render": render,
+        "voice_receipt_path": str(voice_receipt_path) if voice_receipt_path else None,
+        "publishable": bool(enable_tts and voice_receipt_path),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:

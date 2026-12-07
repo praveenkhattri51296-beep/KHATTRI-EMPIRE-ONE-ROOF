@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.git_persist_state import persist_state
+from scripts.git_persist_state import _merge_json, persist_state
 
 
 def _git(cmd: list[str], cwd: Path) -> str:
@@ -15,6 +15,23 @@ def _git(cmd: list[str], cwd: Path) -> str:
 
 
 class GitPersistStateTests(unittest.TestCase):
+    def test_voice_heal_log_merge_unions_events_and_keeps_bounded_tail(self) -> None:
+        remote = json.dumps({
+            "schema": "OWNER_VOICE_THEME_HEAL_LOG_V1",
+            "events": [{"at_utc": "2026-12-06T00:00:00Z", "channel": "CH1", "attempt": 1}],
+        }).encode()
+        local = json.dumps({
+            "schema": "OWNER_VOICE_THEME_HEAL_LOG_V1",
+            "events": [
+                {"at_utc": "2026-12-06T00:00:00Z", "channel": "CH1", "attempt": 1},
+                {"at_utc": "2026-12-06T00:00:01Z", "channel": "CH3", "attempt": 1},
+            ],
+        }).encode()
+        merged = json.loads(_merge_json("state/voice-theme-heal-log.json", remote, local))
+        self.assertEqual(merged["schema"], "OWNER_VOICE_THEME_HEAL_LOG_V1")
+        self.assertEqual(len(merged["events"]), 2)
+        self.assertEqual([event["channel"] for event in merged["events"]], ["CH1", "CH3"])
+
     def test_concurrent_shared_dedup_state_merges_without_losing_either_commit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -150,6 +167,9 @@ class GitPersistStateTests(unittest.TestCase):
             text = (repo_root / ".github" / "workflows" / wf).read_text(encoding="utf-8")
             self.assertIn("scripts/git_persist_state.py", text, f"{wf} missing conflict-safe persister")
             self.assertNotIn("git pull --rebase \"https://", text, f"{wf} still has raw rebase-or-true loop")
+        for wf in ("ch1-daily-produce.yml", "ch3-daily-produce.yml"):
+            text = (repo_root / ".github" / "workflows" / wf).read_text(encoding="utf-8")
+            self.assertIn("state/voice-theme-heal-log.json", text, f"{wf} does not persist the voice heal log on every state path")
 
 
 if __name__ == "__main__":

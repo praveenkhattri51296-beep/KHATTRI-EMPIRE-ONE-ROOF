@@ -42,6 +42,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import ch1_control_gate  # noqa: E402
 from scripts import ch1_telegram_publish_gate as approval_gate  # noqa: E402
+from scripts import owner_voice_theme_heal as voice_theme_heal  # noqa: E402
 
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 UPLOAD_ENDPOINT = "https://www.googleapis.com/upload/youtube/v3/videos"
@@ -163,6 +164,10 @@ def publish(video_path: Path, *, title: str, description: str, tags: list[str],
             f"no live owner approval on file for this exact video (sha256={video_sha256}); "
             "request one via ch1_telegram_publish_gate.request_approval and wait for the Telegram tap"
         )
+    try:
+        voice_theme_heal.verify_voice_render("CH1", video_path, root=ROOT)
+    except voice_theme_heal.VoiceThemeLockError as exc:
+        raise PublishRefused(f"CH1 exact voice-lock verification failed: {exc.code}") from exc
 
     client_id, client_secret, refresh_token = _parse_credentials(
         os.environ.get("YT_CREDENTIALS", ""), os.environ.get("YT_TOKENS_MAIN", ""),

@@ -51,6 +51,38 @@ class SynthesizeToFileTests(unittest.TestCase):
             voiceover.synthesize_to_file("Hello world.", out)
             self.assertTrue(out.exists())
 
+    def test_locked_ch1_uses_only_exact_kokoro_provider(self):
+        def fake_locked(_text, out_path, *, channel, voice_override):
+            self.assertEqual(channel, "ch1")
+            self.assertEqual(voice_override, "am_onyx")
+            out_path.write_bytes(b"x" * 2048)
+            return "kokoro_onnx:am_onyx"
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(voiceover.studio, "_kokoro_synthesize", side_effect=fake_locked), \
+             mock.patch.object(voiceover, "_synthesize", side_effect=AssertionError("Edge fallback forbidden")):
+            out = Path(tmp) / "locked.mp3"
+            result = voiceover.synthesize_to_file(
+                "Locked narration.", out, exact_voice_id="kokoro_onnx:am_onyx"
+            )
+        self.assertEqual(result["actual_voice_id"], "kokoro_onnx:am_onyx")
+        self.assertEqual(result["provider"], "kokoro_onnx:am_onyx")
+
+    def test_locked_ch1_provider_mismatch_fails_closed_without_fallback(self):
+        def fake_wrong(_text, out_path, *, channel, voice_override):
+            out_path.write_bytes(b"x" * 2048)
+            return "kokoro_onnx:am_michael"
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(voiceover.studio, "_kokoro_synthesize", side_effect=fake_wrong), \
+             mock.patch.object(voiceover, "_synthesize", side_effect=AssertionError("Edge fallback forbidden")):
+            out = Path(tmp) / "locked.mp3"
+            with self.assertRaises(voiceover.VoiceoverError):
+                voiceover.synthesize_to_file(
+                    "Locked narration.", out, exact_voice_id="kokoro_onnx:am_onyx"
+                )
+            self.assertFalse(out.exists())
+
 
 class SynthesizeScriptsBundleTests(unittest.TestCase):
     @mock.patch.object(voiceover, "_synthesize", _fake_synthesize_writes_bytes)
@@ -103,9 +135,13 @@ class MainCliTests(unittest.TestCase):
             rc = voiceover.main(["--text-file", str(text_file)])
             self.assertEqual(rc, 1)
 
-    @mock.patch.object(voiceover, "_synthesize", _fake_synthesize_writes_bytes)
     def test_text_file_mode_end_to_end(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        def fake_locked(_text, out_path, *, channel, voice_override):
+            out_path.write_bytes(b"x" * 2048)
+            return "kokoro_onnx:am_onyx"
+
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(voiceover.studio, "_kokoro_synthesize", side_effect=fake_locked):
             text_file = Path(tmp) / "t.txt"
             text_file.write_text("Hello narration.", encoding="utf-8")
             out_file = Path(tmp) / "out.mp3"

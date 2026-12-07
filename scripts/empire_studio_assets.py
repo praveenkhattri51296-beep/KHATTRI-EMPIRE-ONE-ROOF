@@ -277,6 +277,7 @@ def synthesize_studio_speech(
     voice_override: str | None = None,
     edge_voices: tuple[str, ...] | None = None,
     allow_gtts: bool = False,
+    exact_provider_id: str | None = None,
 ) -> dict[str, Any]:
     """Synthesize clean human-sounding studio speech -> out_path (.wav or .mp3).
 
@@ -293,7 +294,34 @@ def synthesize_studio_speech(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     ch_key = channel.lower()
 
-    # 1. Local neural Kokoro-ONNX
+    # An owner-locked render is a hard provider pin, not a preference. Remove
+    # any stale output first and never fall through to Edge-TTS or gTTS when
+    # the exact provider is unavailable or reports a different identity.
+    if exact_provider_id is not None:
+        match = re.fullmatch(r"kokoro_onnx:([A-Za-z0-9_-]{1,80})", exact_provider_id)
+        if match is None:
+            return {"ok": False, "reason": "unsupported_exact_provider_id"}
+        out_path.unlink(missing_ok=True)
+        provider = None
+        try:
+            provider = _kokoro_synthesize(
+                spoken, out_path, channel=ch_key, voice_override=match.group(1)
+            )
+        except Exception as exc:  # noqa: BLE001 - exact voice failure is fail-closed
+            out_path.unlink(missing_ok=True)
+            return {"ok": False, "reason": f"exact_voice_synthesis_failed:{type(exc).__name__}"}
+        if provider != exact_provider_id or not out_path.is_file() or out_path.stat().st_size < 1024:
+            out_path.unlink(missing_ok=True)
+            return {"ok": False, "reason": "exact_voice_unavailable_or_mismatch", "provider": provider}
+        return {
+            "ok": True,
+            "path": str(out_path),
+            "provider": provider,
+            "actual_voice_id": provider,
+            "bytes": out_path.stat().st_size,
+        }
+
+    # 1. Local neural Kokoro-ONNX (unlocked legacy path)
     try:
         provider = _kokoro_synthesize(spoken, out_path, channel=ch_key, voice_override=voice_override)
         if provider:
